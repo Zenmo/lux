@@ -125,15 +125,15 @@
      number is wrong; a follow-up outside E1 should drive --lux-header-h from a ResizeObserver,
      after which --lux-header-offset keeps working unchanged. */
   --lux-header-h: 57px;
-  /* --lux-header-gap keeps E1's original 72px: header + 15px of air. It is now only used by the
-     top strip itself, which is the first thing under the header. */
+  /* --lux-header-gap: header + air, where the two rails start. 72px is only the fallback: App.svelte
+     measures the header and writes its real height + 13px here. */
   --lux-header-gap: 72px;
 
   /* ---- Zone geometry — the original app's rough left/centre/right order (plan "Svelte UI in the
      AnyLogic order", ground rule 2: rough position, never a pixel clone). Measured off the original's
      main screen (screenshots-anylogic\chrome_qj2sOwbncI.png, window 2500 px wide): left rail 0-18 %,
      map 18.7-67 %, right rail 68.8-99 %, and above all three a full-width strip with the clock,
-     the weather read-outs and the logos.
+     the weather read-outs and the logos (not built here: the clock and logos sit in the header).
      The left rail was 378 px (previously 336, widened on request); the redesign narrowed it to 340 and
      shrank the card title from --lux-text-lg/18px to --lux-text-xs/12px in the same change, which is
      what actually protects the old wrap floor — the longest card title, "Bedrijven - voertuigmix (1/2)",
@@ -145,23 +145,35 @@
   --lux-rail-right-w: 440px;       /* Z2: results tabs */
   --lux-rail-right-w-wide: 600px;  /* from 1600px up — the original gives results ~30 % of the window */
   --lux-zone-gap: 12px;            /* gutter between the zones and to the window edge (= --lux-space-3) */
-  --lux-strip-h: 40px;             /* Z6: the top strip band (clock, weather read-outs, logos) */
 
-  /* "Top of the working canvas": below the header AND below the top strip. RETUNED here from 72px to
-     124px = --lux-header-gap (72) + --lux-strip-h (40) + --lux-zone-gap (12), because the strip is a permanent band
-     under the header and everything the token feeds (both panel docks, the map read-out dock, the
-     three floating panels, six centred cards) has to clear it — exactly as it does in the original,
-     where the left rail's SCENARIO heading and the right rail's tab bar both start under the strip.
-     Name and meaning unchanged, so no consumer breaks; only the number moves. */
-  --lux-header-offset: calc(var(--lux-header-gap) + var(--lux-strip-h) + var(--lux-zone-gap));
+  /* "Top of the working canvas": where everything that floats over the map starts — the filter panel,
+     the banners, the modal, the centred cards and the map read-out. It is the top of the two rails,
+     so an opened window lines up with the side sections instead of hanging below them.
+     It used to add a 40px "top strip" band plus a gutter (124px in all): the original's strip with the
+     clock, the weather read-outs and the logos. That band was never built here — the clock and the
+     logos live in the header — so the offset only left a gap nothing filled.
+     The one thing that does dock in that spot is the Calculate bar, centred under the header while it
+     has something to say. CalculateBar.svelte publishes its own height as --lux-calcbar-clear for exactly
+     as long as it is on screen, so windows drop below it then and move back up when it goes. */
+  --lux-header-offset: calc(var(--lux-header-gap) + var(--lux-calcbar-clear, 0px));
 
-  /* Where a floating panel has to start to clear a rail. These two are the values FilterPanel,
-     EHubPanel, MapOverlayStrip (left: 360px) and CapacitySharingModal (right: 464px) already
-     hardcode; named here so those literals can be replaced without re-deriving the arithmetic.
-       left  = gap + left rail  + gap = 12 + 378 + 12 = 402
-       right = gap + right rail + gap = 12 + 440 + 12 = 464   (unchanged below 1600px) */
-  --lux-dock-left-clear: 402px;
-  --lux-dock-right-clear: 464px;
+  /* Where a floating panel has to start to clear a rail: gap + rail + gap, from the rail widths
+     themselves, so a rail-width change moves every panel with it. (The left one was a literal 402px,
+     measured when the left rail was 378px; it had drifted 38px off the rail since the rail became 340.)
+       left  = 12 + 340 + 12 = 364
+       right = 12 + 440 + 12 = 464   (unchanged below 1700px, where the right rail widens) */
+  --lux-dock-left-clear: calc(var(--lux-rail-left-w) + 2 * var(--lux-zone-gap));
+  --lux-dock-right-clear: calc(var(--lux-rail-right-w) + 2 * var(--lux-zone-gap));
+
+  /* The controls that sit ON the map, named because the windows around them have to keep clear:
+     the filter button in the top-left corner, the legend's flap against the results bar at the top-right
+     and the two layer buttons in the bottom-left corner. The top row stands level with the rails; on a window
+     narrower than 1280px the centred Calculate bar can reach the corners, so there it steps down with
+     the other windows while the bar is on screen (see the media query at the end of this block). */
+  --lux-map-control: 44px;
+  --lux-map-tab: 22px;
+  --lux-map-layer-btn: 80px;
+  --lux-map-controls-top: var(--lux-header-gap);
 
   /* Z-lagen */
   --lux-z-sticky: 20;
@@ -301,6 +313,12 @@
   --lux-flow-import-fuel: #808080;   /* import brandstof */
 }
 
+/* The map's top row of controls: level with the rails, except where the centred Calculate bar can reach a
+   corner (a docked layout narrower than 1280px) — there the row steps below the bar while it is on screen. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lux-root, [data-theme] { --lux-map-controls-top: var(--lux-header-offset); }
+}
+
 /* ============================================================
    DARK (default) — kaart-app, viewers
    ============================================================ */
@@ -333,6 +351,19 @@
   --lux-on-accent: #ffffff;
   --lux-accent-subtle: rgba(0, 126, 132, 0.20);  /* selectie-achtergrond */
   --lux-accent-border: rgba(58, 172, 177, 0.45);
+
+  /* Building types of the DEFAULT map layer (lib/map/buildingTypes.ts): three teal shades whose contrast
+     against the basemap rises from house to generic company to detailed company, in both themes, so they
+     stay apart on lightness alone. A building holding both houses and companies is amber: no fourth teal
+     fits between the three, so it differs in hue, and its lightness sits halfway between house and
+     generic company. The legend adds the name and the count. Measured as the map paints them, at 0.62
+     fill opacity over the dark raster #0a0d12: 2.21 / 3.90 / 6.51:1 for the teal shades and 3.07:1 for
+     amber; the closest teal pair is 1.67:1, and all four stay at least 58.7 apart for a deuteranope or a
+     protanope. */
+  --lux-map-building-house: #007e84;
+  --lux-map-building-generic-company: #4dbcc0;
+  --lux-map-building-detailed-company: #c2f2f0;
+  --lux-map-building-mixed: #db7c00;
 
   --lux-highlight: #fcc200;
   --lux-highlight-subtle: rgba(252, 194, 0, 0.14);
@@ -451,7 +482,8 @@
          object with it — de pand-vulling (2D), de extrusie (3D), het dak (3D+) en de trafoknoop (the
          vangnet-stip was on this list until #157 removed that layer) — and each of those keeps a shape
          cue next to the colour, which is what the "always with an outline as well" note above asks for.
-         The other five still have no consumer. --- */
+         --lux-map-other paints the buildings the DEFAULT map layer finds no building type for. The other
+         four still have no consumer. --- */
   --lux-map-detailed: #aecbff;
   --lux-map-other: #5a6068;
   --lux-map-marker: #3fbf63;
@@ -561,6 +593,15 @@
   --lux-accent-subtle: rgba(0, 126, 132, 0.10);
   --lux-accent-border: rgba(0, 126, 132, 0.35);
   --lux-on-accent: #ffffff;     /* zie dark-blok: één plek beslist wit-op-accent (4.86:1) */
+
+  /* Building types of the DEFAULT map layer, in the same order as in dark, so on the light raster #dfe4ea
+     the teal shades darken; amber again sits halfway between house and generic company in lightness. At
+     0.62 fill opacity: 1.24 / 2.24 / 3.96:1 for the teal shades and 1.61:1 for amber; the closest teal
+     pair is 1.77:1, and all four stay at least 75.6 apart for a deuteranope or a protanope. */
+  --lux-map-building-house: #84cdcf;
+  --lux-map-building-generic-company: #007e84;
+  --lux-map-building-detailed-company: #002f32;
+  --lux-map-building-mixed: #eb8500;
 
   /* highlight was #a87c00 — measured 3.79:1 on --lux-surface, the 6th and last AA failure the E0
      audit listed. Darkened one step, same hue; measured now: 4.83 surface-2 / 5.14 bg / 5.61 surface. */

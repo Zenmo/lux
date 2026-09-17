@@ -32,8 +32,8 @@ import org.http4k.routing.bind
  * One endpoint per chart would also have been wrong for the same reason as before: the column re-reads after
  * every recompute, and its selector has to know which blocks carry data before the user picks anything.
  *
- * No recompute happens at any scope. The model behind this server and behind the legacy catalog server is the
- * same object in the same process, so a `POST /values` there is already visible to the next read here.
+ * No recompute happens at any scope. The model behind this server is the same object every write route
+ * mutates, so a `POST /values` is already visible to the next read here.
  */
 class ResultsDataEndpoint : SessionSpecificEndpoint {
     override val route = "/results-data" bind GET

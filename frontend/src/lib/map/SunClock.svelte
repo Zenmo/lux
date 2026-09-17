@@ -1,19 +1,18 @@
 <script>
-  // SunClock — the play/pause control plus time/date readout for the playback clock, shown in the
-  // header while the sun switch is on.
+  // SunClock — the "Speel het jaar" control: play/pause, the playback speed and the time/date read-out,
+  // always in the header.
   //
   // TWO RENDERINGS, ONE COMPONENT:
-  //   · `variant="map"` (default): renders nothing. It only publishes the current moment and day phase
-  //     into the shared map-chrome state, so the header (which knows nothing about the map) can read
-  //     where the sun stands.
-  //   · `variant="bar"`: the header element. It computes nothing itself — it reads the same moment
-  //     from that shared state.
+  //   · `variant="map"` (default): renders nothing. It only publishes the sun MapView lights the map with
+  //     into the shared map-chrome state, so the header can carry its day phase.
+  //   · `variant="bar"`: the header element. The moment it shows is the clock's own hour, not the map's
+  //     sun, so the read-out is there with or without a map and with the shadows on or off.
   //
   // Colour never carries meaning here: play/pause reads as the ICON SHAPE (triangle vs. two bars) plus
-  // `aria-pressed`, never as tint.
-  import { sunClock, togglePlay, HOURS_PER_SECOND } from './sunClock.svelte.js'
+  // `aria-pressed`, the speed as words ("15 min/s"), never as tint.
+  import { sunClock, togglePlay, slower, faster, canSlower, canFaster, formatSpeed, shadowsVisible } from './sunClock.svelte.js'
   import { publishSun, mapChrome } from './mapChrome.svelte.js'
-  import { formatMoment } from './solar.js'
+  import { formatMoment, momentOf, HOURS_IN_YEAR } from './solar.js'
   import { t, tf } from '../i18n/labels'
 
   // `sun` is sunAtHour()'s result: the moment (hour/step/calendar) plus elevation/azimuth.
@@ -25,24 +24,23 @@
     if (variant === 'map') publishSun(sun, phase)
   })
 
-  const now = $derived(variant === 'map' ? sun : mapChrome.sun)
-  const read = $derived(now ? formatMoment(now) : { time: '--:-- hr', date: '' })
-  const step = $derived(now ? now.step : 0)
-  const dayNumber = $derived(now ? now.dayOfYear : 0)
+  const read = $derived(formatMoment(momentOf(sunClock.hour)))
+  const step = $derived(Math.round(sunClock.hour / sunClock.stepH))
+  const steps = $derived(Math.round(HOURS_IN_YEAR / sunClock.stepH))
+  const dayNumber = $derived(Math.floor(sunClock.hour / 24) + 1)
+  const speedText = $derived(formatSpeed(sunClock.speed))
 
   // The instrument notice travels in the tooltip: when a map layer is active, sunLight.js holds the
-  // light neutral, and the app must still say so even with the on-screen line gone.
+  // light neutral, and the app must still say so while the shadows are showing.
   const playTitle = $derived(
-    (sunClock.playing
-      ? tf('sun.pause', { speed: t('sun.speedLabel') })
-      : tf('sun.play', { speed: t('sun.speedLabel'), hours: HOURS_PER_SECOND }))
-    + (sunClock.neutral ? ` — ${t('sun.neutral')}` : ''),
+    (sunClock.playing ? tf('sun.pause', { speed: speedText }) : tf('sun.play', { speed: speedText }))
+    + (shadowsVisible() && sunClock.neutral ? ` — ${t('sun.neutral')}` : ''),
   )
 </script>
 
 {#if variant === 'bar'}
   <div class="sunclk" data-testid="sun-clock" data-playing={sunClock.playing} data-phase={mapChrome.phase}
-       data-neutral={sunClock.neutral ? 'true' : 'false'}>
+       data-neutral={shadowsVisible() && sunClock.neutral ? 'true' : 'false'}>
     <button type="button" class="sunclk__play" onclick={togglePlay}
             aria-pressed={sunClock.playing} data-testid="sun-clock-play"
             title={playTitle}
@@ -55,16 +53,30 @@
       {/if}
     </button>
 
-    <div class="sunclk__read" title={tf('sun.moment', { day: dayNumber, step })}>
+    <div class="sunclk__read" title={tf('sun.moment', { day: dayNumber, step, steps, minutes: sunClock.stepH * 60 })}>
       <span class="sunclk__time" data-testid="sun-clock-time">{read.time}</span>
       <span class="sunclk__date">{read.date}</span>
+    </div>
+
+    <!-- Slower / the speed in words / faster. The ends of the list disable their own button, so a click
+         that would do nothing is never offered. -->
+    <div class="sunclk__speed" role="group" aria-label={t('sun.speed.title')}>
+      <button type="button" class="sunclk__step" onclick={slower} disabled={!canSlower()}
+              data-testid="sun-clock-slower" title={t('sun.slower')} aria-label={t('sun.slower')}>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>
+      </button>
+      <span class="sunclk__rate" data-testid="sun-clock-speed" title={t('sun.speed.title')}>{speedText}</span>
+      <button type="button" class="sunclk__step" onclick={faster} disabled={!canFaster()}
+              data-testid="sun-clock-faster" title={t('sun.faster')} aria-label={t('sun.faster')}>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+      </button>
     </div>
   </div>
 {/if}
 
 <style>
   /* Sits in the header's flex row, so no position/background/blur of its own — stays compact: one
-     button plus two lines of text, the height of a header button. */
+     button, two lines of text and the speed stepper, the height of a header button. */
   .sunclk {
     display: flex;
     align-items: center;
@@ -73,8 +85,7 @@
     color: var(--lux-text);
   }
 
-  /* Dark teal circle with a white glyph, matching the Lagen button and the zoom pill.
-      */
+  /* Dark teal circle with a white glyph, matching the filter button and the zoom pill. */
   .sunclk__play {
     flex: none;
     display: grid; place-items: center;
@@ -102,6 +113,31 @@
     font-size: var(--lux-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--lux-text-muted);
+    white-space: nowrap;
+  }
+
+  .sunclk__speed { display: flex; align-items: center; gap: var(--lux-space-1); margin-left: var(--lux-space-1); }
+  .sunclk__step {
+    flex: none;
+    display: grid; place-items: center;
+    width: 20px; height: 20px;
+    border: 1px solid var(--lux-border-strong);
+    border-radius: var(--lux-radius-full);
+    background: transparent;
+    color: var(--lux-text-muted);
+    cursor: pointer;
+    transition: color var(--lux-transition), border-color var(--lux-transition);
+  }
+  .sunclk__step:hover:not(:disabled) { color: var(--lux-accent); border-color: var(--lux-accent-border); }
+  .sunclk__step:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
+  .sunclk__step:disabled { opacity: 0.4; cursor: default; }
+  /* Fixed width, so stepping from "1 dag/s" to "3,75 min/s" never shifts the header around it. */
+  .sunclk__rate {
+    min-width: 9.5ch;
+    text-align: center;
+    font-size: var(--lux-text-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 </style>

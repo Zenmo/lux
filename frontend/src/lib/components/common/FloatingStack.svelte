@@ -24,13 +24,18 @@
 </div>
 
 <style>
+  /* Starts where the map's own top-left control starts, because during a hub selection this column IS what
+     stands there: the filter button is hidden and the panel it would open is inside this stack instead. Stops
+     short of the two layer buttons in the bottom-left corner, on the same arithmetic the filter panel uses on
+     its own, so a long picker scrolls rather than covering them. */
   .fs {
     position: fixed;
     left: var(--lux-space-3);
     right: var(--lux-space-3);
-    top: var(--lux-header-offset);
+    top: var(--lux-map-controls-top);
     z-index: 26;
-    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
+    max-height: calc(100vh - var(--lux-map-controls-top) - 2 * var(--lux-map-layer-btn)
+                     - var(--lux-space-2) - 2 * var(--lux-zone-gap));
     overflow-y: auto;
     display: flex;
     flex-direction: column;

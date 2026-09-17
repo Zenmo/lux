@@ -77,18 +77,17 @@
 </aside>
 
 <style>
-  /* A floating band across the top of the map. Starts 44px below the top of the canvas so it clears the
-     mode-title pill App.svelte draws there, and is capped in width so the map's top-right corner stays free
-     for the layers/legend control.
+  /* A floating band across the top of the map, level with the rails, between the filter button in the
+     top-left corner and the legend's flap at the top-right.
      Ink: --lux-on-accent on --lux-accent-fill measures 4.86:1, and both tokens are the same hex in either
      theme, so this band reads identically in light and dark. */
   .ehb {
     position: fixed;
     left: var(--lux-space-3);
     right: var(--lux-space-3);
-    top: calc(var(--lux-header-offset) + 44px);
+    top: var(--lux-header-offset);
     z-index: 26;
-    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - 88px));
+    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - var(--lux-space-5)));
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -102,9 +101,11 @@
   /* Clear of the docked rails, like the filter panel and the overlay strip. */
   @media (min-width: 1024px) {
     .ehb {
-      left: var(--lux-dock-left-clear);
+      /* Right of the filter button in the map's top-left corner and short of the legend's flap at its
+         top-right edge — both sit at this same height. */
+      left: calc(var(--lux-dock-left-clear) + var(--lux-map-control) + var(--lux-zone-gap));
       right: auto;
-      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)));
+      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - var(--lux-map-control) - var(--lux-map-tab) - 2 * var(--lux-zone-gap)));
     }
   }
   /* Placed by a FloatingStack instead of by itself — it keeps its own skin and drops its geometry.

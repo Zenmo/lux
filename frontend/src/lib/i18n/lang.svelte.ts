@@ -8,19 +8,13 @@
 // plain module that READS `langState.current` — which is what `t()` in labels.ts does — is still reactive
 // inside a component. That is what makes the switch re-render every visible label without a page reload.
 
-// A-19-C adds a THIRD switch position, `key` — a display mode, not a language. In it `t()`/`tf()` return the
-// table key itself, so every text on the running app announces the row it comes from (`results.chart.balans`
-// sits on the Balans button). Same idea as i18next's `cimode`. It exists so ONE screenshot per screen is
-// self-annotating: the visible text IS the row in the word list, which answers "which row is this button?"
-// with no OCR and no tagging. See lux-vault\Plans\Research - UI text management (NL-EN).md §4, option C.
+export type Lang = 'nl' | 'en'
 
-export type Lang = 'nl' | 'en' | 'key'
-
-/** The offered switch positions, in the order the switch shows them. `key` is a display mode, not a language. */
-export const LANGS: readonly Lang[] = ['nl', 'en', 'key']
+/** The offered languages, in the order the switch cycles through them. */
+export const LANGS: readonly Lang[] = ['nl', 'en']
 
 export function isLang(v: unknown): v is Lang {
-  return v === 'nl' || v === 'en' || v === 'key'
+  return v === 'nl' || v === 'en'
 }
 
 const KEY = 'lux-lang'
@@ -45,9 +39,6 @@ export function setLanguage(lang: Lang): void {
 
 function apply(lang: Lang): void {
   langState.current = lang
-  // `key` is not a BCP-47 language tag, so the html lang attribute keeps the Dutch reading: the document is
-  // still a Dutch page, only its labels are replaced by their row names. Writing `lang="key"` would lie to
-  // the browser, screen readers and the CSS `:lang()` selector.
-  try { document.documentElement.lang = lang === 'key' ? 'nl' : lang } catch { /* ignore */ }
+  try { document.documentElement.lang = lang } catch { /* ignore */ }
   try { localStorage.setItem(KEY, lang) } catch { /* ignore */ }
 }

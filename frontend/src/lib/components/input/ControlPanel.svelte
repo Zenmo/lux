@@ -131,9 +131,6 @@
   const PAGE_SECTION_TITLE = {
     get el_collective() { return t('controls.section.regional') },
   }
-  // Sliders that start a new visual block within a page (extra spacing before them, no heading) — so a
-  // page mixing two slider groups reads as two groups instead of one long list.
-  const BLOCK_STARTS_AT_SLIDER = new Set(['company_vans_electric_pct'])
   const LOCAL_SECTION_PAGE = 'el_collective'
 
   const ELECTRICITY_TAB_ID = 'electricity'
@@ -403,7 +400,7 @@
             <p class="z1-section" data-testid="z1-section">{PAGE_SECTION_TITLE[page.id]}</p>
           {/if}
           {#each page.sliders ?? [] as def (def.id)}
-            <div class="z1-ctl" class:starts-block={BLOCK_STARTS_AT_SLIDER.has(def.id)}>
+            <div class="z1-ctl">
               {#if def.kind === 'CHECKBOX'}
                 <div class="z1-ctl-main"><Checkbox {def} bind:value={sliderValues[def.id]} {oninput} disabled={busy || !!def.disabled} /></div>
                 <div class="z1-ctl-info"><InfoPopover title={def.label} info={sliderInfo(def)} /></div>
@@ -514,9 +511,6 @@
   /* One control row = the control plus its info button, placed beside the row rather than inside the
      control's own label. */
   .z1-ctl { display: flex; align-items: flex-start; gap: var(--lux-space-1_5); }
-  /* A row that opens a new block inside the page: extra margin on top of the body's own gap, so the
-     break between two groups of sliders reads wider than the space between two rows of one group. */
-  .z1-ctl.starts-block { margin-top: var(--lux-space-3); }
   .z1-ctl-main { flex: 1; min-width: 0; }
   .z1-ctl-info { flex: none; padding-top: 2px; }
 
