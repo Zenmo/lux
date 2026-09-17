@@ -42,12 +42,10 @@ object CatalogMapper {
         GroupDef("mob_companies3", "mobility", "Mobiliteit", "Bedrijven - voertuigmix"),
     )
 
-    private const val DEFAULT_SCENARIO = "Huidige situatie"
-
     fun toResponse(
         catalog: InputCatalog,
         em: EnergyModel,
-        scenario: String?,
+        scenarioUUID: String?,
         residential: Boolean,
     ): CatalogResponse {
         // Bucket the inputs by their group id, preserving first-seen order within a group.
@@ -85,7 +83,7 @@ object CatalogMapper {
             tabs.add(CatalogTab(id = id, label = tabLabels[id]!!, groups = groups))
         }
         return CatalogResponse(
-            scenario = scenario ?: DEFAULT_SCENARIO,
+            scenarioUUID = scenarioUUID,
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             infoTexts = InfoTexts.all(),

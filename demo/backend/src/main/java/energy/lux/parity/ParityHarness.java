@@ -301,21 +301,21 @@ public final class ParityHarness {
 
     /**
      * Apply a scenario by its canonical UI NAME. The harness is name-keyed (goldens carry a name tag) while the
-     * manager is UUID-keyed, so the project's scenario list is what bridges the two. An unknown name THROWS for
+     * scenario manager is UUID-keyed, so the project's scenario list is what bridges the two. An unknown name THROWS for
      * the same reason {@link #normalizeScenario} does: a silent no-op turns this into a wrong-measurement machine.
      */
-    private static void applyNamedScenario(EnergyModel em, ProjectSettings projectData, String scenario) {
+    private static EnergyModel applyNamedScenario(EnergyModel em, ProjectSettings projectData, String scenario) {
         InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
-        ScenarioManager manager = catalog.setScenarioManager();
+        ScenarioManager scenarioManager = catalog.getScenarioManager();
         I_Scenario picked = null;
-        for (I_Scenario candidate : manager.getScenarios()) {
+        for (I_Scenario candidate : scenarioManager.getScenarios()) {
             if (candidate.getScenarioNameDutch().equals(scenario)) {
                 picked = candidate;
                 break;
             }
         }
         if (picked == null) throw new IllegalArgumentException("Project serves no scenario named: " + scenario);
-        manager.applyScenarioByUUID(picked.getScenarioUUID(), em);
+        return scenarioManager.applyScenarioByUUID(picked.getScenarioUUID(), em);
     }
 
     /** Canonical scenario names as the UI radio (and the project's scenario classes) know them. */
@@ -425,7 +425,7 @@ public final class ParityHarness {
             // 07-14 goldens. "Huidige situatie" (the branch above) is unaffected and stays the anchor path.
             // (Pre-existing on top of that, and unrelated: cooking/EV house-selection is aggregate-faithful, not
             // AnyLogic-bit-identical — LoaderRandom != AnyLogic stream.)
-            applyNamedScenario(em, projectData, scenario);
+            em = applyNamedScenario(em, projectData, scenario);
             em.f_updateActiveAssetsMetaData();
         } else {
             // BUSINESSPARK Current<->Future scenario apply (Milestone A). Runs on the freshly-loaded model, before
@@ -433,7 +433,7 @@ public final class ParityHarness {
             // the one definition of what a scenario does. Default "Huidige situatie" re-applies Current (a faithful
             // idempotent no-op) and leaves GB1 + Electrolyser1 paused as loaded, so this stays byte-identical to
             // the pre-scenario BP baseline.
-            applyNamedScenario(em, projectData, scenario);
+            em = applyNamedScenario(em, projectData, scenario);
         }
 
         em.f_runRapidSimulation();

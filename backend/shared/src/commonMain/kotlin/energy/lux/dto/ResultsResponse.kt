@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 @JsExport
 @Serializable
 data class ResultsResponse(
-    val scenario: String? = null,
+    val scenarioUUID: String? = null,
     val engineVersion: String? = null,
     val timeParameters: TimeParametersDto? = null,
     val kpis: ResultsKpisDto? = null,
@@ -26,7 +26,6 @@ data class ResultsResponse(
     val gelijktijdigheid: GelijktijdigheidDto? = null,
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
-    val appliedValues: Map<String, Double> = emptyMap(),
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }

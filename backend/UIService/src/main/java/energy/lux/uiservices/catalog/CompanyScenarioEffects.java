@@ -156,7 +156,7 @@ public final class CompanyScenarioEffects {
 
         // ---- Vehicles (H2 THEN EV per class — "VOLGORDE BELANGRIJK", quirk 7) ----
         // MILESTONE B (live): f_setHydrogen/Electric/PetroleumFuelVehicleSliders + f_createVehicle over
-        // c_orderedVehicles/c_additionalVehicles. Absolute planned targets; conversions reuse trip trackers,
+        // orderedCollections.orderedVehicles/orderedCollections.additionalVehicles. Absolute planned targets; conversions reuse trip trackers,
         // brand-new additional vehicles get default trackers (f_connectTripTracker). REAL EV delta for the fixture.
         VehicleScenario.applyFutureVehicles(em, GC, s);
 

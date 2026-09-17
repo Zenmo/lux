@@ -3,7 +3,12 @@ package energy.lux.uiservices.scenarios;
 import energy.lux.engine.EnergyModel;
 import energy.lux.uiservices.serialization.SerializerUtil;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 public class ScenarioCurrent extends SerializedScenario {
+
+    public static final UUID SCENARIO_CURRENT_UUID = UUID.nameUUIDFromBytes("lux.scenario.current".getBytes(StandardCharsets.UTF_8));
 
     public ScenarioCurrent(EnergyModel energyModel) {
         String scenarioNameDutch =   "Huidige situatie";
@@ -20,6 +25,6 @@ public class ScenarioCurrent extends SerializedScenario {
                                         "consumption profiles of businesses and the current gas consumption for heating.";
         String serializedEngineJSON = SerializerUtil.serialize(energyModel);
 
-        super(scenarioNameDutch, scenarioNameEnglish, scenarioInfoDutch, scenarioInfoEnglish, serializedEngineJSON);
+        super(SCENARIO_CURRENT_UUID, scenarioNameDutch, scenarioNameEnglish, scenarioInfoDutch, scenarioInfoEnglish, serializedEngineJSON);
     }
 }

@@ -242,7 +242,7 @@
   // POST /values.
   $effect(() => {
     registerScenarioSource({
-      read: () => ({ scenario: catalog?.scenario ?? null, values: { ...sliderValues } }),
+      read: () => ({ scenario: scenarioMetas.find((m) => m.scenarioUUID === catalog?.scenarioUUID) ? scenarioLabel(scenarioMetas.find((m) => m.scenarioUUID === catalog?.scenarioUUID)) : null, values: { ...sliderValues } }),
       write: (values) => {
         /** @type {string[]} */ const missing = []
         /** @type {string[]} */ const outOfRange = []
@@ -282,12 +282,11 @@
     ...scenarioMetas.map((meta) => ({ value: meta.scenarioUUID, label: scenarioLabel(meta) })),
     { value: CUSTOM_SCENARIO, label: t('controls.custom') },
   ])
-  // The served scenario travels as its Dutch NAME (chart titles and the company radio compare on it), so the
-  // matching UUID is looked back up here. A name the list does not carry — "Custom" after a manual edit — is
-  // exactly the case the sentinel stands for.
+  // The served scenario travels as its own UUID (`catalog.scenarioUUID`), which is null once the session is
+  // Custom — the state the sentinel stands for, and the one a UUID this list does not carry falls back to.
   const selectedScenario = $derived(
     stagedScenario
-    ?? scenarioMetas.find((m) => m.scenarioNameDutch === catalog.scenario || m.scenarioNameEnglish === catalog.scenario)?.scenarioUUID
+    ?? scenarioMetas.find((m) => m.scenarioUUID === catalog.scenarioUUID)?.scenarioUUID
     ?? CUSTOM_SCENARIO
   )
 
@@ -336,7 +335,7 @@
   /** Text for the Custom scenario's info popover (previously shown as a note under the scenario list).
       Kept as three joined string-table rows rather than raw HTML, since bolding "Custom" would mean
       injecting markup into a translated string. */
-  const customNote = () => `${t('controls.customNote.a')}${t('controls.custom')}${t('controls.customNote.b')}`
+  const customNote = () => `${t('controls.customNote')}${t('controls.custom')}.`
   /** Scenario help: the remake's dynamic `scenario1..6` slots still win, then the scenario's OWN served
       info text (the catalog now carries one per scenario), then the honest placeholder. Custom is not a
       served scenario and gets the note above instead. */

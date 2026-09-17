@@ -20,6 +20,10 @@ public class UserSavedScenarioUtil {
     public static String scenarioInfoForUserSavedScenarioDutch = "Dit is een custom scenario opgeslagen door de gebruiker.";
     public static String scenarioInfoForUserSavedScenarioEnglish = "This is a custom scenario saved by the user.";
 
+    public static UUID userScenarioUUID(String upluxScenarioId){
+        return UUID.nameUUIDFromBytes(("lux.scenario.user:" + upluxScenarioId).getBytes(StandardCharsets.UTF_8));
+    }
+
     public static List<I_Scenario> getStoredUserSavedScenarios(UserScenarioRepository userScenarioRepository){
         if (userScenarioRepository == null) {
             System.out.println("No user scenario repository found, no user scenarios have been loaded in.");
@@ -45,7 +49,7 @@ public class UserSavedScenarioUtil {
             String energyModelJSON;
             try(InputStream inputStream = userScenarioRepository.fetchUserScenarioContent(scenarioSummary.getId())){
                 energyModelJSON = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
-                userSavedScenarios.add(new SerializedScenario(scenarioName, scenarioName, scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
+                userSavedScenarios.add(new SerializedScenario(userScenarioUUID(scenarioSummary.getId()), scenarioName, scenarioName, scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
             }
             catch (IOException e) {
                 System.out.println("Loading user saved scenario has failed.");

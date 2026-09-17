@@ -46,8 +46,8 @@ constructor(
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
         val em: EnergyModel = spec.loader.get().loadAndBuild()
-        em.f_runRapidSimulation()
         val catalog = InputCatalog.forProject(em, spec.config, spec.userScenarioRepository)
+        em.f_runRapidSimulation()
         System.out.printf(
             "[SessionService] dataset '%s' ready in %d ms (%d active GCs)%n",
             dataset,

@@ -46,9 +46,9 @@ public final class RunWoonwijkScenarios {
 
     private static final List<String> SCENARIOS = List.of("Huidige situatie", "2030: Netcongestie", "2030: Oplossing");
 
-    /** The runner is name-keyed (the table below is written in UI names); the manager is UUID-keyed. */
+    /** The runner is name-keyed (the table below is written in UI names); the scenario manager is UUID-keyed. */
     private static java.util.UUID uuidOfScenario(InputCatalog catalog, String scenario) {
-        for (I_Scenario candidate : catalog.setScenarioManager().getScenarios()) {
+        for (I_Scenario candidate : catalog.getScenarioManager().getScenarios()) {
             if (candidate.getScenarioNameDutch().equals(scenario)) return candidate.getScenarioUUID();
         }
         throw new IllegalArgumentException("Project serves no scenario named: " + scenario);
@@ -70,7 +70,7 @@ public final class RunWoonwijkScenarios {
             EnergyModel em = loader.loadAndBuild();
 
             InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
-            catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
+            em = catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
             em.f_updateActiveAssetsMetaData();
             em.f_runRapidSimulation();
             long tRun = System.currentTimeMillis();

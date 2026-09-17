@@ -33,10 +33,10 @@ import java.util.*;
  * <p><b>Slider ranges.</b> The source computes them in {@code f_setGCCapacitySliderPresets} /
  * {@code f_setPVSliderPresets} / {@code f_setBatSliderPresets} from {@code p_scenarioSettings_Current}, the
  * per-company scenario-settings object the loader fills at load. That class is NOT ported to lux2 (there is no
- * {@code J_CompanyScenarioSettings} in {@code energy.lux.*}), so the "current" values come from a
- * {@link Baseline} snapshot the server takes the first time a connection's catalogue is requested — which is
- * before any company mutation can have happened, so it holds the loaded values. DECLARED, not hidden: if a
- * scenario reload swaps the model, the server drops its baselines with it.
+ * {@code J_CompanyScenarioSettings} in {@code energy.lux.*}), so the loaded values are read off the connection
+ * itself: {@code v_liveAssetsMetaData.initialPV_kW} and {@code initialBatteryStorageCapacity_MWh}, both written
+ * at load, and the live physical capacity, which no served control can change. Nothing about the ranges lives
+ * beside the model, so they follow it when a scenario replaces it.
  *
  * <p><b>Provisional (Track K standing constraint).</b> Additive; moves to the middle layer when Erik's API
  * design (issue #2) lands.
@@ -44,6 +44,8 @@ import java.util.*;
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CompanyCatalog {
+
+    private static final int NO_PRESET_SELECTED = -1;
 
     private CompanyCatalog() {}
 
@@ -68,39 +70,13 @@ public final class CompanyCatalog {
 
     // ------------------------------------------------------------------ baseline
 
-    /**
-     * The loaded values a company slider's range is measured against — the headless stand-in for
-     * {@code p_scenarioSettings_Current} (see the class comment). Taken once per connection per model.
-     */
-    public record Baseline(double pv_kW, double battery_kWh, double delivery_kW, double feedin_kW,
-                           double physical_kW) {}
-
-    /** Snapshot the current live values of one connection as its baseline. */
-    public static Baseline snapshot(GridConnection gc) {
-        return new Baseline(
-                CompanyEffects.installedPV_kW(gc),
-                CompanyEffects.installedBattery_kWh(gc),
-                gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
-                gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
-                gc.v_liveConnectionMetaData.getPhysicalCapacity_kW());
-    }
-
     // ------------------------------------------------------------------ the document
 
     /**
      * The {@code GET /company} document for one connection: identity, the owner's other connections
      * ({@code cb_selectGC}), all 43 controls grouped as the screen groups them, and the coverage counters.
      */
-    public static Map<String, Object> toMap(EnergyModel em, GridConnection gc, Baseline base) {
-        return toMap(em, gc, base, null);
-    }
-
-    /**
-     * As {@link #toMap(EnergyModel, GridConnection, Baseline)}, with the session's current scenario name so the
-     * per-company scenario radio (G5-B3) shows which of the three positions the model is actually in instead of
-     * always claiming "Custom".
-     */
-    public static Map<String, Object> toMap(EnergyModel em, GridConnection gc, Baseline base, String areaScenario) {
+    public static Map<String, Object> toMap(EnergyModel em, GridConnection gc) {
         LinkedHashMap<String, Object> root = new LinkedHashMap<>();
         root.put("id", gc.p_gridConnectionID);
         root.put("type", gc.getClass().getSimpleName());
@@ -109,16 +85,16 @@ public final class CompanyCatalog {
         // t_companyName's TextCode is p_companyName, and f_setCompanyUI fills it with GC.p_ownerID (UI_company
         // Functions.java:1338) — so the screen's "company name" IS the owner id, verbatim.
         root.put("owner", gc.p_ownerID);
-        root.put("physicalCapacity_kW", base.physical_kW());
+        root.put("physicalCapacity_kW", gc.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         root.put("contractedDelivery_kW", gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
         root.put("contractedFeedin_kW", gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
         root.put("ownedConnections", ownedConnections(gc));
 
         List<Object> groups = new ArrayList<>();
         groups.add(group("identity", "Geselecteerde Aansluiting", identityControls(gc)));
-        groups.add(group("scenario", "Scenario", scenarioControls(em, gc, areaScenario)));
-        groups.add(group("grid", "Aansluiting", gridControls(gc, base)));
-        groups.add(group("electricity", "Elektriciteit", electricityControls(em, gc, base)));
+        groups.add(group("scenario", "Scenario", scenarioControls(em, gc)));
+        groups.add(group("grid", "Aansluiting", gridControls(gc)));
+        groups.add(group("electricity", "Elektriciteit", electricityControls(em, gc)));
         groups.add(group("heat", "Warmte", heatControls(gc)));
         groups.add(group("mobility", "Transport", mobilityControls(em, gc)));
         groups.add(group("tripconfig", "Rijtijden configureren", tripConfigControls(em, gc)));
@@ -190,20 +166,20 @@ public final class CompanyCatalog {
      * {@code CompanyScenarioEffects.applyFutureToCompany} — is a verbatim port of
      * {@code f_setScenarioFuture}.
      *
-     * <p>Index 0 ("Huidige situatie") no longer applies anything HERE. The current situation is a whole-model
-     * snapshot ({@code ScenarioCurrent} extends {@code SerializedScenario}) and a snapshot cannot be restored for
-     * a single connection, so it is the AREA scenario that carries it.
+     * <p>This is a PRESET button, not a state: nothing about the area scenario decides which position it shows,
+     * and it is served with no option selected because none of them describes where the connection is. Index 0
+     * applies nothing yet — the current situation is a whole-model snapshot ({@code ScenarioCurrent} extends
+     * {@code SerializedScenario}) and a snapshot cannot be restored for a single connection, so a per-company
+     * "current" preset needs its own driver first.
      *
-     * <p>Index 2 ("Custom") is what the source's radio shows after any manual edit; selecting it applies nothing,
-     * which is also what the source does (its ActionCode has no Custom branch). A connection the loader gave no
-     * scenario record ({@code scenarioTracked: false}) can only be Custom — the driver early-returns for it — and
-     * that is stated on the row instead of pretending the choice does something.
+     * <p>A connection the loader gave no scenario record ({@code scenarioTracked: false}) has nothing either
+     * preset could apply, and the row says so instead of pretending the choice does something.
      */
-    private static List<Object> scenarioControls(EnergyModel em, GridConnection gc, String areaScenario) {
+    private static List<Object> scenarioControls(EnergyModel em, GridConnection gc) {
         List<Object> out = new ArrayList<>();
         boolean tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) || em.c_scenarioMap_Future.containsKey(gc.p_uid);
         Map<String, Object> m = radio("rb_scenariosPrivateUI", "Selecteer een scenario",
-                List.of("Huidige situatie", "Toekomstplannen", "Custom"), scenarioRadioIndex(areaScenario),
+                List.of("Huidige situatie", "Toekomstplannen"), NO_PRESET_SELECTED,
                 true, null, "f_setScenario(rb_scenariosPrivateUI.getValue())");
         m.put("scenarioTracked", tracked);
         if (!tracked) {
@@ -216,25 +192,14 @@ public final class CompanyCatalog {
         return out;
     }
 
-    /**
-     * The radio index the source's own {@code f_setScenario} leaves behind: 0 for the current situation, 1 for
-     * the future plans, 2 (Custom) for anything else — including every named area scenario that is not one of
-     * those two, because for a single company those differ from "Huidig" only through manual state.
-     */
-    private static int scenarioRadioIndex(String areaScenario) {
-        if ("Huidige situatie".equals(areaScenario)) return 0;
-        if ("Toekomstplannen".equals(areaScenario)) return 1;
-        return 2;
-    }
-
-    private static List<Object> gridControls(GridConnection gc, Baseline base) {
+    private static List<Object> gridControls(GridConnection gc) {
         List<Object> out = new ArrayList<>();
         // f_setGCCapacitySliderPresets: min 0, max = the connection's PHYSICAL capacity, step 1 (kW).
         out.add(slider("sl_GCCapacityCompany", "Contr. capaciteit (af.)", "kW",
-                0, base.physical_kW(), 1, gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
+                0, gc.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1, gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
                 true, null, "f_setGCCapacity(GC, v, \"DELIVERY\")"));
         out.add(slider("sl_GCCapacityCompany_Feedin", "Contr. capaciteit (te.)", "kW",
-                0, base.physical_kW(), 1, gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
+                0, gc.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1, gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
                 true, null, "f_setGCCapacity(GC, v, \"FEEDIN\")"));
         out.add(checkbox("cb_curtailmentCompany", "Curtailment opwek",
                 gc.f_isAssetManagementActive(I_CurtailManagement.class), true, null,
@@ -242,17 +207,19 @@ public final class CompanyCatalog {
         return out;
     }
 
-    private static List<Object> electricityControls(EnergyModel em, GridConnection gc, Baseline base) {
+    private static List<Object> electricityControls(EnergyModel em, GridConnection gc) {
         List<Object> out = new ArrayList<>();
         // f_setPVSliderPresets: min = baseline PV, max = roof potential, with the source's own flat-roof guard.
-        double pvMin = Math.round(base.pv_kW());
+        double initialPV_kW = gc.v_liveAssetsMetaData.initialPV_kW != null ? gc.v_liveAssetsMetaData.initialPV_kW : 0.0;
+        double initialBattery_kWh = (gc.v_liveAssetsMetaData.initialBatteryStorageCapacity_MWh != null ? gc.v_liveAssetsMetaData.initialBatteryStorageCapacity_MWh : 0.0) * 1000.0;
+        double pvMin = Math.round(initialPV_kW);
         double pvMax = Math.round(CompanyEffects.roofPVPotential_kW(em, gc));
         if (pvMax <= pvMin) pvMax = pvMin + 1000;
         out.add(slider("sl_rooftopPVCompany", "PV vermogen", "kW", pvMin, pvMax, 1,
                 CompanyEffects.installedPV_kW(gc), true, null, "f_setPVSystem(GC, v)"));
         // f_setBatSliderPresets: min = baseline battery, max = max(2*min, 1000 + 1000*ceil(currentPV/1000)).
-        double batMin = Math.round(base.battery_kWh());
-        double batMax = Math.max(batMin * 2, 1000 + 1000 * Math.ceil(base.pv_kW() / 1000.0));
+        double batMin = Math.round(initialBattery_kWh);
+        double batMax = Math.max(batMin * 2, 1000 + 1000 * Math.ceil(initialPV_kW / 1000.0));
         out.add(slider("sl_batteryCompany", "Batterij capaciteit", "kWh", batMin, batMax, 1,
                 CompanyEffects.installedBattery_kWh(gc), true, null, "f_setBattery(GC, v)"));
         // f_setDemandReductionSliderPresets: the three savings sliders share p_min/maxSavingsSliders_default.
@@ -521,10 +488,8 @@ public final class CompanyCatalog {
                 case "rb_scenariosPrivateUI" -> {
                     int choice = (int) Math.round(v);
                     if (choice == 1) CompanyScenarioEffects.applyFutureToCompany(em, gc);
-                    // choice 0 = Huidige situatie: nothing is applied per connection. The current situation is a
-                    // whole-model snapshot now (ScenarioCurrent extends SerializedScenario), and a snapshot cannot
-                    // be restored for one connection — it is the area scenario that carries it.
-                    // choice 2 = Custom: the source's radio has no Custom branch either — nothing is applied.
+                    // choice 0 = Huidige situatie: nothing is applied yet. Restoring one connection to its own
+                    // current record needs a per-company driver; the whole-model snapshot cannot do it.
                 }
                 case "rb_heatingTypePrivateUI" -> CompanyEffects.setHeatingType(em, gc, HEATING_OPTIONS.get((int) Math.round(v)));
                 case "gr_GCisPausedScreenText" ->

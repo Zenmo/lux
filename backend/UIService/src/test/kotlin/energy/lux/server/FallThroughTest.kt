@@ -54,7 +54,7 @@ class FallThroughTest {
             ) {
                 override fun getCatalog(): energy.lux.dto.CatalogResponse =
                     energy.lux.dto.CatalogResponse(
-                        scenario = "Custom",
+                        scenarioUUID = null,
                         scenarios = listOf(
                 energy.lux.dto.ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
             ),

@@ -64,7 +64,7 @@ class ApiServerTest {
     @Test
     fun getResultsDataReturnsTheWholeShape() {
         val results = ResultsData(
-            scenario = "Custom",
+            scenarioUUID = null,
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5),
             yearBalance_kW = arrayOf(10.0, -5.0),
         )
@@ -135,7 +135,7 @@ class ApiServerTest {
 
     @Test
     fun anAbsentScopeIsTheArea() {
-        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenario = "Custom"))))
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenarioUUID = null))))
 
         val response = handler(Request(GET, "/results-data?dataset=businesspark"))
 
@@ -308,7 +308,7 @@ class ApiServerTest {
         // Wiring + serialization only: the mapper reads live values off the model, so a bare
         // EnergyModel cannot exercise it (same as the company catalogue). Route shape is what is pinned.
         val catalog = energy.lux.dto.CatalogResponse(
-            scenario = "Custom",
+            scenarioUUID = null,
             scenarios = listOf(
                 energy.lux.dto.ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
             ),

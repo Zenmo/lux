@@ -32,17 +32,15 @@ public class ScenarioManager {
         scenarios.addAll(projectScenarios);
     }
 
-    public void applyScenarioByUUID(UUID scenarioUUID, EnergyModel energyModel){
-        applyScenario(getScenarioByUUID(scenarioUUID), energyModel);
+    public EnergyModel applyScenarioByUUID(UUID scenarioUUID, EnergyModel energyModel){
+        return applyScenario(getScenarioByUUID(scenarioUUID), energyModel);
     }
-        protected void applyScenario(I_Scenario scenario, EnergyModel energyModel){
+        protected EnergyModel applyScenario(I_Scenario scenario, EnergyModel energyModel){
             //First always set to current scenario if selected scenario doesn't use a serialized scenario, to function as a hard model reset.
-            if(!(scenario instanceof SerializedScenario)){
-                scenarioCurrent.applyScenario(energyModel);
-            }
+            EnergyModel baseModel = scenario instanceof SerializedScenario ? energyModel : scenarioCurrent.applyScenario(energyModel);
 
-            //Then apply scenario
-            scenario.applyScenario(energyModel);
+            //Then apply scenario, onto the model the reset produced
+            return scenario.applyScenario(baseModel);
         }
 
     //Setters
@@ -54,13 +52,6 @@ public class ScenarioManager {
     }
     public void removeScenario(I_Scenario scenario){
         scenarios.remove(scenario);
-    }
-
-    public void replaceScenarioCurrent(ScenarioCurrent newScenarioCurrent){
-        ScenarioCurrent currentScenarioCurrent = (ScenarioCurrent) findFirst(scenarios, scenario -> scenario instanceof ScenarioCurrent);
-        int currentScenarioCurrentIndex = scenarios.indexOf(currentScenarioCurrent);
-        scenarios.remove(currentScenarioCurrent);
-        scenarios.add(currentScenarioCurrentIndex, newScenarioCurrent);
     }
 
     //Getters

@@ -5,6 +5,7 @@ import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract;
 import energy.lux.engine.gridconnections.GridConnection;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -292,6 +293,31 @@ public final class CapacitySharingEffects {
         for (GridConnection GC : em.f_getActiveGridConnections()) {
             GC.v_liveConnectionMetaData.clearSharedCapacityManagers();
         }
+    }
+
+    /**
+     * Every contract the model carries, first-seen order, each one once: a contract registers itself on BOTH
+     * the receiving and the sending connection, so the same object is reached twice while walking them.
+     */
+    public static List<J_CapacitySharingContract> getAllCapacitySharingContracts(EnergyModel em) {
+        List<J_CapacitySharingContract> contracts = new ArrayList<>();
+        for (GridConnection GC : em.f_getActiveGridConnections()) {
+            for (J_CapacitySharingContract contract : GC.v_liveConnectionMetaData.getCapacitySharingContracts()) {
+                if (!containsIdentical(contracts, contract)) {
+                    contracts.add(contract);
+                }
+            }
+        }
+        return contracts;
+    }
+
+    private static boolean containsIdentical(List<J_CapacitySharingContract> contracts, J_CapacitySharingContract contract) {
+        for (J_CapacitySharingContract existing : contracts) {
+            if (existing == contract) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** True when any active GC carries a contract — the headless stand-in for the remove button's enabled flip. */

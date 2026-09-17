@@ -78,7 +78,7 @@ class ClientRoundTripTest {
     @Test
     fun ktorClientFetchesResultsData() {
         val fixture = ResultsData(
-            scenario = "Custom",
+            scenarioUUID = null,
             engineVersion = "test",
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
@@ -95,7 +95,7 @@ class ClientRoundTripTest {
         try {
             val result = await { client.fetchResultsData("businesspark") }
 
-            assertEquals("Custom", result.scenario)
+            assertNull(result.scenarioUUID)
             assertEquals(1234.5, result.kpis.totalElectricityConsumed_MWh)
             assertNull(result.kpis.modelSelfSufficiency_fr)
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
@@ -120,7 +120,7 @@ class ClientRoundTripTest {
      */
     @Test
     fun ktorClientFetchesEveryScope() {
-        val area = ResultsData(scope = ResultsScope.ModelScope(), scenario = "Custom")
+        val area = ResultsData(scope = ResultsScope.ModelScope(), scenarioUUID = null)
         val gc = ResultsData(
             scope = ResultsScope.ConnectionScope(id = "GC-1"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
@@ -138,7 +138,7 @@ class ClientRoundTripTest {
         try {
             val readArea = await { client.fetchResultsData("businesspark") }
             assertInstanceOf(ResultsScope.ModelScope::class.java, readArea.scope)
-            assertEquals("Custom", readArea.scenario)
+            assertNull(readArea.scenarioUUID)
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
             assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)
@@ -169,7 +169,7 @@ class ClientRoundTripTest {
     @Test
     fun ktorClientFetchesCatalog() {
         val catalog = CatalogResponse(
-            scenario = "Custom",
+            scenarioUUID = null,
             scenarios = listOf(
                 ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
             ),
@@ -224,7 +224,7 @@ class ClientRoundTripTest {
         try {
             val result = await { client.fetchCatalog("businesspark") }
 
-            assertEquals("Custom", result.scenario)
+            assertNull(result.scenarioUUID)
             assertEquals(listOf("Huidige situatie"), result.scenarios.map { it.scenarioNameDutch })
             assertEquals(0.25, result.settings.timeStep_h)
             assertEquals("model", result.settings.source["timeStep_h"])

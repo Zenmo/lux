@@ -6,7 +6,6 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.catalog.*;
-import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.results.RapidRunSerializer;
 import energy.lux.uiservices.scenarios.*;
 import energy.lux.service.SessionRegistry;
@@ -24,7 +23,7 @@ import java.util.concurrent.*;
  *
  * <ul>
  *   <li>{@code POST /values?dataset=...} — body {@code {scenarioUUID?, values?}}; applies a whole batch, runs ONE
- *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload + {@code appliedValues}</li>
+ *       {@code f_runRapidSimulation}, returns the {@code toUiJson} payload</li>
  * </ul>
  *
  * <p>This is a legacy class. New endpoints should be added through the http4k server
@@ -73,7 +72,7 @@ public final class CatalogServer {
             int n = TripConfiguration.resetToOriginal(s.em, gc);
             out.put("action", "reset");
             out.put("vehiclesChanged", n);
-            if (n > 0) s.scenario = "Custom";
+            if (n > 0) s.markCustom();
             return out;
         }
         OL_VehicleType type = OL_VehicleType.valueOf(String.valueOf(tc.get("vehicleType")).toUpperCase());
@@ -101,7 +100,7 @@ public final class CatalogServer {
         if (activeDays.isEmpty()) activeDays.addAll(List.of(OL_Days.values()));
 
         int n = TripConfiguration.confirm(s.em, gc, type, matrix, km, dailyDistinction, activeDays);
-        s.scenario = "Custom";
+        s.markCustom();
         out.put("action", "confirm");
         out.put("vehicleType", type.toString());
         out.put("vehiclesChanged", n);
@@ -143,37 +142,17 @@ public final class CatalogServer {
                 //    Custom branch here — a manual edit is what flips the session to Custom, in step 2.
                 Object scenarioObj = body.get("scenarioUUID");
                 if (scenarioObj instanceof String scenarioUUID && !scenarioUUID.isBlank()) {
-                    I_Scenario selected = s.catalog.setScenarioManager().getScenarioByUUID(UUID.fromString(scenarioUUID));
+                    I_Scenario selected = s.catalog.getScenarioManager().getScenarioByUUID(UUID.fromString(scenarioUUID));
                     if (selected == null) {
                         throw new IllegalArgumentException("Unknown scenarioUUID: " + scenarioUUID);
                     }
-                    // The NAME still travels onwards: chart labels, the results deltas and the company radio all
-                    // compare against it (CompanyMapper.scenarioRadioIndex), so the session keeps holding one.
-                    s.scenario = selected.getScenarioNameDutch();
-                    if (s.residential) {
-                        s.customGcs.removeAll(s.em);
-                        // Woonwijk: household presets apply in place on the live model (set-to-target effects).
-                        s.catalog.applyScenarioByUUID(UUID.fromString(scenarioUUID), s.em);
-                    } else {
-                        // Bedrijventerrein: the scenario physics is delta-based and f_setActive tail-appends, so it is
-                        // ONLY faithful on a FRESH load (chaining scenarios in one loaded model is not). Reload the
-                        // dataset, apply the scenario BEFORE the batched rapid run, then swap the session's model +
-                        // rebuild its catalog against it. The scenario is applied through the CURRENT catalog's
-                        // manager onto the fresh model: a scenario reads the model it is handed, so it does not
-                        // belong to either one, and the incoming UUID is the one THIS catalog handed out.
-                        EnergyModel fresh = sessions.createEnergyModel(s.dataset);
-                        s.catalog.applyScenarioByUUID(UUID.fromString(scenarioUUID), fresh);
-                        s.em = fresh;
-                        modelWasReloaded = true;
-                        s.catalog = InputCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig(), sessions.getDatasetSpec(s.dataset).getUserScenarioRepository());
-                        s.appliedValues.clear(); // manual edits do not survive a fresh reload
-                        s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
-                        // …and neither do capacity-sharing contracts: they lived on the OLD model's
-                        // connections, which this fresh load just replaced. Dropping the list keeps
-                        // /capacity-sharing honest instead of listing contracts nothing carries any more.
-                        s.capacitySharingContracts.clear();
-                        s.customGcs.forget();
-                    }
+                    s.scenarioUUID = selected.getScenarioUUID().toString();
+                    s.em = s.catalog.applyScenarioByUUID(UUID.fromString(scenarioUUID), s.em);
+                    // Every scenario replaces the model: a SerializedScenario (Huidige situatie, and every
+                    // user-saved one) IS a deserialized model, and any other scenario is applied on top of the
+                    // one the hard reset deserialized. So the year is always unrun here, and step 3 may never
+                    // skip its recompute — /results on an unrun model is an HTTP 500 and an empty screen.
+                    modelWasReloaded = true;
                 }
 
                 // 2. explicit slider values (a manual edit flips the scenario to Custom, per ARCHITECTURE §1d)
@@ -186,8 +165,7 @@ public final class CatalogServer {
                         }
                     }
                     s.catalog.applyValues(s.em, values);
-                    s.appliedValues.putAll(values);
-                    s.scenario = "Custom";
+                    s.markCustom();
                 }
 
                 // 3. ONE batched recompute (headless f_resetSettings -> runSimulation), then return the payload.
@@ -197,13 +175,12 @@ public final class CatalogServer {
                 //    stand waar de knop is losgelaten. Het jaar doorrekenen is de dure helft en blijft aan de
                 //    knop hangen; tot dan toont de resultatenkolom het laatst doorgerekende beeld, zoals hij
                 //    zelf ook zegt. Antwoord is alleen {scenario, values} - geen KPI's, want die zijn nog oud.
-                // ...maar NOOIT overslaan als het model zojuist is vervangen. De scenario-tak van
-                // Bedrijventerrein laadt een VERS model en dat heeft nog geen enkele doorrekening achter de rug;
-                // /results zou er dan op stuk lopen (waargenomen: HTTP 500 en een leeg scherm). Woonwijk past
-                // zijn scenario in het bestaande, al doorgerekende model toe en mag wel overslaan.
+                // ...maar NOOIT overslaan als het model zojuist is vervangen. Een scenario levert altijd een
+                // vers gedeserialiseerd model op dat nog geen enkele doorrekening achter de rug heeft;
+                // /results zou er dan op stuk lopen (waargenomen: HTTP 500 en een leeg scherm).
                 if ("false".equals(queryParams(ex.getRequestURI()).get("recompute")) && !modelWasReloaded) {
                     Map<String, Object> applied = new LinkedHashMap<>();
-                    applied.put("scenario", s.scenario);
+                    applied.put("scenarioUUID", s.scenarioUUID);
                     applied.put("values", s.catalog.currentValues(s.em));
                     applied.put("ranges", s.catalog.currentRanges(s.em));
                     sendJson(ex, 200, mapper.writeValueAsString(applied));

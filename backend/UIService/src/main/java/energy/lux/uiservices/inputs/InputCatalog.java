@@ -18,15 +18,23 @@ import java.util.UUID;
  * Every {@link InputDef} a project serves, in one place: the three domain classes each build their own half of
  * the interface, this puts them end to end and is what the server talks to.
  *
- * <p><b>One catalog belongs to one model.</b> The domain classes capture per-session state at construction —
- * the ordered collections the effects walk, the seeded RNGs, the grid-connection lists the readers count over —
- * so a catalog is only valid for the {@link EnergyModel} it was built from. Swap the model (a fresh load for a
- * businesspark scenario, say) and build a new catalog against it; do not carry the old one over.
+ * <p><b>One catalog serves a dataset, not one {@link EnergyModel} instance.</b> A dataset produces many of
+ * those over a session: the one the loader built, then a fresh deserialized one after every scenario press.
+ * Every {@link InputDef} resolves the connections it reads and writes from the instance it is HANDED, through
+ * {@code GridConnectionGetters}, and the orders the effects walk live on that same instance
+ * ({@code EnergyModel.orderedCollections}). So the catalog survives {@code SimulationSession.em} being replaced,
+ * and is built once per session.
  *
- * <p>The three domain instances are held rather than discarded. The effect lambdas capture them anyway, so this
- * does not change what stays alive — it makes the ownership of those ordered collections explicit instead of
- * implicit in a closure, keeps them reachable for tests, and gives the pending vehicles-per-charger handover
- * somewhere to be passed in ({@code new MobilityInputs(em, vehiclesPerCharger)}).
+ * <p>What it does still decide at construction is COMPOSITION: which inputs exist at all. The domain classes
+ * gate on the instance they are built from — houses, companies or public chargers present, {@code avgPTPower_kWpm2
+ * > 0}, which vehicle classes companies own. Those answers are stable across a scenario swap within one dataset,
+ * but not by construction: a scenario that adds a vehicle class a project had none of leaves that class without
+ * a slider until the catalog is rebuilt.
+ *
+ * <p>The three domain instances are held rather than discarded. They own the seeded RNGs the cooking, airco and
+ * private-EV effects draw from — session streams, not model state — and it keeps them reachable for tests and
+ * gives the pending vehicles-per-charger handover somewhere to be passed in ({@code new MobilityInputs(em,
+ * vehiclesPerCharger)}).
  *
  * <p>{@link ProjectSettings} stops here: it says which scenario list a project has and feeds the {@code settings}
  * block of the catalog document, neither of which is any of the domain classes' business.
@@ -82,10 +90,10 @@ public final class InputCatalog {
     public List<ScenarioMetaData> getScenariosMetaDataKotlin() {
         return this.scenarioManager.getScenariosMetaDataKotlin();
     }
-    public void applyScenarioByUUID(UUID scenarioUUID, EnergyModel em) {
-        this.scenarioManager.applyScenarioByUUID(scenarioUUID, em);
+    public EnergyModel applyScenarioByUUID(UUID scenarioUUID, EnergyModel em) {
+        return this.scenarioManager.applyScenarioByUUID(scenarioUUID, em);
     }
-    public ScenarioManager setScenarioManager(){
+    public ScenarioManager getScenarioManager(){
         return scenarioManager;
     }
 
