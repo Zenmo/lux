@@ -21,6 +21,7 @@ import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
+import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
 
 /**
@@ -37,11 +38,6 @@ constructor(
     @JvmField val dataset: String,
     @JvmField val residential: Boolean,
     @JvmField val label: String,
-    /**
-     * Loads a fresh model and its catalog for a scenario that must be applied to a fresh model.
-     * Null for sessions that cannot reload; only consulted for non-residential scenarios.
-     */
-    private val reloadForScenario: ((String) -> Pair<EnergyModel, InputCatalog>)? = null,
 ) {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
@@ -58,46 +54,31 @@ constructor(
      * [recompute] false — the engine's own slider standings without running the year.
      *
      * A scenario selection applies that scenario's presets first; explicit values apply on top and
-     * flip the session to `Custom`. A non-residential scenario is delta-based and only faithful on a
-     * fresh model, so it goes through [reloadForScenario] and drops everything that belonged to the
-     * replaced model; a residential one applies in place. The year is never skipped when the model was
-     * reloaded, since a fresh model has no results to report.
+     * flip the session to Custom. Every scenario replaces the model — a SerializedScenario IS a
+     * deserialized one, and any other is applied on top of the model the hard reset deserialized — so the
+     * year is never skipped after one: a model that has not been run has no results to report.
      *
      * See [energy.lux.endpoints.ValuesEndpoint].
      */
     open fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = synchronized(this) {
-        var modelWasReloaded = false
-        val requestedScenario = request.scenario
-        if (!requestedScenario.isNullOrBlank()) {
-            scenario = requestedScenario
-            if (requestedScenario != CUSTOM_SCENARIO) {
-                if (residential) {
-                    customGcs.removeAll(em)
-                    catalog.applyScenario(em, requestedScenario)
-                } else {
-                    val (fresh, freshCatalog) = reloadForScenario?.invoke(requestedScenario)
-                        ?: throw IllegalStateException("this session cannot reload for a scenario")
-                    em = fresh
-                    catalog = freshCatalog
-                    modelWasReloaded = true
-                    // Manual edits, company baselines and capacity-sharing contracts all referenced the
-                    // replaced model, so none of them survive a fresh load.
-                    appliedValues.clear()
-                    companyBaselines.clear()
-                    capacitySharingContracts.clear()
-                    customGcs.forget()
-                }
-            }
+        var modelWasReplaced = false
+        val requestedScenarioUUID = request.scenarioUUID
+        if (!requestedScenarioUUID.isNullOrBlank()) {
+            val uuid = UUID.fromString(requestedScenarioUUID)
+            val selected = catalog.getScenarioManager().getScenarioByUUID(uuid)
+                ?: throw IllegalArgumentException("Unknown scenarioUUID: $requestedScenarioUUID")
+            scenarioUUID = selected.scenarioUUID.toString()
+            em = catalog.applyScenarioByUUID(uuid, em)
+            modelWasReplaced = true
         }
         if (request.values.isNotEmpty()) {
             catalog.applyValues(em, request.values)
-            appliedValues.putAll(request.values)
-            scenario = CUSTOM_SCENARIO
+            markCustom()
         }
-        if (!recompute && !modelWasReloaded) {
+        if (!recompute && !modelWasReplaced) {
             ValuesResult.Applied(
                 ValuesAppliedResponse(
-                    scenario = scenario,
+                    scenarioUUID = scenarioUUID,
                     values = catalog.currentValues(em),
                     ranges = catalog.currentRanges(em).mapValues { it.value.toList() },
                 )
@@ -894,8 +875,6 @@ CatalogMapper.toResponse(catalog, em, scenarioUUID, residential)
 
         /** The same literal `toUiMap` writes, so every scope reports the same engine build. */
         const val ENGINE_VERSION = "zero-headless-phase2"
-
-        const val CUSTOM_SCENARIO = "Custom"
 
         private val ASSET_SHAPES = setOf(
             OL_GISObjectType.CHARGER,

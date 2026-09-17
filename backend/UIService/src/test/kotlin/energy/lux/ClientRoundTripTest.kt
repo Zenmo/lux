@@ -264,11 +264,11 @@ class ClientRoundTripTest {
         ) {
             override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult =
                 if (recompute) {
-                    ValuesResult.Recomputed(ResultsResponse(scenario = "Custom", engineVersion = "test"))
+                    ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))
                 } else {
                     ValuesResult.Applied(
                         ValuesAppliedResponse(
-                            scenario = "Custom",
+                            scenarioUUID = null,
                             values = mapOf("household_rooftop_pv_pct" to 42.0),
                             ranges = mapOf("household_rooftop_pv_pct" to listOf(10.0, 100.0)),
                         )
@@ -279,15 +279,15 @@ class ClientRoundTripTest {
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
             val recomputed = await {
-                client.postValues("businesspark", "Custom", arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
+                client.postValues("businesspark", null, arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
             }
-            assertEquals("Custom", recomputed.scenario)
+            assertNull(recomputed.scenarioUUID)
             assertEquals("test", recomputed.engineVersion)
 
             val applied = await {
                 client.applyValues("businesspark", arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
             }
-            assertEquals("Custom", applied.scenario)
+            assertNull(applied.scenarioUUID)
             assertEquals(42.0, applied.values["household_rooftop_pv_pct"])
             assertEquals(listOf(10.0, 100.0), applied.ranges["household_rooftop_pv_pct"])
         } finally {

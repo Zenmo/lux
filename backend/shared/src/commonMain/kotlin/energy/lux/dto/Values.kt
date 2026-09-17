@@ -6,8 +6,9 @@ import kotlinx.serialization.Serializable
 /**
  * Request body of `POST /values`: a scenario to select and/or slider values to apply.
  *
- * Both fields are optional. A scenario selection applies that scenario's presets; explicit values
- * are then applied on top and mark the session `Custom`. An empty request is a deliberate re-run of
+ * Both fields are optional. A scenario is addressed by its UUID, the one `GET /catalog` handed out in
+ * [ScenarioMetaData]; its presets apply first and explicit values on top, which marks the session Custom —
+ * Custom being the absence of a scenario, so it is never posted. An empty request is a deliberate re-run of
  * whatever the model holds.
  *
  * See [energy.lux.endpoints.ValuesEndpoint] and `SimulationSession.updateValues`.
@@ -15,7 +16,7 @@ import kotlinx.serialization.Serializable
 @JsExport
 @Serializable
 data class ValuesRequest(
-    val scenario: String? = null,
+    val scenarioUUID: String? = null,
     /** `inputId -> value`. Ids the catalog does not serve are ignored. */
     val values: Map<String, Double> = emptyMap(),
 ) {
@@ -35,7 +36,7 @@ data class ValuesRequest(
 @JsExport
 @Serializable
 data class ValuesAppliedResponse(
-    val scenario: String,
+    val scenarioUUID: String? = null,
     val values: Map<String, Double> = emptyMap(),
     val ranges: Map<String, List<Double>> = emptyMap(),
 ) {
