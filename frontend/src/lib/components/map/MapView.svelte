@@ -21,10 +21,10 @@
   import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, roofHeights, ROOF_LAYER_ID } from '../../map/roofs.js'
   // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
   // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
-  // same pattern as the theme toggle), and SunClock.svelte is the on-map button. This component is the
-  // only one that ties the three together — see the "sun" block near the end of the script.
+  // same pattern as the theme toggle), and SunClock.svelte is the header's play button. This component is
+  // the only one that ties the three together — see the "sun" block near the end of the script.
   import SunClock from '../../map/SunClock.svelte'
-  import { sunClock, pause as sunPause } from '../../map/sunClock.svelte.js'
+  import { sunClock, shadowsVisible, SUN_DEFAULT_HOUR, pause as sunPause } from '../../map/sunClock.svelte.js'
   import { sunAtHour } from '../../map/solar.js'
   import { sunLook } from '../../map/sunLight.js'
   import MapLegend from '../../map/MapLegend.svelte'
@@ -35,7 +35,7 @@
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
+  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
     drawing = null } = $props()
 
   let container
@@ -92,7 +92,7 @@
   ]
   // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
   // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
-  // expressions went with it. `KNEL_TOKENS` stayed — the model's transformer nodes still use the same ramp.
+  // expressions went with it. `LOAD_TOKENS` stayed — the transport-scarcity layer still uses the same ramp.
   //
   // Match expressions on the feature property 'vc' (voltage class). The colour expression is a FUNCTION:
   // dv() reads the stylesheet, so it may only be built at draw time.
@@ -106,26 +106,12 @@
   // Width encodes voltage on the map itself too (not just the legend), scaled with zoom.
   const vcWidth = ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.5, vcWidthMatch], 14, ['*', 0.9, vcWidthMatch], 17, ['*', 1.5, vcWidthMatch]]
   // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
-  const KNEL_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
-  // Model transformer nodes (engine /geo): type colour normally; in congestion mode the engine-computed
-  // load ratio (from the gridNodes scalars), same four thresholds as the grid-load layer. No ratio -> type colour.
+  const LOAD_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
+  // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
   const gnTypeColor = () => ['match', ['get', 'type'], 'HVMV', tok('--lux-accent-strong', '#6cc5c9'), tok('--lux-accent-fill', '#007e84')]
-  const gnKnelColor = () => ['case',
-    ['==', ['get', 'ratio'], null], gnTypeColor(),
-    ['>=', ['get', 'ratio'], 1.0], dv(KNEL_TOKENS.over),
-    ['>=', ['get', 'ratio'], 0.8], dv(KNEL_TOKENS.hoog),
-    ['>=', ['get', 'ratio'], 0.6], dv(KNEL_TOKENS.matig),
-    dv(KNEL_TOKENS.laag)]
   // Transformer radius: normal, and selected (+4 px — the shape cue alongside the selection colour).
   const GN_RADIUS = ['match', ['get', 'type'], 'HVMV', 9, 6]
   const GN_RADIUS_SEL = ['match', ['get', 'type'], 'HVMV', 13, 10]
-  // Same non-colour cue on model nodes: the halo grows with the load class (2.0 -> 4.4 px).
-  const gnKnelStroke = ['case',
-    ['==', ['get', 'ratio'], null], 2.0,
-    ['>=', ['get', 'ratio'], 1.0], 4.4,
-    ['>=', ['get', 'ratio'], 0.8], 3.6,
-    ['>=', ['get', 'ratio'], 0.6], 2.8,
-    2.0]
 
   // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
   // raster, never map.setStyle — that would wipe every GeoJSON layer).
@@ -156,8 +142,6 @@
   }
 
   // GeoJSON sources: transformer nodes (points) + building footprints.
-  // ratio = engine-computed load (largest peak / capacity) from the bulk/results gridNodes scalars; null
-  // without capacity or a computed run — congestion mode colours the model nodes with it.
   function nodeFC(geo) {
     const nodeRanks = overlayPaint?.nodeRanks ?? null
     return {
@@ -166,7 +150,7 @@
       // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
       // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
       features: (geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').map((node) => {
-        const props = { id: node.id, type: node.type ?? '', ratio: nodeLoads?.[node.id] ?? null }
+        const props = { id: node.id, type: node.type ?? '' }
         const rank = nodeRanks?.[node.id]
         if (rank) props.ovl = rank
         return { type: 'Feature', geometry: { type: 'Point', coordinates: [node.lon, node.lat] }, properties: props }
@@ -336,14 +320,14 @@
     // Transformer nodes colour too under CONGESTION / GRID_NEIGHBOURS.
     if (map.getLayer('grid-nodes')) {
       const nodeOn = overlayIsActive && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-      const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : (knelpunt ? gnKnelColor() : gnTypeColor())
+      const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : gnTypeColor()
       map.setPaintProperty('grid-nodes', 'circle-color', withSel(isSelNode(), selColor(), nodeBase))
       // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
-      // map layer or congestion mode already colours these nodes too (colourblind rule).
+      // map layer already colours these nodes too (colourblind rule).
       map.setPaintProperty('grid-nodes', 'circle-radius',
         withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS))
       map.setPaintProperty('grid-nodes', 'circle-stroke-width',
-        withSel(isSelNode(), 3.5, !nodeOn && knelpunt ? gnKnelStroke : 2))
+        withSel(isSelNode(), 3.5, 2))
     }
   }
 
@@ -469,20 +453,9 @@
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
     })
-    applyKnelpunt()
     wireNetInteractions()
   }
   function refreshNet() { map.getSource('net')?.setData(netFC(net)) }
-  function applyKnelpunt() {
-    if (!map) return
-    // Colours the model transformer nodes (engine-computed ratio from the gridNodes scalars) — unless a
-    // map layer already colours the nodes (CONGESTION / GRID_NEIGHBOURS), which wins so two scales don't fight.
-    const nodeOverlay = overlayActive() && overlayPaint?.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-    if (map.getLayer('grid-nodes') && !nodeOverlay) {
-      map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
-      map.setPaintProperty('grid-nodes', 'circle-stroke-width', knelpunt ? gnKnelStroke : 2)
-    }
-  }
   function applyNetVisibility() {
     if (!map) return
     for (const id of NET_LAYERS) {
@@ -498,8 +471,8 @@
   const congestieFC = (congestie) => congestie && congestie.type === 'FeatureCollection' ? congestie : { type: 'FeatureCollection', features: [] }
   // Same four classes as the congestion layer, one definition: dataviz-tokens.css palette 4 (3 = queue/over, 0 = ample).
   const congColor = (mode) => ['match', ['get', mode],
-    3, dv(KNEL_TOKENS.over), 2, dv(KNEL_TOKENS.hoog), 1, dv(KNEL_TOKENS.matig), 0, dv(KNEL_TOKENS.laag),
-    dv(KNEL_TOKENS.onbekend)]
+    3, dv(LOAD_TOKENS.over), 2, dv(LOAD_TOKENS.hoog), 1, dv(LOAD_TOKENS.matig), 0, dv(LOAD_TOKENS.laag),
+    dv(LOAD_TOKENS.onbekend)]
   const congOpacity = (mode) => ['case', ['<', ['get', mode], 0], 0.1, 0.34] // unknown barely visible
   // Companion cue: outline width steps with the class, so the choropleth still reads without colour —
   // the same trick as overlays.ts' `lineWidth`.
@@ -989,13 +962,13 @@
         'circle-stroke-color': tok('--lux-accent-strong', '#6cc5c9'),
       },
     })
-    // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (congestion mode recolours).
+    // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
     map.addLayer({
       id: 'grid-nodes', type: 'circle', source: 'grid-nodes',
       paint: {
         'circle-radius': GN_RADIUS,
-        'circle-color': knelpunt ? gnKnelColor() : gnTypeColor(),
-        'circle-stroke-width': knelpunt ? gnKnelStroke : 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
+        'circle-color': gnTypeColor(),
+        'circle-stroke-width': 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
       },
     })
 
@@ -1189,8 +1162,8 @@
   }
 
   // The sun: one moment, three surfaces.
-  // The clock (bottom-left on the map) runs through the simulated year 2025; each tick computes the sun
-  // position for that moment and this area, which drives:
+  // The clock (the play button in the header) runs through the simulated year 2025; while the shadows show
+  // and follow it, each step computes the sun position for that moment and this area, which drives:
   //   1. light on the 3D+ roofs (three.js, in roofs.js) — the only surface whose ambient light we also
   //      own, so the only one that can actually go dark;
   //   2. MapLibre's own light on the 3D extrusion (`setLight`, anchor 'map' = fixed to the world, not the
@@ -1207,10 +1180,10 @@
   // active - light neutral"). The direction still follows the clock: white light on a coloured shape
   // scales brightness, it can't shift hue. The demo keeps running without the instrument lying.
   //
-  // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the tick
-  // itself only exists while playing (sunClock.svelte.js: 10 Hz, stopped on pause and on a hidden tab).
-  // A stopped clock asks for nothing — the same reason roofs.js gives for not running a 60fps loop
-  // (flicker under the half-transparent panels).
+  // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the light
+  // only moves while the shadows follow a playing clock — at 15 simulated minutes a second or slower, so at
+  // most one step a second (sunClock.svelte.js). A stopped clock asks for nothing — the same reason roofs.js
+  // gives for not running a 60fps loop (flicker under the half-transparent panels).
   //
   // What the sun is computed for: the centroid of the loaded area's own points (measured: residential
   // 4.705/52.514, business park 4.637/51.768 — the same coordinates the roof metadata and geo file name).
@@ -1223,7 +1196,11 @@
     for (const point of points) { lon += point.lon; lat += point.lat }
     return { lon: lon / points.length, lat: lat / points.length }
   })
-  const sunNow = $derived.by(() => sunAtHour(sunClock.hour, sunSite.lat, sunSite.lon))
+  // THE SHADOWS DECIDE WHICH MOMENT LIGHTS THE MAP, not the clock. While they show, the light stands at the
+  // moment they were last drawn (`shadowHour`: it follows the clock while the year plays slowly enough and
+  // holds still on pause). While they don't, it rests at the app's opening moment — so a year playing in
+  // the header with the shadows off moves nothing on the map, not even the light's direction.
+  const sunNow = $derived.by(() => sunAtHour(shadowsVisible() ? sunClock.shadowHour : SUN_DEFAULT_HOUR, sunSite.lat, sunSite.lon))
   const sunLookNow = $derived.by(() => sunLook(sunNow.elevation, { neutral: overlayActive() }))
   // The extrusion is the visible surface only in 3D, and in 3D+ only when the roofs failed to mount
   // (then 3D+ falls back to the extrusion — see setViewDim).
@@ -1387,9 +1364,6 @@
   })
   $effect(() => { const showFeedersDep = showFeeders, feederLevelDep = feederLevel; if (map && loaded) applyFeeders() }) // eslint-disable-line no-unused-vars
   $effect(() => { const showNetDep = showNet; if (map && loaded) applyNetVisibility() }) // eslint-disable-line no-unused-vars
-  $effect(() => { const knelpuntDep = knelpunt; if (map && loaded) applyKnelpunt() }) // eslint-disable-line no-unused-vars
-  // Load ratios refresh with every computed run (nodeLoads is derived from the /results payload).
-  $effect(() => { const nodeLoadsDep = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
   // Map-layer choice: re-set colour + pattern + outline width in one go.
   $effect(() => { const overlayPaintDep = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
   $effect(() => {
@@ -1572,10 +1546,7 @@
       ? { label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount }
       : { label: t('map.legend.building'), shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
     if (legendNodeCount) {
-      base.push({
-        label: t(knelpunt ? 'map.legend.trafoByLoad' : 'map.legend.trafoByType'),
-        shape: 'dot', color: knelpunt ? 'var(--dv-load-mid)' : 'var(--dv-station-net)', count: legendNodeCount,
-      })
+      base.push({ label: t('map.legend.trafoByType'), shape: 'dot', color: 'var(--dv-station-net)', count: legendNodeCount })
     }
     out.push({
       title: t('map.legend.buildingsTitle'),
@@ -1597,19 +1568,6 @@
           { label: t('map.legend.bridgeEstimated'), shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
         ],
       })
-      if (knelpunt) {
-        out.push({
-          title: t('map.legend.trafoLoadTitle'),
-          note: t('map.legend.trafoLoadNote'),
-          rows: [
-            { label: t('map.legend.load60'), shape: 'dot', color: 'var(--dv-load-low)' },
-            { label: t('map.legend.load6080'), shape: 'dot', color: 'var(--dv-load-mid)' },
-            { label: t('map.legend.load80100'), shape: 'dot', color: 'var(--dv-load-high)' },
-            { label: t('map.legend.load100'), shape: 'dot', color: 'var(--dv-load-over)' },
-            { label: t('map.legend.loadUnknown'), shape: 'dot', color: 'var(--dv-load-unknown)', dashed: true },
-          ],
-        })
-      }
     }
     if (showCongestie && congestie) {
       out.push({
@@ -1657,8 +1615,8 @@
 <!-- The legend: collapsed, above the map, in the same shape as the layers button. -->
 <MapLegend groups={legendGroups} />
 
-<!-- The sun clock, bottom-left on the map. Play button + the simulated moment + a slider over the year.
-     It computes nothing itself: MapView supplies the position, sunClock.svelte.js is the clock. -->
+<!-- The sun clock's map half: draws nothing, only publishes the sun this map is lit with, for the play
+     button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
 <SunClock sun={sunNow} phase={sunLookNow.phase} />
 
 <!-- "Sources": collapsed to one word, expands to the list of this map's sources. Replaces the source

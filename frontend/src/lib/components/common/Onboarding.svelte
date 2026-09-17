@@ -44,7 +44,6 @@
       </ul>
 
       <button bind:this={primary} class="cta" type="button" onclick={() => onclose?.()}>{t('onboarding.cta')}</button>
-      <div class="hint">{t('onboarding.hint.a')}<b>?</b>{t('onboarding.hint.b')}</div>
     </div>
   </div>
 {/if}
@@ -113,8 +112,6 @@
     font: 600 var(--lux-text-base) var(--lux-font-body, sans-serif); color: var(--lux-on-accent); background: var(--lux-accent-fill);
     box-shadow: 0 6px 20px color-mix(in srgb, var(--lux-accent-fill) 32%, transparent); opacity: 0; animation: rise 0.5s ease forwards; animation-delay: 2.1s; transition: transform var(--lux-transition), box-shadow var(--lux-transition), background var(--lux-transition); }
   .cta:hover { transform: translateY(-1px); background: var(--lux-accent-fill-hover); box-shadow: 0 8px 26px color-mix(in srgb, var(--lux-accent-fill) 45%, transparent); }
-  .hint { margin-top: var(--lux-space-3); font-size: var(--lux-text-xs); color: var(--lux-text-faint); opacity: 0; animation: rise 0.5s ease forwards; animation-delay: 2.3s; }
-  .hint b { color: var(--lux-text-muted); }
 
   @keyframes draw { to { stroke-dashoffset: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -122,8 +119,8 @@
   @keyframes drift { from { transform: translate(-4%, -3%) scale(1); } to { transform: translate(5%, 4%) scale(1.12); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .splash, .glow, .word, .pitch, .steps li, .cta, .hint { animation: none !important; }
-    .word, .pitch, .steps li, .cta, .hint { opacity: 1; }
+    .splash, .glow, .word, .pitch, .steps li, .cta { animation: none !important; }
+    .word, .pitch, .steps li, .cta { opacity: 1; }
 
     /* ONE deliberate exception to reduced motion: the self-drawing mark keeps animating even when the
        OS requests reduced motion, so the logo-draw effect is still visible. This wins over the global

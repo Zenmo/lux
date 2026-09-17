@@ -21,7 +21,7 @@
   //            the height the rest of the column leaves.
   //   'width'  a card on the portal's board: there is no rail to fit against, so height is width x ratio
   //            with the same floors, and nothing above the card is measured.
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import ChartPanel from './ChartPanel.svelte'
   import ChartLegend from './ChartLegend.svelte'
   import KeyFigures from './KeyFigures.svelte'
@@ -33,6 +33,7 @@
   import { HEAT_SCALES, type HeatScaleId } from '../../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../../capexAssets'
   import { CHART_INFO } from '../../chartInfo.js'
+  import { sunClock, toggleSun, setLiveView, formatSpeed, SHADOW_MAX_SPEED } from '../../map/sunClock.svelte.js'
   import { t, tf, type LabelKey } from '../../i18n/labels'
   import { langState } from '../../i18n/lang.svelte'
   import { yearBalanceOption, windowBalanceOption, weekSeriesOption, daySeriesOption, sankeyOption, netLoadOption,
@@ -1006,7 +1007,29 @@
    * column, not a toolbar.
    */
   const chartInfo = $derived(chartDef ? CHART_INFO[chartDef.id] : undefined)
-  const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null)
+
+  /**
+   * THE SHADOW SWITCH, offered on Profielen with Periode Live and nowhere else — and only in the results
+   * column, since a card on the portal's board has no map beside it to cast them on.
+   *
+   * Live is still struck through in the period list, so today nobody can reach this; the switch and the
+   * rules behind it are ready for the day it opens. The column also tells the clock whether Live is the
+   * picture on screen, because the shadows only show while it is: leave Live and they hide, come back
+   * and they are as you left them. A hovered option is not a choice, so a preview writes nothing.
+   */
+  const liveProfile = $derived(sel.chart === 'profielen' && sel.period === 'live')
+  const canShadows = $derived(fit === 'dock' && liveProfile)
+  const shadowTitle = $derived(tf('rc.tool.shadows', { speed: formatSpeed(SHADOW_MAX_SPEED) }))
+  $effect(() => {
+    if (fit !== 'dock' || previewing) return
+    const live = liveProfile
+    // untrack: setLiveView reads the clock (speed, hour, the switch) to place the shadows. As reactive reads
+    // they would re-run this effect on every tick of a playing year; the selection is its only dependency.
+    untrack(() => setLiveView(live))
+  })
+  $effect(() => () => { if (fit === 'dock') setLiveView(false) })
+
+  const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null || canShadows)
 
   /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
   $effect(() => { onlegend?.(legendRows.map((r) => ({ label: r.label, colorVar: r.colorVar, cls: r.cls }))) })
@@ -1072,6 +1095,11 @@
             <button type="button" class="rc-tool" data-testid="prof-ylock-toggle" aria-pressed={yLock}
                     title={t('rc.tool.ylock')} aria-label={t('rc.tool.ylock')}
                     onclick={() => (yLock = !yLock)}>{@html icon('ylock', 15)}</button>
+          {/if}
+          {#if canShadows}
+            <button type="button" class="rc-tool" data-testid="prof-shadows-toggle" aria-pressed={sunClock.enabled}
+                    title={shadowTitle} aria-label={shadowTitle}
+                    onclick={toggleSun}>{@html icon('sun-arc', 15)}</button>
           {/if}
           {#if csvAction}
             <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>

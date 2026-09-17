@@ -10,6 +10,8 @@
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
+  import MapLayersControl from './components/map/MapLayersControl.svelte'
+  import MapFilterButton from './components/map/MapFilterButton.svelte'
   import FilterPanel from './components/input/FilterPanel.svelte'
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
@@ -19,7 +21,7 @@
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
   import { configureResults } from './results'
-  import { sunClock } from './map/sunClock.svelte.js'
+  import { sunClock, setTimeStep } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
     getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues } from './api.js'
@@ -113,7 +115,6 @@
   // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
   let showNet = $state(true)     // net-laag aan/uit
-  let knelpunt = $state(false)   // trafo's kleuren naar belasting (piek/capaciteit) i.p.v. station-type
   let chargers = $state(null)    // publieke laadpalen (Open Charge Map), statische laag
   let showChargers = $state(false)
   let congestie = $state(null)   // grid congestion (national capacity map), feeder-area choropleth
@@ -131,7 +132,7 @@
   let busy = $state(false)       // a recompute is in flight
   let error = $state(null)
 
-  // Splash screen: shown on every start; reachable again via the ? button.
+  // Splash screen: shown on every start.
   let showIntro = $state(true)
   function closeIntro() {
     showIntro = false
@@ -478,28 +479,6 @@
       if (bucket) ranks[pandid] = bucket.rank
     }
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
-  })
-
-  // Legend rows for GRID_NEIGHBOURS: one row per MS ring (with its building count), plus one row for
-  // buildings under no ring — that row carries no rank and paints with the unknown swatch, like the
-  // other overlays.
-  const loopLegend = $derived.by(() => {
-    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
-    const counts = new Map()
-    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    // No `color` field here: MapOverlayStrip looks up the swatch itself via overlayVar('GRID_NEIGHBOURS',
-    // rank) in the style-guide table, so a colour here would just be a second, unread source of truth.
-    const rows = Object.entries(overlayPaint.ringByRank ?? {})
-      .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
-      .sort((rowA, rowB) => rowA.rank - rowB.rank)
-    let ranked = 0
-    for (const count of counts.values()) ranked += count
-    // Count against the buildings this layer ALSO ranked — `ranks` is filled from `pandConns`, so by
-    // construction that is the same set. Until WP1 this used the feature count of the static geojson: a
-    // third list, which had to agree with neither `ranks` nor the map as drawn.
-    const unknown = Math.max(0, pandConns.size - ranked)
-    if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
-    return rows
   })
 
   // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
@@ -1040,18 +1019,6 @@
   // wouldn't light up even though a building would. It rides along separately here so the existing
   // layers (rings, building fill) keep their own source and only the asset dots read it.
   const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
-  // Transformer load for map colouring, from the bulk results scalars: worst peak (offtake or
-  // |feed-in|) over capacity; null without capacity or a computed result.
-  const nodeLoads = $derived.by(() => {
-    const out = {}
-    for (const node of data?.gridNodes ?? []) {
-      const cap = node.capacity_kW ?? 0
-      out[node.id] = cap > 0 && (node.peakLoad_kW != null || node.peakFeedin_kW != null)
-        ? Math.max(node.peakLoad_kW ?? 0, -(node.peakFeedin_kW ?? 0), 0) / cap
-        : null
-    }
-    return out
-  })
 
   // Baseline for scenario comparison: the KPIs of "Huidige situatie" (current situation) per dataset.
   // Captured from the same read as the results column itself (see the $effect below) so the column's
@@ -1288,6 +1255,13 @@
   // Remember the basemap choice across reloads; 'kaart' already follows the theme (see resolvedBasemap).
   $effect(() => { const value = basemap; try { localStorage.setItem('lux-basemap', value) } catch { /* ignore */ } })
 
+  // The year's clock steps in the run's own time step, so every moment it shows is a row the engine computed.
+  // untrack: setTimeStep reads the clock itself, which must not make this effect re-run on every tick.
+  $effect(() => {
+    const stepH = results?.timeParameters?.timeStep_h ?? data?.timeParameters?.timeStep_h
+    untrack(() => setTimeStep(stepH))
+  })
+
   // The header can wrap to two rows on a narrow window, which changes every fixed size below it. This
   // effect only reads the <header> element's own height and writes it (+13px) to --lux-header-gap on
   // <html>; --lux-header-offset derives from that. Without the observer the flat fallback in
@@ -1315,12 +1289,12 @@
 
   // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
   // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-  // makes labels longer, the sun clock appears next to the sun switch, legend and sun disappear with the
-  // map or during the company portal, and the "static data" warning comes and goes with the engine. This
+  // makes labels longer, the clock's speed changes its words, the legend disappears with the map or
+  // during the company portal, and the "static data" warning comes and goes with the engine. This
   // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
   // laid out and getBoundingClientRect tells the truth.
   $effect(() => {
-    void live; void geo; void portalOpen; void sunClock.enabled; void langState.current
+    void live; void geo; void portalOpen; void sunClock.speed; void langState.current
     if (typeof requestAnimationFrame === 'undefined') return
     const frameId = requestAnimationFrame(() => {
       const header = document.querySelector('header')
@@ -1585,7 +1559,7 @@
 
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
-    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} drawing={customGcDrawing} />
   </div>
@@ -1595,13 +1569,17 @@
   logoHeight={LOGO_H} {logos} {showLogos} {showZenmo} {headerWrap} {live}
   {datasets} {dims} {basemaps}
   bind:dataset bind:viewDim bind:basemap
-  bind:showNet bind:knelpunt bind:showCongestie bind:congMode
-  {geo} {portalOpen}
-  {mapOverlay} {resultsReady} {activeOverlayTypes}
-  bind:congestionDirection {loopLegend}
-  onselectoverlay={selectOverlay}
-  {filterOpen} onclickfilter={toggleFilterPanel} {selectionIds}
-  onhelp={() => (showIntro = true)} />
+  {geo} {portalOpen} />
+
+<!-- The map's own controls, on the map: Kaartlagen and Gebouwlagen bottom-left beside the slider rail, the
+     building selection top-right beside the results rail. None has anything to act on without a map, or
+     under the portal. -->
+{#if geo && !portalOpen}
+  <MapLayersControl {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
+                    bind:showNet bind:showCongestie bind:congMode
+                    {congestionDirection} onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
+  <MapFilterButton open={filterOpen} count={selectionIds.length} onclick={toggleFilterPanel} />
+{/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
      screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
