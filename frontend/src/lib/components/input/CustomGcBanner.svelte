@@ -77,7 +77,7 @@
   }
   @media (min-width: 1024px) {
     .cgc {
-      /* Right of the filter button in the map's top-left corner and short of the folded legend's tab on its
+      /* Right of the filter button in the map's top-left corner and short of the legend's flap at its
          top-right edge — both sit at this same height. */
       left: calc(var(--lux-dock-left-clear) + var(--lux-map-control) + var(--lux-zone-gap));
       right: auto;
