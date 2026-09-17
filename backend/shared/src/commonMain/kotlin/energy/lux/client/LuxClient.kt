@@ -21,6 +21,8 @@ import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ScopeResponse
+import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValuesRequest
 import energy.lux.dto.dtoJson
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
@@ -74,6 +76,63 @@ abstract class LuxClient<T : RapidRunResult>(
         }
         return json.decodeFromString(CatalogResponse.serializer(), response.bodyAsText())
     }
+
+    /**
+     * Apply slider values and/or a scenario, recompute the year, and return the fresh results.
+     * See [energy.lux.endpoints.ValuesEndpoint].
+     *
+     * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see
+     * [fetchCoopResultsData] for why. Both may be empty; a scenario alone is a scenario change.
+     */
+    suspend fun postValues(
+        dataset: String,
+        scenario: String? = null,
+        controlIds: Array<String> = emptyArray(),
+        values: Array<Double> = emptyArray(),
+    ): ResultsResponse {
+        val payload = ValuesRequest(scenario, valuesMap(controlIds, values)).toJsonString()
+        val response = http.request("$baseUrl/values") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * Apply slider values without recomputing the year, and return the engine's own slider standings
+     * (`scenario`, `values` and the model-derived `ranges`). See [energy.lux.endpoints.ValuesEndpoint].
+     *
+     * This is what a released knob calls. It carries no scenario — a scenario selection may replace
+     * the model and force a recompute, which answers [ResultsResponse] instead.
+     */
+    suspend fun applyValues(
+        dataset: String,
+        controlIds: Array<String> = emptyArray(),
+        values: Array<Double> = emptyArray(),
+    ): ValuesAppliedResponse {
+        val payload = ValuesRequest(values = valuesMap(controlIds, values)).toJsonString()
+        val response = http.request("$baseUrl/values") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            parameter("recompute", "false")
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(ValuesAppliedResponse.serializer(), response.bodyAsText())
+    }
+
+    private fun valuesMap(controlIds: Array<String>, values: Array<Double>): Map<String, Double> =
+        controlIds.indices
+            .filter { it < values.size }
+            .associate { controlIds[it] to values[it] }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     suspend fun fetchResults(dataset: String): ResultsResponse {

@@ -1,41 +1,30 @@
 package energy.lux.LUX_Demo_Model;
 
-import energy.lux.server.ApiServerKt;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
+import energy.lux.server.ApiServerKt;
+import energy.lux.service.SessionRegistry;
+import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.UserSavedScenarioUtil;
 import energy.lux.uplux.UserScenarioRepository;
-import energy.lux.uiservices.ProjectSettings;
-import energy.lux.service.SessionRegistry;
-import energy.lux.uiservices.server.CatalogServer;
 
 import java.util.Map;
 
 /**
- * Starts the public http4k API on port 8080 and the existing CatalogServer on 8081.
- * Unmatched http4k routes are forwarded over the network to CatalogServer, and the built frontend
- * is served as static files from the classpath ({@code public/}).
+ * Starts the http4k API, serving the built frontend as static files from the classpath
+ * ({@code public/}).
  *
- * <p>Args: [http4kPort] [catalogPort] (defaults 8080 8081).
+ * <p>Args: [http4kPort] (default 8080).
  */
 public final class RunCatalogServer {
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
         int publicPort = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-        int catalogPort = args.length > 1 ? Integer.parseInt(args[1]) : 8081;
 
         SessionRegistry sessions = createSessionService();
 
-        CatalogServer catalog = new CatalogServer(catalogPort, sessions);
-        catalog.start();
+        System.out.println("[RunCatalogServer] http4k on http://localhost:" + publicPort);
 
-        System.out.println("[RunCatalogServer] http4k on http://localhost:" + publicPort
-                + "  (unmatched routes -> CatalogServer :" + catalogPort + ")");
-
-        ApiServerKt.startInFrontOfCatalog(
-                sessions,
-                publicPort,
-                "http://127.0.0.1:" + catalogPort,
-                "public");
+        ApiServerKt.startApiServer(sessions, publicPort, "public");
     }
 
     private static SessionRegistry createSessionService() {

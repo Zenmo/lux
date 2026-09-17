@@ -21,21 +21,23 @@
   import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, roofHeights, ROOF_LAYER_ID } from '../../map/roofs.js'
   // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
   // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
-  // same pattern as the theme toggle), and SunClock.svelte is the on-map button. This component is the
-  // only one that ties the three together — see the "sun" block near the end of the script.
+  // same pattern as the theme toggle), and SunClock.svelte is the header's play button. This component is
+  // the only one that ties the three together — see the "sun" block near the end of the script.
   import SunClock from '../../map/SunClock.svelte'
-  import { sunClock, pause as sunPause } from '../../map/sunClock.svelte.js'
+  import { sunClock, shadowsVisible, SUN_DEFAULT_HOUR, pause as sunPause } from '../../map/sunClock.svelte.js'
   import { sunAtHour } from '../../map/solar.js'
   import { sunLook } from '../../map/sunLight.js'
   import MapLegend from '../../map/MapLegend.svelte'
   // Map-layer colours: token names only, never hex — see lib/map/overlayPalette.ts.
   import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
-  // Reads only from the map-layer registry: class boundaries and their labels, so the legend above names
-  // exactly the same classes as the strip in the layers panel. One definition, two readers.
+  import { BUILDING_TYPES, BUILDING_TYPE_LABEL_KEYS, BUILDING_TYPE_TOKENS, OTHER_BUILDING_TOKEN }
+    from '../../map/buildingTypes'
+  // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
+  // the classes the map paints.
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
-  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, knelpunt = false, nodeLoads = null, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
+  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
     drawing = null } = $props()
 
   let container
@@ -92,7 +94,7 @@
   ]
   // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
   // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
-  // expressions went with it. `KNEL_TOKENS` stayed — the model's transformer nodes still use the same ramp.
+  // expressions went with it. `LOAD_TOKENS` stayed — the transport-scarcity layer still uses the same ramp.
   //
   // Match expressions on the feature property 'vc' (voltage class). The colour expression is a FUNCTION:
   // dv() reads the stylesheet, so it may only be built at draw time.
@@ -106,26 +108,12 @@
   // Width encodes voltage on the map itself too (not just the legend), scaled with zoom.
   const vcWidth = ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.5, vcWidthMatch], 14, ['*', 0.9, vcWidthMatch], 17, ['*', 1.5, vcWidthMatch]]
   // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
-  const KNEL_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
-  // Model transformer nodes (engine /geo): type colour normally; in congestion mode the engine-computed
-  // load ratio (from the gridNodes scalars), same four thresholds as the grid-load layer. No ratio -> type colour.
+  const LOAD_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
+  // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
   const gnTypeColor = () => ['match', ['get', 'type'], 'HVMV', tok('--lux-accent-strong', '#6cc5c9'), tok('--lux-accent-fill', '#007e84')]
-  const gnKnelColor = () => ['case',
-    ['==', ['get', 'ratio'], null], gnTypeColor(),
-    ['>=', ['get', 'ratio'], 1.0], dv(KNEL_TOKENS.over),
-    ['>=', ['get', 'ratio'], 0.8], dv(KNEL_TOKENS.hoog),
-    ['>=', ['get', 'ratio'], 0.6], dv(KNEL_TOKENS.matig),
-    dv(KNEL_TOKENS.laag)]
   // Transformer radius: normal, and selected (+4 px — the shape cue alongside the selection colour).
   const GN_RADIUS = ['match', ['get', 'type'], 'HVMV', 9, 6]
   const GN_RADIUS_SEL = ['match', ['get', 'type'], 'HVMV', 13, 10]
-  // Same non-colour cue on model nodes: the halo grows with the load class (2.0 -> 4.4 px).
-  const gnKnelStroke = ['case',
-    ['==', ['get', 'ratio'], null], 2.0,
-    ['>=', ['get', 'ratio'], 1.0], 4.4,
-    ['>=', ['get', 'ratio'], 0.8], 3.6,
-    ['>=', ['get', 'ratio'], 0.6], 2.8,
-    2.0]
 
   // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
   // raster, never map.setStyle — that would wipe every GeoJSON layer).
@@ -156,8 +144,6 @@
   }
 
   // GeoJSON sources: transformer nodes (points) + building footprints.
-  // ratio = engine-computed load (largest peak / capacity) from the bulk/results gridNodes scalars; null
-  // without capacity or a computed run — congestion mode colours the model nodes with it.
   function nodeFC(geo) {
     const nodeRanks = overlayPaint?.nodeRanks ?? null
     return {
@@ -166,7 +152,7 @@
       // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
       // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
       features: (geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').map((node) => {
-        const props = { id: node.id, type: node.type ?? '', ratio: nodeLoads?.[node.id] ?? null }
+        const props = { id: node.id, type: node.type ?? '' }
         const rank = nodeRanks?.[node.id]
         if (rank) props.ovl = rank
         return { type: 'Feature', geometry: { type: 'Point', coordinates: [node.lon, node.lat] }, properties: props }
@@ -185,7 +171,8 @@
   const netFC = (net) => net && net.type === 'FeatureCollection' ? net : { type: 'FeatureCollection', features: [] }
 
   // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
-  // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }. Rank is 1..n from lib/overlays.ts; a missing
+  // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
+  // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
   // rank means 'unknown' (never silently rank 1). Every rank carries THREE cues — colour, a hatch pattern,
   // and outline width — the colourblind rule: meaning never rides on colour alone.
   const HATCH_KINDS = ['solid', 'vertical', 'horizontal', 'diagonal', 'cross']
@@ -215,6 +202,7 @@
   // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
   function buildingsFC(geo) {
     const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+    const buildingTypes = overlayPaint?.buildingTypes ?? {}
     // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
     // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
     const heights = roofHeights()
@@ -224,6 +212,8 @@
         const props = { pandid: String(building.id), conn_ids: (building.gridConnectionIds ?? []).map(String) }
         const rank = ranks?.[String(building.id)]
         if (rank) { props.ovl = rank; props.hatch = hatchOf(rank) }
+        const buildingType = buildingTypes[String(building.id)]
+        if (buildingType) props.buildingType = buildingType
         const height = heights?.[String(building.id)]
         if (height) props.h = height
         return {
@@ -271,6 +261,27 @@
     for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
     return out
   }
+  // DEFAULT's building colours: one shade per building type, matched on the `buildingType` property.
+  const buildingTypeColor = () => {
+    const expr = ['match', ['get', 'buildingType']]
+    for (const type of BUILDING_TYPES) expr.push(type, dv(BUILDING_TYPE_TOKENS[type]))
+    expr.push(dv(OTHER_BUILDING_TOKEN))
+    return expr
+  }
+  // DEFAULT's building fill opacity per zoom level. The legend's building-type swatches take the same
+  // opacity, so a swatch shows the shade the map paints over the basemap rather than the bare token.
+  const BUILDING_FILL_OPACITY_STOPS = [[13, 0.45], [16, 0.62], [19, 0.7]]
+  const BUILDING_FILL_OPACITY = ['interpolate', ['linear'], ['zoom'], ...BUILDING_FILL_OPACITY_STOPS.flat()]
+  function buildingFillOpacityAt(zoom) {
+    const stops = BUILDING_FILL_OPACITY_STOPS
+    if (zoom <= stops[0][0]) return stops[0][1]
+    for (let index = 1; index < stops.length; index++) {
+      const [fromZoom, fromOpacity] = stops[index - 1]
+      const [toZoom, toOpacity] = stops[index]
+      if (zoom <= toZoom) return fromOpacity + ((toOpacity - fromOpacity) * (zoom - fromZoom)) / (toZoom - fromZoom)
+    }
+    return stops[stops.length - 1][1]
+  }
   // Same map-layer colour on the 3D+ roofs. 2D colours `houses-fill`, 3D colours `houses-ext`, and 3D+
   // sets that extrusion's opacity to 0 since the three.js roofs sit on top of it — without this block,
   // 3D+ would stay LUX teal under any map layer. One source for all three: the same `overlayPaint.ranks`
@@ -283,8 +294,12 @@
     // 3D+ needs no selection logic of its own.
     const selectedIds = selPandIds()
     if (!overlayActive()) {
-      const colors = selectedIds.length ? Object.fromEntries(selectedIds.map((pandid) => [pandid, selColor()])) : null
-      setRoofColors(map, { colors, fallback: tok('--lux-accent-fill', '#007e84') })
+      const colors = {}
+      for (const [pandid, type] of Object.entries(overlayPaint?.buildingTypes ?? {})) {
+        colors[pandid] = dv(BUILDING_TYPE_TOKENS[type])
+      }
+      for (const pandid of selectedIds) colors[pandid] = selColor()
+      setRoofColors(map, { colors, fallback: dv(OTHER_BUILDING_TOKEN) })
       return
     }
     const colors = {}
@@ -313,10 +328,10 @@
     const colors = overlayIsActive ? ovlColors() : null
     const widths = overlayIsActive ? overlayPaint.widths : null
     if (map.getLayer('houses-fill')) {
-      map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
+      map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor())
       map.setPaintProperty('houses-fill', 'fill-opacity', overlayIsActive
         ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
-        : ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7])
+        : BUILDING_FILL_OPACITY)
     }
     if (map.getLayer('houses-line')) {
       map.setPaintProperty('houses-line', 'line-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
@@ -324,7 +339,7 @@
       map.setPaintProperty('houses-line', 'line-opacity', overlayIsActive ? 0.95 : 0.8)
     }
     if (map.getLayer('houses-ext')) {
-      const extBase = overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84')
+      const extBase = overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor()
       map.setPaintProperty('houses-ext', 'fill-extrusion-color', withSel(isSelPand(), selColor(), extBase))
     }
     const is3d = viewDim === '3d' || viewDim === '3dplus'
@@ -336,14 +351,14 @@
     // Transformer nodes colour too under CONGESTION / GRID_NEIGHBOURS.
     if (map.getLayer('grid-nodes')) {
       const nodeOn = overlayIsActive && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-      const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : (knelpunt ? gnKnelColor() : gnTypeColor())
+      const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : gnTypeColor()
       map.setPaintProperty('grid-nodes', 'circle-color', withSel(isSelNode(), selColor(), nodeBase))
       // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
-      // map layer or congestion mode already colours these nodes too (colourblind rule).
+      // map layer already colours these nodes too (colourblind rule).
       map.setPaintProperty('grid-nodes', 'circle-radius',
         withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS))
       map.setPaintProperty('grid-nodes', 'circle-stroke-width',
-        withSel(isSelNode(), 3.5, !nodeOn && knelpunt ? gnKnelStroke : 2))
+        withSel(isSelNode(), 3.5, 2))
     }
   }
 
@@ -469,20 +484,9 @@
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
     })
-    applyKnelpunt()
     wireNetInteractions()
   }
   function refreshNet() { map.getSource('net')?.setData(netFC(net)) }
-  function applyKnelpunt() {
-    if (!map) return
-    // Colours the model transformer nodes (engine-computed ratio from the gridNodes scalars) — unless a
-    // map layer already colours the nodes (CONGESTION / GRID_NEIGHBOURS), which wins so two scales don't fight.
-    const nodeOverlay = overlayActive() && overlayPaint?.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-    if (map.getLayer('grid-nodes') && !nodeOverlay) {
-      map.setPaintProperty('grid-nodes', 'circle-color', knelpunt ? gnKnelColor() : gnTypeColor())
-      map.setPaintProperty('grid-nodes', 'circle-stroke-width', knelpunt ? gnKnelStroke : 2)
-    }
-  }
   function applyNetVisibility() {
     if (!map) return
     for (const id of NET_LAYERS) {
@@ -498,8 +502,8 @@
   const congestieFC = (congestie) => congestie && congestie.type === 'FeatureCollection' ? congestie : { type: 'FeatureCollection', features: [] }
   // Same four classes as the congestion layer, one definition: dataviz-tokens.css palette 4 (3 = queue/over, 0 = ample).
   const congColor = (mode) => ['match', ['get', mode],
-    3, dv(KNEL_TOKENS.over), 2, dv(KNEL_TOKENS.hoog), 1, dv(KNEL_TOKENS.matig), 0, dv(KNEL_TOKENS.laag),
-    dv(KNEL_TOKENS.onbekend)]
+    3, dv(LOAD_TOKENS.over), 2, dv(LOAD_TOKENS.hoog), 1, dv(LOAD_TOKENS.matig), 0, dv(LOAD_TOKENS.laag),
+    dv(LOAD_TOKENS.onbekend)]
   const congOpacity = (mode) => ['case', ['<', ['get', mode], 0], 0.1, 0.34] // unknown barely visible
   // Companion cue: outline width steps with the class, so the choropleth still reads without colour —
   // the same trick as overlays.ts' `lineWidth`.
@@ -913,12 +917,12 @@
     map.addSource('houses', { type: 'geojson', data: buildingsFC(geo), promoteId: 'pandid' })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
 
-    // 2D footprint (fill) — the default view; teal accent.
+    // 2D footprint (fill) — the default view; a teal shade per building type.
     map.addLayer({
       id: 'houses-fill', type: 'fill', source: 'houses',
       paint: {
-        'fill-color': tok('--lux-accent-fill', '#007e84'),
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7],
+        'fill-color': buildingTypeColor(),
+        'fill-opacity': BUILDING_FILL_OPACITY,
       },
     })
     // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
@@ -972,7 +976,7 @@
       id: 'houses-ext', type: 'fill-extrusion', source: 'houses', filter: ['has', 'h'],
       layout: { visibility: 'none' },
       paint: {
-        'fill-extrusion-color': tok('--lux-accent-fill', '#007e84'),
+        'fill-extrusion-color': buildingTypeColor(),
         'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9,
       },
     })
@@ -989,13 +993,13 @@
         'circle-stroke-color': tok('--lux-accent-strong', '#6cc5c9'),
       },
     })
-    // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (congestion mode recolours).
+    // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
     map.addLayer({
       id: 'grid-nodes', type: 'circle', source: 'grid-nodes',
       paint: {
         'circle-radius': GN_RADIUS,
-        'circle-color': knelpunt ? gnKnelColor() : gnTypeColor(),
-        'circle-stroke-width': knelpunt ? gnKnelStroke : 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
+        'circle-color': gnTypeColor(),
+        'circle-stroke-width': 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
       },
     })
 
@@ -1189,8 +1193,8 @@
   }
 
   // The sun: one moment, three surfaces.
-  // The clock (bottom-left on the map) runs through the simulated year 2025; each tick computes the sun
-  // position for that moment and this area, which drives:
+  // The clock (the play button in the header) runs through the simulated year 2025; while the shadows show
+  // and follow it, each step computes the sun position for that moment and this area, which drives:
   //   1. light on the 3D+ roofs (three.js, in roofs.js) — the only surface whose ambient light we also
   //      own, so the only one that can actually go dark;
   //   2. MapLibre's own light on the 3D extrusion (`setLight`, anchor 'map' = fixed to the world, not the
@@ -1207,10 +1211,10 @@
   // active - light neutral"). The direction still follows the clock: white light on a coloured shape
   // scales brightness, it can't shift hue. The demo keeps running without the instrument lying.
   //
-  // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the tick
-  // itself only exists while playing (sunClock.svelte.js: 10 Hz, stopped on pause and on a hidden tab).
-  // A stopped clock asks for nothing — the same reason roofs.js gives for not running a 60fps loop
-  // (flicker under the half-transparent panels).
+  // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the light
+  // only moves while the shadows follow a playing clock — at 15 simulated minutes a second or slower, so at
+  // most one step a second (sunClock.svelte.js). A stopped clock asks for nothing — the same reason roofs.js
+  // gives for not running a 60fps loop (flicker under the half-transparent panels).
   //
   // What the sun is computed for: the centroid of the loaded area's own points (measured: residential
   // 4.705/52.514, business park 4.637/51.768 — the same coordinates the roof metadata and geo file name).
@@ -1223,7 +1227,11 @@
     for (const point of points) { lon += point.lon; lat += point.lat }
     return { lon: lon / points.length, lat: lat / points.length }
   })
-  const sunNow = $derived.by(() => sunAtHour(sunClock.hour, sunSite.lat, sunSite.lon))
+  // THE SHADOWS DECIDE WHICH MOMENT LIGHTS THE MAP, not the clock. While they show, the light stands at the
+  // moment they were last drawn (`shadowHour`: it follows the clock while the year plays slowly enough and
+  // holds still on pause). While they don't, it rests at the app's opening moment — so a year playing in
+  // the header with the shadows off moves nothing on the map, not even the light's direction.
+  const sunNow = $derived.by(() => sunAtHour(shadowsVisible() ? sunClock.shadowHour : SUN_DEFAULT_HOUR, sunSite.lat, sunSite.lon))
   const sunLookNow = $derived.by(() => sunLook(sunNow.elevation, { neutral: overlayActive() }))
   // The extrusion is the visible surface only in 3D, and in 3D+ only when the roofs failed to mount
   // (then 3D+ falls back to the extrusion — see setViewDim).
@@ -1298,9 +1306,9 @@
     map = new maplibregl.Map({
       container, style: baseStyle(),
       center: [4.705, 52.514], zoom: 13, maxPitch: 75,
-      // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one
-      // "sources" button, below in this file. The attribution itself doesn't disappear — `refreshSources()`
-      // reads the same `sources[*].attribution` that control would show.
+      // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one plain
+      // attribution line under the zoom control, below in this file. The attribution itself doesn't
+      // disappear — `refreshSources()` reads the same `sources[*].attribution` that control would show.
       attributionControl: false,
     })
     // Zoom control: MapLibre's own NavigationControl (no custom build when the framework already has
@@ -1310,6 +1318,7 @@
     if (typeof window !== 'undefined') window.__zeroMap = map // debug handle
     // Any style/source change (basemap swap, layer added) can change the source list.
     map.on('styledata', refreshSources)
+    map.on('zoomend', () => { legendZoom = map.getZoom() })
     map.on('load', () => {
       loaded = true
       map.resize()
@@ -1387,9 +1396,6 @@
   })
   $effect(() => { const showFeedersDep = showFeeders, feederLevelDep = feederLevel; if (map && loaded) applyFeeders() }) // eslint-disable-line no-unused-vars
   $effect(() => { const showNetDep = showNet; if (map && loaded) applyNetVisibility() }) // eslint-disable-line no-unused-vars
-  $effect(() => { const knelpuntDep = knelpunt; if (map && loaded) applyKnelpunt() }) // eslint-disable-line no-unused-vars
-  // Load ratios refresh with every computed run (nodeLoads is derived from the /results payload).
-  $effect(() => { const nodeLoadsDep = nodeLoads; if (map && loaded && geo) map.getSource('grid-nodes')?.setData(nodeFC(geo)) }) // eslint-disable-line no-unused-vars
   // Map-layer choice: re-set colour + pattern + outline width in one go.
   $effect(() => { const overlayPaintDep = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
   $effect(() => {
@@ -1413,13 +1419,25 @@
   // The original puts a "LEGENDA" box under the map with four rows and their counts:
   // Selection · Detailed company: 13 · Standard company: 208 · Other buildings
   // (screenshots-anylogic\chrome_qj2sOwbncI.png). We take over its SHAPE — class + name + count — but
-  // only for the classes this map actually draws. The detailed/standard company split doesn't exist
-  // here: `houses-fill` paints ALL buildings with the same --lux-accent-fill. A legend that showed that
-  // split anyway would claim something the map doesn't do — exactly the fault unit E3b had to repair.
-  // So it sits on the gap list, not in this panel.
+  // only for the classes this map actually draws: under DEFAULT, `houses-fill` paints every building
+  // type in its own shade (lib/map/buildingTypes.ts), and each type on the map gets a row.
   //
   // The counts are derived, not tallied during drawing: once per data change.
   const legendBuildingCount = $derived(drawnBuildings(geo).length)
+  // The zoom level at the end of the last zoom, so a swatch can take the fill opacity the map paints at.
+  let legendZoom = $state(13)
+  /** The 2D fill is translucent, so the swatch takes its opacity at the current zoom. The 3D extrusion and
+   *  roofs are drawn nearly opaque and lit by the sun, so there the swatch stays solid. */
+  const buildingSwatchOpacity = $derived(viewDim === '2d' ? buildingFillOpacityAt(legendZoom) : 1)
+  /** Drawn buildings per DEFAULT building type; the `null` key counts those without one. */
+  const legendBuildingTypeCounts = $derived.by(() => {
+    const counts = new Map()
+    for (const building of drawnBuildings(geo)) {
+      const type = overlayPaint?.buildingTypes?.[String(building.id)] ?? null
+      counts.set(type, (counts.get(type) ?? 0) + 1)
+    }
+    return counts
+  })
   // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
   const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').length)
   // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
@@ -1435,8 +1453,8 @@
     return (geo?.connections ?? []).filter((conn) => ids.has(conn.id)).length
   })
 
-  // "Sources": the source text and MapLibre's own ⓘ toggle are replaced by one collapsed "sources"
-  // button. The list isn't written by hand — it's read from the map style's own sources
+  // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
+  // The list isn't written by hand — it's read from the map style's own sources
   // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
   // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
   // display, not the attribution itself. Adding a source later just means one more `attribution:` on it;
@@ -1444,7 +1462,6 @@
   // duplicates removed.
   const BASE_SOURCE_ID = 'base'
   let mapSources = $state([])
-  let sourcesOpen = $state(false)
   function refreshSources() {
     if (!map) return
     let style
@@ -1490,31 +1507,31 @@
   /** What the "no value" row is measured against: everything this layer can colour. */
   const legendUnitCount = $derived(legendBuildingCount
     + (overlayId === 'PARKING_TYPE' ? (geo?.parkingSpaces ?? []).length : 0))
-  // Grid-neighbours has one class per MS ring — data-driven, so another project could have dozens. No
-  // more than this many are spelled out; the remainder is just counted, since a 40-row legend stops
-  // explaining anything.
-  const OVERLAY_LEGEND_MAX = 8
+  // Each class row also carries its rank (the number drawn on the building) and its outline width, the two
+  // cues that do not depend on colour.
   const overlayLegendGroup = $derived.by(() => {
     if (!overlayOn) return null
     const counts = overlayCounts
     const rows = []
-    let extra = 0
     if (overlayId === 'GRID_NEIGHBOURS') {
       // The ring node per rank comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-      // ring's transformers by now, so the row would end up named after a random transformer.
+      // ring's transformers by now, so the row would end up named after a random transformer. Every ring
+      // gets a row, however many there are: the legend window scrolls.
       const ranks = Object.keys(overlayPaint?.ringByRank ?? {}).map(Number).sort((a, b) => a - b)
-      extra = Math.max(0, ranks.length - OVERLAY_LEGEND_MAX)
-      for (const rank of ranks.slice(0, OVERLAY_LEGEND_MAX)) {
+      for (const rank of ranks) {
         rows.push({
           label: `${t('map.overlay.loopPrefix')}${rank} · ${overlayPaint.ringByRank[rank]}`,
           shape: 'square', color: overlayVar(overlayId, rank), count: counts.get(rank) ?? 0,
+          rank, lineWidth: overlayPaint.widths?.[rank],
         })
       }
     } else {
-      // Same classes and text as the strip in the layers panel: one definition (lib/overlays.ts
-      // bucketsFor), two readers.
+      // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
       for (const b of bucketsFor(overlayId, projectTypeOf(dataset))) {
-        rows.push({ label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0 })
+        rows.push({
+          label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0,
+          rank: b.rank, lineWidth: b.lineWidth,
+        })
       }
     }
     // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
@@ -1527,12 +1544,15 @@
     // rows OR unknown, not rows alone.
     if (!rows.length && !unknown) return null
     if (unknown) {
-      rows.push({ label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown, dashed: true })
+      rows.push({
+        label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown,
+        dashed: true, rank: null, lineWidth: null,
+      })
     }
     const def = overlayDef(overlayId)
     return {
       title: 'KAARTLAAG',
-      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}${extra ? ` Nog ${extra} lus${extra === 1 ? '' : 'sen'} meer — zie het lagen-paneel.` : ''}`,
+      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}`,
       // The demo-data marker travels with the layer: if it's registered (lib/demoData.ts), this legend
       // carries the badge too — an honesty marker belongs everywhere the classes are read, not only in
       // the panel that chooses the layer.
@@ -1566,20 +1586,32 @@
         note: t('map.legend.selectionRingNote'),
       })
     }
-    // With a map layer active, `houses-fill` paints the layer's class colour instead of the accent
-    // colour, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
-    base.push(overlayOn
-      ? { label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount }
-      : { label: t('map.legend.building'), shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
+    // With a map layer active, `houses-fill` paints the layer's class colour instead of the building-type
+    // shades, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
+    if (overlayOn) {
+      base.push({ label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount })
+    } else {
+      for (const type of BUILDING_TYPES) {
+        const count = legendBuildingTypeCounts.get(type)
+        if (!count) continue
+        base.push({
+          label: t(BUILDING_TYPE_LABEL_KEYS[type]), shape: 'square', color: `var(${BUILDING_TYPE_TOKENS[type]})`, count,
+          opacity: buildingSwatchOpacity,
+        })
+      }
+      const otherCount = legendBuildingTypeCounts.get(null)
+      if (otherCount) {
+        base.push({
+          label: t('map.legend.otherBuilding'), shape: 'square', color: `var(${OTHER_BUILDING_TOKEN})`, count: otherCount,
+          opacity: buildingSwatchOpacity,
+        })
+      }
+    }
     if (legendNodeCount) {
-      base.push({
-        label: t(knelpunt ? 'map.legend.trafoByLoad' : 'map.legend.trafoByType'),
-        shape: 'dot', color: knelpunt ? 'var(--dv-load-mid)' : 'var(--dv-station-net)', count: legendNodeCount,
-      })
+      base.push({ label: t('map.legend.trafoByType'), shape: 'dot', color: 'var(--dv-station-net)', count: legendNodeCount })
     }
     out.push({
       title: t('map.legend.buildingsTitle'),
-      note: t('map.legend.buildingsNote'),
       rows: base,
     })
 
@@ -1588,7 +1620,6 @@
     if (showNet && net) {
       out.push({
         title: t('map.legend.netTitle'),
-        note: t('map.legend.netNote'),
         rows: [
           { label: t('map.legend.mv10'), shape: 'line', color: 'var(--dv-vclass-10kv)' },
           { label: t('map.legend.mv2030'), shape: 'line', color: 'var(--dv-vclass-20kv)' },
@@ -1597,19 +1628,6 @@
           { label: t('map.legend.bridgeEstimated'), shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
         ],
       })
-      if (knelpunt) {
-        out.push({
-          title: t('map.legend.trafoLoadTitle'),
-          note: t('map.legend.trafoLoadNote'),
-          rows: [
-            { label: t('map.legend.load60'), shape: 'dot', color: 'var(--dv-load-low)' },
-            { label: t('map.legend.load6080'), shape: 'dot', color: 'var(--dv-load-mid)' },
-            { label: t('map.legend.load80100'), shape: 'dot', color: 'var(--dv-load-high)' },
-            { label: t('map.legend.load100'), shape: 'dot', color: 'var(--dv-load-over)' },
-            { label: t('map.legend.loadUnknown'), shape: 'dot', color: 'var(--dv-load-unknown)', dashed: true },
-          ],
-        })
-      }
     }
     if (showCongestie && congestie) {
       out.push({
@@ -1657,36 +1675,25 @@
 <!-- The legend: collapsed, above the map, in the same shape as the layers button. -->
 <MapLegend groups={legendGroups} />
 
-<!-- The sun clock, bottom-left on the map. Play button + the simulated moment + a slider over the year.
-     It computes nothing itself: MapView supplies the position, sunClock.svelte.js is the clock. -->
+<!-- The sun clock's map half: draws nothing, only publishes the sun this map is lit with, for the play
+     button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
 <SunClock sun={sunNow} phase={sunLookNow.phase} />
 
-<!-- "Sources": collapsed to one word, expands to the list of this map's sources. Replaces the source
-     text plus MapLibre's own ⓘ toggle, which used to share this corner.
-     The content comes from the map style itself (see refreshSources), so whatever MapLibre would have
-     shown is in there too. One line per source: adding a source is one more `attribution:`, not a
-     sentence to rewrite by hand. -->
+<!-- The attribution line, right under the zoom control and right-aligned with it: "© OpenStreetMap © CARTO"
+     on the map basemap, the PDOK line on the aerial photo. It replaces the collapsed "bronnen" button that
+     used to sit beside the zoom control. The text comes from the map style itself (see refreshSources), so
+     whatever MapLibre's own attribution control would show is what shows here; adding a source is one more
+     `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in case the line is
+     cut short on a narrow map. -->
 {#if mapSources.length}
-  <div class="mapsrc" data-testid="map-sources" data-count={mapSources.length}>
-    {#if sourcesOpen}
-      <ul class="mapsrc__list" data-testid="map-sources-list">
-        {#each mapSources as s (s.id)}
-          <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
-               en uit de kaartstijl, niet van de gebruiker. -->
-          <li data-source-id={s.id}>{@html s.text}</li>
-        {/each}
-      </ul>
-    {/if}
-    <button type="button" class="mapsrc__btn" data-testid="map-sources-toggle"
-            aria-expanded={sourcesOpen} onclick={() => (sourcesOpen = !sourcesOpen)}>
-      <span class="mapsrc__caret" aria-hidden="true">
-        <!-- Collapsed the caret points UP (that's where the list opens); rotated down when open. -->
-        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
-             stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
-      </span>
-      {t('map.sources')}
-    </button>
-  </div>
+  <p class="mapattr" data-testid="map-sources" data-count={mapSources.length}
+     title={mapSources.map((s) => s.text.replace(/<[^>]*>/g, '')).join(' · ')}>
+    {#each mapSources as s, i (s.id)}
+      <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
+           en uit de kaartstijl, niet van de gebruiker. -->
+      {#if i > 0}<span aria-hidden="true"> · </span>{/if}<span data-source-id={s.id}>{@html s.text}</span>
+    {/each}
+  </p>
 {/if}
 
 <!-- Read-out: appears on clicking a transformer (load), charger, feeder area, or outage. -->
@@ -1762,13 +1769,25 @@
      here is the whole window (the map runs full-bleed under the floating rails), so without correction
      it would sit behind the results rail. These rules shift the corner to the edge of the visible map,
      using the same numbers the left side already uses (--lux-dock-*-clear). Below `lg` the app stacks
-     and the corner falls back to the window edge; the attribution control shares this corner and moves
-     with it. */
-  .map :global(.maplibregl-ctrl-bottom-right) { right: var(--lux-space-3); bottom: var(--lux-space-3); }
-  @media (min-width: 1024px) { .map :global(.maplibregl-ctrl-bottom-right) { right: var(--lux-dock-right-clear); } }
+     and the corner falls back to the window edge.
+     The attribution line (.mapattr, below) hangs under the zoom control, so both take their numbers from
+     here: `--mapctl-right` is the corner's right edge, `--mapctl-margin` the margin MapLibre puts around
+     every control in a corner (maplibre-gl.css), `--mapattr-h` the attribution line's height. The corner
+     is lifted by that line plus a 4px gap, whether a line shows or not, so the pill never jumps when the
+     basemap changes. */
+  .map, .mapattr {
+    --mapctl-right: var(--lux-space-3);
+    --mapctl-margin: 10px;
+    --mapattr-h: 18px;
+  }
+  @media (min-width: 1024px) { .map, .mapattr { --mapctl-right: var(--lux-dock-right-clear); } }
   /* From 1700px the right rail is 600px (--lux-rail-right-w-wide), so the corner shifts with it. */
   @media (min-width: 1700px) {
-    .map :global(.maplibregl-ctrl-bottom-right) { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+    .map, .mapattr { --mapctl-right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+  }
+  .map :global(.maplibregl-ctrl-bottom-right) {
+    right: var(--mapctl-right);
+    bottom: calc(var(--lux-space-3) + var(--mapattr-h) + var(--lux-space-1) - var(--mapctl-margin));
   }
   /* One vertical pill, dark teal, with white + and - icons: MapLibre draws its own +/- as a dark-grey
      background SVG (fill='%23333' in maplibre-gl.css), which `color` can't recolour, so both icons are
@@ -1795,64 +1814,36 @@
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
   }
 
-  /* "Sources", collapsed, bottom-right: replaces the loose attribution text and MapLibre's own ⓘ toggle
-     with one button. Same corner as the zoom control, sliding with the same dock numbers, just 40px to
-     the left so the two don't touch. Collapsed it's just the word; open it's a list, one line per
-     source. The word is real text (no icon), so it reads without colour or shape and a screen reader
-     announces it. */
-  .mapsrc {
-    /* MapLibre's own zoom control stacks in the same corner, measured 44px wide (its 34px pill plus its
-       own 10px margin), so 44 + 12px clearance sets this button neatly beside it instead of on top. One
-       number, three lines — it shifts with the corner. */
-    --mapsrc-clear: 56px;
+  /* THE ATTRIBUTION LINE, under the zoom control: its right edge on the pill's right edge (the corner's
+     edge plus MapLibre's margin), its bottom level with the rails. Always one line — on a narrow map it
+     ends in an ellipsis instead of wrapping up into the pill, with the full text in the tooltip — and it
+     stops short of the layer buttons in the map's bottom-left corner.
+     The translucent plate keeps it legible on every basemap: the muted ink on the surface at 88%
+     measures at least 5.4:1 in either theme, even with pure black or pure white showing through. */
+  .mapattr {
+    --mapattr-left: calc(var(--lux-space-3) + var(--lux-map-layer-btn) + var(--lux-space-3));
     position: absolute;
+    right: calc(var(--mapctl-right) + var(--mapctl-margin));
     bottom: var(--lux-space-3);
-    right: calc(var(--lux-space-3) + var(--mapsrc-clear));
     z-index: 12;
+    max-width: calc(100% - var(--mapattr-left) - var(--mapctl-right) - var(--mapctl-margin));
+    height: var(--mapattr-h);
+    margin: 0;
+    padding: 0 var(--lux-space-1_5);
+    overflow: hidden;
+    border-radius: var(--lux-radius-sm);
+    background: color-mix(in srgb, var(--lux-surface) 88%, transparent);
+    color: var(--lux-text-muted);
+    font-size: var(--lux-text-xs);
+    line-height: var(--mapattr-h);
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   @media (min-width: 1024px) {
-    .mapsrc { right: calc(var(--lux-dock-right-clear) + var(--mapsrc-clear)); }
+    .mapattr { --mapattr-left: calc(var(--lux-dock-left-clear) + var(--lux-map-layer-btn) + var(--lux-space-3)); }
   }
-  @media (min-width: 1700px) {
-    .mapsrc { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap) + var(--mapsrc-clear)); }
-  }
-  /* Collapsed: the same pill-shaped button as the other map controls. --lux-cta-bg with the brand-black
-     ink is theme-independent, so this stays legible over a dark basemap, an aerial photo, or the PDOK
-     grey map. Contrast 14.7:1, computed from those two token values. */
-  .mapsrc__btn {
-    display: inline-flex; align-items: center; gap: var(--lux-space-1);
-    padding: 3px var(--lux-space-2);
-    border: 1px solid var(--lux-border-strong);
-    border-radius: var(--lux-radius-full);
-    background: var(--lux-cta-bg);
-    color: var(--lux-canvas-petrol-ink);
-    font-size: var(--lux-text-xs);
-    line-height: 1.3;
-    cursor: pointer;
-  }
-  .mapsrc__btn:hover { border-color: var(--lux-accent-fill); }
-  /* Open/closed carries three cues alongside colour: the caret rotates, the word turns bold, and the
-     list appears — never colour alone. */
-  .mapsrc__caret { display: inline-flex; transition: transform var(--lux-transition); }
-  .mapsrc__btn[aria-expanded='true'] { font-weight: 700; }
-  .mapsrc__btn[aria-expanded='true'] .mapsrc__caret { transform: rotate(180deg); }
-  .mapsrc__list {
-    list-style: none;
-    margin: 0 0 var(--lux-space-1);
-    padding: var(--lux-space-2);
-    max-width: min(320px, 60vw);
-    max-height: 40vh;
-    overflow-y: auto;
-    border: 1px solid var(--lux-border-strong);
-    border-radius: var(--lux-radius-sm);
-    background: var(--lux-cta-bg);
-    color: var(--lux-canvas-petrol-ink);
-    font-size: var(--lux-text-xs);
-    line-height: 1.35;
-  }
-  .mapsrc__list li + li { margin-top: var(--lux-space-1); }
   /* Links a source brings along (MapLibre supplies HTML) must stay visibly links. */
-  .mapsrc__list :global(a) { color: inherit; text-decoration: underline; }
+  .mapattr :global(a) { color: inherit; text-decoration: underline; }
 
   /* Only the swatches the read-out panel above uses. The dot carries its class in two cues: the fill
      (dataviz palette) and the ring width (box-shadow, set per row) — the same ring-width step the map

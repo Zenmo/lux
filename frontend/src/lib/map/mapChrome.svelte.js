@@ -1,11 +1,13 @@
-// mapChrome.svelte.js — WHAT THE MAP KNOWS AND THE TOP BAR HAS TO SHOW.
+// mapChrome.svelte.js — WHAT THE MAP KNOWS AND THE CONTROLS AROUND IT HAVE TO SHOW.
 //
-// Two things that used to float OVER the map moved INTO the top bar on 27 July (Auke): the LEGENDA
-// panel and the play/pause + clock read-out of the sun panel. Both are computed inside MapView — it
-// is the only component that knows how many buildings are drawn, which classes are on the map and
-// where the sun stands for THIS area — while the bar lives in App.svelte, a level above it.
+// Two things are computed inside MapView — it is the only component that knows how many buildings are
+// drawn, which classes are on the map and where the sun stands for THIS area — but shown elsewhere: the
+// LEGENDA rows, in the legend window folded against the map's top-right edge (MapLegendWindow.svelte,
+// rendered by App.svelte, a level above MapView), and the sun's day phase, on the play button in the top
+// bar. Both moved out of MapView's own markup on 27 July (Auke); the legend went from the top bar back
+// onto the map as a window of its own later.
 //
-// So the map PUBLISHES and the bar READS. One shared `$state` object, exactly the pattern of
+// So the map PUBLISHES and the controls READ. One shared `$state` object, exactly the pattern of
 // lib/theme.svelte.js and lib/map/sunClock.svelte.js: written in one place, read in another, no prop
 // chain through components that do not care.
 //

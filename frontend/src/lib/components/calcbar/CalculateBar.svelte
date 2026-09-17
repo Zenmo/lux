@@ -95,11 +95,41 @@
    * somewhere else (a scenario pick runs the year itself).
    */
   const hasSomethingToSay = $derived(calcState !== 'rest')
+
+  /**
+   * THE SPACE THIS MODULE TAKES, PUBLISHED. The floating windows over the map start where the rails start
+   * (--lux-header-offset), which is exactly where this dock sits — so while it is on screen they have to
+   * start below it instead. Its height (plus one gutter) goes onto <html> as --lux-calcbar-clear for as
+   * long as the dock is drawn AND docked; the token file adds it to the offset, and taking it away puts
+   * every window back level with the rails. Inline (the portal's top bar) and below lg (normal flow, no
+   * fixed dock) it takes nothing from the band, so it publishes nothing.
+   */
+  let dockEl = $state<HTMLDivElement | undefined>(undefined)
+  $effect(() => {
+    const el = dockEl
+    if (!el || inline) return
+    const root = document.documentElement
+    const publish = (): void => {
+      const height = getComputedStyle(el).position === 'fixed' ? Math.round(el.getBoundingClientRect().height) : 0
+      if (height > 0) root.style.setProperty('--lux-calcbar-clear', `calc(${height}px + var(--lux-zone-gap))`)
+      else root.style.removeProperty('--lux-calcbar-clear')
+    }
+    publish()
+    const observer = new ResizeObserver(publish)
+    observer.observe(el)
+    // The dock only turns fixed at the lg breakpoint, which a resize of the element itself does not report.
+    window.addEventListener('resize', publish)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', publish)
+      root.style.removeProperty('--lux-calcbar-clear')
+    }
+  })
 </script>
 
 <!-- The dock, and the one face it draws. -->
 {#if hasSomethingToSay}
-  <div class="calcbar" class:calcbar--inline={inline} data-testid="calcbar">
+  <div class="calcbar" class:calcbar--inline={inline} data-testid="calcbar" bind:this={dockEl}>
     <CalcBarPill {...view} />
   </div>
 {/if}

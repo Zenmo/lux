@@ -4,6 +4,7 @@ import energy.lux.uiservices.inputs.engineinterfaces.electricity.*;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 
 import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
@@ -70,7 +71,7 @@ public class ElectricityInputs {
     }
 
     public InputDef createDefaultSolarFieldSlider() {
-        return new InputDef("large_scale_pv_ha", "Zon op land", "el_collective", 0, 50, 0.1, 0, "ha", InputType.SLIDER, m -> SolarFieldSlider.capacity_ha(
+        return new InputDef(ElectricitySliderIds.LARGE_SCALE_PV_HA, "Zon op land", "el_collective", 0, 50, 0.1, 0, "ha", InputType.SLIDER, m -> SolarFieldSlider.capacity_ha(
                         m,
                         getSolarFarmSliderGC(m)
                 )
@@ -82,7 +83,7 @@ public class ElectricityInputs {
     }
 
     public InputDef createDefaultWindParkSlider() {
-        return new InputDef("large_scale_wind_mw", "Wind op land", "el_collective", 0, 20, 0.1, 0, "MW", InputType.SLIDER, m -> WindFarmSlider.capacity_MW(
+        return new InputDef(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "Wind op land", "el_collective", 0, 20, 0.1, 0, "MW", InputType.SLIDER, m -> WindFarmSlider.capacity_MW(
                         getWindFarmSliderGC(m)
                 )
                 + WindFarmSlider.nonSliderWindFarms_MW(m, MAIN_WIND_SLIDER_GC_ID), (m, v) -> WindFarmSlider.setWindTurbines_MW(
@@ -93,7 +94,7 @@ public class ElectricityInputs {
     }
 
     public InputDef createDefaultNeighbourhoodBatterySlider() {
-        return new InputDef("grid_batteries_mwh", "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, "MWh", InputType.SLIDER, m -> GridBatterySlider.capacity_MWh(
+        return new InputDef(ElectricitySliderIds.GRID_BATTERIES_MWH, "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, "MWh", InputType.SLIDER, m -> GridBatterySlider.capacity_MWh(
                         getBatterySliderGC(m)
                 )
                 + GridBatterySlider.nonSliderGridBatteries_MWh(m, MAIN_BATTERY_SLIDER_GC_ID), (m, v) -> GridBatterySlider.setGridBatteries_kWh(
@@ -104,7 +105,7 @@ public class ElectricityInputs {
     }
 
     public InputDef createGCProductionCurtailmentCheckbox() {
-        return new InputDef("grid_curtailment", "Curtailment opwek", "el_collective", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
+        return new InputDef(ElectricitySliderIds.GRID_CURTAILMENT, "Curtailment opwek", "el_collective", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
                 getSolarAndWindFarmSliderGCs(m)
         ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getSolarAndWindFarmSliderGCs(m)));
     }
@@ -126,7 +127,7 @@ public class ElectricityInputs {
 
     public InputDef createHouseholdPVSlider() {
         return new InputDef(
-                "household_rooftop_pv_pct",
+                ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
                 "Huizen met PV",
                 "el_households",
                 0,
@@ -143,7 +144,7 @@ public class ElectricityInputs {
 
     public InputDef createHouseholdBatteriesSlider() {
         return new InputDef(
-                "household_batteries_pct",
+                ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
                 "Welke een batterij hebben",
                 "el_households",
                 0,
@@ -160,7 +161,7 @@ public class ElectricityInputs {
 
     public InputDef createHouseholdCookingSlider() {
         return new InputDef(
-                "household_electric_cooking_pct",
+                ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
                 "Huizen met elektrisch koken",
                 "el_households",
                 0,
@@ -176,14 +177,14 @@ public class ElectricityInputs {
     }
 
     public InputDef createHouseholdCurtailmentCheckbox() {
-        return new InputDef("household_curtailment", "Curtailment opwek", "el_households", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
+        return new InputDef(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT, "Curtailment opwek", "el_households", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
                 getActiveHouses(m)
         ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveHouses(m)));
     }
 
     public InputDef createHouseholdDemandIncreaseSlider() {
         return new InputDef(
-                "household_demand_increase_pct",
+                ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT,
                 "Groei elektriciteitsverbruik",
                 "el_households",
                 -50,
@@ -211,7 +212,7 @@ public class ElectricityInputs {
 
     public InputDef createCompanyPVSlider() {
         return new InputDef(
-                "company_rooftop_pv_pct",
+                ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT,
                 "Bedrijven met PV op dak",
                 "el_companies",
                 0,
@@ -228,7 +229,7 @@ public class ElectricityInputs {
 
     public InputDef createCompanyDemandReductionSlider() {
         return new InputDef(
-                "company_demand_reduction_pct",
+                ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT,
                 "Besparing elektriciteitsverbruik",
                 "el_companies",
                 -50,
@@ -244,7 +245,7 @@ public class ElectricityInputs {
     }
 
     public InputDef createCompanyCurtailmentCheckbox() {
-        return new InputDef("company_curtailment", "Curtailment opwek", "el_companies", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
+        return new InputDef(ElectricitySliderIds.COMPANY_CURTAILMENT, "Curtailment opwek", "el_companies", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
                 getActiveCompanies(m)
         ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveCompanies(m)));
     }

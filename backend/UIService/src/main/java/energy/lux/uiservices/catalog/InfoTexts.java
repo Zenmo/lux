@@ -1,5 +1,7 @@
 package energy.lux.uiservices.catalog;
 
+import energy.lux.inputs.ElectricitySliderIds;
+
 import java.util.*;
 
 /**
@@ -118,18 +120,18 @@ public final class InfoTexts {
 
     static {
         // tabElectricity
-        BY_SLIDER.put("household_rooftop_pv_pct", "householdRooftopPV");
-        BY_SLIDER.put("household_batteries_pct", "householdBatteries");
-        BY_SLIDER.put("household_electric_cooking_pct", "householdElectricCooking");
-        BY_SLIDER.put("household_curtailment", "curtailment");
-        BY_SLIDER.put("household_demand_increase_pct", "householdElectricityConsumptionGrowth");
-        BY_SLIDER.put("company_rooftop_pv_pct", "companyRooftopPV");
-        BY_SLIDER.put("company_demand_reduction_pct", "electricityDemandReduction");
-        BY_SLIDER.put("company_curtailment", "curtailment");
-        BY_SLIDER.put("large_scale_pv_ha", "landPV");
-        BY_SLIDER.put("large_scale_wind_mw", "landWind");
-        BY_SLIDER.put("grid_curtailment", "curtailment");
-        // grid_batteries_mwh is project-dependent: see infoKey(String, boolean).
+        BY_SLIDER.put(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT, "householdRooftopPV");
+        BY_SLIDER.put(ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT, "householdBatteries");
+        BY_SLIDER.put(ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT, "householdElectricCooking");
+        BY_SLIDER.put(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT, "curtailment");
+        BY_SLIDER.put(ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT, "householdElectricityConsumptionGrowth");
+        BY_SLIDER.put(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, "companyRooftopPV");
+        BY_SLIDER.put(ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT, "electricityDemandReduction");
+        BY_SLIDER.put(ElectricitySliderIds.COMPANY_CURTAILMENT, "curtailment");
+        BY_SLIDER.put(ElectricitySliderIds.LARGE_SCALE_PV_HA, "landPV");
+        BY_SLIDER.put(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "landWind");
+        BY_SLIDER.put(ElectricitySliderIds.GRID_CURTAILMENT, "curtailment");
+        // ElectricitySliderIds.GRID_BATTERIES_MWH is project-dependent: see infoKey(String, boolean).
         // tabHeating
         BY_SLIDER.put("household_heat_pump_pct", "householdElectricHeatpump");
         BY_SLIDER.put("household_gas_burner_pct", "householdGasBoiler"); // GERECONSTRUEERD, see above
@@ -163,7 +165,7 @@ public final class InfoTexts {
      * residential project; the class also carries {@code gridBattery_default} for the single-battery case.
      */
     public static String infoKey(String sliderId, boolean residential) {
-        if ("grid_batteries_mwh".equals(sliderId)) {
+        if (ElectricitySliderIds.GRID_BATTERIES_MWH.equals(sliderId)) {
             return residential ? "gridBattery_residential" : "gridBattery_default";
         }
         return BY_SLIDER.get(sliderId);

@@ -251,13 +251,17 @@
   /* Every colour and size here is a token — no hardcoded literals. Text never goes below
      --lux-text-xs (12px). The head row itself is FloatingPanelHeader.svelte, shared with
      EHubSelectionBanner and CapacitySharingModal. */
+  /* Hangs directly below the filter button that opens it (MapFilterButton, top-left of the map), and stops
+     short of the two layer buttons in the bottom-left corner, so a long filter list scrolls instead of
+     covering them. */
   .fp {
+    --fp-top: calc(var(--lux-map-controls-top) + var(--lux-map-control) + var(--lux-space-2));
     position: fixed;
     left: var(--lux-space-3);
-    top: var(--lux-header-offset);
+    top: var(--fp-top);
     z-index: 26;
     width: 300px;
-    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
+    max-height: calc(100vh - var(--fp-top) - 2 * var(--lux-map-layer-btn) - var(--lux-space-2) - 2 * var(--lux-zone-gap));
     overflow-y: auto;
     display: flex;
     flex-direction: column;

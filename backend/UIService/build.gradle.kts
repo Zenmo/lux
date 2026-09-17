@@ -9,7 +9,7 @@ dependencies {
     api(project(":Engine"))
     api(project(":shared"))
     // implementation: loader types are used internally (ProjectConfig, Loader in
-    // CatalogServer's dataset build), not handed back to callers.
+    // SessionRegistry's dataset build), not handed back to callers.
     implementation(project(":Loader"))
 
     // api, not implementation: `InputCatalog.forProject` takes a UserScenarioRepository, so the type is part
