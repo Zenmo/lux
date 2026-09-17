@@ -11,7 +11,6 @@ import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatReductionIncreaseS
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
 import energy.lux.uiservices.scenarios.*;
-import energy.lux.uiservices.scenarios.temporary.CompanyScenario;
 import energy.lux.uiservices.scenarios.VehicleScenario;
 import java.util.*;
 
@@ -187,13 +186,17 @@ public final class CompanyCatalog {
      * G5-B3 — the per-company scenario radio, LIVE. The old reason ("p_scenarioSettings_Current/_Future is not
      * ported") was measured stale: the two per-company scenario records ({@code J_scenario_Current} /
      * {@code J_scenario_Future}) live on the model in {@code em.c_scenarioMap_Current/_Future}, keyed by
-     * {@code p_uid}, and the two drivers that read them — {@code CompanyScenario.applyCurrent} /
-     * {@code applyFuture} — are verbatim ports of {@code f_setScenarioCurrent} / {@code f_setScenarioFuture}.
-     * The radio therefore calls exactly the functions the source's own radio calls.
+     * {@code p_uid}, and the driver that reads the future one —
+     * {@code CompanyScenarioEffects.applyFutureToCompany} — is a verbatim port of
+     * {@code f_setScenarioFuture}.
+     *
+     * <p>Index 0 ("Huidige situatie") no longer applies anything HERE. The current situation is a whole-model
+     * snapshot ({@code ScenarioCurrent} extends {@code SerializedScenario}) and a snapshot cannot be restored for
+     * a single connection, so it is the AREA scenario that carries it.
      *
      * <p>Index 2 ("Custom") is what the source's radio shows after any manual edit; selecting it applies nothing,
      * which is also what the source does (its ActionCode has no Custom branch). A connection the loader gave no
-     * scenario record ({@code scenarioTracked: false}) can only be Custom — the drivers early-return for it — and
+     * scenario record ({@code scenarioTracked: false}) can only be Custom — the driver early-returns for it — and
      * that is stated on the row instead of pretending the choice does something.
      */
     private static List<Object> scenarioControls(EnergyModel em, GridConnection gc, String areaScenario) {
@@ -261,7 +264,7 @@ public final class CompanyCatalog {
 
     /**
      * G5-B3 — the heating radio, LIVE for its four real options. The old reason ("f_setHeatingType is not
-     * ported") was measured stale: {@link CompanyScenario#f_setHeatingType} is the verbatim
+     * ported") was measured stale: {@link CompanyEffects#setHeatingType} is the verbatim
      * per-connection port (UI_company Functions.java:234-400) that removes the old heating assets and builds the
      * new ones, and it is the function the source's own radio action calls. Only the fifth option is refused —
      * see {@link #WHY_HEATING_CUSTOM}.
@@ -504,7 +507,7 @@ public final class CompanyCatalog {
         // Fixed order = the screen's group order, so a multi-control batch is reproducible. The scenario radio
         // runs FIRST (it re-applies a whole preset over the connection, so a slider sent in the same batch must
         // win over it), and the activate/pause toggle runs LAST — the same position f_setActive has in
-        // CompanyScenario.applyCurrent/applyFuture, because it rebuilds the connection's active-asset metadata.
+        // ScenarioCurrent/ScenarioFuturePlansCompanies, because it rebuilds the connection's active-asset metadata.
         for (String id : List.of("rb_scenariosPrivateUI",
                 "sl_GCCapacityCompany", "sl_GCCapacityCompany_Feedin", "cb_curtailmentCompany",
                 "sl_rooftopPVCompany", "sl_batteryCompany", "sl_electricityDemandCompanyReduction",
@@ -517,11 +520,13 @@ public final class CompanyCatalog {
                 // G5-B3: the three controls whose "not ported" reasons were measured stale.
                 case "rb_scenariosPrivateUI" -> {
                     int choice = (int) Math.round(v);
-                    if (choice == 0) CompanyScenario.applyCurrent(em, gc);
-                    else if (choice == 1) CompanyScenario.applyFuture(em, gc);
+                    if (choice == 1) CompanyScenarioEffects.applyFutureToCompany(em, gc);
+                    // choice 0 = Huidige situatie: nothing is applied per connection. The current situation is a
+                    // whole-model snapshot now (ScenarioCurrent extends SerializedScenario), and a snapshot cannot
+                    // be restored for one connection — it is the area scenario that carries it.
                     // choice 2 = Custom: the source's radio has no Custom branch either — nothing is applied.
                 }
-                case "rb_heatingTypePrivateUI" -> CompanyScenario.f_setHeatingType(em, gc, HEATING_OPTIONS.get((int) Math.round(v)));
+                case "rb_heatingTypePrivateUI" -> CompanyEffects.setHeatingType(em, gc, HEATING_OPTIONS.get((int) Math.round(v)));
                 case "gr_GCisPausedScreenText" ->
                         gc.f_setActive(v != 0, em.p_timeParameters, em.p_timeVariables);
                 case "sl_GCCapacityCompany" -> CompanyEffects.setGCCapacity(gc, v, CompanyEffects.DELIVERY);
