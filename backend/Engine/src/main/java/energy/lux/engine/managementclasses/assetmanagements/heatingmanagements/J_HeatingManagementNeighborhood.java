@@ -7,8 +7,6 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -18,14 +16,6 @@ import java.util.*;
 /**
  * J_HeatingManagementNeighborhood
  */
-@JsonAutoDetect(
-        //
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
     private boolean isInitialized = false;
     private GridConnection gc;

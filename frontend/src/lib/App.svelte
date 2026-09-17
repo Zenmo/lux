@@ -126,6 +126,11 @@
   let showFeeders = $state(false)
   let feederLevel = $state('LV') // which level to show: LV (LV transformer) / MV / HV
   let catalog = $state(null)     // slider catalog (live mode only)
+  // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
+  // switch's fetch resolves. Lets the template hold back a project's inputTabs override until the catalog
+  // it reads sliders from actually matches (issue #258: applying it against the previous dataset's catalog
+  // mid-switch logged false "not found" errors for ids that only exist on the new one).
+  let catalogDataset = $state(null)
   let sliderValues = $state({})  // id -> current value (drives the controls)
   let live = $state(false)       // engine server reachable?
   let loading = $state(true)
@@ -891,6 +896,7 @@
     if (freshGeo) geo = freshGeo
     if (freshCatalog) {
       catalog = freshCatalog
+      catalogDataset = dataset
       sliderValues = initSliderValues(freshCatalog)
     }
   }
@@ -1061,9 +1067,10 @@
 
   // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
   // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
-  // every write path funnels through. Both servers share the same in-process engine, so what POST
-  // /values just returned is already available here. Without a live engine there is no typesafe API:
-  // `data` is the static snapshot, which shares the same field names and passes through unchanged.
+  // every write path funnels through. The API server and every write route share the same in-process
+  // engine, so what POST /values just returned is already available here. Without a live engine there is
+  // no typesafe API: `data` is the static snapshot, which shares the same field names and passes through
+  // unchanged.
   //
   // The column keeps showing its previous numbers until this read lands, even though `busy` already
   // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
@@ -1194,6 +1201,7 @@
       // against them.
       const engineValues = initSliderValues(catalogData)
       catalog = catalogData
+      catalogDataset = datasetId
       sliderValues = engineValues
       data = initialResults
       live = true
@@ -1236,7 +1244,11 @@
             data = recomputed
             try {
               const freshCatalog = await getCatalog(datasetId)
-              if (!cancelled()) { catalog = freshCatalog; sliderValues = initSliderValues(freshCatalog) }
+              if (!cancelled()) {
+                catalog = freshCatalog
+                catalogDataset = datasetId
+                sliderValues = initSliderValues(freshCatalog)
+              }
             } catch { /* ignore */ }
           }).catch(() => {})
         }
@@ -1250,6 +1262,7 @@
         if (cancelled()) return
         data = snapshot
         catalog = null
+        catalogDataset = null
         live = false
         // Static map topology (optional, non-blocking) so the map still appears without an engine.
         fetch(`data/${datasetId}.geo.json`, { cache: 'no-store' })
@@ -1319,7 +1332,7 @@
   // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
   // collected here and nothing reaches the model until the results column's Calculate band is pressed.
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
-  // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
+  // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
@@ -1413,7 +1426,7 @@
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
-      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+      // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
       const response = await postValues(dataset, body)
       data = response
       // No captureBaseline call here: `data = response` above is exactly the signal the `results` $effect
@@ -1426,6 +1439,7 @@
       // after a manual edit), so no separate assignment is needed here.
       const catalogData = await getCatalog(dataset)
       catalog = catalogData
+      catalogDataset = dataset
       sliderValues = initSliderValues(catalogData)
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario presets can turn chargers on/off
       if (freshGeo) geo = freshGeo
@@ -1763,7 +1777,7 @@
       {/if}
       {#if live && catalog}
         <ControlPanel {catalog}
-                      inputTabs={inputTabs?.[dataset]}
+                      inputTabs={catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
                       bind:sliderValues
                       oninput={onSliderInput}
                       oncommit={onSliderCommit}

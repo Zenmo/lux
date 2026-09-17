@@ -10,10 +10,13 @@ import energy.lux.engine.energyassets.J_EA;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.DataSetConstructor;
 import java.util.EnumSet;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
  * J_LiveData
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_LiveData {
     public EnumSet<OL_EnergyCarriers> activeEnergyCarriers;
     public EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers;

@@ -11,13 +11,19 @@ import energy.lux.dto.DurationCurve
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
+import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
+import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValuesRequest
 import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.server.createServer
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
+import energy.lux.service.SimulationSession
+import energy.lux.service.ValuesResult
+import energy.lux.service.testSession
 import energy.lux.service.testSessionService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -237,6 +243,50 @@ class ClientRoundTripTest {
                 "Met deze slider kun je instellen...",
                 result.infoTexts["householdRooftopPV"],
             )
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * The two `/values` routes over a real socket, through the compiled client: the recompute route
+     * answers results, the `?recompute=false` route answers the engine's standings.
+     */
+    @Test
+    fun ktorClientPostsAndAppliesValues() {
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(
+            base.em, base.catalog, base.dataset, base.residential, base.label,
+        ) {
+            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult =
+                if (recompute) {
+                    ValuesResult.Recomputed(ResultsResponse(scenario = "Custom", engineVersion = "test"))
+                } else {
+                    ValuesResult.Applied(
+                        ValuesAppliedResponse(
+                            scenario = "Custom",
+                            values = mapOf("household_rooftop_pv_pct" to 42.0),
+                            ranges = mapOf("household_rooftop_pv_pct" to listOf(10.0, 100.0)),
+                        )
+                    )
+                }
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val recomputed = await {
+                client.postValues("businesspark", "Custom", arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
+            }
+            assertEquals("Custom", recomputed.scenario)
+            assertEquals("test", recomputed.engineVersion)
+
+            val applied = await {
+                client.applyValues("businesspark", arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
+            }
+            assertEquals("Custom", applied.scenario)
+            assertEquals(42.0, applied.values["household_rooftop_pv_pct"])
+            assertEquals(listOf(10.0, 100.0), applied.ranges["household_rooftop_pv_pct"])
         } finally {
             client.close()
             server.stop()

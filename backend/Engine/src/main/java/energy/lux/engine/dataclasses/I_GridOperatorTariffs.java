@@ -6,7 +6,12 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
+@JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, include = JsonTypeInfo.As.PROPERTY, property = "type")
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public interface I_GridOperatorTariffs {
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData);
 

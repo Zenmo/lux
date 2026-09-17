@@ -7,7 +7,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.datastructures.*;
@@ -17,14 +16,6 @@ import java.util.EnumSet;
 /**
  * J_EA
  */
-@JsonAutoDetect(
-        // ✅ only public fields are serialized
-fieldVisibility = Visibility.ANY,
-        getterVisibility = Visibility.NONE,
-        isGetterVisibility = Visibility.NONE,
-        setterVisibility = Visibility.NONE,
-        creatorVisibility = Visibility.NONE
-        )
 @JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public abstract class J_EA implements Cloneable, I_StoreStatesAndReset {

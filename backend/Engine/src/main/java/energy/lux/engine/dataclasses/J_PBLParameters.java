@@ -7,10 +7,13 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.optionlists.*;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
  * J_PBLParameters
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_PBLParameters {
     private final OL_PBL_DwellingType dwellingType;
     private final OL_PBL_OwnershipType ownershipType;

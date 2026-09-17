@@ -2,7 +2,7 @@ package energy.lux.uiservices.results;
 import static com.anylogic.engine.Utilities.roundToDecimal;
 import static com.anylogic.engine.Utilities.roundToInt;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import energy.lux.engine.*;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.*;

@@ -1,14 +1,18 @@
 package energy.lux.uiservices.serialization;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class SerializerUtil {
 
     private static final JsonMapper objectMapper = JsonMapper.builder()
-            .changeDefaultVisibility(vc -> vc.withVisibility(PropertyAccessor.GETTER, JsonAutoDetect.Visibility.NONE))
+            .changeDefaultVisibility(vc -> vc
+                    .withFieldVisibility(JsonAutoDetect.Visibility.ANY)
+                    .withGetterVisibility(JsonAutoDetect.Visibility.NONE)
+                    .withIsGetterVisibility(JsonAutoDetect.Visibility.NONE)
+                    .withSetterVisibility(JsonAutoDetect.Visibility.NONE)
+                    .withCreatorVisibility(JsonAutoDetect.Visibility.NONE))
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 

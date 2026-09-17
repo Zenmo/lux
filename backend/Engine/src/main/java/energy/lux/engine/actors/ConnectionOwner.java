@@ -5,6 +5,7 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.dataclasses.contracts.*;
@@ -32,7 +33,7 @@ public class ConnectionOwner extends Actor {
     public double v_hydrogenPrice_eurpkWh;
     public double v_heatPrice_eurpkWh;
     public EnergyCoop p_coopParent;
-    public com.fasterxml.jackson.databind.node.ArrayNode p_actorContractList;
+    @JsonIgnore public tools.jackson.databind.node.ArrayNode p_actorContractList;
     public Actor p_electricitySupplier;
     public Actor p_gridOperator;
     public Actor p_methaneSupplier;
