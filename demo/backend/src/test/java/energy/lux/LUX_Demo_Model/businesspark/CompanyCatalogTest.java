@@ -1,5 +1,10 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
+import energy.lux.dto.CompanyControl;
+import energy.lux.dto.CompanyControlCoverage;
+import energy.lux.dto.CompanyControlGroup;
+import energy.lux.dto.CompanyResponse;
+import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.catalog.CompanyEffects;
 import energy.lux.uiservices.catalog.CompanyCatalog;
 import energy.lux.loader.Loader;
@@ -36,6 +41,13 @@ import org.junit.jupiter.api.*;
  *   <li><b>The door is narrow.</b> {@code applyValues} must ignore ids it does not serve, so a hand-made
  *       request cannot reach unported physics.</li>
  * </ul>
+ *
+ * <p><b>Which path this exercises.</b> The document assertions read {@link CompanyMapper#toResponse} — the
+ * typed builder behind the live {@code GET /company} — NOT {@code CompanyCatalog.toMap}, which production
+ * stopped calling when the endpoint moved to http4k and which is on its way out. The two were claimed to
+ * emit the same document; only a comment said so, and nothing checked it. They are checked here now, so the
+ * claim is a test rather than an assertion in prose. The mutation assertions still call
+ * {@code CompanyCatalog.applyValues}, which is the live write path.
  *
  * <p>One model load for the whole class (~10 s). The structural assertions do not depend on values, so the
  * mutating test can share it.
@@ -76,36 +88,35 @@ public class CompanyCatalogTest {
 
     @Test
     void catalogueEmitsAllFortyThreeControlsOfTheScreen() {
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
-        List<Map<String, Object>> controls = flatten(doc);
+        CompanyResponse doc = document();
+        List<CompanyControl> controls = flatten(doc);
         assertEquals(EXPECT_TOTAL, controls.size(), "every UI_company control must be emitted, live or not");
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> coverage = (Map<String, Object>) doc.get("coverage");
-        assertEquals(EXPECT_TOTAL, coverage.get("total"));
-        assertEquals(EXPECT_TOTAL, coverage.get("emitted"), "emitted must reconcile with the declared total");
-        assertEquals(EXPECT_LIVE, coverage.get("live"));
-        assertEquals(EXPECT_BLOCKED, coverage.get("blocked"));
+        CompanyControlCoverage coverage = doc.getCoverage();
+        assertEquals(EXPECT_TOTAL, coverage.getTotal());
+        assertEquals(EXPECT_TOTAL, coverage.getEmitted(), "emitted must reconcile with the declared total");
+        assertEquals(EXPECT_LIVE, coverage.getLive());
+        assertEquals(EXPECT_BLOCKED, coverage.getBlocked());
 
         // No id appears twice — a duplicate would inflate the coverage number without adding a control.
-        long distinct = controls.stream().map(c -> (String) c.get("id")).distinct().count();
+        long distinct = controls.stream().map(CompanyControl::getId).distinct().count();
         assertEquals(EXPECT_TOTAL, distinct, "control ids must be unique");
     }
 
     @Test
     void everyBlockedControlSaysWhyAndEveryLiveOneDoesNot() {
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
-        for (Map<String, Object> c : flatten(doc)) {
-            String id = (String) c.get("id");
-            boolean served = Boolean.TRUE.equals(c.get("served"));
-            if (served) {
-                assertNull(c.get("reason"), id + " is live, so it must not carry a blocked-reason");
+        for (CompanyControl c : flatten(document())) {
+            String id = c.getId();
+            if (c.getServed()) {
+                assertNull(c.getReason(), id + " is live, so it must not carry a blocked-reason");
             } else {
-                Object reason = c.get("reason");
+                String reason = c.getReason();
                 assertNotNull(reason, id + " is disabled and must say why on screen");
-                assertTrue(((String) reason).length() > 20, id + "'s reason must be an explanation, not a shrug");
+                assertTrue(reason.length() > 20, id + "'s reason must be an explanation, not a shrug");
             }
-            assertNotNull(c.get("source"), id + " must name the source function it stands for");
+            // `source` is non-nullable on the DTO, so the old assertNotNull would pass vacuously; the check the
+            // Java document actually made — that the row NAMES something — is that the string is not empty.
+            assertFalse(c.getSource().isEmpty(), id + " must name the source function it stands for");
         }
     }
 
@@ -114,23 +125,24 @@ public class CompanyCatalogTest {
         // G5-B4. These nine used to ship rendered-but-disabled with a hardcoded 0..500 range - an invented number,
         // on screen, unbadged. They are wired now that the replacement loops are bounded, and every range comes
         // from the source's own f_setCar/Van/TruckSliderPresets formulas over this connection's own fleet.
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
-        List<Map<String, Object>> vehicles = flatten(doc).stream()
+        List<CompanyControl> vehicles = flatten(document()).stream()
                 .filter(c -> {
-                    String id = (String) c.get("id");
+                    String id = c.getId();
                     return id.endsWith("CarsCompany") || id.endsWith("VansCompany") || id.endsWith("TrucksCompany");
                 })
                 .toList();
         assertEquals(9, vehicles.size(), "3 fuels x cars/vans/trucks");
-        for (Map<String, Object> c : vehicles) {
-            String id = (String) c.get("id");
-            assertTrue(Boolean.TRUE.equals(c.get("served")), id + " must be wired");
-            assertNotNull(c.get("value"), id + " must report the connection's live count");
-            assertNotNull(c.get("boundsSource"), id + " must say where its range comes from");
-            double max = ((Number) c.get("max")).doubleValue();
-            assertFalse(max == 500.0 && ((Number) c.get("min")).doubleValue() == 0.0,
+        for (CompanyControl c : vehicles) {
+            String id = c.getId();
+            assertTrue(c.getServed(), id + " must be wired");
+            assertNotNull(c.getValue(), id + " must report the connection's live count");
+            assertNotNull(c.getBoundsSource(), id + " must say where its range comes from");
+            assertNotNull(c.getMax(), id + " must carry an upper bound");
+            assertNotNull(c.getMin(), id + " must carry a lower bound");
+            double max = c.getMax();
+            assertFalse(max == 500.0 && c.getMin() == 0.0,
                     id + " must not ship the old invented 0..500 range");
-            assertTrue(max >= ((Number) c.get("value")).doubleValue(),
+            assertTrue(max >= c.getValue(),
                     id + " max (" + max + ") must not sit below its own current value");
         }
     }
@@ -182,11 +194,10 @@ public class CompanyCatalogTest {
         CompanyEffects.setGCCapacity(company, delivery0, CompanyEffects.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
 
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
-        for (Map<String, Object> c : flatten(doc)) {
-            if ("sl_GCCapacityCompany".equals(c.get("id")) || "sl_GCCapacityCompany_Feedin".equals(c.get("id"))) {
-                assertEquals(physical, (Double) c.get("max"), 1e-9, c.get("id") + " max must be the physical capacity");
-                assertEquals(0.0, (Double) c.get("min"), 1e-9);
+        for (CompanyControl c : flatten(document())) {
+            if ("sl_GCCapacityCompany".equals(c.getId()) || "sl_GCCapacityCompany_Feedin".equals(c.getId())) {
+                assertEquals(physical, c.getMax(), 1e-9, c.getId() + " max must be the physical capacity");
+                assertEquals(0.0, c.getMin(), 1e-9);
             }
         }
     }
@@ -246,12 +257,11 @@ public class CompanyCatalogTest {
         // G5-B3. The heating radio is live for its four buildable types; option 4 ("Custom") has no case in
         // f_setHeatingType, so picking it would strip the heating installation and build nothing back. It is
         // refused at the door, and the row says so on screen.
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
-        Map<String, Object> radio = flatten(doc).stream()
-                .filter(c -> "rb_heatingTypePrivateUI".equals(c.get("id"))).findFirst().orElseThrow();
-        assertTrue(Boolean.TRUE.equals(radio.get("served")), "the heating radio is live for its four real types");
-        assertEquals(List.of(4), radio.get("disabledOptions"));
-        assertNotNull(radio.get("optionReason"), "the refused option must say why on screen");
+        CompanyControl radio = flatten(document()).stream()
+                .filter(c -> "rb_heatingTypePrivateUI".equals(c.getId())).findFirst().orElseThrow();
+        assertTrue(radio.getServed(), "the heating radio is live for its four real types");
+        assertEquals(List.of(4), radio.getDisabledOptions());
+        assertNotNull(radio.getOptionReason(), "the refused option must say why on screen");
 
         double pv0 = CompanyEffects.installedPV_kW(company);
         assertThrows(IllegalArgumentException.class, () -> CompanyCatalog.applyValues(em, company, Map.of(
@@ -261,12 +271,23 @@ public class CompanyCatalogTest {
                 "the valid half of a refused batch must not slip through");
     }
 
+    /**
+     * The live {@code GET /company} document for the subject connection.
+     *
+     * <p>{@code CompanyMapper} is a Kotlin {@code object}, so Java reaches it through {@code INSTANCE}; the
+     * {@code areaScenario} argument has a Kotlin default but no {@code @JvmOverloads}, so it is passed
+     * explicitly. {@code null} is what {@code SimulationSession} passes for a session that has not named a
+     * scenario, which is the state this fixture loads in.
+     */
+    private static CompanyResponse document() {
+        return CompanyMapper.INSTANCE.toResponse(em, company, CompanyCatalog.snapshot(company), null);
+    }
+
     /** Every control row of the document, flattened out of its groups. */
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> flatten(Map<String, Object> doc) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Object g : (List<Object>) doc.get("groups")) {
-            out.addAll((List<Map<String, Object>>) (List<?>) ((Map<String, Object>) g).get("controls"));
+    private static List<CompanyControl> flatten(CompanyResponse doc) {
+        List<CompanyControl> out = new ArrayList<>();
+        for (CompanyControlGroup g : doc.getGroups()) {
+            out.addAll(g.getControls());
         }
         return out;
     }
