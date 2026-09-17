@@ -84,8 +84,8 @@ export interface OverlayDef {
   readonly requiresResults: boolean
   /** In which project types the FALLBACK add-order includes it (§3.2 step 2). */
   readonly inFallbackFor: readonly ProjectType[]
-  /** Where the numbers come from — or, for an unserved overlay, what is missing. */
-  readonly sourceNoteKey: LabelKey
+  /** Where the numbers come from — or, for an unserved overlay, what is missing. DEFAULT has none. */
+  readonly sourceNoteKey: LabelKey | null
 }
 
 /**
@@ -94,7 +94,7 @@ export interface OverlayDef {
  */
 export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
   { id: 'DEFAULT', labelKey: 'map.overlay.default', imageIndex: 0, icon: 'default', served: true,
-    requiresResults: false, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: 'map.overlay.default.note' },
+    requiresResults: false, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'], sourceNoteKey: null },
   { id: 'ELECTRICITY_CONSUMPTION', labelKey: 'map.overlay.electricityConsumption', imageIndex: 1, icon: 'consumption',
     served: true, requiresResults: true, inFallbackFor: ['BUSINESSPARK', 'RESIDENTIAL'],
     sourceNoteKey: 'map.overlay.electricityConsumption.note' },

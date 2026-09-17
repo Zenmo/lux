@@ -57,7 +57,8 @@ export type DvToken = `--dv-${string}`
  *    (`PARKING_SPACE`) while the overlay painted BOTH these polygons and the buildings' eigenOprit classes;
  *    the building half is gone (issue #129, second pass), so there is one class set again and one row.
  *  • CUSTOM — sequential viridis REVERSED (oldest building = dark), as it already shipped.
- *  • DEFAULT — absent on purpose: it has no value coding, so MapView keeps --lux-accent-fill for it.
+ *  • DEFAULT — absent on purpose: it has no value coding, and colours by building type instead
+ *    (lib/map/buildingTypes.ts).
  */
 const OVERLAY_TOKENS: Readonly<Partial<Record<MapOverlay, readonly DvToken[]>>> = {
   ELECTRICITY_CONSUMPTION: ['--dv-viridis5-1', '--dv-viridis5-2', '--dv-viridis5-3', '--dv-viridis5-4', '--dv-viridis5-5'],

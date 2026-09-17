@@ -33,6 +33,7 @@
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
     parkingOrdinalOfBuilding } from './overlays'
+  import { buildingTypeOf } from './map/buildingTypes'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -374,7 +375,15 @@
   // produces the list of ranks in use.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {} }
+    // DEFAULT carries no value, so no ranks: it colours each building by the type of its connections.
+    if (id === 'DEFAULT') {
+      const buildingTypes = {}
+      for (const [pandid, ids] of pandConns) {
+        const type = buildingTypeOf(ids.map((gcId) => gcRows.get(gcId)))
+        if (type) buildingTypes[pandid] = type
+      }
+      return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, buildingTypes }
+    }
     const projectType = projectTypeOf(dataset)
     // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
     // colour a connection without a building as a dot — removed in #157.)

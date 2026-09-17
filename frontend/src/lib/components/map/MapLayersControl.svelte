@@ -52,9 +52,13 @@
   function enabledOf(s: OverlaySlot): boolean {
     return s.enabled && (!s.def.requiresResults || resultsReady)
   }
+  /** A tile's tooltip: where the colouring's numbers come from. DEFAULT has no such note. */
+  function noteOf(s: OverlaySlot): string {
+    return s.def.sourceNoteKey ? t(s.def.sourceNoteKey) : ''
+  }
   /** Why a colouring is off — the year-run sentence wins over the "not served" note. */
   function reasonOf(s: OverlaySlot): string {
-    if (!s.enabled) return t(s.def.sourceNoteKey)
+    if (!s.enabled) return noteOf(s)
     return t('map.overlay.needsYearRun')
   }
   function pick(s: OverlaySlot): void {
@@ -179,7 +183,7 @@
           {@const enabled = enabledOf(s)}
           <button type="button" class="lyr__tile" role="radio" aria-checked={overlay === s.def.id}
                   aria-disabled={!enabled} data-overlay-id={s.def.id} data-enabled={enabled}
-                  title={enabled ? t(s.def.sourceNoteKey) : reasonOf(s)} onclick={() => pick(s)}>
+                  title={enabled ? noteOf(s) : reasonOf(s)} onclick={() => pick(s)}>
             <span class="lyr__pic">{@render buildings(blockColors(s.def.id))}{#if overlay === s.def.id}{@render check()}{/if}</span>
             <span class="lyr__name" data-text={t(s.def.labelKey)}>{t(s.def.labelKey)}</span>
           </button>
