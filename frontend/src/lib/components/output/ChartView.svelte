@@ -858,29 +858,30 @@
   }
   // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
   //
-  // 0.4 of the panel's own width is what a graph gets when the rail can carry it — the window is the
-  // fixed thing, so this floor yields before a scrollbar appears. `.panel-dock` is `overflow-y: auto`
-  // (App.svelte), so the column scrolls to whatever the floor can't fit.
+  // The window is the fixed thing, so a graph shrinks before a scrollbar appears — but never below 0.4 of
+  // the panel's own width. `.panel-dock` is `overflow-y: auto` (App.svelte), so the column scrolls to
+  // whatever that floor can't fit.
   //
   // Three numbers, in the order they give way:
-  //   MIN_R / MIN_R_SANKEY  the design's floor. Honoured whenever honouring it still fits (`tight`).
-  //                         They keep separate names because they are separate rules: lowering the
+  //   MIN_R_SANKEY          the Sankey's own floor. Honoured whenever honouring it still fits (`tight`).
+  //                         It keeps a name of its own because it is a separate rule: lowering the
   //                         general floor must not quietly take the Sankey's minimum with it.
   //   the fit itself        `growF` can go below 1; solved so the panels take exactly the height the
   //                         rest of the column leaves.
-  //   MIN_CHART_PX          the one that never yields. Under this a time series is a smear, and a
-  //                         scrollbar is the better answer — see the note on `tight` below.
+  //   MIN_R                 the one that never yields, in the column and on a board alike. Past it the
+  //                         column scrolls instead — see the note on `tight` below.
   const MIN_R = 0.4
-  const MIN_R_SANKEY = 0.5
-  const MIN_CHART_PX = 88
+  const MIN_R_SANKEY = 0.8
   /**
-   * The rail cannot carry the design's floor, so the floor is off and the graphs are on the fit alone.
+   * The rail cannot carry the soft floor, so that floor is off and the graphs are on the fit alone — down
+   * to MIN_R, which never switches off. Only the Sankey's soft floor sits above MIN_R, so only the Sankey
+   * is changed by this.
    *
    * Read this as the honest limit of "no scrolling": the graphs can only absorb what is left after
    * everything else in the column — the bar, the title, the sub-line, the tools, the panel headings, the
-   * legends and the key figures. Measured on Profielen that furniture is ~360 px, so under roughly a
-   * 615 px window even two graphs at MIN_CHART_PX do not fit and the column scrolls again. Shrinking the
-   * furniture is a separate question from making the graphs adjustable.
+   * legends and the key figures. Measured on Profielen that furniture is ~360 px, so a rail shorter than
+   * that plus two graphs at MIN_R (0.8 of the panel width) scrolls. Shrinking the furniture is a separate
+   * question from making the graphs adjustable.
    */
   let tight = $state(false)
   /** The soft floor for the chart on screen — the Sankey is given whichever of the two is larger. */
@@ -903,12 +904,13 @@
     const spec = fitSpec.find((s) => s.key === key)
     const r = spec ? spec.r : (FIXED_R[key] ?? 0.5)
     const cap = spec ? spec.cap : 0.75
-    // A card is the design's ratio on its own (capped) width — there is no rail to solve against, and no
-    // floor to raise it to: `softR` exists to fill a rail, and a board has none.
-    if (fit !== 'dock') return Math.max(MIN_CHART_PX, Math.round(Math.min(panelW, CARD_W_CAP) * Math.min(cap, r)))
+    // A card is the design's ratio on its own (capped) width — there is no rail to solve against, so no soft
+    // floor either: `softR` exists to fill a rail, and a board has none. MIN_R still holds, on that same
+    // capped width, so a card widened past CARD_W_CAP does not grow taller through its floor.
+    if (fit !== 'dock') return Math.round(Math.min(panelW, CARD_W_CAP) * Math.max(MIN_R, Math.min(cap, r)))
     const want = panelW * Math.min(cap, r * growF)
-    // The design's floor, then the one that never moves.
-    return Math.max(MIN_CHART_PX, Math.round(tight ? want : Math.max(panelW * softR, want)))
+    // The soft floor, then the one that never moves.
+    return Math.round(Math.max(panelW * MIN_R, tight ? want : Math.max(panelW * softR, want)))
   }
   let fitTimer = 0
   function scheduleFit(): void {
@@ -921,7 +923,7 @@
    * The column's fit exists because the WINDOW is the fixed thing there: the rail cannot scroll, so the
    * graphs give. On the portal's board the opposite holds — the board scrolls and the cards are as tall as
    * they need to be — so solving for a rail height would be solving for a number nobody set. `growF` stays
-   * 1, `tight` stays off, and `chartH` lands on the design's own ratio.
+   * 1, `tight` stays off, and `chartH` lands on the design's own ratio, or on MIN_R where that is higher.
    *
    * The width it uses is capped: a card widened to two columns is a wider PICTURE, not a taller one, and
    * ratio alone would make a 1100 px card 460 px tall per panel.
@@ -960,8 +962,8 @@
     }
     // BELOW 1 IS ALLOWED NOW, and that is the change. `Math.max(1, …)` stood here, which meant the fit could
     // grow a panel but never shrink one: on a short rail every graph sat at its floor and the column
-    // overflowed by whatever was left over. The bottom of the range is the pixel floor in `chartH`, not this
-    // number, so f may go to 0 and the panels simply land on MIN_CHART_PX.
+    // overflowed by whatever was left over. The bottom of the range is MIN_R in `chartH`, not this number,
+    // so f may go to 0 and the panels simply land on MIN_R.
     f = Math.max(0, Math.min(f, 40))
     if (Math.abs(f - growF) * baseSum > 3) growF = f
   }
@@ -984,7 +986,7 @@
     // same event: the rail also changes height when a band above it appears or goes (the scope band, the
     // engine banners), when the browser's own chrome grows, and on a zoom — and a window `resize` is not
     // fired for any of those. Without this the column keeps the height it was fitted to and scrolls, which
-    // is exactly the failure the pixel floor above is meant to be the only cause of.
+    // is exactly the failure MIN_R above is meant to be the only cause of.
     //
     // On a BOARD there is no rail; what changes without a window resize is the card's own width — a card
     // made wider, or the board switched from two columns to three. So the observer watches whichever of the
