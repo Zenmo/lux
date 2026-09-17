@@ -98,7 +98,9 @@
   .mlw__chev--in { transform: rotate(180deg); }
 
   /* THE WINDOW, left of the flap, in the same card style as the results section: as tall as its rows need,
-     never lower than the zoom control in the map's bottom-right corner; the rows scroll past that. */
+     never lower than the zoom control in the map's bottom-right corner; the rows scroll past that. That
+     control and the attribution line under it take the bottom 100px of the window, so 122px leaves 22px
+     of air. */
   .mlw__window {
     position: fixed;
     top: var(--lux-header-offset);
@@ -109,7 +111,7 @@
     gap: var(--lux-space-2);
     width: 300px;
     max-width: calc(100vw - var(--mlw-bar) - var(--mlw-flap-w) - var(--lux-space-2) - var(--lux-space-3));
-    max-height: calc(100vh - var(--lux-header-offset) - 110px);
+    max-height: calc(100vh - var(--lux-header-offset) - 122px);
     padding: var(--lux-space-3);
     border: 1px solid var(--lux-border);
     /* corner-audit: exempt — plain, uniform rounded corners like the results section it folds out of and

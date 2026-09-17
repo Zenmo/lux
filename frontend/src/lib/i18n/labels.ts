@@ -1022,7 +1022,6 @@ export const LABELS = {
   'map.level.lvTrafo': { nl: 'LS-trafo', en: 'LV transformer' },
   'map.level.mvStation': { nl: 'MS-station', en: 'MV station' },
   'map.level.hvStation': { nl: 'HV-station', en: 'HV station' },
-  'map.sources': { nl: 'bronnen', en: 'sources' },
   'map.readout.charger': { nl: 'Laadpaal', en: 'Charging point' },
   'map.readout.chargePoints': { nl: ' · {n} laadpunten', en: ' · {n} charge points' },
   'map.readout.chargePoint': { nl: ' · {n} laadpunt', en: ' · {n} charge point' },

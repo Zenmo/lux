@@ -1275,9 +1275,9 @@
     map = new maplibregl.Map({
       container, style: baseStyle(),
       center: [4.705, 52.514], zoom: 13, maxPitch: 75,
-      // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one
-      // "sources" button, below in this file. The attribution itself doesn't disappear — `refreshSources()`
-      // reads the same `sources[*].attribution` that control would show.
+      // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one plain
+      // attribution line under the zoom control, below in this file. The attribution itself doesn't
+      // disappear — `refreshSources()` reads the same `sources[*].attribution` that control would show.
       attributionControl: false,
     })
     // Zoom control: MapLibre's own NavigationControl (no custom build when the framework already has
@@ -1409,8 +1409,8 @@
     return (geo?.connections ?? []).filter((conn) => ids.has(conn.id)).length
   })
 
-  // "Sources": the source text and MapLibre's own ⓘ toggle are replaced by one collapsed "sources"
-  // button. The list isn't written by hand — it's read from the map style's own sources
+  // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
+  // The list isn't written by hand — it's read from the map style's own sources
   // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
   // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
   // display, not the attribution itself. Adding a source later just means one more `attribution:` on it;
@@ -1418,7 +1418,6 @@
   // duplicates removed.
   const BASE_SOURCE_ID = 'base'
   let mapSources = $state([])
-  let sourcesOpen = $state(false)
   function refreshSources() {
     if (!map) return
     let style
@@ -1619,32 +1618,21 @@
      button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
 <SunClock sun={sunNow} phase={sunLookNow.phase} />
 
-<!-- "Sources": collapsed to one word, expands to the list of this map's sources. Replaces the source
-     text plus MapLibre's own ⓘ toggle, which used to share this corner.
-     The content comes from the map style itself (see refreshSources), so whatever MapLibre would have
-     shown is in there too. One line per source: adding a source is one more `attribution:`, not a
-     sentence to rewrite by hand. -->
+<!-- The attribution line, right under the zoom control and right-aligned with it: "© OpenStreetMap © CARTO"
+     on the map basemap, the PDOK line on the aerial photo. It replaces the collapsed "bronnen" button that
+     used to sit beside the zoom control. The text comes from the map style itself (see refreshSources), so
+     whatever MapLibre's own attribution control would show is what shows here; adding a source is one more
+     `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in case the line is
+     cut short on a narrow map. -->
 {#if mapSources.length}
-  <div class="mapsrc" data-testid="map-sources" data-count={mapSources.length}>
-    {#if sourcesOpen}
-      <ul class="mapsrc__list" data-testid="map-sources-list">
-        {#each mapSources as s (s.id)}
-          <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
-               en uit de kaartstijl, niet van de gebruiker. -->
-          <li data-source-id={s.id}>{@html s.text}</li>
-        {/each}
-      </ul>
-    {/if}
-    <button type="button" class="mapsrc__btn" data-testid="map-sources-toggle"
-            aria-expanded={sourcesOpen} onclick={() => (sourcesOpen = !sourcesOpen)}>
-      <span class="mapsrc__caret" aria-hidden="true">
-        <!-- Collapsed the caret points UP (that's where the list opens); rotated down when open. -->
-        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
-             stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
-      </span>
-      {t('map.sources')}
-    </button>
-  </div>
+  <p class="mapattr" data-testid="map-sources" data-count={mapSources.length}
+     title={mapSources.map((s) => s.text.replace(/<[^>]*>/g, '')).join(' · ')}>
+    {#each mapSources as s, i (s.id)}
+      <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
+           en uit de kaartstijl, niet van de gebruiker. -->
+      {#if i > 0}<span aria-hidden="true"> · </span>{/if}<span data-source-id={s.id}>{@html s.text}</span>
+    {/each}
+  </p>
 {/if}
 
 <!-- Read-out: appears on clicking a transformer (load), charger, feeder area, or outage. -->
@@ -1720,13 +1708,25 @@
      here is the whole window (the map runs full-bleed under the floating rails), so without correction
      it would sit behind the results rail. These rules shift the corner to the edge of the visible map,
      using the same numbers the left side already uses (--lux-dock-*-clear). Below `lg` the app stacks
-     and the corner falls back to the window edge; the attribution control shares this corner and moves
-     with it. */
-  .map :global(.maplibregl-ctrl-bottom-right) { right: var(--lux-space-3); bottom: var(--lux-space-3); }
-  @media (min-width: 1024px) { .map :global(.maplibregl-ctrl-bottom-right) { right: var(--lux-dock-right-clear); } }
+     and the corner falls back to the window edge.
+     The attribution line (.mapattr, below) hangs under the zoom control, so both take their numbers from
+     here: `--mapctl-right` is the corner's right edge, `--mapctl-margin` the margin MapLibre puts around
+     every control in a corner (maplibre-gl.css), `--mapattr-h` the attribution line's height. The corner
+     is lifted by that line plus a 4px gap, whether a line shows or not, so the pill never jumps when the
+     basemap changes. */
+  .map, .mapattr {
+    --mapctl-right: var(--lux-space-3);
+    --mapctl-margin: 10px;
+    --mapattr-h: 18px;
+  }
+  @media (min-width: 1024px) { .map, .mapattr { --mapctl-right: var(--lux-dock-right-clear); } }
   /* From 1700px the right rail is 600px (--lux-rail-right-w-wide), so the corner shifts with it. */
   @media (min-width: 1700px) {
-    .map :global(.maplibregl-ctrl-bottom-right) { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+    .map, .mapattr { --mapctl-right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
+  }
+  .map :global(.maplibregl-ctrl-bottom-right) {
+    right: var(--mapctl-right);
+    bottom: calc(var(--lux-space-3) + var(--mapattr-h) + var(--lux-space-1) - var(--mapctl-margin));
   }
   /* One vertical pill, dark teal, with white + and - icons: MapLibre draws its own +/- as a dark-grey
      background SVG (fill='%23333' in maplibre-gl.css), which `color` can't recolour, so both icons are
@@ -1753,64 +1753,36 @@
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
   }
 
-  /* "Sources", collapsed, bottom-right: replaces the loose attribution text and MapLibre's own ⓘ toggle
-     with one button. Same corner as the zoom control, sliding with the same dock numbers, just 40px to
-     the left so the two don't touch. Collapsed it's just the word; open it's a list, one line per
-     source. The word is real text (no icon), so it reads without colour or shape and a screen reader
-     announces it. */
-  .mapsrc {
-    /* MapLibre's own zoom control stacks in the same corner, measured 44px wide (its 34px pill plus its
-       own 10px margin), so 44 + 12px clearance sets this button neatly beside it instead of on top. One
-       number, three lines — it shifts with the corner. */
-    --mapsrc-clear: 56px;
+  /* THE ATTRIBUTION LINE, under the zoom control: its right edge on the pill's right edge (the corner's
+     edge plus MapLibre's margin), its bottom level with the rails. Always one line — on a narrow map it
+     ends in an ellipsis instead of wrapping up into the pill, with the full text in the tooltip — and it
+     stops short of the layer buttons in the map's bottom-left corner.
+     The translucent plate keeps it legible on every basemap: the muted ink on the surface at 88%
+     measures at least 5.4:1 in either theme, even with pure black or pure white showing through. */
+  .mapattr {
+    --mapattr-left: calc(var(--lux-space-3) + var(--lux-map-layer-btn) + var(--lux-space-3));
     position: absolute;
+    right: calc(var(--mapctl-right) + var(--mapctl-margin));
     bottom: var(--lux-space-3);
-    right: calc(var(--lux-space-3) + var(--mapsrc-clear));
     z-index: 12;
+    max-width: calc(100% - var(--mapattr-left) - var(--mapctl-right) - var(--mapctl-margin));
+    height: var(--mapattr-h);
+    margin: 0;
+    padding: 0 var(--lux-space-1_5);
+    overflow: hidden;
+    border-radius: var(--lux-radius-sm);
+    background: color-mix(in srgb, var(--lux-surface) 88%, transparent);
+    color: var(--lux-text-muted);
+    font-size: var(--lux-text-xs);
+    line-height: var(--mapattr-h);
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   @media (min-width: 1024px) {
-    .mapsrc { right: calc(var(--lux-dock-right-clear) + var(--mapsrc-clear)); }
+    .mapattr { --mapattr-left: calc(var(--lux-dock-left-clear) + var(--lux-map-layer-btn) + var(--lux-space-3)); }
   }
-  @media (min-width: 1700px) {
-    .mapsrc { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap) + var(--mapsrc-clear)); }
-  }
-  /* Collapsed: the same pill-shaped button as the other map controls. --lux-cta-bg with the brand-black
-     ink is theme-independent, so this stays legible over a dark basemap, an aerial photo, or the PDOK
-     grey map. Contrast 14.7:1, computed from those two token values. */
-  .mapsrc__btn {
-    display: inline-flex; align-items: center; gap: var(--lux-space-1);
-    padding: 3px var(--lux-space-2);
-    border: 1px solid var(--lux-border-strong);
-    border-radius: var(--lux-radius-full);
-    background: var(--lux-cta-bg);
-    color: var(--lux-canvas-petrol-ink);
-    font-size: var(--lux-text-xs);
-    line-height: 1.3;
-    cursor: pointer;
-  }
-  .mapsrc__btn:hover { border-color: var(--lux-accent-fill); }
-  /* Open/closed carries three cues alongside colour: the caret rotates, the word turns bold, and the
-     list appears — never colour alone. */
-  .mapsrc__caret { display: inline-flex; transition: transform var(--lux-transition); }
-  .mapsrc__btn[aria-expanded='true'] { font-weight: 700; }
-  .mapsrc__btn[aria-expanded='true'] .mapsrc__caret { transform: rotate(180deg); }
-  .mapsrc__list {
-    list-style: none;
-    margin: 0 0 var(--lux-space-1);
-    padding: var(--lux-space-2);
-    max-width: min(320px, 60vw);
-    max-height: 40vh;
-    overflow-y: auto;
-    border: 1px solid var(--lux-border-strong);
-    border-radius: var(--lux-radius-sm);
-    background: var(--lux-cta-bg);
-    color: var(--lux-canvas-petrol-ink);
-    font-size: var(--lux-text-xs);
-    line-height: 1.35;
-  }
-  .mapsrc__list li + li { margin-top: var(--lux-space-1); }
   /* Links a source brings along (MapLibre supplies HTML) must stay visibly links. */
-  .mapsrc__list :global(a) { color: inherit; text-decoration: underline; }
+  .mapattr :global(a) { color: inherit; text-decoration: underline; }
 
   /* Only the swatches the read-out panel above uses. The dot carries its class in two cues: the fill
      (dataviz palette) and the ring width (box-shadow, set per row) — the same ring-width step the map
