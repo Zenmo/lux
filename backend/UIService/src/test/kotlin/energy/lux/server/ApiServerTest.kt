@@ -7,13 +7,17 @@ import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
+import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
+import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValuesRequest
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
+import energy.lux.service.ValuesResult
 import energy.lux.service.testSession
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
@@ -376,6 +380,68 @@ class ApiServerTest {
         assertTrue(body.contains("\"settings\""), body)
         assertTrue(body.contains("\"infoTexts\""), body)
         assertTrue(body.contains("\"source\""), body)
+    }
+
+    @Test
+    fun postValuesRecomputesAndReturnsTypedResults() {
+        // Route wiring only: the real write runs the engine, so the session answers with a fixture.
+        val session = valuesSession(
+            ValuesResult.Recomputed(ResultsResponse(scenario = "Custom", engineVersion = "test"))
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/values?dataset=businesspark").body("""{"values":{"a":1.0}}""")
+        )
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenario\":\"Custom\""), body)
+        assertTrue(body.contains("\"engineVersion\":\"test\""), body)
+    }
+
+    @Test
+    fun postValuesWithRecomputeFalseReturnsTheEngineStandings() {
+        val session = valuesSession(
+            ValuesResult.Applied(
+                ValuesAppliedResponse(
+                    scenario = "Huidige situatie",
+                    values = mapOf("a" to 1.0),
+                    ranges = mapOf("a" to listOf(0.0, 2.0)),
+                )
+            )
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/values?dataset=businesspark&recompute=false").body("""{"values":{"a":1.0}}""")
+        )
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenario\":\"Huidige situatie\""), body)
+        assertTrue(body.contains("\"values\":{\"a\":1.0}"), body)
+        assertTrue(body.contains("\"ranges\":{\"a\":[0.0,2.0]}"), body)
+    }
+
+    @Test
+    fun postValuesMalformedBodyIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(POST, "/values?dataset=businesspark").body("not-json"))
+
+        assertEquals(BAD_REQUEST, response.status)
+    }
+
+    /**
+     * A session that answers the values write from a fixture. The real [SimulationSession.updateValues]
+     * runs the engine (and can replace the model), which a bare [EnergyModel] cannot do.
+     */
+    private fun valuesSession(result: ValuesResult): SimulationSession {
+        val base = testSession(EnergyModel())
+        return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
+            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = result
+        }
     }
 
     @Test

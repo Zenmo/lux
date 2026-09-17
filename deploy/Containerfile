@@ -42,6 +42,5 @@ COPY --from=builder /app/demo/backend/data/ /app/demo/backend/data/
 
 EXPOSE 80
 
-# Args: [http4kPort] [catalogPort]. http4k serves the API and the frontend on 80; the legacy
-# CatalogServer stays internal on 8081.
-CMD ["/app/bin/lux-demo", "80", "8081"]
+# Args: [http4kPort]. The API server serves both the API and the frontend on 80.
+CMD ["/app/bin/lux-demo", "80"]

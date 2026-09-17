@@ -6,8 +6,6 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -16,7 +14,6 @@ import energy.lux.engine.optionlists.OL_ChargingAttitude;
 /**
  * J_ChargingManagementGridBalancing
  */
-@JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE, setterVisibility = Visibility.NONE, creatorVisibility = Visibility.NONE)
 public class J_ChargingManagementGridBalancing implements I_ChargingManagement {
     private GridConnection gc;
     private J_TimeParameters timeParameters;

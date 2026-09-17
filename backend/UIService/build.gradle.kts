@@ -4,22 +4,17 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     // api: the catalog/effects/serializer signatures take EnergyModel and GridConnection.
     api(project(":Engine"))
     api(project(":shared"))
     // implementation: loader types are used internally (ProjectConfig, Loader in
-    // CatalogServer's dataset build), not handed back to callers.
+    // SessionRegistry's dataset build), not handed back to callers.
     implementation(project(":Loader"))
 
     implementation(files("libs/uplux-5.jar"))
 
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
-    implementation("tools.jackson.core:jackson-databind:3.2.2")
+    implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
 
     implementation(platform(libs.http4k.bom))
     implementation(libs.http4k.core)

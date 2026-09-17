@@ -1,8 +1,12 @@
 package energy.lux.engine;
 
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+
 /**
  * J_ProfileForecaster
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ProfileForecaster {
     private String name = "";
     private J_ProfilePointer profilePointer;

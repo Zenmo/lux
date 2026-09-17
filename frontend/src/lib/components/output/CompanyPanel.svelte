@@ -2,7 +2,7 @@
   // G4-④ — the remake's UI_company screen: SELECT A CONNECTION, then everything on this panel is that one
   // connection's. It is the only screen in the model whose controls address a single GridConnection
   // (issue #14, Ate's bullet "sliders specifically for a single (company) GC"); every other screen addresses
-  // the whole area. The data path is GET/POST /company (CatalogServer.handleCompany → CompanyCatalog), and the
+  // the whole area. The data path is GET/POST /company (CompanyGetEndpoint/CompanyPostEndpoint → CompanyMapper), and the
   // per-connection results come from the same GET /scope the map-click detail panel uses — same chart builders,
   // same thresholds, no second implementation.
   //

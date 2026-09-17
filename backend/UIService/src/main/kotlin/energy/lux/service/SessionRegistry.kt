@@ -2,10 +2,15 @@ package energy.lux.service
 
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.Loader
+import energy.lux.loader.temporary.LoaderRandom
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.scenarios.temporary.BusinessparkScenario
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
+
+/** Seed for the businesspark scenario reload's RNG (vehicle draws only; stable per apply). */
+private const val BUSINESSPARK_SCENARIO_SEED = 20240714L
 
 class SessionRegistry
 @JvmOverloads
@@ -59,6 +64,17 @@ constructor(
             dataset,
             spec.config.residential(),
             spec.label,
+            // A bedrijventerrein scenario is delta-based and only faithful on a fresh model, so apply
+            // it to the fresh load before handing the pair back.
+            reloadForScenario = { scenario ->
+                val fresh = createEnergyModel(dataset)
+                BusinessparkScenario.applyScenario(
+                    fresh,
+                    scenario,
+                    LoaderRandom.Seeded(BUSINESSPARK_SCENARIO_SEED),
+                )
+                fresh to InputCatalog.forProject(fresh, spec.config)
+            },
         )
     }
 

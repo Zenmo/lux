@@ -8,10 +8,13 @@ import static com.anylogic.engine.Utilities.roundToInt;
 import com.anylogic.engine.analysis.DataSet;
 
 import energy.lux.engine.dataclasses.J_TimeParameters;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
  * J_LoadDurationCurves
  */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_LoadDurationCurves implements Serializable {
     /**
      * This number is here for model snapshot storing purpose<br>
