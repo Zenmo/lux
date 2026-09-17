@@ -30,8 +30,8 @@
 //
 // THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
 // OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
-// lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte looks the colour up by (layer, rank) in
-// that table, whose values live in lux/dataviz-tokens.css. The literals here had
+// lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte and the layers panel both look the
+// colour up by (layer, rank) in that table, whose values live in lux/dataviz-tokens.css. The literals here had
 // already drifted — CONGESTION_COLORS still held the pre-E1 ramp, whose #eab308/#f59e0b pair measures 11.6
 // deuteranopia distance against the 168.2 of the shipped pair — so a reader who trusted them was reading a
 // colour the map has not painted for weeks. They are deleted rather than repointed: one table owns the
@@ -241,8 +241,8 @@ function ramp(bounds: readonly number[], classes: number, unit: string, decimals
  *    DEVIATION, stated on the legend: `/results` serves produced_MWh per connection, not installed kWp, so the
  *    kWp threshold is converted with the Dutch rule of thumb 0.9 MWh per kWp per year → 90 MWh (4.5 MWh
  *    residential). Swap this for the real kWp the moment the catalog exposes it.
- *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as this app's
- *    existing knelpunt layer.
+ *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as the
+ *    transformer-load (knelpunt) layer this app used to have.
  */
 export function bucketsFor(overlay: MapOverlay, projectType: ProjectType): readonly OverlayBucket[] {
   switch (overlay) {

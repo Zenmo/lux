@@ -1,6 +1,6 @@
 <script>
-  // Renders legend rows for whichever `groups` MapView hands it — the map's overlay legend and the
-  // header's legend button both render this same component, so there's one definition of a legend
+  // Renders legend rows for whichever `groups` MapView hands it — the legend window on the map
+  // (components/map/MapLegendWindow.svelte) renders this component, so there's one definition of a legend
   // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
   // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
   // never as a hex literal here, with an `opacity` when the map paints that colour translucent.

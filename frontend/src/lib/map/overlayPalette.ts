@@ -1,8 +1,8 @@
 // ── WHICH STYLE-GUIDE TOKEN PAINTS WHICH CLASS OF WHICH KAARTLAAG ───────────────────────────────────
 // One table for the 8 map layers (`OL_MapOverlayTypes`). It holds TOKEN NAMES, never hex values: the
 // values live in lux/dataviz-tokens.css, which redesign unit E1 measured against the Vienot 1999
-// dichromat simulation and then froze. MapView.svelte reads it twice and never a hex: it paints the map with
-// it and prints the legend scale with it.
+// dichromat simulation and then froze. Two readers come here and neither reads a hex any more —
+// MapView.svelte paints the map and its legend with it, MapLayersControl.svelte draws the layer pictures with it.
 //
 // WHY THIS FILE EXISTS. lib/overlays.ts USED TO declare its bucket colours as raw hex literals (VIRIDIS_5,
 // VIRIDIS_3, VIRIDIS_7, OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — 28 literals). Measured
@@ -49,8 +49,8 @@ export type DvToken = `--dv-${string}`
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.
- *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the knelpunt layer, the
- *    transportschaarste layer and the read-out dots. This is the layer whose four values change.
+ *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the transportschaarste
+ *    layer and the read-out dots. This is the layer whose four values change.
  *  • ENERGY_LABEL — sequential viridis over A..G, best = light.
  *  • PARKING_TYPE — CATEGORICAL (unordered classes), the five `OL_ParkingSpaceType` classes of the parking
  *    polygons: public, private, electric, disabled, kiss-and-ride. It briefly carried a second, separate row

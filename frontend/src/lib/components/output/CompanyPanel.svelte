@@ -467,11 +467,10 @@
          Dit scherm ligt OVER de app-header heen — dat is wat het een scherm maakt — en nam die twee
          schakelaars daarmee van tafel: wie hier binnenkomt kon niet meer van thema of taal wisselen zonder
          eerst het portaal te verlaten. Het zijn dezelfde twee componenten als in de header, niet een kopie
-         ervan, dus ze schakelen dezelfde stand en zien er hetzelfde uit. De `#`-knop blijft aan de header:
-         die laat de applicatienamen van de schermelementen zien en is geen taal. -->
+         ervan, dus ze schakelen dezelfde stand en zien er hetzelfde uit. -->
     <div class="portal__tools">
       <ThemeToggle />
-      <LanguageSwitch showKey={false} />
+      <LanguageSwitch />
     </div>
 
     <!-- En dan de weg terug, helemaal aan het eind van de balk. -->
