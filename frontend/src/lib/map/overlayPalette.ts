@@ -2,7 +2,7 @@
 // One table for the 8 map layers (`OL_MapOverlayTypes`). It holds TOKEN NAMES, never hex values: the
 // values live in lux/dataviz-tokens.css, which redesign unit E1 measured against the Vienot 1999
 // dichromat simulation and then froze. Two readers come here and neither reads a hex any more —
-// MapView.svelte paints the map with it, MapOverlayStrip.svelte prints the scale with it.
+// MapView.svelte paints the map and its legend with it, MapLayersControl.svelte draws the layer pictures with it.
 //
 // WHY THIS FILE EXISTS. lib/overlays.ts USED TO declare its bucket colours as raw hex literals (VIRIDIS_5,
 // VIRIDIS_3, VIRIDIS_7, OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — 28 literals). Measured
@@ -49,15 +49,16 @@ export type DvToken = `--dv-${string}`
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.
- *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the knelpunt layer, the
- *    transportschaarste layer and the read-out dots. This is the layer whose four values change.
+ *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the transportschaarste
+ *    layer and the read-out dots. This is the layer whose four values change.
  *  • ENERGY_LABEL — sequential viridis over A..G, best = light.
  *  • PARKING_TYPE — CATEGORICAL (unordered classes), the five `OL_ParkingSpaceType` classes of the parking
  *    polygons: public, private, electric, disabled, kiss-and-ride. It briefly carried a second, separate row
  *    (`PARKING_SPACE`) while the overlay painted BOTH these polygons and the buildings' eigenOprit classes;
  *    the building half is gone (issue #129, second pass), so there is one class set again and one row.
  *  • CUSTOM — sequential viridis REVERSED (oldest building = dark), as it already shipped.
- *  • DEFAULT — absent on purpose: it has no value coding, so MapView keeps --lux-accent-fill for it.
+ *  • DEFAULT — absent on purpose: it has no value coding, and colours by building type instead
+ *    (lib/map/buildingTypes.ts).
  */
 const OVERLAY_TOKENS: Readonly<Partial<Record<MapOverlay, readonly DvToken[]>>> = {
   ELECTRICITY_CONSUMPTION: ['--dv-viridis5-1', '--dv-viridis5-2', '--dv-viridis5-3', '--dv-viridis5-4', '--dv-viridis5-5'],

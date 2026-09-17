@@ -10,6 +10,9 @@
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
+  import MapLayersControl from './components/map/MapLayersControl.svelte'
+  import MapFilterButton from './components/map/MapFilterButton.svelte'
+  import MapLegendWindow from './components/map/MapLegendWindow.svelte'
   import FilterPanel from './components/input/FilterPanel.svelte'
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
@@ -20,7 +23,7 @@
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
   import { configureResults } from './results'
-  import { sunClock } from './map/sunClock.svelte.js'
+  import { sunClock, setTimeStep } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
     getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues,
@@ -32,6 +35,7 @@
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
     parkingOrdinalOfBuilding } from './overlays'
+  import { buildingTypeOf } from './map/buildingTypes'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -115,7 +119,6 @@
   // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
   let showNet = $state(true)     // net-laag aan/uit
-  let knelpunt = $state(false)   // trafo's kleuren naar belasting (piek/capaciteit) i.p.v. station-type
   let chargers = $state(null)    // publieke laadpalen (Open Charge Map), statische laag
   let showChargers = $state(false)
   let congestie = $state(null)   // grid congestion (national capacity map), feeder-area choropleth
@@ -138,7 +141,7 @@
   let busy = $state(false)       // a recompute is in flight
   let error = $state(null)
 
-  // Splash screen: shown on every start; reachable again via the ? button.
+  // Splash screen: shown on every start.
   let showIntro = $state(true)
   function closeIntro() {
     showIntro = false
@@ -374,7 +377,15 @@
   // produces the list of ranks in use.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {} }
+    // DEFAULT carries no value, so no ranks: it colours each building by the type of its connections.
+    if (id === 'DEFAULT') {
+      const buildingTypes = {}
+      for (const [pandid, ids] of pandConns) {
+        const type = buildingTypeOf(ids.map((gcId) => gcRows.get(gcId)))
+        if (type) buildingTypes[pandid] = type
+      }
+      return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, buildingTypes }
+    }
     const projectType = projectTypeOf(dataset)
     // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
     // colour a connection without a building as a dot — removed in #157.)
@@ -485,28 +496,6 @@
       if (bucket) ranks[pandid] = bucket.rank
     }
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
-  })
-
-  // Legend rows for GRID_NEIGHBOURS: one row per MS ring (with its building count), plus one row for
-  // buildings under no ring — that row carries no rank and paints with the unknown swatch, like the
-  // other overlays.
-  const loopLegend = $derived.by(() => {
-    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
-    const counts = new Map()
-    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    // No `color` field here: MapOverlayStrip looks up the swatch itself via overlayVar('GRID_NEIGHBOURS',
-    // rank) in the style-guide table, so a colour here would just be a second, unread source of truth.
-    const rows = Object.entries(overlayPaint.ringByRank ?? {})
-      .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
-      .sort((rowA, rowB) => rowA.rank - rowB.rank)
-    let ranked = 0
-    for (const count of counts.values()) ranked += count
-    // Count against the buildings this layer ALSO ranked — `ranks` is filled from `pandConns`, so by
-    // construction that is the same set. Until WP1 this used the feature count of the static geojson: a
-    // third list, which had to agree with neither `ranks` nor the map as drawn.
-    const unknown = Math.max(0, pandConns.size - ranked)
-    if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
-    return rows
   })
 
   // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
@@ -1151,18 +1140,6 @@
   // wouldn't light up even though a building would. It rides along separately here so the existing
   // layers (rings, building fill) keep their own source and only the asset dots read it.
   const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
-  // Transformer load for map colouring, from the bulk results scalars: worst peak (offtake or
-  // |feed-in|) over capacity; null without capacity or a computed result.
-  const nodeLoads = $derived.by(() => {
-    const out = {}
-    for (const node of data?.gridNodes ?? []) {
-      const cap = node.capacity_kW ?? 0
-      out[node.id] = cap > 0 && (node.peakLoad_kW != null || node.peakFeedin_kW != null)
-        ? Math.max(node.peakLoad_kW ?? 0, -(node.peakFeedin_kW ?? 0), 0) / cap
-        : null
-    }
-    return out
-  })
 
   // Baseline for scenario comparison: the KPIs of "Huidige situatie" (current situation) per dataset.
   // Captured from the same read as the results column itself (see the $effect below) so the column's
@@ -1185,9 +1162,10 @@
 
   // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
   // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
-  // every write path funnels through. Both servers share the same in-process engine, so what POST
-  // /values just returned is already available here. Without a live engine there is no typesafe API:
-  // `data` is the static snapshot, which shares the same field names and passes through unchanged.
+  // every write path funnels through. The API server and every write route share the same in-process
+  // engine, so what POST /values just returned is already available here. Without a live engine there is
+  // no typesafe API: `data` is the static snapshot, which shares the same field names and passes through
+  // unchanged.
   //
   // The column keeps showing its previous numbers until this read lands, even though `busy` already
   // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
@@ -1412,6 +1390,13 @@
   // Remember the basemap choice across reloads; 'kaart' already follows the theme (see resolvedBasemap).
   $effect(() => { const value = basemap; try { localStorage.setItem('lux-basemap', value) } catch { /* ignore */ } })
 
+  // The year's clock steps in the run's own time step, so every moment it shows is a row the engine computed.
+  // untrack: setTimeStep reads the clock itself, which must not make this effect re-run on every tick.
+  $effect(() => {
+    const stepH = results?.timeParameters?.timeStep_h ?? data?.timeParameters?.timeStep_h
+    untrack(() => setTimeStep(stepH))
+  })
+
   // The header can wrap to two rows on a narrow window, which changes every fixed size below it. This
   // effect only reads the <header> element's own height and writes it (+13px) to --lux-header-gap on
   // <html>; --lux-header-offset derives from that. Without the observer the flat fallback in
@@ -1439,12 +1424,11 @@
 
   // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
   // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-  // makes labels longer, the sun clock appears next to the sun switch, legend and sun disappear with the
-  // map or during the company portal, and the "static data" warning comes and goes with the engine. This
-  // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
-  // laid out and getBoundingClientRect tells the truth.
+  // makes labels longer, the clock's speed changes its words, and the "static data" warning comes and
+  // goes with the engine. This sibling effect re-runs the same fit after any of those, one frame later —
+  // by then the new widths are laid out and getBoundingClientRect tells the truth.
   $effect(() => {
-    void live; void geo; void portalOpen; void sunClock.enabled; void langState.current
+    void live; void sunClock.speed; void langState.current
     if (typeof requestAnimationFrame === 'undefined') return
     const frameId = requestAnimationFrame(() => {
       const header = document.querySelector('header')
@@ -1456,7 +1440,7 @@
   // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
   // collected here and nothing reaches the model until the results column's Calculate band is pressed.
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
-  // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
+  // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
   // The hub's own drag buffer. Separate from `stagedValues` because the two carry the SAME slider ids over
   // different sets of connections; one map would make a hub edit indistinguishable from an area edit.
@@ -1585,7 +1569,7 @@
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
-      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+      // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
       const response = await postValues(dataset, body)
       data = response
       // No captureBaseline call here: `data = response` above is exactly the signal the `results` $effect
@@ -1750,7 +1734,7 @@
 
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
-    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} drawing={customGcDrawing} />
   </div>
@@ -1759,15 +1743,23 @@
 <AppHeader
   logoHeight={LOGO_H} {logos} {showLogos} {showZenmo} {headerWrap} {live}
   {datasets} {dims} {basemaps}
-  bind:dataset bind:viewDim bind:basemap
-  bind:showNet bind:knelpunt bind:showCongestie bind:congMode
-  {geo} {portalOpen}
-  {mapOverlay} {resultsReady} {activeOverlayTypes}
-  bind:congestionDirection {loopLegend}
-  onselectoverlay={selectOverlay}
-  {filterOpen} onclickfilter={toggleFilterPanel} {selectionIds}
-  showFilterButton={ehubState.phase !== 'SELECTING'}
-  onhelp={() => (showIntro = true)} />
+  bind:dataset bind:viewDim bind:basemap />
+
+<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
+     legend folded against the top-right edge beside the results rail, and Kaartlagen and Gebouwlagen
+     bottom-left. None has anything to act on without a map, or under the portal. -->
+{#if geo && !portalOpen}
+  <MapLayersControl {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
+                    bind:showNet bind:showCongestie bind:congMode
+                    {congestionDirection} onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
+  <!-- Gone while an energy hub is being put together: the panel this button opens is that screen's own
+       member picker, standing in the stack below with no ✕, and is not this button's to close (#155). It
+       comes back when the hub is finished or cancelled. -->
+  {#if ehubState.phase !== 'SELECTING'}
+    <MapFilterButton open={filterOpen} count={selectionIds.length} onclick={toggleFilterPanel} />
+  {/if}
+  <MapLegendWindow />
+{/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
      screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
@@ -2056,9 +2048,9 @@
   }
 
   /* Three zones, roughly matching the original's layout: left rail (scenario/types/card), map, right
-     rail (results tabs). --lux-header-offset clears more than the rails' own padding-top, since it also
-     covers things that float OVER the map (notices, the mode title, the building picker); that token
-     lives in lux-tokens.css.
+     rail (results tabs). Things that float OVER the map (notices, panels, the building picker) start at
+     --lux-header-offset, which is the rails' own padding-top — plus the Calculate bar's height while that
+     bar is on screen; the token lives in lux-tokens.css.
 
      The map is intentionally NOT a grid column: it's full-bleed behind the whole grid, with both rails
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which

@@ -62,9 +62,9 @@
     position: fixed;
     left: var(--lux-space-3);
     right: var(--lux-space-3);
-    top: calc(var(--lux-header-offset) + 44px);
+    top: var(--lux-header-offset);
     z-index: 26;
-    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - 88px));
+    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - var(--lux-space-5)));
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -77,9 +77,11 @@
   }
   @media (min-width: 1024px) {
     .cgc {
-      left: var(--lux-dock-left-clear);
+      /* Right of the filter button in the map's top-left corner and short of the legend's flap at its
+         top-right edge — both sit at this same height. */
+      left: calc(var(--lux-dock-left-clear) + var(--lux-map-control) + var(--lux-zone-gap));
       right: auto;
-      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)));
+      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - var(--lux-map-control) - var(--lux-map-tab) - 2 * var(--lux-zone-gap)));
     }
   }
 
