@@ -1844,9 +1844,9 @@
   }
 
   /* Three zones, roughly matching the original's layout: left rail (scenario/types/card), map, right
-     rail (results tabs). --lux-header-offset clears more than the rails' own padding-top, since it also
-     covers things that float OVER the map (notices, the mode title, the building picker); that token
-     lives in lux-tokens.css.
+     rail (results tabs). Things that float OVER the map (notices, panels, the building picker) start at
+     --lux-header-offset, which is the rails' own padding-top — plus the Calculate bar's height while that
+     bar is on screen; the token lives in lux-tokens.css.
 
      The map is intentionally NOT a grid column: it's full-bleed behind the whole grid, with both rails
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which

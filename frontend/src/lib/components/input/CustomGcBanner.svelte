@@ -62,9 +62,9 @@
     position: fixed;
     left: var(--lux-space-3);
     right: var(--lux-space-3);
-    top: calc(var(--lux-header-offset) + 44px);
+    top: var(--lux-header-offset);
     z-index: 26;
-    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - 88px));
+    max-height: min(46vh, calc(100vh - var(--lux-header-offset) - var(--lux-space-5)));
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -79,7 +79,8 @@
     .cgc {
       left: var(--lux-dock-left-clear);
       right: auto;
-      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)));
+      /* 44px = the filter button in the map's top-right corner, which sits at this same height. */
+      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 44px - var(--lux-zone-gap)));
     }
   }
 

@@ -125,15 +125,15 @@
      number is wrong; a follow-up outside E1 should drive --lux-header-h from a ResizeObserver,
      after which --lux-header-offset keeps working unchanged. */
   --lux-header-h: 57px;
-  /* --lux-header-gap keeps E1's original 72px: header + 15px of air. It is now only used by the
-     top strip itself, which is the first thing under the header. */
+  /* --lux-header-gap: header + air, where the two rails start. 72px is only the fallback: App.svelte
+     measures the header and writes its real height + 13px here. */
   --lux-header-gap: 72px;
 
   /* ---- Zone geometry — the original app's rough left/centre/right order (plan "Svelte UI in the
      AnyLogic order", ground rule 2: rough position, never a pixel clone). Measured off the original's
      main screen (screenshots-anylogic\chrome_qj2sOwbncI.png, window 2500 px wide): left rail 0-18 %,
      map 18.7-67 %, right rail 68.8-99 %, and above all three a full-width strip with the clock,
-     the weather read-outs and the logos.
+     the weather read-outs and the logos (not built here: the clock and logos sit in the header).
      The left rail was 378 px (previously 336, widened on request); the redesign narrowed it to 340 and
      shrank the card title from --lux-text-lg/18px to --lux-text-xs/12px in the same change, which is
      what actually protects the old wrap floor — the longest card title, "Bedrijven - voertuigmix (1/2)",
@@ -145,23 +145,25 @@
   --lux-rail-right-w: 440px;       /* Z2: results tabs */
   --lux-rail-right-w-wide: 600px;  /* from 1600px up — the original gives results ~30 % of the window */
   --lux-zone-gap: 12px;            /* gutter between the zones and to the window edge (= --lux-space-3) */
-  --lux-strip-h: 40px;             /* Z6: the top strip band (clock, weather read-outs, logos) */
 
-  /* "Top of the working canvas": below the header AND below the top strip. RETUNED here from 72px to
-     124px = --lux-header-gap (72) + --lux-strip-h (40) + --lux-zone-gap (12), because the strip is a permanent band
-     under the header and everything the token feeds (both panel docks, the map read-out dock, the
-     three floating panels, six centred cards) has to clear it — exactly as it does in the original,
-     where the left rail's SCENARIO heading and the right rail's tab bar both start under the strip.
-     Name and meaning unchanged, so no consumer breaks; only the number moves. */
-  --lux-header-offset: calc(var(--lux-header-gap) + var(--lux-strip-h) + var(--lux-zone-gap));
+  /* "Top of the working canvas": where everything that floats over the map starts — the filter panel,
+     the banners, the modal, the centred cards and the map read-out. It is the top of the two rails,
+     so an opened window lines up with the side sections instead of hanging below them.
+     It used to add a 40px "top strip" band plus a gutter (124px in all): the original's strip with the
+     clock, the weather read-outs and the logos. That band was never built here — the clock and the
+     logos live in the header — so the offset only left a gap nothing filled.
+     The one thing that does dock in that spot is the Calculate bar, centred under the header while it
+     has something to say. CalculateBar.svelte publishes its own height as --lux-calcbar-clear for exactly
+     as long as it is on screen, so windows drop below it then and move back up when it goes. */
+  --lux-header-offset: calc(var(--lux-header-gap) + var(--lux-calcbar-clear, 0px));
 
-  /* Where a floating panel has to start to clear a rail. These two are the values FilterPanel,
-     EHubPanel, MapOverlayStrip (left: 360px) and CapacitySharingModal (right: 464px) already
-     hardcode; named here so those literals can be replaced without re-deriving the arithmetic.
-       left  = gap + left rail  + gap = 12 + 378 + 12 = 402
-       right = gap + right rail + gap = 12 + 440 + 12 = 464   (unchanged below 1600px) */
-  --lux-dock-left-clear: 402px;
-  --lux-dock-right-clear: 464px;
+  /* Where a floating panel has to start to clear a rail: gap + rail + gap, from the rail widths
+     themselves, so a rail-width change moves every panel with it. (The left one was a literal 402px,
+     measured when the left rail was 378px; it had drifted 38px off the rail since the rail became 340.)
+       left  = 12 + 340 + 12 = 364
+       right = 12 + 440 + 12 = 464   (unchanged below 1700px, where the right rail widens) */
+  --lux-dock-left-clear: calc(var(--lux-rail-left-w) + 2 * var(--lux-zone-gap));
+  --lux-dock-right-clear: calc(var(--lux-rail-right-w) + 2 * var(--lux-zone-gap));
 
   /* Z-lagen */
   --lux-z-sticky: 20;

@@ -29,12 +29,11 @@
 </button>
 
 <style>
-  /* Top-right of the MAP: one gutter left of the results rail (which widens from 1700px), and as far below
-     the header as the other floating panels over the map. Below lg the app stacks and it falls back to the
-     window's own corner. */
+  /* Top-right of the MAP: one gutter left of the results rail (which widens from 1700px), and level with the
+     top of the rails. Below lg the app stacks and it falls back to the window's own corner. */
   .mfb {
     position: fixed;
-    top: var(--lux-header-offset);
+    top: var(--lux-header-gap);
     right: var(--lux-space-3);
     z-index: 26;
     display: grid;
@@ -51,6 +50,10 @@
     transition: background var(--lux-transition), box-shadow var(--lux-transition), transform var(--lux-transition);
   }
   @media (min-width: 1024px) { .mfb { right: calc(var(--lux-rail-right-w) + 2 * var(--lux-zone-gap)); } }
+  /* The Calculate bar docks centred at that same height. From 1280px the map is wide enough that the two
+     never meet; on a narrower window its pill can reach this corner, so there the button steps below it
+     while it is on screen, like every other window over the map (--lux-header-offset). */
+  @media (min-width: 1024px) and (max-width: 1279px) { .mfb { top: var(--lux-header-offset); } }
   @media (min-width: 1700px) { .mfb { right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); } }
   .mfb:hover { background: var(--lux-accent-fill-hover); box-shadow: var(--lux-shadow-3); transform: translateY(-1px); }
   .mfb:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
