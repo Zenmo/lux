@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write — only after the Dutch change itself was approved",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1149,
-  "digest": "c0337144943d80abe53f64db6e693797027a5a5ff0ba6103c441d1851b9ed12e",
+  "rowCount": 1148,
+  "digest": "edd8e5ea52ab43c017a70f182855d6ec4fc605a72f6b574cd7f704c8d6874ca2",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -791,7 +791,6 @@
     "map.level.lvTrafo": "830b1521f0f7262fc39bde3c8b110b408f37a271d0cb918fd445c3f8a5a61557",
     "map.level.mvStation": "74eefd5aff3fd1bddf3070973873b24bd83b1980cdc9283dc4c154907ec0f110",
     "map.level.hvStation": "25bc97aeeb6abc91a495001a17278b135c243cc78f1af23fa575359d9a1aad0d",
-    "map.sources": "0541bf6bc3cfbf0d872c6174ab75ef2f6f011c92e80c432f231e5866e5f14469",
     "map.readout.charger": "c470502f1381bf00c12fa3d046469aa119284cec16906ce1190fc6aea17fb2e6",
     "map.readout.chargePoints": "55edaad0bda18827aacddcac8baf94e087a5ae0a0222ed43abe60d2f4c861d7f",
     "map.readout.chargePoint": "1ad53dfdf726077bdda163b0c7be2bcc1187dd2a3346f535c96b08cf7883b212",
