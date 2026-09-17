@@ -30,8 +30,10 @@
   import MapLegend from '../../map/MapLegend.svelte'
   // Map-layer colours: token names only, never hex — see lib/map/overlayPalette.ts.
   import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
-  // Reads only from the map-layer registry: class boundaries and their labels, so the legend above names
-  // exactly the same classes as the strip in the layers panel. One definition, two readers.
+  import { BUILDING_TYPES, BUILDING_TYPE_LABEL_KEYS, BUILDING_TYPE_TOKENS, OTHER_BUILDING_TOKEN }
+    from '../../map/buildingTypes'
+  // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
+  // the classes the map paints.
   import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
   import { t, tf } from '../../i18n/labels'
 
@@ -185,7 +187,8 @@
   const netFC = (net) => net && net.type === 'FeatureCollection' ? net : { type: 'FeatureCollection', features: [] }
 
   // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
-  // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }. Rank is 1..n from lib/overlays.ts; a missing
+  // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
+  // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
   // rank means 'unknown' (never silently rank 1). Every rank carries THREE cues — colour, a hatch pattern,
   // and outline width — the colourblind rule: meaning never rides on colour alone.
   const HATCH_KINDS = ['solid', 'vertical', 'horizontal', 'diagonal', 'cross']
@@ -215,6 +218,7 @@
   // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
   function buildingsFC(geo) {
     const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+    const buildingTypes = overlayPaint?.buildingTypes ?? {}
     // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
     // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
     const heights = roofHeights()
@@ -224,6 +228,8 @@
         const props = { pandid: String(building.id), conn_ids: (building.gridConnectionIds ?? []).map(String) }
         const rank = ranks?.[String(building.id)]
         if (rank) { props.ovl = rank; props.hatch = hatchOf(rank) }
+        const buildingType = buildingTypes[String(building.id)]
+        if (buildingType) props.buildingType = buildingType
         const height = heights?.[String(building.id)]
         if (height) props.h = height
         return {
@@ -271,6 +277,27 @@
     for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
     return out
   }
+  // DEFAULT's building colours: one shade per building type, matched on the `buildingType` property.
+  const buildingTypeColor = () => {
+    const expr = ['match', ['get', 'buildingType']]
+    for (const type of BUILDING_TYPES) expr.push(type, dv(BUILDING_TYPE_TOKENS[type]))
+    expr.push(dv(OTHER_BUILDING_TOKEN))
+    return expr
+  }
+  // DEFAULT's building fill opacity per zoom level. The legend's building-type swatches take the same
+  // opacity, so a swatch shows the shade the map paints over the basemap rather than the bare token.
+  const BUILDING_FILL_OPACITY_STOPS = [[13, 0.45], [16, 0.62], [19, 0.7]]
+  const BUILDING_FILL_OPACITY = ['interpolate', ['linear'], ['zoom'], ...BUILDING_FILL_OPACITY_STOPS.flat()]
+  function buildingFillOpacityAt(zoom) {
+    const stops = BUILDING_FILL_OPACITY_STOPS
+    if (zoom <= stops[0][0]) return stops[0][1]
+    for (let index = 1; index < stops.length; index++) {
+      const [fromZoom, fromOpacity] = stops[index - 1]
+      const [toZoom, toOpacity] = stops[index]
+      if (zoom <= toZoom) return fromOpacity + ((toOpacity - fromOpacity) * (zoom - fromZoom)) / (toZoom - fromZoom)
+    }
+    return stops[stops.length - 1][1]
+  }
   // Same map-layer colour on the 3D+ roofs. 2D colours `houses-fill`, 3D colours `houses-ext`, and 3D+
   // sets that extrusion's opacity to 0 since the three.js roofs sit on top of it — without this block,
   // 3D+ would stay LUX teal under any map layer. One source for all three: the same `overlayPaint.ranks`
@@ -283,8 +310,12 @@
     // 3D+ needs no selection logic of its own.
     const selectedIds = selPandIds()
     if (!overlayActive()) {
-      const colors = selectedIds.length ? Object.fromEntries(selectedIds.map((pandid) => [pandid, selColor()])) : null
-      setRoofColors(map, { colors, fallback: tok('--lux-accent-fill', '#007e84') })
+      const colors = {}
+      for (const [pandid, type] of Object.entries(overlayPaint?.buildingTypes ?? {})) {
+        colors[pandid] = dv(BUILDING_TYPE_TOKENS[type])
+      }
+      for (const pandid of selectedIds) colors[pandid] = selColor()
+      setRoofColors(map, { colors, fallback: dv(OTHER_BUILDING_TOKEN) })
       return
     }
     const colors = {}
@@ -313,10 +344,10 @@
     const colors = overlayIsActive ? ovlColors() : null
     const widths = overlayIsActive ? overlayPaint.widths : null
     if (map.getLayer('houses-fill')) {
-      map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84'))
+      map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor())
       map.setPaintProperty('houses-fill', 'fill-opacity', overlayIsActive
         ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
-        : ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7])
+        : BUILDING_FILL_OPACITY)
     }
     if (map.getLayer('houses-line')) {
       map.setPaintProperty('houses-line', 'line-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
@@ -324,7 +355,7 @@
       map.setPaintProperty('houses-line', 'line-opacity', overlayIsActive ? 0.95 : 0.8)
     }
     if (map.getLayer('houses-ext')) {
-      const extBase = overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-fill', '#007e84')
+      const extBase = overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor()
       map.setPaintProperty('houses-ext', 'fill-extrusion-color', withSel(isSelPand(), selColor(), extBase))
     }
     const is3d = viewDim === '3d' || viewDim === '3dplus'
@@ -913,12 +944,12 @@
     map.addSource('houses', { type: 'geojson', data: buildingsFC(geo), promoteId: 'pandid' })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
 
-    // 2D footprint (fill) — the default view; teal accent.
+    // 2D footprint (fill) — the default view; a teal shade per building type.
     map.addLayer({
       id: 'houses-fill', type: 'fill', source: 'houses',
       paint: {
-        'fill-color': tok('--lux-accent-fill', '#007e84'),
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.45, 16, 0.62, 19, 0.7],
+        'fill-color': buildingTypeColor(),
+        'fill-opacity': BUILDING_FILL_OPACITY,
       },
     })
     // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
@@ -972,7 +1003,7 @@
       id: 'houses-ext', type: 'fill-extrusion', source: 'houses', filter: ['has', 'h'],
       layout: { visibility: 'none' },
       paint: {
-        'fill-extrusion-color': tok('--lux-accent-fill', '#007e84'),
+        'fill-extrusion-color': buildingTypeColor(),
         'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9,
       },
     })
@@ -1310,6 +1341,7 @@
     if (typeof window !== 'undefined') window.__zeroMap = map // debug handle
     // Any style/source change (basemap swap, layer added) can change the source list.
     map.on('styledata', refreshSources)
+    map.on('zoomend', () => { legendZoom = map.getZoom() })
     map.on('load', () => {
       loaded = true
       map.resize()
@@ -1413,13 +1445,25 @@
   // The original puts a "LEGENDA" box under the map with four rows and their counts:
   // Selection · Detailed company: 13 · Standard company: 208 · Other buildings
   // (screenshots-anylogic\chrome_qj2sOwbncI.png). We take over its SHAPE — class + name + count — but
-  // only for the classes this map actually draws. The detailed/standard company split doesn't exist
-  // here: `houses-fill` paints ALL buildings with the same --lux-accent-fill. A legend that showed that
-  // split anyway would claim something the map doesn't do — exactly the fault unit E3b had to repair.
-  // So it sits on the gap list, not in this panel.
+  // only for the classes this map actually draws: under DEFAULT, `houses-fill` paints every building
+  // type in its own shade (lib/map/buildingTypes.ts), and each type on the map gets a row.
   //
   // The counts are derived, not tallied during drawing: once per data change.
   const legendBuildingCount = $derived(drawnBuildings(geo).length)
+  // The zoom level at the end of the last zoom, so a swatch can take the fill opacity the map paints at.
+  let legendZoom = $state(13)
+  /** The 2D fill is translucent, so the swatch takes its opacity at the current zoom. The 3D extrusion and
+   *  roofs are drawn nearly opaque and lit by the sun, so there the swatch stays solid. */
+  const buildingSwatchOpacity = $derived(viewDim === '2d' ? buildingFillOpacityAt(legendZoom) : 1)
+  /** Drawn buildings per DEFAULT building type; the `null` key counts those without one. */
+  const legendBuildingTypeCounts = $derived.by(() => {
+    const counts = new Map()
+    for (const building of drawnBuildings(geo)) {
+      const type = overlayPaint?.buildingTypes?.[String(building.id)] ?? null
+      counts.set(type, (counts.get(type) ?? 0) + 1)
+    }
+    return counts
+  })
   // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
   const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').length)
   // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
@@ -1490,31 +1534,31 @@
   /** What the "no value" row is measured against: everything this layer can colour. */
   const legendUnitCount = $derived(legendBuildingCount
     + (overlayId === 'PARKING_TYPE' ? (geo?.parkingSpaces ?? []).length : 0))
-  // Grid-neighbours has one class per MS ring — data-driven, so another project could have dozens. No
-  // more than this many are spelled out; the remainder is just counted, since a 40-row legend stops
-  // explaining anything.
-  const OVERLAY_LEGEND_MAX = 8
+  // Each class row also carries its rank (the number drawn on the building) and its outline width, the two
+  // cues that do not depend on colour.
   const overlayLegendGroup = $derived.by(() => {
     if (!overlayOn) return null
     const counts = overlayCounts
     const rows = []
-    let extra = 0
     if (overlayId === 'GRID_NEIGHBOURS') {
       // The ring node per rank comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-      // ring's transformers by now, so the row would end up named after a random transformer.
+      // ring's transformers by now, so the row would end up named after a random transformer. Every ring
+      // gets a row, however many there are: the legend popover scrolls.
       const ranks = Object.keys(overlayPaint?.ringByRank ?? {}).map(Number).sort((a, b) => a - b)
-      extra = Math.max(0, ranks.length - OVERLAY_LEGEND_MAX)
-      for (const rank of ranks.slice(0, OVERLAY_LEGEND_MAX)) {
+      for (const rank of ranks) {
         rows.push({
           label: `${t('map.overlay.loopPrefix')}${rank} · ${overlayPaint.ringByRank[rank]}`,
           shape: 'square', color: overlayVar(overlayId, rank), count: counts.get(rank) ?? 0,
+          rank, lineWidth: overlayPaint.widths?.[rank],
         })
       }
     } else {
-      // Same classes and text as the strip in the layers panel: one definition (lib/overlays.ts
-      // bucketsFor), two readers.
+      // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
       for (const b of bucketsFor(overlayId, projectTypeOf(dataset))) {
-        rows.push({ label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0 })
+        rows.push({
+          label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0,
+          rank: b.rank, lineWidth: b.lineWidth,
+        })
       }
     }
     // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
@@ -1527,12 +1571,15 @@
     // rows OR unknown, not rows alone.
     if (!rows.length && !unknown) return null
     if (unknown) {
-      rows.push({ label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown, dashed: true })
+      rows.push({
+        label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown,
+        dashed: true, rank: null, lineWidth: null,
+      })
     }
     const def = overlayDef(overlayId)
     return {
       title: 'KAARTLAAG',
-      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}${extra ? ` Nog ${extra} lus${extra === 1 ? '' : 'sen'} meer — zie het lagen-paneel.` : ''}`,
+      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}`,
       // The demo-data marker travels with the layer: if it's registered (lib/demoData.ts), this legend
       // carries the badge too — an honesty marker belongs everywhere the classes are read, not only in
       // the panel that chooses the layer.
@@ -1566,11 +1613,27 @@
         note: t('map.legend.selectionRingNote'),
       })
     }
-    // With a map layer active, `houses-fill` paints the layer's class colour instead of the accent
-    // colour, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
-    base.push(overlayOn
-      ? { label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount }
-      : { label: t('map.legend.building'), shape: 'square', color: 'var(--lux-accent-fill)', count: legendBuildingCount })
+    // With a map layer active, `houses-fill` paints the layer's class colour instead of the building-type
+    // shades, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
+    if (overlayOn) {
+      base.push({ label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount })
+    } else {
+      for (const type of BUILDING_TYPES) {
+        const count = legendBuildingTypeCounts.get(type)
+        if (!count) continue
+        base.push({
+          label: t(BUILDING_TYPE_LABEL_KEYS[type]), shape: 'square', color: `var(${BUILDING_TYPE_TOKENS[type]})`, count,
+          opacity: buildingSwatchOpacity,
+        })
+      }
+      const otherCount = legendBuildingTypeCounts.get(null)
+      if (otherCount) {
+        base.push({
+          label: t('map.legend.otherBuilding'), shape: 'square', color: `var(${OTHER_BUILDING_TOKEN})`, count: otherCount,
+          opacity: buildingSwatchOpacity,
+        })
+      }
+    }
     if (legendNodeCount) {
       base.push({
         label: t(knelpunt ? 'map.legend.trafoByLoad' : 'map.legend.trafoByType'),
@@ -1579,7 +1642,6 @@
     }
     out.push({
       title: t('map.legend.buildingsTitle'),
-      note: t('map.legend.buildingsNote'),
       rows: base,
     })
 
@@ -1588,7 +1650,6 @@
     if (showNet && net) {
       out.push({
         title: t('map.legend.netTitle'),
-        note: t('map.legend.netNote'),
         rows: [
           { label: t('map.legend.mv10'), shape: 'line', color: 'var(--dv-vclass-10kv)' },
           { label: t('map.legend.mv2030'), shape: 'line', color: 'var(--dv-vclass-20kv)' },

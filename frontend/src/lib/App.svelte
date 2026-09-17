@@ -30,6 +30,7 @@
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
     parkingOrdinalOfBuilding } from './overlays'
+  import { buildingTypeOf } from './map/buildingTypes'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -372,7 +373,15 @@
   // produces the list of ranks in use.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {} }
+    // DEFAULT carries no value, so no ranks: it colours each building by the type of its connections.
+    if (id === 'DEFAULT') {
+      const buildingTypes = {}
+      for (const [pandid, ids] of pandConns) {
+        const type = buildingTypeOf(ids.map((gcId) => gcRows.get(gcId)))
+        if (type) buildingTypes[pandid] = type
+      }
+      return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, buildingTypes }
+    }
     const projectType = projectTypeOf(dataset)
     // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
     // colour a connection without a building as a dot — removed in #157.)
@@ -483,28 +492,6 @@
       if (bucket) ranks[pandid] = bucket.rank
     }
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
-  })
-
-  // Legend rows for GRID_NEIGHBOURS: one row per MS ring (with its building count), plus one row for
-  // buildings under no ring — that row carries no rank and paints with the unknown swatch, like the
-  // other overlays.
-  const loopLegend = $derived.by(() => {
-    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
-    const counts = new Map()
-    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    // No `color` field here: MapOverlayStrip looks up the swatch itself via overlayVar('GRID_NEIGHBOURS',
-    // rank) in the style-guide table, so a colour here would just be a second, unread source of truth.
-    const rows = Object.entries(overlayPaint.ringByRank ?? {})
-      .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
-      .sort((rowA, rowB) => rowA.rank - rowB.rank)
-    let ranked = 0
-    for (const count of counts.values()) ranked += count
-    // Count against the buildings this layer ALSO ranked — `ranks` is filled from `pandConns`, so by
-    // construction that is the same set. Until WP1 this used the feature count of the static geojson: a
-    // third list, which had to agree with neither `ranks` nor the map as drawn.
-    const unknown = Math.max(0, pandConns.size - ranked)
-    if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
-    return rows
   })
 
   // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
@@ -1612,7 +1599,7 @@
   bind:showNet bind:knelpunt bind:showCongestie bind:congMode
   {geo} {portalOpen}
   {mapOverlay} {resultsReady} {activeOverlayTypes}
-  bind:congestionDirection {loopLegend}
+  bind:congestionDirection
   onselectoverlay={selectOverlay}
   {filterOpen} onclickfilter={toggleFilterPanel} {selectionIds}
   onhelp={() => (showIntro = true)} />

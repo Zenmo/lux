@@ -20,7 +20,7 @@
         showCongestie = $bindable(), congMode = $bindable(),
         geo, portalOpen,
         mapOverlay, resultsReady, activeOverlayTypes,
-        congestionDirection = $bindable(), loopLegend,
+        congestionDirection = $bindable(),
         onselectoverlay,
         filterOpen, onclickfilter, selectionIds,
         onhelp,
@@ -113,7 +113,7 @@
                     <p class="px-2 pb-1 pt-2 font-heading text-xs font-semibold text-faint">{t('app.layers.overlayHeading')}</p>
                     <div class="px-2 pb-1">
                         <MapOverlayStrip {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
-                                         {congestionDirection} {loopLegend}
+                                         {congestionDirection}
                                          onselect={onselectoverlay} ondirection={(d) => (congestionDirection = d)}/>
                     </div>
                 {/if}

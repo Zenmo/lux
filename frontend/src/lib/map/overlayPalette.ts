@@ -1,8 +1,8 @@
 // ── WHICH STYLE-GUIDE TOKEN PAINTS WHICH CLASS OF WHICH KAARTLAAG ───────────────────────────────────
 // One table for the 8 map layers (`OL_MapOverlayTypes`). It holds TOKEN NAMES, never hex values: the
 // values live in lux/dataviz-tokens.css, which redesign unit E1 measured against the Vienot 1999
-// dichromat simulation and then froze. Two readers come here and neither reads a hex any more —
-// MapView.svelte paints the map with it, MapOverlayStrip.svelte prints the scale with it.
+// dichromat simulation and then froze. MapView.svelte reads it twice and never a hex: it paints the map with
+// it and prints the legend scale with it.
 //
 // WHY THIS FILE EXISTS. lib/overlays.ts USED TO declare its bucket colours as raw hex literals (VIRIDIS_5,
 // VIRIDIS_3, VIRIDIS_7, OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — 28 literals). Measured
@@ -57,7 +57,8 @@ export type DvToken = `--dv-${string}`
  *    (`PARKING_SPACE`) while the overlay painted BOTH these polygons and the buildings' eigenOprit classes;
  *    the building half is gone (issue #129, second pass), so there is one class set again and one row.
  *  • CUSTOM — sequential viridis REVERSED (oldest building = dark), as it already shipped.
- *  • DEFAULT — absent on purpose: it has no value coding, so MapView keeps --lux-accent-fill for it.
+ *  • DEFAULT — absent on purpose: it has no value coding, and colours by building type instead
+ *    (lib/map/buildingTypes.ts).
  */
 const OVERLAY_TOKENS: Readonly<Partial<Record<MapOverlay, readonly DvToken[]>>> = {
   ELECTRICITY_CONSUMPTION: ['--dv-viridis5-1', '--dv-viridis5-2', '--dv-viridis5-3', '--dv-viridis5-4', '--dv-viridis5-5'],
