@@ -1,22 +1,21 @@
 <script>
     import Logo from './Logo.svelte'
-    import HeaderLegend from './HeaderLegend.svelte'
     import LanguageSwitch from './LanguageSwitch.svelte'
     import ThemeToggle from './ThemeToggle.svelte'
     import SegmentedControl from '../common/SegmentedControl.svelte'
     import SunClock from '../../map/SunClock.svelte'
     import {t} from '../../i18n/labels'
 
-    // The map's own controls live on the map now: Kaartlagen and Gebouwlagen bottom-left (MapLayersControl) and the
-    // building selection top-right (MapFilterButton). What stays up here is what is not about the map's
-    // content: which area, how it is drawn, the legend, the year's clock, language and theme.
+    // The map's own controls live on the map now: the building selection top-left (MapFilterButton), the
+    // legend folded against the top-right edge (MapLegendWindow) and Kaartlagen and Gebouwlagen bottom-left
+    // (MapLayersControl). What stays up here is what is not about the map's content: which area, how it is
+    // drawn, the year's clock, language and theme.
     let {
         logoHeight,
         logos, showLogos, showZenmo, headerWrap,
         live,
         datasets, dims, basemaps,
         dataset = $bindable(), viewDim = $bindable(), basemap = $bindable(),
-        geo, portalOpen,
     } = $props()
 </script>
 
@@ -48,12 +47,6 @@
     <SegmentedControl options={basemaps} bind:value={basemap} ariaLabel={t('app.aria.basemap')} variant="light"/>
 
     <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
-    <!-- Legend button: same content, swatches and counts as before, sourced from
-         lib/map/mapChrome.svelte.js (published by MapView). Hidden without a map or during the company
-         portal. -->
-    {#if geo && !portalOpen}
-        <HeaderLegend/>
-    {/if}
     <!-- "Speel het jaar": play/pause, the simulated time and date, and the playback speed. Always on the
          bar — it is the year's clock, not a map setting; the shadows on the map are switched separately. -->
     <SunClock variant="bar"/>

@@ -165,6 +165,16 @@
   --lux-dock-left-clear: calc(var(--lux-rail-left-w) + 2 * var(--lux-zone-gap));
   --lux-dock-right-clear: calc(var(--lux-rail-right-w) + 2 * var(--lux-zone-gap));
 
+  /* The controls that sit ON the map, named because the windows around them have to keep clear:
+     the filter button in the top-left corner, the folded legend's tab in the top-right corner and the
+     two layer buttons in the bottom-left corner. The top row stands level with the rails; on a window
+     narrower than 1280px the centred Calculate bar can reach the corners, so there it steps down with
+     the other windows while the bar is on screen (see the media query at the end of this block). */
+  --lux-map-control: 44px;
+  --lux-map-tab: 36px;
+  --lux-map-layer-btn: 80px;
+  --lux-map-controls-top: var(--lux-header-gap);
+
   /* Z-lagen */
   --lux-z-sticky: 20;
   --lux-z-popover: 40;
@@ -301,6 +311,12 @@
   --lux-flow-import-power: #ff0000;  /* import stroom */
   --lux-flow-import-gas: #c89600;    /* import gas */
   --lux-flow-import-fuel: #808080;   /* import brandstof */
+}
+
+/* The map's top row of controls: level with the rails, except where the centred Calculate bar can reach a
+   corner (a docked layout narrower than 1280px) — there the row steps below the bar while it is on screen. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lux-root, [data-theme] { --lux-map-controls-top: var(--lux-header-offset); }
 }
 
 /* ============================================================

@@ -11,7 +11,7 @@
   //
   // A button's own picture shows what it currently holds: Gebouwlagen is drawn in the active colouring,
   // Kaartlagen with the layers that are switched on. Which colourings exist is `loadedOverlays` — the
-  // project's own list — and the scale of the chosen one (class names and counts) is in the header's legend.
+  // project's own list — and the scale of the chosen one (class names and counts) is in the legend window.
   //
   // THE STRIP NEVER GROWS. A layer with a sub-choice (transport scarcity's offtake/feed-in, the congestion
   // colouring's direction) shows it as a small column right after its own picture, inside the same height.
@@ -203,7 +203,7 @@
      left rail, and the buttons start exactly there. Below lg the app stacks and they fall back to the
      window's own corner. */
   .lyr {
-    --lyr-btn: 80px;
+    --lyr-btn: var(--lux-map-layer-btn);
     --lyr-gap: var(--lux-space-2);
     position: fixed;
     left: var(--lux-space-3);

@@ -64,8 +64,8 @@
 </aside>
 
 <style>
-  /* A floating band across the top of the map, level with the rails, and capped in width so the map's
-     top-right corner stays free for the filter button.
+  /* A floating band across the top of the map, level with the rails, between the filter button in the
+     top-left corner and the legend's tab on the top-right edge.
      Ink: --lux-on-accent on --lux-accent-fill measures 4.86:1, and both tokens are the same hex in either
      theme, so this band reads identically in light and dark. */
   .ehb {
@@ -88,10 +88,11 @@
   /* Clear of the docked rails, like the filter panel and the overlay strip. */
   @media (min-width: 1024px) {
     .ehb {
-      left: var(--lux-dock-left-clear);
+      /* Right of the filter button in the map's top-left corner and short of the folded legend's tab on its
+         top-right edge — both sit at this same height. */
+      left: calc(var(--lux-dock-left-clear) + var(--lux-map-control) + var(--lux-zone-gap));
       right: auto;
-      /* 44px = the filter button in the map's top-right corner, which sits at this same height. */
-      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 44px - var(--lux-zone-gap)));
+      width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - var(--lux-map-control) - var(--lux-map-tab) - 2 * var(--lux-zone-gap)));
     }
   }
 

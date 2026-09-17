@@ -12,6 +12,7 @@
   import GcPicker from './components/map/GcPicker.svelte'
   import MapLayersControl from './components/map/MapLayersControl.svelte'
   import MapFilterButton from './components/map/MapFilterButton.svelte'
+  import MapLegendWindow from './components/map/MapLegendWindow.svelte'
   import FilterPanel from './components/input/FilterPanel.svelte'
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
@@ -1289,12 +1290,11 @@
 
   // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
   // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-  // makes labels longer, the clock's speed changes its words, the legend disappears with the map or
-  // during the company portal, and the "static data" warning comes and goes with the engine. This
-  // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
-  // laid out and getBoundingClientRect tells the truth.
+  // makes labels longer, the clock's speed changes its words, and the "static data" warning comes and
+  // goes with the engine. This sibling effect re-runs the same fit after any of those, one frame later —
+  // by then the new widths are laid out and getBoundingClientRect tells the truth.
   $effect(() => {
-    void live; void geo; void portalOpen; void sunClock.speed; void langState.current
+    void live; void sunClock.speed; void langState.current
     if (typeof requestAnimationFrame === 'undefined') return
     const frameId = requestAnimationFrame(() => {
       const header = document.querySelector('header')
@@ -1568,17 +1568,17 @@
 <AppHeader
   logoHeight={LOGO_H} {logos} {showLogos} {showZenmo} {headerWrap} {live}
   {datasets} {dims} {basemaps}
-  bind:dataset bind:viewDim bind:basemap
-  {geo} {portalOpen} />
+  bind:dataset bind:viewDim bind:basemap />
 
-<!-- The map's own controls, on the map: Kaartlagen and Gebouwlagen bottom-left beside the slider rail, the
-     building selection top-right beside the results rail. None has anything to act on without a map, or
-     under the portal. -->
+<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
+     legend folded against the top-right edge beside the results rail, and Kaartlagen and Gebouwlagen
+     bottom-left. None has anything to act on without a map, or under the portal. -->
 {#if geo && !portalOpen}
   <MapLayersControl {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
                     bind:showNet bind:showCongestie bind:congMode
                     {congestionDirection} onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
   <MapFilterButton open={filterOpen} count={selectionIds.length} onclick={toggleFilterPanel} />
+  <MapLegendWindow />
 {/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
