@@ -23,6 +23,8 @@ import java.util.List;
 public class MobilityInputs {
     /// List of Input Objects
     private List<InputDef> inputObjects;
+    /// Which connections these inputs address - the whole model, or one energy hub's members.
+    private final SliderScope scope;
     /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
     // Every vehicle of a driveway (p_eigenOprit) house, shuffled. Mutated in place by the private-EV effect.
     private List<I_Vehicle> orderedVehiclesPrivateParking;
@@ -45,9 +47,26 @@ public class MobilityInputs {
             "Slim laden: Netbewust"
     );
 
-    MobilityInputs(EnergyModel em) {
+    MobilityInputs(EnergyModel em, SliderScope scope) {
+        this.scope = scope;
         // Ordered Collections must be created before the Input Objects!
         createOrderedCollections(em);
+        this.inputObjects = createDefaultInputObjects(em);
+    }
+
+    /**
+     * A second set of inputs over a narrower {@code scope}, SHARING {@code orderingSource}'s ordered
+     * collections and seeded streams - see {@link ElectricityInputs} for why they are shared rather than
+     * rebuilt.
+     */
+    MobilityInputs(EnergyModel em, SliderScope scope, MobilityInputs orderingSource) {
+        this.scope = scope;
+        this.orderedVehiclesPrivateParking = orderingSource.orderedVehiclesPrivateParking;
+        this.orderedPublicChargers = orderingSource.orderedPublicChargers;
+        this.orderedV1GChargers = orderingSource.orderedV1GChargers;
+        this.orderedV2GChargers = orderingSource.orderedV2GChargers;
+        this.privateParkingSliderRng = orderingSource.privateParkingSliderRng;
+        this.chargerOrderRng = orderingSource.chargerOrderRng;
         this.inputObjects = createDefaultInputObjects(em);
     }
 
@@ -55,6 +74,9 @@ public class MobilityInputs {
         return this.inputObjects;
     }
 
+    /**
+     * The orderings are MODEL-WIDE, never scope-wide, and gated on the model's own populations.
+     */
     public void createOrderedCollections(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.privateParkingSliderRng = new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
@@ -74,13 +96,13 @@ public class MobilityInputs {
     /// Input Def Constructors
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
-        // nothing for the household inputs to read or change, and their ordered collections were never built.
-        if (!em.Houses.isEmpty()) {
+        // The page gate: a group whose connections are not in scope is not served at all. For the main screen
+        // that reads "this project has no houses", for an energy hub "no house joined this hub".
+        if (!this.scope.houses().isEmpty()) {
             List<InputDef> householdInputs = createHouseholdInputObjects(em);
             inputObjects.addAll(householdInputs);
         }
-        if (!em.UtilityConnections.isEmpty()) {
+        if (!this.scope.utilityConnections().isEmpty()) {
             List<InputDef> companyInputs = createCompanyInputObjects(em);
             inputObjects.addAll(companyInputs);
         }
@@ -90,11 +112,11 @@ public class MobilityInputs {
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GCHouse> houses = activeHouses(em);
+        List<GCHouse> houses = this.scope.activeHouses();
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.
-        if (hasPrivateParkedCars(em)) {
+        if (hasPrivateParkedCars(this.scope.houses())) {
             InputDef privateEVSlider = createHouseholdPrivateEVSlider(houses);
             inputObjects.add(privateEVSlider);
             InputDef privateEVChargingAttitude = createHouseholdPrivateEVChargingAttitude(houses);
@@ -106,7 +128,7 @@ public class MobilityInputs {
         }
         // Presence-gated like the vehicle-class sliders below: no chargers means no "Publieke laadpalen" page,
         // rather than a page of controls that cannot move anything.
-        if (!em.PublicChargers.isEmpty()) {
+        if (!this.scope.publicChargers().isEmpty()) {
             List<InputDef> publicChargerInputs = createPublicChargerInputObjects(em);
             inputObjects.addAll(publicChargerInputs);
         }
@@ -177,7 +199,7 @@ public class MobilityInputs {
     /// the active subset, which they take live rather than at build time.
     private List<InputDef> createPublicChargerInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GCPublicCharger> chargers = new ArrayList<>(em.PublicChargers);
+        List<GCPublicCharger> chargers = new ArrayList<>(this.scope.publicChargers());
         InputDef activeChargersSlider = createPublicChargerActiveSlider(chargers);
         inputObjects.add(activeChargersSlider);
         InputDef chargingAttitude = createPublicChargerChargingAttitude(chargers);
@@ -272,7 +294,7 @@ public class MobilityInputs {
 
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GCUtility> companies = activeCompanies(em);
+        List<GCUtility> companies = this.scope.activeUtilityConnections();
         List<InputDef> companyVehicleTypeSliders = createCompanyVehicleTypeSliders(em, companies);
         inputObjects.addAll(companyVehicleTypeSliders);
         return inputObjects;
@@ -280,15 +302,17 @@ public class MobilityInputs {
 
     private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em, List<GCUtility> companies) {
         List<InputDef> sliders = new ArrayList<>();
-        if (hasCompanyVehicles(em, OL_VehicleType.CAR)) {
+        // Counted over the connections in SCOPE, so a hub without a single truck serves no truck page.
+        List<GCUtility> inScope = this.scope.utilityConnections();
+        if (hasCompanyVehicles(inScope, OL_VehicleType.CAR)) {
             List<InputDef> companyCarSliders = createCompanyCarSliders(companies);
             sliders.addAll(companyCarSliders);
         }
-        if (hasCompanyVehicles(em, OL_VehicleType.VAN)) {
+        if (hasCompanyVehicles(inScope, OL_VehicleType.VAN)) {
             List<InputDef> companyVanSliders = createCompanyVanSliders(companies);
             sliders.addAll(companyVanSliders);
         }
-        if (hasCompanyVehicles(em, OL_VehicleType.TRUCK)) {
+        if (hasCompanyVehicles(inScope, OL_VehicleType.TRUCK)) {
             List<InputDef> companyTruckSliders = createCompanyTruckSliders(companies);
             sliders.addAll(companyTruckSliders);
         }
@@ -630,31 +654,11 @@ public class MobilityInputs {
         }
     }
 
-    private static List<GCHouse> activeHouses(EnergyModel em) {
-        List<GCHouse> houses = new ArrayList<>();
-        for (GCHouse h : em.Houses) {
-            if (h.f_isActive()) {
-                houses.add(h);
-            }
-        }
-        return houses;
-    }
-
-    private static List<GCUtility> activeCompanies(EnergyModel em) {
-        List<GCUtility> out = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive) {
-                out.add(gc);
-            }
-        }
-        return out;
-    }
-
     /**
      * True if any driveway ({@code p_eigenOprit}) house owns a vehicle — gates the private-parking page.
      */
-    private static boolean hasPrivateParkedCars(EnergyModel em) {
-        for (GCHouse h : em.Houses) {
+    private static boolean hasPrivateParkedCars(List<GCHouse> houses) {
+        for (GCHouse h : houses) {
             if (h.p_eigenOprit && !h.c_vehicleAssets.isEmpty()) {
                 return true;
             }
@@ -662,8 +666,8 @@ public class MobilityInputs {
         return false;
     }
 
-    private static boolean hasCompanyVehicles(EnergyModel em, OL_VehicleType type) {
-        for (GCUtility gc : em.UtilityConnections) {
+    private static boolean hasCompanyVehicles(List<GCUtility> companies, OL_VehicleType type) {
+        for (GCUtility gc : companies) {
             for (I_Vehicle v : gc.c_vehicleAssets) {
                 if (v.getVehicleType() == type) {
                     return true;

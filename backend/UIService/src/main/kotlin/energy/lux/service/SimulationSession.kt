@@ -18,6 +18,7 @@ import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
 import energy.lux.uiservices.catalog.CompanyCatalog
+import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -522,6 +523,67 @@ open class SimulationSession(
     /** See [energy.lux.endpoints.CatalogEndpoint]. */
     open fun getCatalog(): CatalogResponse = synchronized(this) {
         CatalogMapper.toResponse(catalog, em, scenario, residential)
+    }
+
+    // ------------------------------------------------------------------ the energy hub
+    /**
+     * The hub the session currently holds, and the catalogue its tabs serve.
+     *
+     * Both belong to [em] the same way [catalog] does — a catalogue captures the connections it addresses at
+     * construction — so a model swap has to drop them, exactly where it drops [companyBaselines].
+     * [clearEnergyHub] is that call.
+     */
+    @JvmField var energyHub: EnergyHubInputs? = null
+    private var energyHubCatalog: InputCatalog? = null
+
+    /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
+    open fun getEnergyHub(): EnergyHubState = synchronized(this) { energyHubState() }
+
+    /**
+     * Put a hub together from the connections a user picked, and build the catalogue its Electricity / Heat /
+     * Mobility tabs serve. Re-configuring replaces the previous hub; the values already in the model stay
+     * where they are, since a hub is a VIEW on the model, not a copy of it.
+     *
+     * @throws IllegalArgumentException for an unknown connection or fewer than two of them
+     */
+    open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
+        val hub = EnergyHubInputs.configure(em, ids)
+        energyHub = hub
+        energyHubCatalog = InputCatalog.forEnergyHub(em, catalog, hub)
+        energyHubState()
+    }
+
+    /**
+     * Apply slider values to the HUB's catalogue — the same ids the model catalogue serves, aimed at the hub's
+     * members only. Does NOT recompute: the year run stays behind one `POST /values`, so a batch of edits
+     * costs one run (`catalog-and-sliders`: "the batch owns the recompute").
+     */
+    open fun applyEnergyHubValues(values: Map<String, Double>): EnergyHubState = synchronized(this) {
+        val hubCatalog = energyHubCatalog
+            ?: throw IllegalStateException("no energy hub is configured in this session")
+        hubCatalog.applyValues(em, values)
+        // A manual edit is a manual edit wherever it was made (ARCHITECTURE §1d).
+        scenario = "Custom"
+        energyHubState()
+    }
+
+    /** Take the hub down. Also what a model swap must call: a catalogue outlives its model in name only. */
+    open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
+        energyHub = null
+        energyHubCatalog = null
+        energyHubState()
+    }
+
+    private fun energyHubState(): EnergyHubState {
+        val hub = energyHub ?: return EnergyHubState()
+        val hubCatalog = energyHubCatalog ?: return EnergyHubState()
+        return EnergyHubState(
+            configured = true,
+            memberIds = hub.memberIds(),
+            collectiveAssetIds = hub.collectiveAssetIds(),
+            coopIds = hub.coopIds(),
+            catalog = CatalogMapper.toResponse(hubCatalog, em, scenario, residential),
+        )
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */

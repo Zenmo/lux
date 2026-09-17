@@ -21,6 +21,7 @@ import org.http4k.core.Method.OPTIONS
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.CONFLICT
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -602,6 +603,77 @@ class ApiServerTest {
         val body = response.bodyString()
         assertTrue(body.contains("\"receivingId\":\"A\""), body)
         assertTrue(body.contains("\"contracts\""), body)
+    }
+
+    @Test
+    fun getEnergyHubAnswersNotConfiguredWithoutOne() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/energy-hub?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"configured\":false"), body)
+        assertTrue(body.contains("\"memberIds\":[]"), body)
+    }
+
+    @Test
+    fun postEnergyHubUnknownActionIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"explode"}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown action"), response.bodyString())
+    }
+
+    @Test
+    fun postEnergyHubConfigureWithoutTwoConnectionsIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"configure","ids":[]}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("at least 2"), response.bodyString())
+    }
+
+    /** An id the model does not carry is refused rather than quietly dropped from the hub. */
+    @Test
+    fun postEnergyHubConfigureWithAnUnknownConnectionIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"configure","ids":["A","B"]}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown gridConnection"), response.bodyString())
+    }
+
+    /**
+     * Values aimed at a hub the server does not hold must not fall through to the whole model — both
+     * catalogues serve the same slider ids, so a silent fall-through would move 225 connections instead of
+     * three. 409, because the caller's state and the server's have drifted rather than the request being
+     * malformed.
+     */
+    @Test
+    fun postEnergyHubValuesWithoutAHubIsConflict() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"values","values":{"company_rooftop_pv_pct":100.0}}""")
+        )
+
+        assertEquals(CONFLICT, response.status)
+        assertTrue(response.bodyString().contains("no energy hub"), response.bodyString())
     }
 
     /**

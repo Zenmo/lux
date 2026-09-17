@@ -23,7 +23,8 @@
   import { sunClock } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
-    getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues } from './api.js'
+    getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues,
+    configureEnergyHub, applyEnergyHubValues, clearEnergyHub } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
   import { t, tf } from './i18n/labels'
@@ -737,6 +738,58 @@
   // this file only wires it to the map, the engine and the results panel.
   const gcOptions = $derived((data?.gridConnections ?? []).map((conn) => ({ id: conn.id, type: conn.type })))
 
+  // ── The hub's own slider catalogue ────────────────────────────────────────────────────────────────────
+  // The same three tabs as the main screen, over the hub's members instead of every connection in the
+  // dataset (#155). It is a SECOND catalogue served by `GET|POST /energy-hub`, not a filtered view of the
+  // first, because the engine is the only thing that knows which connections a slider can still move — and it
+  // carries the SAME slider ids, which is why hub values go out on their own route and never through
+  // `POST /values`.
+  let hubCatalog = $state(null)
+  let hubSliderValues = $state({})
+  /** Is the rail showing hub sliders right now? Only an ACTIVE hub has a catalogue to show. */
+  const hubActive = $derived(!!(live && hubCatalog && ehubState.phase === 'ACTIVE'))
+
+  function applyEnergyHubState(state) {
+    if (!state?.configured) { hubCatalog = null; hubSliderValues = {}; ehubState.coopIds = []; return }
+    ehubState.coopIds = state.coopIds ?? []
+    hubCatalog = state.catalog ?? null
+    hubSliderValues = hubCatalog ? initSliderValues(hubCatalog) : {}
+  }
+
+  /**
+   * (Re)build the hub on the server from the members it currently has, and take its catalogue back.
+   *
+   * `widenScope` is only ever true straight after a completed year run — see `syncHubResultsScope`.
+   */
+  async function refreshEnergyHub(widenScope = false) {
+    if (!live || ehubState.members.length < 2) return
+    try {
+      applyEnergyHubState(await configureEnergyHub(dataset, ehubState.members))
+      if (widenScope) syncHubResultsScope()
+    } catch (err) {
+      ehubState.error = { key: 'ehub.error.request', detail: err.message }
+    }
+  }
+
+  /**
+   * Keep the results column pointed at the hub's CURRENT coop. It grows when a collective slider builds
+   * something: a hub's solar connection is paused at 0 capacity until then, and a paused connection is not
+   * a thing a coop read can look up.
+   *
+   * ONLY AFTER A RUN. A connection a slider just switched on has no rapid-run data of its own yet, and a
+   * coop read over it fails outright — so the column keeps aggregating over what the last run covered,
+   * which is what it is showing anyway (#213: the charts say they are older than the settings on the left).
+   * Every caller is therefore a post-recompute one.
+   *
+   * Only refreshes a scope that is already the hub's — a connection the user clicked on afterwards is theirs.
+   */
+  function syncHubResultsScope() {
+    if (!live || ehubState.phase !== 'ACTIVE' || scopeSel?.kind !== 'hub') return
+    const ids = ehubState.coopIds.length >= 2 ? ehubState.coopIds : ehubState.members
+    if (ids.length < 2 || sameIds(scopeSel.ids ?? [], ids)) return
+    scopeSel = { type: 'coop', id: 'ehub', ids: [...ids], kind: 'hub' }
+  }
+
   /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
   async function refreshCapacitySharing(seedControls = false) {
     if (!live) { ehubState.error = { key: 'ehub.error.offline' }; return }
@@ -786,15 +839,19 @@
    * is the source's `v_customEnergyCoop = f_addEnergyCoop(c_selectedGridConnections, …)` handed to the
    * dashboard by `f_finalizeEnergyHubConfiguration`.
    */
-  function finalizeEnergyHubConfiguration() {
+  async function finalizeEnergyHubConfiguration() {
     if (selectionIds.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
     ehubState.members = [...selectionIds]
+    ehubState.coopIds = [...ehubState.members]
     ehubState.phase = 'ACTIVE'
     filterOpen = false
     clearAllFilters()
     setUiMode('EHUB')
     selectedGcId = null
     scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
+    // The hub's own tabs, and the collective connections its results have to count — both come back from
+    // the engine, and `refreshEnergyHub` widens the scope once they land.
+    await refreshEnergyHub()
   }
   // Back to selection, with the current members put back into the filter as a manual selection so the
   // screen reopens on what the hub already holds instead of on nothing.
@@ -812,7 +869,12 @@
   function exitEnergyHub() {
     ehubState.phase = 'IDLE'
     ehubState.members = []
+    ehubState.coopIds = []
     ehubState.tab = 'HUB'
+    hubCatalog = null
+    hubSliderValues = {}
+    hubStagedValues = {}
+    if (live) clearEnergyHub(dataset).catch(() => {})   // the sliders it served are gone; so is the hub
     resetCapacitySharingSettings()
     filterOpen = false
     clearAllFilters()
@@ -1211,7 +1273,14 @@
     // they're re-fetched after the load rather than discarded.
     ehubState.phase = 'IDLE'
     ehubState.members = []
+    ehubState.coopIds = []
     ehubState.tab = 'HUB'
+    hubCatalog = null
+    hubSliderValues = {}
+    hubStagedValues = {}
+    // The server keeps one session per dataset, so a hub can outlive this page. The screen has none, so the
+    // session may not either: a hub the interface cannot see is one whose sliders it cannot take back.
+    clearEnergyHub(datasetId).catch(() => {})
     ehubState.recievingGC = null
     ehubState.sendingGC = null
     ehubState.contracts = []
@@ -1389,6 +1458,9 @@
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
   // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
+  // The hub's own drag buffer. Separate from `stagedValues` because the two carry the SAME slider ids over
+  // different sets of connections; one map would make a hub edit indistinguishable from an area edit.
+  let hubStagedValues = $state({})
   let stagedScenario = $state(null) // scenario name, waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
@@ -1474,6 +1546,38 @@
     }
   }
 
+  // The hub's pair of the two above. Same split — track the drag locally, apply on release — against
+  // `POST /energy-hub` instead of `POST /values`, so a value aimed at the hub's members can never land on
+  // the whole dataset. The year run is shared: one Calculate press recomputes everything once.
+  function onHubSliderInput(id, value) {
+    hubStagedValues = { ...hubStagedValues, [id]: value }
+    markUnrun(id)
+  }
+
+  let hubCommitSeq = 0
+  async function onHubSliderCommit(id, value) {
+    if (!hubCatalog || busy) return
+    markUnrun(id)
+    const mine = ++hubCommitSeq
+    try {
+      const state = await applyEnergyHubValues(dataset, { [id]: value })
+      if (mine !== hubCommitSeq) return   // a later commit already landed; it wins
+      applyEnergyHubState(state)
+      const rest = { ...hubStagedValues }
+      delete rest[id]
+      hubStagedValues = rest
+      // The main screen's sliders read the same model: a hub edit moves what they report, so their
+      // standings have to be re-read too, or the two rails would disagree about one model.
+      const refreshed = await getCatalog(dataset)
+      catalog = refreshed
+      catalogDataset = dataset
+      sliderValues = initSliderValues(refreshed)
+      getGeo(dataset).then((geoData) => { if (geoData) geo = geoData }).catch(() => {})
+    } catch (err) {
+      error = err.message
+    }
+  }
+
   async function runCalculation() {
     if (!catalog || busy) return
     const body = {}
@@ -1498,7 +1602,12 @@
       sliderValues = initSliderValues(catalogData)
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario presets can turn chargers on/off
       if (freshGeo) geo = freshGeo
+      // The hub's catalogue belongs to the model that just ran, and the businesspark scenario branch loads a
+      // FRESH model — which drops the session's hub along with its company baselines. Re-configuring from the
+      // member ids rebuilds it either way, and is a no-op's worth of work when nothing was swapped.
+      if (ehubState.phase === 'ACTIVE') await refreshEnergyHub(true)
       stagedValues = {}
+      hubStagedValues = {}
       stagedScenario = null
       // The picture on screen has now been through a year run with every edit made so far, so the button
       // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: the
@@ -1848,11 +1957,17 @@
         </div>
       {/if}
       {#if live && catalog}
-        <ControlPanel {catalog}
-                      inputTabs={catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
-                      bind:sliderValues
-                      oninput={onSliderInput}
-                      oncommit={onSliderCommit}
+        <!-- While a hub stands, the three type tabs serve the HUB's catalogue: the same sliders over its
+             members only (#155). `inputTabs` is a project's override of the area's Electricity page and
+             names ids by hand, so it does not apply to a hub whose catalogue may not serve them. -->
+        <ControlPanel catalog={hubActive ? hubCatalog : catalog}
+                      inputTabs={!hubActive && catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
+                      bind:sliderValues={
+                        () => (hubActive ? hubSliderValues : sliderValues),
+                        (v) => { if (hubActive) hubSliderValues = v; else sliderValues = v }
+                      }
+                      oninput={hubActive ? onHubSliderInput : onSliderInput}
+                      oncommit={hubActive ? onHubSliderCommit : onSliderCommit}
                       onscenario={onScenarioPick}
                       {busy}
                       {stagedScenario}

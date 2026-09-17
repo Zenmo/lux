@@ -126,6 +126,14 @@ export interface EHubState {
   tab: EHubTab
   open: boolean
   members: string[]
+  /**
+   * `members` PLUS the hub's own collective solar/wind/battery connections, as the engine reports them
+   * (`GET /energy-hub`.coopIds). This — not `members` — is what the results column aggregates over, because
+   * the source adds the same connections to the coop (`f_addSliderEAGridConnections`): a solar farm the hub's
+   * own slider just built has to produce inside the picture the hub is showing. The MAP still reads
+   * `members`: the collective connections are synthetic and carry no location.
+   */
+  coopIds: string[]
   recievingGC: string | null
   sendingGC: string | null
   values: Record<string, number | boolean>
@@ -143,6 +151,7 @@ export const ehubState = $state<EHubState>({
   tab: 'HUB',
   open: false,
   members: [],
+  coopIds: [],
   recievingGC: null,
   sendingGC: null,
   values: {},

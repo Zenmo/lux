@@ -15,15 +15,19 @@ public class GridBatterySlider {
     }
 
     // Range Reader
-    public static double[] range_MWh(EnergyModel em, GCGridBattery gc) {
-        double min = nonSliderGridBatteries_MWh(em, gc.p_gridConnectionID);
+    public static double[] range_MWh(EnergyModel em, GCGridBattery gc, List<GCGridBattery> gridBatteries) {
+        double min = nonSliderGridBatteries_MWh(gc.p_gridConnectionID, gridBatteries);
         return new double[] {min, min + 20};
     }
 
-    public static double nonSliderGridBatteries_MWh(EnergyModel em, String mainSliderGCId) {
+    /**
+     * Storage already standing on every grid battery the slider ADDRESSES, its own synthetic connection
+     * excluded. See {@code SolarFieldSlider.nonSliderSolarFields_ha} for why the list is a parameter.
+     */
+    public static double nonSliderGridBatteries_MWh(String sliderGCId, List<GCGridBattery> gridBatteries) {
         double total_MWh = 0;
-        for (GCGridBattery gc : em.GridBatteries) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+        for (GCGridBattery gc : gridBatteries) {
+            if (!(sliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
                 total_MWh += capacity_MWh(gc);
             }
         }

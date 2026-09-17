@@ -1,0 +1,302 @@
+package energy.lux.LUX_Demo_Model.businesspark;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import energy.lux.dto.CatalogGroup;
+import energy.lux.dto.CatalogResponse;
+import energy.lux.dto.CatalogSlider;
+import energy.lux.dto.CatalogTab;
+import energy.lux.dto.EnergyHubState;
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.gridconnections.GCUtility;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.loader.Loader;
+import energy.lux.loader.User;
+import energy.lux.service.SimulationSession;
+import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.SliderScope;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Gate test for the ENERGY HUB's slider catalogue (issue #155): the same sliders as the main screen, over the
+ * hub's members instead of the whole model.
+ *
+ * <p>What it pins, and why each one is worth pinning:
+ * <ul>
+ *   <li><b>The page gate.</b> A hub of companies serves the company groups and NO household group. That is
+ *       the whole of the issue's "only show the house sliders when there are houses in your hub", and it is
+ *       also {@code f_initializeElectricityPages}' own {@code hasHouses} / {@code hasCompanies}. A regression
+ *       here looks like a working screen with rows that quietly address 225 connections.</li>
+ *   <li><b>The blast radius.</b> Moving the hub's company-PV slider must change members only. This is the one
+ *       assertion that would catch the scope being dropped somewhere between the endpoint and the effect —
+ *       and since both catalogues serve the SAME slider ids, nothing else would.</li>
+ *   <li><b>One ordering.</b> Both catalogues take houses and companies in the same order; only the set they
+ *       may touch differs. The source keeps its ordered collections on {@code zero_Interface} and filters
+ *       them per tab, so a second independent ordering would be a silent behaviour change.</li>
+ *   <li><b>The collective connection.</b> The hub's "Zon op land" drives {@code EnergyHub solarfarm slider},
+ *       never {@code Main solarfarm slider}: a hub that quietly built the area's solar park would be the
+ *       hardest failure here to spot from the screen.</li>
+ * </ul>
+ *
+ * <p>One model load for the whole class (~10 s), shared; the mutating test puts the slider back.
+ */
+public class EnergyHubCatalogTest {
+
+    private static EnergyModel em;
+    private static InputCatalog modelCatalog;
+    /** Three active company connections that own rooftop-PV potential, so the PV slider has something to do. */
+    private static List<String> hubMembers;
+
+    @BeforeAll
+    static void loadBusinesspark() {
+        SurveyProvider.assertFixture();
+        em = Loader.builder()
+                .project(ProjectSettingsBuilder.getProjectSettings())
+                .user(User.builder().build())
+                .db(new DataReaderBusinesspark())
+                .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
+                .build()
+                .loadAndBuild();
+        em.f_runRapidSimulation();
+        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings());
+
+        List<String> members = new ArrayList<>();
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc.v_isActive) {
+                members.add(gc.p_gridConnectionID);
+            }
+            if (members.size() == 3) {
+                break;
+            }
+        }
+        assertEquals(3, members.size(), "the demo needs three active company connections");
+        hubMembers = List.copyOf(members);
+    }
+
+    @Test
+    void aHubOfCompaniesServesTheCompanyGroupsAndNoHouseholdGroup() {
+        CatalogResponse hubCatalog = session().configureEnergyHub(hubMembers).getCatalog();
+        assertNotNull(hubCatalog);
+
+        Set<String> groups = groupIds(hubCatalog);
+        assertTrue(groups.contains("el_companies"), "a hub of companies serves the company electricity page");
+        assertFalse(groups.contains("el_households"), "no house joined this hub, so no household page");
+        assertFalse(groups.contains("wm_households"), "...and no household heat page either");
+        assertFalse(groups.contains("mob_households1"), "...nor the private-parking page");
+
+        // A hub can only narrow what the model serves, never widen it: every group it has is one the main
+        // screen has too.
+        assertTrue(groupIds(modelCatalog()).containsAll(groups),
+                "a hub served a group the model itself does not: " + groups);
+    }
+
+    @Test
+    void theHubsCompanySliderMovesItsMembersAndNobodyElse() {
+        SimulationSession session = session();
+        session.configureEnergyHub(hubMembers);
+
+        Set<String> members = new LinkedHashSet<>(hubMembers);
+        List<GridConnection> outsiders = new ArrayList<>();
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc.v_isActive && !members.contains(gc.p_gridConnectionID)) {
+                outsiders.add(gc);
+            }
+        }
+        assertFalse(outsiders.isEmpty(), "the demo has more companies than this hub");
+        int outsidersWithPvBefore = countWithPv(outsiders);
+        double hubPctBefore = hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
+
+        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
+
+        assertEquals(outsidersWithPvBefore, countWithPv(outsiders),
+                "a hub slider must not touch a connection outside the hub");
+        assertEquals(100.0, hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT), 0.5,
+                "and the hub's own reader has to report what it just did");
+
+        // Put it back where it was, so the rest of the class sees the model it loaded.
+        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
+        assertEquals(outsidersWithPvBefore, countWithPv(outsiders));
+    }
+
+    @Test
+    void theCollectiveSlidersDriveTheHubsOwnAssetsNotTheAreas() {
+        EnergyHubState state = session().configureEnergyHub(hubMembers);
+
+        // The loader creates the hub's three assets for a project with more than one company building, which
+        // businesspark is. If that ever stops being true the assertion below says so instead of a page
+        // silently going missing.
+        assertTrue(state.getCollectiveAssetIds().contains(SliderScope.EHUB_SOLAR_SLIDER_GC_ID),
+                "businesspark carries the hub's own solar connection");
+        assertFalse(state.getCollectiveAssetIds().contains(SliderScope.MAIN_SOLAR_SLIDER_GC_ID),
+                "the main screen's collective connection is not the hub's to move");
+
+        // The hub's results aggregate over its members AND its collective assets
+        // (f_addSliderEAGridConnections' f_addMemberGCs) — but only over connections the model has ACTIVE,
+        // since that is where a coop read looks its members up. Untouched, the three collective connections
+        // are paused at 0 capacity, so the coop starts as the members alone.
+        assertEquals(state.getMemberIds(), state.getCoopIds(),
+                "a collective connection nothing has built on yet is paused, and a paused connection would "
+                        + "answer the whole hub with \"unknown gridConnection\"");
+        assertTrue(state.getCoopIds().containsAll(state.getMemberIds()));
+    }
+
+    @Test
+    void movingTheHubsSolarSliderBuildsOnTheHubsOwnConnection() {
+        SimulationSession session = session();
+        session.configureEnergyHub(hubMembers);
+        GridConnection hubSolar = byId(SliderScope.EHUB_SOLAR_SLIDER_GC_ID);
+        GridConnection areaSolar = byId(SliderScope.MAIN_SOLAR_SLIDER_GC_ID);
+        assertNotNull(hubSolar);
+        assertNotNull(areaSolar);
+        double areaSolarBefore = installedPv_kW(areaSolar);
+
+        EnergyHubState after = session.applyEnergyHubValues(Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 5.0));
+
+        assertTrue(installedPv_kW(hubSolar) > 0, "the hub's own solar connection is what got built on");
+        assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9,
+                "the area's collective connection is not the hub's to move");
+        assertTrue(after.getCoopIds().contains(SliderScope.EHUB_SOLAR_SLIDER_GC_ID),
+                "and now that it produces, the hub's results have to count it");
+
+        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 0.0));
+        assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9);
+    }
+
+    @Test
+    void bothCataloguesTakeConnectionsInTheSameOrder() {
+        SimulationSession session = session();
+        session.configureEnergyHub(hubMembers);
+
+        // The orderings are shared objects, not copies: the hub's catalogue is built from the model's.
+        // Asserting on behaviour rather than identity — one PV system into the hub, and the model-wide
+        // reader has to see exactly that one.
+        double modelPctBefore = modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
+        double hubPctBefore = hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
+        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
+        double modelPctAfter = modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
+        assertTrue(modelPctAfter >= modelPctBefore,
+                "the model-wide reader counts the hub's edit too - it is the same model");
+
+        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
+        assertEquals(modelPctBefore, modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT), 0.5,
+                "and putting the hub's slider back puts the model's reading back");
+    }
+
+    @Test
+    void aHubIsRefusedWithoutTwoKnownConnections() {
+        SimulationSession session = session();
+        assertThrows(IllegalArgumentException.class,
+                () -> session.configureEnergyHub(List.of(hubMembers.get(0))),
+                "one connection is not a hub");
+        assertThrows(IllegalArgumentException.class,
+                () -> session.configureEnergyHub(List.of(hubMembers.get(0), "not-a-connection")),
+                "an id this model does not carry is refused, not skipped");
+    }
+
+    @Test
+    void clearingTheHubTakesItsCatalogueWithIt() {
+        SimulationSession session = session();
+        assertTrue(session.configureEnergyHub(hubMembers).getConfigured());
+
+        EnergyHubState cleared = session.clearEnergyHub();
+        assertFalse(cleared.getConfigured());
+        assertNull(cleared.getCatalog());
+        assertTrue(cleared.getMemberIds().isEmpty());
+        assertThrows(IllegalStateException.class,
+                () -> session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 50.0)),
+                "a value aimed at a hub that no longer exists must not fall through to the model");
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static SimulationSession session() {
+        return new SimulationSession(em, modelCatalog, "businesspark", false, "Bedrijventerrein");
+    }
+
+    private static CatalogResponse modelCatalog() {
+        return session().getCatalog();
+    }
+
+    private static Set<String> groupIds(CatalogResponse catalog) {
+        Set<String> out = new LinkedHashSet<>();
+        for (CatalogTab tab : catalog.getTabs()) {
+            for (CatalogGroup group : tab.getGroups()) {
+                out.add(group.getId());
+            }
+        }
+        return out;
+    }
+
+    private static double hubSliderValue(SimulationSession session, String sliderId) {
+        return sliderValue(session.getEnergyHub().getCatalog(), sliderId);
+    }
+
+    private static double modelSliderValue(SimulationSession session, String sliderId) {
+        return sliderValue(session.getCatalog(), sliderId);
+    }
+
+    private static double sliderValue(CatalogResponse catalog, String sliderId) {
+        assertNotNull(catalog);
+        for (CatalogTab tab : catalog.getTabs()) {
+            for (CatalogGroup group : tab.getGroups()) {
+                for (CatalogSlider slider : group.getSliders()) {
+                    if (sliderId.equals(slider.getId())) {
+                        return slider.getValue();
+                    }
+                }
+            }
+        }
+        throw new AssertionError("catalogue does not serve " + sliderId);
+    }
+
+    /** A connection by id, active or paused — a collective slider connection starts in the paused list. */
+    private static GridConnection byId(String id) {
+        for (GridConnection gc : em.c_pausedGridConnections) {
+            if (id.equals(gc.p_gridConnectionID)) {
+                return gc;
+            }
+        }
+        for (GridConnection gc : em.c_gridConnections) {
+            if (id.equals(gc.p_gridConnectionID)) {
+                return gc;
+            }
+        }
+        return null;
+    }
+
+    private static double installedPv_kW(GridConnection gc) {
+        double total = 0;
+        for (J_EAProduction ea : gc.c_productionAssets) {
+            if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
+                total += ea.getCapacityElectric_kW();
+            }
+        }
+        return total;
+    }
+
+    private static int countWithPv(List<GridConnection> connections) {
+        int count = 0;
+        for (GridConnection gc : connections) {
+            if (gc.v_liveAssetsMetaData.activeAssetFlows.contains(
+                    OL_AssetFlowCategories.pvProductionElectric_kW)) {
+                count++;
+            }
+        }
+        return count;
+    }
+}

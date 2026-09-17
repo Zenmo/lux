@@ -11,6 +11,8 @@ import energy.lux.endpoints.CoopPostEndpoint
 import energy.lux.endpoints.CustomGcGetEndpoint
 import energy.lux.endpoints.CustomGcPostEndpoint
 import energy.lux.endpoints.DatasetsEndpoint
+import energy.lux.endpoints.EnergyHubGetEndpoint
+import energy.lux.endpoints.EnergyHubPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
@@ -121,6 +123,8 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, CompanyPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CapacitySharingGetEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CapacitySharingPostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, EnergyHubGetEndpoint()),
+                createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
                 orElse bind fallback,
             )
         )

@@ -20,15 +20,19 @@ public class WindFarmSlider {
     }
 
     // Range Reader
-    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc) {
-        double min = nonSliderWindFarms_MW(em, gc.p_gridConnectionID);
+    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc, List<GCEnergyProduction> productionSites) {
+        double min = nonSliderWindFarms_MW(gc.p_gridConnectionID, productionSites);
         return new double[] {min, min + 20};
     }
 
-    public static double nonSliderWindFarms_MW(EnergyModel em, String mainSliderGCId) {
+    /**
+     * Wind already standing on every production site the slider ADDRESSES, its own synthetic connection
+     * excluded. See {@link SolarFieldSlider#nonSliderSolarFields_ha} for why the list is a parameter.
+     */
+    public static double nonSliderWindFarms_MW(String sliderGCId, List<GCEnergyProduction> productionSites) {
         double total_MW = 0;
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+        for (GCEnergyProduction gc : productionSites) {
+            if (!(sliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
                 total_MW += capacity_MW(gc);
             }
         }

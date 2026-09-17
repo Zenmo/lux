@@ -12,10 +12,8 @@ import java.util.List;
 public class ElectricityInputs {
     /// List of Input Objects
     private List<InputDef> inputObjects;
-    /// Names of Slider GridConnections
-    private static final String MAIN_SOLAR_SLIDER_GC_ID = "Main solarfarm slider";
-    private static final String MAIN_WIND_SLIDER_GC_ID = "Main windfarm slider";
-    private static final String MAIN_BATTERY_SLIDER_GC_ID = "Main battery slider";
+    /// Which connections these inputs address — the whole model, or one energy hub's members.
+    private final SliderScope scope;
     /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
     // houses-without-PV first, then houses-with-PV.
     private List<GCHouse> orderedPVHouses;
@@ -24,9 +22,30 @@ public class ElectricityInputs {
     private static final long COOKING_RNG_SEED = 20240701L;
     private LoaderRandom cookingRng;
 
-    ElectricityInputs(EnergyModel em) {
+    ElectricityInputs(EnergyModel em, SliderScope scope) {
+        this.scope = scope;
         // Ordered Collections must be created before the Input Objects!
         createOrderedCollections(em);
+        this.inputObjects = createDefaultInputObjects(em);
+    }
+
+    /**
+     * A second set of inputs over a narrower {@code scope}, SHARING {@code orderingSource}'s ordered
+     * collections and seeded streams.
+     *
+     * <p>Sharing is the point, not an optimisation. In the source the ordered collections live once, on
+     * {@code zero_Interface} ({@code c_orderedPVSystemsHouses} and friends), and every effect intersects them
+     * with the tab's own connection list:
+     * {@code c_orderedPVSystemsHouses.stream().filter(gcList::contains)}. So the hub's tabs and the main
+     * screen's tabs take houses in the same order — they only disagree about which houses they may take. A
+     * second, independent ordering would silently change which house gets the next PV system depending on
+     * which screen asked.
+     */
+    ElectricityInputs(EnergyModel em, SliderScope scope, ElectricityInputs orderingSource) {
+        this.scope = scope;
+        this.orderedPVHouses = orderingSource.orderedPVHouses;
+        this.orderedPVCompanies = orderingSource.orderedPVCompanies;
+        this.cookingRng = orderingSource.cookingRng;
         this.inputObjects = createDefaultInputObjects(em);
     }
 
@@ -34,6 +53,10 @@ public class ElectricityInputs {
         return this.inputObjects;
     }
 
+    /**
+     * The orderings are MODEL-WIDE, never scope-wide — see the sharing constructor above for why. They are
+     * gated on the model's own populations for that reason.
+     */
     public void createOrderedCollections(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.orderedPVHouses = buildOrderedPVHouses(em);
@@ -49,13 +72,14 @@ public class ElectricityInputs {
 
         List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatteryInputObjects(em);
         inputObjects.addAll(GCProductionAndGridBatterySliders);
-        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
-        // nothing for the household inputs to read or change, and their ordered collections were never built.
-        if (!em.Houses.isEmpty()) {
+        // f_initializeElectricityPages' hasHouses / hasCompanies: a page whose connections are not in scope is
+        // not served at all, rather than served as a row of 0 % over an empty denominator. For the main screen
+        // that is "this project has no houses"; for an energy hub it is "no house joined this hub".
+        if (!this.scope.houses().isEmpty()) {
             List<InputDef> householdInputs = createHouseholdInputObjects(em);
             inputObjects.addAll(householdInputs);
         }
-        if (!em.UtilityConnections.isEmpty()) {
+        if (!this.scope.utilityConnections().isEmpty()) {
             List<InputDef> companyInputs = createCompanyInputObjects(em);
             inputObjects.addAll(companyInputs);
         }
@@ -66,9 +90,9 @@ public class ElectricityInputs {
     /// InputDef Constructors
     private List<InputDef> createGCProductionAndGridBatteryInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        GCEnergyProduction solar = (GCEnergyProduction) findGCById(em, MAIN_SOLAR_SLIDER_GC_ID);
-        GCEnergyProduction wind = (GCEnergyProduction) findGCById(em, MAIN_WIND_SLIDER_GC_ID);
-        GCGridBattery battery = (GCGridBattery) findGCById(em, MAIN_BATTERY_SLIDER_GC_ID);
+        GCEnergyProduction solar = (GCEnergyProduction) this.scope.solarSliderConnection();
+        GCEnergyProduction wind = (GCEnergyProduction) this.scope.windSliderConnection();
+        GCGridBattery battery = (GCGridBattery) this.scope.batterySliderConnection();
         if (solar != null) {
             InputDef solarSlider = createDefaultSolarFieldSlider(solar);
             inputObjects.add(solarSlider);
@@ -96,37 +120,53 @@ public class ElectricityInputs {
     }
 
     public InputDef createDefaultSolarFieldSlider(GCEnergyProduction solar) {
+        List<GCEnergyProduction> productionSites = this.scope.productionSites();
         return new InputDef(ElectricitySliderIds.LARGE_SCALE_PV_HA, "Zon op land", "el_collective", 0, 50, 0.1, 0, "ha", InputType.SLIDER, m -> SolarFieldSlider.capacity_ha(
                         m,
                         solar
                 )
-                + SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID), (m, v) -> SolarFieldSlider.setSolarField_ha(
+                + SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID, productionSites), (m, v) -> SolarFieldSlider.setSolarField_ha(
                         m,
-                        Math.max(0, v - SolarFieldSlider.nonSliderSolarFields_ha(m, solar.p_gridConnectionID)),
+                        Math.max(
+                                0,
+                                v - SolarFieldSlider.nonSliderSolarFields_ha(
+                                        m,
+                                        solar.p_gridConnectionID,
+                                        productionSites
+                                )
+                        ),
                         List.of(solar)
-        ), m -> SolarFieldSlider.range_MWh(m, solar));
+        ), m -> SolarFieldSlider.range_MWh(m, solar, productionSites));
     }
 
     public InputDef createDefaultWindParkSlider(GCEnergyProduction wind) {
-        return new InputDef(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "Wind op land", "el_collective", 0, 20, 0.1, 0, "MW", InputType.SLIDER, m -> WindFarmSlider.capacity_MW(
-                        wind
-                )
-                + WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID), (m, v) -> WindFarmSlider.setWindTurbines_MW(
+        List<GCEnergyProduction> productionSites = this.scope.productionSites();
+        return new InputDef(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "Wind op land", "el_collective", 0, 20, 0.1, 0, 
+                "M"
+                + "W", InputType.SLIDER, m -> WindFarmSlider.capacity_MW(wind)
+                + WindFarmSlider.nonSliderWindFarms_MW(wind.p_gridConnectionID, productionSites), (m, v) -> WindFarmSlider.setWindTurbines_MW(
                         m,
-                        Math.max(0, v - WindFarmSlider.nonSliderWindFarms_MW(m, wind.p_gridConnectionID)),
+                        Math.max(0, v - WindFarmSlider.nonSliderWindFarms_MW(wind.p_gridConnectionID, productionSites)),
                         List.of(wind)
-        ), m -> WindFarmSlider.range_MWh(m, wind));
+        ), m -> WindFarmSlider.range_MWh(m, wind, productionSites));
     }
 
     public InputDef createDefaultNeighbourhoodBatterySlider(GCGridBattery battery) {
-        return new InputDef(ElectricitySliderIds.GRID_BATTERIES_MWH, "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, "MWh", InputType.SLIDER, m -> GridBatterySlider.capacity_MWh(
-                        battery
-                )
-                + GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID), (m, v) -> GridBatterySlider.setGridBatteries_kWh(
+        List<GCGridBattery> gridBatteries = this.scope.gridBatteries();
+        return new InputDef(ElectricitySliderIds.GRID_BATTERIES_MWH, "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, 
+                "M"
+                + "Wh", InputType.SLIDER, m -> GridBatterySlider.capacity_MWh(battery)
+                + GridBatterySlider.nonSliderGridBatteries_MWh(battery.p_gridConnectionID, gridBatteries), (m, v) -> GridBatterySlider.setGridBatteries_kWh(
                         m,
-                        Math.max(0, v - GridBatterySlider.nonSliderGridBatteries_MWh(m, battery.p_gridConnectionID)) * 1000.0,
+                        Math.max(
+                                0,
+                                v - GridBatterySlider.nonSliderGridBatteries_MWh(
+                                        battery.p_gridConnectionID,
+                                        gridBatteries
+                                )
+                        ) * 1000.0,
                         List.of(battery)
-        ), m -> GridBatterySlider.range_MWh(m, battery));
+        ), m -> GridBatterySlider.range_MWh(m, battery, gridBatteries));
     }
 
     public InputDef createGCProductionCurtailmentCheckbox(List<GCEnergyProduction> productionSites) {
@@ -137,7 +177,7 @@ public class ElectricityInputs {
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GCHouse> houses = activeHouses(em);
+        List<GCHouse> houses = this.scope.activeHouses();
         InputDef PVSlider = createHouseholdPVSlider(houses);
         inputObjects.add(PVSlider);
         InputDef batterySlider = createHouseholdBatteriesSlider(houses);
@@ -227,7 +267,7 @@ public class ElectricityInputs {
 
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GridConnection> companies = activeCompanies(em);
+        List<GridConnection> companies = this.scope.activeCompanies();
         InputDef solarSlider = createCompanyPVSlider(companies);
         inputObjects.add(solarSlider);
         InputDef demandReductionSlider = createCompanyDemandReductionSlider(companies);
@@ -318,40 +358,5 @@ public class ElectricityInputs {
         ordered.addAll(generic);
         ordered.addAll(detailed);
         return ordered;
-    }
-
-    /// HELPER METHODS
-    private static GridConnection findGCById(EnergyModel em, String id) {
-        for (GridConnection gc : em.c_pausedGridConnections) {
-            if (id.equals(gc.p_gridConnectionID)) {
-                return gc;
-            }
-        }
-        for (GridConnection gc : em.c_gridConnections) {
-            if (id.equals(gc.p_gridConnectionID)) {
-                return gc;
-            }
-        }
-        return null;
-    }
-
-    private static List<GCHouse> activeHouses(EnergyModel em) {
-        List<GCHouse> houses = new ArrayList<>();
-        for (GCHouse h : em.Houses) {
-            if (h.f_isActive()) {
-                houses.add(h);
-            }
-        }
-        return houses;
-    }
-
-    private static List<GridConnection> activeCompanies(EnergyModel em) {
-        List<GridConnection> out = new ArrayList<>();
-        for (GridConnection gc : em.UtilityConnections) {
-            if (gc.v_isActive) {
-                out.add(gc);
-            }
-        }
-        return out;
     }
 }

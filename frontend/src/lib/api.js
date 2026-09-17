@@ -194,6 +194,39 @@ function mapCapacitySharingResponse(response) {
   return { ok: true, ...dto.state, contract: dto.contract, results: dto.results }
 }
 
+/**
+ * The energy hub this session holds, with the slider catalogue its tabs serve (`GET /energy-hub`).
+ * `{configured:false}` when there is no hub — that is a state, not an error.
+ */
+export async function getEnergyHub(dataset) {
+  return JSON.parse((await client.fetchEnergyHub(dataset)).toJsonString())
+}
+
+/**
+ * Put a hub together from the connections picked on the map, and get back the catalogue its
+ * Electricity / Heat / Mobility tabs serve — the SAME slider ids as the main screen, over the hub's members
+ * only. A group with no connection in the hub is simply absent.
+ */
+export async function configureEnergyHub(dataset, memberIds) {
+  return JSON.parse((await client.configureEnergyHub(dataset, [...memberIds])).toJsonString())
+}
+
+/**
+ * Apply hub slider values. Its own route on purpose: the ids are the model catalogue's ids, so which
+ * catalogue a value is written to can never be implicit. Does not recompute the year — that stays behind
+ * `postValues`, exactly as `applyValues` does for the main screen.
+ */
+export async function applyEnergyHubValues(dataset, values) {
+  const ids = Object.keys(values)
+  const response = await client.applyEnergyHubValues(dataset, ids, ids.map((id) => values[id]))
+  return JSON.parse(response.toJsonString())
+}
+
+/** Take the hub down (`{action:'clear'}`). */
+export async function clearEnergyHub(dataset) {
+  return JSON.parse((await client.clearEnergyHub(dataset)).toJsonString())
+}
+
 export async function getCustomGcs(dataset, id) {
   return JSON.parse((await client.fetchCustomGcs(dataset, id ?? null)).toJsonString())
 }

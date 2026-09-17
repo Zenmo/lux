@@ -62,10 +62,38 @@ public final class InputCatalog {
     }
 
     /**
-     * Build the catalog for a loaded model.
+     * Build the catalog for a loaded model — the main screen's, addressing every connection in it.
      */
     public static InputCatalog forProject(EnergyModel em, ProjectSettings project) {
-        return new InputCatalog(new ElectricityInputs(em), new HeatInputs(em), new MobilityInputs(em), project);
+        SliderScope scope = SliderScope.wholeModel(em);
+        return new InputCatalog(
+                new ElectricityInputs(em, scope),
+                new HeatInputs(em, scope),
+                new MobilityInputs(em, scope),
+                project
+        );
+    }
+
+    /**
+     * Build a SECOND catalog over one energy hub's members — the same three domain classes, the same slider
+     * ids, a narrower {@link SliderScope}. This is `UI_EnergyHub.f_initializeEnergyHubTabs`, which hands its
+     * own `UI_Tabs` the hub's coop where the main screen hands it the model.
+     *
+     * <p>{@code modelCatalog} is the catalog of the SAME model, and only its ordered collections and seeded
+     * streams are taken from it: the two catalogs have to agree on which house gets the next PV system, and
+     * disagree only about which houses they may touch. See {@link ElectricityInputs}' sharing constructor.
+     *
+     * <p>Groups with no connection in scope simply do not appear, which is what makes the hub's rail show the
+     * house sliders only when a house joined the hub ({@code f_initializeElectricityPages}' {@code hasHouses}).
+     */
+    public static InputCatalog forEnergyHub(EnergyModel em, InputCatalog modelCatalog, EnergyHubInputs hub) {
+        SliderScope scope = hub.scope();
+        return new InputCatalog(
+                new ElectricityInputs(em, scope, modelCatalog.electricity),
+                new HeatInputs(em, scope, modelCatalog.heat),
+                new MobilityInputs(em, scope, modelCatalog.mobility),
+                modelCatalog.project
+        );
     }
 
     /**

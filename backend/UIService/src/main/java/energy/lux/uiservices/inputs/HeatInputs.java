@@ -14,6 +14,8 @@ import java.util.List;
 public class HeatInputs {
     /// List of Input Objects
     private List<InputDef> inputObjects;
+    /// Which connections these inputs address — the whole model, or one energy hub's members.
+    private final SliderScope scope;
     /// Ordered Lists for Input Consistency. Mutated in place by the effects. TODO: Also some things are seeded instead now?
     // houses-without-HP first, then houses-with-HP.
     private List<GridConnection> orderedHeatingHouses;
@@ -24,9 +26,24 @@ public class HeatInputs {
     private static final long AIRCO_RNG_SEED = 20240701L;
     private LoaderRandom aircoRng;
 
-    HeatInputs(EnergyModel em) {
+    HeatInputs(EnergyModel em, SliderScope scope) {
+        this.scope = scope;
         // Ordered Collections must be created before the Input Objects!
         createOrderedCollections(em);
+        this.inputObjects = createDefaultInputObjects(em);
+    }
+
+    /**
+     * A second set of inputs over a narrower {@code scope}, SHARING {@code orderingSource}'s ordered
+     * collections and seeded streams — see {@link ElectricityInputs} for why they are shared rather than
+     * rebuilt.
+     */
+    HeatInputs(EnergyModel em, SliderScope scope, HeatInputs orderingSource) {
+        this.scope = scope;
+        this.orderedHeatingHouses = orderingSource.orderedHeatingHouses;
+        this.orderedPTHouses = orderingSource.orderedPTHouses;
+        this.orderedHeatingCompanies = orderingSource.orderedHeatingCompanies;
+        this.aircoRng = orderingSource.aircoRng;
         this.inputObjects = createDefaultInputObjects(em);
     }
 
@@ -34,6 +51,9 @@ public class HeatInputs {
         return this.inputObjects;
     }
 
+    /**
+     * The orderings are MODEL-WIDE, never scope-wide, and gated on the model's own populations.
+     */
     public void createOrderedCollections(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.orderedHeatingHouses = buildOrderedHeatingHouses(em);
@@ -47,13 +67,13 @@ public class HeatInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
-        // nothing for the household inputs to read or change, and their ordered collections were never built.
-        if (!em.Houses.isEmpty()) {
+        // The page gate: a group whose connections are not in scope is not served at all. For the main screen
+        // that reads "this project has no houses", for an energy hub "no house joined this hub".
+        if (!this.scope.houses().isEmpty()) {
             List<InputDef> householdInputs = createHouseholdInputObjects(em);
             inputObjects.addAll(householdInputs);
         }
-        if (!em.UtilityConnections.isEmpty()) {
+        if (!this.scope.utilityConnections().isEmpty()) {
             List<InputDef> companyInputs = createCompanyInputObjects(em);
             inputObjects.addAll(companyInputs);
         }
@@ -63,7 +83,7 @@ public class HeatInputs {
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GCHouse> houses = activeHouses(em);
+        List<GCHouse> houses = this.scope.activeHouses();
         List<InputDef> heatingTypeSliders = createHouseholdHeatingTypeSliders(houses);
         inputObjects.addAll(heatingTypeSliders);
         InputDef aircoSlider = createHouseholdAircoSlider(houses);
@@ -218,7 +238,7 @@ public class HeatInputs {
 
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GridConnection> companies = activeCompanies(em);
+        List<GridConnection> companies = this.scope.activeCompanies();
         List<InputDef> heatingTypeSliders = createCompanyHeatingTypeSliders(companies);
         inputObjects.addAll(heatingTypeSliders);
         InputDef heatReductionSlider = createCompanyHeatReductionSlider(companies);
@@ -387,26 +407,5 @@ public class HeatInputs {
         }
         ordered.addAll(withHP);
         return ordered;
-    }
-
-    /// Helper Functions
-    private static List<GCHouse> activeHouses(EnergyModel em) {
-        List<GCHouse> houses = new ArrayList<>();
-        for (GCHouse h : em.Houses) {
-            if (h.f_isActive()) {
-                houses.add(h);
-            }
-        }
-        return houses;
-    }
-
-    private static List<GridConnection> activeCompanies(EnergyModel em) {
-        List<GridConnection> out = new ArrayList<>();
-        for (GridConnection gc : em.UtilityConnections) {
-            if (gc.v_isActive) {
-                out.add(gc);
-            }
-        }
-        return out;
     }
 }

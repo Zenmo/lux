@@ -20,15 +20,28 @@ public class SolarFieldSlider {
     }
 
     // Range Reader
-    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc) {
-        double min = nonSliderSolarFields_ha(em, gc.p_gridConnectionID);
+    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc, List<GCEnergyProduction> productionSites) {
+        double min = nonSliderSolarFields_ha(em, gc.p_gridConnectionID, productionSites);
         return new double[] {min, min + 50};
     }
 
-    public static double nonSliderSolarFields_ha(EnergyModel em, String mainSliderGCId) {
+    /**
+     * Solar already standing on every production site the slider ADDRESSES, its own synthetic connection
+     * excluded — the floor this slider adds on top of.
+     *
+     * <p>{@code productionSites} is {@code f_getAllSliderGridConnections_production()}: the model's sites for
+     * the main screen, an energy hub's own for the hub dashboard. Counting the model's here for a hub would
+     * put the area's solar farms in the hub's floor, and the first tens of hectares of the hub's slider would
+     * then move nothing at all.
+     */
+    public static double nonSliderSolarFields_ha(
+            EnergyModel em,
+            String sliderGCId,
+            List<GCEnergyProduction> productionSites
+    ) {
         double total_ha = 0;
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+        for (GCEnergyProduction gc : productionSites) {
+            if (!(sliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
                 total_ha += capacity_ha(em, gc);
             }
         }
