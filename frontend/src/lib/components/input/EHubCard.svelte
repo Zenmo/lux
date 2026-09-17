@@ -105,12 +105,6 @@
       {/snippet}
     </BigActionButton>
 
-    <!-- Same two strings as the map banner, so nothing new is invented here. -->
-    {#if selecting}
-      <p class="eh__note" data-testid="ehub-card-selecting">
-        {t('ehub.selection.prompt')} — {tf('ehub.selection.count', { n: ehubState.members.length })}
-      </p>
-    {/if}
   {/if}
 
   <div class="eh__cs">
@@ -160,10 +154,6 @@
   .eh__ico { display: inline-flex; flex: none; align-items: center; color: var(--lux-accent); }
   .eh__sub .eh__ico { color: var(--lux-text-muted); }
   .eh__hint { font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint); }
-  .eh__note {
-    font-size: var(--lux-text-xs); line-height: 1.35; color: var(--lux-text-faint);
-    border-left: 2px solid var(--lux-border); padding-left: var(--lux-space-1_5);
-  }
 
   .eh__row { display: flex; gap: var(--lux-space-1); }
   .eh__btn {

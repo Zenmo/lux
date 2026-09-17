@@ -38,6 +38,9 @@
     onehub = undefined,
     /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
     ehubOpen = false,
+    /** Does a hub EXIST right now? Marks the type button, so a configured hub stays findable from the
+        other three types — leaving the tab no longer takes the hub down (issue #155). */
+    ehubConfigured = false,
     /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
     oncommit = undefined,   // fires when a slider knob is RELEASED (App applies it to the engine)
     ehubCard = undefined,
@@ -95,7 +98,9 @@
   const typeTabs = $derived([
     ...(catalog.tabs ?? []).map((tab) => ({ id: tab.id, type: tab.id, label: typeLabel(tab) })),
     { id: 'ehub', type: 'ehub', label: 'E-hub', disabled: !onehub, testid: 'z1-type-ehub',
-      title: t(onehub ? 'controls.ehub.show' : 'controls.ehub.notWired') },
+      marked: ehubConfigured, markLabel: t('controls.ehub.configured'),
+      title: t(ehubConfigured ? 'controls.ehub.configured'
+        : onehub ? 'controls.ehub.show' : 'controls.ehub.notWired') },
   ])
   const activeType = $derived(ehubSelected ? 'ehub' : activeTab)
   /** One click router for the row: the E-hub is App's to open, the other three are a page change here. */

@@ -17,7 +17,7 @@
     ontoggleregion = undefined as ((id: string) => void) | undefined,
     typeCensus = [] as readonly (readonly [string, number])[], total = 0,
     errorText = null as string | null, promptText = null as string | null, awaitingLoop = false,
-    canClearManual = false,
+    canClearManual = false, floating = true, closable = true,
     onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc,
     oncancelloop }: {
     menu?: readonly FilterMenuRow[]
@@ -43,6 +43,10 @@
     awaitingLoop?: boolean
     /** the open manual session has clicks to take back — false outside manual mode, and before a click */
     canClearManual?: boolean
+    /** `false` when a FloatingStack places this panel instead of the panel placing itself */
+    floating?: boolean
+    /** `false` drops the ✕ — the energy-hub selection screen owns the way out of its own picker */
+    closable?: boolean
     onpick?: (id: FilterId, arg?: string) => void
     onremove?: (key: string) => void
     onclearall?: () => void
@@ -87,12 +91,12 @@
   const SHOWN_CHIPS = 12
 </script>
 
-<aside class="fp pointer-events-auto" data-testid="filter-panel"
+<aside class="fp pointer-events-auto" class:fp--docked={!floating} data-testid="filter-panel"
        data-active-filters={active.map(activeKey).join(',')}
        data-selection-count={selectionIds.length}
        data-manual-mode={manualMode}>
   <FloatingPanelHeader title={t('filter.panel.title')} closeLabel={t('filter.panel.close')}
-                       closeTestid="filter-close" onclose={() => onclose?.()} />
+                       closeTestid="filter-close" {closable} onclose={() => onclose?.()} />
 
   <!-- The census the options are built from: the engine's own GC classes, counted. Data, not assumption. -->
   {#if typeCensus.length}
@@ -271,6 +275,13 @@
   /* Clears the docked left panel via --lux-dock-left-clear (gap + rail width + gap), so a rail-width
      change moves this panel with it instead of leaving it overlapping. */
   @media (min-width: 1024px) { .fp { left: var(--lux-dock-left-clear); } }
+  /* Placed by a FloatingStack instead of by itself — it keeps its own skin and drops its geometry.
+     Must stay AFTER the media query above: same specificity, so source order decides. */
+  .fp--docked {
+    position: static;
+    left: auto; top: auto; z-index: auto;
+    width: auto; max-height: none; overflow-y: visible;
+  }
 
   .fp__sub {
     display: flex; align-items: center; gap: var(--lux-space-1_5);

@@ -15,6 +15,7 @@
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
   import CapacitySharingModal from './components/input/CapacitySharingModal.svelte'
   import CustomGcBanner from './components/input/CustomGcBanner.svelte'
+  import FloatingStack from './components/common/FloatingStack.svelte'
   import Skeleton from './components/common/Skeleton.svelte'
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
@@ -674,27 +675,55 @@
     filterLoops = [...loops]
   }
 
-  // Map click in FILTER mode (shared with EHUBSELECTION): the manual picker first, then the loop picker;
-  // every other filter is panel-only and a click does nothing.
-  registerMapClickHandler('FILTER', (click) => {
+  // Map click in FILTER mode: the manual picker first, then the loop picker; every other filter is
+  // panel-only and a click does nothing.
+  //
+  // EHUBSELECTION gets the SAME function, because in the source the two share one case label
+  // (`f_clickOnMap`: `case EHUBSELECTION: case FILTER:` fall through). Picking a hub's members IS the
+  // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
+  function onFilterMapClick(click) {
     if (manualMode) {
       const ids = clickedConnIds(click)
       if (ids.length) toggleManualIds(ids)
       return
     }
     if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfClick(click)
-  })
+  }
+  registerMapClickHandler('FILTER', onFilterMapClick)
+  registerMapClickHandler('EHUBSELECTION', onFilterMapClick)
 
-  // Opening shows the panel and switches to FILTER mode; closing clears filters and returns to DEFAULT.
+  /** Which mode the map is in when the filter panel is NOT the thing driving it. */
+  function mapModeWithoutFilter() {
+    if (ehubState.phase === 'SELECTING') return 'EHUBSELECTION'
+    if (ehubState.phase === 'ACTIVE') return 'EHUB'
+    return 'DEFAULT'
+  }
+
+  // Opening shows the panel and switches to FILTER mode; closing clears filters and hands the map back
+  // to whatever owns it — DEFAULT normally, but the hub's own mode when a hub is up, so that opening
+  // and closing the filter does not throw a configured hub away.
+  //
+  // A CONFIGURED HUB KEEPS ITS SCOPE. `clearMapSelection` would drop `scopeSel`, and the hub IS `scopeSel`
+  // — looking something up on the map while a hub stands must not silently swap the results column back
+  // to the whole area (#155). The `$effect` below leaves it alone for the same reason.
   function toggleFilterPanel() {
     filterOpen = !filterOpen
-    if (filterOpen) { clearMapSelection(); setUiMode('FILTER') } else { setUiMode('DEFAULT'); clearAllFilters() }
+    if (filterOpen) {
+      if (ehubState.phase !== 'ACTIVE') clearMapSelection()
+      setUiMode('FILTER')
+    } else {
+      setUiMode(mapModeWithoutFilter())
+      clearAllFilters()
+    }
   }
 
   // >1 connection selected => an ad-hoc energy co-op over the selection (the engine's real collective
   // aggregation via POST /coop, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
+  //
+  // Skipped while a hub is ACTIVE: there the results column belongs to the hub, and opening the filter
+  // to look at something on the map must not quietly replace what it is showing (#155).
   $effect(() => {
-    if (!filterOpen || !live) return
+    if (!filterOpen || !live || ehubState.phase === 'ACTIVE') return
     const ids = selectionIds
     const label = filterSummary
     if (ids.length > 1) { selectedGcId = null; scopeSel = { type: 'coop', id: label, ids, kind: 'selection' } }
@@ -722,52 +751,71 @@
     }
   }
 
-  // `ehubState.open` means the energy-hub type is selected (the hub content is a context card under the
-  // type buttons, not a floating panel). Opening it clears the filter and map selection and refreshes
-  // capacity sharing; closing it resets the hub back to DEFAULT.
+  // `ehubState.open` means the energy-hub type is the SELECTED TAB (the hub content is a context card
+  // under the type buttons, not a floating panel). It says nothing about whether a hub exists — that is
+  // `ehubState.phase`. Leaving the tab therefore leaves a configured hub standing, with its members
+  // coloured on the map and its results in the right-hand column (#155); only the card's own "Terug naar
+  // hoofdscherm" and a dataset switch take a hub down.
   function setEHubOpen(on) {
     if (ehubState.open === !!on) return
     ehubState.open = !!on
     if (ehubState.open) {
-      if (filterOpen) toggleFilterPanel()          // filter and hub both live on the left; only one open at a time
       // A self-drawn asset survives the trip: its settings page is the reason it is selected, and picking
-      // the hub type should not throw that away. Any other selection still goes, as before.
-      if (!isCustomAsset(selectedGcId)) clearMapSelection()
+      // the hub type should not throw that away. Any other selection still goes, as before — but not
+      // while a hub is up, whose members ARE the selection.
+      if (ehubState.phase === 'IDLE' && !isCustomAsset(selectedGcId)) clearMapSelection()
       refreshCapacitySharing(true)
-    } else {
-      exitEnergyHub()
     }
   }
-  /** Switches to the energy-hub type and back. */
-  function toggleEHubType() { setEHubOpen(!ehubState.open) }
 
-  // Begins building selection for the hub.
+  /**
+   * Begins building selection for the hub — the port of `f_startEnergyHubConfiguration`, which sets
+   * EHUBSELECTION and then OPENS THE FILTER PANEL (`gr_filterInterface.setVisible(true)`) right under the
+   * prompt box. The filter is the picker: members are its selection, so this starts from a clean slate.
+   */
   function startEnergyHubConfiguration() {
     ehubState.members = []
     ehubState.phase = 'SELECTING'
     ehubState.error = null
-    setUiMode('EHUBSELECTION')
+    clearAllFilters()
+    if (!filterOpen) { filterOpen = true; clearMapSelection() }
+    setUiMode('EHUBSELECTION')                    // after opening: toggleFilterPanel would have said FILTER
   }
-  // Moves from selection to the active hub dashboard once at least two members are picked.
+  /**
+   * Moves from selection to the active hub dashboard. The members are whatever the filter selects, which
+   * is the source's `v_customEnergyCoop = f_addEnergyCoop(c_selectedGridConnections, …)` handed to the
+   * dashboard by `f_finalizeEnergyHubConfiguration`.
+   */
   function finalizeEnergyHubConfiguration() {
-    if (ehubState.members.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
+    if (selectionIds.length < 2) { ehubState.error = { key: 'ehub.selection.needTwo' }; return }
+    ehubState.members = [...selectionIds]
     ehubState.phase = 'ACTIVE'
+    filterOpen = false
+    clearAllFilters()
     setUiMode('EHUB')
     selectedGcId = null
     scopeSel = live ? { type: 'coop', id: 'ehub', ids: [...ehubState.members], kind: 'hub' } : null
   }
-  // Back to selection, keeping the current members.
+  // Back to selection, with the current members put back into the filter as a manual selection so the
+  // screen reopens on what the hub already holds instead of on nothing.
   function reconfigureEnergyHub() {
-    ehubState.phase = 'SELECTING'
-    setUiMode('EHUBSELECTION')
-    scopeSel = null
+    const members = [...ehubState.members]
+    startEnergyHubConfiguration()
+    if (members.length === 0) return
+    manualSelected = members
+    manualMode = true
+    manualPicksAtStart = { selected: [...members], deselected: [] }
+    commitFilters([{ id: 'MANUAL_SELECTION' }], true)
   }
-  // Resets everything back to DEFAULT.
+  // Takes the hub down and hands the screen back — the port of `f_cancelEnergyHubConfiguration`, which
+  // clears the filters on the way out (`button_clearFilters.onClick`).
   function exitEnergyHub() {
     ehubState.phase = 'IDLE'
     ehubState.members = []
     ehubState.tab = 'HUB'
     resetCapacitySharingSettings()
+    filterOpen = false
+    clearAllFilters()
     setUiMode('DEFAULT')
     if (scopeSel?.kind === 'hub') { scopeSel = null; selectedGcId = null }
   }
@@ -855,15 +903,8 @@
     scopeSel = { type: 'coop', id: `${sendingId} → ${receivingId}`, ids: [receivingId, sendingId], kind: 'contract' }
   }
 
-  // EHUBSELECTION shares FILTER's click case: a click toggles all connections of the clicked object.
-  registerMapClickHandler('EHUBSELECTION', (click) => {
-    const ids = clickedConnIds(click)
-    if (!ids.length) return
-    const members = new Set(ehubState.members)
-    const alreadyMember = ids.some((id) => members.has(id))
-    for (const id of ids) { if (alreadyMember) members.delete(id); else if (gcIds.has(id)) members.add(id) }
-    ehubState.members = [...members]
-  })
+  // (EHUBSELECTION's map click is registered next to FILTER's — one function, one behaviour, as the
+  // source's shared case label has it.)
 
   // First click picks the receiver, second the sender; picking the sender returns the mode to DEFAULT.
   registerMapClickHandler('CAPACITY_SHARING_SELECTION', (click) => {
@@ -1032,9 +1073,11 @@
     * also the source; live mode only, since there's no /scope without an engine.
     */
   const selectedNodeId = $derived(scopeSel?.type === 'node' ? scopeSel.id : null)
+  // The hub branches read `phase`, not `open`: a configured hub keeps its members coloured while the
+  // rail shows another type's sliders (#155 — "the selection coloring should not disappear").
   const mapSelectionScope = $derived(ehubState.open && nfatoIds.length
     ? { pandid: null, pandids: nfatoPandIds, gcIds: nfatoIds, activeGcId: ehubState.sendingGC ?? ehubState.recievingGC }
-    : ehubState.open && ehubState.members.length
+    : ehubState.phase !== 'IDLE' && ehubState.members.length
       ? { pandid: null, pandids: ehubPandIds, gcIds: ehubState.members, activeGcId: null }
       : filterOpen && selectionIds.length
         ? { pandid: null, pandids: selectedPandIds, gcIds: selectionIds, activeGcId: null }
@@ -1614,6 +1657,7 @@
   bind:congestionDirection {loopLegend}
   onselectoverlay={selectOverlay}
   {filterOpen} onclickfilter={toggleFilterPanel} {selectionIds}
+  showFilterButton={ehubState.phase !== 'SELECTING'}
   onhelp={() => (showIntro = true)} />
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
@@ -1638,33 +1682,42 @@
   </div>
 {/if}
 
-{#if filterOpen && data}
-  <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this
-       is, and the banner sat in the middle of the map, over the buildings the mode asks you to click. -->
+<!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this is, and the
+     banner sat in the middle of the map, over the buildings the mode asks you to click. -->
+{#snippet filterPanel(floating, closable)}
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
                  ? filterRegions.filter((regionId) => regionId !== id) : [...filterRegions, id]
                  commitFilters([...activeFilters], true) }}
                typeCensus={presence.types} total={gcFacts.length}
                errorText={filterError} promptText={filterPrompt} awaitingLoop={awaitingGridLoop} {canClearManual}
+               {floating} {closable}
                onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
                ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
                onthreshold={setThreshold} onclose={toggleFilterPanel} oncancelloop={cancelGridLoopFilter}
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
-{/if}
+{/snippet}
 
-<!-- The energy-hub configurator: the selection banner floats over the map (map stays visible, dimmed,
-     banner on top); the capacity-sharing modal sits alongside it, and only one of the two shows at a
-     time. -->
-{#if ehubState.open && data}
-  {#if ehubState.phase === 'SELECTING'}
-    <EHubSelectionBanner onfinalize={finalizeEnergyHubConfiguration}
+<!-- Putting a hub together is ONE screen: the prompt box with the filter panel that picks its members
+     directly underneath, both starting below the top strip (#155). That is the source's own layout —
+     `f_startEnergyHubConfiguration` opens `gr_filterInterface` and moves it under the prompt box. The
+     picker carries no ✕ there, and the header's filter button is hidden for the same reason: the way out
+     is "Energiehub voltooien" or "Annuleer configuratie" on the box above it. -->
+{#if ehubState.phase === 'SELECTING' && data}
+  <FloatingStack testid="ehub-selection-stack">
+    <EHubSelectionBanner count={selectionIds.length} {manualMode} floating={false}
+                         onfinalize={finalizeEnergyHubConfiguration}
                          oncancelselection={exitEnergyHub}
                          ondismisserror={() => (ehubState.error = null)} />
-  {/if}
-  {#if ehubState.tab === 'NFATO'}
-    <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
-  {/if}
+    {#if filterOpen}{@render filterPanel(false, false)}{/if}
+  </FloatingStack>
+{:else if filterOpen && data}
+  {@render filterPanel(true, true)}
+{/if}
+
+<!-- The capacity-sharing modal, which only the hub card can open. -->
+{#if ehubState.open && data && ehubState.tab === 'NFATO'}
+  <CapacitySharingModal {gcOptions} onconfirm={confirmCapacitySharing} oncancel={cancelNfato} />
 {/if}
 
 {#if customGcState.mode}
@@ -1674,12 +1727,13 @@
 <!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
      receives it as a snippet and knows nothing about the hub itself. -->
 {#snippet ehubCard()}
-  <!-- "Back to main screen" also exits the hub type entirely (back to whatever type's sliders were last
-       shown); "Cancel configuration" on the selection banner only stops the selection and leaves the hub
-       card in place. -->
+  <!-- "Terug naar hoofdscherm" is the ONE way a finished hub comes down: it takes the hub apart and hands
+       the rail back to whatever type's sliders were last shown. Picking another type merely leaves the
+       tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
+       "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
   <EHubCard onstart={startEnergyHubConfiguration}
             onreconfigure={reconfigureEnergyHub}
-            onexit={() => setEHubOpen(false)}
+            onexit={() => { exitEnergyHub(); setEHubOpen(false) }}
             onfinalize={finalizeEnergyHubConfiguration}
             onaddnfato={openNfatoSettings}
             onremoveall={removeAllCapacitySharing}
@@ -1781,7 +1835,13 @@
     <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
     <div class="panel-dock panel-left pointer-events-auto relative w-full">
       <!-- In FILTER mode (and EHUBSELECTION, which shares this screen) a blocker intercepts clicks over
-           the slider area, with an explanation. -->
+           the slider area, with an explanation.
+           The blocker sits in THIS wrapper, not in .panel-dock: an absolutely positioned child of a
+           scrolling box is laid out against the box's visible area, so `inset: 0` there covered one
+           screen height and scrolled away from the rest of the rail (#155). The wrapper is the rail's
+           full CONTENT, so `inset: 0` now spans everything there is to cover; the sentence is sticky so
+           it stays in view while the content behind it scrolls. -->
+      <div class="rail-content">
       {#if filterOpen || ehubState.phase === 'SELECTING'}
         <div class="filter-blocker" data-testid="filter-blocker" aria-hidden="true">
           <p>{t('filter.overlay.blockExplanation')}</p>
@@ -1798,6 +1858,7 @@
                       {stagedScenario}
                       onehub={setEHubOpen}
                       ehubOpen={ehubState.open}
+                      ehubConfigured={ehubState.phase !== 'IDLE'}
                       {ehubCard}
                       ehubTitle={ehubState.phase === 'ACTIVE' ? t('ehub.dashboard.title') : t('ehub.panel.title')}
                       onaddcustomgc={startAddCustomGc}
@@ -1813,6 +1874,7 @@
           <p class="mt-3 text-xs text-faint">Start <code>powershell spike/tools/run_server.ps1</code> en herlaad om de sliders live het jaar te laten herrekenen.</p>
         </Panel>
       {/if}
+      </div>
     </div>
 
     <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
@@ -1919,19 +1981,30 @@
   .panel-dock { scrollbar-width: none; }
   .panel-dock::-webkit-scrollbar { display: none; }
 
-  /* Click-blocker over the scenario/slider area during FILTER mode. */
+  /* The rail's own content box — the positioning context the blocker below measures itself against.
+     It has to be this and not .panel-dock, which scrolls: see the note at its markup. `min-height` keeps
+     the blocker covering the whole rail even when the content is shorter than the window. */
+  .rail-content { position: relative; min-height: 100%; }
+
+  /* Click-blocker over the scenario/slider area during FILTER mode. `inset: 0` covers the whole rail
+     CONTENT (not just the window), so scrolling down stays blocked and blurred. */
   .filter-blocker {
     position: absolute;
     inset: 0;
     z-index: 5;
     display: grid;
-    place-items: center;
+    place-items: start center;
     padding: var(--lux-space-4);
     border-radius: var(--lux-radius-md);
     background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
     backdrop-filter: blur(2px);
   }
+  /* Sticky, so the explanation stays on screen however far down the rail is scrolled. A sticky inset in
+     percent resolves against the SCROLLPORT, so 40% keeps it near the middle of the visible rail — where
+     the old `place-items: center` put it on a rail that fitted the window. */
   .filter-blocker p {
+    position: sticky;
+    top: 40%;
     max-width: 15rem;
     text-align: center;
     font-size: var(--lux-text-xs);

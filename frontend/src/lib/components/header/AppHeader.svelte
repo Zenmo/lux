@@ -22,7 +22,7 @@
         mapOverlay, resultsReady, activeOverlayTypes,
         congestionDirection = $bindable(), loopLegend,
         onselectoverlay,
-        filterOpen, onclickfilter, selectionIds,
+        filterOpen, onclickfilter, selectionIds, showFilterButton = true,
         onhelp,
     } = $props()
 
@@ -127,7 +127,11 @@
         <HeaderLegend/>
     {/if}
     <!-- Filter button: opens the filter panel and switches to FILTER mode. Icon-only, round, matching
-         Layers/Legend beside it; the selection count shows as a badge on the corner. -->
+         Layers/Legend beside it; the selection count shows as a badge on the corner.
+         Gone entirely while an energy hub is being put together: the panel is open as that screen's own
+         member picker and is not this button's to close. It comes back when the hub is finished or
+         cancelled. (`showFilterButton` — the parent owns the reason; this component knows no hub.) -->
+    {#if showFilterButton}
     <button
             type="button"
             onclick={onclickfilter}
@@ -145,6 +149,7 @@
                   aria-hidden="true">{selectionIds.length}</span>
         {/if}
     </button>
+    {/if}
     <!-- Sun controls: the toggle switches the map's sun lighting on/off (default off — nothing should
          flicker on load); the clock (play/pause + time/date) only shows while the toggle is on. -->
     {#if geo && !portalOpen}

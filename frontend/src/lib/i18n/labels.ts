@@ -325,8 +325,10 @@ export const LABELS = {
   // Selection mode (EHUBSELECTION) and the hub dashboard (EHUB)
   /** remake — f_setForcedClickScreenTitleText when starting a hub configuration */
   'ehub.title.selection': { nl: 'ENERGIEHUB SAMENSTELLEN', en: 'BUILD AN ENERGY HUB' },
-  'ehub.selection.prompt': { nl: 'Klik de gebouwen aan die in de energiehub komen.', en: 'Click the buildings that will join the energy hub.' },
-  'ehub.selection.count': { nl: '{n} aansluitingen in de hub', en: '{n} grid connections in the hub' },
+  /** The picking itself happens in the filter panel below this box — hence "hieronder". */
+  'ehub.selection.prompt': { nl: 'Stel hieronder samen welke gebouwen in de energiehub komen.', en: 'Use the panel below to choose the buildings that join the energy hub.' },
+  'ehub.selection.manualHint': { nl: 'Zet “Handmatige selectie” aan om gebouwen op de kaart aan te klikken.', en: 'Switch on “Manual selection” to pick buildings on the map.' },
+  'ehub.selection.count': { nl: '{n} aansluitingen geselecteerd', en: '{n} grid connections selected' },
   'ehub.selection.finalize': { nl: 'Energiehub voltooien', en: 'Finish the energy hub' },
   /** remake — f_cancelEnergyHubConfiguration */
   'ehub.selection.cancel': { nl: 'Annuleer configuratie', en: 'Cancel configuration' },
@@ -1249,6 +1251,7 @@ export const LABELS = {
   'controls.typeAria': { nl: 'Type', en: 'Type' },
   'controls.ehub.show': { nl: 'De energiehub tonen', en: 'Show the energy hub' },
   'controls.ehub.notWired': { nl: 'De energiehub is hier nog niet aangesloten', en: 'The energy hub is not wired up here yet' },
+  'controls.ehub.configured': { nl: 'Er staat een energiehub open', en: 'An energy hub is open' },
   'onboarding.aria': { nl: 'Welkom bij LUX energy twin', en: 'Welcome to LUX energy twin' },
   'onboarding.wholeYear': { nl: 'heel jaar', en: 'a whole year' },
   'onboarding.left': { nl: 'Links', en: 'On the left' },

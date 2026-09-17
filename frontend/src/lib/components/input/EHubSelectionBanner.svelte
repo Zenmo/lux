@@ -1,23 +1,33 @@
 <script lang="ts">
-  // Shown as a banner across the top of the map while a selection is in progress, not in the left rail — the
-  // rest of the e-hub content lives in EHubCard.svelte. Clicking the map during selection shares the filter
-  // panel's click handling, so nothing else of that panel needs to render here. The left rail's dimming is
+  // The prompt box of the hub-selection screen: what to do, how far along it is, and the two ways out.
+  // App.svelte stacks it in a FloatingStack with the filter panel directly underneath, which is where the
+  // members are actually picked — the original opens that panel from `f_startEnergyHubConfiguration` and
+  // routes `OL_UIMode.EHUBSELECTION` into the filter's own map-click case. The left rail's dimming is
   // App.svelte's filter blocker, which already fires on phase === 'SELECTING'.
   //
+  // `count` is the FILTER's selection, not `ehubState.members`: while the screen is open the filter owns
+  // the picks and only "Energiehub voltooien" turns them into members.
+  //
   // The refusal dialog lives here rather than on the card, because the button that can refuse (start energy
-  // hub) is on this band. It renders inline next to that button, with no backdrop and no click-blocker.
+  // hub) is on this box. It renders inline next to that button, with no backdrop and no click-blocker.
   import { t, tf } from '../../i18n/labels'
   import { ehubState } from '../../ehub.svelte'
 
-  let { onfinalize, oncancelselection, ondismisserror }: {
+  let { count = 0, manualMode = false, floating = true, onfinalize, oncancelselection, ondismisserror }: {
+    /** how many connections the filter currently selects — what "voltooien" would make members */
+    count?: number
+    /** the filter's manual-selection mode; until it is on, a map click picks nothing */
+    manualMode?: boolean
+    /** `false` when a FloatingStack places this box instead of the box placing itself */
+    floating?: boolean
     onfinalize?: () => void
     oncancelselection?: () => void
     ondismisserror?: () => void
   } = $props()
 </script>
 
-<aside class="ehb pointer-events-auto" data-testid="ehub-selection-banner"
-       data-phase={ehubState.phase} data-members={ehubState.members.length}>
+<aside class="ehb pointer-events-auto" class:ehb--docked={!floating} data-testid="ehub-selection-banner"
+       data-phase={ehubState.phase} data-members={count}>
   <div class="ehb__head">
     <span class="ehb__ico" aria-hidden="true">
       <!-- A pointer icon, not the filter funnel — this banner isn't the filter panel, even though clicks
@@ -45,16 +55,19 @@
   <div class="ehb__body">
     <div class="ehb__say">
       <p class="ehb__prompt" data-testid="ehub-selection-prompt">{t('ehub.selection.prompt')}</p>
+      {#if !manualMode}
+        <p class="ehb__hint" data-testid="ehub-selection-manual-hint">{t('ehub.selection.manualHint')}</p>
+      {/if}
       <p class="ehb__hint" data-testid="ehub-selection-count">
-        {tf('ehub.selection.count', { n: ehubState.members.length })}
+        {tf('ehub.selection.count', { n: count })}
       </p>
-      {#if ehubState.members.length < 2}
+      {#if count < 2}
         <p class="ehb__hint">{t('ehub.selection.needTwo')}</p>
       {/if}
     </div>
     <div class="ehb__act">
       <button type="button" class="ehb__btn ehb__btn--go" data-testid="ehub-finalize"
-              disabled={ehubState.members.length < 2} onclick={() => onfinalize?.()}>
+              disabled={count < 2} onclick={() => onfinalize?.()}>
         {t('ehub.selection.finalize')}
       </button>
       <button type="button" class="ehb__btn" data-testid="ehub-cancel-selection"
@@ -93,6 +106,13 @@
       right: auto;
       width: min(560px, calc(100vw - var(--lux-dock-left-clear) - var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)));
     }
+  }
+  /* Placed by a FloatingStack instead of by itself — it keeps its own skin and drops its geometry.
+     Must stay AFTER the media query above: same specificity, so source order decides. */
+  .ehb--docked {
+    position: static;
+    left: auto; right: auto; top: auto; z-index: auto;
+    width: auto; max-height: none; overflow-y: visible;
   }
 
   .ehb__head {
