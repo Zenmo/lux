@@ -325,10 +325,10 @@ export const LABELS = {
   // Selection mode (EHUBSELECTION) and the hub dashboard (EHUB)
   /** remake — f_setForcedClickScreenTitleText when starting a hub configuration */
   'ehub.title.selection': { nl: 'ENERGIEHUB SAMENSTELLEN', en: 'BUILD AN ENERGY HUB' },
-  /** The picking itself happens in the filter panel below this box — hence "hieronder". */
-  'ehub.selection.prompt': { nl: 'Stel hieronder samen welke gebouwen in de energiehub komen.', en: 'Use the panel below to choose the buildings that join the energy hub.' },
+  'ehub.selection.prompt': { nl: 'Klik de gebouwen aan die in de energiehub komen.', en: 'Click the buildings that will join the energy hub.' },
+  /** Says HOW to click them, now that the filter's manual mode is the gate in front of that (issue #155). */
   'ehub.selection.manualHint': { nl: 'Zet “Handmatige selectie” aan om gebouwen op de kaart aan te klikken.', en: 'Switch on “Manual selection” to pick buildings on the map.' },
-  'ehub.selection.count': { nl: '{n} aansluitingen geselecteerd', en: '{n} grid connections selected' },
+  'ehub.selection.count': { nl: '{n} aansluitingen in de hub', en: '{n} grid connections in the hub' },
   'ehub.selection.finalize': { nl: 'Energiehub voltooien', en: 'Finish the energy hub' },
   /** remake — f_cancelEnergyHubConfiguration */
   'ehub.selection.cancel': { nl: 'Annuleer configuratie', en: 'Cancel configuration' },
