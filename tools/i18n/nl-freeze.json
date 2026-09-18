@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write — only after the Dutch change itself was approved",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1148,
-  "digest": "54fd2d25fcb55f2850b44cc00e8f83e02168ce396def0170ff28fdd8756597d0",
+  "rowCount": 1149,
+  "digest": "dc99fdcd56fdc0a369c215aef7f38ca1d0873a02076c814528503bee1796e4ba",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -829,6 +829,7 @@
     "map.readout.clickToClear": "50ffbc8bfe8db2ee7f64119a4581f681fd26d225f179ce2f35a7019581239ed8",
     "app.dataset.businesspark": "e14790291c68e3afe4be843dd218c9a2077aeda34e88328c9f119f7b51468d8d",
     "app.dataset.residential": "42288e513d71c0a6bdf0c4edcd24b3de1e1b8eded50d37e0b6450797e237060b",
+    "app.dataset.region": "277f0d14c209c402bf61d7205c36983ad82188b8f1b5aee82b5c85ecbcb19f1a",
     "app.basemap.map": "684bc49ca467f823f7cd22e9312448da3b8f203dc35db3408bae80b5f2f2d497",
     "app.basemap.aerial": "494e0843d958b9881502a0af83701fd902f2b1ff58542f29a9b8167a114a5a7e",
     "app.static.title": "4eb6a11d599877e564cf254670d82a18bd1ddd966e55521a9568b92821e67eee",
