@@ -1036,7 +1036,7 @@
   // layers (rings, building fill) keep their own source and only the asset dots read it.
   const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
 
-  // Baseline for scenario comparison: the KPIs of "Huidige situatie" (current situation) per dataset.
+  // Baseline for scenario comparison: the KPIs and CO2 of "Huidige situatie" (current situation) per dataset.
   // Captured from the same read as the results column itself (see the $effect below) so the column's
   // numbers and its deltas never come from two different APIs. Idempotent and keyed per dataset, so a
   // duplicate or overtaken read can't corrupt it; it survives a scenario switch.
@@ -1051,7 +1051,7 @@
     // untrack: this reads `baselines` to copy it and writes it back. A plain reactive read would
     // register a dependency on the very state it changes — an infinite update loop. The function must
     // be safe to call directly since the read now comes from one place.
-    untrack(() => { baselines = { ...baselines, [datasetId]: result.kpis } })
+    untrack(() => { baselines = { ...baselines, [datasetId]: { kpis: result.kpis, co2: result.co2 ?? null } } })
   }
   const baseline = $derived(baselines[dataset] ?? null)
 

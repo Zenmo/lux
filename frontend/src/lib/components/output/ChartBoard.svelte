@@ -23,7 +23,7 @@
   import { chartsNotApplicable } from '../../results'
   import { DEFAULT_SEL, MODE_OFF, ensure, sameSel, type Sel, type DimCtx } from '../../resultsBar'
   import type { ResultsMode } from '../../results'
-  import { ctxOf, type UiData, type KpiRows } from '../../resultsUi'
+  import { ctxOf, type UiData, type Baseline } from '../../resultsUi'
 
   /**
    * WHAT THE BOARD OPENS ON: four pictures in a 2x2, as rows of partial selections.
@@ -42,7 +42,7 @@
   let { data, busy = false, baseline = null, opening = OPENING_BOARD }: {
     data: UiData
     busy?: boolean
-    baseline?: KpiRows | null
+    baseline?: Baseline | null
     /** Which charts the board opens on: one array per ROW, one entry per card in it. */
     opening?: readonly (readonly Partial<Sel>[])[]
   } = $props()

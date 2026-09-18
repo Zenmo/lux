@@ -29,6 +29,12 @@ export interface KpiRows {
   modelSelfSufficiency_fr?: number | null
 }
 
+/** The whole area in "Huidige situatie", kept per dataset so other scenarios can be compared with it. */
+export interface Baseline {
+  kpis: KpiRows
+  co2: Co2Data | null
+}
+
 /** The payload's self-description: which scope it is, and which of its own fields that scope cannot fill. */
 export interface ScopeBlock {
   kind?: string

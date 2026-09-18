@@ -437,16 +437,13 @@ export function pickViewPage(viewId: string | null, pageId: string | null, selec
 }
 
 /**
- * Feedback batch 1: Financieel and Duurzaamheid are out of service on the AREA screen whatever the registry
- * says — they are drawn, struck through and inert, so the reader can see they are coming rather than that
- * they vanished.
+ * Feedback batch 1: Financieel is out of service whatever the registry says — drawn, struck through and
+ * inert, so the reader can see it is coming rather than that it vanished.
  *
- * It is a per-SCREEN answer, not a per-registry one, which is why every reader of it takes an override
- * (issue #197). The Bedrijfsportaal has drawn this connection's four cost charts since G4 and the AnyLogic
- * original had them too, so the portal passes an empty set: taking them away in the name of matching the
- * area screen would be losing a feature to gain a resemblance.
+ * Every reader of it takes an override, so a screen can still decide otherwise; today both the results
+ * column and the Bedrijfsportaal's board pass this set itself.
  */
-export const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>(['economic', 'sustainability'])
+export const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>(['economic'])
 
 export function modeAvailable(mode: ResultsMode, modesOff: ReadonlySet<ResultsMode> = MODE_OFF): boolean {
   return !modesOff.has(mode) && availableCount(mode).available > 0

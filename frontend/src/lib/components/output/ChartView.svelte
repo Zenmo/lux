@@ -38,7 +38,7 @@
   import { langState } from '../../i18n/lang.svelte'
   import { yearBalanceOption, windowBalanceOption, weekSeriesOption, daySeriesOption, sankeyOption, netLoadOption,
     batterySocOption, batteryWeekLoadOption, batteryCapacityText,
-    co2MonthlyOption, co2PieOption, co2TotalKg, assetName,
+    co2MonthlyOption, co2PieOption, co2TotalKg, co2ChangeText, co2CarrierColorVar, ecName, assetName,
     energyCostsOption, energyCostsTotals, capexOpexKpis, connectionCostsOption, totalCostsOption,
     monthlyBalanceOption, assetFlowsOption, hasAssetFlows, weekDaySlice,
     gtoOption, gelijktijdigheidOption, gtoSaving, seriesName, weekMembersOption, dayMembersOption,
@@ -55,7 +55,7 @@
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, periodShape, fixedWeeksOf, fixedDayIndex,
     type BarSpec } from '../../resultsData'
-  import type { UiData, KpiRows } from '../../resultsUi'
+  import type { UiData, KpiRows, Baseline } from '../../resultsUi'
 
   let { data, sel, ctx, busy = false, previewing = false, baseline = null,
         fit = 'dock', outerEl = undefined, reflow = 0, onlegend = undefined }: {
@@ -66,7 +66,7 @@
     busy?: boolean
     /** The bar is showing a hovered option that has not been committed -- the sub-line says so. */
     previewing?: boolean
-    baseline?: KpiRows | null
+    baseline?: Baseline | null
     fit?: 'dock' | 'width'
     /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
     outerEl?: HTMLElement | undefined
@@ -102,7 +102,7 @@
    */
   function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
     if (!baseline || data.scenario === 'Huidige situatie') return ''
-    const cur = k[key], base = baseline[key]
+    const cur = k[key], base = baseline.kpis[key]
     if (cur == null || base == null) return ''
     const d = ppMode ? (cur - base) * 100 : cur - base
     if (Math.abs(d) < (ppMode ? 0.05 : 0.5)) return ''
@@ -348,6 +348,11 @@
     return batMode === 'jaar' ? b.cyclesTotal : batMode === 'zomer' ? b.cyclesSummerWeek : b.cyclesWinterWeek
   })
   const co2Effective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || co2Carriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
+  const co2CarrierLabel = $derived(co2Effective === 'Totaal' ? t('common.allCarriers') : ecName(co2Effective))
+  // The baseline is captured for the whole area only, so a connection or a transformer has nothing to compare with.
+  const co2BaselineKg = $derived<number | null>(
+    isAreaScope && baseline?.co2 && data.scenario !== 'Huidige situatie' ? co2TotalKg(baseline.co2, co2Effective) : null,
+  )
   const ecEffective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || ecCarriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
   let capexConfigOpen = $state(false)
   let capexIncluded = $state<string[]>(defaultIncludedAssets())
@@ -476,7 +481,15 @@
       ]
     }
     if (c === 'co2' && co2Carriers.length > 0) {
-      return [{ label: t('results.co2.kpiLabel'), value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000), unit: 'ton', featured: true }]
+      const currentKg = co2TotalKg(data.co2, co2Effective)
+      const total: KeyFigureRow = {
+        label: t('results.co2.kpiLabel'), value: fmt2f(currentKg / 1000), unit: 'ton', featured: true,
+      }
+      if (co2BaselineKg == null) return [total]
+      return [
+        { ...total, delta: co2ChangeText(currentKg, co2BaselineKg) },
+        { label: t('results.co2.baselineLabel'), value: fmt2f(co2BaselineKg / 1000), unit: 'ton', featured: true },
+      ]
     }
     if (c === 'energyCosts' && ecCarriers.length > 0 && data.costs?.energy) {
       const tot = energyCostsTotals(data.costs.energy, ecEffective)
@@ -603,6 +616,19 @@
       // resultsData.ts but read by nothing here; cheaper to leave it than to reshape the data model for a
       // column that could come back.
       g.flow = flowRows.map((r) => ({ label: r.label, colorVar: r.colorVar, value: `${fmtMWh(r.mwh)} MWh` }))
+      return g
+    }
+    if (c === 'co2' && co2Effective === 'Totaal') {
+      const allCarriersKg = co2TotalKg(data.co2, 'Totaal')
+      g.co2 = (data.co2?.carriers ?? []).map((carrier) => {
+        const name = ecName(carrier.carrier ?? '?')
+        const carrierKg = carrier.total_kg ?? 0
+        return {
+          label: name, colorVar: co2CarrierColorVar(carrier.carrier ?? ''), toggle: name,
+          value: `${fmt2f(carrierKg / 1000)} ton`,
+          share: allCarriersKg > 0 ? `${fmt1((carrierKg / allCarriersKg) * 100)} %` : '',
+        }
+      })
       return g
     }
     return g
@@ -749,7 +775,7 @@
   })
   // Another chart draws other series, so a switch left standing would hide something the reader never chose to
   // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
-  $effect(() => { void sel.chart; void sel.view; void sel.page; void splitOn; hiddenSeries = [] })
+  $effect(() => { void sel.chart; void sel.view; void sel.page; void sel.carrier; void splitOn; hiddenSeries = [] })
 
   // ---- the sentence, which is now the chart's sub-line ------------------------------------------------------
   //
@@ -1295,14 +1321,21 @@
             <p class="rc-note">{t('results.gelijk.note')} {#if data.gelijktijdigheid.batteryPresent}{t('results.gelijk.battery')}{/if}</p>
           {/if}
         {:else if sel.chart === 'co2'}
-          {#if co2Carriers.length === 0}
+          {#if !data.co2}
+            <p class="rc-empty__note">{t('results.co2.noData')}</p>
+          {:else if co2Carriers.length === 0}
             <p class="rc-empty__note">{t('results.co2.emptyTitle')}</p>
-          {:else if co2Effective === 'Totaal' && sel.view === 'verdeling'}
+          {:else if co2Effective === 'Totaal' && (sel.view === 'verdeling' || !isFullYear)}
+            <!-- A run shorter than a year has no monthly picture, so Totaal falls back to the split across carriers. -->
             <p class="rc-note">{t('results.co2.pieCaption')}</p>
-            <ChartPanel build={() => co2PieOption(data.co2)} height={chartH('co2')} label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
+            <ChartPanel build={() => co2PieOption(data.co2)} height={chartH('co2')} hidden={hiddenSeries}
+                        label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
+            <ChartLegend rows={legendGroups.co2 ?? []} {hiddenSeries} ontoggle={toggleSeries} />
           {:else if isFullYear}
             <p class="rc-note">{tf('results.co2.monthlyCaption', { suffix: co2Effective === 'Totaal' ? t('results.co2.allCarriersSuffix') : '' })}</p>
-            <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={chartH('co2')} label={`${t('results.chartTitle.co2')} ${co2Effective}`} />
+            <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={chartH('co2')} hidden={hiddenSeries}
+                        label={`${t('results.chartTitle.co2')} ${co2CarrierLabel}`} />
+            <ChartLegend rows={legendGroups.co2 ?? []} {hiddenSeries} ontoggle={toggleSeries} />
           {/if}
         {:else if sel.chart === 'energyCosts'}
           {#if !data.costs?.energy || ecCarriers.length === 0}

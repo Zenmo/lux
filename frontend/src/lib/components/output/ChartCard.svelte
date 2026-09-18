@@ -19,7 +19,7 @@
   import { icon } from '../../resultsIcons'
   import { chartById } from '../../results'
   import type { Sel, DimCtx } from '../../resultsBar'
-  import type { UiData, KpiRows } from '../../resultsUi'
+  import type { UiData, Baseline } from '../../resultsUi'
 
   let { card, data, ctx, busy = false, baseline = null,
         index, count, ondragpick, ondropbeside, onmove, onwide, onremove }: {
@@ -27,7 +27,7 @@
     data: UiData
     ctx: DimCtx
     busy?: boolean
-    baseline?: KpiRows | null
+    baseline?: Baseline | null
     /** Where this card sits on the WHOLE board, and how many are on it. */
     index: number
     count: number
