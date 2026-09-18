@@ -7,6 +7,7 @@ import energy.lux.dto.CapacitySharingFlowPair
 import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
 import energy.lux.engine.EnergyModel
+import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
@@ -18,17 +19,17 @@ object CapacitySharingMapper {
     private val defaults = CapacitySharingRequest()
 
     /**
-     * Control metadata, this session's contracts, and the engine-derived contract flag and pictures.
-     * The flag is read off the engine rather than the session (see below), so it survives a reload.
+     * Control metadata plus everything about the contracts, all of it read off the engine: the contracts
+     * themselves, the flag behind the "Verwijder alles" chip, and the per-contract capacity pictures. The
+     * model is the only copy — a session-side list could only ever disagree with the connections the
+     * physics actually runs on, and would not survive the model being replaced by a scenario.
      */
-    fun state(em: EnergyModel, contracts: List<CapacitySharingContract>): CapacitySharingState =
-        CapacitySharingState(
+    fun state(em: EnergyModel): CapacitySharingState {
+        val contracts = CapacitySharingEffects.getAllCapacitySharingContracts(em).map(::toContract)
+        return CapacitySharingState(
             controls = controls(),
             receivingPrompt = CapacitySharingEffects.RECEIVING_GC_PROMPT,
-            contracts = contracts.toList(),
-            // Engine-derived, not session-derived — deliberately better than the remake, which shows/hides
-            // the "Verwijder alles" chip from a session flag and so hides it after a reload even when
-            // contracts exist.
+            contracts = contracts,
             hasContracts = CapacitySharingEffects.hasAnyCapacitySharingContract(em),
             flows = contracts.map { contract ->
                 CapacitySharingFlowPair(
@@ -37,6 +38,39 @@ object CapacitySharingMapper {
                 )
             },
         )
+    }
+
+    /**
+     * One engine contract as the wire DTO. The engine keeps a weekday and a weekend profile for delivery
+     * and for feed-in; which pair carries the capacity is what the radio index said when the contract was
+     * signed, so it is read back from there. An all-zero contract cannot say which it was and reports the
+     * default (BOTH); the weekend distinction is read as "the two profiles differ", which is what the
+     * capacities themselves say.
+     */
+    private fun toContract(contract: J_CapacitySharingContract): CapacitySharingContract {
+        val weekDelivery = (0..23).map { contract.getSharedDeliveryCapacityAtHourOfWeekDay_kW(it) }
+        val weekendDelivery = (0..23).map { contract.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(it) }
+        val weekFeedin = (0..23).map { contract.getSharedFeedinCapacityAtHourOfWeekDay_kW(it) }
+        val weekendFeedin = (0..23).map { contract.getSharedFeedinCapacityAtHourOfWeekendDay_kW(it) }
+        val sharesDelivery = weekDelivery.any { it != 0.0 } || weekendDelivery.any { it != 0.0 }
+        val sharesFeedin = weekFeedin.any { it != 0.0 } || weekendFeedin.any { it != 0.0 }
+        val deliveryOrFeedin = when {
+            sharesDelivery && !sharesFeedin -> CapacitySharingEffects.DELIVERY
+            sharesFeedin && !sharesDelivery -> CapacitySharingEffects.FEED_IN
+            else -> CapacitySharingEffects.BOTH
+        }
+        val week = if (sharesDelivery) weekDelivery else weekFeedin
+        val weekend = if (sharesDelivery) weekendDelivery else weekendFeedin
+        return CapacitySharingContract(
+            receivingId = contract.receivingGC.p_gridConnectionID,
+            sendingId = contract.sendingGC.p_gridConnectionID,
+            deliveryOrFeedin = deliveryOrFeedin,
+            mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[deliveryOrFeedin],
+            weekendDistinction = week != weekend,
+            weekCapacities_kW = week,
+            weekendCapacities_kW = weekend,
+        )
+    }
 
     /**
      * The 8 live controls, in the source's own top-to-bottom, left-to-right order.

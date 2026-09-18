@@ -2,7 +2,7 @@
   // G4-④ — the remake's UI_company screen: SELECT A CONNECTION, then everything on this panel is that one
   // connection's. It is the only screen in the model whose controls address a single GridConnection
   // (issue #14, Ate's bullet "sliders specifically for a single (company) GC"); every other screen addresses
-  // the whole area. The data path is GET/POST /company (CatalogServer.handleCompany → CompanyCatalog), and the
+  // the whole area. The data path is GET/POST /company (CompanyGetEndpoint/CompanyPostEndpoint → CompanyMapper), and the
   // per-connection results come from the same GET /scope the map-click detail panel uses — same chart builders,
   // same thresholds, no second implementation.
   //
@@ -467,11 +467,10 @@
          Dit scherm ligt OVER de app-header heen — dat is wat het een scherm maakt — en nam die twee
          schakelaars daarmee van tafel: wie hier binnenkomt kon niet meer van thema of taal wisselen zonder
          eerst het portaal te verlaten. Het zijn dezelfde twee componenten als in de header, niet een kopie
-         ervan, dus ze schakelen dezelfde stand en zien er hetzelfde uit. De `#`-knop blijft aan de header:
-         die laat de applicatienamen van de schermelementen zien en is geen taal. -->
+         ervan, dus ze schakelen dezelfde stand en zien er hetzelfde uit. -->
     <div class="portal__tools">
       <ThemeToggle />
-      <LanguageSwitch showKey={false} />
+      <LanguageSwitch />
     </div>
 
     <!-- En dan de weg terug, helemaal aan het eind van de balk. -->

@@ -7,18 +7,15 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import energy.lux.engine.optionlists.OL_Days;
 import java.time.*;
 import java.util.*;
 
-@// also stores full profiles to file. Maybe arrange a way to 'skip' this?
-JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE, setterVisibility = Visibility.NONE, creatorVisibility = Visibility.NONE)
-@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
-public final class /**
+/**
  * J_TimeParameters
  */
-J_TimeParameters {
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
+public final class J_TimeParameters {
     //// Time parameters:
     private final double timeStep_h;
     private final int startYear;

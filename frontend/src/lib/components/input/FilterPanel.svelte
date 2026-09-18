@@ -16,8 +16,10 @@
     pickers, manualMode = false, selectionIds = [] as readonly string[], regions = [] as readonly any[],
     ontoggleregion = undefined as ((id: string) => void) | undefined,
     typeCensus = [] as readonly (readonly [string, number])[], total = 0,
-    errorText = null as string | null, promptText = null as string | null,
-    onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc }: {
+    errorText = null as string | null, promptText = null as string | null, awaitingLoop = false,
+    canClearManual = false,
+    onpick, onremove, onclearall, ontogglemanual, onclearmanual, onthreshold, onclose, onpickgc,
+    oncancelloop }: {
     menu?: readonly FilterMenuRow[]
     /** `c_selectedFilterOptions`, in the order they were switched on */
     active?: readonly ActiveFilter[]
@@ -38,6 +40,9 @@
     errorText?: string | null
     /** the verbatim forced-click prompt of an interactive filter with an empty picker set */
     promptText?: string | null
+    awaitingLoop?: boolean
+    /** the open manual session has clicks to take back — false outside manual mode, and before a click */
+    canClearManual?: boolean
     onpick?: (id: FilterId, arg?: string) => void
     onremove?: (key: string) => void
     onclearall?: () => void
@@ -46,6 +51,7 @@
     onthreshold?: (key: string, value: number) => void
     onclose?: () => void
     onpickgc?: (id: string) => void
+    oncancelloop?: () => void
   } = $props()
 
   const activeKeys = $derived(new Set(active.map(activeKey)))
@@ -98,7 +104,7 @@
   <!-- cb_filterOptions: placeholder `-` at index 0, dynamic items, snap-back after every pick. -->
   <p class="fp__sub">{t('filter.panel.optionsHeader')}</p>
   <select class="fp__combo" data-testid="filter-combo" bind:value={comboValue} onchange={onCombo}
-          aria-label={t('filter.panel.optionsHeader')}>
+          disabled={awaitingLoop} aria-label={t('filter.panel.optionsHeader')}>
     <option value="">{t('filter.panel.placeholder')}</option>
     {#each remakeRows as row (keyOfRow(row))}
       <option value={keyOfRow(row)} disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
@@ -133,6 +139,7 @@
         options={regions.map((region) => ({
           value: String(region.id),
           label: `${region.name || region.id} (${region.connectionCount})`,
+          disabled: awaitingLoop,
           testid: 'filter-region',
         }))} />
     </div>
@@ -142,11 +149,11 @@
   <!-- button_manualFilterSelection + button_removeManualSelection (§2.1 rows 14-15). -->
   <div class="fp__row">
     <button type="button" class="fp__btn" class:fp__btn--on={manualMode} data-testid="filter-manual-toggle"
-            aria-pressed={manualMode} onclick={() => ontogglemanual?.()}>
+            disabled={awaitingLoop} aria-pressed={manualMode} onclick={() => ontogglemanual?.()}>
       {manualMode ? t('filter.button.manualDone') : t('filter.button.manual')}
     </button>
     <button type="button" class="fp__btn fp__btn--ghost" data-testid="filter-manual-clear"
-            disabled={pickers.manualSelected.length === 0 && pickers.manualDeselected.length === 0}
+            disabled={awaitingLoop || !canClearManual}
             onclick={() => onclearmanual?.()}>{t('filter.button.clearManual')}</button>
   </div>
   {#if manualMode}
@@ -169,12 +176,13 @@
           {#if def.threshold}
             <input class="fp__num" type="number" data-testid="filter-threshold" data-filter-key={activeKey(filter)}
                    min={def.threshold.min} step={def.threshold.step} value={filter.threshold ?? def.threshold.initial}
-                   aria-label={`${t(def.labelKey)} (${def.threshold.unit})`}
+                   disabled={awaitingLoop} aria-label={`${t(def.labelKey)} (${def.threshold.unit})`}
                    oninput={(e) => onthreshold?.(activeKey(filter), Number((e.currentTarget as HTMLInputElement).value))} />
             <span class="fp__unit">{def.threshold.unit}</span>
           {/if}
           {#if def.dataSource === 'derived'}<span class="fp__tag" title={t(def.noteKey)}>afgeleid</span>{/if}
           <button type="button" class="fp__chip-x" data-testid="filter-remove" data-filter-key={activeKey(filter)}
+                  disabled={awaitingLoop && filter.id !== 'GRIDTOPOLOGY_SELECTEDLOOP'}
                   aria-label={`${chipLabel(filter)} — ${t('map.building.close')}`}
                   onclick={() => onremove?.(activeKey(filter))}>✕</button>
         </li>
@@ -185,12 +193,17 @@
   <!-- t_selectedGridLoop: only visible while the loop filter is active, three verbatim branches. -->
   {#if activeKeys.has('GRIDTOPOLOGY_SELECTEDLOOP')}
     <p class="fp__hint" data-testid="filter-loop-status">{loopStatus}</p>
+    {#if awaitingLoop}<p class="fp__hint" data-testid="filter-loop-locked">{t('filter.status.loopLocked')}</p>{/if}
   {/if}
   {#if promptText}
     <p class="fp__prompt" data-testid="filter-prompt">{promptText}</p>
   {/if}
   {#if errorText}
     <p class="fp__error" role="alert" data-testid="filter-error">{errorText}</p>
+  {/if}
+  {#if awaitingLoop}
+    <button type="button" class="fp__btn fp__btn--wide" data-testid="filter-loop-cancel"
+            onclick={() => oncancelloop?.()}>{t('filter.button.cancelLoop')}</button>
   {/if}
 
   <!-- button_clearFilters -->
@@ -238,13 +251,17 @@
   /* Every colour and size here is a token — no hardcoded literals. Text never goes below
      --lux-text-xs (12px). The head row itself is FloatingPanelHeader.svelte, shared with
      EHubSelectionBanner and CapacitySharingModal. */
+  /* Hangs directly below the filter button that opens it (MapFilterButton, top-left of the map), and stops
+     short of the two layer buttons in the bottom-left corner, so a long filter list scrolls instead of
+     covering them. */
   .fp {
+    --fp-top: calc(var(--lux-map-controls-top) + var(--lux-map-control) + var(--lux-space-2));
     position: fixed;
     left: var(--lux-space-3);
-    top: var(--lux-header-offset);
+    top: var(--fp-top);
     z-index: 26;
     width: 300px;
-    max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
+    max-height: calc(100vh - var(--fp-top) - 2 * var(--lux-map-layer-btn) - var(--lux-space-2) - 2 * var(--lux-zone-gap));
     overflow-y: auto;
     display: flex;
     flex-direction: column;

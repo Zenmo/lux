@@ -6,6 +6,7 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.actors.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.*;
@@ -384,9 +385,9 @@ public class EnergyModel extends Agent {
     // @author: Gillis
     public boolean b_parallelizeGridConnections;
     public double p_tempForecastTime_h;
-    public TextFile p_truckTripsCsv;
-    public TextFile p_householdTripsCsv;
-    public TextFile p_cookingPatternCsv;
+    @JsonIgnore public TextFile p_truckTripsCsv;
+    @JsonIgnore public TextFile p_householdTripsCsv;
+    @JsonIgnore public TextFile p_cookingPatternCsv;
     public J_AVGC_data avgc_data;
     // Schakelaar om optionele visualisatie-agent te creëren.
     //
@@ -402,7 +403,7 @@ public class EnergyModel extends Agent {
     // @author: Jorrit
     // PORT NOTE: that AnyLogic description is copied from a visualisation-agent switch and does not
     // describe this field - this boolean keeps the previous rapid-run result set in memory.
-    public boolean b_storePreviousRapidRunData;
+    public boolean b_storePreviousRapidRunData = true;
     public String p_regionName;
     public boolean b_isDeserialised;
     // This is an AnyLogic parameter, instead of a variable as the name might suggest, because there
@@ -427,24 +428,7 @@ public class EnergyModel extends Agent {
     // Dormant until the scenario apply/dispatch land -> no effect on any current run.
     public LinkedHashMap<String, J_scenario_Current> c_scenarioMap_Current = new LinkedHashMap<>();
     public LinkedHashMap<String, J_scenario_Future> c_scenarioMap_Future = new LinkedHashMap<>();
-    // BP-Future port (PHASE 3b, blueprint quirk 7): the headless analogue of zero_Interface's
-    // interface-level
-    // vehicle collections. c_orderedVehicles is the traversal-ordered list the per-company slider
-    // setters walk
-    // to convert petroleum<->EV/H2 (findFirst removal + add(0,..) PREPEND order is
-    // parity-load-bearing for
-    // config). c_additionalVehicles maps each company GC's p_uid to the vehicles created ON TOP of
-    // the current
-    // fleet. Built ONCE by f_ensureVehicleCollectionsInitialized() at the first company scenario
-    // apply
-    // (equivalent to Zero_Interface f_initialElectricVehiclesOrder:503 +
-    // f_initializeAdditionalVehicles:3044,
-    // which run post-load / pre-scenario). Never read by the simulation -> zero effect on Huidige
-    // results.
-    public List<I_Vehicle> c_orderedVehicles = new ArrayList<>();
-    public Map<String, List<I_Vehicle>> c_additionalVehicles = new LinkedHashMap<>();
-    private boolean c_vehicleCollectionsInitialized = false;
-    public Map<String, List<J_EAFuelVehicle>> c_mappingOfVehiclesPerCharger = new LinkedHashMap<>();
+    public OrderedCollections orderedCollections = new OrderedCollections();
     public ArrayList<J_EAEV> c_EVs = new ArrayList<>();
     public ArrayList<Actor> c_actors = new ArrayList<>();
     // A subGridConnections are a subset of (children of) of GridConnections that are "part" of
@@ -469,8 +453,7 @@ public class EnergyModel extends Agent {
     // I_HeatingManagement x =
     // c_defaultHeatingStrategies.get(t).getDeclaredConstructor(GridConnection.class,
     // OL_GridConnectionHeatingType.class).newInstance(gc, heatingType);
-    public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>, Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies =
-            new LinkedHashMap<>();
+    @JsonIgnore public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>, Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies = new LinkedHashMap<>();
 
     // ---- AdditionalClassCode ----
     public OL_ResultScope getScope() {
@@ -727,6 +710,7 @@ public class EnergyModel extends Agent {
     }
 
     private void f_initializeForecasts() {
+        c_forecasts.clear();
         pf_ambientTemperature_degC = new J_ProfileForecaster(
                 null,
                 pp_ambientTemperature_degC,
@@ -797,7 +781,10 @@ public class EnergyModel extends Agent {
         //// Store and reset model states
         for (GridConnection GC : c_gridConnections) {
             if (GC.v_rapidRunData != null) {
-                if (b_storePreviousRapidRunData) {
+                // Every connection type but the houses: a project has thousands of those and nothing compares
+                // one house against its own previous run, so keeping a second J_RapidRunData for each is memory
+                // spent on a picture no screen draws.
+                if (b_storePreviousRapidRunData && !(GC instanceof GCHouse)) {
                     GC.v_previousRunData = GC.v_rapidRunData;
                 }
             }
@@ -913,6 +900,7 @@ public class EnergyModel extends Agent {
         }
         //// Caclulate KPIs
         double startTime = System.currentTimeMillis();
+        f_storeOriginalRapidRunData();
         f_calculateKPIs();
         // Perform energy balance check
         f_performEnergyBalanceCheck();
@@ -940,6 +928,14 @@ public class EnergyModel extends Agent {
         }
         c_profiles.forEach(p -> p.updateValue(p_timeVariables.getT_h()));
         c_forecasts.forEach(p -> p.initializeForecast(p_timeVariables.getT_h()));
+    }
+
+    private void f_storeOriginalRapidRunData() {
+        for (GCUtility GC : UtilityConnections) {
+            if (GC.v_originalRapidRunData == null && GC.p_owner != null && GC.p_owner.p_detailedCompany) {
+                GC.v_originalRapidRunData = GC.v_rapidRunData;
+            }
+        }
     }
 
     public void f_calculateKPIs() {
@@ -1167,91 +1163,6 @@ public class EnergyModel extends Agent {
 
     public ArrayList<J_EA> f_getEnergyAssets() {
         return c_energyAssets;
-    }
-
-    /**
-     * f_ensureVehicleCollectionsInitialized — builds {@link #c_orderedVehicles} + {@link
-     * #c_additionalVehicles} ONCE. SINCE 2026-07-14 the primary path is EAGER, driven by {@code
-     * loader.InterfaceStartup} in the SOURCE order of f_initialAssetOrdering (Zero_Interface
-     * Functions.java:550-563): f_initialElectricVehiclesOrder (:552) runs BEFORE the parking-cars
-     * removal (:558) — so c_orderedVehicles keeps stale references to the removed petrol cars,
-     * exactly like AnyLogic — and f_initializeAdditionalVehicles (:559) runs AFTER it. (The earlier
-     * lazy-equivalence claim — "first scenario apply sees the same model state" — was true before the
-     * removal loop was ported and is RETRACTED for RESIDENTIAL; the lazy wrapper below remains only
-     * as an idempotent safety net for callers that run before/without InterfaceStartup.) Idempotent
-     * (guard flag).
-     */
-    public void f_ensureVehicleCollectionsInitialized() {
-        if (c_vehicleCollectionsInitialized) {
-            return;
-        }
-        f_initialElectricVehiclesOrder();
-        f_initializeAdditionalVehicles();
-        c_vehicleCollectionsInitialized = true;
-    }
-
-    public void f_initialVehicleOrdering_preRemoval() {
-        if (c_vehicleCollectionsInitialized) {
-            return;
-        }
-        f_initialElectricVehiclesOrder();
-    }
-
-    /**
-     * Part 2: f_initializeAdditionalVehicles (source :559) runs AFTER the removal; seals the guard
-     * flag.
-     */
-    public void f_initialVehicleOrdering_postRemoval() {
-        if (c_vehicleCollectionsInitialized) {
-            return;
-        }
-        f_initializeAdditionalVehicles();
-        c_vehicleCollectionsInitialized = true;
-    }
-
-    /**
-     * f_initialElectricVehiclesOrder (Zero_Interface Functions.java:503-524) — VERBATIM. Orders the
-     * vehicle energy assets for the slider setters: all fuel (petroleum/hydrogen) vehicles FIRST (in
-     * energy-asset order), then every EV NOT owned by a company (GCUtility) appended — company EVs
-     * are DELIBERATELY excluded ("Companies can not get lower EV then current situation").
-     * Public-charger-owned vehicles are excluded entirely.
-     */
-    private void f_initialElectricVehiclesOrder() {
-        // First we make a copy of all the vehicle energy assets
-        List<J_EA> EAs =
-                new ArrayList<>(findAll(f_getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
-        EAs = EAs
-            .stream()
-            .filter(ea -> ea instanceof I_Vehicle)
-            .collect(Collectors.toList());
-        // Find all the EVs at the start of the simulation
-        ArrayList<J_EA> otherEAs =
-                EAs
-            .stream()
-            .filter(ea -> !(ea instanceof J_EAEV))
-            .collect(Collectors.toCollection(ArrayList::new));
-        // We make sure that the EVs at the start of the simulation are the last in the list
-        for (J_EA vehicle : EAs) {
-            if (vehicle instanceof J_EAEV && !(vehicle.getOwner() instanceof GCUtility)) {
-                // Companies can not get lower EV then current situation
-                otherEAs.add((J_EAEV) vehicle);
-            }
-        }
-        ArrayList<I_Vehicle> orderedVehicleList = new ArrayList<>();
-        for (J_EA vehicle : otherEAs) {
-            orderedVehicleList.add((I_Vehicle) vehicle);
-        }
-        c_orderedVehicles = orderedVehicleList;
-    }
-
-    /**
-     * f_initializeAdditionalVehicles (Zero_Interface Functions.java:3044-3049) — VERBATIM. One empty
-     * additional- vehicle list per company GC, keyed by {@code p_uid}.
-     */
-    private void f_initializeAdditionalVehicles() {
-        for (GridConnection GC : UtilityConnections) {
-            c_additionalVehicles.put(GC.p_uid, new ArrayList<I_Vehicle>());
-        }
     }
 
     public List<GridNode> f_getNonRootGridNodes() {
@@ -1704,6 +1615,9 @@ public class EnergyModel extends Agent {
         allGridConnections.addAll(c_pausedGridConnections);
 
         allGridConnections.forEach(gc -> gc.f_startAfterDeserialisation(p_timeParameters, p_timeVariables));
+        for (GridNode GN : c_gridNodeExecutionList) {
+            GN.f_initializeGridnode();
+        }
         // Initialize time and date
         // v_hourOfYearStart=hourOfYearPerMonth[getMonth()] + (getDayOfMonth()-1)*24;
         v_timeStepsElapsed = 0;

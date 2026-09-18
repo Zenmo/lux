@@ -1,26 +1,40 @@
 package energy.lux.uiservices.inputs;
 
+import energy.lux.dto.ScenarioMetaData;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCGridBattery;
+import energy.lux.loader.User;
 import energy.lux.uiservices.ProjectSettings;
+import energy.lux.uiservices.scenarios.ScenarioManager;
+import energy.lux.uplux.UserScenarioRepository;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Every {@link InputDef} a project serves, in one place: the three domain classes each build their own half of
  * the interface, this puts them end to end and is what the server talks to.
  *
- * <p><b>One catalog belongs to one model.</b> The domain classes capture per-session state at construction —
- * the ordered collections the effects walk, the seeded RNGs, the grid-connection lists the readers count over —
- * so a catalog is only valid for the {@link EnergyModel} it was built from. Swap the model (a fresh load for a
- * businesspark scenario, say) and build a new catalog against it; do not carry the old one over.
+ * <p><b>One catalog serves a dataset, not one {@link EnergyModel} instance.</b> A dataset produces many of
+ * those over a session: the one the loader built, then a fresh deserialized one after every scenario press.
+ * Every {@link InputDef} resolves the connections it reads and writes from the instance it is HANDED, through
+ * {@code GridConnectionGetters}, and the orders the effects walk live on that same instance
+ * ({@code EnergyModel.orderedCollections}). So the catalog survives {@code SimulationSession.em} being replaced,
+ * and is built once per session.
  *
- * <p>The three domain instances are held rather than discarded. The effect lambdas capture them anyway, so this
- * does not change what stays alive — it makes the ownership of those ordered collections explicit instead of
- * implicit in a closure, keeps them reachable for tests, and gives the pending vehicles-per-charger handover
- * somewhere to be passed in ({@code new MobilityInputs(em, vehiclesPerCharger)}).
+ * <p>What it does still decide at construction is COMPOSITION: which inputs exist at all. The domain classes
+ * gate on the instance they are built from — houses, companies or public chargers present, {@code avgPTPower_kWpm2
+ * > 0}, which vehicle classes companies own. Those answers are stable across a scenario swap within one dataset,
+ * but not by construction: a scenario that adds a vehicle class a project had none of leaves that class without
+ * a slider until the catalog is rebuilt.
+ *
+ * <p>The three domain instances are held rather than discarded. They own the seeded RNGs the cooking, airco and
+ * private-EV effects draw from — session streams, not model state — and it keeps them reachable for tests and
+ * gives the pending vehicles-per-charger handover somewhere to be passed in ({@code new MobilityInputs(em,
+ * vehiclesPerCharger)}).
  *
  * <p>{@link ProjectSettings} stops here: it says which scenario list a project has and feeds the {@code settings}
  * block of the catalog document, neither of which is any of the domain classes' business.
@@ -29,22 +43,22 @@ public final class InputCatalog {
     private final ElectricityInputs electricity;
     private final HeatInputs heat;
     private final MobilityInputs mobility;
+    private final ScenarioManager scenarioManager;
     private final ProjectSettings project;
-    private final boolean residential;
     private final List<InputDef> inputObjects;
-    private final List<String> scenarios;
 
     private InputCatalog(
             ElectricityInputs electricity,
             HeatInputs heat,
             MobilityInputs mobility,
+            ScenarioManager scenarioManager,
             ProjectSettings project
     ) {
         this.electricity = electricity;
         this.heat = heat;
         this.mobility = mobility;
+        this.scenarioManager = scenarioManager;
         this.project = project;
-        this.residential = project.residential();
         // Insertion order is load-bearing wherever one input's reader counts over what another one just changed:
         // rooftop PV must land before the home batteries whose denominator is houses-with-PV. Both sit inside
         // ElectricityInputs in that order, and the domains do not interleave, so appending them is enough.
@@ -55,17 +69,13 @@ public final class InputCatalog {
         all.addAll(heat.getInputObjects());
         all.addAll(mobility.getInputObjects());
         this.inputObjects = List.copyOf(all);
-
-        this.scenarios = residential
-                ? List.of("Huidige situatie", "2030: Netcongestie", "2030: Oplossing", "Custom")
-                : List.of("Huidige situatie", "Toekomstplannen", "Buurtbatterij", "Waterstof", "Custom");
     }
 
     /**
      * Build the catalog for a loaded model.
      */
-    public static InputCatalog forProject(EnergyModel em, ProjectSettings project) {
-        return new InputCatalog(new ElectricityInputs(em), new HeatInputs(em), new MobilityInputs(em), project);
+    public static InputCatalog forProject(EnergyModel em, ProjectSettings project, UserScenarioRepository userScenarioRepository) {
+        return new InputCatalog(new ElectricityInputs(em), new HeatInputs(em), new MobilityInputs(em), new ScenarioManager(project, userScenarioRepository, em), project);
     }
 
     /**
@@ -75,8 +85,16 @@ public final class InputCatalog {
         return this.inputObjects;
     }
 
-    public List<String> scenarios() {
-        return this.scenarios;
+
+    ////Scenarios
+    public List<ScenarioMetaData> getScenariosMetaDataKotlin() {
+        return this.scenarioManager.getScenariosMetaDataKotlin();
+    }
+    public EnergyModel applyScenarioByUUID(UUID scenarioUUID, EnergyModel em) {
+        return this.scenarioManager.applyScenarioByUUID(scenarioUUID, em);
+    }
+    public ScenarioManager getScenarioManager(){
+        return scenarioManager;
     }
 
     /**
@@ -131,55 +149,6 @@ public final class InputCatalog {
         }
     }
 
-    /**
-     * Apply a named scenario.
-     *
-     * <p><b>INCOMPLETE, deliberately.</b> A scenario is two things: a set of preset percentages pushed into the
-     * sliders, and per-project asset activation. Only the second is applied here — until presets land, switching
-     * scenario moves the named batteries but leaves every input where the user left it.
-     */
-    public void applyScenario(EnergyModel em, String scenario) {
-        applyScenarioAssetActivation(em, scenario);
-    }
 
-    /**
-     * f_setScenario_*_Demo_Woonwijk named-asset activation (LUX_Demo_Woonwijk.alp:1680-1719): the buurtbatterijen
-     * B1/B2/B3 are PAUSED for "Huidige situatie" and "2030: Netcongestie" and ACTIVE for "2030: Oplossing" — the
-     * only physics difference between Netcongestie and Oplossing besides the home-battery slider. Residential
-     * only; "Custom" (and any non-residential project) leaves asset activation untouched.
-     */
-    private void applyScenarioAssetActivation(EnergyModel em, String scenario) {
-        if (!residential) {
-            return;
-        }
-        boolean active;
-        switch (scenario) {
-            case "Huidige situatie":
-            case "2030: Netcongestie":
-                active = false;
-                break;
-            case "2030: Oplossing":
-                active = true;
-                break;
-            default:
-                // Custom / unknown: no change
-                return;
-        }
-        setNamedBatteryActive(em, "B1", active);
-        setNamedBatteryActive(em, "B2", active);
-        setNamedBatteryActive(em, "B3", active);
-    }
 
-    /**
-     * Toggle a named grid battery (by p_gridConnectionID) active/paused via the ported f_setActive.
-     */
-    private static void setNamedBatteryActive(EnergyModel em, String id, boolean active) {
-        for (GCGridBattery bat : em.GridBatteries) {
-            if (id.equals(bat.p_gridConnectionID)) {
-                bat.f_setActive(active, em.p_timeParameters, em.p_timeVariables);
-                return;
-            }
-        }
-        // (Not found: Woonwijk always has B1/B2/B3, so this guard is a headless-safety no-op.)
-    }
 }

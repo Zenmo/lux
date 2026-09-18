@@ -6,11 +6,18 @@ import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import java.util.Map;
+import tools.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.annotation.JsonPOJOBuilder;
 
 @lombok.Builder(toBuilder = true)
 @lombok.Value
 @lombok.experimental.Accessors(fluent = true)
+@JsonDeserialize(builder = J_AVGC_data.J_AVGC_dataBuilder.class)
 public class J_AVGC_data {
+
+    @JsonPOJOBuilder(withPrefix = "")
+    public static class J_AVGC_dataBuilder {}
+
     //Houses
     double avgHouseGasConsumption_m3_yr;
     double maxAvgHouseGasConsumptionOffset_m3pa;

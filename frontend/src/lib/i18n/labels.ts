@@ -105,14 +105,10 @@ export const LABELS = {
   // The eight button texts are verbatim from `Variables.xml`; the source embeds a literal "\n" in three of
   // them ("Elektr. \n consumptie", "Parkeer-\ntype", "Energie\nlabel") purely because AnyLogic text shapes do
   // not wrap — CSS does, so the break is dropped and the words are kept.
-  /** remake — the `Lagen` collapse toggle above the 8-slot strip (txt_mapOverlayButtonOpening) */
-  'map.overlay.toggle': { nl: 'Lagen', en: 'Layers' },
   'map.overlay.group': { nl: 'Kaartlagen', en: 'Map layers' },
-  /** remake — gr_legenda header, verbatim uppercase */
-  'map.overlay.legendTitle': { nl: 'LEGENDA', en: 'LEGEND' },
+  'map.layers.buildings': { nl: 'Gebouwlagen', en: 'Building layers' },
   /** remake — OL_MapOverlayTypes.DEFAULT */
   'map.overlay.default': { nl: 'Standaard', en: 'Default' },
-  'map.overlay.default.note': { nl: 'Alle panden in de LUX-accentkleur; geen waarde-codering.', en: 'All buildings in the LUX accent colour; no value coding.' },
   /** remake — OL_MapOverlayTypes.ELECTRICITY_CONSUMPTION ("Elektr. \n consumptie") */
   'map.overlay.electricityConsumption': { nl: 'Elektr. consumptie', en: 'Electr. consumption' },
   'map.overlay.electricityConsumption.note': { nl: 'Jaarverbruik per pand uit de doorrekening (som van zijn aansluitingen).', en: 'Annual consumption per building from the model run (the sum of its grid connections).' },
@@ -199,13 +195,10 @@ export const LABELS = {
   'filter.button.manualDone': { nl: 'Selectie voltooien', en: 'Finish selection' },
   /** remake — button_removeManualSelection */
   'filter.button.clearManual': { nl: 'Wis handmatige selectie', en: 'Clear manual selection' },
-  /** remake — f_setForcedClickScreenTitleText on entering FILTER mode, verbatim uppercase */
-  'filter.title.mode': { nl: 'FILTERMODUS', en: 'FILTER MODE' },
-  /** remake — txt_filterOverlayBlockExplanation (source embeds a literal "\n"; CSS wraps, so it is dropped) */
+  'filter.button.cancelLoop': { nl: 'Annuleer lusselectie', en: 'Cancel loop selection' },
   'filter.overlay.blockExplanation': { nl: 'In filtermodus kun je geen scenario instelling aanpassen', en: 'In filter mode you cannot change a scenario setting' },
-  /** remake — f_applyFilter forced-click prompt, GRIDTOPOLOGY_SELECTEDLOOP with no loop picked */
   'filter.prompt.loop': { nl: 'Selecteer een lus', en: 'Select a loop' },
-  /** remake — same, SELECTED_NEIGHBORHOOD */
+  /** remake — f_applyFilter forced-click prompt, SELECTED_NEIGHBORHOOD with no neighbourhood picked */
   'filter.prompt.neighbourhood': { nl: 'Selecteer een buurt', en: 'Select a neighbourhood' },
   /** remake — button_manualFilterSelection turns the forced-click message on with this text */
   'filter.prompt.manual': { nl: '(De)Selecteer gebouwen', en: '(De)select buildings' },
@@ -215,7 +208,7 @@ export const LABELS = {
   'filter.status.loopOne': { nl: 'Geselecteerde lus: {id}', en: 'Selected loop: {id}' },
   'filter.status.loopMany': { nl: 'Meerdere lussen geselecteerd.', en: 'Several loops selected.' },
   'filter.status.loopNone': { nl: 'Geen lus geselecteerd.', en: 'No loop selected.' },
-  /** remake — t_selectedNBh TextCode, the buurt equivalents, verbatim */
+  'filter.status.loopLocked': { nl: 'De overige filteropties zijn uitgeschakeld tot je een netlus kiest.', en: 'The other filter options stay disabled until you pick a grid loop.' },
   'filter.status.nbhOne': { nl: 'Geselecteerde buurt: {id}', en: 'Selected neighbourhood: {id}' },
   'filter.status.nbhMany': { nl: 'Meerdere buurten geselecteerd.', en: 'Several neighbourhoods selected.' },
   'filter.status.nbhNone': { nl: 'Geen buurt geselecteerd.', en: 'No neighbourhood selected.' },
@@ -964,7 +957,7 @@ export const LABELS = {
   'company.trip.reset': { nl: '{n} voertuigen terug op hun oorspronkelijke rijtijden.', en: '{n} vehicles back on their original driving times.' },
   'company.loadErrorNote': { nl: 'Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.', en: 'Available in live mode only; “404” means the engine does not know this id.' },
   'company.selectScenario': { nl: 'Selecteer een scenario', en: 'Select a scenario' },
-  'company.customScenarioNote': { nl: 'Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft.', en: 'This grid connection is set to Custom because the project file has no scenario record for it.' },
+  'company.customScenarioNote': { nl: 'Voor deze aansluiting is geen preset beschikbaar: het projectbestand heeft er geen scenario-record voor.', en: 'No preset is available for this grid connection: the project file has no scenario record for it.' },
   'company.trip.noVehicles': { nl: 'Deze aansluiting heeft geen voertuigen van dit type', en: 'This grid connection has no vehicles of this type' },
   'company.trip.configure': { nl: 'Configureer rijtijden ({n})', en: 'Configure driving times ({n})' },
   'company.trip.heading': { nl: 'Wanneer zijn deze voertuigen onderweg?', en: 'When are these vehicles on the road?' },
@@ -992,15 +985,16 @@ export const LABELS = {
   'map.legend.selectionNote': { nl: 'Het gekozen object kleurt zelf: pand, trafo of stip. Het pand houdt daarbij zijn dikke omtrek — vorm, niet alleen kleur.', en: 'The chosen object is coloured in: building, transformer or dot. A building also keeps its thick outline — shape, not colour alone.' },
   'map.legend.selectionRing': { nl: 'Aansluitingen van het gekozen pand', en: 'Grid connections of the chosen building' },
   'map.legend.selectionRingNote': { nl: 'Een ring per adres, boven de kleur. De dikke, grote ring is het adres dat het paneel rechts toont.', en: 'One ring per address, on top of the colour. The thick, larger ring is the address shown in the panel on the right.' },
-  'map.legend.buildingOverlay': { nl: 'Gebouw (BAG-pand) — kleur komt van de kaartlaag hierboven', en: 'Building (BAG premises) — the colour comes from the map layer above' },
-  'map.legend.building': { nl: 'Gebouw (BAG-pand)', en: 'Building (BAG premises)' },
+  'map.legend.buildingOverlay': { nl: 'Gebouw - kleur komt van de kaartlaag hierboven', en: 'Building - the colour comes from the map layer above' },
+  'map.legend.detailedCompany': { nl: 'Gedetailleerd bedrijf', en: 'Detailed company' },
+  'map.legend.genericCompany': { nl: 'Generiek bedrijf', en: 'Generic company' },
+  'map.legend.house': { nl: 'Woning', en: 'House' },
+  'map.legend.mixedBuilding': { nl: 'Woning en bedrijf', en: 'House and company' },
+  'map.legend.otherBuilding': { nl: 'Overig gebouw', en: 'Other building' },
   'map.legend.gcNoBuilding': { nl: 'Aansluiting zonder pand', en: 'Grid connection without a building' },
-  'map.legend.trafoByLoad': { nl: 'Trafo (gekleurd naar belasting)', en: 'Transformer (coloured by load)' },
-  'map.legend.trafoByType': { nl: 'Trafo (kleur = stationstype)', en: 'Transformer (colour = station type)' },
+  'map.legend.trafoByType': { nl: 'Trafo', en: 'Transformer' },
   'map.legend.buildingsTitle': { nl: 'GEBOUWEN & AANSLUITINGEN', en: 'BUILDINGS & GRID CONNECTIONS' },
-  'map.legend.buildingsNote': { nl: '(het origineel splitst hier ook nog gedetailleerd/standaard bedrijf — die klasse tekent deze kaart niet)', en: '(the original also splits detailed/standard business here — this map does not draw that class)' },
   'map.legend.netTitle': { nl: 'ELEKTRICITEITSNET', en: 'ELECTRICITY GRID' },
-  'map.legend.netNote': { nl: '(spanning = kleur + dikte + streepjes)', en: '(voltage = colour + thickness + dashes)' },
   'map.legend.mv10': { nl: 'MS 10 kV', en: 'MV 10 kV' },
   'map.legend.mv2030': { nl: 'MS 20–30 kV', en: 'MV 20–30 kV' },
   'map.legend.hv50150': { nl: 'HV 50–150 kV', en: 'HV 50–150 kV' },
@@ -1009,13 +1003,6 @@ export const LABELS = {
   'map.legend.hvStation': { nl: 'HV-station', en: 'HV station' },
   'map.legend.mainStation': { nl: 'Hoofdstation', en: 'Main station' },
   'map.legend.lvTrafo': { nl: 'LS-trafo (Netstation)', en: 'LV transformer (distribution substation)' },
-  'map.legend.trafoLoadTitle': { nl: 'TRAFO-BELASTING', en: 'TRANSFORMER LOAD' },
-  'map.legend.trafoLoadNote': { nl: '(piek / capaciteit · netkaart geschat, modelknopen berekend)', en: '(peak / capacity · grid map estimated, model nodes computed)' },
-  'map.legend.load60': { nl: 'onder 60 % — ruim', en: 'under 60 % — ample' },
-  'map.legend.load6080': { nl: '60–80 %', en: '60–80 %' },
-  'map.legend.load80100': { nl: '80–100 % — krap', en: '80–100 % — tight' },
-  'map.legend.load100': { nl: 'boven 100 % — overbelast', en: 'above 100 % — overloaded' },
-  'map.legend.loadUnknown': { nl: 'onbekend', en: 'unknown' },
   'map.legend.congestionTitle': { nl: 'TRANSPORTSCHAARSTE', en: 'TRANSPORT SCARCITY' },
   'map.legend.congestionFeedin': { nl: '(opwek / ODN)', en: '(generation / ODN)' },
   'map.legend.congestionOfftake': { nl: '(afname / LDN)', en: '(offtake / LDN)' },
@@ -1036,7 +1023,6 @@ export const LABELS = {
   'map.level.lvTrafo': { nl: 'LS-trafo', en: 'LV transformer' },
   'map.level.mvStation': { nl: 'MS-station', en: 'MV station' },
   'map.level.hvStation': { nl: 'HV-station', en: 'HV station' },
-  'map.sources': { nl: 'bronnen', en: 'sources' },
   'map.readout.charger': { nl: 'Laadpaal', en: 'Charging point' },
   'map.readout.chargePoints': { nl: ' · {n} laadpunten', en: ' · {n} charge points' },
   'map.readout.chargePoint': { nl: ' · {n} laadpunt', en: ' · {n} charge point' },
@@ -1089,21 +1075,16 @@ export const LABELS = {
    *  there are two choices, not three. */
   'app.aria.view': { nl: 'Aanzicht: 2D of 3D', en: 'View: 2D or 3D' },
   'app.aria.basemap': { nl: 'Ondergrond', en: 'Base map' },
-  'app.layers.title': { nl: 'Kaartlagen kiezen', en: 'Choose map layers' },
-  'app.layers.electricityGrid': { nl: 'Elektriciteitsnet', en: 'Electricity grid' },
   'app.layers.netLines': { nl: 'Kabels & lijnen', en: 'Cables & lines' },
-  'app.layers.trafoBottlenecks': { nl: 'Trafo-knelpunten (belasting)', en: 'Transformer bottlenecks (load)' },
-  'app.layers.trafoNote': { nl: 'Kleurt de modelknopen naar piek/capaciteit, berekend uit de doorrekening. Klik een trafo voor het belasting-detail.', en: 'Colours the model nodes by peak/capacity, computed from the run. Click a transformer for the load detail.' },
-  'app.layers.extra': { nl: 'Extra lagen', en: 'Extra layers' },
   'app.layers.publicChargers': { nl: 'Publieke laadpalen', en: 'Public charging points' },
   'app.layers.outages': { nl: 'Storingen (12 mnd, PC4)', en: 'Outages (12 months, PC4)' },
   'app.layers.congestion': { nl: 'Transportschaarste (voedingsgebieden)', en: 'Transport scarcity (supply areas)' },
+  'app.layers.congestionShort': { nl: 'Transportschaarste', en: 'Transport scarcity' },
   'app.layers.congOfftake': { nl: 'afname (LDN)', en: 'offtake (LDN)' },
   'app.layers.congFeedin': { nl: 'opwek (ODN)', en: 'generation (ODN)' },
   'app.layers.feeders': { nl: 'Verzorgingsgebieden (LV/MS/HV)', en: 'Supply areas (LV/MV/HV)' },
   'app.layers.feedersNote': { nl: 'Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.', en: 'Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.' },
   'app.layers.overlayHeading': { nl: 'Kaartlaag (kleuring)', en: 'Map layer (colouring)' },
-  'app.help.aria': { nl: 'Uitleg tonen', en: 'Show explanation' },
   'app.readout.peakFeedinShort': { nl: 'Piek teruglev.', en: 'Peak feed-in' },
 
   // --- Energy hub — the on-device scenario slots and the pipes button ----------------------
@@ -1180,14 +1161,19 @@ export const LABELS = {
   'sun.high': { nl: 'zon {deg}° hoog · {compass}', en: 'sun {deg}° high · {compass}' },
   'sun.below': { nl: 'zon {deg}° onder de horizon', en: 'sun {deg}° below the horizon' },
   'sun.pause': { nl: 'Pauzeer het jaar (loopt nu op {speed})', en: 'Pause the year (currently running at {speed})' },
-  'sun.play': { nl: 'Speel het jaar af ({speed} — {hours} gesimuleerde uur per seconde)', en: 'Play the year ({speed} — {hours} simulated hours per second)' },
+  'sun.play': { nl: 'Speel het jaar af ({speed})', en: 'Play the year ({speed})' },
   'sun.pauseAria': { nl: 'Pauzeer', en: 'Pause' },
   'sun.playAria': { nl: 'Speel af', en: 'Play' },
-  'sun.moment': { nl: 'Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van 35040 (kwartierstappen, jaar 2025, start 1 januari)', en: 'Simulated moment: day {day} of 2025 · engine step {step} of 35040 (quarter-hour steps, year 2025, starting 1 January)' },
+  'sun.slower': { nl: 'Langzamer afspelen', en: 'Play slower' },
+  'sun.faster': { nl: 'Sneller afspelen', en: 'Play faster' },
+  'sun.speed.title': { nl: 'Afspeelsnelheid (gesimuleerde tijd per seconde)', en: 'Playback speed (simulated time per second)' },
+  'sun.speed.min': { nl: '{n} min/s', en: '{n} min/s' },
+  'sun.speed.hour': { nl: '{n} uur/s', en: '{n} h/s' },
+  'sun.speed.day': { nl: '{n} dag/s', en: '{n} day/s' },
+  'sun.moment': { nl: 'Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van {steps} (tijdstap {minutes} min, start 1 januari 2025)', en: 'Simulated moment: day {day} of 2025 · engine step {step} of {steps} (time step {minutes} min, starting 1 January 2025)' },
   'sun.scrubAria': { nl: 'Moment in het gesimuleerde jaar', en: 'Moment in the simulated year' },
   'sun.neutralTitle': { nl: 'Een kaartlaag kleurt de gebouwen naar datawaarde. Zon-kleur en nacht zijn daarom uit; de richting van het licht blijft de klok volgen.', en: 'A map layer colours the buildings by data value. Sun colour and night are therefore off; the direction of the light keeps following the clock.' },
   'sun.neutral': { nl: 'laag actief - licht neutraal', en: 'layer active - light neutral' },
-  'sun.speedLabel': { nl: '1 dag / 20 s', en: '1 day / 20 s' },
   'sun.phase.night': { nl: 'nacht', en: 'night' },
   'sun.phase.twilight': { nl: 'schemer', en: 'twilight' },
   'sun.phase.golden': { nl: 'gouden uur', en: 'golden hour' },
@@ -1272,13 +1258,10 @@ export const LABELS = {
   'onboarding.step2.b': { nl: ' lezen de kengetallen en grafieken mee.', en: ' the key figures and charts read along.' },
   'onboarding.step3.a': { nl: 'De ', en: 'The ' },
   'onboarding.step3.b': { nl: ' toont de netinfrastructuur.', en: ' shows the grid infrastructure.' },
-  'onboarding.hint.a': { nl: 'Later terugzien? Klik op ', en: 'Want to see this again? Click ' },
-  'onboarding.hint.b': { nl: ' rechtsboven.', en: ' at the top right.' },
   'capex.dialog.countA': { nl: 'Meegerekend: ', en: 'Counted: ' },
   'capex.dialog.countB': { nl: ' van de ', en: ' of the ' },
   'capex.dialog.countC': { nl: ' assets die deze doorrekening heeft.', en: ' assets this run has.' },
-  'controls.customNote.a': { nl: 'Een handmatige schuif zet het scenario op ', en: 'Moving a slider by hand sets the scenario to ' },
-  'controls.customNote.b': { nl: ' en herrekent het jaar.', en: ' and recomputes the year.' },
+  'controls.customNote': { nl: 'Een handmatige schuif zet het scenario op ', en: 'Moving a slider by hand sets the scenario to ' },
 
   // --- The ⓘ texts the engine does not serve -----------------------------------------------------------------
   // Rows here back the sliders and scenarios the engine sends no help text for — the scenario rows get
@@ -1411,6 +1394,7 @@ export const LABELS = {
   'rc.tool.zoom': { nl: 'Zoomen — sleep naar rechts om in te zoomen, naar links om uit te zoomen; dubbelklik voor het hele bereik', en: 'Zoom — drag right to zoom in, left to zoom out; double-click for the whole range' },
   'rc.tool.pan': { nl: 'Verschuiven — sleep de grafiek door de tijd', en: 'Pan — drag the chart through time' },
   'rc.tool.ylock': { nl: 'Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek', en: 'Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak' },
+  'rc.tool.shadows': { nl: 'Schaduwen op de kaart — te zien tijdens het afspelen op {speed} of langzamer', en: 'Shadows on the map — shown while the year plays at {speed} or slower' },
   'rc.prof.noCarrierSeries': { nl: 'Geen tijdreeks voor {carrier}', en: 'No time series for {carrier}' },
   'rc.prof.noCarrierSeriesNote': { nl: 'De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen.', en: 'The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier.' },
   'rc.prof.noYearSeries': { nl: 'Geen jaarreeks voor consumptie en productie', en: 'No year series for consumption and production' },
@@ -1483,9 +1467,6 @@ export function getLang(): Lang {
  * `{t('...')}` re-renders itself when the header switch flips — no page reload, no per-component wiring.
  */
 export function t(key: LabelKey, lang: Lang = langState.current): string {
-  // Key-display mode (the switch's third position): return the row name itself, so a screenshot of
-  // the running app is self-annotating — the visible text IS the row in this table. i18next calls it `cimode`.
-  if (lang === 'key') return key
   const row = LABELS[key]
   return (lang === 'en' && row.en) || row.nl
 }
@@ -1494,9 +1475,6 @@ export function t(key: LabelKey, lang: Lang = langState.current): string {
  * Read a label and fill its `{placeholders}` — the table stays readable ("Pand met {n} adressen: {id}")
  * instead of being split into prefix/infix rows. An unknown placeholder is left untouched, so a typo shows up
  * on screen rather than silently disappearing.
- *
- * Key-display mode needs no branch of its own: `t()` hands back the bare key, which contains no `{…}`, so the
- * replace below is a no-op and the screen shows the row name — exactly what the mode is for.
  */
 export function tf(key: LabelKey, vars: Readonly<Record<string, string | number>>, lang: Lang = langState.current): string {
   return t(key, lang).replace(/\{(\w+)\}/g, (whole, name: string) =>

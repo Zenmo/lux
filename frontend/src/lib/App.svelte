@@ -10,6 +10,9 @@
   import CompanyPanel from './components/output/CompanyPanel.svelte'
   import MapView from './components/map/MapView.svelte'
   import GcPicker from './components/map/GcPicker.svelte'
+  import MapLayersControl from './components/map/MapLayersControl.svelte'
+  import MapFilterButton from './components/map/MapFilterButton.svelte'
+  import MapLegendWindow from './components/map/MapLegendWindow.svelte'
   import FilterPanel from './components/input/FilterPanel.svelte'
   import EHubCard from './components/input/EHubCard.svelte'
   import EHubSelectionBanner from './components/input/EHubSelectionBanner.svelte'
@@ -19,7 +22,7 @@
   import Onboarding from './components/common/Onboarding.svelte'
   import AppHeader from './components/header/AppHeader.svelte'
   import { configureResults } from './results'
-  import { sunClock } from './map/sunClock.svelte.js'
+  import { sunClock, setTimeStep } from './map/sunClock.svelte.js'
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
     getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues } from './api.js'
@@ -30,6 +33,7 @@
   import { bucketsFor, bucketOf, overlayDef, projectTypeOf, loadedOverlays,
     parseActiveMapOverlayTypes, ordinalOf, isCategorical, ENERGY_LABEL_ORDER,
     parkingOrdinalOfBuilding } from './overlays'
+  import { buildingTypeOf } from './map/buildingTypes'
   import { registerMapClickHandler, dispatchMapClick, uiModeState, setUiMode } from './uimode.svelte'
   import { activeKey, applyFilters, buildFacts, filterDef, filterMenu, presenceOf } from './filters'
   import { isCompanyGc } from './company'
@@ -115,7 +119,6 @@
   // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
   let net = $state(null)         // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
   let showNet = $state(true)     // net-laag aan/uit
-  let knelpunt = $state(false)   // trafo's kleuren naar belasting (piek/capaciteit) i.p.v. station-type
   let chargers = $state(null)    // publieke laadpalen (Open Charge Map), statische laag
   let showChargers = $state(false)
   let congestie = $state(null)   // grid congestion (national capacity map), feeder-area choropleth
@@ -127,13 +130,18 @@
   let showFeeders = $state(false)
   let feederLevel = $state('LV') // which level to show: LV (LV transformer) / MV / HV
   let catalog = $state(null)     // slider catalog (live mode only)
+  // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
+  // switch's fetch resolves. Lets the template hold back a project's inputTabs override until the catalog
+  // it reads sliders from actually matches (issue #258: applying it against the previous dataset's catalog
+  // mid-switch logged false "not found" errors for ids that only exist on the new one).
+  let catalogDataset = $state(null)
   let sliderValues = $state({})  // id -> current value (drives the controls)
   let live = $state(false)       // engine server reachable?
   let loading = $state(true)
   let busy = $state(false)       // a recompute is in flight
   let error = $state(null)
 
-  // Splash screen: shown on every start; reachable again via the ? button.
+  // Splash screen: shown on every start.
   let showIntro = $state(true)
   function closeIntro() {
     showIntro = false
@@ -329,28 +337,15 @@
     for (const conn of geo?.connections ?? []) parentOf.set(conn.id, conn.parentId)
     return parentOf
   })
-  // A connection's grid loop: walk up the parent chain to the first SUBMV/MVMV/HVMV node.
-  const LOOP_TYPES = new Set(['SUBMV', 'MVMV', 'HVMV'])
-  function loopOf(gcId) {
-    let id = connParent.get(gcId) ?? null
-    const seen = new Set()
-    let last = id
-    while (id && !seen.has(id)) {
-      seen.add(id)
-      const node = nodeById.get(id)
-      if (!node) break
-      last = id
-      if (LOOP_TYPES.has(node.type)) return id
-      id = node.parentId ?? null
-    }
-    return last
-  }
-  // The GRID_NEIGHBOURS overlay needs the MV ring specifically (a SUBMV node) — `loopOf` above stops at
-  // the first SUBMV/MVMV/HVMV node, which is correct for the FILTER mode but too loose here: an MVMV
-  // transformer that isn't part of a ring would otherwise be miscounted as its own loop. Walking through
-  // to an actual SUBMV node and returning nothing when there is none keeps a building/transformer that
-  // hangs under no ring as unknown, with no legend row of its own.
+  // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
+  // and the loop filter now agree on that. The filter used to walk up to the first
+  // SUBMV/MVMV/HVMV node and, failing that, keep the last node it passed, so an ordinary transformer
+  // could stand in for a ring and a model without a single ring still produced 'loops' the overlay
+  // never painted. Returning nothing when there is no ring keeps a building or transformer that hangs
+  // under none out of the filter, and out of the legend.
   const MV_RING_TYPE = 'SUBMV'
+  /** Every MS ring the model carries, in the grid-node structure's own order. */
+  const ringNodeIds = $derived((geo?.gridNodes ?? []).filter((node) => node.type === MV_RING_TYPE).map((node) => node.id))
   /** A grid node's MV ring: the node itself if it's SUBMV, otherwise its first SUBMV ancestor. */
   function ringOfNode(nodeId) {
     let id = nodeId ?? null
@@ -364,7 +359,7 @@
     }
     return null
   }
-  /** A connection's MV ring: that of the transformer it hangs from. */
+  /** A connection's MV ring: that of the transformer it hangs from, null when it hangs under none. */
   function ringOfConn(gcId) { return ringOfNode(connParent.get(gcId) ?? null) }
   // A transformer's load ratio, per direction (offtake / feed-in / both).
   function nodeRatioOf(node, dir) {
@@ -382,7 +377,15 @@
   // produces the list of ranks in use.
   const overlayPaint = $derived.by(() => {
     const id = mapOverlay
-    if (id === 'DEFAULT') return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {} }
+    // DEFAULT carries no value, so no ranks: it colours each building by the type of its connections.
+    if (id === 'DEFAULT') {
+      const buildingTypes = {}
+      for (const [pandid, ids] of pandConns) {
+        const type = buildingTypeOf(ids.map((gcId) => gcRows.get(gcId)))
+        if (type) buildingTypes[pandid] = type
+      }
+      return { id, ranks: {}, rankList: [], widths: {}, nodeRanks: {}, buildingTypes }
+    }
     const projectType = projectTypeOf(dataset)
     // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
     // colour a connection without a building as a dot — removed in #157.)
@@ -392,8 +395,7 @@
       // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
       // iteration order, so a ring keeps its rank as buildings come and go. Empty rings still get a
       // rank, since their node and transformers still colour on the map.
-      const ringIds = (geo?.gridNodes ?? []).filter((node) => node.type === MV_RING_TYPE).map((node) => node.id)
-        .sort((idA, idB) => String(idA).localeCompare(String(idB), 'en', { numeric: true }))
+      const ringIds = [...ringNodeIds].sort((idA, idB) => String(idA).localeCompare(String(idB), 'en', { numeric: true }))
       const rankByRing = new Map(ringIds.map((rid, index) => [rid, index + 1]))
       for (const rank of rankByRing.values()) { ranksInUse.add(rank); widths[rank] = 1.6 }
       // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
@@ -496,28 +498,6 @@
     return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
   })
 
-  // Legend rows for GRID_NEIGHBOURS: one row per MS ring (with its building count), plus one row for
-  // buildings under no ring — that row carries no rank and paints with the unknown swatch, like the
-  // other overlays.
-  const loopLegend = $derived.by(() => {
-    if (mapOverlay !== 'GRID_NEIGHBOURS') return []
-    const counts = new Map()
-    for (const rank of Object.values(overlayPaint.ranks)) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    // No `color` field here: MapOverlayStrip looks up the swatch itself via overlayVar('GRID_NEIGHBOURS',
-    // rank) in the style-guide table, so a colour here would just be a second, unread source of truth.
-    const rows = Object.entries(overlayPaint.ringByRank ?? {})
-      .map(([rank, nodeId]) => ({ rank: Number(rank), nodeId, count: counts.get(Number(rank)) ?? 0 }))
-      .sort((rowA, rowB) => rowA.rank - rowB.rank)
-    let ranked = 0
-    for (const count of counts.values()) ranked += count
-    // Count against the buildings this layer ALSO ranked — `ranks` is filled from `pandConns`, so by
-    // construction that is the same set. Until WP1 this used the feature count of the static geojson: a
-    // third list, which had to agree with neither `ranks` nor the map as drawn.
-    const unknown = Math.max(0, pandConns.size - ranked)
-    if (unknown) rows.push({ rank: 0, nodeId: 'unknown', count: unknown, unknown: true })
-    return rows
-  })
-
   // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
   // the state kept here is just what's active — filter panel open + mode, selected filter options,
   // manual-selection mode, and the two manual picker collections.
@@ -528,6 +508,7 @@
   let filterRegions = $state([])       // selected neighbourhoods (user's area picks)
   let manualSelected = $state([])      // manually selected connections
   let manualDeselected = $state([])    // manually deselected connections
+  let manualPicksAtStart = $state(null) // both manual collections as they stood when manual mode was entered
   let filterError = $state(null)       // the exact "filter returns nothing" message
 
   // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
@@ -543,15 +524,23 @@
   const regions = $derived(geo?.regions ?? [])
   const regionIds = $derived(new Set(regions.map((region) => String(region.id))))
   const gcFacts = $derived(buildFacts({
-    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf, geoIds, regionOf,
+    rows: data?.gridConnections ?? [], buildingOf: engineBuildingOf, loopOf: ringOfConn, geoIds, regionOf,
   }))
-  const loopIds = $derived(new Set(gcFacts.map((fact) => fact.loopId).filter(Boolean)))
-  const presence = $derived(presenceOf(gcFacts, loopIds, regionIds))
+  const gridLoopIds = $derived(new Set(ringNodeIds.map(String)))
+  const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
   const filterMenuRows = $derived(filterMenu(presence))
   const pickers = $derived({ loops: filterLoops, manualSelected, manualDeselected, regions: filterRegions })
   const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
   const selectionIds = $derived(filterResult.ids)
   const filterPrompt = $derived(filterResult.promptKey ? t(filterResult.promptKey) : null)
+  /** The loop filter is on and its pick is still outstanding — the panel locks down until it lands. */
+  const awaitingGridLoop = $derived(
+    activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP') && filterLoops.length === 0)
+  const sameIds = (idsA, idsB) => idsA.length === idsB.length && idsA.every((id) => idsB.includes(id))
+  /** "Wis handmatige selectie" takes back the clicks of the manual session that is still open, so it only
+   *  has something to do between "Handmatige selectie" and "Selectie voltooien", after a click. */
+  const canClearManual = $derived(manualMode && manualPicksAtStart !== null
+    && !(sameIds(manualSelected, manualPicksAtStart.selected) && sameIds(manualDeselected, manualPicksAtStart.deselected)))
   /** What the group results are named after: the active filters, in the order they were turned on. */
   const filterSummary = $derived(activeFilters.map((filter) => (filter.arg ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}` : t(filterDef(filter.id).labelKey))).join(' + '))
 
@@ -577,32 +566,62 @@
   }
   // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
   function removeFilter(key) {
+    if (key === 'GRIDTOPOLOGY_SELECTEDLOOP') { cancelGridLoopFilter(); return }
     const next = activeFilters.filter((filter) => activeKey(filter) !== key)
     if (next.length === 0) { clearAllFilters(); return }
     commitFilters(next, true)
   }
+  function cancelGridLoopFilter() {
+    filterLoops = []
+    filterError = null
+    const next = activeFilters.filter((filter) => filter.id !== 'GRIDTOPOLOGY_SELECTEDLOOP')
+    if (next.length === 0) clearAllFilters()
+    else commitFilters(next, true)
+  }
+  const GRID_LOOP_OVERLAY = 'GRID_NEIGHBOURS'
+  let overlayBeforeLoopPick = $state(null)
+  $effect(() => {
+    const awaiting = awaitingGridLoop
+    // untrack: this both reads and writes `mapOverlay`, which as a reactive read would retrigger the
+    // effect it just changed. `awaiting` above is the one dependency it should have.
+    untrack(() => {
+      if (awaiting) {
+        if (mapOverlay === GRID_LOOP_OVERLAY) return
+        if (!overlaySlots.some((slot) => slot.def.id === GRID_LOOP_OVERLAY && slot.enabled)) return
+        overlayBeforeLoopPick = mapOverlay
+        selectOverlay(GRID_LOOP_OVERLAY)
+      } else if (overlayBeforeLoopPick !== null) {
+        const previous = overlayBeforeLoopPick
+        overlayBeforeLoopPick = null
+        if (mapOverlay === GRID_LOOP_OVERLAY) selectOverlay(previous)
+      }
+    })
+  })
   // Clears grid-loop/manual collections and turns off manual-selection mode.
   function clearAllFilters() {
     activeFilters = []; filterLoops = []; filterRegions = []; manualSelected = []; manualDeselected = []
-    manualMode = false; filterError = null
+    manualMode = false; manualPicksAtStart = null; filterError = null
     if (scopeSel?.kind === 'selection') { scopeSel = null; selectedGcId = null }
   }
   function setThreshold(key, value) {
     commitFilters(activeFilters.map((filter) => (activeKey(filter) === key ? { ...filter, threshold: value } : filter)), true)
   }
-  // Toggles manual mode and, the first time, adds the MANUAL_SELECTION filter (which may return zero).
+  // Toggles manual mode. It adds no filter by itself: the MANUAL_SELECTION chip appears with the first
+  // building actually clicked (toggleManualIds), so an active filter always stands for a real pick.
+  // Entering the mode records the picks it starts from, for clearManualSelection to go back to.
   function toggleManualMode() {
     manualMode = !manualMode
-    if (manualMode && !activeFilters.some((filter) => filter.id === 'MANUAL_SELECTION')) {
-      commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
-    }
+    manualPicksAtStart = manualMode ? { selected: [...manualSelected], deselected: [...manualDeselected] } : null
   }
-  // Clears both manual collections and turns the filter off.
+  // Takes back the clicks of the open manual session only — picks from an earlier, finished session stay —
+  // and keeps the mode on, so the user can pick again. The chip goes when no manual pick is left.
   function clearManualSelection() {
-    manualSelected = []; manualDeselected = []; manualMode = false; filterError = null
-    const next = activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION')
-    if (next.length === 0) clearAllFilters()
-    else commitFilters(next, true)
+    if (!manualPicksAtStart) return
+    manualSelected = [...manualPicksAtStart.selected]
+    manualDeselected = [...manualPicksAtStart.deselected]
+    filterError = null
+    const nothingPicked = manualSelected.length === 0 && manualDeselected.length === 0
+    commitFilters(nothingPicked ? activeFilters.filter((filter) => filter.id !== 'MANUAL_SELECTION') : [...activeFilters], true)
   }
 
   /**
@@ -635,9 +654,11 @@
       commitFilters([...activeFilters, { id: 'MANUAL_SELECTION' }], true)
     }
   }
-  // Walk the clicked building's parent chain to its loop node and toggle it.
-  function toggleLoopOfIds(ids) {
-    const loop = ids.map((id) => loopOf(id)).find(Boolean)
+  // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
+  // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
+  // picks nothing at all — an ordinary trafo is not a loop.
+  function toggleLoopOfClick(click) {
+    const loop = clickedConnIds(click).map((id) => ringOfConn(id)).find(Boolean) ?? ringOfNode(click.nodeId ?? null)
     if (!loop) return
     const loops = new Set(filterLoops)
     if (loops.has(loop)) loops.delete(loop); else loops.add(loop)
@@ -647,10 +668,12 @@
   // Map click in FILTER mode (shared with EHUBSELECTION): the manual picker first, then the loop picker;
   // every other filter is panel-only and a click does nothing.
   registerMapClickHandler('FILTER', (click) => {
-    const ids = clickedConnIds(click)
-    if (!ids.length) return
-    if (manualMode) { toggleManualIds(ids); return }
-    if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfIds(ids)
+    if (manualMode) {
+      const ids = clickedConnIds(click)
+      if (ids.length) toggleManualIds(ids)
+      return
+    }
+    if (activeFilters.some((filter) => filter.id === 'GRIDTOPOLOGY_SELECTEDLOOP')) toggleLoopOfClick(click)
   })
 
   // Opening shows the panel and switches to FILTER mode; closing clears filters and returns to DEFAULT.
@@ -779,7 +802,7 @@
       ehubState.hasContracts = !!response.hasContracts
       if (response.results) {
         data = response.results
-        if (catalog) catalog.scenario = response.results.scenario
+        applyScenarioState(response.results)
       }
       resetCapacitySharingSettings()
       setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
@@ -805,7 +828,7 @@
       ehubState.hasContracts = !!response.hasContracts
       if (response.results) {
         data = response.results
-        if (catalog) catalog.scenario = response.results.scenario
+        applyScenarioState(response.results)
       }
       if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
     } catch (err) {
@@ -868,7 +891,7 @@
 
   async function afterCustomGcChange(response, unrunId) {
     applyServerState(response)
-    if (response?.scenario && catalog) catalog.scenario = response.scenario
+    applyScenarioState(response)
     markUnrun(unrunId)
     const [freshGeo, freshCatalog] = await Promise.all([
       getGeo(dataset).catch(() => null),
@@ -877,6 +900,7 @@
     if (freshGeo) geo = freshGeo
     if (freshCatalog) {
       catalog = freshCatalog
+      catalogDataset = dataset
       sliderValues = initSliderValues(freshCatalog)
     }
   }
@@ -1013,43 +1037,14 @@
   // wouldn't light up even though a building would. It rides along separately here so the existing
   // layers (rings, building fill) keep their own source and only the asset dots read it.
   const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
-  // Transformer load for map colouring, from the bulk results scalars: worst peak (offtake or
-  // |feed-in|) over capacity; null without capacity or a computed result.
-  const nodeLoads = $derived.by(() => {
-    const out = {}
-    for (const node of data?.gridNodes ?? []) {
-      const cap = node.capacity_kW ?? 0
-      out[node.id] = cap > 0 && (node.peakLoad_kW != null || node.peakFeedin_kW != null)
-        ? Math.max(node.peakLoad_kW ?? 0, -(node.peakFeedin_kW ?? 0), 0) / cap
-        : null
-    }
-    return out
-  })
 
-  // Baseline for scenario comparison: the KPIs of "Huidige situatie" (current situation) per dataset.
-  // Captured from the same read as the results column itself (see the $effect below) so the column's
-  // numbers and its deltas never come from two different APIs. Idempotent and keyed per dataset, so a
-  // duplicate or overtaken read can't corrupt it; it survives a scenario switch.
-  let baselines = $state({})
-  function captureBaseline(datasetId, result) {
-    if (!result || result.scenario !== 'Huidige situatie' || !result.kpis) return
-    // Area only: since the map-click scope migration the column also reads single connections and
-    // building totals, which carry the same KPI keys — without this guard the next map click during
-    // "Huidige situatie" would overwrite the area baseline with one connection's. The static snapshot
-    // has no scope block and IS the area, hence the default.
-    if ((result.scope?.kind ?? 'model') !== 'model') return
-    // untrack: this reads `baselines` to copy it and writes it back. A plain reactive read would
-    // register a dependency on the very state it changes — an infinite update loop. The function must
-    // be safe to call directly since the read now comes from one place.
-    untrack(() => { baselines = { ...baselines, [datasetId]: result.kpis } })
-  }
-  const baseline = $derived(baselines[dataset] ?? null)
 
   // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
   // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
-  // every write path funnels through. Both servers share the same in-process engine, so what POST
-  // /values just returned is already available here. Without a live engine there is no typesafe API:
-  // `data` is the static snapshot, which shares the same field names and passes through unchanged.
+  // every write path funnels through. The API server and every write route share the same in-process
+  // engine, so what POST /values just returned is already available here. Without a live engine there is
+  // no typesafe API: `data` is the static snapshot, which shares the same field names and passes through
+  // unchanged.
   //
   // The column keeps showing its previous numbers until this read lands, even though `busy` already
   // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
@@ -1073,17 +1068,11 @@
     const isLive = live
     const scope = resultsScope
     if (!snapshot) { results = null; resultsPending = false; return }
-    if (!isLive) { results = snapshot; captureBaseline(datasetId, snapshot); resultsPending = false; return }
+    if (!isLive) { results = snapshot; resultsPending = false; return }
     let cancelled = false
     resultsPending = true
     getResultsData(datasetId, scope ?? undefined)
       .then((result) => {
-        // Outside the cancel guard on purpose: the baseline capture is idempotent (per dataset, only
-        // from a current-situation read), so a read that gets overtaken by a fast follow-up recompute
-        // must still capture it — otherwise the shared-link flow, which applies a Custom state right
-        // after the first load, would lose the current-situation baseline and every delta would
-        // silently disappear.
-        captureBaseline(datasetId, result)
         if (!cancelled) results = result
       })
       .catch((err) => { if (!cancelled) console.error('[results-data] read failed', err) })
@@ -1097,7 +1086,7 @@
   // state, writes only history (not state) — so no effect loop.
   $effect(() => {
     const datasetId = dataset
-    const scenario = catalog?.scenario
+    const scenario = scenarioNameOf(catalog?.scenarioUUID)
     const sliderState = sliderValues
     const params = new URLSearchParams()
     params.set('ds', datasetId)
@@ -1128,6 +1117,7 @@
     manualSelected = []
     manualDeselected = []
     manualMode = false
+    manualPicksAtStart = null
     filterError = null
     // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
     // Contracts themselves belong to that project's session (the server keeps one per dataset), so
@@ -1179,6 +1169,7 @@
       // against them.
       const engineValues = initSliderValues(catalogData)
       catalog = catalogData
+      catalogDataset = datasetId
       sliderValues = engineValues
       data = initialResults
       live = true
@@ -1203,7 +1194,12 @@
       pendingHashApply = null
       if (hashState) {
         const body = {}
-        if (hashState.scenario && hashState.scenario !== catalogData.scenario) body.scenario = hashState.scenario
+        if (hashState.scenario && hashState.scenario !== scenarioNameOf(catalogData.scenarioUUID, catalogData)) {
+          // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
+          // so it is resolved against the catalog that was just read rather than stored in the link.
+          const picked = (catalogData.scenarios ?? []).find((m) => m.scenarioNameDutch === hashState.scenario || m.scenarioNameEnglish === hashState.scenario)
+          if (picked) body.scenarioUUID = picked.scenarioUUID
+        }
         if (hashState.sliders) {
           const changedValues = {}
           for (const [id, value] of Object.entries(hashState.sliders)) {
@@ -1212,16 +1208,20 @@
           }
           // On a scenario switch ALL values go along: the scenario moves the sliders itself, so a difference
           // taken before that switch says nothing about what still needs adjusting after the presets land.
-          if (body.scenario) Object.assign(changedValues, hashState.sliders)
+          if (body.scenarioUUID) Object.assign(changedValues, hashState.sliders)
           if (Object.keys(changedValues).length) body.values = changedValues
         }
-        if (body.scenario || body.values) {
+        if (body.scenarioUUID || body.values) {
           postValues(datasetId, body).then(async (recomputed) => {
             if (cancelled()) return
             data = recomputed
             try {
               const freshCatalog = await getCatalog(datasetId)
-              if (!cancelled()) { catalog = freshCatalog; sliderValues = initSliderValues(freshCatalog) }
+              if (!cancelled()) {
+                catalog = freshCatalog
+                catalogDataset = datasetId
+                sliderValues = initSliderValues(freshCatalog)
+              }
             } catch { /* ignore */ }
           }).catch(() => {})
         }
@@ -1235,6 +1235,7 @@
         if (cancelled()) return
         data = snapshot
         catalog = null
+        catalogDataset = null
         live = false
         // Static map topology (optional, non-blocking) so the map still appears without an engine.
         fetch(`data/${datasetId}.geo.json`, { cache: 'no-store' })
@@ -1259,6 +1260,13 @@
 
   // Remember the basemap choice across reloads; 'kaart' already follows the theme (see resolvedBasemap).
   $effect(() => { const value = basemap; try { localStorage.setItem('lux-basemap', value) } catch { /* ignore */ } })
+
+  // The year's clock steps in the run's own time step, so every moment it shows is a row the engine computed.
+  // untrack: setTimeStep reads the clock itself, which must not make this effect re-run on every tick.
+  $effect(() => {
+    const stepH = results?.timeParameters?.timeStep_h ?? data?.timeParameters?.timeStep_h
+    untrack(() => setTimeStep(stepH))
+  })
 
   // The header can wrap to two rows on a narrow window, which changes every fixed size below it. This
   // effect only reads the <header> element's own height and writes it (+13px) to --lux-header-gap on
@@ -1287,12 +1295,11 @@
 
   // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
   // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-  // makes labels longer, the sun clock appears next to the sun switch, legend and sun disappear with the
-  // map or during the company portal, and the "static data" warning comes and goes with the engine. This
-  // sibling effect re-runs the same fit after any of those, one frame later — by then the new widths are
-  // laid out and getBoundingClientRect tells the truth.
+  // makes labels longer, the clock's speed changes its words, and the "static data" warning comes and
+  // goes with the engine. This sibling effect re-runs the same fit after any of those, one frame later —
+  // by then the new widths are laid out and getBoundingClientRect tells the truth.
   $effect(() => {
-    void live; void geo; void portalOpen; void sunClock.enabled; void langState.current
+    void live; void sunClock.speed; void langState.current
     if (typeof requestAnimationFrame === 'undefined') return
     const frameId = requestAnimationFrame(() => {
       const header = document.querySelector('header')
@@ -1304,9 +1311,9 @@
   // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
   // collected here and nothing reaches the model until the results column's Calculate band is pressed.
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
-  // the manual values on top, then does a single batched rapid run (CatalogServer.handleValues step 3).
+  // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
-  let stagedScenario = $state(null) // scenario name, waiting for the same press
+  let stagedScenario = $state(null) // scenario UUID (or the interface's Custom sentinel), waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
   // What the Calculate button counts, which is NOT `staged`. The button offers itself once something has
@@ -1375,7 +1382,7 @@
         }
         catalog = { ...catalog }
       }
-      if (response?.scenario && catalog) catalog.scenario = response.scenario
+      applyScenarioState(response)
       // The value is already applied in the model — resending it with the recompute would apply it
       // again, and asking a fleet already at 80.4% for 80% moves it again.
       const rest = { ...stagedValues }
@@ -1394,15 +1401,13 @@
   async function runCalculation() {
     if (!catalog || busy) return
     const body = {}
-    if (stagedScenario) body.scenario = stagedScenario
+    if (stagedScenario && isServedScenario(stagedScenario)) body.scenarioUUID = stagedScenario
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
-      // An empty body is a deliberate re-run: step 3 of handleValues recomputes whatever the model holds.
+      // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
       const response = await postValues(dataset, body)
       data = response
-      // No captureBaseline call here: `data = response` above is exactly the signal the `results` $effect
-      // reacts to, and that read captures the baseline — from the same payload the column itself uses.
       // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
       // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
       // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
@@ -1411,6 +1416,7 @@
       // after a manual edit), so no separate assignment is needed here.
       const catalogData = await getCatalog(dataset)
       catalog = catalogData
+      catalogDataset = dataset
       sliderValues = initSliderValues(catalogData)
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario presets can turn chargers on/off
       if (freshGeo) geo = freshGeo
@@ -1537,12 +1543,36 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
-  async function onScenarioPick(name) {
+  /** Does the engine actually serve this pick? "Custom" does not come from the catalog and has nothing to
+      apply — it only means "the sliders as you left them", which a manual edit already puts the session in. */
+  /** The Dutch/English display name of a scenario UUID, from the metadata the catalog serves. */
+  function scenarioNameOf(scenarioUUID, from = catalog) {
+    if (!scenarioUUID) return null
+    const meta = (from?.scenarios ?? []).find((m) => m.scenarioUUID === scenarioUUID)
+    if (!meta) return null
+    return langState.current === 'en' ? meta.scenarioNameEnglish : meta.scenarioNameDutch
+  }
+
+  function applyScenarioState(source) {
+    if (!catalog || !source) return
+    catalog.scenarioUUID = source.scenarioUUID ?? null
+  }
+
+  function isServedScenario(scenarioUUID) {
+    return (catalog?.scenarios ?? []).some((m) => m.scenarioUUID === scenarioUUID)
+  }
+
+  async function onScenarioPick(scenarioUUID) {
     if (!catalog || busy) return
+    // Custom: nothing reaches the engine, and the staged edits it stands for are deliberately KEPT.
+    if (!isServedScenario(scenarioUUID)) {
+      stagedScenario = scenarioUUID
+      return
+    }
     // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
     // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
     stagedValues = {}
-    stagedScenario = name
+    stagedScenario = scenarioUUID
     markUnrun(SCENARIO_EDIT)
     // Recomputes immediately rather than waiting for the Calculate button: a scenario switches assets
     // on/off (e.g. a neighbourhood battery, or B1/B2/B3), and those go through the grid topology the map
@@ -1557,7 +1587,7 @@
 
 {#if geo}
   <div class="fixed inset-0 z-0" data-testid="map-host" data-uimode={uiModeState.current} data-overlay={mapOverlay}>
-    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {knelpunt} {nodeLoads} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
+    <MapView {geo} {net} {chargers} {congestie} {storingen} {feeders} {showNet} {showChargers} {showCongestie} {congMode} {showStoringen} {showFeeders} {feederLevel} {viewDim} basemap={resolvedBasemap} {dataset}
              onselect={onMapConn} onselectnode={onMapNode} onbuilding={onMapBuilding} onbackground={onMapBackground}
              {overlayPaint} selection={mapSelection} drawing={customGcDrawing} />
   </div>
@@ -1566,14 +1596,18 @@
 <AppHeader
   logoHeight={LOGO_H} {logos} {showLogos} {showZenmo} {headerWrap} {live}
   {datasets} {dims} {basemaps}
-  bind:dataset bind:viewDim bind:basemap
-  bind:showNet bind:knelpunt bind:showCongestie bind:congMode
-  {geo} {portalOpen}
-  {mapOverlay} {resultsReady} {activeOverlayTypes}
-  bind:congestionDirection {loopLegend}
-  onselectoverlay={selectOverlay}
-  {filterOpen} onclickfilter={toggleFilterPanel} {selectionIds}
-  onhelp={() => (showIntro = true)} />
+  bind:dataset bind:viewDim bind:basemap />
+
+<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
+     legend folded against the top-right edge beside the results rail, and Kaartlagen and Gebouwlagen
+     bottom-left. None has anything to act on without a map, or under the portal. -->
+{#if geo && !portalOpen}
+  <MapLayersControl {dataset} overlay={mapOverlay} {resultsReady} {activeOverlayTypes}
+                    bind:showNet bind:showCongestie bind:congMode
+                    {congestionDirection} onselect={selectOverlay} ondirection={(d) => (congestionDirection = d)} />
+  <MapFilterButton open={filterOpen} count={selectionIds.length} onclick={toggleFilterPanel} />
+  <MapLegendWindow />
+{/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
      screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
@@ -1598,19 +1632,17 @@
 {/if}
 
 {#if filterOpen && data}
-  <!-- Floats over the map, so needs an opaque ground: solid surface + accent border/text keeps it
-       legible over any basemap, in both themes (contrast checked). -->
-  <div class="pointer-events-none fixed left-1/2 top-[var(--lux-header-offset)] z-40 -translate-x-1/2 rounded-full border border-accent bg-surface px-4 py-1.5 font-display text-lg tracking-wide text-accent shadow-md"
-       data-testid="filter-mode-title">{t('filter.title.mode')}</div>
+  <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this
+       is, and the banner sat in the middle of the map, over the buildings the mode asks you to click. -->
   <FilterPanel menu={filterMenuRows} active={activeFilters} {pickers} {manualMode} {selectionIds} {regions}
                ontoggleregion={(id) => { filterRegions = filterRegions.includes(id)
                  ? filterRegions.filter((regionId) => regionId !== id) : [...filterRegions, id]
                  commitFilters([...activeFilters], true) }}
                typeCensus={presence.types} total={gcFacts.length}
-               errorText={filterError} promptText={filterPrompt}
+               errorText={filterError} promptText={filterPrompt} awaitingLoop={awaitingGridLoop} {canClearManual}
                onpick={pickFilter} onremove={removeFilter} onclearall={clearAllFilters}
                ontogglemanual={toggleManualMode} onclearmanual={clearManualSelection}
-               onthreshold={setThreshold} onclose={toggleFilterPanel}
+               onthreshold={setThreshold} onclose={toggleFilterPanel} oncancelloop={cancelGridLoopFilter}
                onpickgc={(id) => { selectedGcId = id; if (live) scopeSel = { type: 'gc', id } }} />
 {/if}
 
@@ -1750,7 +1782,7 @@
       {/if}
       {#if live && catalog}
         <ControlPanel {catalog}
-                      inputTabs={inputTabs?.[dataset]}
+                      inputTabs={catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
                       bind:sliderValues
                       oninput={onSliderInput}
                       oncommit={onSliderCommit}
@@ -1803,7 +1835,7 @@
                       onback={() => (rightView = 'scope')}
                       onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                       onrunarea={runCalculation}
-                      onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+                      onresults={(res) => { data = res; applyScenarioState(res) }} />
       {:else if customGcAwaitingResults}
         <section class="lux-panel p-4" data-testid="customgc-no-results">
           <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
@@ -1818,7 +1850,7 @@
              here, for a second reason: #213 says on the charts themselves that they are older than the
              settings on the left, and both statements have to count the same edits. -->
         <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                      highlightId={selectedGcId} {baseline} {unrun}
+                      highlightId={selectedGcId} {unrun} scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
                       onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
       {:else}
         <!-- The first read is still in flight, or it failed (the reason is in the console). -->
@@ -1840,9 +1872,9 @@
   }
 
   /* Three zones, roughly matching the original's layout: left rail (scenario/types/card), map, right
-     rail (results tabs). --lux-header-offset clears more than the rails' own padding-top, since it also
-     covers things that float OVER the map (notices, the mode title, the building picker); that token
-     lives in lux-tokens.css.
+     rail (results tabs). Things that float OVER the map (notices, panels, the building picker) start at
+     --lux-header-offset, which is the rails' own padding-top — plus the Calculate bar's height while that
+     bar is on screen; the token lives in lux-tokens.css.
 
      The map is intentionally NOT a grid column: it's full-bleed behind the whole grid, with both rails
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which

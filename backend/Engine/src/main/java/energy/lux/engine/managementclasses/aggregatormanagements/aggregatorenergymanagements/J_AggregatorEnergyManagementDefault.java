@@ -6,8 +6,6 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
@@ -19,7 +17,6 @@ import java.util.*;
 /**
  * J_AggregatorManagementDefault
  */
-@JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE, setterVisibility = Visibility.NONE, creatorVisibility = Visibility.NONE)
 public class J_AggregatorEnergyManagementDefault implements I_AggregatorEnergyManagement {
     private EnergyCoop energyCoop;
     private J_TimeParameters timeParameters;

@@ -169,6 +169,8 @@ public class J_EAStorageHeat extends J_EAStorage {
         ambientEnergyAbsorbed_kWh = 0.0;
         temperatureStored_degC = temperature_degC;
         temperature_degC = initialTemperature_degC;
+        heatCharged_kWh = 0;
+        heatDischarged_kWh = 0;
         clear();
     }
 

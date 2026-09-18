@@ -1,6 +1,6 @@
 package energy.lux.parity;
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.node.*;
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.*;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.*;
@@ -11,10 +11,11 @@ import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.catalog.*;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.scenarios.I_Scenario;
+import energy.lux.uiservices.scenarios.ScenarioManager;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.HouseholdCookingSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.HouseholdPVSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatingSystemsSliders;
-import energy.lux.uiservices.scenarios.temporary.BusinessparkScenario;
 import energy.lux.loader.temporary.LoaderRandom;
 import java.nio.file.*;
 import java.util.*;
@@ -242,7 +243,7 @@ public final class ParityHarness {
         r.scopesCompared++;
         // aggregate: KPIs, bit-identical. Iterate GOLDEN's field names (headless must be a superset).
         JsonNode gk = g.path("kpis"), hk = h.path("kpis");
-        gk.fieldNames().forEachRemaining(k -> {
+        gk.propertyNames().forEach(k -> {
             r.kpiFieldsCompared++;
             double gv = gk.path(k).asDouble(Double.NaN), hv = hk.path(k).asDouble(Double.NaN);
             if (!bitsEqual(gv, hv)) {
@@ -255,7 +256,7 @@ public final class ParityHarness {
         JsonNode gcb = g.path("carrierBalances"), hcb = h.path("carrierBalances");
         if (gcb.isObject()) {
             List<String> carriers = new ArrayList<>();
-            gcb.fieldNames().forEachRemaining(carriers::add);
+            carriers.addAll(gcb.propertyNames());
             for (String carrier : carriers) {
                 JsonNode ga = gcb.path(carrier).path("values_kW");
                 JsonNode ha = hcb.path(carrier).path("values_kW");
@@ -298,7 +299,26 @@ public final class ParityHarness {
         return Double.doubleToLongBits(a) == Double.doubleToLongBits(b);
     }
 
-    /** Canonical scenario names as the UI radio (and InputCatalog/BusinessparkScenario) know them. */
+    /**
+     * Apply a scenario by its canonical UI NAME. The harness is name-keyed (goldens carry a name tag) while the
+     * scenario manager is UUID-keyed, so the project's scenario list is what bridges the two. An unknown name THROWS for
+     * the same reason {@link #normalizeScenario} does: a silent no-op turns this into a wrong-measurement machine.
+     */
+    private static EnergyModel applyNamedScenario(EnergyModel em, ProjectSettings projectData, String scenario) {
+        InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
+        ScenarioManager scenarioManager = catalog.getScenarioManager();
+        I_Scenario picked = null;
+        for (I_Scenario candidate : scenarioManager.getScenarios()) {
+            if (candidate.getScenarioNameDutch().equals(scenario)) {
+                picked = candidate;
+                break;
+            }
+        }
+        if (picked == null) throw new IllegalArgumentException("Project serves no scenario named: " + scenario);
+        return scenarioManager.applyScenarioByUUID(picked.getScenarioUUID(), em);
+    }
+
+    /** Canonical scenario names as the UI radio (and the project's scenario classes) know them. */
     private static final java.util.Set<String> CANONICAL_SCENARIOS = java.util.Set.of(
             "Huidige situatie", "2030: Netcongestie", "2030: Oplossing",
             "Toekomstplannen", "Buurtbatterij", "Waterstof", "Custom");
@@ -405,15 +425,15 @@ public final class ParityHarness {
             // 07-14 goldens. "Huidige situatie" (the branch above) is unaffected and stays the anchor path.
             // (Pre-existing on top of that, and unrelated: cooking/EV house-selection is aggregate-faithful, not
             // AnyLogic-bit-identical — LoaderRandom != AnyLogic stream.)
-            InputCatalog.forProject(em, projectData).applyScenario(em, scenario);
+            em = applyNamedScenario(em, projectData, scenario);
             em.f_updateActiveAssetsMetaData();
         } else {
             // BUSINESSPARK Current<->Future scenario apply (Milestone A). Runs on the freshly-loaded model, before
-            // the run. Default "Huidige situatie" re-applies Current (a faithful idempotent no-op) and keeps GB1 +
-            // Electrolyser1 paused, so this stays byte-identical to the pre-scenario BP baseline. rng is threaded
-            // for the Milestone B/C vehicle-creation draws and is UNUSED here (the vehicle layer is stubbed).
-            LoaderRandom scenarioRng = new LoaderRandom.Seeded(20240701L);
-            BusinessparkScenario.applyScenario(em, scenario, scenarioRng);
+            // the run, through the SAME ScenarioManager the server uses — the project's own scenario classes are
+            // the one definition of what a scenario does. Default "Huidige situatie" re-applies Current (a faithful
+            // idempotent no-op) and leaves GB1 + Electrolyser1 paused as loaded, so this stays byte-identical to
+            // the pre-scenario BP baseline.
+            em = applyNamedScenario(em, projectData, scenario);
         }
 
         em.f_runRapidSimulation();

@@ -1,8 +1,6 @@
 package energy.lux.engine;
 
 import static com.anylogic.engine.Utilities.traceln;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
@@ -11,8 +9,7 @@ import energy.lux.engine.optionlists.OL_ProfileUnits;
 /**
  * J_ProfilePointer
  */
-@// also stores full profiles to file. Maybe arrange a way to 'skip' this?
-JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE, setterVisibility = Visibility.NONE, creatorVisibility = Visibility.NONE)
+// also stores full profiles to file. Maybe arrange a way to 'skip' this?
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ProfilePointer {
     private String name = "";

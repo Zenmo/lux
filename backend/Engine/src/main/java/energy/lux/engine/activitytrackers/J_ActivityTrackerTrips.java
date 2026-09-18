@@ -22,6 +22,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     private List<TripRecord> tripRecords = new ArrayList<>();
     private Integer CSVRowIndex = null;
     private I_Vehicle vehicle;
+    private J_ActivityTrackerTrips originalTripTracker;
     private double nextEventStartTime_h;
     private double idleTimeToNextTrip_h;
     private double tripDistance_km;
@@ -335,6 +336,23 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     // Setters
     public void setVehicle(I_Vehicle vehicle) {
         this.vehicle = vehicle;
+    }
+
+    /**
+     * The tracker this one replaced, or null when this tracker is not a custom one. Set by the trip configurator
+     * and read by its reset: a custom tracker that replaces another custom one inherits that one's original, so
+     * the link is never more than one deep and reset always returns to the CSV-derived tracker.
+     */
+    public void setOriginalTripTracker(J_ActivityTrackerTrips originalTripTracker) {
+        this.originalTripTracker = originalTripTracker;
+    }
+
+    public J_ActivityTrackerTrips getOriginalTripTracker() {
+        return this.originalTripTracker;
+    }
+
+    public List<TripRecord> getTripRecords() {
+        return this.tripRecords;
     }
 
     // Getters

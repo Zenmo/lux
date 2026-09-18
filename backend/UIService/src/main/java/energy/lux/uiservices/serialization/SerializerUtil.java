@@ -1,15 +1,25 @@
 package energy.lux.uiservices.serialization;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class SerializerUtil {
 
     private static final JsonMapper objectMapper = JsonMapper.builder()
-            .changeDefaultVisibility(vc -> vc.withVisibility(PropertyAccessor.GETTER, JsonAutoDetect.Visibility.NONE))
+            .changeDefaultVisibility(vc -> vc
+                    .withFieldVisibility(JsonAutoDetect.Visibility.ANY)
+                    .withGetterVisibility(JsonAutoDetect.Visibility.NONE)
+                    .withIsGetterVisibility(JsonAutoDetect.Visibility.NONE)
+                    .withSetterVisibility(JsonAutoDetect.Visibility.NONE)
+                    .withCreatorVisibility(JsonAutoDetect.Visibility.NONE))
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            // Without this a final field is written and never read back, so it silently keeps whatever its
+            // initializer gave the fresh object: GridConnection.p_uid would be a NEW uuid on every restore
+            // while the maps keyed on it (c_scenarioMap_Current/_Future, additionalVehicles,
+            // mappingOfVehiclesPerCharger) still hold the old keys, and a final collection would come back empty.
+            .enable(MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS)
             .build();
 
     private SerializerUtil() {}

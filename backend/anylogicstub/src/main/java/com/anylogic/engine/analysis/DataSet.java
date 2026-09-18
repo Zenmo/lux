@@ -1,10 +1,13 @@
 package com.anylogic.engine.analysis;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreType;
+
 /**
  * anylogic-compat: minimal fixed-capacity X/Y sample series (AnyLogic's DataSet). A ring buffer once full,
  * matching AnyLogic semantics for the time-series/accumulator use here. MIGRATION_PLAN_FABLE §4:
  * "double[]-backed minimal class". Most uses are live-mode (unused in the headless rapid run).
  */
+@JsonIgnoreType
 public class DataSet {
     private final double[] xs, ys;
     private final int capacity;
