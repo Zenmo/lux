@@ -46,9 +46,10 @@ import java.util.*;
  * {@link Stored}.
  *
  * <p><b>Where the state lives.</b> The source keeps three maps on the single shared {@code UI_company} agent,
- * keyed by {@code GC.p_uid}. Headless there is no such agent, so the maps hang off the MODEL, in a weak map, so
- * a model that is swapped out (a Bedrijventerrein scenario reload does exactly that) takes its trip
- * configurations with it instead of leaking them onto the next one.
+ * keyed by {@code GC.p_uid}. Headless there is no such agent and there are no maps: the custom&rarr;original link
+ * is a field on {@link J_ActivityTrackerTrips}, and the menu grid, the weekly distance and the reset affordance
+ * are read back out of the custom tracker's own trip records. Nothing about a configuration sits beside the
+ * model, so it survives a model swap and rides into a saved scenario with the trackers themselves.
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
@@ -66,21 +67,6 @@ public final class TripConfiguration {
      */
     public record Stored(boolean[][] matrix, double weeklyTravelDistance_km, boolean dailyDistinctionEnabled,
                          Set<OL_Days> activeDays) {}
-
-    /** The three per-model maps of the source's shared UI_company agent. */
-    private static final class Store {
-        final Map<String, Map<OL_VehicleType, Stored>> buttons = new HashMap<>();
-        final Map<String, Map<OL_VehicleType, List<J_ActivityTrackerTrips.TripRecord>>> records = new HashMap<>();
-        final Map<String, Map<J_ActivityTrackerTrips, J_ActivityTrackerTrips>> customToOriginal = new HashMap<>();
-    }
-
-    private static final Map<EnergyModel, Store> STORES = Collections.synchronizedMap(new WeakHashMap<>());
-
-    private static Store store(EnergyModel em) {
-        synchronized (STORES) {
-            return STORES.computeIfAbsent(em, k -> new Store());
-        }
-    }
 
     // ---------------------------------------------------------------- the generator (verbatim)
 
@@ -156,13 +142,7 @@ public final class TripConfiguration {
             throw new IllegalArgumentException("De custom rijtijden configuratie is niet doorgevoerd: het "
                     + "weekrooster moet 7 x 24 zijn en de weekafstand groter dan 0 km.");
         }
-        Store s = store(em);
-        boolean[][] copy = copyOf(matrix);
-        s.buttons.computeIfAbsent(gc.p_uid, k -> new HashMap<>())
-                .put(vehicleType, new Stored(copy, weeklyTravelDistance_km, dailyDistinctionEnabled,
-                        new LinkedHashSet<>(activeDays)));
-        List<J_ActivityTrackerTrips.TripRecord> records = tripRecords(copy, weeklyTravelDistance_km);
-        s.records.computeIfAbsent(gc.p_uid, k -> new HashMap<>()).put(vehicleType, records);
+        List<J_ActivityTrackerTrips.TripRecord> records = tripRecords(copyOf(matrix), weeklyTravelDistance_km);
         return replaceAllCurrentTripTrackersWithCustom(em, gc, vehicleType, records);
     }
 
@@ -188,7 +168,7 @@ public final class TripConfiguration {
             J_ActivityTrackerTrips newCustomTripTracker =
                     new J_ActivityTrackerTrips(records, vehicle, chargePoint, timeParameters, timeVariables);
             replaceTripTracker(em, gc, currentTripTracker, newCustomTripTracker);
-            storeOriginalTripTracker(em, gc, currentTripTracker, newCustomTripTracker);
+            storeOriginalTripTracker(currentTripTracker, newCustomTripTracker);
             n++;
         }
         return n;
@@ -217,19 +197,16 @@ public final class TripConfiguration {
         newTripTracker.setStartIndex(em.p_timeVariables, chargePoint);
     }
 
-    /** {@code f_storeOriginalTripTracker} (:1913) — VERBATIM, re-link included. */
-    private static void storeOriginalTripTracker(EnergyModel em, GridConnection gc,
-                                                 J_ActivityTrackerTrips oldTripTracker,
+    /**
+     * {@code f_storeOriginalTripTracker} (:1913) — the source's re-link rule, written onto the tracker: replacing
+     * a tracker that is ALREADY custom passes its original along, so reset returns to the CSV original and never
+     * to a previous custom.
+     */
+    private static void storeOriginalTripTracker(J_ActivityTrackerTrips oldTripTracker,
                                                  J_ActivityTrackerTrips newTripTracker) {
-        Map<J_ActivityTrackerTrips, J_ActivityTrackerTrips> map =
-                store(em).customToOriginal.computeIfAbsent(gc.p_uid, k -> new HashMap<>());
-        J_ActivityTrackerTrips originalOfOld = map.get(oldTripTracker);
-        if (originalOfOld != null) {
-            map.put(newTripTracker, originalOfOld);
-            map.remove(oldTripTracker);
-        } else {
-            map.put(newTripTracker, oldTripTracker);
-        }
+        J_ActivityTrackerTrips originalOfOld = oldTripTracker.getOriginalTripTracker();
+        newTripTracker.setOriginalTripTracker(originalOfOld != null ? originalOfOld : oldTripTracker);
+        oldTripTracker.setOriginalTripTracker(null);
     }
 
     /**
@@ -239,38 +216,85 @@ public final class TripConfiguration {
      * @return how many vehicles were put back
      */
     public static int resetToOriginal(EnergyModel em, GridConnection gc) {
-        Store s = store(em);
-        Map<J_ActivityTrackerTrips, J_ActivityTrackerTrips> map = s.customToOriginal.get(gc.p_uid);
-        if (map == null || map.isEmpty()) return 0;
         int n = 0;
         for (I_Vehicle vehicle : new ArrayList<>(gc.c_vehicleAssets)) {
             J_ActivityTrackerTrips custom = vehicle.getTripTracker();
-            J_ActivityTrackerTrips original = custom != null ? map.get(custom) : null;
+            J_ActivityTrackerTrips original = custom != null ? custom.getOriginalTripTracker() : null;
             if (original == null) continue;
             original.setVehicle(vehicle); // the vehicle asset may have been replaced since (source's own comment)
             replaceTripTracker(em, gc, custom, original);
-            map.remove(custom);
+            custom.setOriginalTripTracker(null);
             n++;
         }
-        if (map.isEmpty()) s.customToOriginal.remove(gc.p_uid);
-        s.buttons.remove(gc.p_uid);
-        s.records.remove(gc.p_uid);
         return n;
     }
 
     /**
-     * {@code f_initializeVehicleTripsConfigurationMenuButtons} (:1945) — the stored grid for this connection and
-     * vehicle class, or {@code null} when there is none (the source then shows its default grid).
+     * {@code f_initializeVehicleTripsConfigurationMenuButtons} (:1945) — the grid this connection's vehicles of
+     * this class are driving, or {@code null} when none of them is on a custom tracker (the source then shows
+     * its default grid).
+     *
+     * <p>Read back out of the trip records rather than out of a stored copy, so it follows the model: the
+     * generator spreads the weekly distance evenly over the driving hours and merges contiguous hours into one
+     * record, so the grid is the hours the records cover and the distance is their sum. The two flags the grid
+     * cannot carry are inferred — a day is active when it has a driving hour, and the daily distinction is on
+     * when the active days do not all look the same.
      */
     public static Stored stored(EnergyModel em, GridConnection gc, OL_VehicleType vehicleType) {
-        Map<OL_VehicleType, Stored> perType = store(em).buttons.get(gc.p_uid);
-        return perType == null ? null : perType.get(vehicleType);
+        J_ActivityTrackerTrips custom = customTripTracker(gc, vehicleType);
+        if (custom == null) return null;
+
+        boolean[][] matrix = new boolean[DAYS][HOURS];
+        double weeklyTravelDistance_km = 0.0;
+        for (J_ActivityTrackerTrips.TripRecord record : custom.getTripRecords()) {
+            weeklyTravelDistance_km += record.distance_km();
+            for (int absoluteHour = (int) Math.floor(record.startTime_h()); absoluteHour < (int) Math.ceil(record.endTime_h()); absoluteHour++) {
+                if (absoluteHour >= 0 && absoluteHour < DAYS * HOURS) matrix[absoluteHour / HOURS][absoluteHour % HOURS] = true;
+            }
+        }
+
+        Set<OL_Days> activeDays = new LinkedHashSet<>();
+        for (int day = 0; day < DAYS; day++) {
+            for (int hour = 0; hour < HOURS; hour++) {
+                if (matrix[day][hour]) {
+                    activeDays.add(OL_Days.values()[day]);
+                    break;
+                }
+            }
+        }
+        return new Stored(matrix, weeklyTravelDistance_km, activeDaysDiffer(matrix, activeDays), activeDays);
     }
 
     /** Does this connection carry any custom trip configuration at all? Drives the dialog's "reset" affordance. */
     public static boolean hasCustom(EnergyModel em, GridConnection gc) {
-        Map<OL_VehicleType, Stored> perType = store(em).buttons.get(gc.p_uid);
-        return perType != null && !perType.isEmpty();
+        for (I_Vehicle vehicle : gc.c_vehicleAssets) {
+            J_ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
+            if (tripTracker != null && tripTracker.getOriginalTripTracker() != null) return true;
+        }
+        return false;
+    }
+
+    /** The custom tracker this connection's vehicles of one class are on, or null when none of them is. */
+    private static J_ActivityTrackerTrips customTripTracker(GridConnection gc, OL_VehicleType vehicleType) {
+        for (I_Vehicle vehicle : gc.c_vehicleAssets) {
+            if (vehicle.getVehicleType() != vehicleType) continue;
+            J_ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
+            if (tripTracker != null && tripTracker.getOriginalTripTracker() != null) return tripTracker;
+        }
+        return null;
+    }
+
+    private static boolean activeDaysDiffer(boolean[][] matrix, Set<OL_Days> activeDays) {
+        int firstActiveDay = -1;
+        for (int day = 0; day < DAYS; day++) {
+            if (!activeDays.contains(OL_Days.values()[day])) continue;
+            if (firstActiveDay < 0) {
+                firstActiveDay = day;
+            } else if (!Arrays.equals(matrix[day], matrix[firstActiveDay])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean[][] copyOf(boolean[][] m) {

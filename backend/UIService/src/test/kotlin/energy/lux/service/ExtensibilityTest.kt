@@ -26,7 +26,7 @@ class ExtensibilityTest {
         energyModel: EnergyModel,
     ) : SimulationSession(
         energyModel,
-        InputCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build()),
+        InputCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build(), null),
         "businesspark",
         false,
         "test",

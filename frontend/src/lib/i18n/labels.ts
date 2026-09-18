@@ -959,7 +959,7 @@ export const LABELS = {
   'company.trip.reset': { nl: '{n} voertuigen terug op hun oorspronkelijke rijtijden.', en: '{n} vehicles back on their original driving times.' },
   'company.loadErrorNote': { nl: 'Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.', en: 'Available in live mode only; “404” means the engine does not know this id.' },
   'company.selectScenario': { nl: 'Selecteer een scenario', en: 'Select a scenario' },
-  'company.customScenarioNote': { nl: 'Deze aansluiting staat op Custom omdat het projectbestand er geen scenario-record voor heeft.', en: 'This grid connection is set to Custom because the project file has no scenario record for it.' },
+  'company.customScenarioNote': { nl: 'Voor deze aansluiting is geen preset beschikbaar: het projectbestand heeft er geen scenario-record voor.', en: 'No preset is available for this grid connection: the project file has no scenario record for it.' },
   'company.trip.noVehicles': { nl: 'Deze aansluiting heeft geen voertuigen van dit type', en: 'This grid connection has no vehicles of this type' },
   'company.trip.configure': { nl: 'Configureer rijtijden ({n})', en: 'Configure driving times ({n})' },
   'company.trip.heading': { nl: 'Wanneer zijn deze voertuigen onderweg?', en: 'When are these vehicles on the road?' },
@@ -1263,8 +1263,7 @@ export const LABELS = {
   'capex.dialog.countA': { nl: 'Meegerekend: ', en: 'Counted: ' },
   'capex.dialog.countB': { nl: ' van de ', en: ' of the ' },
   'capex.dialog.countC': { nl: ' assets die deze doorrekening heeft.', en: ' assets this run has.' },
-  'controls.customNote.a': { nl: 'Een handmatige schuif zet het scenario op ', en: 'Moving a slider by hand sets the scenario to ' },
-  'controls.customNote.b': { nl: ' en herrekent het jaar.', en: ' and recomputes the year.' },
+  'controls.customNote': { nl: 'Een handmatige schuif zet het scenario op ', en: 'Moving a slider by hand sets the scenario to ' },
 
   // --- The ⓘ texts the engine does not serve -----------------------------------------------------------------
   // Rows here back the sliders and scenarios the engine sends no help text for — the scenario rows get

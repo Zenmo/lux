@@ -76,7 +76,7 @@ public class CompanyCatalogTest {
 
     @Test
     void catalogueEmitsAllFortyThreeControlsOfTheScreen() {
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
+        Map<String, Object> doc = CompanyCatalog.toMap(em, company);
         List<Map<String, Object>> controls = flatten(doc);
         assertEquals(EXPECT_TOTAL, controls.size(), "every UI_company control must be emitted, live or not");
 
@@ -94,7 +94,7 @@ public class CompanyCatalogTest {
 
     @Test
     void everyBlockedControlSaysWhyAndEveryLiveOneDoesNot() {
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
+        Map<String, Object> doc = CompanyCatalog.toMap(em, company);
         for (Map<String, Object> c : flatten(doc)) {
             String id = (String) c.get("id");
             boolean served = Boolean.TRUE.equals(c.get("served"));
@@ -114,7 +114,7 @@ public class CompanyCatalogTest {
         // G5-B4. These nine used to ship rendered-but-disabled with a hardcoded 0..500 range - an invented number,
         // on screen, unbadged. They are wired now that the replacement loops are bounded, and every range comes
         // from the source's own f_setCar/Van/TruckSliderPresets formulas over this connection's own fleet.
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
+        Map<String, Object> doc = CompanyCatalog.toMap(em, company);
         List<Map<String, Object>> vehicles = flatten(doc).stream()
                 .filter(c -> {
                     String id = (String) c.get("id");
@@ -182,7 +182,7 @@ public class CompanyCatalogTest {
         CompanyEffects.setGCCapacity(company, delivery0, CompanyEffects.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
 
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
+        Map<String, Object> doc = CompanyCatalog.toMap(em, company);
         for (Map<String, Object> c : flatten(doc)) {
             if ("sl_GCCapacityCompany".equals(c.get("id")) || "sl_GCCapacityCompany_Feedin".equals(c.get("id"))) {
                 assertEquals(physical, (Double) c.get("max"), 1e-9, c.get("id") + " max must be the physical capacity");
@@ -246,7 +246,7 @@ public class CompanyCatalogTest {
         // G5-B3. The heating radio is live for its four buildable types; option 4 ("Custom") has no case in
         // f_setHeatingType, so picking it would strip the heating installation and build nothing back. It is
         // refused at the door, and the row says so on screen.
-        Map<String, Object> doc = CompanyCatalog.toMap(em, company, CompanyCatalog.snapshot(company));
+        Map<String, Object> doc = CompanyCatalog.toMap(em, company);
         Map<String, Object> radio = flatten(doc).stream()
                 .filter(c -> "rb_heatingTypePrivateUI".equals(c.get("id"))).findFirst().orElseThrow();
         assertTrue(Boolean.TRUE.equals(radio.get("served")), "the heating radio is live for its four real types");

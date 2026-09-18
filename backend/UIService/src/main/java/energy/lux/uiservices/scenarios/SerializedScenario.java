@@ -1,10 +1,15 @@
 package energy.lux.uiservices.scenarios;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.serialization.SerializerUtil;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public class SerializedScenario implements I_Scenario{
 
+    private final UUID scenarioUUID;
     private final String scenarioNameDutch;
     private final String scenarioNameEnglish;
     private final String scenarioInfoDutch;
@@ -14,12 +19,20 @@ public class SerializedScenario implements I_Scenario{
 
     //Default constructor
     public SerializedScenario(String scenarioNameDutch, String scenarioNameEnglish, String scenarioInfoDutch, String scenarioInfoEnglish, String serializedEngineJSON){
+        this(UUID.randomUUID(), scenarioNameDutch, scenarioNameEnglish, scenarioInfoDutch, scenarioInfoEnglish, serializedEngineJSON);
+    }
+
+    public SerializedScenario(UUID scenarioUUID, String scenarioNameDutch, String scenarioNameEnglish, String scenarioInfoDutch, String scenarioInfoEnglish, String serializedEngineJSON){
+        if(scenarioUUID == null){
+            throw new RuntimeException("Can not create a scenario without an UUID.");
+        }
         if(scenarioNameDutch == null || scenarioNameDutch.isEmpty() || scenarioNameEnglish == null || scenarioNameEnglish.isEmpty()){
             throw new RuntimeException("Can not create a scenario without specifying the name (in both NL and EN).");
         }
         if(serializedEngineJSON == null || serializedEngineJSON.isEmpty()){
             throw new RuntimeException("Can not create a serialized scenario without passing the serialized Engine.");
         }
+        this.scenarioUUID = scenarioUUID;
         this.scenarioNameDutch = scenarioNameDutch;
         this.scenarioNameEnglish = scenarioNameEnglish;
         this.scenarioInfoDutch = scenarioInfoDutch;
@@ -28,6 +41,9 @@ public class SerializedScenario implements I_Scenario{
     }
 
 
+    public UUID getScenarioUUID(){
+        return scenarioUUID;
+    }
     public String getScenarioNameDutch(){
         return scenarioNameDutch;
     }
@@ -53,7 +69,35 @@ public class SerializedScenario implements I_Scenario{
         deserialized.p_cookingPatternCsv = energyModel.p_cookingPatternCsv;
         // Rebuilds the live DataSets / FlowsMaps that are deliberately left out of the save.
         deserialized.f_startAfterDeserialisation();
+        f_carryRapidRunDataOver(energyModel, deserialized);
         return deserialized;
+    }
+
+    /**
+     * Hand the results of the model being replaced to the one replacing it, so the run that follows has
+     * something to compare against: {@code f_runRapidSimulation} rotates {@code v_rapidRunData} into
+     * {@code v_previousRunData} before it computes, so what is copied here becomes "the picture before this
+     * scenario". {@code v_originalRapidRunData} rides along unrotated.
+     *
+     * <p>Paired on {@code p_uid} and driven by the connections of the NEW model, so a connection the snapshot
+     * does not carry — one drawn after the load, say — is simply not matched. The references are shared rather
+     * than copied, which is safe: a run replaces {@code v_rapidRunData} with a fresh object instead of writing
+     * into the old one, and the model handed in here is on its way out.
+     */
+    private static void f_carryRapidRunDataOver(EnergyModel previousModel, EnergyModel deserialized) {
+        Map<String, GridConnection> previousByUid = new HashMap<>();
+        for (GridConnection previousGC : previousModel.f_getAllGridConnections()) {
+            previousByUid.put(previousGC.p_uid, previousGC);
+        }
+        for (GridConnection GC : deserialized.f_getAllGridConnections()) {
+            GridConnection previousGC = previousByUid.get(GC.p_uid);
+            if (previousGC == null) {
+                continue;
+            }
+            GC.v_rapidRunData = previousGC.v_rapidRunData;
+            GC.v_originalRapidRunData = previousGC.v_originalRapidRunData;
+        }
+        deserialized.v_rapidRunData = previousModel.v_rapidRunData;
     }
 
 }

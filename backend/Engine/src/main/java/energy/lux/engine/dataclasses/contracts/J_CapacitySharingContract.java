@@ -75,6 +75,14 @@ public class J_CapacitySharingContract {
         }
     }
 
+    public GridConnection getReceivingGC() {
+        return receivingGC;
+    }
+
+    public GridConnection getSendingGC() {
+        return sendingGC;
+    }
+
     public double getCurrentSharedDeliveryCapacity_kW(GridConnection requestingGC) {
         int receiveOrSendDirectionFactor = requestingGC == receivingGC ? 1 : -1;
         return receiveOrSendDirectionFactor * this.currentSharedDeliveryCapacity_kW;

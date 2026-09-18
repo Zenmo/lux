@@ -19,11 +19,11 @@
   import { chartsNotApplicable } from '../../results'
   import { icon } from '../../resultsIcons'
   import { DEFAULT_SEL, type Sel, type DimCtx, ensure, pick, sameSel, chartOptions } from '../../resultsBar'
-  import { ctxOf, nodeTypeName, type UiData, type KpiRows } from '../../resultsUi'
+  import { ctxOf, nodeTypeName, type UiData } from '../../resultsUi'
 
-  let { data, busy = false, highlightId = null, baseline = null, dataset = '', live = false,
+  let { data, busy = false, highlightId = null, scenarioName = null, dataset = '', live = false,
     unrun = 0, onportal = undefined }:
-    { data: UiData; busy?: boolean; highlightId?: string | null; baseline?: KpiRows | null;
+    { data: UiData; busy?: boolean; highlightId?: string | null; scenarioName?: string | null;
       dataset?: string; live?: boolean
       /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
        *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
@@ -151,7 +151,7 @@
        It went around `.rc-result` before the picture left this file for ChartView (#197); it goes around
        the picture either way. -->
   <StaleChrome count={unrun} {busy}>
-    <ChartView {data} {sel} {ctx} {busy} {previewing} {baseline} {reflow} fit="dock" outerEl={rootEl}
+    <ChartView {data} {sel} {ctx} {busy} {previewing} {scenarioName} {reflow} fit="dock" outerEl={rootEl}
                onlegend={(rows) => (legendRows = rows)} />
   </StaleChrome>
 </div>

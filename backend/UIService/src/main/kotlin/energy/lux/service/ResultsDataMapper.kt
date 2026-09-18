@@ -9,12 +9,12 @@ object ResultsDataMapper {
 
     fun toResultsData(
         results: ResultsResponse,
-        scenario: String,
+        scenarioUUID: String?,
         scope: ResultsScope,
         members: Array<MemberSlices> = emptyArray(),
     ): ResultsData = ResultsData(
         scope = scope,
-        scenario = scenario,
+        scenarioUUID = scenarioUUID,
         engineVersion = results.engineVersion ?: "",
         timeParameters = timeParameters(results.timeParameters),
         kpis = kpis(results.kpis),
