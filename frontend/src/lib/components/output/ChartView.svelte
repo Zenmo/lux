@@ -1327,15 +1327,19 @@
             <p class="rc-empty__note">{t('results.co2.emptyTitle')}</p>
           {:else if co2Effective === 'Totaal' && (sel.view === 'verdeling' || !isFullYear)}
             <!-- A run shorter than a year has no monthly picture, so Totaal falls back to the split across carriers. -->
-            <p class="rc-note">{t('results.co2.pieCaption')}</p>
-            <ChartPanel build={() => co2PieOption(data.co2)} height={chartH('co2')} hidden={hiddenSeries}
-                        label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
-            <ChartLegend rows={legendGroups.co2 ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('rc.view.pie')}</p>
+              <ChartPanel build={() => co2PieOption(data.co2)} height={chartH('co2')} hidden={hiddenSeries}
+                          label={`${t('results.chartTitle.co2')} ${t('common.allCarriers')}`} />
+              <ChartLegend rows={legendGroups.co2 ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            </div>
           {:else if isFullYear}
-            <p class="rc-note">{tf('results.co2.monthlyCaption', { suffix: co2Effective === 'Totaal' ? t('results.co2.allCarriersSuffix') : '' })}</p>
-            <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={chartH('co2')} hidden={hiddenSeries}
-                        label={`${t('results.chartTitle.co2')} ${co2CarrierLabel}`} />
-            <ChartLegend rows={legendGroups.co2 ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            <div class="rc-panelblock">
+              <p class="rc-panel__h">{t('rc.view.perMonth')}</p>
+              <ChartPanel build={() => co2MonthlyOption(data.co2, co2Effective)} height={chartH('co2')} hidden={hiddenSeries}
+                          label={`${t('results.chartTitle.co2')} ${co2CarrierLabel}`} />
+              <ChartLegend rows={legendGroups.co2 ?? []} {hiddenSeries} ontoggle={toggleSeries} />
+            </div>
           {/if}
         {:else if sel.chart === 'energyCosts'}
           {#if !data.costs?.energy || ecCarriers.length === 0}

@@ -1097,8 +1097,6 @@ export function co2CarrierColorVar(carrier: string): string {
   return CO2_CARRIER_COLOR[carrier] ?? '--dv-base'
 }
 
-const CO2_MONTHS = monthsShort
-
 /** Monthly series (kg) for the selection: one carrier, or 'Totaal' for the sum across all carriers. */
 export function co2MonthlyKg(co2: Co2Data | undefined | null, selected: Co2Selection): number[] {
   const carriers = co2?.carriers || []
@@ -1129,34 +1127,46 @@ export function co2ChangeText(currentKg: number, baselineKg: number): string {
   return tf('results.co2.changeVsBaseline', { change: `${tonText} (${sign}${fmt1f(percent)}%)` })
 }
 
-// Monthly CO2 emissions in tonnes, on a fixed scale of 0 to 1.2 times the highest month. 'Totaal' stacks one
-// series per carrier, so the carrier mix shows month by month; a single carrier is one series in its own colour.
+// Monthly CO2 emissions in tonnes, drawn like the Profielen panels: the axis picks its own round ticks, the unit
+// runs up its side, and the tooltip opens with the month's total. 'Totaal' stacks one series per carrier, so the
+// carrier mix shows month by month; a single carrier is one series in its own colour.
 export function co2MonthlyOption(co2: Co2Data | undefined | null, selected: Co2Selection) {
   const stacked = selected === 'Totaal'
   const carriers = (co2?.carriers || []).filter((carrier) => stacked || carrier.carrier === selected)
-  const maxTon = (Math.max(...co2MonthlyKg(co2, selected), 0) / 1000) * 1.2 // fixed scale headroom
+  const months = MONTHS()
   const tonText = (value: number) => value.toLocaleString('nl-NL', { maximumFractionDigits: 2 })
-  const series = carriers.map((carrier, index) => {
-    const color = cssVar(co2CarrierColorVar(carrier.carrier ?? ''))
-    return {
-      name: ecName(carrier.carrier ?? '?'), type: 'bar', stack: 'co2',
-      data: Array.from({ length: 12 }, (_, month) => (carrier.monthly_kg?.[month] ?? 0) / 1000),
-      itemStyle: stacked ? { color, decal: decal(index) } : { color },
-      barMaxWidth: 26,
-    }
-  })
+  const base = axisBase()
   return {
     animation: false,
     textStyle: chartTextStyle(),
-    grid: { left: withNameRoom(56), right: 16, top: 14, bottom: 26 },
-    tooltip: { ...tooltipBase(), valueFormatter: (value: number) => `${tonText(value)} ton` },
-    xAxis: { type: 'category', data: CO2_MONTHS(), ...axisBase(), splitLine: { show: false } },
-    yAxis: {
-      type: 'value', min: 0, max: maxTon > 0 ? maxTon : 1, ...yUnit('ton CO₂', 56),
-      ...axisBase(),
-      axisLabel: { color: cssVar('--lux-text-faint'), fontSize: chartFontSize(), formatter: tonText },
+    grid: { left: withNameRoom(56), right: 16, top: 12, bottom: 26 },
+    legend: { show: false },
+    tooltip: {
+      ...tooltipBase(),
+      formatter: (params: Array<{ seriesName: string; value: number; dataIndex: number }>) => {
+        const rows = params.map((point) => ({ label: point.seriesName, value: Number(point.value) || 0 }))
+        const total = rows.reduce((sum, row) => sum + row.value, 0)
+        const head = `${months[params[0]?.dataIndex ?? 0]} - <b>${tonText(total)} ton</b>`
+        const shown = rows.filter((row) => row.value >= 0.005).sort((a, b) => b.value - a.value)
+        return [head, ...shown.map((row) => `${row.label}: ${tonText(row.value)} ton`)].join('<br/>')
+      },
     },
-    series,
+    // Every month named, as on the Profielen year axis; a narrow card drops overlapping names instead.
+    xAxis: {
+      type: 'category', data: months, ...base, splitLine: { show: false },
+      axisLabel: { ...base.axisLabel, interval: 0, hideOverlap: true },
+    },
+    yAxis: { type: 'value', ...yUnit('ton', 56), ...base },
+    series: carriers.map((carrier, index) => {
+      const color = cssVar(co2CarrierColorVar(carrier.carrier ?? ''))
+      return {
+        name: ecName(carrier.carrier ?? '?'), type: 'bar', stack: 'co2',
+        data: Array.from({ length: 12 }, (_, month) => (carrier.monthly_kg?.[month] ?? 0) / 1000),
+        itemStyle: stacked ? { color, decal: decal(index) } : { color },
+        barMaxWidth: 26,
+        emphasis: { focus: 'series' },
+      }
+    }),
   }
 }
 
