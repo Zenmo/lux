@@ -48,7 +48,7 @@ public class EnergyHubHouseholdGateTest {
                 .db(new DataReaderWoonwijk())
                 .build()
                 .loadAndBuild();
-        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings());
+        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
 
         List<String> members = new ArrayList<>();
         for (GCHouse house : em.Houses) {

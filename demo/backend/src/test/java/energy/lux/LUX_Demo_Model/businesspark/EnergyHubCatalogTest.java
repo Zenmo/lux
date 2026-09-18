@@ -3,6 +3,7 @@ package energy.lux.LUX_Demo_Model.businesspark;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,7 +23,9 @@ import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.service.SimulationSession;
+import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.GridConnectionGetters;
 import energy.lux.uiservices.inputs.SliderScope;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -46,8 +49,12 @@ import org.junit.jupiter.api.Test;
  *       assertion that would catch the scope being dropped somewhere between the endpoint and the effect —
  *       and since both catalogues serve the SAME slider ids, nothing else would.</li>
  *   <li><b>One ordering.</b> Both catalogues take houses and companies in the same order; only the set they
- *       may touch differs. The source keeps its ordered collections on {@code zero_Interface} and filters
- *       them per tab, so a second independent ordering would be a silent behaviour change.</li>
+ *       may touch differs. The orders live on the model ({@code EnergyModel.orderedCollections}), the way the
+ *       source keeps them on {@code zero_Interface} and filters them per tab; a second independent ordering
+ *       would be a silent behaviour change.</li>
+ *   <li><b>It survives the model being replaced.</b> A scenario press deserializes a new {@code EnergyModel},
+ *       and the hub is deliberately not among the things cleared with the old one. That is only safe because
+ *       it holds member IDS, and this is where that is checked.</li>
  *   <li><b>The collective connection.</b> The hub's "Zon op land" drives {@code EnergyHub solarfarm slider},
  *       never {@code Main solarfarm slider}: a hub that quietly built the area's solar park would be the
  *       hardest failure here to spot from the screen.</li>
@@ -73,7 +80,7 @@ public class EnergyHubCatalogTest {
                 .build()
                 .loadAndBuild();
         em.f_runRapidSimulation();
-        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings());
+        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
 
         List<String> members = new ArrayList<>();
         for (GCUtility gc : em.UtilityConnections) {
@@ -142,7 +149,7 @@ public class EnergyHubCatalogTest {
         // silently going missing.
         assertTrue(state.getCollectiveAssetIds().contains(SliderScope.EHUB_SOLAR_SLIDER_GC_ID),
                 "businesspark carries the hub's own solar connection");
-        assertFalse(state.getCollectiveAssetIds().contains(SliderScope.MAIN_SOLAR_SLIDER_GC_ID),
+        assertFalse(state.getCollectiveAssetIds().contains(GridConnectionGetters.MAIN_SOLAR_SLIDER_GC_ID),
                 "the main screen's collective connection is not the hub's to move");
 
         // The hub's results aggregate over its members AND its collective assets
@@ -160,7 +167,7 @@ public class EnergyHubCatalogTest {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
         GridConnection hubSolar = byId(SliderScope.EHUB_SOLAR_SLIDER_GC_ID);
-        GridConnection areaSolar = byId(SliderScope.MAIN_SOLAR_SLIDER_GC_ID);
+        GridConnection areaSolar = byId(GridConnectionGetters.MAIN_SOLAR_SLIDER_GC_ID);
         assertNotNull(hubSolar);
         assertNotNull(areaSolar);
         double areaSolarBefore = installedPv_kW(areaSolar);
@@ -182,9 +189,9 @@ public class EnergyHubCatalogTest {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
 
-        // The orderings are shared objects, not copies: the hub's catalogue is built from the model's.
-        // Asserting on behaviour rather than identity — one PV system into the hub, and the model-wide
-        // reader has to see exactly that one.
+        // Both catalogues walk the SAME orders, because those live on the model
+        // (EnergyModel.orderedCollections) rather than on either of them. Asserting on behaviour rather than
+        // identity — one PV system into the hub, and the model-wide reader has to see exactly that one.
         double modelPctBefore = modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
         double hubPctBefore = hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
         session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
@@ -195,6 +202,36 @@ public class EnergyHubCatalogTest {
         session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
         assertEquals(modelPctBefore, modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT), 0.5,
                 "and putting the hub's slider back puts the model's reading back");
+    }
+
+    /**
+     * A hub survives the model being replaced, which is what lets a scenario press leave it standing.
+     *
+     * <p>{@code SimulationSession.updateValues} swaps {@code em} for whatever the scenario deserializes and
+     * clears everything that referenced the old instance. The hub is deliberately NOT on that list: it holds
+     * member ids and its inputs resolve them against the model they are handed, exactly as {@code InputCatalog}
+     * says of itself. If that ever stops being true this test goes red instead of the hub quietly addressing
+     * connections nothing is simulating.
+     */
+    @Test
+    void aHubKeepsWorkingAfterTheModelIsReplaced() {
+        SimulationSession session = session();
+        session.configureEnergyHub(hubMembers);
+        Set<String> groupsBefore = groupIds(session.getEnergyHub().getCatalog());
+        assertFalse(groupsBefore.isEmpty());
+
+        // The hard model reset a scenario press performs: a fresh instance, same connection ids.
+        EnergyModel replacement = modelCatalog.applyScenarioByUUID(ScenarioCurrent.SCENARIO_CURRENT_UUID, em);
+        assertNotSame(em, replacement, "the current scenario is a hard reset — it deserializes a new model");
+        session.em = replacement;
+
+        EnergyHubState after = session.getEnergyHub();
+        assertTrue(after.getConfigured(), "the hub is still configured");
+        assertEquals(hubMembers, after.getMemberIds(), "and still names the same connections");
+        assertEquals(groupsBefore, groupIds(after.getCatalog()),
+                "its tabs serve the same groups, read out of the connections of the NEW model");
+        assertTrue(hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT) >= 0,
+                "and its sliders read a real number off it");
     }
 
     @Test

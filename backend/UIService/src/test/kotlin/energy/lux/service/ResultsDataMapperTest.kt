@@ -8,6 +8,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.mapper.ResultsBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test
  * Validates strongly typed mapping from [ResultsResponse] -> [ResultsData].
  */
 class ResultsDataMapperTest {
+
+    private val SCENARIO_UUID = "11111111-1111-1111-1111-111111111111"
 
     private fun fullPayload(): ResultsResponse = ResultsResponse(
         engineVersion = "zero-headless-phase2",
@@ -91,9 +94,9 @@ class ResultsDataMapperTest {
 
     @Test
     fun mapsEveryBlockOfAFullPayload() {
-        val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
+        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
-        assertEquals("Custom", results.scenario)
+        assertEquals(SCENARIO_UUID, results.scenarioUUID)
         assertEquals("zero-headless-phase2", results.engineVersion)
         assertEquals(35040, results.timeParameters.steps)
         assertEquals(0.25, results.timeParameters.timeStep_h)
@@ -134,9 +137,9 @@ class ResultsDataMapperTest {
 
     @Test
     fun absentBlocksBecomeNullsAndDefaultsRatherThanFailures() {
-        val results = ResultsDataMapper.toResultsData(ResultsResponse(), "Huidige situatie", ResultsScope.ModelScope())
+        val results = ResultsDataMapper.toResultsData(ResultsResponse(), null, ResultsScope.ModelScope())
 
-        assertEquals("Huidige situatie", results.scenario)
+        assertNull(results.scenarioUUID)
         assertEquals(0, results.yearBalance_kW.size)
         assertEquals(0, results.gridConnections.size)
         assertEquals(0, results.assetFlows.size)
@@ -153,7 +156,7 @@ class ResultsDataMapperTest {
 
     @Test
     fun theScopeBlockTravelsWithThePayload() {
-        val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
+        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
         // A single connection cannot answer GTO, and carries no connection table.
@@ -162,7 +165,7 @@ class ResultsDataMapperTest {
 
     @Test
     fun theConnectionOnlyCostPairRidesOnTheSameCostBlock() {
-        val results = ResultsDataMapper.toResultsData(fullPayload(), "Custom", gcScope())
+        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals(1000.0, results.costs?.connection?.total_eur)
         assertEquals(listOf(25.0, 25.0), results.costs?.connection?.monthlyTransport_eur?.toList())

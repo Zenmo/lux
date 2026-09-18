@@ -79,7 +79,8 @@ export async function getBuildings3d(dataset) {
 
 /**
  * Apply slider values and/or a scenario, recompute the year once, and return the fresh results
- * (`POST /values`). `body` is `{ scenario?, values? }`.
+ * (`POST /values`). `body` is `{ scenarioUUID?, values? }` — a scenario is addressed by the UUID the
+ * catalog handed out, and Custom is its absence, so it is never posted.
  *
  * The typed route takes parallel id/value arrays rather than a map — a plain JS object does not
  * cross the Kotlin/JS boundary as a `Map`.
@@ -87,13 +88,13 @@ export async function getBuildings3d(dataset) {
 export async function postValues(dataset, body) {
   const controlIds = Object.keys(body?.values ?? {})
   const values = controlIds.map((id) => body.values[id])
-  const response = await client.postValues(dataset, body?.scenario ?? null, controlIds, values)
+  const response = await client.postValues(dataset, body?.scenarioUUID ?? null, controlIds, values)
   return JSON.parse(response.toJsonString())
 }
 
 /**
  * Apply slider values WITHOUT recomputing the year (`POST /values?recompute=false`), and get back
- * the engine's own slider standings (`{ scenario, values, ranges }`). This is what a released knob
+ * the engine's own slider standings (`{ scenarioUUID, values, ranges }`). This is what a released knob
  * calls: the source converts vehicles (or whatever the slider drives) immediately, so the other
  * sliders of that class have to show the real fleet at once. The expensive year run stays behind the
  * separate recompute action.

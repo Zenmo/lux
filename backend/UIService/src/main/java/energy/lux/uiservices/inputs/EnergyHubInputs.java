@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
 
 /**
  * The energy hub as the sliders see it: which connections its tabs address, and which collective assets it
@@ -31,20 +32,18 @@ import java.util.Set;
  * connection wins; otherwise the loader's named {@code EnergyHub *} asset is used
  * ({@code energy.lux.loader.SliderGCBuilder}, which only creates those for a dataset with more than one
  * company building — a project without them simply gets no collective sliders).
+ *
+ * <p><b>This object holds ids, not connections</b>, like the {@link SliderScope} it hands out and the
+ * {@link InputCatalog} built from it: a dataset produces many {@link EnergyModel} instances over a session,
+ * and a hub has to mean the same thing in each of them. Only {@link #configure} touches a model, to check that
+ * the ids are real before a hub is made of them.
  */
 public final class EnergyHubInputs {
-    private final EnergyModel energyModel;
     private final List<String> memberIds;
     private final List<String> collectiveAssetIds;
     private final SliderScope scope;
 
-    private EnergyHubInputs(
-            EnergyModel energyModel,
-            List<String> memberIds,
-            List<String> collectiveAssetIds,
-            SliderScope scope
-    ) {
-        this.energyModel = energyModel;
+    private EnergyHubInputs(List<String> memberIds, List<String> collectiveAssetIds, SliderScope scope) {
         this.memberIds = memberIds;
         this.collectiveAssetIds = collectiveAssetIds;
         this.scope = scope;
@@ -59,10 +58,7 @@ public final class EnergyHubInputs {
      */
     public static EnergyHubInputs configure(EnergyModel em, Collection<String> requestedIds) {
         Set<String> known = new LinkedHashSet<>();
-        for (GridConnection gc : em.c_gridConnections) {
-            known.add(gc.p_gridConnectionID);
-        }
-        for (GridConnection gc : em.c_pausedGridConnections) {
+        for (GridConnection gc : getAllGridConnections(em)) {
             known.add(gc.p_gridConnectionID);
         }
         List<String> members = new ArrayList<>();
@@ -76,13 +72,12 @@ public final class EnergyHubInputs {
             throw new IllegalArgumentException("an energy hub needs at least 2 grid connections, got "
                     + members.size());
         }
-        // Which connections play the collective roles has to be decided BEFORE the scope, since the scope is
-        // what the sliders read them from.
+        // Which connections play the collective roles is decided BEFORE the scope, since the scope is what
+        // the sliders read them from.
         String solar = memberSliderGc(em, members, OL_AssetFlowCategories.pvProductionElectric_kW);
         String wind = memberSliderGc(em, members, OL_AssetFlowCategories.windProductionElectric_kW);
         String battery = memberSliderBattery(em, members);
         SliderScope scope = SliderScope.ofConnections(
-                em,
                 members,
                 solar != null ? solar : SliderScope.EHUB_SOLAR_SLIDER_GC_ID,
                 wind != null ? wind : SliderScope.EHUB_WIND_SLIDER_GC_ID,
@@ -91,10 +86,10 @@ public final class EnergyHubInputs {
         // Only the ones the model actually carries, and only the ones that are not already members: those the
         // coop holds anyway.
         List<String> collectiveAssets = new ArrayList<>();
-        addAsset(collectiveAssets, scope.solarSliderConnection(), members);
-        addAsset(collectiveAssets, scope.windSliderConnection(), members);
-        addAsset(collectiveAssets, scope.batterySliderConnection(), members);
-        return new EnergyHubInputs(em, List.copyOf(members), List.copyOf(collectiveAssets), scope);
+        addAsset(collectiveAssets, scope.solarSliderGc(em), members);
+        addAsset(collectiveAssets, scope.windSliderGc(em), members);
+        addAsset(collectiveAssets, scope.batterySliderGc(em), members);
+        return new EnergyHubInputs(List.copyOf(members), List.copyOf(collectiveAssets), scope);
     }
 
     /**
@@ -119,25 +114,24 @@ public final class EnergyHubInputs {
      * {@code v_energyHubCoop.f_addMemberGCs(c_sliderEAGCs, …)} — without it a solar farm the hub's own slider
      * just built would produce outside the picture the hub is showing.
      *
-     * <p>ACTIVE connections only. A collective connection sits PAUSED until its slider is moved above zero,
-     * and a paused connection is not in {@code c_gridConnections} — which is where a coop read looks its
-     * members up, so listing one here would answer the whole hub with "unknown gridConnection" instead of
-     * results. It joins the list the moment the slider builds something, since this is read fresh after every
-     * hub edit.
+     * <p>ACTIVE connections only, which is why this takes the model. A collective connection sits PAUSED until
+     * its slider is moved above zero, and a coop read looks its members up among the active ones — listing a
+     * paused one would answer the whole hub with "unknown gridConnection" instead of results. It joins the
+     * list the moment the slider builds something.
      */
-    public List<String> coopIds() {
-        Set<String> connected = new LinkedHashSet<>();
-        for (GridConnection gc : this.energyModel.c_gridConnections) {
-            connected.add(gc.p_gridConnectionID);
+    public List<String> coopIds(EnergyModel em) {
+        Set<String> active = new LinkedHashSet<>();
+        for (GridConnection gc : getActiveGridConnections(em)) {
+            active.add(gc.p_gridConnectionID);
         }
         List<String> out = new ArrayList<>();
         for (String id : this.memberIds) {
-            if (connected.contains(id)) {
+            if (active.contains(id)) {
                 out.add(id);
             }
         }
         for (String id : this.collectiveAssetIds) {
-            if (connected.contains(id)) {
+            if (active.contains(id)) {
                 out.add(id);
             }
         }
@@ -158,7 +152,7 @@ public final class EnergyHubInputs {
      */
     private static String memberSliderGc(EnergyModel em, List<String> memberIds, OL_AssetFlowCategories flow) {
         Set<String> members = new LinkedHashSet<>(memberIds);
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
+        for (GCEnergyProduction gc : getAllEnergyProductionSites(em)) {
             if (members.contains(gc.p_gridConnectionID)
                     && gc.p_isSliderGC
                     && gc.v_liveAssetsMetaData.activeAssetFlows.contains(flow)) {
@@ -173,7 +167,7 @@ public final class EnergyHubInputs {
      */
     private static String memberSliderBattery(EnergyModel em, List<String> memberIds) {
         Set<String> members = new LinkedHashSet<>(memberIds);
-        for (GCGridBattery gc : em.GridBatteries) {
+        for (GCGridBattery gc : getAllGridBatteries(em)) {
             if (members.contains(gc.p_gridConnectionID) && gc.p_isSliderGC && gc.p_batteryAsset != null) {
                 return gc.p_gridConnectionID;
             }

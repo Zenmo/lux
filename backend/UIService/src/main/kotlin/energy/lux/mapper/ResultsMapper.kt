@@ -17,15 +17,13 @@ class ResultsMapper(
 
     fun toResults(
         energyModel: EnergyModel,
-        scenarioLabel: String,
-        scenario: String,
-        appliedValues: Map<String, Double>,
+        scenarioUUID: String?,
     ): ResultsResponse {
         val rapidRunData = energyModel.rapidRunData
         val timeParameters = energyModel.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
         return ResultsResponse(
-            scenario = scenario,
+            scenarioUUID = scenarioUUID,
             engineVersion = "zero-headless-phase2",
             timeParameters = builder.timeParametersDto(energyModel),
             kpis = builder.resultsKpisDto(energyModel),
@@ -42,7 +40,6 @@ class ResultsMapper(
             gelijktijdigheid = rapidRunData?.let { builder.modelGelijktijdigheidDto(it) },
             gridConnections = energyModel.c_gridConnections.map { builder.gridConnectionDto(it) },
             gridNodes = energyModel.pop_gridNodes.map { builder.gridNodeDto(it) },
-            appliedValues = appliedValues,
         )
     }
 

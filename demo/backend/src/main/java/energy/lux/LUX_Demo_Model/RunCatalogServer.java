@@ -1,9 +1,12 @@
 package energy.lux.LUX_Demo_Model;
 
 import energy.lux.loader.Loader;
+import energy.lux.loader.User;
 import energy.lux.server.ApiServerKt;
 import energy.lux.service.SessionRegistry;
 import energy.lux.uiservices.ProjectSettings;
+import energy.lux.uiservices.scenarios.UserSavedScenarioUtil;
+import energy.lux.uplux.UserScenarioRepository;
 
 import java.util.Map;
 
@@ -28,16 +31,24 @@ public final class RunCatalogServer {
         ProjectSettings businesspark = energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder.getProjectSettings();
         ProjectSettings woonwijk = energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder.getProjectSettings();
 
+        User businessparkUser = energy.lux.LUX_Demo_Model.businesspark.UserBuilder.getUser();
+        User woonwijkUser = energy.lux.LUX_Demo_Model.woonwijk.UserBuilder.getUser();
+
+        // Null when UPLUX cannot hand one out (no user id, unreachable); that is a normal state and the
+        // scenario list simply carries no user-saved scenarios.
+        UserScenarioRepository businessparkScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(businessparkUser, businesspark);
+        UserScenarioRepository woonwijkScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(woonwijkUser, woonwijk);
+
         var datasets = Map.of(
-                "businesspark", new SessionRegistry.DatasetSpec(businesspark, "Bedrijventerrein", () -> Loader.builder()
+                "businesspark", new SessionRegistry.DatasetSpec(businesspark, "Bedrijventerrein", businessparkScenarios, () -> Loader.builder()
                         .project(businesspark)
-                        .user(energy.lux.LUX_Demo_Model.businesspark.UserBuilder.getUser())
+                        .user(businessparkUser)
                         .db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark())
                         .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark())
                         .build()),
-                "woonwijk", new SessionRegistry.DatasetSpec(woonwijk, "Woonwijk", () -> Loader.builder()
+                "woonwijk", new SessionRegistry.DatasetSpec(woonwijk, "Woonwijk", woonwijkScenarios, () -> Loader.builder()
                         .project(woonwijk)
-                        .user(energy.lux.LUX_Demo_Model.woonwijk.UserBuilder.getUser())
+                        .user(woonwijkUser)
                         .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk())
                         .build()));
 

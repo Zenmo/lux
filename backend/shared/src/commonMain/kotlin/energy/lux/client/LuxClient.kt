@@ -84,15 +84,15 @@ abstract class LuxClient<T : RapidRunResult>(
      * See [energy.lux.endpoints.ValuesEndpoint].
      *
      * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see
-     * [fetchCoopResultsData] for why. Both may be empty; a scenario alone is a scenario change.
+     * [fetchCoopResultsData] for why. Both may be empty; a scenario UUID alone is a scenario change.
      */
     suspend fun postValues(
         dataset: String,
-        scenario: String? = null,
+        scenarioUUID: String? = null,
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
     ): ResultsResponse {
-        val payload = ValuesRequest(scenario, valuesMap(controlIds, values)).toJsonString()
+        val payload = ValuesRequest(scenarioUUID, valuesMap(controlIds, values)).toJsonString()
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
@@ -107,7 +107,7 @@ abstract class LuxClient<T : RapidRunResult>(
 
     /**
      * Apply slider values without recomputing the year, and return the engine's own slider standings
-     * (`scenario`, `values` and the model-derived `ranges`). See [energy.lux.endpoints.ValuesEndpoint].
+     * (`scenarioUUID`, `values` and the model-derived `ranges`). See [energy.lux.endpoints.ValuesEndpoint].
      *
      * This is what a released knob calls. It carries no scenario — a scenario selection may replace
      * the model and force a recompute, which answers [ResultsResponse] instead.
