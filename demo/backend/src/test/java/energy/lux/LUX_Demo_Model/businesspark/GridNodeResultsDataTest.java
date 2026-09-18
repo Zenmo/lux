@@ -161,7 +161,7 @@ public class GridNodeResultsDataTest {
     private static SimulationSession session() {
         return new SimulationSession(
                 energyModel,
-                InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings()),
+                InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null),
                 "businesspark", false, "Bedrijventerrein");
     }
 }

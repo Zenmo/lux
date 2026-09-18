@@ -29,17 +29,17 @@ import energy.lux.uiservices.scenarios.VehicleScenario
  */
 object CompanyMapper {
 
+    private const val NO_PRESET_SELECTED = -1
+
     fun toResponse(
         em: EnergyModel,
         gc: GridConnection,
-        baseline: CompanyCatalog.Baseline,
-        areaScenario: String? = null,
     ): CompanyResponse {
         val groups = listOf(
             CompanyControlGroup("identity", "Geselecteerde Aansluiting", identityControls(gc)),
-            CompanyControlGroup("scenario", "Scenario", scenarioControls(em, gc, areaScenario)),
-            CompanyControlGroup("grid", "Aansluiting", gridControls(gc, baseline)),
-            CompanyControlGroup("electricity", "Elektriciteit", electricityControls(em, gc, baseline)),
+            CompanyControlGroup("scenario", "Scenario", scenarioControls(em, gc)),
+            CompanyControlGroup("grid", "Aansluiting", gridControls(gc)),
+            CompanyControlGroup("electricity", "Elektriciteit", electricityControls(em, gc)),
             CompanyControlGroup("heat", "Warmte", heatControls(gc)),
             CompanyControlGroup("mobility", "Transport", mobilityControls(em, gc)),
             CompanyControlGroup("tripconfig", "Rijtijden configureren", tripConfigControls(em, gc)),
@@ -53,7 +53,7 @@ object CompanyMapper {
             active = gc.v_isActive,
             address = gc.p_address?.address,
             owner = gc.p_ownerID,
-            physicalCapacity_kW = baseline.physical_kW(),
+            physicalCapacity_kW = gc.v_liveConnectionMetaData.physicalCapacity_kW,
             contractedDelivery_kW = gc.v_liveConnectionMetaData.contractedDeliveryCapacity_kW,
             contractedFeedin_kW = gc.v_liveConnectionMetaData.contractedFeedinCapacity_kW,
             ownedConnections = ownedConnections(gc),
@@ -94,13 +94,22 @@ object CompanyMapper {
         button("button3", "Go to Owner in engine", false, WHY_DEV_NAV, "p_owner.va_ConnectionOwner.navigateTo()"),
     )
 
-    private fun scenarioControls(em: EnergyModel, gc: GridConnection, areaScenario: String?): List<CompanyControl> {
+    /**
+     * The per-company scenario radio, which is a PRESET button and not a state: pressing "Toekomstplannen"
+     * applies this connection's own future record ({@code CompanyScenarioEffects.applyFutureToCompany}, a
+     * verbatim port of {@code f_setScenarioFuture}), and nothing about the area scenario decides which position
+     * it shows. It is served with no option selected, because none of them describes where the connection is.
+     *
+     * <p>A connection the loader gave no scenario record ({@code scenarioTracked: false}) has nothing either
+     * preset could apply, and the row says so instead of pretending the choice does something.
+     */
+    private fun scenarioControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) ||
             em.c_scenarioMap_Future.containsKey(gc.p_uid)
         val control = radio(
             "rb_scenariosPrivateUI", "Selecteer een scenario",
-            listOf("Huidige situatie", "Toekomstplannen", "Custom"),
-            scenarioRadioIndex(areaScenario),
+            listOf("Huidige situatie", "Toekomstplannen"),
+            NO_PRESET_SELECTED,
             true, null, "f_setScenario(rb_scenariosPrivateUI.getValue())",
         ).copy(
             scenarioTracked = tracked,
@@ -114,16 +123,16 @@ object CompanyMapper {
         return listOf(control)
     }
 
-    private fun gridControls(gc: GridConnection, baseline: CompanyCatalog.Baseline): List<CompanyControl> = listOf(
+    private fun gridControls(gc: GridConnection): List<CompanyControl> = listOf(
         slider(
             "sl_GCCapacityCompany", "Contr. capaciteit (af.)", "kW",
-            0.0, baseline.physical_kW(), 1.0,
+            0.0, gc.v_liveConnectionMetaData.physicalCapacity_kW, 1.0,
             gc.v_liveConnectionMetaData.contractedDeliveryCapacity_kW,
             true, null, "f_setGCCapacity(GC, v, \"DELIVERY\")",
         ),
         slider(
             "sl_GCCapacityCompany_Feedin", "Contr. capaciteit (te.)", "kW",
-            0.0, baseline.physical_kW(), 1.0,
+            0.0, gc.v_liveConnectionMetaData.physicalCapacity_kW, 1.0,
             gc.v_liveConnectionMetaData.contractedFeedinCapacity_kW,
             true, null, "f_setGCCapacity(GC, v, \"FEEDIN\")",
         ),
@@ -137,13 +146,14 @@ object CompanyMapper {
     private fun electricityControls(
         em: EnergyModel,
         gc: GridConnection,
-        baseline: CompanyCatalog.Baseline,
     ): List<CompanyControl> {
-        var pvMin = Math.round(baseline.pv_kW()).toDouble()
+        val initialPV_kW = gc.v_liveAssetsMetaData.initialPV_kW ?: 0.0
+        val initialBattery_kWh = (gc.v_liveAssetsMetaData.initialBatteryStorageCapacity_MWh ?: 0.0) * 1000.0
+        var pvMin = Math.round(initialPV_kW).toDouble()
         var pvMax = Math.round(CompanyEffects.roofPVPotential_kW(em, gc)).toDouble()
         if (pvMax <= pvMin) pvMax = pvMin + 1000
-        val batMin = Math.round(baseline.battery_kWh()).toDouble()
-        val batMax = maxOf(batMin * 2, 1000 + 1000 * Math.ceil(baseline.pv_kW() / 1000.0))
+        val batMin = Math.round(initialBattery_kWh).toDouble()
+        val batMax = maxOf(batMin * 2, 1000 + 1000 * Math.ceil(initialPV_kW / 1000.0))
         return listOf(
             slider(
                 "sl_rooftopPVCompany", "PV vermogen", "kW", pvMin, pvMax, 1.0,
@@ -301,12 +311,6 @@ object CompanyMapper {
 
     private fun vehiclesOfType(gc: GridConnection, type: OL_VehicleType): Int =
         gc.c_vehicleAssets.count { it.vehicleType == type }
-
-    private fun scenarioRadioIndex(areaScenario: String?): Int = when (areaScenario) {
-        "Huidige situatie" -> 0
-        "Toekomstplannen" -> 1
-        else -> 2
-    }
 
     private fun heatingRadioIndex(gc: GridConnection): Int = when (gc.f_getCurrentHeatingType()) {
         energy.lux.engine.optionlists.OL_GridConnectionHeatingType.GAS_BURNER -> 0

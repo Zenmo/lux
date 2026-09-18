@@ -18,12 +18,12 @@ import static java.lang.Math.min;
 
 public class CompanyPVSlider {
     // Reader
-    public static double companyPV_pct(EnergyModel em, List<GridConnection> companies) {
+    public static double companyPV_pct(EnergyModel em, List<? extends GridConnection> companies) {
         Pair<Double, Double> pair = getPVSystemPercentage(em, companies);
         return pair.getSecond() > 0 ? 100.0 * pair.getFirst() / pair.getSecond() : 0;
     }
 
-    private static Pair<Double, Double> getPVSystemPercentage(EnergyModel em, List<GridConnection> gcList) {
+    private static Pair<Double, Double> getPVSystemPercentage(EnergyModel em, List<? extends GridConnection> gcList) {
         double installedPV_kWp = 0.0;
         double PVPotential_kWp = 0.0;
         double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
@@ -46,7 +46,7 @@ public class CompanyPVSlider {
     public static void setPVSystemCompanies(
             EnergyModel em,
             double target_pct,
-            List<GridConnection> gcList,
+            List<? extends GridConnection> gcList,
             List<GCUtility> orderedPVSystemsCompanies
     ) {
         List<GCUtility> activeGCs = new ArrayList<>(orderedPVSystemsCompanies

@@ -19,15 +19,14 @@
   import { icon } from '../../resultsIcons'
   import { chartById } from '../../results'
   import type { Sel, DimCtx } from '../../resultsBar'
-  import type { UiData, Baseline } from '../../resultsUi'
+  import type { UiData } from '../../resultsUi'
 
-  let { card, data, ctx, busy = false, baseline = null,
+  let { card, data, ctx, busy = false,
         index, count, ondragpick, ondropbeside, onmove, onwide, onremove }: {
     card: { uid: string; sel: Sel; wide: boolean }
     data: UiData
     ctx: DimCtx
     busy?: boolean
-    baseline?: Baseline | null
     /** Where this card sits on the WHOLE board, and how many are on it. */
     index: number
     count: number
@@ -95,7 +94,7 @@
     </div>
   </header>
 
-  <ChartView {data} sel={card.sel} {ctx} {busy} {baseline} fit="width" />
+  <ChartView {data} sel={card.sel} {ctx} {busy} fit="width" />
 </article>
 
 <style>

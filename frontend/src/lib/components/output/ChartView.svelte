@@ -55,9 +55,9 @@
   import { resolveWin, maskFor, netStats, hoursOverLimits, peakDayStart, selfconsBars, deviceBars, carrierBars,
     windowBars, flowLegendRows, gridCurveRows, gridMasksFor, periodShape, fixedWeeksOf, fixedDayIndex,
     type BarSpec } from '../../resultsData'
-  import type { UiData, KpiRows, Baseline } from '../../resultsUi'
+  import type { UiData } from '../../resultsUi'
 
-  let { data, sel, ctx, busy = false, previewing = false, baseline = null,
+  let { data, sel, ctx, busy = false, previewing = false, scenarioName = null,
         fit = 'dock', outerEl = undefined, reflow = 0, onlegend = undefined }: {
     data: UiData
     /** What is being looked at. Read-only here: the bar owns it. */
@@ -66,7 +66,8 @@
     busy?: boolean
     /** The bar is showing a hovered option that has not been committed -- the sub-line says so. */
     previewing?: boolean
-    baseline?: Baseline | null
+    /** Display name of the scenario on screen, for export filenames. Null on Custom and while unknown. */
+    scenarioName?: string | null
     fit?: 'dock' | 'width'
     /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
     outerEl?: HTMLElement | undefined
@@ -91,23 +92,6 @@
   const co2Carriers = $derived<string[]>((data.co2?.carriers ?? []).map((c) => c.carrier ?? ''))
   const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
 
-  /**
-   * The signed difference against the Huidige situatie, for a kengetal that has one in `KpiRows`.
-   *
-   * NO CALLER SINCE #218: the four rows that used it were the Consumptie/Productie kengetallen, and that
-   * issue takes those off the chart view. The helper and the `baseline` prop behind it stay — App captures
-   * the baseline per dataset and threads it down through two components on purpose, and unpicking that
-   * chain is a feature removal, not part of a layout change. A chart that wants a delta hands it to
-   * `KeyFigureRow.delta`, the way GTO hands its saving percentage.
-   */
-  function deltaText(key: keyof KpiRows, fmt: (n: number) => string, ppMode = false): string {
-    if (!baseline || data.scenario === 'Huidige situatie') return ''
-    const cur = k[key], base = baseline.kpis[key]
-    if (cur == null || base == null) return ''
-    const d = ppMode ? (cur - base) * 100 : cur - base
-    if (Math.abs(d) < (ppMode ? 0.05 : 0.5)) return ''
-    return (d > 0 ? '+' : '\u2212') + fmt(Math.abs(d)) + (ppMode ? ' pp' : '')
-  }
 
   /**
    * What this card is actually drawing, for a chart whose view may have pages. On Profiles this is always
@@ -349,10 +333,7 @@
   })
   const co2Effective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || co2Carriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
   const co2CarrierLabel = $derived(co2Effective === 'Totaal' ? t('common.allCarriers') : ecName(co2Effective))
-  // The baseline is captured for the whole area only, so a connection or a transformer has nothing to compare with.
-  const co2BaselineKg = $derived<number | null>(
-    isAreaScope && baseline?.co2 && data.scenario !== 'Huidige situatie' ? co2TotalKg(baseline.co2, co2Effective) : null,
-  )
+  const co2BaselineKg: number | null = null
   const ecEffective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || ecCarriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
   let capexConfigOpen = $state(false)
   let capexIncluded = $state<string[]>(defaultIncludedAssets())
@@ -369,7 +350,7 @@
   const gcCosts = $derived<CostsData | null>(data.costs ?? null)
 
   // ---- exports (CSV; the PNG lives on every chart via ChartPanel) ------------------------------------------
-  const scenarioStem = $derived((data.scenario || 'export').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''))
+  const scenarioStem = $derived((scenarioName || 'export').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''))
   function downloadBlobCsv(rows: string, name: string): void {
     const BOM = String.fromCharCode(0xfeff)
     const blob = new Blob([BOM + rows], { type: 'text/csv;charset=utf-8' })

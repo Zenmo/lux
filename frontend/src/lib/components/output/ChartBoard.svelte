@@ -23,7 +23,7 @@
   import { chartsNotApplicable } from '../../results'
   import { DEFAULT_SEL, MODE_OFF, ensure, sameSel, type Sel, type DimCtx } from '../../resultsBar'
   import type { ResultsMode } from '../../results'
-  import { ctxOf, type UiData, type Baseline } from '../../resultsUi'
+  import { ctxOf, type UiData } from '../../resultsUi'
 
   /**
    * WHAT THE BOARD OPENS ON: four pictures in a 2x2, as rows of partial selections.
@@ -39,10 +39,9 @@
     [{ chart: 'netbelasting' }, { chart: 'sankey' }],
   ]
 
-  let { data, busy = false, baseline = null, opening = OPENING_BOARD }: {
+  let { data, busy = false, opening = OPENING_BOARD }: {
     data: UiData
     busy?: boolean
-    baseline?: Baseline | null
     /** Which charts the board opens on: one array per ROW, one entry per card in it. */
     opening?: readonly (readonly Partial<Sel>[])[]
   } = $props()
@@ -328,7 +327,7 @@
         <div class="cb__row" style={`--cols:${row.length === 1 && row[0].wide ? 1 : MAX_PER_ROW}`} role="listitem">
           {#each row as card (card.uid)}
             <ChartCard
-              {card} {data} {ctx} {busy} {baseline}
+              {card} {data} {ctx} {busy}
               index={cards.indexOf(card)} count={cardCount}
               ondragpick={(u) => { dragUid = u; startAutoScroll() }}
               ondropbeside={dropBeside}

@@ -227,6 +227,10 @@ public class J_ConnectionMetaData {
     }
 
     // Add capacity sharing
+    public List<J_CapacitySharingContract> getCapacitySharingContracts() {
+        return capacitySharingContracts;
+    }
+
     public void addCapacitySharingContract(J_CapacitySharingContract capacitySharingContract) {
         this.capacitySharingContracts.add(capacitySharingContract);
     }
