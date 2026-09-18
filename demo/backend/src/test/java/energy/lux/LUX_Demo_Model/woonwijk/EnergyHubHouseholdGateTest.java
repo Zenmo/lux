@@ -1,20 +1,25 @@
 package energy.lux.LUX_Demo_Model.woonwijk;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.CatalogGroup;
 import energy.lux.dto.CatalogResponse;
+import energy.lux.dto.CatalogSlider;
 import energy.lux.dto.CatalogTab;
+import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.Loader;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -68,7 +73,8 @@ public class EnergyHubHouseholdGateTest {
         SimulationSession session =
                 new SimulationSession(em, modelCatalog, "woonwijk", true, "Woonwijk");
 
-        CatalogResponse hubCatalog = session.configureEnergyHub(houseMembers).getCatalog();
+        session.configureEnergyHub(houseMembers);
+        CatalogResponse hubCatalog = session.getCatalog(true);
         assertNotNull(hubCatalog);
         Set<String> groups = groupIds(hubCatalog);
 
@@ -76,8 +82,48 @@ public class EnergyHubHouseholdGateTest {
         assertFalse(groups.contains("el_companies"),
                 "no company joined this hub, so no company page - the gate is a gate, not a preference");
         assertFalse(groups.contains("wm_companies"));
-        assertTrue(groupIds(session.getCatalog()).containsAll(groups),
+        assertTrue(groupIds(session.getCatalog(false)).containsAll(groups),
                 "a hub can only narrow the model's groups, never widen them");
+    }
+
+    /**
+     * The other side of the gate: a value for a slider the hub is NOT served cannot move anything from the
+     * hub, however it got into the request.
+     *
+     * <p>This is what makes one set of sliders safe to serve to two screens. The presence predicate that
+     * hides the company page from a hub of houses is the same one {@code InputCatalog.applyValues} asks
+     * before it applies anything, so a stale or hand-made body aimed at `?hub=true` is skipped rather than
+     * quietly converting every company in the area.
+     */
+    @Test
+    void aHubWriteCannotReachASliderTheHubIsNotServed() {
+        SimulationSession session =
+                new SimulationSession(em, modelCatalog, "woonwijk", true, "Woonwijk");
+        session.configureEnergyHub(houseMembers);
+
+        String companySlider = ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT;
+        double areaBefore = sliderValue(session.getCatalog(false), companySlider);
+        assertFalse(groupIds(session.getCatalog(true)).contains("el_companies"),
+                "precondition: this hub is not served the company page");
+
+        session.updateValues(new ValuesRequest(null, Map.of(companySlider, 100.0)), false, true);
+
+        assertEquals(areaBefore, sliderValue(session.getCatalog(false), companySlider), 1e-9,
+                "a hub of houses must not be able to put PV on every company in the area");
+    }
+
+    /** The value the model-wide document reports for one slider. Fails loudly if it does not serve it. */
+    private static double sliderValue(CatalogResponse catalog, String sliderId) {
+        for (CatalogTab tab : catalog.getTabs()) {
+            for (CatalogGroup group : tab.getGroups()) {
+                for (CatalogSlider slider : group.getSliders()) {
+                    if (sliderId.equals(slider.getId())) {
+                        return slider.getValue();
+                    }
+                }
+            }
+        }
+        throw new AssertionError("catalogue does not serve " + sliderId);
     }
 
     private static Set<String> groupIds(CatalogResponse catalog) {

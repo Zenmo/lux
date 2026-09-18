@@ -15,13 +15,10 @@ import java.util.List;
 public class HeatInputs {
     /// List of Input Objects
     private List<InputDef> inputObjects;
-    /// Which connections these inputs address - the whole model, or one energy hub's members.
-    private final SliderScope scope;
     private static final long AIRCO_RNG_SEED = 20240701L;
     private LoaderRandom aircoRng;
 
-    HeatInputs(EnergyModel em, SliderScope scope) {
-        this.scope = scope;
+    HeatInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.aircoRng = new LoaderRandom.Seeded(AIRCO_RNG_SEED);
         }
@@ -34,17 +31,11 @@ public class HeatInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // The page gate, asked of the SCOPE: a group whose connections this set of sliders does not address
-        // is not served at all. For the main screen that reads "this project has no houses"; for an energy
-        // hub, "no house joined this hub" (f_initializeElectricityPages' hasHouses / hasCompanies).
-        if (!this.scope.allHouses(em).isEmpty()) {
-            List<InputDef> householdInputs = createHouseholdInputObjects(em);
-            inputObjects.addAll(householdInputs);
-        }
-        if (!this.scope.allCompanies(em).isEmpty()) {
-            List<InputDef> companyInputs = createCompanyInputObjects(em);
-            inputObjects.addAll(companyInputs);
-        }
+        // The page gate as a PRESENCE, so the scope the caller brings decides — see ElectricityInputs.
+        inputObjects.addAll(ElectricityInputs.withPresence(
+                createHouseholdInputObjects(em), ElectricityInputs.HAS_HOUSES));
+        inputObjects.addAll(ElectricityInputs.withPresence(
+                createCompanyInputObjects(em), ElectricityInputs.HAS_COMPANIES));
 
         return inputObjects;
     }
@@ -59,10 +50,8 @@ public class HeatInputs {
         // buffer as ... / p_avgPTPower_kWpm2 (HouseholdPTSlider:85), so at 0 it divides 0 by 0, writes NaN
         // capacities and poisons every total downstream. AnyLogic shows the slider regardless and would produce
         // the same NaN; showing it only where PT is real is a deliberate headless deviation.
-        if (em.avgc_data.avgPTPower_kWpm2() > 0) {
-            InputDef PTSlider = createHouseholdPTSlider();
-            inputObjects.add(PTSlider);
-        }
+        inputObjects.add(createHouseholdPTSlider()
+                .withPresence((m, scope) -> m.avgc_data.avgPTPower_kWpm2() > 0));
         InputDef insulationSlider = createHouseholdInsulationSlider();
         inputObjects.add(insulationSlider);
         return inputObjects;
@@ -85,85 +74,85 @@ public class HeatInputs {
     }
 
     public InputDef createHouseholdGasBurnerSlider() {
-        return new InputDef("household_gas_burner_pct", "Woningen met gasketel", "wm_households", 0, 100, 1, 0, "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                this.scope.activeHouses(m),
+        return new InputDef("household_gas_burner_pct", "Woningen met gasketel", "wm_households", 0, 100, 1, 0, "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                s.activeHouses(m),
                 OL_GridConnectionHeatingType.GAS_BURNER
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeHouses(m),
+                s.activeHouses(m),
                 m.orderedCollections.orderedHeatingHouses,
                 OL_GridConnectionHeatingType.GAS_BURNER,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeHouses(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeHouses(m),
                 OL_GridConnectionHeatingType.GAS_BURNER
         ));
     }
 
     public InputDef createHouseholdHeatPumpSlider() {
         return new InputDef("household_heat_pump_pct", "Woningen met warmtepomp (elektrisch)", "wm_households", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeHouses(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeHouses(m),
                         OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeHouses(m),
+                s.activeHouses(m),
                 m.orderedCollections.orderedHeatingHouses,
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeHouses(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeHouses(m),
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
         ));
     }
 
     public InputDef createHouseholdHybridHeatPumpSlider() {
         return new InputDef("household_hybrid_heatpump_pct", "Woningen met hybride warmtepomp", "wm_households", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeHouses(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeHouses(m),
                         OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeHouses(m),
+                s.activeHouses(m),
                 m.orderedCollections.orderedHeatingHouses,
                 OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeHouses(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeHouses(m),
                 OL_GridConnectionHeatingType.HYBRID_HEATPUMP
         ));
     }
 
     public InputDef createHouseholdLTDistrictHeatingSlider() {
         return new InputDef("household_lt_district_heating", "Woningen op warmtenet (LT)", "wm_households", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeHouses(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeHouses(m),
                         OL_GridConnectionHeatingType.LT_DISTRICTHEAT
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeHouses(m),
+                s.activeHouses(m),
                 m.orderedCollections.orderedHeatingHouses,
                 OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeHouses(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeHouses(m),
                 OL_GridConnectionHeatingType.LT_DISTRICTHEAT
         ));
     }
 
     public InputDef createHouseholdHTDistrictHeatingSlider() {
         return new InputDef("household_ht_district_heating", "Woningen op warmtenet (HT)", "wm_households", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeHouses(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeHouses(m),
                         OL_GridConnectionHeatingType.DISTRICTHEAT
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeHouses(m),
+                s.activeHouses(m),
                 m.orderedCollections.orderedHeatingHouses,
                 OL_GridConnectionHeatingType.DISTRICTHEAT,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeHouses(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeHouses(m),
                 OL_GridConnectionHeatingType.DISTRICTHEAT
         ));
     }
@@ -179,8 +168,8 @@ public class HeatInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdAircoSlider.houseAirco_pct(this.scope.activeHouses(m)),
-                (m, v) -> HouseholdAircoSlider.setAircos(m, v, this.scope.activeHouses(m), this.aircoRng),
+                (m, s) -> HouseholdAircoSlider.houseAirco_pct(s.activeHouses(m)),
+                (m, v, s) -> HouseholdAircoSlider.setAircos(m, v, s.activeHouses(m), this.aircoRng),
                 null
         );
     }
@@ -196,11 +185,11 @@ public class HeatInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdPTSlider.housePT_pct(this.scope.activeHouses(m)),
-                (m, v) -> HouseholdPTSlider.setPTSystemHouses(
+                (m, s) -> HouseholdPTSlider.housePT_pct(s.activeHouses(m)),
+                (m, v, s) -> HouseholdPTSlider.setPTSystemHouses(
                         m,
                         v,
-                        this.scope.activeHouses(m),
+                        s.activeHouses(m),
                         m.orderedCollections.orderedPTHouses
                 ),
                 null
@@ -218,8 +207,8 @@ public class HeatInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> InsulationSlider.houseInsulation_pct(this.scope.activeHouses(m)),
-                (m, v) -> InsulationSlider.setHouseholdInsulation(m, v, this.scope.activeHouses(m)),
+                (m, s) -> InsulationSlider.houseInsulation_pct(s.activeHouses(m)),
+                (m, v, s) -> InsulationSlider.setHouseholdInsulation(m, v, s.activeHouses(m)),
                 null
         );
     }
@@ -247,68 +236,68 @@ public class HeatInputs {
     }
 
     public InputDef createCompanyGasBurnerSlider() {
-        return new InputDef("company_gas_burner_pct", "Bedrijven met gasketel", "wm_companies", 0, 100, 1, 0, "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                this.scope.activeCompanies(m),
+        return new InputDef("company_gas_burner_pct", "Bedrijven met gasketel", "wm_companies", 0, 100, 1, 0, "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                s.activeCompanies(m),
                 OL_GridConnectionHeatingType.GAS_BURNER
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeCompanies(m),
+                s.activeCompanies(m),
                 m.orderedCollections.orderedHeatingCompanies,
                 OL_GridConnectionHeatingType.GAS_BURNER,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeCompanies(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeCompanies(m),
                 OL_GridConnectionHeatingType.GAS_BURNER
         ));
     }
 
     public InputDef createCompanyHeatPumpSlider() {
         return new InputDef("company_heat_pump_pct", "Bedrijven met warmtepomp (elektrisch)", "wm_companies", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeCompanies(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeCompanies(m),
                         OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeCompanies(m),
+                s.activeCompanies(m),
                 m.orderedCollections.orderedHeatingCompanies,
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeCompanies(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeCompanies(m),
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
         ));
     }
 
     public InputDef createCompanyHybridHeatPumpSlider() {
         return new InputDef("company_hybrid_heatpump_pct", "Bedrijven met hybride warmtepomp", "wm_companies", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeCompanies(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeCompanies(m),
                         OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeCompanies(m),
+                s.activeCompanies(m),
                 m.orderedCollections.orderedHeatingCompanies,
                 OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeCompanies(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeCompanies(m),
                 OL_GridConnectionHeatingType.HYBRID_HEATPUMP
         ));
     }
 
     public InputDef createCompanyDistrictHeatingSlider() {
         return new InputDef("company_district_heating_pct", "Bedrijven op warmtenet (HT)", "wm_companies", 0, 100, 1, 0, 
-                "%", InputType.SLIDER, m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeCompanies(m),
+                "%", InputType.SLIDER, (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeCompanies(m),
                         OL_GridConnectionHeatingType.DISTRICTHEAT
-        ), (m, v) -> HeatingSystemsSliders.setHeatingClamped(
+        ), (m, v, s) -> HeatingSystemsSliders.setHeatingClamped(
                 m,
-                this.scope.activeCompanies(m),
+                s.activeCompanies(m),
                 m.orderedCollections.orderedHeatingCompanies,
                 OL_GridConnectionHeatingType.DISTRICTHEAT,
                 v
-        ), m -> HeatingSystemsSliders.heatingTypeRange(
-                this.scope.activeCompanies(m),
+        ), (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                s.activeCompanies(m),
                 OL_GridConnectionHeatingType.DISTRICTHEAT
         ));
     }
@@ -329,7 +318,8 @@ public class HeatInputs {
                 null,
                 null,
                 true,
-                "Not yet implemented."
+                "Not yet implemented.",
+                null
         );
     }
 
@@ -344,14 +334,14 @@ public class HeatInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HeatingSystemsSliders.heatingType_pct(
-                        this.scope.activeCompanies(m),
+                (m, s) -> HeatingSystemsSliders.heatingType_pct(
+                        s.activeCompanies(m),
                         OL_GridConnectionHeatingType.CUSTOM
                 ),
                 // Not sure what to do here yet. This slider is read-only
                 null,
-                m -> HeatingSystemsSliders.heatingTypeRange(
-                        this.scope.activeCompanies(m),
+                (m, s) -> HeatingSystemsSliders.heatingTypeRange(
+                        s.activeCompanies(m),
                         OL_GridConnectionHeatingType.CUSTOM
                 )
         );
@@ -368,8 +358,8 @@ public class HeatInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HeatReductionIncreaseSlider.heatDemandReduction_pct(this.scope.activeCompanies(m)),
-                (m, v) -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(m, v, this.scope.activeCompanies(m)),
+                (m, s) -> HeatReductionIncreaseSlider.heatDemandReduction_pct(s.activeCompanies(m)),
+                (m, v, s) -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(m, v, s.activeCompanies(m)),
                 null
         );
     }

@@ -24,8 +24,6 @@ import java.util.List;
 public class MobilityInputs {
     /// List of Input Objects
     private List<InputDef> inputObjects;
-    /// Which connections these inputs address - the whole model, or one energy hub's members.
-    private final SliderScope scope;
     private static final long PRIVATE_PARKING_RNG_SEED = 20240701L;
     LoaderRandom privateParkingSliderRng;
     private static final List<String> CHARGING_OPTIONS = List.of(
@@ -35,8 +33,7 @@ public class MobilityInputs {
             "Slim laden: Netbewust"
     );
 
-    MobilityInputs(EnergyModel em, SliderScope scope) {
-        this.scope = scope;
+    MobilityInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.privateParkingSliderRng = new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
         }
@@ -50,17 +47,11 @@ public class MobilityInputs {
     /// Input Def Constructors
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // The page gate, asked of the SCOPE: a group whose connections this set of sliders does not address
-        // is not served at all. For the main screen that reads "this project has no houses"; for an energy
-        // hub, "no house joined this hub" (f_initializeElectricityPages' hasHouses / hasCompanies).
-        if (!this.scope.allHouses(em).isEmpty()) {
-            List<InputDef> householdInputs = createHouseholdInputObjects(em);
-            inputObjects.addAll(householdInputs);
-        }
-        if (!this.scope.allCompanies(em).isEmpty()) {
-            List<InputDef> companyInputs = createCompanyInputObjects(em);
-            inputObjects.addAll(companyInputs);
-        }
+        // The page gate as a PRESENCE, so the scope the caller brings decides — see ElectricityInputs.
+        inputObjects.addAll(ElectricityInputs.withPresence(
+                createHouseholdInputObjects(em), ElectricityInputs.HAS_HOUSES));
+        inputObjects.addAll(ElectricityInputs.withPresence(
+                createCompanyInputObjects(em), ElectricityInputs.HAS_COMPANIES));
 
         return inputObjects;
     }
@@ -70,22 +61,19 @@ public class MobilityInputs {
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.
-        if (hasPrivateParkedCars(this.scope.allHouses(em))) {
-            InputDef privateEVSlider = createHouseholdPrivateEVSlider();
-            inputObjects.add(privateEVSlider);
-            InputDef privateEVChargingAttitude = createHouseholdPrivateEVChargingAttitude();
-            inputObjects.add(privateEVChargingAttitude);
-            InputDef privateEVV2GCapabilitySlider = createHouseholdPrivateEVV2GCapabilitySlider();
-            inputObjects.add(privateEVV2GCapabilitySlider);
-            InputDef privateEVV2GActivationCheckbox = createHouseholdPrivateEVV2GActivationCheckbox();
-            inputObjects.add(privateEVV2GActivationCheckbox);
-        }
+        inputObjects.addAll(ElectricityInputs.withPresence(
+                List.of(
+                        createHouseholdPrivateEVSlider(),
+                        createHouseholdPrivateEVChargingAttitude(),
+                        createHouseholdPrivateEVV2GCapabilitySlider(),
+                        createHouseholdPrivateEVV2GActivationCheckbox()
+                ),
+                (m, scope) -> hasPrivateParkedCars(scope.allHouses(m))));
         // Presence-gated like the vehicle-class sliders below: no chargers means no "Publieke laadpalen" page,
         // rather than a page of controls that cannot move anything.
-        if (!this.scope.allPublicChargers(em).isEmpty()) {
-            List<InputDef> publicChargerInputs = createPublicChargerInputObjects(em);
-            inputObjects.addAll(publicChargerInputs);
-        }
+        inputObjects.addAll(ElectricityInputs.withPresence(
+                createPublicChargerInputObjects(em),
+                (m, scope) -> !scope.allPublicChargers(m).isEmpty()));
         return inputObjects;
     }
 
@@ -100,11 +88,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdPrivateEVSlider.housePrivateEV_pct(this.scope.activeHouses(m)),
-                (m, v) -> HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(
+                (m, s) -> HouseholdPrivateEVSlider.housePrivateEV_pct(s.activeHouses(m)),
+                (m, v, s) -> HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(
                         m,
                         v,
-                        this.scope.activeHouses(m),
+                        s.activeHouses(m),
                         m.orderedCollections.orderedVehiclesPrivateParking,
                         this.privateParkingSliderRng
                 ),
@@ -119,14 +107,14 @@ public class MobilityInputs {
                 "mob_households1",
                 0,
                 InputType.ENUM,
-                m -> SmartChargingInput.chargingStrategyIndexHouseholdPrivateParking(
-                        this.scope.activeHouses(m),
+                (m, s) -> SmartChargingInput.chargingStrategyIndexHouseholdPrivateParking(
+                        s.activeHouses(m),
                         CHARGING_OPTIONS
                 ),
-                (m, v) -> SmartChargingInput.setChargingAttitude(
+                (m, v, s) -> SmartChargingInput.setChargingAttitude(
                         m,
                         attitudeForIndex((int) v, false),
-                        this.scope.activeHouses(m)
+                        s.activeHouses(m)
                 ),
                 CHARGING_OPTIONS
         );
@@ -143,11 +131,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> V2GInputs.evV2GCapable_pct(this.scope.activeHouses(m)),
-                (m, v) -> V2GInputs.setV2GEVCapabilities_pct(
+                (m, s) -> V2GInputs.evV2GCapable_pct(s.activeHouses(m)),
+                (m, v, s) -> V2GInputs.setV2GEVCapabilities_pct(
                         m,
                         v,
-                        this.scope.activeHouses(m),
+                        s.activeHouses(m),
                         m.orderedCollections.orderedVehiclesPrivateParking
                 ),
                 null
@@ -155,9 +143,9 @@ public class MobilityInputs {
     }
 
     private InputDef createHouseholdPrivateEVV2GActivationCheckbox() {
-        return new InputDef("household_v2g_private_active", "Activeer V2G", "mob_households1", 0, InputType.CHECKBOX, m -> V2GInputs.v2gActivePrivateParking(this.scope.activeHouses(
+        return new InputDef("household_v2g_private_active", "Activeer V2G", "mob_households1", 0, InputType.CHECKBOX, (m, s) -> V2GInputs.v2gActivePrivateParking(s.activeHouses(
                 m
-        )), (m, v) -> V2GInputs.activateV2G(m, v != 0, this.scope.activeHouses(m)));
+        )), (m, v, s) -> V2GInputs.activateV2G(m, v != 0, s.activeHouses(m)));
     }
 
     /// The "Publieke laadpalen" page (mob_households2). The whole charger pool is read, active and paused
@@ -189,11 +177,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> PublicChargerSlider.publicChargerActive_pct(this.scope.allPublicChargers(m)),
-                (m, v) -> PublicChargerSlider.setPublicChargers_pct(
+                (m, s) -> PublicChargerSlider.publicChargerActive_pct(s.allPublicChargers(m)),
+                (m, v, s) -> PublicChargerSlider.setPublicChargers_pct(
                         m,
                         v,
-                        this.scope.allPublicChargers(m),
+                        s.allPublicChargers(m),
                         m.orderedCollections.orderedPublicChargers
                 ),
                 null
@@ -207,16 +195,16 @@ public class MobilityInputs {
                 "mob_households2",
                 0,
                 InputType.ENUM,
-                m -> SmartChargingInput.chargingStrategyIndexPublicChargers(
-                        this.scope.allPublicChargers(m),
+                (m, s) -> SmartChargingInput.chargingStrategyIndexPublicChargers(
+                        s.allPublicChargers(m),
                         CHARGING_OPTIONS
                 ),
-                    (m, v) -> {
+                    (m, v, s) -> {
                         // The reader reports the sentinel index for "Gevarieerd", a state you can read but not set;
                         // attitudeForIndex maps it to null and f_addChargingManagement would throw on it.
                         OL_ChargingAttitude attitude = attitudeForIndex((int) v, true);
                         if (attitude != null) {
-                            SmartChargingInput.setChargingAttitude(m, attitude, this.scope.allPublicChargers(m));
+                            SmartChargingInput.setChargingAttitude(m, attitude, s.allPublicChargers(m));
                         }
                     },
                 CHARGING_OPTIONS
@@ -234,11 +222,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> V2GInputs.chargerV1GCapable_pct(this.scope.allPublicChargers(m)),
-                (m, v) -> V2GInputs.setV1GChargerCapabilities_pct(
+                (m, s) -> V2GInputs.chargerV1GCapable_pct(s.allPublicChargers(m)),
+                (m, v, s) -> V2GInputs.setV1GChargerCapabilities_pct(
                         m,
                         v,
-                        this.scope.allPublicChargers(m),
+                        s.allPublicChargers(m),
                         m.orderedCollections.orderedV1GChargers
                 ),
                 null
@@ -256,11 +244,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> V2GInputs.chargerV2GCapable_pct(this.scope.allPublicChargers(m)),
-                (m, v) -> V2GInputs.setV2GChargerCapabilities_pct(
+                (m, s) -> V2GInputs.chargerV2GCapable_pct(s.allPublicChargers(m)),
+                (m, v, s) -> V2GInputs.setV2GChargerCapabilities_pct(
                         m,
                         v,
-                        this.scope.allPublicChargers(m),
+                        s.allPublicChargers(m),
                         m.orderedCollections.orderedV2GChargers
                 ),
                 null
@@ -268,11 +256,11 @@ public class MobilityInputs {
     }
 
     private InputDef createPublicChargerV2GActivationCheckbox() {
-        return new InputDef("household_v2g_chargers_active", "Activeer V2G", "mob_households2", 0, InputType.CHECKBOX, m -> V2GInputs.v2gActiveChargers(this.scope.allPublicChargers(
+        return new InputDef("household_v2g_chargers_active", "Activeer V2G", "mob_households2", 0, InputType.CHECKBOX, (m, s) -> V2GInputs.v2gActiveChargers(s.allPublicChargers(
                 m
         )), // Over ALL chargers, not just the active ones: the source reads f_getAll... here where the two
         // capability sliders above read f_getActive...
-        (m, v) -> V2GInputs.activateV2G(m, v != 0, this.scope.allPublicChargers(m)));
+        (m, v, s) -> V2GInputs.activateV2G(m, v != 0, s.allPublicChargers(m)));
     }
 
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
@@ -283,20 +271,17 @@ public class MobilityInputs {
     }
 
     private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em) {
+        // One vehicle class, one condition: a hub whose companies own no truck serves no truck sliders,
+        // exactly as a project without trucks does.
         List<InputDef> sliders = new ArrayList<>();
-        if (hasCompanyVehicles(this.scope.allCompanies(em), OL_VehicleType.CAR)) {
-            List<InputDef> companyCarSliders = createCompanyCarSliders();
-            sliders.addAll(companyCarSliders);
-        }
-        if (hasCompanyVehicles(this.scope.allCompanies(em), OL_VehicleType.VAN)) {
-            List<InputDef> companyVanSliders = createCompanyVanSliders();
-            sliders.addAll(companyVanSliders);
-        }
-        if (hasCompanyVehicles(this.scope.allCompanies(em), OL_VehicleType.TRUCK)) {
-            List<InputDef> companyTruckSliders = createCompanyTruckSliders();
-            sliders.addAll(companyTruckSliders);
-        }
+        sliders.addAll(ElectricityInputs.withPresence(createCompanyCarSliders(), ownsVehicle(OL_VehicleType.CAR)));
+        sliders.addAll(ElectricityInputs.withPresence(createCompanyVanSliders(), ownsVehicle(OL_VehicleType.VAN)));
+        sliders.addAll(ElectricityInputs.withPresence(createCompanyTruckSliders(), ownsVehicle(OL_VehicleType.TRUCK)));
         return sliders;
+    }
+
+    private static InputDef.Presence ownsVehicle(OL_VehicleType type) {
+        return (m, scope) -> hasCompanyVehicles(scope.allCompanies(m), type);
     }
 
     private List<InputDef> createCompanyCarSliders() {
@@ -321,16 +306,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
@@ -349,16 +334,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
@@ -377,16 +362,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.HYDROGEN
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.HYDROGEN
                 ),
@@ -414,16 +399,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
@@ -442,16 +427,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
@@ -481,16 +466,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
@@ -509,16 +494,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
@@ -537,16 +522,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, s) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.HYDROGEN
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, s) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m),
+                        s.activeCompanies(m),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.HYDROGEN
                 ),
@@ -555,12 +540,12 @@ public class MobilityInputs {
     }
 
     public InputDef createCompanySmartChargingCheckbox() {
-        return new InputDef("company_spread_charging", "Slim laden bedrijfs-EVs", "mob_companies1", 0, InputType.CHECKBOX, m -> SmartChargingInput.companySmartChargingOn(this.scope.activeCompanies(
+        return new InputDef("company_spread_charging", "Slim laden bedrijfs-EVs", "mob_companies1", 0, InputType.CHECKBOX, (m, s) -> SmartChargingInput.companySmartChargingOn(s.activeCompanies(
                 m
-        )), (m, v) -> SmartChargingInput.setChargingAttitude(
+        )), (m, v, s) -> SmartChargingInput.setChargingAttitude(
                 m,
                 v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE,
-                this.scope.activeCompanies(m)
+                s.activeCompanies(m)
         ));
     }
 
@@ -575,11 +560,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> MobilityReductionIncreaseSlider.transportSavings_pct(this.scope.activeCompanies(m)),
-                (m, v) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(
+                (m, s) -> MobilityReductionIncreaseSlider.transportSavings_pct(s.activeCompanies(m)),
+                (m, v, s) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(
                         m,
                         v,
-                        this.scope.activeCompanies(m)
+                        s.activeCompanies(m)
                 ),
                 null
         );

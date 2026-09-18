@@ -68,10 +68,16 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(DatasetList.serializer(), response.bodyAsText())
     }
 
-    /** See [energy.lux.endpoints.CatalogEndpoint]. */
-    suspend fun fetchCatalog(dataset: String): CatalogResponse {
+    /**
+     * The tab -> group -> slider document. See [energy.lux.endpoints.CatalogEndpoint].
+     *
+     * [energyHub] asks for the version of it the configured hub's tabs serve: the same sliders over the
+     * hub's members, with the pages the hub has no connection for absent.
+     */
+    suspend fun fetchCatalog(dataset: String, energyHub: Boolean = false): CatalogResponse {
         val response = http.request("$baseUrl/catalog") {
             parameter("dataset", dataset)
+            if (energyHub) parameter("hub", "true")
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
@@ -91,11 +97,13 @@ abstract class LuxClient<T : RapidRunResult>(
         scenarioUUID: String? = null,
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
+        energyHub: Boolean = false,
     ): ResultsResponse {
         val payload = ValuesRequest(scenarioUUID, valuesMap(controlIds, values)).toJsonString()
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
+            if (energyHub) parameter("hub", "true")
             contentType(ContentType.Application.Json)
             setBody(payload)
         }
@@ -111,17 +119,21 @@ abstract class LuxClient<T : RapidRunResult>(
      *
      * This is what a released knob calls. It carries no scenario — a scenario selection may replace
      * the model and force a recompute, which answers [ResultsResponse] instead.
+     *
+     * [energyHub] aims the same slider ids at the hub's members; see [fetchCatalog].
      */
     suspend fun applyValues(
         dataset: String,
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
+        energyHub: Boolean = false,
     ): ValuesAppliedResponse {
         val payload = ValuesRequest(values = valuesMap(controlIds, values)).toJsonString()
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
             parameter("recompute", "false")
+            if (energyHub) parameter("hub", "true")
             contentType(ContentType.Application.Json)
             setBody(payload)
         }
@@ -456,8 +468,8 @@ abstract class LuxClient<T : RapidRunResult>(
     }
 
     /**
-     * The energy hub this session holds, with the slider catalogue its tabs serve.
-     * See [energy.lux.endpoints.EnergyHubGetEndpoint].
+     * WHICH connections the energy hub this session holds is made of. Its sliders are [fetchCatalog] with
+     * `energyHub = true`. See [energy.lux.endpoints.EnergyHubGetEndpoint].
      */
     suspend fun fetchEnergyHub(dataset: String): EnergyHubState {
         val response = http.request("$baseUrl/energy-hub") {
@@ -470,30 +482,13 @@ abstract class LuxClient<T : RapidRunResult>(
     }
 
     /**
-     * Put a hub together from the connections a user picked, and get back the catalogue its tabs serve.
-     * See [energy.lux.endpoints.EnergyHubPostEndpoint].
+     * Put a hub together from the connections a user picked. Its sliders are then [fetchCatalog] with
+     * `energyHub = true`. See [energy.lux.endpoints.EnergyHubPostEndpoint].
      *
      * [memberIds] is an `Array`, not a `List`, for the same Kotlin/JS reason as [fetchCoopResultsData].
      */
     suspend fun configureEnergyHub(dataset: String, memberIds: Array<String>): EnergyHubState =
         postEnergyHub(dataset, EnergyHubRequest(action = "configure", ids = memberIds.toList()))
-
-    /**
-     * Apply slider values to the HUB — the same ids `POST /values` takes for the whole model, aimed at the
-     * hub's members only. Does not recompute the year; one `POST /values` does that for everything.
-     *
-     * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see [postCompany].
-     */
-    suspend fun applyEnergyHubValues(
-        dataset: String,
-        controlIds: Array<String>,
-        values: Array<Double>,
-    ): EnergyHubState {
-        val valueMap = controlIds.indices
-            .filter { it < values.size }
-            .associate { controlIds[it] to values[it] }
-        return postEnergyHub(dataset, EnergyHubRequest(action = "values", values = valueMap))
-    }
 
     /** Take the hub down. See [energy.lux.endpoints.EnergyHubPostEndpoint]. */
     suspend fun clearEnergyHub(dataset: String): EnergyHubState =

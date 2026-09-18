@@ -8,8 +8,11 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.routing.bind
 
 /**
- * The energy hub this session holds, with the slider catalogue its tabs serve
- * (`GET /energy-hub?dataset=...`).
+ * WHICH connections the energy hub this session holds is made of (`GET /energy-hub?dataset=...`).
+ *
+ * Membership only. The sliders the hub's tabs serve are `GET /catalog?hub=true` — the SAME sliders the main
+ * screen has, over these connections instead of the whole model — so there is no second catalogue here to
+ * drift from the first.
  *
  * Answers `configured: false` and nothing else when there is no hub — a session without one is an ordinary
  * state, not a 404.

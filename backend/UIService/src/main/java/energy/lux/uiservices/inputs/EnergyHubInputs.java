@@ -13,13 +13,14 @@ import java.util.Set;
 import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
 
 /**
- * The energy hub as the sliders see it: which connections its tabs address, and which collective assets it
- * may build.
+ * The ENERGY HUB part of the {@link InputCatalog}: which connections a configured hub is made of, and which
+ * collective assets it may build.
  *
  * <p>The hub serves NO sliders of its own. Its configurator controls (start a hub, add a non-firm ATO, remove
- * the contracts) live in {@code CapacitySharingCatalog}; what this class produces is the ELECTRICITY, HEAT and
- * MOBILITY tabs again, over the hub's members instead of the whole model. That is exactly the shape the source
- * has — {@code UI_EnergyHub} embeds a second {@code UI_Tabs} and initialises it with the hub's coop:
+ * the contracts) live in {@code CapacitySharingCatalog}; what this class produces is a {@link SliderScope},
+ * which makes the catalogue's ELECTRICITY, HEAT and MOBILITY tabs answer about the hub's members instead of
+ * the whole model. That is exactly the shape the source has — {@code UI_EnergyHub} embeds a second
+ * {@code UI_Tabs} and initialises it with the hub's coop:
  *
  * <pre>{@code
  * uI_Tabs.f_initializeUI_Tabs(v_energyHubCoop.f_getMemberGridConnectionsCollectionPointer(),
@@ -34,7 +35,7 @@ import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
  * company building — a project without them simply gets no collective sliders).
  *
  * <p><b>This object holds ids, not connections</b>, like the {@link SliderScope} it hands out and the
- * {@link InputCatalog} built from it: a dataset produces many {@link EnergyModel} instances over a session,
+ * {@link InputCatalog} that holds it: a dataset produces many {@link EnergyModel} instances over a session,
  * and a hub has to mean the same thing in each of them. Only {@link #configure} touches a model, to check that
  * the ids are real before a hub is made of them.
  */

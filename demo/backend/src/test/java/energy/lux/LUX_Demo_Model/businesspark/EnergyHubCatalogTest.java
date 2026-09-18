@@ -13,6 +13,7 @@ import energy.lux.dto.CatalogResponse;
 import energy.lux.dto.CatalogSlider;
 import energy.lux.dto.CatalogTab;
 import energy.lux.dto.EnergyHubState;
+import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.gridconnections.GCUtility;
@@ -26,6 +27,7 @@ import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.GridConnectionGetters;
+import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.SliderScope;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -47,11 +49,14 @@ import org.junit.jupiter.api.Test;
  *       here looks like a working screen with rows that quietly address 225 connections.</li>
  *   <li><b>The blast radius.</b> Moving the hub's company-PV slider must change members only. This is the one
  *       assertion that would catch the scope being dropped somewhere between the endpoint and the effect —
- *       and since both catalogues serve the SAME slider ids, nothing else would.</li>
- *   <li><b>One ordering.</b> Both catalogues take houses and companies in the same order; only the set they
- *       may touch differs. The orders live on the model ({@code EnergyModel.orderedCollections}), the way the
- *       source keeps them on {@code zero_Interface} and filters them per tab; a second independent ordering
- *       would be a silent behaviour change.</li>
+ *       and since there is ONE set of sliders serving both screens, nothing else would.</li>
+ *   <li><b>One ordering.</b> Switching scope does not disturb the order houses and companies are taken in;
+ *       only the set that may be touched differs. The orders live on the model
+ *       ({@code EnergyModel.orderedCollections}), the way the source keeps them on {@code zero_Interface} and
+ *       filters them per tab; a second independent ordering would be a silent behaviour change.</li>
+ *   <li><b>One input, two scopes.</b> The same {@link InputDef} instance answers a hub reading and an
+ *       area-wide reading in succession and neither leaks into the other. That is the claim the single
+ *       slider set rests on.</li>
  *   <li><b>It survives the model being replaced.</b> A scenario press deserializes a new {@code EnergyModel},
  *       and the hub is deliberately not among the things cleared with the old one. That is only safe because
  *       it holds member IDS, and this is where that is checked.</li>
@@ -97,7 +102,9 @@ public class EnergyHubCatalogTest {
 
     @Test
     void aHubOfCompaniesServesTheCompanyGroupsAndNoHouseholdGroup() {
-        CatalogResponse hubCatalog = session().configureEnergyHub(hubMembers).getCatalog();
+        SimulationSession session = session();
+        session.configureEnergyHub(hubMembers);
+        CatalogResponse hubCatalog = session.getCatalog(true);
         assertNotNull(hubCatalog);
 
         Set<String> groups = groupIds(hubCatalog);
@@ -128,7 +135,7 @@ public class EnergyHubCatalogTest {
         int outsidersWithPvBefore = countWithPv(outsiders);
         double hubPctBefore = hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
 
-        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
+        applyToHub(session, Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
 
         assertEquals(outsidersWithPvBefore, countWithPv(outsiders),
                 "a hub slider must not touch a connection outside the hub");
@@ -136,7 +143,7 @@ public class EnergyHubCatalogTest {
                 "and the hub's own reader has to report what it just did");
 
         // Put it back where it was, so the rest of the class sees the model it loaded.
-        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
+        applyToHub(session, Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
         assertEquals(outsidersWithPvBefore, countWithPv(outsiders));
     }
 
@@ -172,7 +179,8 @@ public class EnergyHubCatalogTest {
         assertNotNull(areaSolar);
         double areaSolarBefore = installedPv_kW(areaSolar);
 
-        EnergyHubState after = session.applyEnergyHubValues(Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 5.0));
+        applyToHub(session, Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 5.0));
+        EnergyHubState after = session.getEnergyHub();
 
         assertTrue(installedPv_kW(hubSolar) > 0, "the hub's own solar connection is what got built on");
         assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9,
@@ -180,28 +188,72 @@ public class EnergyHubCatalogTest {
         assertTrue(after.getCoopIds().contains(SliderScope.EHUB_SOLAR_SLIDER_GC_ID),
                 "and now that it produces, the hub's results have to count it");
 
-        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 0.0));
+        applyToHub(session, Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 0.0));
         assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9);
     }
 
     @Test
-    void bothCataloguesTakeConnectionsInTheSameOrder() {
+    void switchingScopeDoesNotDisturbTheOrder() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
 
-        // Both catalogues walk the SAME orders, because those live on the model
-        // (EnergyModel.orderedCollections) rather than on either of them. Asserting on behaviour rather than
+        // Both readings walk the SAME orders, because those live on the model
+        // (EnergyModel.orderedCollections) rather than on the scope. Asserting on behaviour rather than
         // identity — one PV system into the hub, and the model-wide reader has to see exactly that one.
         double modelPctBefore = modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
         double hubPctBefore = hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
-        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
+        applyToHub(session, Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 100.0));
         double modelPctAfter = modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT);
         assertTrue(modelPctAfter >= modelPctBefore,
                 "the model-wide reader counts the hub's edit too - it is the same model");
 
-        session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
+        applyToHub(session, Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, hubPctBefore));
         assertEquals(modelPctBefore, modelSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT), 0.5,
                 "and putting the hub's slider back puts the model's reading back");
+    }
+
+    /**
+     * The claim the single slider set rests on: ONE {@link InputDef} instance answers about the hub and about
+     * the whole area in succession, and neither reading leaks into the other.
+     *
+     * <p>#267 made every input resolve its CONNECTIONS from the model it is handed rather than capture them.
+     * This is the same move for WHICH of those connections, and it is what removed the second catalogue: a
+     * captured scope would have forced one.
+     */
+    @Test
+    void oneInputAnswersBothScopesWithoutLeaking() {
+        SimulationSession session = session();
+        session.configureEnergyHub(hubMembers);
+
+        InputDef companyPv = null;
+        for (InputDef d : modelCatalog.getInputObjects()) {
+            if (ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT.equals(d.id())) {
+                companyPv = d;
+            }
+        }
+        assertNotNull(companyPv, "the catalogue serves the company rooftop-PV slider");
+
+        SliderScope hub = modelCatalog.scopeFor(true);
+        SliderScope area = modelCatalog.scopeFor(false);
+        assertEquals(hubMembers.size(), hub.activeCompanies(em).size(), "the hub scope is the three members");
+        assertTrue(area.activeCompanies(em).size() > hubMembers.size(),
+                "and the area scope is everything, which on businesspark is more");
+
+        double hubBefore = companyPv.reader().read(em, hub);
+        double areaBefore = companyPv.reader().read(em, area);
+
+        companyPv.effect().apply(em, 100.0, hub);
+        em.f_updateActiveAssetsMetaData();
+
+        assertEquals(100.0, companyPv.reader().read(em, hub), 0.5,
+                "the same def, asked about the hub, reports what it just did there");
+        assertTrue(companyPv.reader().read(em, area) >= areaBefore,
+                "and asked about the area it reports the same model, risen by the hub's share");
+
+        companyPv.effect().apply(em, hubBefore, hub);
+        em.f_updateActiveAssetsMetaData();
+        assertEquals(areaBefore, companyPv.reader().read(em, area), 0.5,
+                "putting the hub's reading back puts the area's back - nothing was left behind");
     }
 
     /**
@@ -217,7 +269,7 @@ public class EnergyHubCatalogTest {
     void aHubKeepsWorkingAfterTheModelIsReplaced() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
-        Set<String> groupsBefore = groupIds(session.getEnergyHub().getCatalog());
+        Set<String> groupsBefore = groupIds(session.getCatalog(true));
         assertFalse(groupsBefore.isEmpty());
 
         // The hard model reset a scenario press performs: a fresh instance, same connection ids.
@@ -228,7 +280,7 @@ public class EnergyHubCatalogTest {
         EnergyHubState after = session.getEnergyHub();
         assertTrue(after.getConfigured(), "the hub is still configured");
         assertEquals(hubMembers, after.getMemberIds(), "and still names the same connections");
-        assertEquals(groupsBefore, groupIds(after.getCatalog()),
+        assertEquals(groupsBefore, groupIds(session.getCatalog(true)),
                 "its tabs serve the same groups, read out of the connections of the NEW model");
         assertTrue(hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT) >= 0,
                 "and its sliders read a real number off it");
@@ -246,16 +298,17 @@ public class EnergyHubCatalogTest {
     }
 
     @Test
-    void clearingTheHubTakesItsCatalogueWithIt() {
+    void clearingTheHubLeavesNothingAimedAtIt() {
         SimulationSession session = session();
         assertTrue(session.configureEnergyHub(hubMembers).getConfigured());
 
         EnergyHubState cleared = session.clearEnergyHub();
         assertFalse(cleared.getConfigured());
-        assertNull(cleared.getCatalog());
         assertTrue(cleared.getMemberIds().isEmpty());
+        assertThrows(IllegalStateException.class, () -> session.getCatalog(true),
+                "there is no hub document to serve once the hub is gone");
         assertThrows(IllegalStateException.class,
-                () -> session.applyEnergyHubValues(Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 50.0)),
+                () -> applyToHub(session, Map.of(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT, 50.0)),
                 "a value aimed at a hub that no longer exists must not fall through to the model");
     }
 
@@ -266,7 +319,15 @@ public class EnergyHubCatalogTest {
     }
 
     private static CatalogResponse modelCatalog() {
-        return session().getCatalog();
+        return session().getCatalog(false);
+    }
+
+    /**
+     * A slider write aimed at the hub: the same route the main screen's released knob takes, with the scope
+     * named in the query (`POST /values?hub=true`). No recompute — the year stays behind one batch.
+     */
+    private static void applyToHub(SimulationSession session, Map<String, Double> values) {
+        session.updateValues(new ValuesRequest(null, values), false, true);
     }
 
     private static Set<String> groupIds(CatalogResponse catalog) {
@@ -280,11 +341,11 @@ public class EnergyHubCatalogTest {
     }
 
     private static double hubSliderValue(SimulationSession session, String sliderId) {
-        return sliderValue(session.getEnergyHub().getCatalog(), sliderId);
+        return sliderValue(session.getCatalog(true), sliderId);
     }
 
     private static double modelSliderValue(SimulationSession session, String sliderId) {
-        return sliderValue(session.getCatalog(), sliderId);
+        return sliderValue(session.getCatalog(false), sliderId);
     }
 
     private static double sliderValue(CatalogResponse catalog, String sliderId) {

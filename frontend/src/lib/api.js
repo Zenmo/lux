@@ -47,8 +47,8 @@ export function getResultsData(dataset, scope) {
  * Slider metadata + current values + scenario list for a dataset (`GET /catalog`).
  * Throws if the server is unreachable.
  */
-export async function getCatalog(dataset) {
-  return JSON.parse((await client.fetchCatalog(dataset)).toJsonString())
+export async function getCatalog(dataset, energyHub = false) {
+  return JSON.parse((await client.fetchCatalog(dataset, energyHub)).toJsonString())
 }
 
 /** Current results payload (KPIs + series + per-GC) without recomputing. */
@@ -85,10 +85,11 @@ export async function getBuildings3d(dataset) {
  * The typed route takes parallel id/value arrays rather than a map — a plain JS object does not
  * cross the Kotlin/JS boundary as a `Map`.
  */
-export async function postValues(dataset, body) {
+export async function postValues(dataset, body, energyHub = false) {
   const controlIds = Object.keys(body?.values ?? {})
   const values = controlIds.map((id) => body.values[id])
-  const response = await client.postValues(dataset, body?.scenarioUUID ?? null, controlIds, values)
+  const response = await client.postValues(
+    dataset, body?.scenarioUUID ?? null, controlIds, values, energyHub)
   return JSON.parse(response.toJsonString())
 }
 
@@ -99,10 +100,10 @@ export async function postValues(dataset, body) {
  * sliders of that class have to show the real fleet at once. The expensive year run stays behind the
  * separate recompute action.
  */
-export async function applyValues(dataset, values) {
+export async function applyValues(dataset, values, energyHub = false) {
   const controlIds = Object.keys(values ?? {})
   const nums = controlIds.map((id) => values[id])
-  const response = await client.applyValues(dataset, controlIds, nums)
+  const response = await client.applyValues(dataset, controlIds, nums, energyHub)
   return JSON.parse(response.toJsonString())
 }
 
@@ -197,23 +198,13 @@ export async function getEnergyHub(dataset) {
 }
 
 /**
- * Put a hub together from the connections picked on the map, and get back the catalogue its
- * Electricity / Heat / Mobility tabs serve — the SAME slider ids as the main screen, over the hub's members
- * only. A group with no connection in the hub is simply absent.
+ * Put a hub together from the connections picked on the map. Its sliders are then `getCatalog(dataset,
+ * true)` — the SAME slider ids as the main screen, over the hub's members only, with a group that has no
+ * connection in the hub simply absent — and its values go out through `applyValues`/`postValues` with the
+ * same flag.
  */
 export async function configureEnergyHub(dataset, memberIds) {
   return JSON.parse((await client.configureEnergyHub(dataset, [...memberIds])).toJsonString())
-}
-
-/**
- * Apply hub slider values. Its own route on purpose: the ids are the model catalogue's ids, so which
- * catalogue a value is written to can never be implicit. Does not recompute the year — that stays behind
- * `postValues`, exactly as `applyValues` does for the main screen.
- */
-export async function applyEnergyHubValues(dataset, values) {
-  const ids = Object.keys(values)
-  const response = await client.applyEnergyHubValues(dataset, ids, ids.map((id) => values[id]))
-  return JSON.parse(response.toJsonString())
 }
 
 /** Take the hub down (`{action:'clear'}`). */

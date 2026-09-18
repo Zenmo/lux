@@ -4,16 +4,13 @@ import kotlin.js.JsExport
 import kotlinx.serialization.Serializable
 
 /**
- * The energy hub this session holds (`GET|POST /energy-hub`).
+ * WHICH connections the energy hub this session holds is made of (`GET|POST /energy-hub`).
  *
- * The hub serves the SAME sliders as the main screen — same ids, same labels — over a narrower set of grid
- * connections, which is exactly what `UI_EnergyHub` does in the source by giving its dashboard its own
- * `UI_Tabs` initialised with the hub's coop. So [catalog] is an ordinary [CatalogResponse] and the interface
- * renders it with the component it already has; only its content is narrower, and a group with no connection
- * in the hub is absent rather than served empty.
- *
- * Because the ids are shared, WHICH catalog a value is written to can never be implicit: hub values go to
- * `POST /energy-hub`, model values to `POST /values`, and neither route can be mistaken for the other.
+ * Membership, and nothing else. The hub serves the SAME sliders as the main screen — same ids, same labels,
+ * the same `InputDef` objects — over a narrower set of grid connections, which is exactly what `UI_EnergyHub`
+ * does in the source by giving its dashboard its own `UI_Tabs` initialised with the hub's coop. So its
+ * catalogue is `GET /catalog?hub=true` and its values `POST /values?hub=true`: one document type, one write
+ * route, with the scope named in the query rather than in a second set of endpoints.
  *
  * See [energy.lux.endpoints.EnergyHubGetEndpoint], [energy.lux.endpoints.EnergyHubPostEndpoint] and
  * `SimulationSession.getEnergyHub`.
@@ -37,8 +34,6 @@ data class EnergyHubState(
      * without which a solar farm the hub's own slider just built would produce outside its own picture.
      */
     val coopIds: List<String> = emptyList(),
-    /** The hub's tab → group → slider document, or `null` when no hub is configured. */
-    val catalog: CatalogResponse? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -47,16 +42,15 @@ data class EnergyHubState(
  * Request body of [energy.lux.endpoints.EnergyHubPostEndpoint].
  *
  * - `configure` takes [ids] and builds the hub (at least two known connections).
- * - `values` takes [values] and applies them to the HUB's catalog. Like the main screen's released knob it
- *   does not recompute the year: that stays behind one `POST /values`, so a batch of edits costs one run.
  * - `clear` takes the hub down.
+ *
+ * Slider values are not here: they go to `POST /values?hub=true`, like every other slider value.
  */
 @JsExport
 @Serializable
 data class EnergyHubRequest(
     val action: String = "configure",
     val ids: List<String> = emptyList(),
-    val values: Map<String, Double> = emptyMap(),
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }

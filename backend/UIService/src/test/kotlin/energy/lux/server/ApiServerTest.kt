@@ -365,7 +365,7 @@ class ApiServerTest {
             ),
             "businesspark", false, "test",
         ) {
-            override fun getCatalog(): energy.lux.dto.CatalogResponse = catalog
+            override fun getCatalog(energyHub: Boolean): energy.lux.dto.CatalogResponse = catalog
         }
         val handler = createHandler(
             energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session))
@@ -443,7 +443,11 @@ class ApiServerTest {
     private fun valuesSession(result: ValuesResult): SimulationSession {
         val base = testSession(EnergyModel())
         return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
-            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = result
+            override fun updateValues(
+                request: ValuesRequest,
+                recompute: Boolean,
+                energyHub: Boolean,
+            ): ValuesResult = result
         }
     }
 
@@ -726,18 +730,31 @@ class ApiServerTest {
     }
 
     /**
-     * Values aimed at a hub the server does not hold must not fall through to the whole model — both
-     * catalogues serve the same slider ids, so a silent fall-through would move 225 connections instead of
-     * three. 409, because the caller's state and the server's have drifted rather than the request being
-     * malformed.
+     * Asking for the hub's document when the server holds no hub is a 409: the caller's state and the
+     * server's have drifted apart rather than the request being malformed.
      */
     @Test
-    fun postEnergyHubValuesWithoutAHubIsConflict() {
+    fun getCatalogForAHubThatIsNotConfiguredIsConflict() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/catalog?dataset=businesspark&hub=true"))
+
+        assertEquals(CONFLICT, response.status)
+        assertTrue(response.bodyString().contains("no energy hub"), response.bodyString())
+    }
+
+    /**
+     * And the same for a write. Values aimed at a hub the server does not hold must not fall through to the
+     * whole model — one set of sliders serves both screens, so a silent fall-through would move 225
+     * connections instead of three.
+     */
+    @Test
+    fun postValuesForAHubThatIsNotConfiguredIsConflict() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
         val response = handler(
-            Request(POST, "/energy-hub?dataset=businesspark")
-                .body("""{"action":"values","values":{"company_rooftop_pv_pct":100.0}}""")
+            Request(POST, "/values?dataset=businesspark&hub=true")
+                .body("""{"values":{"company_rooftop_pv_pct":100.0}}""")
         )
 
         assertEquals(CONFLICT, response.status)

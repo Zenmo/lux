@@ -27,7 +27,7 @@
   import { fmtMWh, fmt1 } from './format.js'
   import { getCatalog, getResults, postValues, applyValues, getGeo, getCapacitySharing, postCapacitySharing,
     getResultsData, getCustomGcs, addCustomGc, removeCustomGc, removeAllCustomGcs, applyCustomGcValues,
-    getEnergyHub, configureEnergyHub, applyEnergyHubValues, clearEnergyHub } from './api.js'
+    getEnergyHub, configureEnergyHub, clearEnergyHub } from './api.js'
   import { themeState } from './theme.svelte.js'
   import { setFavicon } from './favicon.js'
   import { t, tf } from './i18n/labels'
@@ -76,13 +76,17 @@
     { value: 'kaart', label: t('app.basemap.map') },
     { value: 'luchtfoto', label: t('app.basemap.aerial') },
   ])
-  // Shareable URL: dataset + scenario + slider values live in the hash (#ds=..&sc=..&s=<json>). Read once
-  // at load (wins over localStorage); the scenario/slider state is applied once after the first live load.
+  // Shareable URL: dataset + scenario live in the hash (#ds=..&sc=..). Read once at load (wins over
+  // localStorage); the scenario is applied once after the first live load.
+  //
+  // SLIDER VALUES ARE DELIBERATELY NOT IN HERE. What a slider reads depends on which connections it is
+  // asked about, and since #155 that is either the whole area or one energy hub's members — so a link
+  // captured inside a hub would replay its percentages across the whole dataset on reload. A scenario has
+  // no such ambiguity: it is a named preset the engine resolves against its own catalogue.
   function parseHash() {
     try {
       const params = new URLSearchParams(location.hash.replace(/^#/, ''))
-      const slidersJson = params.get('s')
-      return { dataset: params.get('ds'), scenario: params.get('sc'), sliders: slidersJson ? JSON.parse(decodeURIComponent(slidersJson)) : null }
+      return { dataset: params.get('ds'), scenario: params.get('sc') }
     } catch { return {} }
   }
   const hash0 = parseHash()
@@ -106,8 +110,8 @@
   // What the map actually gets: 'kaart' resolves to dark/light by theme; PDOK grey and the aerial photo
   // are fixed choices (grey reachable only via the `lux-basemap` localStorage key — see BASEMAP_VALUES).
   const resolvedBasemap = $derived(basemap === 'kaart' ? (themeState.current === 'light' ? 'light' : 'dark') : basemap)
-  // Shared state (scenario/sliders) from the URL, applied once after the first live load.
-  let pendingHashApply = hash0.sliders || hash0.scenario ? { scenario: hash0.scenario, sliders: hash0.sliders } : null
+  // The shared scenario from the URL, applied once after the first live load.
+  let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
   let data = $state(null)        // toUiJson payload (KPIs + series + per-GC)
   // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
   // re-reads after every recompute. Without a live engine there is no such API, so it falls back to the
@@ -727,32 +731,47 @@
   // this file only wires it to the map, the engine and the results panel.
   const gcOptions = $derived((data?.gridConnections ?? []).map((conn) => ({ id: conn.id, type: conn.type })))
 
-  // ── The hub's own slider catalogue ────────────────────────────────────────────────────────────────────
-  // The same three tabs as the main screen, over the hub's members instead of every connection in the
-  // dataset (#155). It is a SECOND catalogue served by `GET|POST /energy-hub`, not a filtered view of the
-  // first, because the engine is the only thing that knows which connections a slider can still move — and it
-  // carries the SAME slider ids, which is why hub values go out on their own route and never through
-  // `POST /values`.
-  let hubCatalog = $state(null)
-  let hubSliderValues = $state({})
-  /** Is the rail showing hub sliders right now? Only an ACTIVE hub has a catalogue to show. */
-  const hubActive = $derived(!!(live && hubCatalog && ehubState.phase === 'ACTIVE'))
+  // ── Which connections the sliders address ─────────────────────────────────────────────────────────────
+  // There is ONE set of sliders (#155). While a hub stands, the same rail addresses its members instead of
+  // every connection in the dataset — which is what `UI_EnergyHub` does in the source by handing its
+  // dashboard the hub's coop where the main screen hands it the model. So this is not a second catalogue
+  // and not a second value buffer: it is a flag on the three calls that read and write them.
+  //
+  // It tracks the DOCUMENT the rail is holding rather than the hub's phase, because the two can differ for
+  // as long as one read is in flight — reconfiguring an active hub goes back to SELECTING while its tabs
+  // are still on screen, and a value written then is still the hub's.
+  let hubScoped = $state(false)
 
   function applyEnergyHubState(state) {
-    if (!state?.configured) { hubCatalog = null; hubSliderValues = {}; ehubState.coopIds = []; return }
-    ehubState.coopIds = state.coopIds ?? []
-    hubCatalog = state.catalog ?? null
-    hubSliderValues = hubCatalog ? initSliderValues(hubCatalog) : {}
+    ehubState.coopIds = state?.configured ? (state.coopIds ?? []) : []
   }
 
-  /** Build the hub on the server from the members it currently has, and take its catalogue back. */
+  /** Build the hub on the server, then read the rail back over its members. */
   async function configureEnergyHubMembers() {
     if (!live || ehubState.members.length < 2) return
     try {
       applyEnergyHubState(await configureEnergyHub(dataset, ehubState.members))
+      await readCatalogForScope(true)
     } catch (err) {
       ehubState.error = { key: 'ehub.error.request', detail: err.message }
     }
+  }
+
+  /**
+   * Re-read the rail for a scope, and drop whatever was staged for the previous one.
+   *
+   * Crossing between the area and a hub is the one moment the SAME slider id means a different set of
+   * connections, so an edit that has not reached the model yet cannot be carried across: it was aimed at
+   * the connections that were on screen when it was made.
+   */
+  async function readCatalogForScope(energyHub) {
+    if (!live) return
+    const fresh = await getCatalog(dataset, energyHub)
+    catalog = fresh
+    catalogDataset = dataset
+    hubScoped = energyHub
+    sliderValues = initSliderValues(fresh)
+    stagedValues = {}
   }
 
   /**
@@ -760,8 +779,8 @@
    *
    * The engine's hub holds member ids and resolves them against whatever model it is handed, so a scenario
    * press (which deserializes a new one) leaves it standing, exactly as it leaves the project's own
-   * catalogue standing. What does move is what the catalogue REPORTS — values and live ranges — and which
-   * connections the hub's coop covers, so both are read back.
+   * catalogue standing. What does move is which connections the hub's coop covers, since a collective
+   * slider can activate one — the sliders' own standings come back with the rail's catalogue read.
    *
    * `widenScope` is only ever true straight after a completed year run — see `syncHubResultsScope`.
    */
@@ -876,10 +895,11 @@
     ehubState.members = []
     ehubState.coopIds = []
     ehubState.tab = 'HUB'
-    hubCatalog = null
-    hubSliderValues = {}
-    hubStagedValues = {}
-    if (live) clearEnergyHub(dataset).catch(() => {})   // the sliders it served are gone; so is the hub
+    // Back to the area: the same rail, asked about every connection again.
+    if (live) {
+      clearEnergyHub(dataset).catch(() => {})
+      readCatalogForScope(false).catch(() => {})
+    }
     resetCapacitySharingSettings()
     filterOpen = false
     clearAllFilters()
@@ -1012,7 +1032,7 @@
     markUnrun(unrunId)
     const [freshGeo, freshCatalog] = await Promise.all([
       getGeo(dataset).catch(() => null),
-      getCatalog(dataset).catch(() => null),
+      getCatalog(dataset, hubScoped).catch(() => null),
     ])
     if (freshGeo) geo = freshGeo
     if (freshCatalog) {
@@ -1201,16 +1221,14 @@
     return () => { cancelled = true }
   })
 
-  // Writes dataset + scenario + slider values to the URL hash so the current view is shareable. Reads
-  // state, writes only history (not state) — so no effect loop.
+  // Writes dataset + scenario to the URL hash so the current view is shareable. Reads state, writes only
+  // history (not state) — so no effect loop. See `parseHash` for why the slider standings stay out of it.
   $effect(() => {
     const datasetId = dataset
     const scenario = scenarioNameOf(catalog?.scenarioUUID)
-    const sliderState = sliderValues
     const params = new URLSearchParams()
     params.set('ds', datasetId)
     if (scenario) params.set('sc', scenario)
-    if (sliderState && Object.keys(sliderState).length) params.set('s', encodeURIComponent(JSON.stringify(sliderState)))
     const newHash = '#' + params.toString()
     if (location.hash !== newHash) history.replaceState(null, '', newHash)
   })
@@ -1245,9 +1263,6 @@
     ehubState.members = []
     ehubState.coopIds = []
     ehubState.tab = 'HUB'
-    hubCatalog = null
-    hubSliderValues = {}
-    hubStagedValues = {}
     // The server keeps one session per dataset, so a hub can outlive this page. The screen has none, so the
     // session may not either: a hub the interface cannot see is one whose sliders it cannot take back.
     clearEnergyHub(datasetId).catch(() => {})
@@ -1291,12 +1306,10 @@
     try {
       const [catalogData, initialResults] = await Promise.all([getCatalog(datasetId), getResults(datasetId)])
       if (cancelled()) return
-      // The standings the engine currently holds — kept aside because the hash-apply step below diffs
-      // against them.
-      const engineValues = initSliderValues(catalogData)
       catalog = catalogData
       catalogDataset = datasetId
-      sliderValues = engineValues
+      hubScoped = false          // a dataset load takes the session's hub down with it
+      sliderValues = initSliderValues(catalogData)
       data = initialResults
       live = true
       // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
@@ -1310,35 +1323,20 @@
         ehubState.flows = sharing.flows ?? []
         ehubState.hasContracts = !!sharing.hasContracts
       }).catch(() => {})
-      // Apply the shared URL state once, but only the DIFFERENCE against what the engine already holds:
-      // the $effect further down continuously writes the current standings to the hash, so after an
+      // Apply the shared scenario once, and only when it differs from the one the engine already holds:
+      // the $effect further down continuously writes the current scenario to the hash, so after an
       // ordinary reload the hash already matches the engine — posting it back unchanged would cost a
       // full rapid run and, on the businesspark scenario branch, load a fresh model that drops the
       // session's capacity-sharing contracts and baselines. A real share link from someone else still
-      // differs and is applied as before; only refreshing your own session is now a no-op.
+      // differs and is applied as before; only refreshing your own session is a no-op.
       const hashState = pendingHashApply
       pendingHashApply = null
-      if (hashState) {
-        const body = {}
-        if (hashState.scenario && hashState.scenario !== scenarioNameOf(catalogData.scenarioUUID, catalogData)) {
-          // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
-          // so it is resolved against the catalog that was just read rather than stored in the link.
-          const picked = (catalogData.scenarios ?? []).find((m) => m.scenarioNameDutch === hashState.scenario || m.scenarioNameEnglish === hashState.scenario)
-          if (picked) body.scenarioUUID = picked.scenarioUUID
-        }
-        if (hashState.sliders) {
-          const changedValues = {}
-          for (const [id, value] of Object.entries(hashState.sliders)) {
-            // Skip ids this catalog no longer serves; standings that already match need no reapplying.
-            if (id in engineValues && !Object.is(engineValues[id], value)) changedValues[id] = value
-          }
-          // On a scenario switch ALL values go along: the scenario moves the sliders itself, so a difference
-          // taken before that switch says nothing about what still needs adjusting after the presets land.
-          if (body.scenarioUUID) Object.assign(changedValues, hashState.sliders)
-          if (Object.keys(changedValues).length) body.values = changedValues
-        }
-        if (body.scenarioUUID || body.values) {
-          postValues(datasetId, body).then(async (recomputed) => {
+      if (hashState?.scenario && hashState.scenario !== scenarioNameOf(catalogData.scenarioUUID, catalogData)) {
+        // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
+        // so it is resolved against the catalog that was just read rather than stored in the link.
+        const picked = (catalogData.scenarios ?? []).find((m) => m.scenarioNameDutch === hashState.scenario || m.scenarioNameEnglish === hashState.scenario)
+        if (picked) {
+          postValues(datasetId, { scenarioUUID: picked.scenarioUUID }).then(async (recomputed) => {
             if (cancelled()) return
             data = recomputed
             try {
@@ -1439,9 +1437,6 @@
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
   // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
-  // The hub's own drag buffer. Separate from `stagedValues` because the two carry the SAME slider ids over
-  // different sets of connections; one map would make a hub edit indistinguishable from an area edit.
-  let hubStagedValues = $state({})
   let stagedScenario = $state(null) // scenario UUID (or the interface's Custom sentinel), waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
@@ -1498,7 +1493,7 @@
     markUnrun(id)
     const mine = ++commitSeq
     try {
-      const response = await applyValues(dataset, { [id]: value })
+      const response = await applyValues(dataset, { [id]: value }, hubScoped)
       if (mine !== commitSeq) return   // a later commit already landed; it wins
       if (response?.values) sliderValues = { ...sliderValues, ...response.values }
       // Ranges derived from model state move with whatever just happened: every business switched to a
@@ -1527,38 +1522,6 @@
     }
   }
 
-  // The hub's pair of the two above. Same split — track the drag locally, apply on release — against
-  // `POST /energy-hub` instead of `POST /values`, so a value aimed at the hub's members can never land on
-  // the whole dataset. The year run is shared: one Calculate press recomputes everything once.
-  function onHubSliderInput(id, value) {
-    hubStagedValues = { ...hubStagedValues, [id]: value }
-    markUnrun(id)
-  }
-
-  let hubCommitSeq = 0
-  async function onHubSliderCommit(id, value) {
-    if (!hubCatalog || busy) return
-    markUnrun(id)
-    const mine = ++hubCommitSeq
-    try {
-      const state = await applyEnergyHubValues(dataset, { [id]: value })
-      if (mine !== hubCommitSeq) return   // a later commit already landed; it wins
-      applyEnergyHubState(state)
-      const rest = { ...hubStagedValues }
-      delete rest[id]
-      hubStagedValues = rest
-      // The main screen's sliders read the same model: a hub edit moves what they report, so their
-      // standings have to be re-read too, or the two rails would disagree about one model.
-      const refreshed = await getCatalog(dataset)
-      catalog = refreshed
-      catalogDataset = dataset
-      sliderValues = initSliderValues(refreshed)
-      getGeo(dataset).then((geoData) => { if (geoData) geo = geoData }).catch(() => {})
-    } catch (err) {
-      error = err.message
-    }
-  }
-
   async function runCalculation() {
     if (!catalog || busy) return
     const body = {}
@@ -1567,7 +1530,7 @@
     busy = true
     try {
       // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
-      const response = await postValues(dataset, body)
+      const response = await postValues(dataset, body, hubScoped)
       data = response
       // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
       // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
@@ -1575,18 +1538,17 @@
       // vehicles). Reading the standings back is the only way to show what the engine actually holds,
       // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
       // after a manual edit), so no separate assignment is needed here.
-      const catalogData = await getCatalog(dataset)
+      const catalogData = await getCatalog(dataset, hubScoped)
       catalog = catalogData
       catalogDataset = dataset
       sliderValues = initSliderValues(catalogData)
       const freshGeo = await getGeo(dataset).catch(() => null)  // scenario presets can turn chargers on/off
       if (freshGeo) geo = freshGeo
-      // The hub reads back what the run produced: its sliders' standings and live ranges, and the coop its
-      // results cover, which grows the moment a collective slider activates a connection. A scenario press
-      // replaces the model without disturbing the hub itself, so there is nothing to rebuild here.
+      // The hub reads back the coop its results cover, which grows the moment a collective slider activates
+      // a connection. A scenario press replaces the model without disturbing the hub itself, so there is
+      // nothing to rebuild here.
       await refreshEnergyHub(true)
       stagedValues = {}
-      hubStagedValues = {}
       stagedScenario = null
       // The picture on screen has now been through a year run with every edit made so far, so the button
       // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: the
@@ -1968,17 +1930,15 @@
         </div>
       {/if}
       {#if live && catalog}
-        <!-- While a hub stands, the three type tabs serve the HUB's catalogue: the same sliders over its
-             members only (#155). `inputTabs` is a project's override of the area's Electricity page and
-             names ids by hand, so it does not apply to a hub whose catalogue may not serve them. -->
-        <ControlPanel catalog={hubActive ? hubCatalog : catalog}
-                      inputTabs={!hubActive && catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
-                      bind:sliderValues={
-                        () => (hubActive ? hubSliderValues : sliderValues),
-                        (v) => { if (hubActive) hubSliderValues = v; else sliderValues = v }
-                      }
-                      oninput={hubActive ? onHubSliderInput : onSliderInput}
-                      oncommit={hubActive ? onHubSliderCommit : onSliderCommit}
+        <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
+             same sliders over its members only (#155), read back with `hubScoped`. `inputTabs` is a
+             project's override of the AREA's Electricity page and names ids by hand, so it does not apply
+             to a hub whose document may not serve them. -->
+        <ControlPanel {catalog}
+                      inputTabs={!hubScoped && catalogDataset === dataset ? inputTabs?.[dataset] : undefined}
+                      bind:sliderValues
+                      oninput={onSliderInput}
+                      oncommit={onSliderCommit}
                       onscenario={onScenarioPick}
                       {busy}
                       {stagedScenario}
