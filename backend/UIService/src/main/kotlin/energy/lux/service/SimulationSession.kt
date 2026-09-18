@@ -253,7 +253,7 @@ constructor(
      * One transformer/station — the scope that is not like the other three.
      *
      * A [GridNode] has no `J_RapidRunData`: its rapid-run results are its own fields, so the eight blocks
-     * the other scopes share cannot be built for it at all. Two of them have a node equivalent, and this
+     * the other scopes share cannot be built for it at all. Three of them have a node equivalent, and this
      * builds exactly those:
      *
      *  - `yearBalance_kW`, the node's own chronological balance accumulator (`+` offtake, `−` feed-in, the
@@ -262,6 +262,7 @@ constructor(
      *    production/consumption split behind it to draw the other one from.
      *  - `netLoad`, the duration curves off that same accumulator, with the transformer's physical capacity
      *    as the envelope — see [ResultsBuilder.nodeResultsLoadDto].
+     *  - `co2`, the emissions of the offtake in that same accumulator, in the node's own carrier.
      *
      * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
      * strikes those charts through. Without `summerWeek`/`winterWeek` and `assetFlows` there is no
@@ -281,6 +282,7 @@ constructor(
                 timeParameters = builder.timeParametersDto(em),
                 yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
                 netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
+                co2 = builder.nodeCo2Dto(em, gridNode),
             ) to gridNode
         }
         // The carrier of the balance itself: `RapidRunSerializer.nodeBalanceAcc` reads a HEAT node's heat

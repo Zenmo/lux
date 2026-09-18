@@ -124,9 +124,9 @@ sealed interface ResultsScope {
             // GTO compares a group's individual peaks with its collective peak; for one connection they are equal.
             is ConnectionScope -> arrayOf("gto", "gridConnections")
             is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
-            // A grid node has no J_RapidRunData, only its own year balance and the duration curves off it.
+            // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
-                "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "co2", "costs",
+                "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
                 "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
             )
         }
