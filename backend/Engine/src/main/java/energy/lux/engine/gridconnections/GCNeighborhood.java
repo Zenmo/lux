@@ -2,6 +2,7 @@ package energy.lux.engine.gridconnections;
 
 import energy.lux.engine.energyassets.J_EAConversionGasCHP;
 import energy.lux.engine.energyassets.J_EAProduction;
+import java.util.ArrayList;
 import java.util.List;
 
 public class GCNeighborhood extends GridConnection {
@@ -19,8 +20,8 @@ public class GCNeighborhood extends GridConnection {
     public J_EAConversionGasCHP p_chpAsset;
 
     //Slider starting points
-    public List<J_EAProduction> existingSolarfarms;
-    public List<J_EAProduction> existingWindfarms;
+    public List<J_EAProduction> existingSolarfarms = new ArrayList<>();
+    public List<J_EAProduction> existingWindfarms = new ArrayList<>();
     public int v_nbCurrentHouseholdsWithBattery;
 
     //Potentials

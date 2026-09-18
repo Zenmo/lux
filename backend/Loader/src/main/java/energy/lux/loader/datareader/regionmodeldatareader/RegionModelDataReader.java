@@ -11,6 +11,7 @@ import java.util.Set;
 
 import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.User;
+import energy.lux.loader.datareader.DataReader;
 import energy.lux.loader.datarecords.GCNeighbourhoodData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.optionlists.OL_UserNBHAccessType;
@@ -61,8 +62,8 @@ public class RegionModelDataReader {
 	@lombok.Builder.Default protected String gridnodesFile = "transformers.csv";
 	@lombok.Builder.Default protected String windturbinesFile = "windturbines_2023.csv";
 	@lombok.Builder.Default protected String solarFile = "SDE_elektra_2023.csv";
-	@lombok.Builder.Default protected String neighbourhoodsFile = "kerncijfers_buurten_2023_met_geometrie.csv";
-	@lombok.Builder.Default protected String municipalitiesFile = "kerncijfers_gemeenten_2023.csv";
+	@lombok.Builder.Default protected String neighbourhoodsFile = "kerncijfers_buurten_2024_met_geometrie.csv";
+	@lombok.Builder.Default protected String municipalitiesFile = "kerncijfers_gemeenten_2024.csv";
 
 	//Which slice of the source to read
 	@lombok.Builder.Default protected int gridnodeForecastYear = 2026;
@@ -81,8 +82,8 @@ public class RegionModelDataReader {
 	@lombok.Builder.Default private final List<GCNeighbourhoodData> neighbourhood_data = new ArrayList<>();
 	@lombok.Builder.Default private final List<MunicipalityData> municipality_data = new ArrayList<>();
 
-	public void readRegionModelData(LoaderProjectSettings project, User user) {
-		Path dataDir = project.dataPath().getParent().resolve("data_Generic");
+	public void readRegionModelData(LoaderProjectSettings project, User user, DataReader db) {
+		Path dataDir = project.dataPath().getParent().resolve("data_Generic").resolve("Regions");
 		Set<String> nbhFilter = buildNbhFilter(user);
 		try {
 			int windfarmsRead = windFarmReader.read(dataDir.resolve(windturbinesFile), nbhFilter).size();
@@ -101,6 +102,17 @@ public class RegionModelDataReader {
 		} catch (IOException e) {
 			throw new RuntimeException("readRegionModelData() failed reading from " + dataDir, e);
 		}
+
+		publishTo(db);
+	}
+
+	/**
+	 * Hands the read results to the project's own DataReader, which is what the Loader's builders read from.
+	 */
+	protected void publishTo(DataReader db) {
+		if (db == null) return;
+		db.c_GCNeighbourhood_data.addAll(neighbourhood_data);
+		db.c_gridNode_data.addAll(gridNode_data);
 	}
 
 	//Selection keys -- a buurt and a gemeente are related by a shared code, not by a reference, so

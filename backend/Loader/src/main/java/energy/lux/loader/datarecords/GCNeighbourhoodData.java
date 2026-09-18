@@ -35,7 +35,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	int nbOfGasHomes;
 	int nbOfSolarHomes;
 	int nbOfElectricHeatingHomes;
-	int nbOfPublicChargingPoints;
+	Integer nbOfPublicChargingPoints;
 
 	//Population & housing detail
 	int population;
@@ -50,7 +50,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double percentageRental_pct;
 	double percentageOwnedByHousingCorporation_pct;
 	double percentageOwnedByOtherLandlords_pct;
-	double percentageOwnershipUnknown_pct;
+	Double percentageOwnershipUnknown_pct;
 	double percentageBuiltBefore2000_pct;
 	double percentageBuiltFrom2000_pct;
 	double percentageDistrictHeatingCBS_pct;
@@ -61,7 +61,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	//Heating shares - household
 	double householdNaturalGasBurner;
 	double householdHybridHeatPump;
-	double householdElectricHeatPump;
+	Double householdElectricHeatPump;
 	double householdDistrictHeating;
 	double householdLowTempDistrictHeating;
 

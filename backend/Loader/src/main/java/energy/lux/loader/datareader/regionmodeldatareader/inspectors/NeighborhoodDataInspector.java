@@ -40,7 +40,7 @@ public final class NeighborhoodDataInspector {
 
         long companiesA = 0, companiesBF = 0, companiesServices = 0, companiesTotal = 0;
 
-        double hhGas = 0, hhHybrid = 0, hhElectric = 0, hhDistrict = 0, hhLowTemp = 0, hhWeight = 0;
+        double hhGas = 0, hhHybrid = 0, hhElectric = 0, hhDistrict = 0, hhLowTemp = 0, hhWeight = 0, hhElectricWeight = 0;
         double agGas = 0, agHybrid = 0, agElectric = 0, agDistrict = 0, agWeight = 0;
         double inGas = 0, inHybrid = 0, inElectric = 0, inDistrict = 0, inWeight = 0;
         double svGas = 0, svHybrid = 0, svElectric = 0, svDistrict = 0, svLowTemp = 0, svWeight = 0;
@@ -78,7 +78,7 @@ public final class NeighborhoodDataInspector {
             double hhW = nbh.nbOfHouseholds();
             hhGas += nbh.householdNaturalGasBurner() * hhW;
             hhHybrid += nbh.householdHybridHeatPump() * hhW;
-            hhElectric += nbh.householdElectricHeatPump() * hhW;
+            if (nbh.householdElectricHeatPump() != null) { hhElectric += nbh.householdElectricHeatPump() * hhW; hhElectricWeight += hhW; }
             hhDistrict += nbh.householdDistrictHeating() * hhW;
             hhLowTemp += nbh.householdLowTempDistrictHeating() * hhW;
             hhWeight += hhW;
@@ -155,10 +155,10 @@ public final class NeighborhoodDataInspector {
                 companiesTotal, companiesA, companiesBF, companiesServices));
 
         sb.append("-- Heating mix (regionPct, weighted) --\n");
-        appendHeatingLine(sb, "households  ", hhGas, hhHybrid, hhElectric, hhDistrict, hhLowTemp, hhWeight);
-        appendHeatingLine(sb, "agriculture ", agGas, agHybrid, agElectric, agDistrict, 0, agWeight);
-        appendHeatingLine(sb, "industry    ", inGas, inHybrid, inElectric, inDistrict, 0, inWeight);
-        appendHeatingLine(sb, "services    ", svGas, svHybrid, svElectric, svDistrict, svLowTemp, svWeight);
+        appendHeatingLine(sb, "households  ", hhGas, hhHybrid, hhElectric, hhDistrict, hhLowTemp, hhWeight, hhElectricWeight);
+        appendHeatingLine(sb, "agriculture ", agGas, agHybrid, agElectric, agDistrict, 0, agWeight, agWeight);
+        appendHeatingLine(sb, "industry    ", inGas, inHybrid, inElectric, inDistrict, 0, inWeight, inWeight);
+        appendHeatingLine(sb, "services    ", svGas, svHybrid, svElectric, svDistrict, svLowTemp, svWeight, svWeight);
 
         sb.append("-- Vehicle fleets (region totals + drivetrain mix) --\n");
         appendFleetLine(sb, "cars  ", carsTotal, carsElectric, carsHydrogen, carsHybrid, carsDiesel);
@@ -191,10 +191,10 @@ public final class NeighborhoodDataInspector {
     }
 
     private static void appendHeatingLine(StringBuilder sb, String label, double gas, double hybrid,
-                                           double electric, double district, double lowTemp, double weight) {
+                                           double electric, double district, double lowTemp, double weight, double electricWeight) {
         sb.append(String.format(Locale.ROOT,
-                "  %s gas=%.1f%% hybridHP=%.1f%% electricHP=%.1f%% districtHeat=%.1f%% lowTempDH=%.1f%%%n",
-                label, pct(gas, weight), pct(hybrid, weight), pct(electric, weight), pct(district, weight), pct(lowTemp, weight)));
+                "  %s gas=%.1f%% hybridHP=%.1f%% electricHP=%s districtHeat=%.1f%% lowTempDH=%.1f%%%n",
+                label, pct(gas, weight), pct(hybrid, weight), electricWeight <= 0 ? "onbekend" : String.format(Locale.ROOT, "%.1f%%", pct(electric, electricWeight)), pct(district, weight), pct(lowTemp, weight)));
     }
 
     private static void appendFleetLine(StringBuilder sb, String label, long total, long electric,

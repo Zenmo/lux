@@ -1076,6 +1076,7 @@ export const LABELS = {
   // --- App header, layers popover and the small map read-out -------------------------------
   'app.dataset.businesspark': { nl: 'Bedrijventerrein', en: 'Business park' },
   'app.dataset.residential': { nl: 'Woonwijk', en: 'Residential area' },
+  'app.dataset.region': { nl: 'Regio', en: 'Region' },
   /** Deliberate deviation from the frozen Dutch: capitalised, to match the other headings. */
   'app.basemap.map': { nl: 'Kaart', en: 'Map' },
   /** Deliberate deviation from the frozen Dutch: shortened from "luchtfoto" to "Foto" (English follows

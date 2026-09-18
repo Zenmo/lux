@@ -47,6 +47,7 @@ public class RegionModelGridNodeDataReader {
 
 	public List<GridNodeData> read(Path file, int targetYear) throws IOException {
 		List<GridNodeData> transformers = new ArrayList<>();
+		int skippedIncomplete = 0;
 
 		try (RowReader r = RowReader.openIfPresent(file)) {
 			while (r.next()) {
@@ -56,7 +57,14 @@ public class RegionModelGridNodeDataReader {
 				OL_GridNodeType type = mapType(r.getString("type"));
 				if (type == null) continue; // onbekend/leeg type -> rij overslaan
 
-				double wachtrijAfname = r.getDouble("wachtrij_afname");
+				//Zonder plek of afnamecapaciteit is een voedingsgebied niet te plaatsen en niet te beoordelen;
+				//die rij wordt overgeslagen in plaats van met een verzonnen nul geladen.
+				Double wachtrijAfname = r.getDoubleN("wachtrij_afname");
+				Double latitude = r.getDoubleN("latitude");
+				Double longitude = r.getDoubleN("longitude");
+				Double capaciteitAfname = r.getDoubleN("aanwezige_transportcapaciteit_afname");
+				if (wachtrijAfname == null || latitude == null || longitude == null || capaciteitAfname == null) { skippedIncomplete++; continue; }
+
 				String gridnodeId = r.getString("transformer_id");
 
 				transformers.add(GridNodeData.builder()
@@ -65,28 +73,28 @@ public class RegionModelGridNodeDataReader {
 					.status(true)
 					.type(type)
 					.description(r.getString("info"))
-					.latitude(r.getDouble("latitude"))
-					.longitude(r.getDouble("longitude"))
+					.latitude(latitude)
+					.longitude(longitude)
 					.parent_node_id(r.getString("primary_parent_id"))
 					.is_capacity_available(wachtrijAfname <= 0.0)
-					.capacity_kw(r.getDouble("aanwezige_transportcapaciteit_afname") * 1000.0)     // brondata in MW -> kW
+					.capacity_kw(capaciteitAfname * 1000.0)     // brondata in MW -> kW
 					.service_area_polygon(r.getString("service_area_polygon"))
 					.name(r.getString("naam"))
 					.operator(r.getString("operator"))
 					.province(r.getString("provincie"))
 					.forecast_year(jaar)
-					.voltage_kv(r.getDouble("voltage_kv"))
-					.capacity_feed_in_kw(r.getDouble("aanwezige_transportcapaciteit_invoeding") * 1000.0)
-					.required_capacity_delivery_kw(r.getDouble("benodigde_transportcapaciteit_afname") * 1000.0)
-					.required_capacity_feed_in_kw(r.getDouble("benodigde_transportcapaciteit_invoeding") * 1000.0)
-					.unique_requests_delivery(r.getInt("unieke_verzoeken_afname"))
-					.unique_requests_feed_in(r.getInt("unieke_verzoeken_invoeding"))
+					.voltage_kv(r.getDoubleN("voltage_kv"))
+					.capacity_feed_in_kw(toKw(r.getDoubleN("aanwezige_transportcapaciteit_invoeding")))
+					.required_capacity_delivery_kw(toKw(r.getDoubleN("benodigde_transportcapaciteit_afname")))
+					.required_capacity_feed_in_kw(toKw(r.getDoubleN("benodigde_transportcapaciteit_invoeding")))
+					.unique_requests_delivery(r.getIntN("unieke_verzoeken_afname"))
+					.unique_requests_feed_in(r.getIntN("unieke_verzoeken_invoeding"))
 					.queue_delivery_kw(wachtrijAfname * 1000.0)
-					.queue_feed_in_kw(r.getDouble("wachtrij_invoeding") * 1000.0)
-					.forecast_capacity_delivery_kw(r.getDouble("voorspelde_capaciteit_afname") * 1000.0)
-					.forecast_capacity_feed_in_kw(r.getDouble("voorspelde_capaciteit_invoeding") * 1000.0)
-					.resolved_year_delivery(r.getInt("jaartal_opgelost_afname"))
-					.resolved_year_feed_in(r.getInt("jaartal_opgelost_invoeding"))
+					.queue_feed_in_kw(toKw(r.getDoubleN("wachtrij_invoeding")))
+					.forecast_capacity_delivery_kw(toKw(r.getDoubleN("voorspelde_capaciteit_afname")))
+					.forecast_capacity_feed_in_kw(toKw(r.getDoubleN("voorspelde_capaciteit_invoeding")))
+					.resolved_year_delivery(r.getIntN("jaartal_opgelost_afname"))
+					.resolved_year_feed_in(r.getIntN("jaartal_opgelost_invoeding"))
 					.congestion_area_delivery(r.getString("congestiegebied_afname"))
 					.congestion_area_feed_in(r.getString("congestiegebied_opwek"))
 					.color_code_delivery(colorCode(r, "afname_kleurcode"))
@@ -94,8 +102,12 @@ public class RegionModelGridNodeDataReader {
 					.build());
 			}
 		}
+		if (skippedIncomplete > 0) System.out.println("Region model: " + skippedIncomplete + " transformer row(s) for " + targetYear + " skipped -- no latitude/longitude, afnamecapaciteit or wachtrij (n.a. in the source)");
 		return transformers;
 	}
+
+	/** MW uit de brondata naar kW; onbekend blijft onbekend in plaats van nul. */
+	private static Double toKw(Double megawatt) { return megawatt == null ? null : megawatt * 1000.0; }
 
 	private static OL_GridNodeType mapType(String csvType) {
 		if ("RNB".equals(csvType)) return OL_GridNodeType.HVMV;

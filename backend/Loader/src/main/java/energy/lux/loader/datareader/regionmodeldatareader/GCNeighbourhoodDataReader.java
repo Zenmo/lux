@@ -105,7 +105,7 @@ public class GCNeighbourhoodDataReader {
 			.nbOfGasHomes(r.getInt("aardgaswoningen"))
 			.nbOfSolarHomes(r.getInt("woningen_met_zonnestroom"))
 			.nbOfElectricHeatingHomes(r.getInt("woningen_hoofdzakelijk_elektrisch_verwarmd"))
-			.nbOfPublicChargingPoints(r.getInt("aantal_publieke_laadpalen"))
+			.nbOfPublicChargingPoints(r.getIntN("aantal_publieke_laadpalen"))
 
 			.population(r.getInt("aantal_inwoners"))
 			.housingStock(r.getInt("woningvoorraad_woningvoorraad"))
@@ -119,7 +119,7 @@ public class GCNeighbourhoodDataReader {
 			.percentageRental_pct(r.getDouble("huurwoningen_totaal"))
 			.percentageOwnedByHousingCorporation_pct(r.getDouble("in_bezit_woningcorporatie"))
 			.percentageOwnedByOtherLandlords_pct(r.getDouble("in_bezit_overige_verhuurders"))
-			.percentageOwnershipUnknown_pct(r.getDouble("eigendom_onbekend"))
+			.percentageOwnershipUnknown_pct(r.getDoubleN("eigendom_onbekend"))
 			.percentageBuiltBefore2000_pct(r.getDouble("bouwjaar_voor_2000"))
 			.percentageBuiltFrom2000_pct(r.getDouble("bouwjaar_vanaf_2000"))
 			.percentageDistrictHeatingCBS_pct(r.getDouble("percentage_woningen_met_stadsverwarming"))
@@ -129,7 +129,7 @@ public class GCNeighbourhoodDataReader {
 			//Verwarming: bron in procenten, deze velden in fracties. elektrisch_hoog_gas = hybride, niet volledig elektrisch.
 			.householdNaturalGasBurner((r.getDouble("individuele_cv") + r.getDouble("blokverwarming")) / 100.0)
 			.householdHybridHeatPump(r.getDouble("elektrisch_hoog_gas") / 100.0)
-			.householdElectricHeatPump((r.getDouble("elektrisch_laag_gas") + r.getDouble("elektrisch_zonder_gas")) / 100.0)
+			.householdElectricHeatPump(fractionOfSum(r.getDoubleN("elektrisch_laag_gas"), r.getDoubleN("elektrisch_zonder_gas")))
 			.householdDistrictHeating((r.getDouble("stadsverwarming_zonder_gas") + r.getDouble("stadsverwarming_laag_gas") + r.getDouble("stadsverwarming_hoog_gas")) / 100.0)
 			.householdLowTempDistrictHeating(0.0)
 
@@ -266,4 +266,11 @@ public class GCNeighbourhoodDataReader {
 	private static int orZero(Integer v) { return v == null ? 0 : v; }
 
 	private static double orZero(Double v) { return v == null ? 0.0 : v; }
+
+	/** Onbekend telt niet als nul: ontbreekt een van de delen, dan is de hele fractie onbekend. */
+	private static Double fractionOfSum(Double... percentages) {
+		double total = 0.0;
+		for (Double percentage : percentages) { if (percentage == null) return null; total += percentage; }
+		return total / 100.0;
+	}
 }

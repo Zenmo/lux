@@ -38,6 +38,7 @@ public final class RunCatalogServer {
     private static SessionRegistry createSessionService() {
         ProjectSettings businesspark = energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder.getProjectSettings();
         ProjectSettings woonwijk = energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder.getProjectSettings();
+        ProjectSettings region = energy.lux.LUX_Demo_Model.region.ProjectSettingsBuilder.getProjectSettings();
 
         var datasets = Map.of(
                 "businesspark", new SessionRegistry.DatasetSpec(businesspark, "Bedrijventerrein", () -> Loader.builder()
@@ -50,6 +51,12 @@ public final class RunCatalogServer {
                         .project(woonwijk)
                         .user(energy.lux.LUX_Demo_Model.woonwijk.UserBuilder.getUser())
                         .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk())
+                        .build()),
+                "region", new SessionRegistry.DatasetSpec(region, "Regio", () -> Loader.builder()
+                        .project(region)
+                        .user(energy.lux.LUX_Demo_Model.region.UserBuilder.getUser())
+                        .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion())
+                        .regionModelDataReader(energy.lux.loader.datareader.regionmodeldatareader.RegionModelDataReader.builder().build())
                         .build()));
 
         SessionRegistry sessions = new SessionRegistry(datasets);

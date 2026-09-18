@@ -129,7 +129,7 @@
 
   // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
   // raster, never map.setStyle — that would wipe every GeoJSON layer).
-  const OVERLAY_ORDER = ['parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
+  const OVERLAY_ORDER = ['nbh-fill', 'nbh-sel-fill', 'nbh-line', 'parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
   // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
   // added after them and would otherwise cover them.
@@ -424,6 +424,7 @@
     // buildings. `line-color` above and `circle-stroke-color` here both read --lux-accent-strong, which
     // differs per theme — retokenize() re-sets both through this path.
     if (map.getLayer('gis-asset-sel-fill')) map.setFilter('gis-asset-sel-fill', isSelAsset())
+    if (map.getLayer('nbh-sel-fill')) map.setFilter('nbh-sel-fill', isSelAsset())
     map.getSource('sel-gc')?.setData(selGcFC())
     if (map.getLayer('sel-gc')) {
       map.setPaintProperty('sel-gc', 'circle-stroke-color', tok('--lux-accent-strong', '#6cc5c9'))
@@ -747,6 +748,70 @@
     map.getSource('gis-assets').setData(gisAreasFC(geo))
   }
 
+  // Buurten (GCNeighborhood): a grid connection like any other, but its shape is an entire neighbourhood
+  // instead of a roof or a plot. It arrives the same way the four assets above do — /geo.connections with
+  // `gisType: 'NEIGHBOURHOOD'` and a polygon — and a click opens the same connection detail card a company
+  // building opens.
+  //
+  // Its own layers, not the `gis-assets` ones, for one reason: ORDER. The four assets are drawn over the
+  // buildings because they are small objects standing on the map. A buurt is the ground the buildings stand
+  // on, so at 0.82 fill it would hide a whole town and swallow every building click. These three layers go
+  // at the very bottom of OVERLAY_ORDER — under the parking shapes, under the panden — with a fill you can
+  // see through and an outline that carries the shape. Everything on top keeps its own click.
+  const nbhAreasOf = (geo) => (geo?.connections ?? []).filter((conn) => conn.gisType === 'NEIGHBOURHOOD' && (conn.polygons ?? []).some((ring) => (ring ?? []).length > 2))
+  const nbhAreasFC = (geo) => ({
+    type: 'FeatureCollection',
+    features: nbhAreasOf(geo).map((conn) => ({
+      type: 'Feature',
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: (conn.polygons ?? []).filter((ring) => (ring ?? []).length > 2).map((ring) => [closedRing(ring)]),
+      },
+      properties: { id: conn.id },
+    })),
+  })
+
+  function addNeighbourhoodLayers() {
+    if (!map || map.getSource('neighbourhoods')) return
+    map.addSource('neighbourhoods', { type: 'geojson', data: nbhAreasFC(geo) })
+    map.addLayer({
+      id: 'nbh-fill', type: 'fill', source: 'neighbourhoods',
+      // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the
+      // panden. Anything above ~0.3 turned the buildings on top into one flat teal field.
+      paint: {
+        'fill-color': dv('--dv-gis-neighbourhood'),
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 14, 0.2, 17, 0.12],
+      },
+    })
+    // Selected buurt: the same selection-yellow as a selected building, over its own colour. Only the
+    // filter moves (applySelection); colour and opacity are fixed, since this is one class.
+    map.addLayer({
+      id: 'nbh-sel-fill', type: 'fill', source: 'neighbourhoods',
+      filter: ['in', ['to-string', ['get', 'id']], ['literal', []]],
+      paint: { 'fill-color': dv('--lux-map-selected'), 'fill-opacity': 0.35 },
+    })
+    map.addLayer({
+      id: 'nbh-line', type: 'line', source: 'neighbourhoods',
+      paint: { 'line-color': dv('--dv-gis-neighbourhood-line'), 'line-width': 2, 'line-opacity': 0.9 },
+    })
+    map.on('mouseenter', 'nbh-fill', () => { map.getCanvas().style.cursor = 'pointer' })
+    map.on('mouseleave', 'nbh-fill', () => { map.getCanvas().style.cursor = '' })
+    map.on('click', 'nbh-fill', (e) => {
+      const id = e.features?.[0]?.properties?.id
+      if (!id) return
+      // 'neighbourhood', not 'asset': while a custom GC is being drawn a buurt click does nothing, exactly
+      // like a building click. Only the REMOVE mode's own asset shapes stay clickable there.
+      if (!layerClickAllowed('neighbourhood')) return
+      e.originalEvent._netHit = true   // the background click below must not clear this selection again
+      onselect?.(String(id))
+    })
+  }
+  function refreshNeighbourhoods() {
+    if (!map) return
+    if (!map.getSource('neighbourhoods')) { addNeighbourhoodLayers(); return }
+    map.getSource('neighbourhoods').setData(nbhAreasFC(geo))
+  }
+
   // Parking spaces (#129): the parking-shapes half of the PARKING_TYPE map layer. The type travels in
   // /geo.parkingSpaces and the style guide decides the colour — five classes: the three named ones plus
   // two folded silently into "private".
@@ -867,6 +932,7 @@
 
   const HIT_TEST_LAYERS = [
     ['houses-fill', 'building'], ['houses-ext', 'building'], ['grid-nodes', 'node'], ['gis-asset-fill', 'asset'],
+    ['nbh-fill', 'neighbourhood'],
   ]
 
   function fitTo(geo) {
@@ -908,7 +974,9 @@
 
   function addLayersOnce() {
     if (map.getSource('houses')) return
-    // Ground shapes first: parking spaces belong UNDER buildings, and style order is draw order.
+    // Ground shapes first: parking spaces belong UNDER buildings, and style order is draw order. The buurt
+    // vlakken go under those again — they are the ground the parking spaces and the panden lie on.
+    addNeighbourhoodLayers()
     addParkingLayers()
     map.addSource('houses', { type: 'geojson', data: buildingsFC(geo), promoteId: 'pandid' })
     map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
@@ -1102,6 +1170,7 @@
   function refreshData() {
     map.getSource('houses')?.setData(buildingsFC(geo))
     map.getSource('grid-nodes')?.setData(nodeFC(geo))
+    refreshNeighbourhoods()
     refreshParking()
   }
 

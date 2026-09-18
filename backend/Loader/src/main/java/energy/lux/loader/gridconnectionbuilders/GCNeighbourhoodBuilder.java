@@ -8,6 +8,7 @@ import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.energyassets.*;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
 import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.J_FlexProfileManagementDefault;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.*;
@@ -247,6 +248,9 @@ public class GCNeighbourhoodBuilder {
 			}
 		}
 
+		//Een GC met EV's moet een laadmanagement hebben, anders weigert I_EnergyManagement.checkConfiguration het model.
+		if (GC_NBH.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) { GC_NBH.f_addChargingManagement(OL_ChargingAttitude.SIMPLE); }
+
 		////Create the hydrogen vehicles
 		for (int j = 0; j < 3; j++) {
 			switch(j){
@@ -436,6 +440,7 @@ public class GCNeighbourhoodBuilder {
 		double battery_initial_storage_capacity_kWh = 0;
 		double battery_initial_power_capacity_kW = 0;
 		energyAssetCreator.f_addStorage(GCNBH, battery_initial_power_capacity_kW, battery_initial_storage_capacity_kWh, OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
+		GCNBH.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(GCNBH, energyModel.p_timeParameters));
 	}
 
 	protected void createCHPPlants(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){

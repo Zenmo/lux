@@ -48,13 +48,15 @@
   initLang()
   setFavicon()
 
-  // Dataset picker: icon-only (factory/home), no visible label. The name lives in the tooltip and a
+  // Dataset picker: icon-only (factory/home/region), no visible label. The name lives in the tooltip and a
   // screen-reader-only span; selection reads via fill/weight/aria-selected, never colour alone.
   const datasets = $derived([
     { value: 'businesspark', label: t('app.dataset.businesspark'), icon: 'factory', hideLabel: true,
       title: t('app.dataset.businesspark') },
     { value: 'woonwijk', label: t('app.dataset.residential'), icon: 'home', hideLabel: true,
       title: t('app.dataset.residential') },
+    { value: 'region', label: t('app.dataset.region'), icon: 'region', hideLabel: true,
+      title: t('app.dataset.region') },
   ])
   const dims = [
     { value: '2d', label: '2D' },

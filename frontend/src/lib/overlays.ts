@@ -64,6 +64,7 @@ export type ProjectType = 'BUSINESSPARK' | 'RESIDENTIAL'
 export const DATASET_PROJECT_TYPE: Readonly<Record<string, ProjectType>> = {
   businesspark: 'BUSINESSPARK',
   woonwijk: 'RESIDENTIAL',
+  region: 'BUSINESSPARK',
 }
 
 export function projectTypeOf(dataset: string): ProjectType {
