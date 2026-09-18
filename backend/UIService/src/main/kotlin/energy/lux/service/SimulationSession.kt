@@ -438,10 +438,10 @@ constructor(
                     .filter { it.size >= 2 }
                     .flatMap { listOf(it[0], it[1]) }
                     .toDoubleArray()
-                customGcs.addSolarfarm(em, ring, gridNodeId)
+                customGcs.addCustomSolarfarm(em, ring, gridNodeId)
             }
-            "WINDFARM" -> customGcs.addWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
-            "BATTERY" -> customGcs.addBattery(em, requireLat(request), requireLon(request), gridNodeId)
+            "WINDFARM" -> customGcs.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
+            "BATTERY" -> customGcs.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )

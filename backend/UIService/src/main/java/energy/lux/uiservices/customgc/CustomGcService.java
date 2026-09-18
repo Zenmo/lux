@@ -67,43 +67,43 @@ public final class CustomGcService {
     private static final String WINDFARM_ID_PREFIX = "Custom_Windfarm_";
     private static final String BATTERY_ID_PREFIX = "Custom_Grid_Battery_";
 
-    public List<GCEnergyProduction> getSolarfarms(EnergyModel energyModel) {
+    public List<GCEnergyProduction> getCustomSolarfarms(EnergyModel energyModel) {
         return withIdPrefix(GridConnectionGetters.getAllEnergyProductionSites(energyModel), SOLARFARM_ID_PREFIX);
     }
 
-    public List<GCEnergyProduction> getWindfarms(EnergyModel energyModel) {
+    public List<GCEnergyProduction> getCustomWindfarms(EnergyModel energyModel) {
         return withIdPrefix(GridConnectionGetters.getAllEnergyProductionSites(energyModel), WINDFARM_ID_PREFIX);
     }
 
-    public List<GCGridBattery> getBatteries(EnergyModel energyModel) {
+    public List<GCGridBattery> getCustomBatteries(EnergyModel energyModel) {
         return withIdPrefix(GridConnectionGetters.getAllGridBatteries(energyModel), BATTERY_ID_PREFIX);
     }
 
     public CustomGcKind kindOf(EnergyModel energyModel, String gcId) {
         if (gcId == null) return null;
-        if (contains(getSolarfarms(energyModel), gcId)) return CustomGcKind.SOLARFARM;
-        if (contains(getWindfarms(energyModel), gcId)) return CustomGcKind.WINDFARM;
-        if (contains(getBatteries(energyModel), gcId)) return CustomGcKind.BATTERY;
+        if (contains(getCustomSolarfarms(energyModel), gcId)) return CustomGcKind.SOLARFARM;
+        if (contains(getCustomWindfarms(energyModel), gcId)) return CustomGcKind.WINDFARM;
+        if (contains(getCustomBatteries(energyModel), gcId)) return CustomGcKind.BATTERY;
         return null;
     }
 
     public boolean isEmpty(EnergyModel energyModel) {
-        return getSolarfarms(energyModel).isEmpty() && getWindfarms(energyModel).isEmpty() && getBatteries(energyModel).isEmpty();
+        return getCustomSolarfarms(energyModel).isEmpty() && getCustomWindfarms(energyModel).isEmpty() && getCustomBatteries(energyModel).isEmpty();
     }
 
     public List<CustomGcEntry> list(EnergyModel energyModel) {
         List<CustomGcEntry> out = new ArrayList<>();
-        for (GCEnergyProduction solarFarm : getSolarfarms(energyModel)) out.add(entry(solarFarm, CustomGcKind.SOLARFARM));
-        for (GCEnergyProduction windFarm : getWindfarms(energyModel)) out.add(entry(windFarm, CustomGcKind.WINDFARM));
-        for (GCGridBattery battery : getBatteries(energyModel)) out.add(entry(battery, CustomGcKind.BATTERY));
+        for (GCEnergyProduction solarFarm : getCustomSolarfarms(energyModel)) out.add(entry(solarFarm, CustomGcKind.SOLARFARM));
+        for (GCEnergyProduction windFarm : getCustomWindfarms(energyModel)) out.add(entry(windFarm, CustomGcKind.WINDFARM));
+        for (GCGridBattery battery : getCustomBatteries(energyModel)) out.add(entry(battery, CustomGcKind.BATTERY));
         return out;
     }
 
-    public GridConnection addSolarfarm(EnergyModel energyModel, double[] ring, String gridNodeId) {
+    public GridConnection addCustomSolarfarm(EnergyModel energyModel, double[] ring, String gridNodeId) {
         GridNode gn = requireGridNode(energyModel, gridNodeId);
         requireRing(ring);
 
-        int solarfarmNumber = nextNumber(getSolarfarms(energyModel), SOLARFARM_ID_PREFIX);
+        int solarfarmNumber = nextNumber(getCustomSolarfarms(energyModel), SOLARFARM_ID_PREFIX);
         String id = SOLARFARM_ID_PREFIX + solarfarmNumber;
 
         GridConnection solarpark = energyModel.createGridConnectionDuringRuntime(
@@ -127,10 +127,10 @@ public final class CustomGcService {
         return solarpark;
     }
 
-    public GridConnection addWindfarm(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
+    public GridConnection addCustomWindfarm(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
         GridNode gn = requireGridNode(energyModel, gridNodeId);
 
-        int windfarmNumber = nextNumber(getWindfarms(energyModel), WINDFARM_ID_PREFIX);
+        int windfarmNumber = nextNumber(getCustomWindfarms(energyModel), WINDFARM_ID_PREFIX);
         String id = WINDFARM_ID_PREFIX + windfarmNumber;
 
         GridConnection windpark = energyModel.createGridConnectionDuringRuntime(
@@ -149,10 +149,10 @@ public final class CustomGcService {
         return windpark;
     }
 
-    public GridConnection addBattery(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
+    public GridConnection addCustomBattery(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
         GridNode gn = requireGridNode(energyModel, gridNodeId);
 
-        int batteryNumber = nextNumber(getBatteries(energyModel), BATTERY_ID_PREFIX);
+        int batteryNumber = nextNumber(getCustomBatteries(energyModel), BATTERY_ID_PREFIX);
         String id = BATTERY_ID_PREFIX + batteryNumber;
 
         GridConnection battery = energyModel.createGridConnectionDuringRuntime(
@@ -448,9 +448,9 @@ public final class CustomGcService {
     }
 
     private GridConnection find(EnergyModel energyModel, String gcId) {
-        for (GCEnergyProduction gc : getSolarfarms(energyModel)) if (gc.p_gridConnectionID.equals(gcId)) return gc;
-        for (GCEnergyProduction gc : getWindfarms(energyModel)) if (gc.p_gridConnectionID.equals(gcId)) return gc;
-        for (GCGridBattery gc : getBatteries(energyModel)) if (gc.p_gridConnectionID.equals(gcId)) return gc;
+        for (GCEnergyProduction gc : getCustomSolarfarms(energyModel)) if (gc.p_gridConnectionID.equals(gcId)) return gc;
+        for (GCEnergyProduction gc : getCustomWindfarms(energyModel)) if (gc.p_gridConnectionID.equals(gcId)) return gc;
+        for (GCGridBattery gc : getCustomBatteries(energyModel)) if (gc.p_gridConnectionID.equals(gcId)) return gc;
         return null;
     }
 

@@ -92,7 +92,7 @@ public class CustomGcTest {
     void aDrawnSolarParkBecomesALiveConnectionSizedOffItsOwnArea() {
         int productionSitesBefore = energyModel.EnergyProductionSites.size();
 
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
 
         assertEquals("Custom_Solarfarm_1", park.p_gridConnectionID);
         assertEquals(productionSitesBefore + 1, energyModel.EnergyProductionSites.size());
@@ -117,9 +117,9 @@ public class CustomGcTest {
 
     @Test
     void aCustomAssetHasARealOwner() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
-        GridConnection windpark = service.addWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection windpark = service.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection battery = service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         assertNotNull(park.p_owner, "a custom solar park must be owned");
         assertNotNull(windpark.p_owner, "a custom wind park must be owned");
@@ -128,7 +128,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomAssetCarriesTheCoordinatesOfItsOwnShape() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
 
         assertEquals(oneHectareRing[0], park.p_latitude, 1e-9);
         assertEquals(oneHectareRing[1], park.p_longitude, 1e-9);
@@ -137,7 +137,7 @@ public class CustomGcTest {
 
     @Test
     void theDrawnShapeSurvivesTheWktRoundTrip() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
 
         assertEquals(1, park.c_connectedGISObjects.size());
         GIS_Object area = park.c_connectedGISObjects.get(0);
@@ -152,7 +152,7 @@ public class CustomGcTest {
 
     @Test
     void aWindParkIsOneTurbineOfOneMegawattOnItsOwnFootprint() {
-        GridConnection windpark = service.addWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection windpark = service.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         assertEquals("Custom_Windfarm_1", windpark.p_gridConnectionID);
         assertEquals(CustomGcKind.WINDFARM, service.kindOf(energyModel, windpark.p_gridConnectionID));
@@ -166,7 +166,7 @@ public class CustomGcTest {
 
     @Test
     void aBatteryIsOneMegawattAtTheProjectsOwnStorageRatio() {
-        GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection battery = service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         assertEquals("Custom_Grid_Battery_1", battery.p_gridConnectionID);
         assertEquals(CustomGcKind.BATTERY, service.kindOf(energyModel, battery.p_gridConnectionID));
@@ -182,15 +182,15 @@ public class CustomGcTest {
     @Test
     void aParkNeedsThreeCornersAndARealTransformer() {
         assertThrows(IllegalArgumentException.class,
-                () -> service.addSolarfarm(energyModel, new double[] {52.0, 4.0, 52.1, 4.1}, node.p_gridNodeID),
+                () -> service.addCustomSolarfarm(energyModel, new double[] {52.0, 4.0, 52.1, 4.1}, node.p_gridNodeID),
                 "two corners is not a shape");
         assertThrows(IllegalArgumentException.class,
-                () -> service.addWindfarm(energyModel, node.p_latitude, node.p_longitude, "no such transformer"));
+                () -> service.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, "no such transformer"));
     }
 
     @Test
     void theSolarSettingsPageCarriesTheSourcesOwnRanges() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         CustomGcSettings settings = service.settings(energyModel, park.p_gridConnectionID);
 
         assertNotNull(settings);
@@ -216,7 +216,7 @@ public class CustomGcTest {
 
     @Test
     void theWindSettingsPageStopsAtTheLargestTurbineThatExists() {
-        GridConnection windpark = service.addWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection windpark = service.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         CustomGcSettings settings = service.settings(energyModel, windpark.p_gridConnectionID);
 
         CustomGcControl capacity = control(settings, CustomGcService.WIND_CAPACITY_MW);
@@ -228,7 +228,7 @@ public class CustomGcTest {
 
     @Test
     void theBatterySettingsPageCarriesTheSourcesOwnBounds() {
-        GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection battery = service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         CustomGcSettings settings = service.settings(energyModel, battery.p_gridConnectionID);
 
         CustomGcControl storage = control(settings, CustomGcService.BATTERY_STORAGE_MWH);
@@ -252,7 +252,7 @@ public class CustomGcTest {
 
     @Test
     void solarPowerPerHectareResizesThePanelAndDragsTheContractWithIt() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double area_ha = readout(service.settings(energyModel, park.p_gridConnectionID), "area_ha");
 
         List<String> applied = service.apply(energyModel, park.p_gridConnectionID,
@@ -269,7 +269,7 @@ public class CustomGcTest {
 
     @Test
     void aContractedCapacityMovesWithoutTouchingThePhysicalOne() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double physical_kW = park.v_liveConnectionMetaData.getPhysicalCapacity_kW();
 
         service.apply(energyModel, park.p_gridConnectionID, Map.of(CustomGcService.SOLAR_CONTRACTED_KW, 250.0));
@@ -280,7 +280,7 @@ public class CustomGcTest {
 
     @Test
     void curtailmentGoesOnAndOffAgain() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
 
         service.apply(energyModel, park.p_gridConnectionID, Map.of(CustomGcService.SOLAR_CURTAILMENT, 1.0));
@@ -294,7 +294,7 @@ public class CustomGcTest {
 
     @Test
     void turningAParkEastWestKeepsItsPowerAndSwapsItsProfile() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double capacity_kW = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC).getCapacityElectric_kW();
 
         service.apply(energyModel, park.p_gridConnectionID, Map.of(CustomGcService.SOLAR_ORIENTATION, 1.0));
@@ -311,7 +311,7 @@ public class CustomGcTest {
 
     @Test
     void aBatterysStorageDragsItsChargePowerAlongButNotTheOtherWayRound() {
-        GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection battery = service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         double ratio = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
 
         service.apply(energyModel, battery.p_gridConnectionID, Map.of(CustomGcService.BATTERY_STORAGE_MWH, 10.0));
@@ -327,7 +327,7 @@ public class CustomGcTest {
 
     @Test
     void theBatteryOperationModeIsSwappable() {
-        GridConnection battery = service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        GridConnection battery = service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         service.apply(energyModel, battery.p_gridConnectionID, Map.of(CustomGcService.BATTERY_ALGORITHM, 1.0));
         assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPeakShaving);
@@ -340,7 +340,7 @@ public class CustomGcTest {
 
     @Test
     void aControlFromAnotherKindsPageDoesNotApply() {
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
 
         List<String> applied = service.apply(energyModel, park.p_gridConnectionID, new LinkedHashMap<>(Map.of(
                 CustomGcService.BATTERY_STORAGE_MWH, 5.0)));
@@ -354,7 +354,7 @@ public class CustomGcTest {
         double minBefore = collectiveSlider(catalog, "large_scale_pv_ha").getMin();
         double valueBefore = collectiveSlider(catalog, "large_scale_pv_ha").getValue();
 
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double added_ha = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC).getCapacityElectric_kW()
                 / energyModel.avgc_data.avgSolarFieldPower_kWppha();
 
@@ -369,7 +369,7 @@ public class CustomGcTest {
         InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null);
         double minBefore = collectiveSlider(catalog, "grid_batteries_mwh").getMin();
 
-        service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         double added_MWh = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0 / 1000.0;
 
         assertEquals(minBefore + added_MWh, collectiveSlider(catalog, "grid_batteries_mwh").getMin(), 1e-6);
@@ -382,7 +382,7 @@ public class CustomGcTest {
         int gisObjectsBefore = energyModel.pop_GIS_Objects.size();
         int pausedBefore = energyModel.c_pausedGridConnections.size();
 
-        GridConnection park = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection park = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         assertTrue(service.remove(energyModel, park.p_gridConnectionID));
 
         assertEquals(productionSitesBefore, energyModel.EnergyProductionSites.size());
@@ -407,9 +407,9 @@ public class CustomGcTest {
         int batteriesBefore = energyModel.GridBatteries.size();
         int gisObjectsBefore = energyModel.pop_GIS_Objects.size();
 
-        service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
-        service.addWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        service.addBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        service.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         assertEquals(3, service.list(energyModel).size());
 
         service.removeAll(energyModel);
@@ -423,9 +423,9 @@ public class CustomGcTest {
 
     @Test
     void aDeletedNameIsNotReused() {
-        GridConnection first = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection first = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         service.remove(energyModel, first.p_gridConnectionID);
-        GridConnection second = service.addSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        GridConnection second = service.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
 
         assertEquals("Custom_Solarfarm_2", second.p_gridConnectionID);
     }
