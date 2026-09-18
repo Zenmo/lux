@@ -67,7 +67,7 @@ public final class RapidRunSerializer {
         }
     }
 
-    /** Serialize any prebuilt payload (e.g. the UI map + {@code appliedValues}) to compact JSON. */
+    /** Serialize any prebuilt payload (e.g. the UI map + {@code scenario}) to compact JSON. */
     public String toJson(Object payload) {
         try {
             return mapper.writeValueAsString(payload);
@@ -78,7 +78,7 @@ public final class RapidRunSerializer {
 
     /**
      * The same compact UI payload as {@link #toUiJson}, but returned as a mutable {@link Map} so callers (the
-     * catalog HTTP server) can graft on {@code scenario}/{@code appliedValues} before serializing — the
+     * catalog HTTP server) can graft on {@code scenario} before serializing — the
      * {@code POST /values} response is exactly this map plus the echoed applied values.
      */
     @Deprecated

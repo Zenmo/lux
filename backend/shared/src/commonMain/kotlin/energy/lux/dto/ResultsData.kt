@@ -29,8 +29,8 @@ import kotlinx.serialization.Serializable
 data class ResultsData(
     /** WHICH scope these numbers describe — the area, one connection, one building total, or one node. */
     val scope: ResultsScope = ResultsScope.ModelScope(),
-    /** The session's scenario NAME ("Huidige situatie", "Custom", …) — not the decorated `scenarioLabel()`. */
-    val scenario: String = "",
+    /** The scenario the results were computed on, or null on Custom. Names live in `ScenarioMetaData`. */
+    val scenarioUUID: String? = null,
     val engineVersion: String = "",
     val timeParameters: ResultsTimeParameters = ResultsTimeParameters(),
     val kpis: ResultsKpis = ResultsKpis(),

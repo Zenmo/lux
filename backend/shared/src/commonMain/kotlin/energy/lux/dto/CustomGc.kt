@@ -54,7 +54,7 @@ data class CustomGcSettings(
 @JsExport
 @Serializable
 data class CustomGcResponse(
-    val scenario: String,
+    val scenarioUUID: String? = null,
     val assets: List<CustomGcEntry> = emptyList(),
     val settings: CustomGcSettings? = null,
     val applied: List<String> = emptyList(),

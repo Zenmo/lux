@@ -800,7 +800,7 @@
       ehubState.hasContracts = !!response.hasContracts
       if (response.results) {
         data = response.results
-        if (catalog) catalog.scenario = response.results.scenario
+        applyScenarioState(response.results)
       }
       resetCapacitySharingSettings()
       setUiMode(ehubState.phase === 'ACTIVE' ? 'EHUB' : 'DEFAULT')
@@ -826,7 +826,7 @@
       ehubState.hasContracts = !!response.hasContracts
       if (response.results) {
         data = response.results
-        if (catalog) catalog.scenario = response.results.scenario
+        applyScenarioState(response.results)
       }
       if (scopeSel?.kind === 'contract') { scopeSel = null; selectedGcId = null }
     } catch (err) {
@@ -889,7 +889,7 @@
 
   async function afterCustomGcChange(response, unrunId) {
     applyServerState(response)
-    if (response?.scenario && catalog) catalog.scenario = response.scenario
+    applyScenarioState(response)
     markUnrun(unrunId)
     const [freshGeo, freshCatalog] = await Promise.all([
       getGeo(dataset).catch(() => null),
@@ -1036,24 +1036,6 @@
   // layers (rings, building fill) keep their own source and only the asset dots read it.
   const mapSelection = $derived({ ...mapSelectionScope, nodeId: selectedNodeId, gcId: selectedGcId })
 
-  // Baseline for scenario comparison: the KPIs of "Huidige situatie" (current situation) per dataset.
-  // Captured from the same read as the results column itself (see the $effect below) so the column's
-  // numbers and its deltas never come from two different APIs. Idempotent and keyed per dataset, so a
-  // duplicate or overtaken read can't corrupt it; it survives a scenario switch.
-  let baselines = $state({})
-  function captureBaseline(datasetId, result) {
-    if (!result || result.scenario !== 'Huidige situatie' || !result.kpis) return
-    // Area only: since the map-click scope migration the column also reads single connections and
-    // building totals, which carry the same KPI keys — without this guard the next map click during
-    // "Huidige situatie" would overwrite the area baseline with one connection's. The static snapshot
-    // has no scope block and IS the area, hence the default.
-    if ((result.scope?.kind ?? 'model') !== 'model') return
-    // untrack: this reads `baselines` to copy it and writes it back. A plain reactive read would
-    // register a dependency on the very state it changes — an infinite update loop. The function must
-    // be safe to call directly since the read now comes from one place.
-    untrack(() => { baselines = { ...baselines, [datasetId]: result.kpis } })
-  }
-  const baseline = $derived(baselines[dataset] ?? null)
 
   // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
   // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
@@ -1084,17 +1066,11 @@
     const isLive = live
     const scope = resultsScope
     if (!snapshot) { results = null; resultsPending = false; return }
-    if (!isLive) { results = snapshot; captureBaseline(datasetId, snapshot); resultsPending = false; return }
+    if (!isLive) { results = snapshot; resultsPending = false; return }
     let cancelled = false
     resultsPending = true
     getResultsData(datasetId, scope ?? undefined)
       .then((result) => {
-        // Outside the cancel guard on purpose: the baseline capture is idempotent (per dataset, only
-        // from a current-situation read), so a read that gets overtaken by a fast follow-up recompute
-        // must still capture it — otherwise the shared-link flow, which applies a Custom state right
-        // after the first load, would lose the current-situation baseline and every delta would
-        // silently disappear.
-        captureBaseline(datasetId, result)
         if (!cancelled) results = result
       })
       .catch((err) => { if (!cancelled) console.error('[results-data] read failed', err) })
@@ -1108,7 +1084,7 @@
   // state, writes only history (not state) — so no effect loop.
   $effect(() => {
     const datasetId = dataset
-    const scenario = catalog?.scenario
+    const scenario = scenarioNameOf(catalog?.scenarioUUID)
     const sliderState = sliderValues
     const params = new URLSearchParams()
     params.set('ds', datasetId)
@@ -1216,7 +1192,12 @@
       pendingHashApply = null
       if (hashState) {
         const body = {}
-        if (hashState.scenario && hashState.scenario !== catalogData.scenario) body.scenario = hashState.scenario
+        if (hashState.scenario && hashState.scenario !== scenarioNameOf(catalogData.scenarioUUID, catalogData)) {
+          // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
+          // so it is resolved against the catalog that was just read rather than stored in the link.
+          const picked = (catalogData.scenarios ?? []).find((m) => m.scenarioNameDutch === hashState.scenario || m.scenarioNameEnglish === hashState.scenario)
+          if (picked) body.scenarioUUID = picked.scenarioUUID
+        }
         if (hashState.sliders) {
           const changedValues = {}
           for (const [id, value] of Object.entries(hashState.sliders)) {
@@ -1225,10 +1206,10 @@
           }
           // On a scenario switch ALL values go along: the scenario moves the sliders itself, so a difference
           // taken before that switch says nothing about what still needs adjusting after the presets land.
-          if (body.scenario) Object.assign(changedValues, hashState.sliders)
+          if (body.scenarioUUID) Object.assign(changedValues, hashState.sliders)
           if (Object.keys(changedValues).length) body.values = changedValues
         }
-        if (body.scenario || body.values) {
+        if (body.scenarioUUID || body.values) {
           postValues(datasetId, body).then(async (recomputed) => {
             if (cancelled()) return
             data = recomputed
@@ -1330,7 +1311,7 @@
   // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
   // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
   let stagedValues = $state({})     // sliderId -> value, waiting for the Calculate band
-  let stagedScenario = $state(null) // scenario name, waiting for the same press
+  let stagedScenario = $state(null) // scenario UUID (or the interface's Custom sentinel), waiting for the same press
   const staged = $derived(Object.keys(stagedValues).length + (stagedScenario ? 1 : 0))
 
   // What the Calculate button counts, which is NOT `staged`. The button offers itself once something has
@@ -1399,7 +1380,7 @@
         }
         catalog = { ...catalog }
       }
-      if (response?.scenario && catalog) catalog.scenario = response.scenario
+      applyScenarioState(response)
       // The value is already applied in the model — resending it with the recompute would apply it
       // again, and asking a fleet already at 80.4% for 80% moves it again.
       const rest = { ...stagedValues }
@@ -1418,15 +1399,13 @@
   async function runCalculation() {
     if (!catalog || busy) return
     const body = {}
-    if (stagedScenario) body.scenario = stagedScenario
+    if (stagedScenario && isServedScenario(stagedScenario)) body.scenarioUUID = stagedScenario
     if (Object.keys(stagedValues).length > 0) body.values = stagedValues
     busy = true
     try {
       // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
       const response = await postValues(dataset, body)
       data = response
-      // No captureBaseline call here: `data = response` above is exactly the signal the `results` $effect
-      // reacts to, and that read captures the baseline — from the same payload the column itself uses.
       // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
       // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
       // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
@@ -1562,12 +1541,36 @@
     if (headerWrap !== nextWrap) headerWrap = nextWrap
   }
 
-  async function onScenarioPick(name) {
+  /** Does the engine actually serve this pick? "Custom" does not come from the catalog and has nothing to
+      apply — it only means "the sliders as you left them", which a manual edit already puts the session in. */
+  /** The Dutch/English display name of a scenario UUID, from the metadata the catalog serves. */
+  function scenarioNameOf(scenarioUUID, from = catalog) {
+    if (!scenarioUUID) return null
+    const meta = (from?.scenarios ?? []).find((m) => m.scenarioUUID === scenarioUUID)
+    if (!meta) return null
+    return langState.current === 'en' ? meta.scenarioNameEnglish : meta.scenarioNameDutch
+  }
+
+  function applyScenarioState(source) {
+    if (!catalog || !source) return
+    catalog.scenarioUUID = source.scenarioUUID ?? null
+  }
+
+  function isServedScenario(scenarioUUID) {
+    return (catalog?.scenarios ?? []).some((m) => m.scenarioUUID === scenarioUUID)
+  }
+
+  async function onScenarioPick(scenarioUUID) {
     if (!catalog || busy) return
+    // Custom: nothing reaches the engine, and the staged edits it stands for are deliberately KEPT.
+    if (!isServedScenario(scenarioUUID)) {
+      stagedScenario = scenarioUUID
+      return
+    }
     // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
     // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
     stagedValues = {}
-    stagedScenario = name
+    stagedScenario = scenarioUUID
     markUnrun(SCENARIO_EDIT)
     // Recomputes immediately rather than waiting for the Calculate button: a scenario switches assets
     // on/off (e.g. a neighbourhood battery, or B1/B2/B3), and those go through the grid topology the map
@@ -1830,7 +1833,7 @@
                       onback={() => (rightView = 'scope')}
                       onpick={(id) => { selectedGcId = id; scopeSel = { type: 'gc', id } }}
                       onrunarea={runCalculation}
-                      onresults={(res) => { data = res; if (catalog) catalog.scenario = res.scenario }} />
+                      onresults={(res) => { data = res; applyScenarioState(res) }} />
       {:else if customGcAwaitingResults}
         <section class="lux-panel p-4" data-testid="customgc-no-results">
           <div class="font-heading text-sm font-semibold">{t('customgc.results.title')}</div>
@@ -1845,7 +1848,7 @@
              here, for a second reason: #213 says on the charts themselves that they are older than the
              settings on the left, and both statements have to count the same edits. -->
         <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                      highlightId={selectedGcId} {baseline} {unrun}
+                      highlightId={selectedGcId} {unrun} scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
                       onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
       {:else}
         <!-- The first read is still in flight, or it failed (the reason is in the console). -->

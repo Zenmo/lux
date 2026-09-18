@@ -6,6 +6,8 @@ import energy.lux.loader.User;
 import energy.lux.uiservices.serialization.SerializerUtil;
 import energy.lux.uplux.*;
 
+import static com.anylogic.engine.Utilities.traceln;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,9 +20,13 @@ public class UserSavedScenarioUtil {
     public static String scenarioInfoForUserSavedScenarioDutch = "Dit is een custom scenario opgeslagen door de gebruiker.";
     public static String scenarioInfoForUserSavedScenarioEnglish = "This is a custom scenario saved by the user.";
 
-    public static List<I_Scenario> getStoredUserSavedScenarios(User user, LoaderProjectSettings projectSettings){
-        if ( user.userIdToken() == null || user.userIdToken().isEmpty()) {
-            System.out.println("No user found, no user scenarios have been loaded in.");
+    public static UUID userScenarioUUID(String upluxScenarioId){
+        return UUID.nameUUIDFromBytes(("lux.scenario.user:" + upluxScenarioId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static List<I_Scenario> getStoredUserSavedScenarios(UserScenarioRepository userScenarioRepository){
+        if (userScenarioRepository == null) {
+            System.out.println("No user scenario repository found, no user scenarios have been loaded in.");
             return new ArrayList<>();
         }
 
@@ -28,16 +34,22 @@ public class UserSavedScenarioUtil {
         List<I_Scenario> userSavedScenarios = new ArrayList<>();
 
         //Get all user saved scenarios from the user project repository
-        UserScenarioRepository repository = f_getUserScenarioRepository(user, projectSettings);
-        List<energy.lux.uplux.ScenarioSummary> scenarioList = repository.listUserScenarios();
+        List<energy.lux.uplux.ScenarioSummary> scenarioList;
+        try {
+            scenarioList = userScenarioRepository.listUserScenarios();
+        }
+        catch (Exception e) {
+            traceln("Could not reach the UPLUX user scenario repository: %s. No user scenarios have been loaded in.", e);
+            return new ArrayList<>();
+        }
 
         //Loop over all user saved scenarios
         for (ScenarioSummary scenarioSummary : scenarioList) {
             String scenarioName = scenarioSummary.getName();
             String energyModelJSON;
-            try(InputStream inputStream = repository.fetchUserScenarioContent(scenarioSummary.getId())){
+            try(InputStream inputStream = userScenarioRepository.fetchUserScenarioContent(scenarioSummary.getId())){
                 energyModelJSON = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
-                userSavedScenarios.add(new SerializedScenario(scenarioName, scenarioName, scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
+                userSavedScenarios.add(new SerializedScenario(userScenarioUUID(scenarioSummary.getId()), scenarioName, scenarioName, scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
             }
             catch (IOException e) {
                 System.out.println("Loading user saved scenario has failed.");
@@ -48,8 +60,8 @@ public class UserSavedScenarioUtil {
         return userSavedScenarios;
     }
 
-    public static void storeUserSavedScenario(String scenarioName, EnergyModel energyModel, ScenarioManager scenarioManager, User user, LoaderProjectSettings projectSettings){
-        if ( user.userIdToken() == null || user.userIdToken().isEmpty()) {
+    public static void storeUserSavedScenario(String scenarioName, EnergyModel energyModel, ScenarioManager scenarioManager, UserScenarioRepository userScenarioRepository){
+        if ( userScenarioRepository == null) {
             System.out.println("Niet mogelijk om scenario's op te slaan. Er is geen gebruiker ingelogd.");
             return;
         }
@@ -64,11 +76,8 @@ public class UserSavedScenarioUtil {
             //Save model in uplux as well
             System.out.println("Trying to save to uplux...");
             try {
-                //Get user repository from lux
-                UserScenarioRepository repository = f_getUserScenarioRepository(user, projectSettings);
-
-                //Store scenario in that repository
-                repository.saveUserScenario(scenarioName, energyModelJSONString.getBytes());
+                //Store scenario in userScenarioRepository
+                userScenarioRepository.saveUserScenario(scenarioName, energyModelJSONString.getBytes());
 
                 System.out.println("Scenario saved to uplux.");
             }
@@ -83,22 +92,16 @@ public class UserSavedScenarioUtil {
         }
     }
 
-    private static UserScenarioRepository f_getUserScenarioRepository(User user, LoaderProjectSettings projectSettings){
-        UserScenarioRepository repository;
-        try{
-            repository = UserScenarioRepository.builder()
-                    .userIdToken(user.userIdToken())
+    public static UserScenarioRepository f_getUserScenarioRepository(User user, LoaderProjectSettings projectSettings){
+        try {
+            return UserScenarioRepository.builder()
+                    .userId(UUID.fromString(user.userId()))
                     .modelName(projectSettings.project_name())
                     .build();
+        } catch (Exception e) {
+            traceln("Could not get a user scenario repository from UPLUX: %s. Continuing without user scenarios.", e);
+            return null;
         }
-        catch(Exception e) {
-            System.out.println("Warning: NO correct userIdToken found, trying to read it as a UUID instead!");
-            repository = UserScenarioRepository.builder()
-                    .userId(UUID.fromString(user.userIdToken()))
-                    .modelName(projectSettings.project_name())
-                    .build();
-        }
-        return repository;
     }
 }
 

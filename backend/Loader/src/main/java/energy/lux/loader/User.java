@@ -25,8 +25,8 @@ public class User {
         this.VALLUM_CLIENT_SECRET = null;
     }
 
-    // User id token (Used for storing scenarios for example)
-    String userIdToken;
+    // User id
+    String userId;
 
     // User accessible NBH
     @Builder.Default

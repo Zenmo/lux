@@ -11,8 +11,14 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 import energy.lux.uiservices.scenarios.VehicleScenario;
+import java.util.UUID;
 
 public class ScenarioHydrogen implements I_Scenario {
+
+    private final UUID scenarioUUID = UUID.randomUUID();
+
+    //Get scenario UUID
+    public UUID getScenarioUUID(){ return scenarioUUID; }
 
     //Get scenario name for scenario radio button
     public String getScenarioNameDutch(){ return "Waterstof"; }
