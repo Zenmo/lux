@@ -485,7 +485,6 @@
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
     })
-    wireNetInteractions()
   }
   function refreshNet() { map.getSource('net')?.setData(netFC(net)) }
   function applyNetVisibility() {
@@ -918,7 +917,7 @@
     map.getSource('parking').setData(parkingFC(geo))
   }
 
-  function wireNetInteractions() {
+  function wireBackgroundClick() {
     // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
     // left is the background click, which clears this map's own read-out. What it does to the
     // SELECTION is not this map's call: `onbackground` goes through the same mode router as any other
@@ -1072,6 +1071,7 @@
     })
 
     wireInteractions()
+    wireBackgroundClick()
     addDrawingLayers()
   }
 
