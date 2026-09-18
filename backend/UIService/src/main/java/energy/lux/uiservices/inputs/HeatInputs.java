@@ -309,7 +309,9 @@ public class HeatInputs {
                 null,
                 null,
                 true,
-                "Not yet implemented."
+                "Not yet implemented.",
+                java.util.List.of(),
+                null
         );
     }
 

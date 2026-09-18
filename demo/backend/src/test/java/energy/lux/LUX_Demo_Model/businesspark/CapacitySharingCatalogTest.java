@@ -21,7 +21,7 @@ import org.junit.jupiter.api.*;
 
 /**
  * G4-5 gate test for the hub configurator's control catalogue and for what a capacity-sharing contract
- * actually moves. Same pinning discipline as {@link CompanyCatalogTest}.
+ * actually moves. Same pinning discipline as {@link CompanyInputsTest}.
  *
  * <p>What it pins, and why each one is worth pinning:
  * <ul>

@@ -161,7 +161,6 @@ public final class CatalogServer {
                             modelWasReloaded = true;
                             s.catalog = InputCatalog.forProject(fresh, sessions.getDatasetSpec(s.dataset).getConfig());
                             s.appliedValues.clear(); // manual edits do not survive a fresh reload
-                            s.companyBaselines.clear(); // G4-4: baselines belong to the model that was swapped out
                             // …and neither do capacity-sharing contracts: they lived on the OLD model's
                             // connections, which this fresh load just replaced. Dropping the list keeps
                             // /capacity-sharing honest instead of listing contracts nothing carries any more.

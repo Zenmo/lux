@@ -17,7 +17,7 @@ import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
-import energy.lux.uiservices.catalog.CompanyCatalog
+import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -37,7 +37,6 @@ open class SimulationSession(
 ) {
     @JvmField var scenario: String = "Huidige situatie"
     @JvmField val appliedValues = LinkedHashMap<String, Double>()
-    @JvmField val companyBaselines = LinkedHashMap<String, CompanyCatalog.Baseline>()
     @JvmField val capacitySharingContracts = ArrayList<CapacitySharingContract>()
 
     @JvmField val customGcs = CustomGcService()
@@ -437,8 +436,7 @@ open class SimulationSession(
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        val baseline = companyBaselines.computeIfAbsent(id) { CompanyCatalog.snapshot(gridConnection) }
-        CompanyMapper.toResponse(em, gridConnection, baseline, scenario)
+        CompanyMapper.toResponse(em, gridConnection, CompanyInputs.forConnection(em, gridConnection), scenario)
     }
 
     /**
@@ -455,23 +453,26 @@ open class SimulationSession(
         if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        val baseline = companyBaselines.computeIfAbsent(id) { CompanyCatalog.snapshot(gridConnection) }
-
         var tripResult: TripConfigResult? = null
         val tripConfig = request.tripConfig
         if (tripConfig != null && (tripConfig.reset == true || tripConfig.vehicleType != null || tripConfig.matrix != null)) {
             tripResult = applyTripConfig(gridConnection, tripConfig)
         }
 
+        // ONE instance for both halves of this request. Its BOUNDS come from the connection's loaded record
+        // and cannot move, and its VALUES are read live off the model, so the same object applies the batch
+        // and then reports the state that batch produced.
+        val inputs = CompanyInputs.forConnection(em, gridConnection)
+
         var applied: List<String> = emptyList()
         if (request.values.isNotEmpty()) {
-            applied = CompanyCatalog.applyValues(em, gridConnection, request.values)
+            applied = inputs.applyValues(em, request.values)
             if (applied.isNotEmpty()) scenario = "Custom"
         }
 
         em.f_runRapidSimulation()
         val results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
-        val company = CompanyMapper.toResponse(em, gridConnection, baseline, scenario)
+        val company = CompanyMapper.toResponse(em, gridConnection, inputs, scenario)
         CompanyUpdateResponse(
             results = results,
             company = company,

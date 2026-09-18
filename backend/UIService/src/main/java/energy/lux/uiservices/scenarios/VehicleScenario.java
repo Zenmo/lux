@@ -305,6 +305,25 @@ public final class VehicleScenario {
         return n;
     }
 
+    /**
+     * The LIVE value of one company vehicle slider, for a caller that already holds that slider's bounds.
+     *
+     * <p>Identical arithmetic to {@link #sliderCount}, with the one counter it needs passed in instead of a
+     * whole {@link Counters}: the quarter-hourly EV clause adds the row's own MINIMUM, and for an EV row
+     * {@link #sliderMin} IS that minimum ({@code v_minEVSlider}), which is what
+     * {@link VehicleSlider#min()} already carries. Non-EV rows have a minimum of 0 and skip the clause, so
+     * the argument is ignored for them.
+     *
+     * <p>Exists so the nine per-company sliders can each own a live reader without nine callers rebuilding
+     * the counters: {@link #companySliders} computes the bounds ONCE, and this reads the fleet.
+     */
+    public static int companySliderValue(GridConnection GC, OL_VehicleType type, OL_EnergyCarriers fuel,
+                                         int sliderMinimum) {
+        int n = liveCount(GC, type, fuel);
+        if (fuel == OL_EnergyCarriers.ELECTRICITY && GC.v_hasQuarterHourlyValues) n += sliderMinimum;
+        return n;
+    }
+
     /** How many vehicles of this class and fuel the connection actually carries right now. */
     private static int liveCount(GridConnection GC, OL_VehicleType type, OL_EnergyCarriers fuel) {
         int n = 0;

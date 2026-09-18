@@ -6,7 +6,7 @@ import energy.lux.dto.CompanyControlGroup;
 import energy.lux.dto.CompanyResponse;
 import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.catalog.CompanyEffects;
-import energy.lux.uiservices.catalog.CompanyCatalog;
+import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,11 +29,11 @@ import org.junit.jupiter.api.*;
  *
  * <p>What it pins, and why each one is worth pinning:
  * <ul>
- *   <li><b>The denominator.</b> {@code UI_company} has 43 controls; the catalogue must EMIT all 43. A screen
- *       that quietly drops the controls it cannot serve is exactly the "coverage looks fine" failure the
+ *   <li><b>The denominator.</b> {@code UI_company}'s controls must ALL be emitted, live or not. A screen
+ *       that quietly drops the ones it cannot serve is exactly the "coverage looks fine" failure the
  *       marathon plan's scope-honesty rule exists to prevent.</li>
- *   <li><b>The coverage split.</b> 13 live / 30 blocked, asserted as numbers. When a gap closes the number
- *       moves and this test says so, instead of the claim drifting in a note.</li>
+ *   <li><b>The coverage split.</b> Asserted as numbers, so when a gap closes or a row turns out not to be
+ *       a control at all, this test says so instead of the claim drifting in a note.</li>
  *   <li><b>Blocked means explained.</b> Every {@code served:false} row carries a non-empty reason; every
  *       {@code served:true} row carries none. A disabled control without a reason is a lie by omission.</li>
  *   <li><b>The mutation is real.</b> A company PV change must move that connection's produced MWh — the
@@ -42,28 +42,28 @@ import org.junit.jupiter.api.*;
  *       request cannot reach unported physics.</li>
  * </ul>
  *
- * <p><b>Which path this exercises.</b> The document assertions read {@link CompanyMapper#toResponse} — the
- * typed builder behind the live {@code GET /company} — NOT {@code CompanyCatalog.toMap}, which production
- * stopped calling when the endpoint moved to http4k and which is on its way out. The two were claimed to
- * emit the same document; only a comment said so, and nothing checked it. They are checked here now, so the
- * claim is a test rather than an assertion in prose. The mutation assertions still call
- * {@code CompanyCatalog.applyValues}, which is the live write path.
+ * <p><b>Which path this exercises.</b> Both halves of the live {@code /company} endpoint, and only those:
+ * the document assertions read {@link CompanyMapper#toResponse} and the mutation assertions drive
+ * {@link CompanyInputs#applyValues}. The Java {@code CompanyCatalog} that used to own both — a second copy of
+ * every control definition, which production stopped calling when the endpoint moved to http4k — is gone, and
+ * these tests were repointed at the live path BEFORE it went, so its removal was measured rather than assumed.
+ *
+ * <p>A fresh {@link CompanyInputs} per call, through {@link #inputs()}, because that is what the server does:
+ * the definitions are per connection and per model, and nothing caches them.
  *
  * <p>One model load for the whole class (~10 s). The structural assertions do not depend on values, so the
  * mutating test can share it.
  */
-public class CompanyCatalogTest {
+public class CompanyInputsTest {
 
-    /** The 43 = 40 native {@code <Control>} elements + 3 hand-drawn composite controls (REMAKE_SPEC §4.1). */
-    private static final int EXPECT_TOTAL = 43;
     /**
-     * G5 (B3+B4+B5): was 13. The three "not ported" reasons on the scenario radio, the heating radio and the
-     * activate/pause control were measured STALE (the functions they named are ported); the nine vehicle sliders
-     * are wired now that their replacement loops are bounded; and the fifteen trip-configurator controls are
-     * wired now that f_confirmVehicleTripsConfiguration is ported. What is left blocked is the three
-     * AnyLogic-IDE navigation buttons, which have no web equivalent and never will.
+     * 42 = the 40 native {@code <Control>} elements of {@code UI_company} plus the two drawn shapes that have
+     * a real click handler. Was 43: {@code gr_GCisPausedScreenText} was counted as an activate/pause control,
+     * but it is the text of the "this connection is paused" popup, whose OK button is {@code button_errorOK}.
      */
-    private static final int EXPECT_LIVE = 40;
+    private static final int EXPECT_TOTAL = 42;
+    /** Blocked: only the three AnyLogic-IDE navigation buttons, which have no web equivalent. */
+    private static final int EXPECT_LIVE = 39;
     private static final int EXPECT_BLOCKED = EXPECT_TOTAL - EXPECT_LIVE;
 
     private static EnergyModel em;
@@ -87,7 +87,7 @@ public class CompanyCatalogTest {
     }
 
     @Test
-    void catalogueEmitsAllFortyThreeControlsOfTheScreen() {
+    void catalogueEmitsEveryControlOfTheScreen() {
         CompanyResponse doc = document();
         List<CompanyControl> controls = flatten(doc);
         assertEquals(EXPECT_TOTAL, controls.size(), "every UI_company control must be emitted, live or not");
@@ -114,9 +114,6 @@ public class CompanyCatalogTest {
                 assertNotNull(reason, id + " is disabled and must say why on screen");
                 assertTrue(reason.length() > 20, id + "'s reason must be an explanation, not a shrug");
             }
-            // `source` is non-nullable on the DTO, so the old assertNotNull would pass vacuously; the check the
-            // Java document actually made — that the row NAMES something — is that the string is not empty.
-            assertFalse(c.getSource().isEmpty(), id + " must name the source function it stands for");
         }
     }
 
@@ -153,7 +150,7 @@ public class CompanyCatalogTest {
         // drive the replacement loops into territory the counters cannot support.
         int before = company.c_vehicleAssets.size();
         assertThrows(IllegalArgumentException.class,
-                () -> CompanyCatalog.applyValues(em, company, Map.of("sl_electricCarsCompany", 100000.0)));
+                () -> inputs().applyValues(em, Map.of("sl_electricCarsCompany", 100000.0)));
         assertEquals(before, company.c_vehicleAssets.size(), "a refused vehicle target must change nothing");
     }
 
@@ -210,7 +207,7 @@ public class CompanyCatalogTest {
         double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
         double pv0 = CompanyEffects.installedPV_kW(company);
 
-        assertThrows(IllegalArgumentException.class, () -> CompanyCatalog.applyValues(em, company, Map.of(
+        assertThrows(IllegalArgumentException.class, () -> inputs().applyValues(em, Map.of(
                 "sl_GCCapacityCompany", physical + 1,
                 "sl_rooftopPVCompany", pv0 + 250)));
 
@@ -224,7 +221,7 @@ public class CompanyCatalogTest {
         double pv0 = CompanyEffects.installedPV_kW(company);
         double produced0 = company.getRapidRunData().getTotalElectricityProduced_MWh();
 
-        List<String> applied = CompanyCatalog.applyValues(em, company, Map.of("sl_rooftopPVCompany", pv0 + 500));
+        List<String> applied = inputs().applyValues(em, Map.of("sl_rooftopPVCompany", pv0 + 500));
         assertEquals(List.of("sl_rooftopPVCompany"), applied);
         assertEquals(pv0 + 500, CompanyEffects.installedPV_kW(company), 1e-9, "the asset must carry the new kWp");
 
@@ -236,7 +233,7 @@ public class CompanyCatalogTest {
                 pv0, pv0 + 500, produced0, produced1);
 
         // restore, so the shared model is left as found for any later assertion
-        CompanyCatalog.applyValues(em, company, Map.of("sl_rooftopPVCompany", pv0));
+        inputs().applyValues(em, Map.of("sl_rooftopPVCompany", pv0));
         em.f_runRapidSimulation();
         assertEquals(pv0, CompanyEffects.installedPV_kW(company), 1e-9);
     }
@@ -245,7 +242,7 @@ public class CompanyCatalogTest {
     void unknownAndDisplayOnlyIdsAreIgnoredByApplyValues() {
         // Not "throws" - ignored. A control with no engine door behind it (the three AnyLogic-IDE navigation
         // buttons, the dialog's own checkboxes) and an id that does not exist at all both change nothing.
-        List<String> applied = CompanyCatalog.applyValues(em, company, Map.of(
+        List<String> applied = inputs().applyValues(em, Map.of(
                 "button1", 1.0,
                 "cb_configureVehicleTripsMonday", 1.0,
                 "not_a_control_at_all", 1.0));
@@ -264,7 +261,7 @@ public class CompanyCatalogTest {
         assertNotNull(radio.getOptionReason(), "the refused option must say why on screen");
 
         double pv0 = CompanyEffects.installedPV_kW(company);
-        assertThrows(IllegalArgumentException.class, () -> CompanyCatalog.applyValues(em, company, Map.of(
+        assertThrows(IllegalArgumentException.class, () -> inputs().applyValues(em, Map.of(
                 "rb_heatingTypePrivateUI", 4.0,
                 "sl_rooftopPVCompany", pv0 + 100)));
         assertEquals(pv0, CompanyEffects.installedPV_kW(company), 1e-9,
@@ -280,7 +277,12 @@ public class CompanyCatalogTest {
      * scenario, which is the state this fixture loads in.
      */
     private static CompanyResponse document() {
-        return CompanyMapper.INSTANCE.toResponse(em, company, CompanyCatalog.snapshot(company), null);
+        return CompanyMapper.INSTANCE.toResponse(em, company, inputs(), null);
+    }
+
+    /** The writable controls of the subject connection, built fresh — see the class comment. */
+    private static CompanyInputs inputs() {
+        return CompanyInputs.forConnection(em, company);
     }
 
     /** Every control row of the document, flattened out of its groups. */

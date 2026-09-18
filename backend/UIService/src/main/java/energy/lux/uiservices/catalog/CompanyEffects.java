@@ -1,8 +1,9 @@
 package energy.lux.uiservices.catalog;
-import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.J_scenario_Current;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*;
@@ -27,7 +28,7 @@ import java.util.*;
  * and {@code cb_smartChargingCompany} run the SAME statements as their collection-level siblings — the company
  * ActionCode is literally the loop body of {@code f_setDemandReduction} / {@code f_setHeatDemandReduction} /
  * {@code f_setMobilityDemandReduction} / {@code f_setCurtailment} / {@code f_setChargingAttitude} over one GC.
- * {@link CompanyCatalog} therefore calls those ported functions with a single-element list rather than
+ * {@link energy.lux.uiservices.inputs.CompanyInputs} therefore builds those effects with a single-element list rather than
  * duplicating them here: same code path, same anchors.
  *
  * <p><b>Provisional (Track K standing constraint).</b> Additive only — nothing existing changes shape. This
@@ -36,14 +37,73 @@ import java.util.*;
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 public final class CompanyEffects {
+    private CompanyEffects() {
+    }
 
-    private CompanyEffects() {}
+    // ------------------------------------------------------------------ baseline
+    /**
+     * The loaded values a company slider's RANGE is measured against — {@code p_scenarioSettings_Current} in the
+     * source, where {@code f_setGCCapacitySliderPresets} / {@code f_setPVSliderPresets} /
+     * {@code f_setBatSliderPresets} read their bounds.
+     *
+     * <p>Read from {@link J_scenario_Current}, not snapshotted. See {@link #baseline}.
+     */
+    public record Baseline(double pv_kW, double battery_kWh, double delivery_kW, double feedin_kW, double physical_kW) {}
 
-    /** {@code f_setGCCapacity} type argument, verbatim from the ActionCode strings. */
+    /**
+     * One connection's baseline, off the model's own per-company record.
+     *
+     * <p><b>Why the record and not a live snapshot.</b> {@link J_scenario_Current} is
+     * {@code p_scenarioSettings_Current} ported — the loaders fill it at load
+     * ({@code GenericCompanyBuilder}, {@code ZormCompanyBuilder}) and nothing writes it afterwards, so it is
+     * the loaded state by construction. The catalogue used to take its own snapshot on the FIRST
+     * {@code GET /company} instead, which is not the same instant: the main interface's company-PV slider
+     * ({@code CompanyPVSlider}) mutates these very connections, so a snapshot taken after the user moved it
+     * captured the MOVED value as the floor and the company screen could not be lowered back. That slider
+     * already reads {@code getCurrentPV_kW()} for exactly this reason; this makes both screens agree.
+     *
+     * <p><b>The fallback.</b> Every {@code GCUtility} gets a record from the loaders, but
+     * {@code GET /company} resolves an id against ALL grid connections and does not filter by type, so a
+     * request naming a house or a battery lands here with nothing to read. Those connections fall back to
+     * their live values — precisely what the old snapshot did, so nothing about that path changes. The boxed
+     * getters are guarded rather than unboxed blind: a null deep inside a slider range would surface as an
+     * NPE with no clue attached.
+     */
+    public static Baseline baseline(EnergyModel em, GridConnection GC) {
+        J_scenario_Current current = em.c_scenarioMap_Current.get(GC.p_uid);
+        if (current == null) {
+            return new Baseline(
+                    installedPV_kW(GC),
+                    installedBattery_kWh(GC),
+                    GC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
+                    GC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
+                    GC.v_liveConnectionMetaData.getPhysicalCapacity_kW()
+            );
+        }
+        return new Baseline(
+                orZero(current.getCurrentPV_kW()),
+                orZero(current.getCurrentBatteryCapacity_kWh()),
+                orZero(current.getCurrentContractDeliveryCapacity_kW()),
+                orZero(current.getCurrentContractFeedinCapacity_kW()),
+                orZero(current.getCurrentPhysicalConnectionCapacity_kW())
+        );
+    }
+
+    private static double orZero(Number n) {
+        return n == null ? 0.0 : n.doubleValue();
+    }
+
+    /**
+     * {@code f_setGCCapacity} type argument, verbatim from the ActionCode strings.
+     */
     public static final String DELIVERY = "DELIVERY";
-    /** {@code f_setGCCapacity} type argument, verbatim from the ActionCode strings. */
+    /**
+     * {@code f_setGCCapacity} type argument, verbatim from the ActionCode strings.
+     */
     public static final String FEEDIN = "FEEDIN";
-    /** {@code f_setGCCapacity} type argument, verbatim (no company control sends it; kept for completeness). */
+    /**
+     * {@code f_setGCCapacity} type argument, verbatim (no company control sends it; kept for completeness).
+     */
     public static final String PHYSICAL = "PHYSICAL";
 
     /**
@@ -72,11 +132,16 @@ public final class CompanyEffects {
                 physicalCapacity_kW = setGridConnectionCapacity_kW;
                 break;
             default:
-                throw new IllegalArgumentException("unknown capacity type: " + type + " (use DELIVERY|FEEDIN|PHYSICAL)");
+                throw new IllegalArgumentException("unknown capacity type: "
+                        + type
+                        + " (use DELIVERY|FEEDIN|PHYSICAL)");
         }
 
-        GC.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW,
-                physicalCapacity_kW);
+        GC.v_liveConnectionMetaData.setCapacities_kW(
+                contractedDeliveryCapacity_kW,
+                contractedFeedinCapacity_kW,
+                physicalCapacity_kW
+        );
     }
 
     /**
@@ -90,7 +155,8 @@ public final class CompanyEffects {
      * {@code em} parameter — the standard headless requalification declared throughout the collection-wide input effects.
      */
     public static void setBattery(EnergyModel em, GridConnection GC, double setBatteryCapacity_kWh) {
-        J_EAStorage batteryAsset = findFirst(GC.c_storageAssets, p -> p.getEAType() == OL_EnergyAssetType.STORAGE_ELECTRIC);
+        J_EAStorage batteryAsset =
+                findFirst(GC.c_storageAssets, p -> p.getEAType() == OL_EnergyAssetType.STORAGE_ELECTRIC);
 
         if (setBatteryCapacity_kWh == 0) {
             if (batteryAsset != null) {
@@ -99,17 +165,21 @@ public final class CompanyEffects {
         } else {
             double c_rate = 1.0 / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset == null) {
-                batteryAsset = new J_EAStorageElectric(GC, setBatteryCapacity_kWh * c_rate, setBatteryCapacity_kWh,
-                        0.5, em.p_timeParameters);
+                batteryAsset = new J_EAStorageElectric(
+                        GC,
+                        setBatteryCapacity_kWh * c_rate,
+                        setBatteryCapacity_kWh,
+                        0.5,
+                        em.p_timeParameters
+                );
             } else {
                 if (batteryAsset.getStorageCapacity_kWh() != 0) {
-                    c_rate = ((J_EAStorageElectric) batteryAsset).getCapacityElectric_kW()
-                            / ((J_EAStorageElectric) batteryAsset).getStorageCapacity_kWh();
+                    c_rate = ((J_EAStorageElectric) batteryAsset).getCapacityElectric_kW() / ((J_EAStorageElectric) batteryAsset)
+                        .getStorageCapacity_kWh();
                 }
                 ((J_EAStorageElectric) batteryAsset).setStorageCapacity_kWh(setBatteryCapacity_kWh, GC);
                 ((J_EAStorageElectric) batteryAsset).setCapacityElectric_kW(c_rate * setBatteryCapacity_kWh);
             }
-
             // Add battery algorithm if it is not present
             if (GC.f_getBatteryManagement() == null) {
                 GC.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(GC, em.p_timeParameters));
@@ -142,19 +212,29 @@ public final class CompanyEffects {
      * ::1715952034311) — VERBATIM, including the {@code "Solar Panels"} asset name and the
      * {@code pp_PVProduction35DegSouth_fr} profile pointer.
      */
-    public static void addPVAsset(EnergyModel em, GridConnection parentGC, OL_EnergyAssetType asset_type,
-                                  double installedPower_kW) {
+    public static void addPVAsset(
+            EnergyModel em,
+            GridConnection parentGC,
+            OL_EnergyAssetType asset_type,
+            double installedPower_kW
+    ) {
         String asset_name = "Solar Panels";
         double capacityElectric_kW = installedPower_kW;
         J_TimeParameters timeParameters = em.p_timeParameters;
 
-        new J_EAProduction(parentGC, asset_type, asset_name, OL_EnergyCarriers.ELECTRICITY, capacityElectric_kW,
-                timeParameters, em.pp_PVProduction35DegSouth_fr);
+        new J_EAProduction(
+                parentGC,
+                asset_type,
+                asset_name,
+                OL_EnergyCarriers.ELECTRICITY,
+                capacityElectric_kW,
+                timeParameters,
+                em.pp_PVProduction35DegSouth_fr
+        );
         parentGC.v_liveAssetsMetaData.updateActiveAssetData(new ArrayList<GridConnection>(List.of(parentGC)));
     }
 
     // ------------------------------------------------------------------ readers (the slider knob positions)
-
     /**
      * Installed rooftop PV of one connection, in kWp — the value {@code sl_rooftopPVCompany} shows. Same
      * summation as {@code SolarFieldSlider.capacity_ha}, but over one GC and any owner class.
@@ -169,7 +249,9 @@ public final class CompanyEffects {
         return sum;
     }
 
-    /** Installed electric storage of one connection, in kWh — the value {@code sl_batteryCompany} shows. */
+    /**
+     * Installed electric storage of one connection, in kWh — the value {@code sl_batteryCompany} shows.
+     */
     public static double installedBattery_kWh(GridConnection gc) {
         J_EAStorage battery = findFirst(gc.c_storageAssets, p -> p.getEAType() == OL_EnergyAssetType.STORAGE_ELECTRIC);
         return battery != null ? battery.getStorageCapacity_kWh() : 0;
@@ -201,7 +283,9 @@ public final class CompanyEffects {
         return base > 0 ? saved / base * 100 : 0;
     }
 
-    /** Heat-savings percentage of ONE connection ({@code sl_heatDemandCompanyReduction}); HEAT non-production profiles. */
+    /**
+     * Heat-savings percentage of ONE connection ({@code sl_heatDemandCompanyReduction}); HEAT non-production profiles.
+     */
     public static double heatSavingsPct(GridConnection gc) {
         double base = 0, saved = 0;
         for (J_EAProfile p : gc.c_profileAssets) {
@@ -227,21 +311,5 @@ public final class CompanyEffects {
             n++;
         }
         return n > 0 ? sum / n : 0;
-    }
-
-    /**
-     * True when this connection has a battery-management algorithm — used only to explain the battery slider in
-     * the UI; kept next to {@link #setBattery}, which is what installs one.
-     */
-    public static boolean hasBatteryManagement(GridConnection gc) {
-        I_BatteryManagement bm = gc.f_getBatteryManagement();
-        return bm != null;
-    }
-
-    /** True when this connection carries at least one asset of the given type (presence gate for a control). */
-    public static boolean hasAsset(GridConnection gc, OL_EnergyAssetType type) {
-        for (J_EA ea : gc.c_productionAssets) if (ea.getEAType() == type) return true;
-        for (J_EA ea : gc.c_storageAssets) if (ea.getEAType() == type) return true;
-        return false;
     }
 }

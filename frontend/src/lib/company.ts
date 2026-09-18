@@ -18,8 +18,6 @@ export interface CompanyControl {
   readonly served: boolean
   /** Why this control cannot be used yet. Present exactly when `served` is false. */
   readonly reason?: string
-  /** The source function / ActionCode this row stands for — shown in the audit view. */
-  readonly source: string
   readonly unit?: string
   readonly min?: number
   readonly max?: number
