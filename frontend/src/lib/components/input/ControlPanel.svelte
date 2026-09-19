@@ -201,8 +201,13 @@
         return out
     })
 
-    // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`, still
-    // followed by the custom-GC settings page when one applies (same as defaultPages below) so a
+    // The number of controls (sliders) to put on a page inside a tab.
+    // This only kicks in if the default control collection is overridden in the project.
+    const OVERRIDE_PAGE_SIZE = 5
+
+    // Replaces the catalog's grouped/paged Electricity sliders with `sliderIds` chunked into pages of
+    // OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them apart),
+    // still followed by the custom-GC settings page when one applies (same as defaultPages below) so a
     // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
     // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
     const overridePages = $derived.by(() => {
@@ -210,6 +215,7 @@
         if (!tab) {
             return null
         }
+
         const sliders = []
         for (const id of tab.sliderIds) {
             const def = sliderDefs[id]
@@ -221,15 +227,20 @@
             }
             sliders.push(def)
         }
+
         if (sliders.length === 0) {
             return null
         }
-        const page = {
-            id: `inputTabs:${ELECTRICITY_TAB_ID}`,
-            label: tab.label,
-            sliders,
+
+        const pages = []
+        for (let i = 0; i < sliders.length; i += OVERRIDE_PAGE_SIZE) {
+            pages.push({
+                id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
+                label: tab.label,
+                sliders: sliders.slice(i, i + OVERRIDE_PAGE_SIZE),
+            })
         }
-        return customGcPage ? [page, customGcPage] : [page]
+        return customGcPage ? [...pages, customGcPage] : pages
     })
 
     // The normal, catalog-driven pages for the active tab: one per group, plus any placeholder group not
