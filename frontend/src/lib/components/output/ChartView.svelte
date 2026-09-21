@@ -29,6 +29,7 @@
   import InfoPopover from '../common/InfoPopover.svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
   import CapexConfigModal from '../input/CapexConfigModal.svelte'
+  import ProfileExportDialog from './ProfileExportDialog.svelte'
   import NetloadHeatmap from '../map/NetloadHeatmap.svelte'
   import { HEAT_SCALES, type HeatScaleId } from '../../netloadHeatmap.js'
   import { defaultIncludedAssets, filterCapexOpex, includedAssetTypes, servedAssetKeys } from '../../capexAssets'
@@ -1013,7 +1014,28 @@
   })
   $effect(() => () => { if (fit === 'dock') setLiveView(false) })
 
-  const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null || canShadows)
+  /**
+   * THE EXCEL EXPORT BUTTON — Profielen only, which is where the AnyLogic menu lived.
+   *
+   * Gated on there being something to write rather than on the chart alone: at NODE scope the payload
+   * carries the node's own balance and no asset flows, and a scope with neither would open a dialog whose
+   * every row is disabled.
+   */
+  const canExportProfiles = $derived(
+    sel.chart === 'profielen' &&
+    ((data.yearBalance_kW?.length ?? 0) > 0 ||
+      (data.carrierBalances?.length ?? 0) > 0 ||
+      (data.assetFlows?.length ?? 0) > 0),
+  )
+  let exportOpen = $state(false)
+  // A new picture, or a new thing being looked at, is a new reading — a dialog left open over it would be
+  // describing the old one. Keyed on the SELECTION and the scope, not on `data`: a recompute replaces the
+  // payload object without changing what the reader is looking at, and would otherwise close the dialog
+  // under them mid-tick.
+  $effect(() => { void sel.chart; void scopeKind; void scopeId; exportOpen = false })
+
+  const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null || canShadows
+    || canExportProfiles)
 
   /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
   $effect(() => { onlegend?.(legendRows.map((r) => ({ label: r.label, colorVar: r.colorVar, cls: r.cls }))) })
@@ -1087,6 +1109,14 @@
           {/if}
           {#if csvAction}
             <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>
+          {/if}
+          <!-- THE EXCEL EXPORT (issue #275), on Profielen only, where the original put it. It sits next to
+               the CSV button rather than replacing it: that one is one series in one file, this one is the
+               workbook the AnyLogic menu wrote, and the two icons and tooltips say which is which. -->
+          {#if canExportProfiles}
+            <button type="button" class="rc-tool" data-testid="prof-export-open"
+                    title={t('export.tool')} aria-label={t('export.tool')}
+                    onclick={() => (exportOpen = true)}>{@html icon('sheet', 15)}</button>
           {/if}
           {#if chartInfo}<InfoPopover title={t(chartDef.titleKey)} info={chartInfo} />{/if}
         </div>
@@ -1359,6 +1389,9 @@
       </div>
       </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
                     two-line change instead of a 300-line reflow of everything inside it. -->
+
+      <!-- Outside .rc-canvas: it is a modal over the whole page, not a part of the picture. -->
+      <ProfileExportDialog open={exportOpen} {data} onclose={() => (exportOpen = false)} />
     {/if}
 </div>
 

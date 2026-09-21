@@ -81,6 +81,9 @@ const PATHS: Readonly<Record<string, string>> = {
   // Six dots: the one glyph everything draggable in every toolkit wears.
   grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
   export: '<path d="M12 3.4v11.2"/><path d="m7.8 7.6 4.2-4.2 4.2 4.2"/><path d="M4.6 14.2v4.2a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-4.2"/>',
+  // A grid of cells with an arrow leaving it: the workbook export, told apart from the plain `export`
+  // arrow beside it by the SHAPE of the thing being exported, not by colour.
+  sheet: '<rect x="3.2" y="4" width="12.8" height="16" rx="1.8"/><path d="M3.2 9.2h12.8M3.2 14.4h12.8M9.6 4v16"/><path d="M18 11.2v8.6"/><path d="m15.2 17 2.8 2.8 2.8-2.8"/>',
 }
 
 export function icon(name: string, size = 20): string {

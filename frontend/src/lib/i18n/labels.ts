@@ -710,6 +710,44 @@ export const LABELS = {
   'results.export.tableCsv': { nl: 'Download de (gefilterde) tabel als CSV', en: 'Download the (filtered) table as CSV' },
   'results.export.quarterCsv': { nl: 'Download de 35.040 kwartierwaarden als CSV', en: 'Download the 35,040 quarter-hour values as CSV' },
   'results.export.monthCsv': { nl: 'Download de maandtotalen als CSV', en: 'Download the monthly totals as CSV' },
+
+  // --- The Profielen Excel export (issue #275; remake: ChartProfielen's gr_exportMenu) --------------------
+  // The Dutch of the menu's own labels is verbatim from that group's Level.level.xml; the column headers are
+  // verbatim from f_getProfileTypeName + f_getEnergyDataObjectExportMap.
+  /** lux2 — the toolbar button that opens the menu */
+  'export.tool': { nl: 'Exporteer profielen naar Excel', en: 'Export profiles to Excel' },
+  /** remake — txt_configureExport, in sentence case here because the rest of this UI is */
+  'export.title': { nl: 'Exporteren', en: 'Export' },
+  /** remake — txt_exportEC */
+  'export.carriers': { nl: 'Welke energiedragers wil je exporteren?', en: 'Which energy carriers do you want to export?' },
+  /** remake — txt_exportAC */
+  'export.flows': { nl: 'Welke elektrische asset profielen wil je exporteren?', en: 'Which electrical asset profiles do you want to export?' },
+  /** remake — txt_exportUnit */
+  'export.unit': { nl: 'Eenheid:', en: 'Unit:' },
+  /** remake — txt_exportButton */
+  'export.download': { nl: 'Download', en: 'Download' },
+  /** remake — txt_exportExcelIsCreated */
+  'export.busy': { nl: 'Excel export wordt gemaakt…', en: 'Creating the Excel export…' },
+  /** remake — checkbox_exportPerGCCoop, offered disabled: see export.perMember.why */
+  'export.perMember': { nl: 'Exporteer apart voor elke aansluiting in de groep', en: 'Export separately for every connection in the group' },
+  'export.perMember.why': { nl: 'De uitvoer bevat per aansluiting alleen weekprofielen, geen jaarprofielen — er is dus niets om per aansluiting over het jaar te schrijven.', en: 'The payload carries only week profiles per connection, no year profiles — so there is nothing to write per connection across the year.' },
+  'export.reason.noCarrierSeries': { nl: 'Deze doorrekening bevat geen tijdreeks voor deze energiedrager.', en: 'This run carries no time series for this energy carrier.' },
+  'export.reason.noFlowSeries': { nl: 'Deze doorrekening bevat geen tijdreeks voor dit assetprofiel.', en: 'This run carries no time series for this asset profile.' },
+  'export.nothingPicked': { nl: 'Kies minstens één profiel om te exporteren.', en: 'Pick at least one profile to export.' },
+  'export.failed': { nl: 'Het exportbestand kon niet gemaakt worden.', en: 'The export file could not be created.' },
+  /** remake — the sheet's first column (f_createExport) */
+  'export.column.date': { nl: 'Datum', en: 'Date' },
+  /** remake — f_getProfileTypeName's "Netto " branch + the header f_getEnergyDataObjectExportMap writes */
+  'export.column.net': { nl: 'Netto {label} profiel [{unit}]', en: 'Net {label} profile [{unit}]' },
+  /** remake — f_getProfileTypeName's "Dag gemiddeld " branch */
+  'export.column.daily': { nl: 'Dag gemiddeld {label} profiel [{unit}]', en: 'Daily average {label} profile [{unit}]' },
+  /** remake — f_getEnergyDataExportMap's object names; the sheet each scope is written to */
+  'export.sheet.area': { nl: 'Totaal van gebied', en: 'Area total' },
+  'export.sheet.coop': { nl: 'Totaal van groep aansluitingen', en: 'Connection group total' },
+  /** lux2 — the remake wrote "<ownerID>, <address>"; this payload carries neither */
+  'export.sheet.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
+  /** remake — f_getGridNodeExportMap */
+  'export.sheet.node': { nl: 'Trafo {id}', en: 'Transformer {id}' },
   'results.balans.perQuarter': { nl: 'Per kwartier (35.040 stappen).', en: 'Per quarter-hour (35,040 steps).' },
   'results.balans.perMonth': { nl: 'Per maand (MWh):', en: 'Per month (MWh):' },
   'results.key.belowZero': { nl: 'Onder nul = teruglevering', en: 'Below zero = feed-in' },

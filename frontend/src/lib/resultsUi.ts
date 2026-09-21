@@ -18,8 +18,27 @@ import type { WeekSlice, SankeyData, NetLoadData, BatteriesData, Co2Data, CostsD
 import { t, type LabelKey } from './i18n/labels'
 import type { DimCtx } from './resultsBar'
 
-export interface TimeParams { steps: number; timeStep_h: number; runEndTime_h: number }
+export interface TimeParams {
+  steps: number
+  timeStep_h: number
+  runEndTime_h: number
+  /** The calendar year the run starts in. Absent on a payload predating it; only the Excel export reads it. */
+  startYear?: number | null
+}
 export interface GridRow { id?: string; scope?: string; [k: string]: unknown }
+
+/**
+ * One carrier's total balance over the run, as a year series — the wire shape of `energy.lux.dto.CarrierBalance`.
+ *
+ * Lives here rather than in `charts.ts` because no chart draws it: it exists for the Excel export, which
+ * offers a column per carrier the way the AnyLogic export did.
+ */
+export interface CarrierBalance {
+  carrier?: string
+  series_kW?: number[] | null
+  /** Hours per sample. The engine keeps electricity at the run's time step and the rest as daily averages. */
+  resolution_h?: number | null
+}
 
 /** The four KPI rows the column prints — and, in `baseline`, compares against. */
 export interface KpiRows {
@@ -55,6 +74,11 @@ export interface UiData {
   co2?: Co2Data
   costs?: CostsData
   assetFlows?: AssetFlow[]
+  /**
+   * Each active carrier's own year balance. Only the Excel export reads it: the charts draw electricity,
+   * which is also carried on its own as `yearBalance_kW`. Absent at NODE scope and on the static snapshot.
+   */
+  carrierBalances?: CarrierBalance[]
   gto?: GtoData
   gelijktijdigheid?: GelijktijdigheidData
   gridConnections: GridRow[]
