@@ -411,6 +411,12 @@ export function pick(dimension: Dim, id: string, selection: Sel, context: DimCtx
     if (optDead('period', id)) return selection
     next.period = id
   }
+  // THE CO2 CHART OPENS ON TOTAAL, for the reason the period starts fresh above. Its Weergave list exists
+  // only on Totaal -- a pie of one carrier is a full circle -- so a carrier carried in from the previous
+  // chart took the whole list away with it. Elektriciteit is a CO2 carrier too, so arriving from Energie
+  // held it and Weergave came up empty until you found the Drager cell. Choosing a carrier ON this chart
+  // still stands: the rule only fires when the chart itself changes.
+  if (next.chart === 'co2' && selection.chart !== 'co2') next.carrier = 'Totaal'
   return ensure(next, context)
 }
 
