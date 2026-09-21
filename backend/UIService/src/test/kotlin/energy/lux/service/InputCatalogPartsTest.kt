@@ -62,19 +62,22 @@ class InputCatalogPartsTest {
     }
 
     /**
+     * Reading and writing go through the CATALOGUE, not through a category: one door, so the company
+     * screen's controls can join it when they become `InputDef`s instead of growing a second write path.
+     *
      * A write reaches one input over one set of connections, and nothing else. On a bare model there are
      * no connections to reach, which is exactly the case that has to be quiet rather than throw.
      */
     @Test
-    fun applyValueIsTotal() {
+    fun applyValueIsTotalAndLivesOnTheCatalogue() {
         val em = EnergyModel()
-        val dashboard = catalog(em).dashboard()
+        val catalog = catalog(em)
 
-        dashboard.applyValue(em, "household_rooftop_pv_pct", 50.0, emptyList())
-        dashboard.applyValue(em, "no-such-input", 50.0, listOf("A"))
+        catalog.applyValue(em, "household_rooftop_pv_pct", 50.0, emptyList())
+        catalog.applyValue(em, "no-such-input", 50.0, listOf("A"))
 
-        assertTrue(dashboard.currentValues(em, emptyList()).isEmpty(), "nothing is served for no connections")
-        assertTrue(dashboard.currentRanges(em, emptyList()).isEmpty())
+        assertTrue(catalog.currentValues(em, emptyList()).isEmpty(), "nothing is served for no connections")
+        assertTrue(catalog.currentRanges(em, emptyList()).isEmpty())
     }
 
     /**

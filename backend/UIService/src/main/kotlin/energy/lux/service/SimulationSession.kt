@@ -110,11 +110,10 @@ constructor(
         if (request.values.isNotEmpty()) {
             // CATALOGUE order, not the request's: one input's reader counts over what another has just
             // changed (rooftop PV before the home batteries whose denominator is houses-with-PV). The
-            // dashboard holds that order; a loop over the request map would not have it.
-            val dashboard = catalog.dashboard()
-            for (d in dashboard.inputObjects) {
+            // catalogue holds that order; a loop over the request map would not have it.
+            for (d in catalog.inputObjects) {
                 val value = request.values[d.id()] ?: continue
-                dashboard.applyValue(em, d.id(), value, ids)
+                catalog.applyValue(em, d.id(), value, ids)
             }
             markCustom()
         }
@@ -122,8 +121,8 @@ constructor(
             ValuesResult.Applied(
                 ValuesAppliedResponse(
                     scenarioUUID = scenarioUUID,
-                    values = catalog.dashboard().currentValues(em, ids),
-                    ranges = catalog.dashboard().currentRanges(em, ids).mapValues { it.value.toList() },
+                    values = catalog.currentValues(em, ids),
+                    ranges = catalog.currentRanges(em, ids).mapValues { it.value.toList() },
                 )
             )
         } else {
