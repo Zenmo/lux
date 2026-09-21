@@ -157,7 +157,13 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
     case 'aansluitingen': return selection.carrier === 'ELECTRICITY' && selection.period === 'jaar' ? optsFromIds(['selfcons', 'apparaten'], VIEW_OPTS) : []
     case 'netbelasting': return optsFromIds(['duurkromme', 'heatmap'], VIEW_OPTS)
     case 'balans': return context.fullYear ? optsFromIds(['jaar', 'maand'], VIEW_OPTS) : []
-    case 'co2': return selection.carrier === 'Totaal' && context.fullYear ? optsFromIds(['maand', 'verdeling'], VIEW_OPTS) : []
+    // BOTH READINGS, WHATEVER THE DRAGER SAYS -- the Weergave list leads the carrier here rather than
+    // hanging off it, so the pie is reachable from wherever the reader is standing and `carrierChoicesFor`
+    // answers for Totaal once it is picked. What still empties the list is the DATA, never the selection:
+    // a run shorter than a year has no monthly picture, and one carrier has no split to draw, so the pie
+    // would be a single full circle (a grid node meters one carrier by definition, a connection can).
+    case 'co2': return context.fullYear && !context.scopeCarrier && context.co2Carriers.length > 1
+      ? optsFromIds(['maand', 'verdeling'], VIEW_OPTS) : []
     default: return []
   }
 }
@@ -254,7 +260,11 @@ export function carrierChoicesFor(selection: Sel, context: DimCtx): { opts: Opt[
   switch (selection.chart) {
     case 'aansluitingen': return { opts: ['ELECTRICITY', 'HEAT', 'ALL'].map(carrierOpt), lock: null }
     case 'energyCosts': return { opts: [...context.ecCarriers, 'Totaal'].map(carrierOpt), lock: null }
-    case 'co2': return { opts: [...context.co2Carriers, 'Totaal'].map(carrierOpt), lock: null }
+    // VERDELING IS THE SPLIT ACROSS CARRIERS, so it answers for Totaal and the cell locks: one carrier
+    // would leave a pie of a single full circle. Maandtotalen is where the carrier is a choice again.
+    case 'co2': return selection.view === 'verdeling'
+      ? { opts: [carrierOpt('Totaal')], lock: 'Totaal' }
+      : { opts: [...context.co2Carriers, 'Totaal'].map(carrierOpt), lock: null }
     case 'sankey': return { opts: [carrierOpt('ALL')], lock: 'ALL' }
     // Feedback batch 1: Profielen offers all three carriers on every view. Only electricity has a time
     // series in the payload; the other two are honest empty states rather than an invented curve.
@@ -411,12 +421,14 @@ export function pick(dimension: Dim, id: string, selection: Sel, context: DimCtx
     if (optDead('period', id)) return selection
     next.period = id
   }
-  // THE CO2 CHART OPENS ON TOTAAL, for the reason the period starts fresh above. Its Weergave list exists
-  // only on Totaal -- a pie of one carrier is a full circle -- so a carrier carried in from the previous
-  // chart took the whole list away with it. Elektriciteit is a CO2 carrier too, so arriving from Energie
-  // held it and Weergave came up empty until you found the Drager cell. Choosing a carrier ON this chart
-  // still stands: the rule only fires when the chart itself changes.
-  if (next.chart === 'co2' && selection.chart !== 'co2') next.carrier = 'Totaal'
+  // THE CO2 CHART STANDS ON TOTAAL, arriving and on every step back to Maandtotalen. Coming off Verdeling
+  // the carrier is a choice again, and leaving it on whatever the lock held reads as the pie's carrier
+  // having been picked -- so the free cell opens on the same value the locked one showed, and stepping to
+  // one carrier's bars is the reader's next move rather than an undo. Arriving from Energie is the same
+  // story a chart earlier: Elektriciteit is a CO2 carrier too, so it would otherwise follow the reader in.
+  // A carrier chosen ON Maandtotalen stands: neither rule fires on a carrier pick.
+  const enteringCo2 = next.chart === 'co2' && selection.chart !== 'co2'
+  if (enteringCo2 || (next.chart === 'co2' && dimension === 'view' && id === 'maand')) next.carrier = 'Totaal'
   return ensure(next, context)
 }
 
