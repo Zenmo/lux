@@ -16,7 +16,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CatalogResponse(
     val scenarioUUID: String? = null,
-    val currentSituationUUID: String? = null,
     val scenarios: List<ScenarioMetaData>,
     val settings: CatalogSettings,
     val infoTexts: Map<String, String>,

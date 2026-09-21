@@ -1114,19 +1114,6 @@ export function co2TotalKg(co2: Co2Data | undefined | null, selected: Co2Selecti
   return co2MonthlyKg(co2, selected).reduce((total, value) => total + value, 0)
 }
 
-/**
- * The difference from the Huidige situatie as a key-figure delta: signed tonnes, and the relative change when
- * the baseline emitted anything to be relative to. The sign carries the direction, never a colour.
- */
-export function co2ChangeText(currentKg: number, baselineKg: number): string {
-  const changeTon = Math.round((currentKg - baselineKg) / 10) / 100
-  const sign = changeTon > 0 ? '+' : changeTon < 0 ? '-' : ''
-  const tonText = `${sign}${fmt2f(Math.abs(changeTon))} ton`
-  if (!(baselineKg > 0)) return tf('results.co2.changeVsBaseline', { change: tonText })
-  const percent = (Math.abs(currentKg - baselineKg) / baselineKg) * 100
-  return tf('results.co2.changeVsBaseline', { change: `${tonText} (${sign}${fmt1f(percent)}%)` })
-}
-
 // Monthly CO2 emissions in tonnes, drawn like the Profielen panels: the axis picks its own round ticks, the unit
 // runs up its side, and the tooltip opens with the month's total. 'Totaal' stacks one series per carrier, so the
 // carrier mix shows month by month; a single carrier is one series in its own colour.

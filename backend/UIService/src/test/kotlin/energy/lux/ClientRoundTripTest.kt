@@ -176,7 +176,6 @@ class ClientRoundTripTest {
     fun ktorClientFetchesCatalog() {
         val catalog = CatalogResponse(
             scenarioUUID = null,
-            currentSituationUUID = "11111111-1111-1111-1111-111111111111",
             scenarios = listOf(
                 ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
             ),
@@ -232,7 +231,6 @@ class ClientRoundTripTest {
             val result = await { client.fetchCatalog("businesspark") }
 
             assertNull(result.scenarioUUID)
-            assertEquals("11111111-1111-1111-1111-111111111111", result.currentSituationUUID)
             assertEquals(listOf("Huidige situatie"), result.scenarios.map { it.scenarioNameDutch })
             assertEquals(0.25, result.settings.timeStep_h)
             assertEquals("model", result.settings.source["timeStep_h"])

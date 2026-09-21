@@ -1048,19 +1048,6 @@
   // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
   // own numbers (see the `busy` prop below).
   let resultsPending = $state(false)
-  // The CO2 of the current situation per dataset, which the CO2 chart compares other scenarios with. It is
-  // taken from the column's own area read, so the comparison and the numbers beside it come from one API;
-  // a connection or building read during the current situation must not overwrite the area's numbers.
-  let co2Baselines = $state({})
-  function captureCo2Baseline(datasetId, result) {
-    const currentSituationUUID = untrack(() => catalog?.currentSituationUUID)
-    if (!result?.co2 || !currentSituationUUID || result.scenarioUUID !== currentSituationUUID) return
-    if ((result.scope?.kind ?? 'model') !== 'model') return
-    untrack(() => { co2Baselines = { ...co2Baselines, [datasetId]: result.co2 } })
-  }
-  // Nothing to compare while the current situation itself is on screen.
-  const co2Baseline = $derived(
-    results?.scenarioUUID === catalog?.currentSituationUUID ? null : (co2Baselines[dataset] ?? null))
   // Which scope the column reads. A single connection and a building total are the same charts over a
   // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
   // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
@@ -1084,9 +1071,6 @@
     resultsPending = true
     getResultsData(datasetId, scope ?? undefined)
       .then((result) => {
-        // Outside the cancel guard: an overtaken read of the current situation still holds its numbers, and
-        // a share link applies its own state right after the first read.
-        captureCo2Baseline(datasetId, result)
         if (!cancelled) results = result
       })
       .catch((err) => { if (!cancelled) console.error('[results-data] read failed', err) })
@@ -1864,7 +1848,7 @@
              here, for a second reason: #213 says on the charts themselves that they are older than the
              settings on the left, and both statements have to count the same edits. -->
         <ResultsPanel data={results} busy={busy || resultsPending} {dataset} {live}
-                      highlightId={selectedGcId} {unrun} scenarioName={scenarioNameOf(catalog?.scenarioUUID)} {co2Baseline}
+                      highlightId={selectedGcId} {unrun} scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
                       onportal={companyAvailable ? () => (rightView = 'company') : undefined} />
       {:else}
         <!-- The first read is still in flight, or it failed (the reason is in the console). -->
