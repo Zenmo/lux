@@ -34,6 +34,7 @@ class ResultsBuilder {
             runStartTime_h = finiteOrNull(runStartTime_h),
             runEndTime_h = finiteOrNull(runEndTime_h),
             steps = steps,
+            startYear = timeParameters.startYear,
         )
     }
 
@@ -540,6 +541,42 @@ class ResultsBuilder {
             )
         }
         return flows
+    }
+
+    /**
+     * Every active carrier's own year balance, in the original's carrier order
+     * ([RapidRunSerializer.EC_ORDER] == `UI_Results.c_defaultOrderEC`).
+     *
+     * Two rules are taken verbatim from the AnyLogic export
+     * (`ChartProfielen.f_getEnergyDataObjectExportMap`): a carrier is offered only when it is in
+     * `activeEnergyCarriers`, and HEAT counts only when there is real district-heat delivery — its balance
+     * accumulator exists whenever a heat asset does, but the original exports heat through the
+     * `districtHeatDelivery_kW` asset flow rather than as a carrier balance.
+     *
+     * [AssetFlowDto.resolution_h]'s reasoning applies here too: the resolution is MEASURED off the array
+     * against the run's own duration rather than read from the accumulator.
+     */
+    fun carrierBalancesDto(rapidRunData: J_RapidRunData?, timeParameters: J_TimeParameters?): List<CarrierBalanceDto> {
+        val balances = mutableListOf<CarrierBalanceDto>()
+        if (rapidRunData == null) return balances
+        val duration_h = if (timeParameters != null) timeParameters.runEndTime_h - timeParameters.runStartTime_h else 0.0
+        val hasDistrictHeat = rapidRunData.assetsMetaData.activeAssetFlows
+            .contains(OL_AssetFlowCategories.districtHeatDelivery_kW)
+        for (carrier in RapidRunSerializer.EC_ORDER) {
+            if (!rapidRunData.activeEnergyCarriers.contains(carrier)) continue
+            if (carrier == OL_EnergyCarriers.HEAT && !hasDistrictHeat) continue
+            val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(carrier) ?: continue
+            val series = RapidRunSerializer.roundedSeries(seriesOf(accumulator)) ?: continue
+            if (series.isEmpty()) continue
+            balances.add(
+                CarrierBalanceDto(
+                    carrier = carrier.toString(),
+                    series_kW = series.toList(),
+                    resolution_h = finiteOrNull(duration_h / series.size),
+                )
+            )
+        }
+        return balances
     }
 
     fun modelGtoDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): GtoDto {

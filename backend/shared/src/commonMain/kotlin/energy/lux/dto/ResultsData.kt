@@ -44,6 +44,11 @@ data class ResultsData(
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
+    /**
+     * Every active carrier's own year balance. Empty at NODE scope, which has no `J_RapidRunData`, and on a
+     * payload that predates the block.
+     */
+    val carrierBalances: Array<CarrierBalance> = emptyArray(),
     val gto: GtoTotals? = null,
     val gelijktijdigheid: SimultaneityTotals? = null,
     /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
@@ -183,6 +188,11 @@ data class ResultsTimeParameters(
     val runStartTime_h: Double = 0.0,
     val runEndTime_h: Double = 0.0,
     val steps: Int = 0,
+    /**
+     * The calendar year the run starts in. Null on a payload that predates the field — the charts count in a
+     * flat 8760 h year and never needed it, but the Excel export's `Datum` column is a real date.
+     */
+    val startYear: Int? = null,
 )
 
 /** The model-scope headline numbers (`f_calculateKPIs`). Null where the engine produced a non-finite value. */
@@ -414,6 +424,22 @@ data class AssetFlow(
      * it is what the results column gates zooming on. They cannot disagree unless the engine changes.
      */
     val full: Boolean = false,
+)
+
+/**
+ * One energy carrier's total balance over the run, as a year series (+ = offtake, − = feed-in).
+ *
+ * ELECTRICITY is also carried on its own as [ResultsData.yearBalance_kW], which is what every chart draws.
+ * This block exists for the Excel export, which offers a column per carrier the way the AnyLogic export
+ * did — electricity was the only carrier whose time series ever reached the browser.
+ */
+@JsExport
+@Serializable
+data class CarrierBalance(
+    val carrier: String = "",
+    val series_kW: Array<Double> = emptyArray(),
+    /** Hours per sample of [series_kW], measured off the array against the run's own duration. */
+    val resolution_h: Double? = null,
 )
 
 /** ChartGTO — the group transport requirement against the sum of the individual peaks. */
