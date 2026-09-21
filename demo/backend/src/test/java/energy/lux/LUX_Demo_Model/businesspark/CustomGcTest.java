@@ -37,7 +37,7 @@ import energy.lux.mapper.CatalogMapper;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.inputs.InputCatalog;
-import energy.lux.uiservices.inputs.SliderScope;
+import energy.lux.uiservices.inputs.GridConnectionScopes;
 import energy.lux.uiservices.customgc.CustomGcKind;
 import energy.lux.uiservices.customgc.CustomGcService;
 
@@ -538,7 +538,7 @@ public class CustomGcTest {
 
     private static CatalogSlider collectiveSlider(InputCatalog catalog, String sliderId) {
         CatalogResponse document = CatalogMapper.INSTANCE.toResponse(
-                catalog, energyModel, SliderScope.wholeModel(), null, false);
+                catalog, energyModel, GridConnectionScopes.wholeModel(energyModel), null, false);
         for (CatalogTab tab : document.getTabs()) {
             for (CatalogGroup group : tab.getGroups()) {
                 for (CatalogSlider slider : group.getSliders()) {

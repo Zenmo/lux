@@ -1,6 +1,7 @@
 package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.gridconnections.GridConnection;
 
 import java.util.List;
 
@@ -10,11 +11,12 @@ import java.util.List;
  * - an {@link Effect} that applies a new value by calling the faithful engine-interface mutation, and
  * - an optional {@link Presence} that says whether this input is served at all.
  *
- * <p><b>Every one of them takes a {@link SliderScope} as well as the model.</b> The model says WHICH
- * instance to read; the scope says WHICH OF ITS CONNECTIONS this input is about — every connection in it,
+ * <p><b>Every one of them takes a list of grid connections as well as the model.</b> The model says WHICH
+ * instance to read; the list says WHICH OF ITS CONNECTIONS this input is about — every connection in it,
  * or the members of one energy hub. Neither is captured: an {@link InputCatalog} is built once per session
- * and answers for whatever model and scope it is handed, which is what lets the main dashboard's sliders
- * and the hub's be the same objects rather than two parallel sets.
+ * and answers for whatever model and connections it is handed, which is what lets the main dashboard's
+ * sliders and the hub's be the same objects rather than two parallel sets. The list is
+ * {@link GridConnectionScopes}' business to build and {@link GridConnectionFilters}' to narrow.
  *
  * <p>The typed {@code GET /catalog} mapper ({@code energy.lux.mapper.CatalogMapper}) reads the record
  * components directly, so the endpoint call tree stays strongly typed.
@@ -65,31 +67,31 @@ public record InputDef(
      * The same input, served only when {@code presence} says so.
      *
      * <p>Written as a wither rather than a fourth constructor per kind so a gated input still reads as the
-     * input plus its condition: {@code createCompanyTruckSlider().withPresence((m, s) -> hasTrucks(…))}.
+     * input plus its condition: {@code createCompanyTruckSlider().withPresence((m, gcs) -> hasTrucks(…))}.
      */
     public InputDef withPresence(Presence presence) {
         return new InputDef(id, label, group, min, max, step, defaultValue, unit, kind,
                 reader, effect, options, range, disabled, disabledReason, presence);
     }
 
-    /** Is this input served for this model and scope? An input with no {@link Presence} always is. */
-    public boolean isPresent(EnergyModel em, SliderScope scope) {
-        return presence == null || presence.isPresent(em, scope);
+    /** Is this input served for this model and these connections? An input with no {@link Presence} always is. */
+    public boolean isPresent(EnergyModel em, List<GridConnection> gridConnections) {
+        return presence == null || presence.isPresent(em, gridConnections);
     }
 
     @FunctionalInterface
     public interface Reader {
-        double read(EnergyModel em, SliderScope scope);
+        double read(EnergyModel em, List<GridConnection> gridConnections);
     }
 
     @FunctionalInterface
     public interface Effect {
-        void apply(EnergyModel em, double value, SliderScope scope);
+        void apply(EnergyModel em, double value, List<GridConnection> gridConnections);
     }
 
     @FunctionalInterface
     public interface RangeReader {
-        double[] read(EnergyModel em, SliderScope scope);
+        double[] read(EnergyModel em, List<GridConnection> gridConnections);
     }
 
     /**
@@ -99,10 +101,11 @@ public record InputDef(
      * "no houses, no household page", "no company owns a truck, no truck sliders". They used to run once
      * when the catalog was built, which is why a narrower set of connections needed a whole second catalog.
      * Asked per request instead, one catalog serves both the area and a hub, and an input the hub has
-     * nothing for is simply not in its document.
+     * nothing for is simply not in its document — nor reachable by a write, since
+     * {@code DashboardInputs.applyValue} asks the same question before it applies anything.
      */
     @FunctionalInterface
     public interface Presence {
-        boolean isPresent(EnergyModel em, SliderScope scope);
+        boolean isPresent(EnergyModel em, List<GridConnection> gridConnections);
     }
 }

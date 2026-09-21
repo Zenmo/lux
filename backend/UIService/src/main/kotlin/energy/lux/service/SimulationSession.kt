@@ -17,7 +17,8 @@ import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
-import energy.lux.uiservices.catalog.CompanyCatalog
+import energy.lux.uiservices.inputs.EnergyHubInputs
+import energy.lux.uiservices.inputs.GridConnectionScopes
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
@@ -50,6 +51,24 @@ constructor(
     }
 
     /**
+     * WHICH connections a request is about, as ids: the hub's members when it asks for the hub, every
+     * connection the model holds otherwise.
+     *
+     * Asked for explicitly rather than inferred from "a hub exists", so that `GET /catalog` keeps meaning
+     * one thing, both scopes stay readable at any time, and no unrelated endpoint starts behaving
+     * differently because a hub was configured somewhere else in the interface.
+     *
+     * @throws IllegalStateException when the hub is asked for and none is configured
+     */
+    private fun connectionIdsFor(energyHub: Boolean): List<String> =
+        if (!energyHub) {
+            GridConnectionScopes.wholeModel(em)
+        } else {
+            (this.energyHub ?: throw IllegalStateException("no energy hub is configured in this session"))
+                .sliderConnectionIds()
+        }
+
+    /**
      * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
      * [recompute] false — the engine's own slider standings without running the year.
      *
@@ -70,7 +89,10 @@ constructor(
         recompute: Boolean,
         energyHub: Boolean = false,
     ): ValuesResult = synchronized(this) {
-        val scope = catalog.scopeFor(energyHub)
+        // Resolved up front so a request aimed at a hub this session no longer holds is refused before
+        // anything is applied — and resolved AGAIN after a scenario press, because that deserializes a new
+        // model whose set of connections is not the old one's.
+        var ids = connectionIdsFor(energyHub)
         var modelWasReplaced = false
         val requestedScenarioUUID = request.scenarioUUID
         if (!requestedScenarioUUID.isNullOrBlank()) {
@@ -80,20 +102,28 @@ constructor(
             scenarioUUID = selected.scenarioUUID.toString()
             em = catalog.applyScenarioByUUID(uuid, em)
             modelWasReplaced = true
-            // The scope needs nothing here, for the same reason [catalog] does not: it holds connection
-            // IDS and resolves them against whatever model it is handed, so a scenario swap leaves a
-            // configured hub pointing at the same connections in the new instance.
+            // A configured HUB needs nothing here, for the same reason [catalog] does not: it holds member
+            // ids, so it points at the same connections in the new instance. The whole model's ids are a
+            // different matter — they were read off the instance that has just been replaced.
+            ids = connectionIdsFor(energyHub)
         }
         if (request.values.isNotEmpty()) {
-            catalog.applyValues(em, request.values, scope)
+            // CATALOGUE order, not the request's: one input's reader counts over what another has just
+            // changed (rooftop PV before the home batteries whose denominator is houses-with-PV). The
+            // dashboard holds that order; a loop over the request map would not have it.
+            val dashboard = catalog.dashboard()
+            for (d in dashboard.inputObjects) {
+                val value = request.values[d.id()] ?: continue
+                dashboard.applyValue(em, d.id(), value, ids)
+            }
             markCustom()
         }
         if (!recompute && !modelWasReplaced) {
             ValuesResult.Applied(
                 ValuesAppliedResponse(
                     scenarioUUID = scenarioUUID,
-                    values = catalog.currentValues(em, scope),
-                    ranges = catalog.currentRanges(em, scope).mapValues { it.value.toList() },
+                    values = catalog.dashboard().currentValues(em, ids),
+                    ranges = catalog.dashboard().currentRanges(em, ids).mapValues { it.value.toList() },
                 )
             )
         } else {
@@ -491,7 +521,7 @@ constructor(
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        CompanyMapper.toResponse(em, gridConnection)
+        CompanyMapper.toResponse(catalog.company(), em, gridConnection)
     }
 
     /**
@@ -517,13 +547,13 @@ constructor(
 
         var applied: List<String> = emptyList()
         if (request.values.isNotEmpty()) {
-            applied = CompanyCatalog.applyValues(em, gridConnection, request.values)
+            applied = catalog.company().applyValues(em, gridConnection, request.values)
             if (applied.isNotEmpty()) markCustom()
         }
 
         em.f_runRapidSimulation()
         val results = resultsMapper.toResults(em, scenarioUUID)
-        val company = CompanyMapper.toResponse(em, gridConnection)
+        val company = CompanyMapper.toResponse(catalog.company(), em, gridConnection)
         CompanyUpdateResponse(
             results = results,
             company = company,
@@ -582,10 +612,21 @@ constructor(
      */
     @JvmOverloads
     open fun getCatalog(energyHub: Boolean = false): CatalogResponse = synchronized(this) {
-        CatalogMapper.toResponse(catalog, em, catalog.scopeFor(energyHub), scenarioUUID, residential)
+        CatalogMapper.toResponse(catalog, em, connectionIdsFor(energyHub), scenarioUUID, residential)
     }
 
     // ------------------------------------------------------------------ the energy hub
+    /**
+     * The hub this session holds, or null.
+     *
+     * It lives here rather than in [catalog] because it is not a category of inputs — it serves no
+     * sliders of its own, only a narrower set of connections for the ones the dashboard already has. It
+     * survives [em] being replaced for the same reason the catalogue does: it holds member IDS and
+     * resolves them against whatever model it is handed, so a scenario press leaves a configured hub
+     * standing, pointing at the same connections in the new instance.
+     */
+    @JvmField var energyHub: EnergyHubInputs? = null
+
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
     open fun getEnergyHub(): EnergyHubState = synchronized(this) { energyHubState() }
 
@@ -593,25 +634,21 @@ constructor(
      * Put a hub together from the connections a user picked. Re-configuring replaces the previous hub; the
      * values already in the model stay where they are, since a hub is a VIEW on the model, not a copy of it.
      *
-     * The hub itself lives on [catalog], which is where it survives [em] being replaced — it holds member
-     * IDS and resolves them against whatever model it is handed, so a scenario press leaves a configured hub
-     * standing, pointing at the same connections in the new instance.
-     *
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
-        catalog.configureEnergyHub(em, ids)
+        energyHub = EnergyHubInputs.configure(em, ids)
         energyHubState()
     }
 
     /** Take the hub down — only ever because the interface asked; a model swap no longer needs it. */
     open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
-        catalog.clearEnergyHub()
+        energyHub = null
         energyHubState()
     }
 
     private fun energyHubState(): EnergyHubState {
-        val hub = catalog.energyHub() ?: return EnergyHubState()
+        val hub = energyHub ?: return EnergyHubState()
         return EnergyHubState(
             configured = true,
             memberIds = hub.memberIds(),

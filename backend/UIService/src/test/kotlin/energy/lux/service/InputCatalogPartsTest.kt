@@ -6,20 +6,17 @@ import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * The catalogue's PARTS — one per screen the source has — are reachable, and independent of each other.
+ * The catalogue's three CATEGORIES — one per screen the source has — are reachable, and independent.
  *
- * A smoke test rather than a behaviour test: what each part serves has its own tests (the demo module's
- * gate tests for the dashboard, `CapacitySharingCatalogTest` for the hub's configurator). What is pinned
- * here is that naming them did not entangle them — that the hub can be configured and taken down without
- * the dashboard's inputs or the scenario list noticing, and that the configurator's controls came through
- * the move unchanged.
+ * A smoke test rather than a behaviour test: what each category serves has its own tests (the demo
+ * module's gate tests for the dashboard, `CompanyCatalogTest` for the company screen). What is pinned
+ * here is that naming them did not entangle them, and that there are three — the energy hub is not among
+ * them, because it serves no inputs of its own.
  */
 class InputCatalogPartsTest {
 
@@ -27,12 +24,12 @@ class InputCatalogPartsTest {
         InputCatalog.forProject(em, ProjectSettings.builder().residential(false).build(), null)
 
     @Test
-    fun everyPartIsReachable() {
+    fun everyCategoryIsReachable() {
         val catalog = catalog()
 
-        assertNotNull(catalog.scenarios(), "the scenario list")
-        assertNotNull(catalog.dashboard(), "the ELECTRICITY / HEAT / MOBILITY tabs")
-        assertNull(catalog.energyHub(), "no hub is configured until one is asked for")
+        assertNotNull(catalog.scenarios(), "UI_Scenarios")
+        assertNotNull(catalog.dashboard(), "UI_Tabs — the ELECTRICITY / HEAT / MOBILITY inputs")
+        assertNotNull(catalog.company(), "UI_company")
         assertNotNull(catalog.project(), "and the project whose settings the document reports")
 
         // The dashboard's three domain classes hold the seeded RNGs their effects draw from, so they are
@@ -46,48 +43,43 @@ class InputCatalogPartsTest {
     }
 
     /**
-     * The whole-model scope is always available; the hub's is only there once a hub is, and asking for one
-     * that is not configured is a conflict rather than a silent fall-through to the whole area.
+     * THREE categories, and the energy hub is not one of them. A hub is a narrower set of CONNECTIONS for
+     * the dashboard's own inputs, so it lives on the session and reaches the catalogue as a list of ids
+     * like any other scope.
+     *
+     * Asserted rather than left to the reader because it is the whole shape of this class: an accessor
+     * that hands out a hub is the first step back to a second set of sliders.
      */
     @Test
-    fun theHubScopeExistsOnlyWhileAHubDoes() {
-        val catalog = catalog()
+    fun thereAreThreeCategoriesAndNoneOfThemIsAnEnergyHub() {
+        val declared = InputCatalog::class.java.declaredMethods.filter { it.parameterCount == 0 }.map { it.name }
 
-        assertTrue(catalog.scopeFor(false).isWholeModel)
-        assertThrows(IllegalStateException::class.java) { catalog.scopeFor(true) }
-
-        // A bare EnergyModel carries no connections, so this is the refusal floor rather than a hub.
-        assertThrows(IllegalArgumentException::class.java) {
-            catalog.configureEnergyHub(EnergyModel(), listOf("A"))
-        }
-        assertNull(catalog.energyHub(), "a refused configure leaves the previous state alone")
-
-        catalog.clearEnergyHub()
-        assertThrows(IllegalStateException::class.java) { catalog.scopeFor(true) }
+        assertTrue(declared.containsAll(listOf("scenarios", "dashboard", "company")), "$declared")
+        assertTrue(
+            declared.none { it.contains("energyHub", ignoreCase = true) },
+            "the hub is a scope, not a category: $declared",
+        )
     }
 
     /**
-     * Configuring and clearing a hub does not disturb the dashboard's inputs. They are the same objects
-     * either way — which is the point of the rework: a hub narrows WHICH connections the sliders address,
-     * it does not produce a second set of sliders.
+     * A write reaches one input over one set of connections, and nothing else. On a bare model there are
+     * no connections to reach, which is exactly the case that has to be quiet rather than throw.
      */
     @Test
-    fun theHubDoesNotDisturbTheDashboard() {
-        val catalog = catalog()
-        val before = catalog.inputObjects
+    fun applyValueIsTotal() {
+        val em = EnergyModel()
+        val dashboard = catalog(em).dashboard()
 
-        assertThrows(IllegalArgumentException::class.java) {
-            catalog.configureEnergyHub(EnergyModel(), listOf("A"))
-        }
-        catalog.clearEnergyHub()
+        dashboard.applyValue(em, "household_rooftop_pv_pct", 50.0, emptyList())
+        dashboard.applyValue(em, "no-such-input", 50.0, listOf("A"))
 
-        assertSame(before, catalog.inputObjects)
+        assertTrue(dashboard.currentValues(em, emptyList()).isEmpty(), "nothing is served for no connections")
+        assertTrue(dashboard.currentRanges(em, emptyList()).isEmpty())
     }
 
     /**
      * The hub configurator's controls, which `GET /capacity-sharing` serves, are unchanged. The real guard
-     * is `CapacitySharingCatalogTest`; this only pins that the eight controls are still there in order, so
-     * that a later move of that code into the hub part is visibly a move.
+     * is `CapacitySharingCatalogTest`; this only pins that the eight controls are still there in order.
      */
     @Test
     fun theHubConfiguratorStillServesItsEightControls() {

@@ -26,9 +26,10 @@ import energy.lux.loader.User;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.inputs.InputCatalog;
-import energy.lux.uiservices.inputs.GridConnectionGetters;
+import energy.lux.uiservices.inputs.EnergyHubInputs;
+import energy.lux.uiservices.inputs.GridConnectionFilters;
+import energy.lux.uiservices.inputs.GridConnectionScopes;
 import energy.lux.uiservices.inputs.InputDef;
-import energy.lux.uiservices.inputs.SliderScope;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -154,9 +155,9 @@ public class EnergyHubCatalogTest {
         // The loader creates the hub's three assets for a project with more than one company building, which
         // businesspark is. If that ever stops being true the assertion below says so instead of a page
         // silently going missing.
-        assertTrue(state.getCollectiveAssetIds().contains(SliderScope.EHUB_SOLAR_SLIDER_GC_ID),
+        assertTrue(state.getCollectiveAssetIds().contains(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID),
                 "businesspark carries the hub's own solar connection");
-        assertFalse(state.getCollectiveAssetIds().contains(GridConnectionGetters.MAIN_SOLAR_SLIDER_GC_ID),
+        assertFalse(state.getCollectiveAssetIds().contains(GridConnectionScopes.MAIN_SOLAR_SLIDER_GC_ID),
                 "the main screen's collective connection is not the hub's to move");
 
         // The hub's results aggregate over its members AND its collective assets
@@ -173,8 +174,8 @@ public class EnergyHubCatalogTest {
     void movingTheHubsSolarSliderBuildsOnTheHubsOwnConnection() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
-        GridConnection hubSolar = byId(SliderScope.EHUB_SOLAR_SLIDER_GC_ID);
-        GridConnection areaSolar = byId(GridConnectionGetters.MAIN_SOLAR_SLIDER_GC_ID);
+        GridConnection hubSolar = byId(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID);
+        GridConnection areaSolar = byId(GridConnectionScopes.MAIN_SOLAR_SLIDER_GC_ID);
         assertNotNull(hubSolar);
         assertNotNull(areaSolar);
         double areaSolarBefore = installedPv_kW(areaSolar);
@@ -185,7 +186,7 @@ public class EnergyHubCatalogTest {
         assertTrue(installedPv_kW(hubSolar) > 0, "the hub's own solar connection is what got built on");
         assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9,
                 "the area's collective connection is not the hub's to move");
-        assertTrue(after.getCoopIds().contains(SliderScope.EHUB_SOLAR_SLIDER_GC_ID),
+        assertTrue(after.getCoopIds().contains(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID),
                 "and now that it produces, the hub's results have to count it");
 
         applyToHub(session, Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 0.0));
@@ -218,11 +219,13 @@ public class EnergyHubCatalogTest {
      *
      * <p>#267 made every input resolve its CONNECTIONS from the model it is handed rather than capture them.
      * This is the same move for WHICH of those connections, and it is what removed the second catalogue: a
-     * captured scope would have forced one.
+     * captured scope would have forced one. Driven at the definition here rather than through the session,
+     * so what is on trial is the {@link InputDef} itself and not the plumbing around it.
      */
     @Test
     void oneInputAnswersBothScopesWithoutLeaking() {
         SimulationSession session = session();
+        EnergyHubInputs configured = EnergyHubInputs.configure(em, hubMembers);
         session.configureEnergyHub(hubMembers);
 
         InputDef companyPv = null;
@@ -233,11 +236,12 @@ public class EnergyHubCatalogTest {
         }
         assertNotNull(companyPv, "the catalogue serves the company rooftop-PV slider");
 
-        SliderScope hub = modelCatalog.scopeFor(true);
-        SliderScope area = modelCatalog.scopeFor(false);
-        assertEquals(hubMembers.size(), hub.activeCompanies(em).size(), "the hub scope is the three members");
-        assertTrue(area.activeCompanies(em).size() > hubMembers.size(),
-                "and the area scope is everything, which on businesspark is more");
+        List<GridConnection> hub = GridConnectionScopes.resolve(em, configured.sliderConnectionIds());
+        List<GridConnection> area = GridConnectionScopes.resolve(em, GridConnectionScopes.wholeModel(em));
+        assertEquals(hubMembers.size(), GridConnectionFilters.activeCompanies(hub).size(),
+                "the hub's connections are the three members");
+        assertTrue(GridConnectionFilters.activeCompanies(area).size() > hubMembers.size(),
+                "and the area's are everything, which on businesspark is more");
 
         double hubBefore = companyPv.reader().read(em, hub);
         double areaBefore = companyPv.reader().read(em, area);

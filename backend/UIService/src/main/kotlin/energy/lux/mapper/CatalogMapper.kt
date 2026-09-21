@@ -7,11 +7,12 @@ import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
+import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.catalog.InfoTexts
+import energy.lux.uiservices.inputs.GridConnectionScopes
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
-import energy.lux.uiservices.inputs.SliderScope
 
 /**
  * Builds the slider catalogue document (`GET /catalog`) for one [InputCatalog] and its EnergyModel.
@@ -46,18 +47,20 @@ object CatalogMapper {
     fun toResponse(
         catalog: InputCatalog,
         em: EnergyModel,
-        scope: SliderScope,
+        gridConnectionIds: List<String>,
         scenarioUUID: String?,
         residential: Boolean,
     ): CatalogResponse {
-        // Bucket the inputs by their group id, preserving first-seen order within a group. An input the
-        // [scope] is not served is left out entirely — that is f_initializeElectricityPages' "no houses,
-        // no household page", asked per request instead of once when the catalogue was built — and the
-        // GROUP_ORDER walk below then drops whatever group that leaves empty.
+        // The scope arrives as IDS and becomes connections once, here, rather than per input.
+        val gcs = GridConnectionScopes.resolve(em, gridConnectionIds)
+        // Bucket the inputs by their group id, preserving first-seen order within a group. An input these
+        // connections are not served is left out entirely — that is f_initializeElectricityPages' "no
+        // houses, no household page", asked per request instead of once when the catalogue was built —
+        // and the GROUP_ORDER walk below then drops whatever group that leaves empty.
         val byGroup = LinkedHashMap<String, MutableList<CatalogSlider>>()
         for (d in catalog.inputObjects) {
-            if (!d.isPresent(em, scope)) continue
-            byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, scope, residential))
+            if (!d.isPresent(em, gcs)) continue
+            byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs, residential))
         }
         // Two groups on the SAME tab with the SAME name are two pages of one thing and get "(i/n)"
         // appended; if only one of them is filled the name stays bare. Only groups that actually
@@ -100,15 +103,15 @@ object CatalogMapper {
     private fun toSlider(
         d: InputDef,
         em: EnergyModel,
-        scope: SliderScope,
+        gcs: List<GridConnection>,
         residential: Boolean,
     ): CatalogSlider {
         // The BOUNDS come from the live range when there is one — a live range moves with the model —
         // and the declared min/max are only the fallback. A reader that cannot produce a finite number
         // falls back to the default value, so the served value is always a number the frontend can
-        // render; `InputCatalog.currentValues` makes the same substitution, so both paths agree.
-        val liveRange = d.range()?.read(em, scope)
-        val raw = d.reader()?.read(em, scope) ?: Double.NaN
+        // render; `DashboardInputs.currentValues` makes the same substitution, so both paths agree.
+        val liveRange = d.range()?.read(em, gcs)
+        val raw = d.reader()?.read(em, gcs) ?: Double.NaN
         return CatalogSlider(
             id = d.id(),
             label = d.label(),

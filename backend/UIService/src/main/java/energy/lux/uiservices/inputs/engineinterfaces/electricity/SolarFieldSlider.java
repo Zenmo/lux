@@ -21,7 +21,7 @@ public class SolarFieldSlider {
 
     // Range Reader
     public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc, List<GCEnergyProduction> productionSites) {
-        double min = nonSliderSolarFields_ha(em, gc.p_gridConnectionID, productionSites);
+        double min = nonSliderSolarFields_ha(em, gc, productionSites);
         return new double[] {min, min + 50};
     }
 
@@ -36,12 +36,12 @@ public class SolarFieldSlider {
      */
     public static double nonSliderSolarFields_ha(
             EnergyModel em,
-            String sliderGCId,
+            GCEnergyProduction sliderGC,
             List<GCEnergyProduction> productionSites
     ) {
         double total_ha = 0;
         for (GCEnergyProduction gc : productionSites) {
-            if (!(sliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+            if (gc != sliderGC && gc.f_isActive()) {
                 total_ha += capacity_ha(em, gc);
             }
         }
