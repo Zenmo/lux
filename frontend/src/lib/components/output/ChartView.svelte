@@ -44,7 +44,7 @@
     gtoOption, gelijktijdigheidOption, gtoSaving, seriesName, weekMembersOption, dayMembersOption,
     yearFlowsOption, yearFlowSeries, hasYearFlows, yearFlowsZoomable, assetFlowLabel, assetFlowColorVar,
     weekFlowsOption, dayFlowsOption, weekFlowSeries, hasWeekFlows,
-    type NetLoadMode, type WeekSlice, type TotalsCarrier, type CostsData,
+    type NetLoadMode, type WeekSlice, type TotalsCarrier, type CostsData, type Co2Data,
     type BatteryMode, type MemberSeries } from '../../charts.js'
   import { fmtMWh, fmt1, fmt1f, fmt2f, fmtEur } from '../../format.js'
   import { monthsShort } from '../../charts.js'
@@ -57,7 +57,7 @@
     type BarSpec } from '../../resultsData'
   import type { UiData } from '../../resultsUi'
 
-  let { data, sel, ctx, busy = false, previewing = false, scenarioName = null,
+  let { data, sel, ctx, busy = false, previewing = false, scenarioName = null, co2Baseline = null,
         fit = 'dock', outerEl = undefined, reflow = 0, onlegend = undefined }: {
     data: UiData
     /** What is being looked at. Read-only here: the bar owns it. */
@@ -68,6 +68,8 @@
     previewing?: boolean
     /** Display name of the scenario on screen, for export filenames. Null on Custom and while unknown. */
     scenarioName?: string | null
+    /** The current situation's CO2 for the whole area, or null when there is nothing to compare with. */
+    co2Baseline?: Co2Data | null
     fit?: 'dock' | 'width'
     /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
     outerEl?: HTMLElement | undefined
@@ -333,7 +335,8 @@
   })
   const co2Effective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || co2Carriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
   const co2CarrierLabel = $derived(co2Effective === 'Totaal' ? t('common.allCarriers') : ecName(co2Effective))
-  const co2BaselineKg: number | null = null
+  // The baseline is kept for the whole area only, so a connection or a transformer has nothing to compare with.
+  const co2BaselineKg = $derived<number | null>(isAreaScope && co2Baseline ? co2TotalKg(co2Baseline, co2Effective) : null)
   const ecEffective = $derived<string>(sel.carrier && (sel.carrier === 'Totaal' || ecCarriers.includes(sel.carrier)) ? sel.carrier : 'ELECTRICITY')
   let capexConfigOpen = $state(false)
   let capexIncluded = $state<string[]>(defaultIncludedAssets())

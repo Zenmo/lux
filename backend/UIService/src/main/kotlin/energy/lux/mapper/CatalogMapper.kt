@@ -11,6 +11,7 @@ import energy.lux.uiservices.catalog.InfoTexts
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
+import energy.lux.uiservices.scenarios.ScenarioCurrent
 
 /**
  * Builds the slider catalogue document (`GET /catalog`) for one [InputCatalog] and its EnergyModel.
@@ -84,6 +85,7 @@ object CatalogMapper {
         }
         return CatalogResponse(
             scenarioUUID = scenarioUUID,
+            currentSituationUUID = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString(),
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             infoTexts = InfoTexts.all(),
