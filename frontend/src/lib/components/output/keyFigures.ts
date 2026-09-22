@@ -7,12 +7,12 @@
 // which of them is its headline — the component never guesses.
 
 export interface KeyFigureRow {
-  label: string
-  /** Already formatted (fmtMWh / fmt1 / fmtEur / fmtPct) — nothing downstream of this calculates. */
-  value: string
-  unit?: string
-  /** Difference against the Huidige situatie, sign included. Shown neutrally: the sign carries direction. */
-  delta?: string
-  /** Drawn as a card above the graph instead of as a row in the folded list. */
-  featured?: boolean
+    label: string
+    /** Already formatted (fmtMWh / fmt1 / fmtEur / fmtPct) — nothing downstream of this calculates. */
+    value: string
+    unit?: string
+    /** Difference against the Huidige situatie, sign included. Shown neutrally: the sign carries direction. */
+    delta?: string
+    /** Drawn as a card above the graph instead of as a row in the folded list. */
+    featured?: boolean
 }

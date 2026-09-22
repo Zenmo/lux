@@ -1,91 +1,128 @@
 <script lang="ts">
-  // ── v2 "Pill" — the smallest thing that can still be honest ────────────────────────────────────
-  // The argument: this control now floats over the MAP, and the map is the picture people came for.
-  // So the module asks for the least screen it can get away with: a rounded pill, the action in
-  // words, and the state compressed from a sentence to a COUNT — the one number that decides
-  // whether you should press it.
-  //
-  // What it gives up, deliberately: the resting sentence ("showing the last calculated result") is
-  // not drawn. It is not dropped either — it stays in `title` and in an off-screen live region, so
-  // a screen reader and a hover both still get it. That trade is the thing to judge here: is the
-  // count enough, or does the picture need the sentence in the open?
-  import { icon } from '../../resultsIcons'
-  import type { CalcBarViewProps } from './types'
+    // ── v2 "Pill" — the smallest thing that can still be honest ────────────────────────────────────
+    // The argument: this control now floats over the MAP, and the map is the picture people came for.
+    // So the module asks for the least screen it can get away with: a rounded pill, the action in
+    // words, and the state compressed from a sentence to a COUNT — the one number that decides
+    // whether you should press it.
+    //
+    // What it gives up, deliberately: the resting sentence ("showing the last calculated result") is
+    // not drawn. It is not dropped either — it stays in `title` and in an off-screen live region, so
+    // a screen reader and a hover both still get it. That trade is the thing to judge here: is the
+    // count enough, or does the picture need the sentence in the open?
+    import { icon } from "../../resultsIcons"
+    import type { CalcBarViewProps } from "./types"
 
-  let { state, label, note, staged, busy, ariaLabel, onrun }: CalcBarViewProps = $props()
+    let {
+        state,
+        label,
+        note,
+        staged,
+        busy,
+        ariaLabel,
+        onrun,
+    }: CalcBarViewProps = $props()
 
-  // Busy and done are events, not resting states, so the pill lets them take the label's place for
-  // the moment they last. At rest and when stale the label stays the action, which is what a button
-  // this small has to keep saying.
-  const shown = $derived(state === 'busy' || state === 'flash' ? note : label)
+    // Busy and done are events, not resting states, so the pill lets them take the label's place for
+    // the moment they last. At rest and when stale the label stays the action, which is what a button
+    // this small has to keep saying.
+    const shown = $derived(state === "busy" || state === "flash" ? note : label)
 </script>
 
 <button
-  type="button"
-  class="cb-pill"
-  data-testid="rc-calc"
-  data-state={state}
-  disabled={busy}
-  title={note}
-  aria-label={ariaLabel}
-  onclick={onrun}>
-  <span class="cb-pill__ic" aria-hidden="true">
-    {#if busy}<span class="cb-spinner"></span>{:else}{@html icon('play', 18)}{/if}
-  </span>
-  <span class="cb-pill__label">{shown}</span>
-  {#if state === 'stale'}<span class="cb-pill__count" aria-hidden="true">{staged}</span>{/if}
-  <span class="sr-only" aria-live="polite">{note}</span>
+    type="button"
+    class="cb-pill"
+    data-testid="rc-calc"
+    data-state={state}
+    disabled={busy}
+    title={note}
+    aria-label={ariaLabel}
+    onclick={onrun}
+>
+    <span class="cb-pill__ic" aria-hidden="true">
+        {#if busy}<span class="cb-spinner"></span>{:else}{@html icon(
+                "play",
+                18,
+            )}{/if}
+    </span>
+    <span class="cb-pill__label">{shown}</span>
+    {#if state === "stale"}<span class="cb-pill__count" aria-hidden="true">
+            {staged}
+        </span>{/if}
+    <span class="sr-only" aria-live="polite">{note}</span>
 </button>
 
 <style>
-  .cb-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--lux-space-2);
-    min-height: 36px;
-    padding: 5px 16px 5px 12px;
-    background: var(--lux-accent-fill);
-    color: var(--lux-on-accent);
-    border: 0;
-    border-radius: var(--lux-radius-full);
-    box-shadow: var(--lux-shadow-2);
-    cursor: pointer;
-  }
-  .cb-pill:hover:not(:disabled) { background: var(--lux-accent-fill-hover); }
-  .cb-pill:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 2px; }
-  .cb-pill:disabled { cursor: progress; }
-  .cb-pill__ic { display: inline-flex; flex: none; }
-  .cb-pill__label {
-    font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-  }
-  /* The count IS the state here, so it carries the same weight the slab gives its whole note: a
+    .cb-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--lux-space-2);
+        min-height: 36px;
+        padding: 5px 16px 5px 12px;
+        background: var(--lux-accent-fill);
+        color: var(--lux-on-accent);
+        border: 0;
+        border-radius: var(--lux-radius-full);
+        box-shadow: var(--lux-shadow-2);
+        cursor: pointer;
+    }
+    .cb-pill:hover:not(:disabled) {
+        background: var(--lux-accent-fill-hover);
+    }
+    .cb-pill:focus-visible {
+        outline: 2px solid var(--lux-focus);
+        outline-offset: 2px;
+    }
+    .cb-pill:disabled {
+        cursor: progress;
+    }
+    .cb-pill__ic {
+        display: inline-flex;
+        flex: none;
+    }
+    .cb-pill__label {
+        font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+    }
+    /* The count IS the state here, so it carries the same weight the slab gives its whole note: a
      filled disc that inverts the pill's colours, plus the ring below — never hue alone. */
-  .cb-pill__count {
-    flex: none;
-    min-width: 22px;
-    padding: 1px 6px;
-    border-radius: var(--lux-radius-full);
-    background: var(--lux-on-accent);
-    color: var(--lux-accent-fill);
-    font: 800 var(--lux-text-xs)/1.6 var(--lux-font-heading);
-    text-align: center;
-  }
-  .cb-pill[data-state='stale'] {
-    background: var(--lux-accent-fill-hover);
-    box-shadow: var(--lux-shadow-2), 0 0 0 3px var(--lux-accent-subtle);
-  }
-  /* Done: the pill states it for the 1.6 s the flash lasts and then goes back to the action. */
-  .cb-pill[data-state='flash'] { background: var(--lux-accent-fill-hover); }
-  .cb-spinner {
-    flex: none;
-    width: 16px; height: 16px;
-    border: 2px solid var(--lux-on-accent);
-    border-top-color: transparent;
-    border-radius: var(--lux-radius-full);
-    animation: cb-spin 900ms linear infinite;
-  }
-  @keyframes cb-spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .cb-spinner { animation-duration: 0.01ms; } }
+    .cb-pill__count {
+        flex: none;
+        min-width: 22px;
+        padding: 1px 6px;
+        border-radius: var(--lux-radius-full);
+        background: var(--lux-on-accent);
+        color: var(--lux-accent-fill);
+        font: 800 var(--lux-text-xs)/1.6 var(--lux-font-heading);
+        text-align: center;
+    }
+    .cb-pill[data-state="stale"] {
+        background: var(--lux-accent-fill-hover);
+        box-shadow:
+            var(--lux-shadow-2),
+            0 0 0 3px var(--lux-accent-subtle);
+    }
+    /* Done: the pill states it for the 1.6 s the flash lasts and then goes back to the action. */
+    .cb-pill[data-state="flash"] {
+        background: var(--lux-accent-fill-hover);
+    }
+    .cb-spinner {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        border: 2px solid var(--lux-on-accent);
+        border-top-color: transparent;
+        border-radius: var(--lux-radius-full);
+        animation: cb-spin 900ms linear infinite;
+    }
+    @keyframes cb-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .cb-spinner {
+            animation-duration: 0.01ms;
+        }
+    }
 </style>

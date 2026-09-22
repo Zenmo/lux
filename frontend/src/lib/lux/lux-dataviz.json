@@ -1,65 +1,150 @@
 {
-  "$schema": "lux-dataviz — kleuren en lijnstijlen voor kaartlagen en grafieken",
-  "$regels": [
-    "Kleur is NOOIT de enige drager van betekenis: combineer altijd met lijndikte, dash-patroon, symboolvorm of label.",
-    "Merkkleuren zijn geen datakleuren. Gebruik voor data uitsluitend de paletten hieronder.",
-    "Categorisch: gebruik de kleuren in volgorde; sla er geen over. Max 7 categorieën, daarna groeperen als 'overig'.",
-    "Netlijnen: spanningsklasse wordt PRIMAIR gecodeerd met lijndikte (monotoon oplopend) + dash; kleur is secundair. In grijswaarden moet de kaart leesbaar blijven.",
-    "Choropleten: altijd 'viridis' (sequentieel) of 'brbg' (divergerend). Nooit rood-groen divergerend.",
-    "Elke aanwijsbare lijn/vlak krijgt een hover-popup met naam + klasse + beheerder (zie DESIGN.md §7)."
-  ],
-  "categorisch": {
-    "naam": "Tol Vibrant (kleurenblind-veilig, harmonieert met Lux green)",
-    "kleuren": [
-      { "naam": "teal",    "hex": "#009988", "noot": "≈ Lux green; eerste keuze" },
-      { "naam": "blauw",   "hex": "#0077bb" },
-      { "naam": "cyaan",   "hex": "#33bbee" },
-      { "naam": "oranje",  "hex": "#ee7733" },
-      { "naam": "rood",    "hex": "#cc3311" },
-      { "naam": "magenta", "hex": "#ee3377" },
-      { "naam": "grijs",   "hex": "#bbbbbb", "noot": "alleen voor 'overig/onbekend'" }
-    ]
-  },
-  "netbeheerders": {
-    "noot": "Vaste toewijzing zodat kleuren overal in de app hetzelfde betekenen.",
-    "map": {
-      "tennet":  { "hex": "#cc3311", "symbool": "vierkant" },
-      "liander": { "hex": "#0077bb", "symbool": "cirkel" },
-      "enexis":  { "hex": "#009988", "symbool": "driehoek" },
-      "stedin":  { "hex": "#ee7733", "symbool": "ruit" },
-      "overig":  { "hex": "#bbbbbb", "symbool": "cirkel-open" }
+    "$schema": "lux-dataviz — kleuren en lijnstijlen voor kaartlagen en grafieken",
+    "$regels": [
+        "Kleur is NOOIT de enige drager van betekenis: combineer altijd met lijndikte, dash-patroon, symboolvorm of label.",
+        "Merkkleuren zijn geen datakleuren. Gebruik voor data uitsluitend de paletten hieronder.",
+        "Categorisch: gebruik de kleuren in volgorde; sla er geen over. Max 7 categorieën, daarna groeperen als 'overig'.",
+        "Netlijnen: spanningsklasse wordt PRIMAIR gecodeerd met lijndikte (monotoon oplopend) + dash; kleur is secundair. In grijswaarden moet de kaart leesbaar blijven.",
+        "Choropleten: altijd 'viridis' (sequentieel) of 'brbg' (divergerend). Nooit rood-groen divergerend.",
+        "Elke aanwijsbare lijn/vlak krijgt een hover-popup met naam + klasse + beheerder (zie DESIGN.md §7)."
+    ],
+    "categorisch": {
+        "naam": "Tol Vibrant (kleurenblind-veilig, harmonieert met Lux green)",
+        "kleuren": [
+            {
+                "naam": "teal",
+                "hex": "#009988",
+                "noot": "≈ Lux green; eerste keuze"
+            },
+            { "naam": "blauw", "hex": "#0077bb" },
+            { "naam": "cyaan", "hex": "#33bbee" },
+            { "naam": "oranje", "hex": "#ee7733" },
+            { "naam": "rood", "hex": "#cc3311" },
+            { "naam": "magenta", "hex": "#ee3377" },
+            {
+                "naam": "grijs",
+                "hex": "#bbbbbb",
+                "noot": "alleen voor 'overig/onbekend'"
+            }
+        ]
+    },
+    "netbeheerders": {
+        "noot": "Vaste toewijzing zodat kleuren overal in de app hetzelfde betekenen.",
+        "map": {
+            "tennet": { "hex": "#cc3311", "symbool": "vierkant" },
+            "liander": { "hex": "#0077bb", "symbool": "cirkel" },
+            "enexis": { "hex": "#009988", "symbool": "driehoek" },
+            "stedin": { "hex": "#ee7733", "symbool": "ruit" },
+            "overig": { "hex": "#bbbbbb", "symbool": "cirkel-open" }
+        }
+    },
+    "spanningsklassen": {
+        "noot": "width in px op zoomniveau ~12; schaal mee met zoom. dash = [streep, gat] in px, null = doorgetrokken.",
+        "klassen": [
+            {
+                "id": "onbekend",
+                "label": "onbekend",
+                "hex": "#9a9a94",
+                "width": 1,
+                "dash": [2, 4]
+            },
+            {
+                "id": "ls",
+                "label": "LS < 1 kV",
+                "hex": "#bbbbbb",
+                "width": 1,
+                "dash": null
+            },
+            {
+                "id": "ms3",
+                "label": "3 kV",
+                "hex": "#33bbee",
+                "width": 1.5,
+                "dash": null
+            },
+            {
+                "id": "ms10",
+                "label": "10 kV",
+                "hex": "#0077bb",
+                "width": 2,
+                "dash": null
+            },
+            {
+                "id": "ms20",
+                "label": "20 kV",
+                "hex": "#009988",
+                "width": 2.5,
+                "dash": null
+            },
+            {
+                "id": "hs50",
+                "label": "50 kV",
+                "hex": "#ee7733",
+                "width": 3,
+                "dash": [10, 4]
+            },
+            {
+                "id": "hs110",
+                "label": "110 kV",
+                "hex": "#ee3377",
+                "width": 3.5,
+                "dash": [10, 4]
+            },
+            {
+                "id": "hs150",
+                "label": "150 kV",
+                "hex": "#cc3311",
+                "width": 4,
+                "dash": [10, 4]
+            },
+            {
+                "id": "ehs220",
+                "label": "220 kV",
+                "hex": "#994455",
+                "width": 5,
+                "dash": [16, 6]
+            },
+            {
+                "id": "ehs380",
+                "label": "380 kV",
+                "hex": "#ffaa00",
+                "width": 6,
+                "dash": [16, 6]
+            }
+        ]
+    },
+    "sequentieel": {
+        "naam": "viridis (perceptueel uniform, kleurenblind-veilig)",
+        "stops": [
+            "#440154",
+            "#46327e",
+            "#365c8d",
+            "#277f8e",
+            "#1fa187",
+            "#4ac16d",
+            "#a0da39",
+            "#fde725"
+        ]
+    },
+    "divergerend": {
+        "naam": "BrBG (bruin ↔ blauwgroen; géén rood-groen)",
+        "stops": [
+            "#8c510a",
+            "#bf812d",
+            "#dfc27d",
+            "#f5f5f4",
+            "#80cdc1",
+            "#35978f",
+            "#01665e"
+        ]
+    },
+    "grafiek": {
+        "basisbelasting": "#8b8983",
+        "warmtepomp": "#0077bb",
+        "ev": "#33bbee",
+        "pv_opwek": "#fcc200",
+        "batterij": "#009988",
+        "netto": "dark: #f4f3f0 / light: #1d1d1b (token --lux-text)",
+        "capaciteitsgrens": "#cc3311, gestreepte horizontale lijn + label '× kVA' aan rechterzijde"
     }
-  },
-  "spanningsklassen": {
-    "noot": "width in px op zoomniveau ~12; schaal mee met zoom. dash = [streep, gat] in px, null = doorgetrokken.",
-    "klassen": [
-      { "id": "onbekend", "label": "onbekend",        "hex": "#9a9a94", "width": 1,   "dash": [2, 4] },
-      { "id": "ls",       "label": "LS < 1 kV",       "hex": "#bbbbbb", "width": 1,   "dash": null },
-      { "id": "ms3",      "label": "3 kV",            "hex": "#33bbee", "width": 1.5, "dash": null },
-      { "id": "ms10",     "label": "10 kV",           "hex": "#0077bb", "width": 2,   "dash": null },
-      { "id": "ms20",     "label": "20 kV",           "hex": "#009988", "width": 2.5, "dash": null },
-      { "id": "hs50",     "label": "50 kV",           "hex": "#ee7733", "width": 3,   "dash": [10, 4] },
-      { "id": "hs110",    "label": "110 kV",          "hex": "#ee3377", "width": 3.5, "dash": [10, 4] },
-      { "id": "hs150",    "label": "150 kV",          "hex": "#cc3311", "width": 4,   "dash": [10, 4] },
-      { "id": "ehs220",   "label": "220 kV",          "hex": "#994455", "width": 5,   "dash": [16, 6] },
-      { "id": "ehs380",   "label": "380 kV",          "hex": "#ffaa00", "width": 6,   "dash": [16, 6] }
-    ]
-  },
-  "sequentieel": {
-    "naam": "viridis (perceptueel uniform, kleurenblind-veilig)",
-    "stops": ["#440154", "#46327e", "#365c8d", "#277f8e", "#1fa187", "#4ac16d", "#a0da39", "#fde725"]
-  },
-  "divergerend": {
-    "naam": "BrBG (bruin ↔ blauwgroen; géén rood-groen)",
-    "stops": ["#8c510a", "#bf812d", "#dfc27d", "#f5f5f4", "#80cdc1", "#35978f", "#01665e"]
-  },
-  "grafiek": {
-    "basisbelasting": "#8b8983",
-    "warmtepomp": "#0077bb",
-    "ev": "#33bbee",
-    "pv_opwek": "#fcc200",
-    "batterij": "#009988",
-    "netto": "dark: #f4f3f0 / light: #1d1d1b (token --lux-text)",
-    "capaciteitsgrens": "#cc3311, gestreepte horizontale lijn + label '× kVA' aan rechterzijde"
-  }
 }
