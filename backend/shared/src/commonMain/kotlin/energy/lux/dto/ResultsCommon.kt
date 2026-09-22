@@ -10,7 +10,6 @@ data class TimeParametersDto(
     val runStartTime_h: Double? = null,
     val runEndTime_h: Double? = null,
     val steps: Int? = null,
-    /** `J_TimeParameters.startYear`. Only the Excel export's `Datum` column needs it; null on older payloads. */
     val startYear: Int? = null,
 )
 

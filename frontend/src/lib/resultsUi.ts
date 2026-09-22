@@ -72,7 +72,6 @@ export interface UiData {
   co2?: Co2Data
   costs?: CostsData
   assetFlows?: AssetFlow[]
-  /** Read only by the Excel export; the charts use `yearBalance_kW`. Absent at NODE scope and offline. */
   carrierBalances?: CarrierBalance[]
   gto?: GtoData
   gelijktijdigheid?: GelijktijdigheidData

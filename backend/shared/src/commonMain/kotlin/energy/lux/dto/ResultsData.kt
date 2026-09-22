@@ -186,7 +186,6 @@ data class ResultsTimeParameters(
     val runStartTime_h: Double = 0.0,
     val runEndTime_h: Double = 0.0,
     val steps: Int = 0,
-    /** The calendar year the run starts in. Only the Excel export's `Datum` column needs it. */
     val startYear: Int? = null,
 )
 
@@ -430,7 +429,6 @@ data class AssetFlow(
 data class CarrierBalance(
     val carrier: String = "",
     val series_kW: Array<Double> = emptyArray(),
-    /** Hours per sample of [series_kW], measured off the array against the run's own duration. */
     val resolution_h: Double? = null,
 )
 
