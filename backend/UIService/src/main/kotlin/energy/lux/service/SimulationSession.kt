@@ -17,9 +17,11 @@ import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
-import energy.lux.uiservices.inputs.CompanyInputs
+import energy.lux.uiservices.catalog.CompanyCatalog
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
+import energy.lux.uiservices.scenarios.ScenarioCurrent
+import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
 
 /**
@@ -28,22 +30,64 @@ import energy.lux.uiservices.scenarios.TripConfiguration
  * All calls of the API for a specific [EnergyModel] should go through this class
  * or a subclass of [SimulationSession].
  */
-open class SimulationSession(
+open class SimulationSession
+@JvmOverloads
+constructor(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val residential: Boolean,
     @JvmField val label: String,
 ) {
-    @JvmField var scenario: String = "Huidige situatie"
-    @JvmField val appliedValues = LinkedHashMap<String, Double>()
-    @JvmField val capacitySharingContracts = ArrayList<CapacitySharingContract>()
+    @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
     @JvmField val customGcs = CustomGcService()
 
     private val resultsMapper = ResultsMapper()
 
-    fun scenarioLabel(): String = "$label - $scenario (elektriciteit)"
+    fun markCustom() {
+        scenarioUUID = null
+    }
+
+    /**
+     * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
+     * [recompute] false — the engine's own slider standings without running the year.
+     *
+     * A scenario selection applies that scenario's presets first; explicit values apply on top and
+     * flip the session to Custom. Every scenario replaces the model — a SerializedScenario IS a
+     * deserialized one, and any other is applied on top of the model the hard reset deserialized — so the
+     * year is never skipped after one: a model that has not been run has no results to report.
+     *
+     * See [energy.lux.endpoints.ValuesEndpoint].
+     */
+    open fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = synchronized(this) {
+        var modelWasReplaced = false
+        val requestedScenarioUUID = request.scenarioUUID
+        if (!requestedScenarioUUID.isNullOrBlank()) {
+            val uuid = UUID.fromString(requestedScenarioUUID)
+            val selected = catalog.getScenarioManager().getScenarioByUUID(uuid)
+                ?: throw IllegalArgumentException("Unknown scenarioUUID: $requestedScenarioUUID")
+            scenarioUUID = selected.scenarioUUID.toString()
+            em = catalog.applyScenarioByUUID(uuid, em)
+            modelWasReplaced = true
+        }
+        if (request.values.isNotEmpty()) {
+            catalog.applyValues(em, request.values)
+            markCustom()
+        }
+        if (!recompute && !modelWasReplaced) {
+            ValuesResult.Applied(
+                ValuesAppliedResponse(
+                    scenarioUUID = scenarioUUID,
+                    values = catalog.currentValues(em),
+                    ranges = catalog.currentRanges(em).mapValues { it.value.toList() },
+                )
+            )
+        } else {
+            em.f_runRapidSimulation()
+            ValuesResult.Recomputed(getResults())
+        }
+    }
 
     open fun getSimulationResult(): RapidRunResult = DefaultRapidRunResult(
         totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
@@ -59,13 +103,13 @@ open class SimulationSession(
      * `GET /results`, which calls it too. The fourth, a grid node, has no rapid-run object at all and
      * answers only the two blocks its own metering carries — see [nodeResults].
      *
-     * Nothing is recomputed at any scope. `synchronized` on this session is the same guard `CatalogServer`
-     * takes around a run, so a read cannot land halfway through one — and it is what makes the coop scope
+     * Nothing is recomputed at any scope. `synchronized` on this session is the same guard every write takes
+     * around a run, so a read cannot land halfway through one — and it is what makes the coop scope
      * safe, since that one briefly adds an aggregate to the model and removes it again.
      *
      * `scenarioLabel()` decorates for a chart title ("Bedrijventerrein - Custom (elektriciteit)"); the panel
      * compares against the scenario NAME to decide whether to show deltas, so [scenario] is what travels —
-     * the same substitution `CatalogServer.resultsPayload` makes.
+     * the same substitution the `GET /results` path makes.
      *
      * @throws IllegalArgumentException for an unknown connection or node id, or a coop of fewer than two
      *         connections
@@ -81,9 +125,9 @@ open class SimulationSession(
     /** The whole area. Built by `resultsMapper`, so this payload is typed. */
     private fun modelResults(): ResultsData {
         val results = synchronized(this) {
-            resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
+            resultsMapper.toResults(em, scenarioUUID)
         }
-        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ModelScope())
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ModelScope())
     }
 
     /**
@@ -104,7 +148,7 @@ open class SimulationSession(
             val timeStep_h = timeParameters?.timeStep_h ?: 0.25
 
             ResultsResponse(
-                scenario = scenario,
+                scenarioUUID = scenarioUUID,
                 engineVersion = ENGINE_VERSION,
                 timeParameters = builder.timeParametersDto(em),
                 kpis = builder.rapidRunResultsKpisDto(rapidRunData),
@@ -122,7 +166,7 @@ open class SimulationSession(
                 gridConnections = emptyList(),
             )
         }
-        return ResultsDataMapper.toResultsData(results, scenario, ResultsScope.ConnectionScope(gridConnectionId))
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ConnectionScope(gridConnectionId))
     }
 
     /**
@@ -155,7 +199,7 @@ open class SimulationSession(
                 val memberSlices = memberSlices(members)
 
                 val resultsResponse = ResultsResponse(
-                    scenario = scenario,
+                    scenarioUUID = scenarioUUID,
                     engineVersion = ENGINE_VERSION,
                     timeParameters = builder.timeParametersDto(em),
                     kpis = builder.rapidRunResultsKpisDto(rapidRunData),
@@ -183,7 +227,7 @@ open class SimulationSession(
             }
         }
         val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenario, scope, memberSlicesArray)
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
     }
 
     /**
@@ -213,7 +257,7 @@ open class SimulationSession(
                 ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
             val timeParameters = em.p_timeParameters
             ResultsResponse(
-                scenario = scenario,
+                scenarioUUID = scenarioUUID,
                 engineVersion = ENGINE_VERSION,
                 timeParameters = builder.timeParametersDto(em),
                 yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
@@ -228,7 +272,7 @@ open class SimulationSession(
             nodeType = gridNode.p_nodeType?.toString(),
             carrier = carrier.toString(),
         )
-        return ResultsDataMapper.toResultsData(results, scenario, scope)
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope)
     }
 
     private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
@@ -263,7 +307,7 @@ open class SimulationSession(
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     open fun getResults(): ResultsResponse = synchronized(this) {
-        resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
+        resultsMapper.toResults(em, scenarioUUID)
     }
 
     /** See [energy.lux.endpoints.ScopeEndpoint]. */
@@ -288,7 +332,7 @@ open class SimulationSession(
      * See [energy.lux.endpoints.CapacitySharingGetEndpoint].
      */
     open fun getCapacitySharing(): CapacitySharingState = synchronized(this) {
-        CapacitySharingMapper.state(em, capacitySharingContracts)
+        CapacitySharingMapper.state(em)
     }
 
     /**
@@ -329,13 +373,12 @@ open class SimulationSession(
                 weekCapacities_kW = arrays[0].toList(),
                 weekendCapacities_kW = arrays[1].toList(),
             )
-            capacitySharingContracts.add(contract)
-            scenario = "Custom"
+            markCustom()
             em.f_runRapidSimulation()
             CapacitySharingMutation(
-                state = CapacitySharingMapper.state(em, capacitySharingContracts),
+                state = CapacitySharingMapper.state(em),
                 contract = contract,
-                results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues),
+                results = resultsMapper.toResults(em, scenarioUUID),
             )
         }
 
@@ -346,12 +389,11 @@ open class SimulationSession(
      */
     open fun clearCapacitySharingContracts(): CapacitySharingMutation = synchronized(this) {
         CapacitySharingEffects.removeAllCapacitySharingContracts(em)
-        capacitySharingContracts.clear()
-        scenario = "Custom"
+        markCustom()
         em.f_runRapidSimulation()
         CapacitySharingMutation(
-            state = CapacitySharingMapper.state(em, capacitySharingContracts),
-            results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues),
+            state = CapacitySharingMapper.state(em),
+            results = resultsMapper.toResults(em, scenarioUUID),
         )
     }
 
@@ -373,7 +415,7 @@ open class SimulationSession(
             "removeAll" -> customGcs.removeAll(em)
             "apply" -> {
                 val id = request.id ?: throw IllegalArgumentException("apply needs an id")
-                if (customGcs.kindOf(id) == null) {
+                if (customGcs.kindOf(em, id) == null) {
                     throw IllegalArgumentException("not a custom energy asset: $id")
                 }
                 applied = customGcs.apply(em, id, request.values)
@@ -383,7 +425,7 @@ open class SimulationSession(
                 "unknown action: ${request.action} (use add|remove|removeAll|apply)"
             )
         }
-        scenario = "Custom"
+        markCustom()
         customGcResponse(touchedId).copy(applied = applied)
     }
 
@@ -396,10 +438,10 @@ open class SimulationSession(
                     .filter { it.size >= 2 }
                     .flatMap { listOf(it[0], it[1]) }
                     .toDoubleArray()
-                customGcs.addSolarfarm(em, ring, gridNodeId)
+                customGcs.addCustomSolarfarm(em, ring, gridNodeId)
             }
-            "WINDFARM" -> customGcs.addWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
-            "BATTERY" -> customGcs.addBattery(em, requireLat(request), requireLon(request), gridNodeId)
+            "WINDFARM" -> customGcs.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
+            "BATTERY" -> customGcs.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
@@ -418,8 +460,8 @@ open class SimulationSession(
             customGcs.settings(em, it) ?: throw IllegalArgumentException("not a custom energy asset: $it")
         }
         return CustomGcResponse(
-            scenario = scenario,
-            assets = customGcs.list(),
+            scenarioUUID = scenarioUUID,
+            assets = customGcs.list(em),
             settings = settings,
         )
     }
@@ -436,7 +478,7 @@ open class SimulationSession(
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        CompanyMapper.toResponse(em, gridConnection, CompanyInputs.forConnection(em, gridConnection), scenario)
+        CompanyMapper.toResponse(em, gridConnection)
     }
 
     /**
@@ -453,26 +495,22 @@ open class SimulationSession(
         if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
+
         var tripResult: TripConfigResult? = null
         val tripConfig = request.tripConfig
         if (tripConfig != null && (tripConfig.reset == true || tripConfig.vehicleType != null || tripConfig.matrix != null)) {
             tripResult = applyTripConfig(gridConnection, tripConfig)
         }
 
-        // ONE instance for both halves of this request. Its BOUNDS come from the connection's loaded record
-        // and cannot move, and its VALUES are read live off the model, so the same object applies the batch
-        // and then reports the state that batch produced.
-        val inputs = CompanyInputs.forConnection(em, gridConnection)
-
         var applied: List<String> = emptyList()
         if (request.values.isNotEmpty()) {
-            applied = inputs.applyValues(em, request.values)
-            if (applied.isNotEmpty()) scenario = "Custom"
+            applied = CompanyCatalog.applyValues(em, gridConnection, request.values)
+            if (applied.isNotEmpty()) markCustom()
         }
 
         em.f_runRapidSimulation()
-        val results = resultsMapper.toResults(em, scenarioLabel(), scenario, appliedValues)
-        val company = CompanyMapper.toResponse(em, gridConnection, inputs, scenario)
+        val results = resultsMapper.toResults(em, scenarioUUID)
+        val company = CompanyMapper.toResponse(em, gridConnection)
         CompanyUpdateResponse(
             results = results,
             company = company,
@@ -487,7 +525,7 @@ open class SimulationSession(
     ): TripConfigResult {
         if (tripConfig.reset == true) {
             val changed = TripConfiguration.resetToOriginal(em, gridConnection)
-            if (changed > 0) scenario = "Custom"
+            if (changed > 0) markCustom()
             return TripConfigResult(action = "reset", vehiclesChanged = changed)
         }
         val type = energy.lux.engine.optionlists.OL_VehicleType.valueOf(
@@ -511,7 +549,7 @@ open class SimulationSession(
             }.toSet()
         }
         val changed = TripConfiguration.confirm(em, gridConnection, type, matrix, km, dailyDistinction, activeDays)
-        scenario = "Custom"
+        markCustom()
         return TripConfigResult(
             action = "confirm",
             vehicleType = type.toString(),
@@ -522,7 +560,7 @@ open class SimulationSession(
 
     /** See [energy.lux.endpoints.CatalogEndpoint]. */
     open fun getCatalog(): CatalogResponse = synchronized(this) {
-        CatalogMapper.toResponse(catalog, em, scenario, residential)
+CatalogMapper.toResponse(catalog, em, scenarioUUID, residential)
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
@@ -843,6 +881,7 @@ open class SimulationSession(
             OL_GISObjectType.SOLARFARM,
             OL_GISObjectType.WINDFARM,
             OL_GISObjectType.BATTERY,
+            OL_GISObjectType.NEIGHBOURHOOD,
         )
     }
 }

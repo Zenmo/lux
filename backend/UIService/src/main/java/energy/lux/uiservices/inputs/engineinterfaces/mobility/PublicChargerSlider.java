@@ -74,7 +74,7 @@ public class PublicChargerSlider {
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers--;
 
-                for (J_EAFuelVehicle car : em.c_mappingOfVehiclesPerCharger.get(gc.p_uid)) {
+                for (J_EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
                     car.reRegisterEnergyAsset(em.p_timeParameters);
                 }
             } else {
@@ -89,7 +89,7 @@ public class PublicChargerSlider {
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers++;
 
-                for (J_EAFuelVehicle car : em.c_mappingOfVehiclesPerCharger.get(gc.p_uid)) {
+                for (J_EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
                     //Needed, as triptracker is removed when removeEnergyAsset is called.
                     J_ActivityTrackerTrips tripTracker = car.getTripTracker();
                     car.removeEnergyAsset();

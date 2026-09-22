@@ -2,17 +2,18 @@
 // is LIVE: sliders drive POST /values -> recompute -> updated KPIs/charts. When it isn't, App.svelte falls
 // back to the static frontend/public/data/*.json snapshots (read-only, no sliders).
 
-import { DefaultLuxClient, capacitySharingRequestFromJs } from 'lux-shared'
+import { DefaultLuxClient, capacitySharingRequestFromJs } from "lux-shared"
 
-const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').replace(/\/$/, '')
+const API_BASE = (
+    import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080"
+).replace(/\/$/, "")
 
 /** Kotlin/JS API client shared with the JVM backend. */
 export const client = new DefaultLuxClient(API_BASE)
 
 // ── The typesafe API (shared Kotlin DTOs) ─────────────────────────────────────────────────────────────────
-// Everything below this line goes through `client`, so the shape is compiled from backend/shared/.../dto —
-// server and browser cannot drift. Everything below the next banner is raw `fetch` against the legacy
-// catalog endpoints, which the typed server deliberately falls through to.
+// Everything here goes through `client`, so the shape is compiled from backend/shared/.../dto —
+// server and browser cannot drift.
 
 /**
  * The results column's whole payload, for ONE SCOPE, as of the last rapid run (`GET /results-data`).
@@ -26,8 +27,8 @@ export const client = new DefaultLuxClient(API_BASE)
  * two blocks that come off it. Its `scope` block carries the node's type and carrier too, since there the
  * carrier is a property of the thing being read rather than a choice the reader has.
  *
- * Nothing is recomputed: the engine model behind this server and behind the legacy catalog server is the same
- * object in the same process, so this is read AFTER a slider write to pick up what that write produced.
+ * Nothing is recomputed: the model behind this read is the same in-process object the write routes
+ * mutate, so this is read AFTER a slider write to pick up what that write produced.
  *
  * @param {string} dataset
  * @param {{ kind?: 'model' | 'gc' | 'coop' | 'node', id?: string | null, ids?: readonly string[] }} [scope]
@@ -36,12 +37,18 @@ export const client = new DefaultLuxClient(API_BASE)
  * @returns {Promise<import('lux-shared').ResultsData>}
  */
 export function getResultsData(dataset, scope) {
-  if (scope?.kind === 'gc' && scope.id) return client.fetchConnectionResultsData(dataset, scope.id)
-  if (scope?.kind === 'coop' && (scope.ids?.length ?? 0) >= 2) {
-    return client.fetchCoopResultsData(dataset, scope.id ?? null, [...scope.ids])
-  }
-  if (scope?.kind === 'node' && scope.id) return client.fetchNodeResultsData(dataset, scope.id)
-  return client.fetchResultsData(dataset)
+    if (scope?.kind === "gc" && scope.id) {
+        return client.fetchConnectionResultsData(dataset, scope.id)
+    }
+    if (scope?.kind === "coop" && (scope.ids?.length ?? 0) >= 2) {
+        return client.fetchCoopResultsData(dataset, scope.id ?? null, [
+            ...scope.ids,
+        ])
+    }
+    if (scope?.kind === "node" && scope.id) {
+        return client.fetchNodeResultsData(dataset, scope.id)
+    }
+    return client.fetchResultsData(dataset)
 }
 
 /**
@@ -49,25 +56,17 @@ export function getResultsData(dataset, scope) {
  * Throws if the server is unreachable.
  */
 export async function getCatalog(dataset) {
-  return JSON.parse((await client.fetchCatalog(dataset)).toJsonString())
+    return JSON.parse((await client.fetchCatalog(dataset)).toJsonString())
 }
 
-// ── The legacy CatalogServer reads (raw fetch, untyped JSON) ──────────────────────────────────────────────
-
-async function json(url, opts) {
-  const response = await fetch(url, opts)
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
-  return response.json()
-}
-
-/** Current toUiJson payload (KPIs + series + per-GC) without recomputing. */
+/** Current results payload (KPIs + series + per-GC) without recomputing. */
 export async function getResults(dataset) {
-  return JSON.parse((await client.fetchResults(dataset)).toJsonString())
+    return JSON.parse((await client.fetchResults(dataset)).toJsonString())
 }
 
 /** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */
 export async function getGeo(dataset) {
-  return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
+    return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
 }
 
 /**
@@ -83,33 +82,41 @@ export async function getGeo(dataset) {
  * is the model's scene origin — see the server-side DTO for why the payload carries one.
  */
 export async function getBuildings3d(dataset) {
-  return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
+    return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
 }
 
 /**
- * Apply slider values and/or a scenario, recompute once, and return the fresh toUiJson payload
- * (with `scenario` + `appliedValues`). `body` is `{ scenario?, values? }`.
+ * Apply slider values and/or a scenario, recompute the year once, and return the fresh results
+ * (`POST /values`). `body` is `{ scenarioUUID?, values? }` — a scenario is addressed by the UUID the
+ * catalog handed out, and Custom is its absence, so it is never posted.
+ *
+ * The typed route takes parallel id/value arrays rather than a map — a plain JS object does not
+ * cross the Kotlin/JS boundary as a `Map`.
  */
-export function postValues(dataset, body) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+export async function postValues(dataset, body) {
+    const controlIds = Object.keys(body?.values ?? {})
+    const values = controlIds.map((id) => body.values[id])
+    const response = await client.postValues(
+        dataset,
+        body?.scenarioUUID ?? null,
+        controlIds,
+        values,
+    )
+    return JSON.parse(response.toJsonString())
 }
 
 /**
- * Apply slider values WITHOUT recomputing the year, and get back the engine's own slider standings
- * (`{ scenario, values }`). This is what a released knob calls: the source converts vehicles (or whatever the
- * slider drives) immediately, so the other sliders of that class have to show the real fleet at once. The
- * expensive year run stays behind the separate recompute action.
+ * Apply slider values WITHOUT recomputing the year (`POST /values?recompute=false`), and get back
+ * the engine's own slider standings (`{ scenarioUUID, values, ranges }`). This is what a released knob
+ * calls: the source converts vehicles (or whatever the slider drives) immediately, so the other
+ * sliders of that class have to show the real fleet at once. The expensive year run stays behind the
+ * separate recompute action.
  */
-export function applyValues(dataset, values) {
-  return json(`${API_BASE}/values?dataset=${encodeURIComponent(dataset)}&recompute=false`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values }),
-  })
+export async function applyValues(dataset, values) {
+    const controlIds = Object.keys(values ?? {})
+    const nums = controlIds.map((id) => values[id])
+    const response = await client.applyValues(dataset, controlIds, nums)
+    return JSON.parse(response.toJsonString())
 }
 
 /**
@@ -118,7 +125,7 @@ export function applyValues(dataset, values) {
  * Throws 404 for an unknown id.
  */
 export async function getCompany(dataset, id) {
-  return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
+    return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
 }
 
 /**
@@ -136,22 +143,29 @@ export async function getCompany(dataset, id) {
  *   separate key because `values` is number-only by contract and can't carry its 7x24 boolean grid.
  */
 export async function postCompany(dataset, id, values, tripConfig = null) {
-  const controlIds = Object.keys(values ?? {})
-  const nums = controlIds.map((k) => values[k])
-  const res = tripConfig
-    ? await client.postCompany(
-        dataset, id, controlIds, nums,
-        tripConfig.vehicleType ?? null,
-        tripConfig.matrix ?? null,
-        tripConfig.weeklyTravelDistance_km ?? null,
-        tripConfig.dailyDistinction ?? null,
-        tripConfig.activeDays ?? null,
-        tripConfig.reset ?? null,
-      )
-    : await client.postCompany(dataset, id, controlIds, nums)
-  const dto = JSON.parse(res.toJsonString())
-  return { ...dto.results, company: dto.company,
-    appliedCompanyValues: dto.appliedCompanyValues, appliedTripConfig: dto.appliedTripConfig }
+    const controlIds = Object.keys(values ?? {})
+    const nums = controlIds.map((k) => values[k])
+    const res = tripConfig
+        ? await client.postCompany(
+              dataset,
+              id,
+              controlIds,
+              nums,
+              tripConfig.vehicleType ?? null,
+              tripConfig.matrix ?? null,
+              tripConfig.weeklyTravelDistance_km ?? null,
+              tripConfig.dailyDistinction ?? null,
+              tripConfig.activeDays ?? null,
+              tripConfig.reset ?? null,
+          )
+        : await client.postCompany(dataset, id, controlIds, nums)
+    const dto = JSON.parse(res.toJsonString())
+    return {
+        ...dto.results,
+        company: dto.company,
+        appliedCompanyValues: dto.appliedCompanyValues,
+        appliedTripConfig: dto.appliedTripConfig,
+    }
 }
 
 /**
@@ -160,7 +174,9 @@ export async function postCompany(dataset, id, values, tripConfig = null) {
  * contract added).
  */
 export async function getCapacitySharing(dataset) {
-  return JSON.parse((await client.fetchCapacitySharing(dataset)).toJsonString())
+    return JSON.parse(
+        (await client.fetchCapacitySharing(dataset)).toJsonString(),
+    )
 }
 
 /**
@@ -173,59 +189,84 @@ export async function getCapacitySharing(dataset) {
  * engine's error message.
  */
 export async function postCapacitySharing(dataset, body) {
-  if (body?.action === 'clear') {
-    const response = await client.clearCapacitySharingContracts(dataset)
-    return mapCapacitySharingResponse(response)
-  }
+    if (body?.action === "clear") {
+        const response = await client.clearCapacitySharingContracts(dataset)
+        return mapCapacitySharingResponse(response)
+    }
 
-  const response = await client.createCapacitySharingContract(
-    dataset,
-    capacitySharingRequestFromJs(body),
-  )
-  return mapCapacitySharingResponse(response)
+    const response = await client.createCapacitySharingContract(
+        dataset,
+        capacitySharingRequestFromJs(body),
+    )
+    return mapCapacitySharingResponse(response)
 }
 
 /**
  * @param response {import("lux-shared").CapacitySharingPostResponse}
  */
 function mapCapacitySharingResponse(response) {
-  const dto = JSON.parse(response.toJsonString())
-  if (!dto.ok) return { ok: false, status: dto.status, kind: dto.kind ?? 'unknown', error: dto.error ?? `${dto.status}` }
-  return { ok: true, ...dto.state, contract: dto.contract, results: dto.results }
+    const dto = JSON.parse(response.toJsonString())
+    if (!dto.ok) {
+        return {
+            ok: false,
+            status: dto.status,
+            kind: dto.kind ?? "unknown",
+            error: dto.error ?? `${dto.status}`,
+        }
+    }
+    return {
+        ok: true,
+        ...dto.state,
+        contract: dto.contract,
+        results: dto.results,
+    }
 }
 
 export async function getCustomGcs(dataset, id) {
-  return JSON.parse((await client.fetchCustomGcs(dataset, id ?? null)).toJsonString())
+    return JSON.parse(
+        (await client.fetchCustomGcs(dataset, id ?? null)).toJsonString(),
+    )
 }
 
 export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
-  const res = await client.addCustomGc(
-    dataset, kind, gridNodeId, where.polygon ?? [], where.lat ?? null, where.lon ?? null)
-  return JSON.parse(res.toJsonString())
+    const res = await client.addCustomGc(
+        dataset,
+        kind,
+        gridNodeId,
+        where.polygon ?? [],
+        where.lat ?? null,
+        where.lon ?? null,
+    )
+    return JSON.parse(res.toJsonString())
 }
 
 export async function removeCustomGc(dataset, id) {
-  return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
+    return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
 }
 
 export async function removeAllCustomGcs(dataset) {
-  return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
+    return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
 }
 
 export async function applyCustomGcValues(dataset, id, values) {
-  const ids = Object.keys(values)
-  const res = await client.applyCustomGcValues(dataset, id, ids, ids.map((k) => values[k]))
-  return JSON.parse(res.toJsonString())
+    const ids = Object.keys(values)
+    const res = await client.applyCustomGcValues(
+        dataset,
+        id,
+        ids,
+        ids.map((k) => values[k]),
+    )
+    return JSON.parse(res.toJsonString())
 }
 
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
-  try {
-    await client.fetchDatasets()
-    return true
-  } catch {
-    return false
-  }
+    try {
+        await client.fetchDatasets()
+        return true
+    } catch {
+        return false
+    }
 }
 
 export { API_BASE }

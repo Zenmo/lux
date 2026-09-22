@@ -39,6 +39,12 @@ public class EngineProfileBuilder {
         f_createEngineProfile(energyModel, "default_house_cooking_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseCookingDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_office_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultOfficeElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_building_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultBuildingHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_industry_other_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultIndustryOtherElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_industry_other_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultIndustryOtherHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+
+        //TIJDELIJK: landbouw heeft nog geen eigen bronkolom in db_profiles en leent daarom de industrie-curve.
+        f_createEngineProfile(energyModel, "default_agriculture_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultIndustryOtherElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_agriculture_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultIndustryOtherHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
 
         //Create custom engine profiles
         for(CustomProfileData customProfile : c_customProfiles_data){

@@ -24,6 +24,7 @@ public class J_AssetsMetaData {
     public Double totalInstalledWindPower_kW = 0.0;
     public Double totalInstalledBatteryStorageCapacity_MWh = 0.0;
     public Double initialPV_kW;
+    public Double initialBatteryStorageCapacity_MWh = 0.0;
     public Double PVPotential_kW;
     // Default orientation of PV system
     public OL_PVOrientation PVOrientation;
@@ -68,6 +69,7 @@ public class J_AssetsMetaData {
         clone.totalInstalledWindPower_kW = this.totalInstalledWindPower_kW.doubleValue();
         clone.totalInstalledBatteryStorageCapacity_MWh = this.totalInstalledBatteryStorageCapacity_MWh.doubleValue();
         clone.initialPV_kW = this.initialPV_kW != null ? this.initialPV_kW.doubleValue() : null;
+        clone.initialBatteryStorageCapacity_MWh = this.initialBatteryStorageCapacity_MWh != null ? this.initialBatteryStorageCapacity_MWh.doubleValue() : null;
         clone.PVPotential_kW = this.PVPotential_kW != null ? this.PVPotential_kW.doubleValue() : null;
         clone.PVOrientation = this.PVOrientation != null ? this.PVOrientation : null;
         clone.windPotential_kW = this.windPotential_kW != null ? this.windPotential_kW.doubleValue() : null;

@@ -4,6 +4,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.loader.Loader
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uplux.UserScenarioRepository
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 
@@ -45,8 +46,8 @@ constructor(
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
         val em: EnergyModel = spec.loader.get().loadAndBuild()
+        val catalog = InputCatalog.forProject(em, spec.config, spec.userScenarioRepository)
         em.f_runRapidSimulation()
-        val catalog = InputCatalog.forProject(em, spec.config)
         System.out.printf(
             "[SessionService] dataset '%s' ready in %d ms (%d active GCs)%n",
             dataset,
@@ -64,5 +65,15 @@ constructor(
 
     data class DatasetRef(val id: String, val label: String)
 
-    data class DatasetSpec(val config: ProjectSettings, val label: String, val loader: Supplier<Loader>)
+    /**
+     * One dataset the service can serve. [userScenarioRepository] is the UPLUX handle the session's scenario
+     * list is built from — null when there is no user to read scenarios for, which is a normal state, not an
+     * error (see `UserSavedScenarioUtil`). Build it with `UserSavedScenarioUtil.f_getUserScenarioRepository`.
+     */
+    data class DatasetSpec(
+        val config: ProjectSettings,
+        val label: String,
+        val userScenarioRepository: UserScenarioRepository?,
+        val loader: Supplier<Loader>,
+    )
 }

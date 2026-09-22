@@ -37,7 +37,7 @@ public class HeatReductionIncreaseSlider {
     public static void setHeatDemandReduction_pct(
             EnergyModel em,
             double demandReduction_pct,
-            List<GridConnection> gcList
+            List<? extends GridConnection> gcList
     ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {

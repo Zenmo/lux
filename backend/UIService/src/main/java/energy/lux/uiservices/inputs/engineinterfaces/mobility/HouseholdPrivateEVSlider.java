@@ -43,7 +43,7 @@ public class HouseholdPrivateEVSlider {
      * (bound to {@code sl_householdPrivateEVs_pct} in Level.level.xml, NOT {@code f_setElectricCars} which is the
      * companies effect). Converts petroleum &harr; electric cars among the private-parked (driveway) fleet to hit
      * {@code roundToInt(pct/100 * privateFleet.size())} EVs, using the shuffled {@code orderedVehiclesPrivateParking}
-     * (headless stand-in for {@code zero_Interface.c_orderedVehiclesPrivateParking}). Consumption is SCALED by
+     * (headless stand-in for {@code zero_Interface.orderedCollections.orderedVehiclesPrivateParking}). Consumption is SCALED by
      * {@code ratioEVToPetroleumFuelConsumption} (not read from AVGC) to preserve the car's "size", verbatim.
      *
      * <p><b>RNG (reconstruction, flagged).</b> petroleum&rarr;EV sizes the new EV with random draws — charge power

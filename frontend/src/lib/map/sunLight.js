@@ -29,23 +29,30 @@
 
 // THE MASTER SWITCH (Auke, 27 July). The sun is off by default now, and "off" is defined right here:
 // `sunLook()` hands back the NEUTRAL row — the exact lighting the app shipped before the sun unit —
-// so with the switch off not a single light, colour or ground property is ever written to a moving
-// value. That is a one-line definition on purpose: there is then no second code path that could
-// half-light the map. `off` stays an ordinary argument, so the ramp is still testable without a clock.
-import { sunClock } from './sunClock.svelte.js'
-import { HORIZON_DEG } from './solar.js'
+// so while the shadows are not showing not a single light, colour or ground property is ever written
+// to a moving value. That is a one-line definition on purpose: there is then no second code path that
+// could half-light the map. `off` stays an ordinary argument, so the ramp is still testable without a
+// clock. WHEN the shadows show is sunClock.svelte.js' call (`shadowsVisible`), not this file's.
+import { shadowsVisible } from "./sunClock.svelte.js"
+import { HORIZON_DEG } from "./solar.js"
 
 /** Ramp break points, in degrees of sun height. Named so the read-out and this table cannot drift. */
 export const PHASE_BREAKS = { night: -6, horizon: HORIZON_DEG, golden: 6 }
 
 /** The phase in one Dutch word — the colour-free carrier of "what time of day is this". */
 export function phaseOf(elevation) {
-  // A-16 sweep: the phase is now the string-table ROW NAME, so the caller reads it with `t()` and the word
-  // follows the NL/EN switch. The four rows are `sun.phase.night|twilight|golden|day`.
-  if (elevation < PHASE_BREAKS.night) return 'sun.phase.night'
-  if (elevation < PHASE_BREAKS.horizon) return 'sun.phase.twilight'
-  if (elevation < PHASE_BREAKS.golden) return 'sun.phase.golden'
-  return 'sun.phase.day'
+    // A-16 sweep: the phase is now the string-table ROW NAME, so the caller reads it with `t()` and the word
+    // follows the NL/EN switch. The four rows are `sun.phase.night|twilight|golden|day`.
+    if (elevation < PHASE_BREAKS.night) {
+        return "sun.phase.night"
+    }
+    if (elevation < PHASE_BREAKS.horizon) {
+        return "sun.phase.twilight"
+    }
+    if (elevation < PHASE_BREAKS.golden) {
+        return "sun.phase.golden"
+    }
+    return "sun.phase.day"
 }
 
 // ── The ramp table. One row per anchor height; everything between rows is interpolated. ──────────
@@ -55,58 +62,172 @@ export function phaseOf(elevation) {
 // ml/mlI   = MapLibre light colour + intensity            (plain 3D extrusion)
 // bri/sat/hue = raster-brightness-max / raster-saturation / raster-hue-rotate (the ground)
 const RAMP = [
-  { el: -90,    amb: '#4a5f80', ambI: 0.30, sun: '#ff8a3d', sunI: 0.00, ml: '#93a7c4', mlI: 0.10, bri: 0.34, sat: -0.45, hue: -14 },
-  { el: -6,     amb: '#55688c', ambI: 0.42, sun: '#ff8a3d', sunI: 0.00, ml: '#9db0cb', mlI: 0.14, bri: 0.46, sat: -0.30, hue: -10 },
-  { el: -0.833, amb: '#8497b3', ambI: 0.75, sun: '#ff8a3d', sunI: 0.55, ml: '#ffc38a', mlI: 0.28, bri: 0.72, sat: 0.10, hue: 8 },
-  { el: 6,      amb: '#cfd8e6', ambI: 1.25, sun: '#ffb46b', sunI: 0.95, ml: '#ffe0bd', mlI: 0.40, bri: 0.92, sat: 0.06, hue: 4 },
-  { el: 20,     amb: '#ffffff', ambI: 1.70, sun: '#fff0d9', sunI: 1.25, ml: '#ffffff', mlI: 0.50, bri: 1.00, sat: 0.00, hue: 0 },
-  { el: 90,     amb: '#ffffff', ambI: 1.70, sun: '#fff6ea', sunI: 1.30, ml: '#ffffff', mlI: 0.50, bri: 1.00, sat: 0.00, hue: 0 },
+    {
+        el: -90,
+        amb: "#4a5f80",
+        ambI: 0.3,
+        sun: "#ff8a3d",
+        sunI: 0.0,
+        ml: "#93a7c4",
+        mlI: 0.1,
+        bri: 0.34,
+        sat: -0.45,
+        hue: -14,
+    },
+    {
+        el: -6,
+        amb: "#55688c",
+        ambI: 0.42,
+        sun: "#ff8a3d",
+        sunI: 0.0,
+        ml: "#9db0cb",
+        mlI: 0.14,
+        bri: 0.46,
+        sat: -0.3,
+        hue: -10,
+    },
+    {
+        el: -0.833,
+        amb: "#8497b3",
+        ambI: 0.75,
+        sun: "#ff8a3d",
+        sunI: 0.55,
+        ml: "#ffc38a",
+        mlI: 0.28,
+        bri: 0.72,
+        sat: 0.1,
+        hue: 8,
+    },
+    {
+        el: 6,
+        amb: "#cfd8e6",
+        ambI: 1.25,
+        sun: "#ffb46b",
+        sunI: 0.95,
+        ml: "#ffe0bd",
+        mlI: 0.4,
+        bri: 0.92,
+        sat: 0.06,
+        hue: 4,
+    },
+    {
+        el: 20,
+        amb: "#ffffff",
+        ambI: 1.7,
+        sun: "#fff0d9",
+        sunI: 1.25,
+        ml: "#ffffff",
+        mlI: 0.5,
+        bri: 1.0,
+        sat: 0.0,
+        hue: 0,
+    },
+    {
+        el: 90,
+        amb: "#ffffff",
+        ambI: 1.7,
+        sun: "#fff6ea",
+        sunI: 1.3,
+        ml: "#ffffff",
+        mlI: 0.5,
+        bri: 1.0,
+        sat: 0.0,
+        hue: 0,
+    },
 ]
 
 /** What the app shipped before this unit — also exactly what the instrument rule falls back to. */
-const NEUTRAL = { amb: '#ffffff', ambI: 1.7, sun: '#ffffff', sunI: 1.3, ml: '#ffffff', mlI: 0.5, bri: 1, sat: 0, hue: 0 }
+const NEUTRAL = {
+    amb: "#ffffff",
+    ambI: 1.7,
+    sun: "#ffffff",
+    sunI: 1.3,
+    ml: "#ffffff",
+    mlI: 0.5,
+    bri: 1,
+    sat: 0,
+    hue: 0,
+}
 
 const lerp = (start, end, ratio) => start + (end - start) * ratio
-const hex2rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
-const rgb2hex = (rgb) => '#' + rgb.map((channel) => Math.round(Math.min(255, Math.max(0, channel))).toString(16).padStart(2, '0')).join('')
-const mixHex = (hexA, hexB, ratio) => rgb2hex(hex2rgb(hexA).map((channel, index) => lerp(channel, hex2rgb(hexB)[index], ratio)))
+const hex2rgb = (hex) => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+]
+const rgb2hex = (rgb) =>
+    "#"
+    + rgb
+        .map((channel) =>
+            Math.round(Math.min(255, Math.max(0, channel)))
+                .toString(16)
+                .padStart(2, "0"),
+        )
+        .join("")
+const mixHex = (hexA, hexB, ratio) =>
+    rgb2hex(
+        hex2rgb(hexA).map((channel, index) =>
+            lerp(channel, hex2rgb(hexB)[index], ratio),
+        ),
+    )
 
 function rampAt(elevation) {
-  const elevationDeg = Math.max(-90, Math.min(90, elevation))
-  let index = 0
-  while (index < RAMP.length - 2 && elevationDeg > RAMP[index + 1].el) index++
-  const rowA = RAMP[index], rowB = RAMP[index + 1]
-  const ratio = rowB.el === rowA.el ? 0 : (elevationDeg - rowA.el) / (rowB.el - rowA.el)
-  return {
-    amb: mixHex(rowA.amb, rowB.amb, ratio), ambI: lerp(rowA.ambI, rowB.ambI, ratio),
-    sun: mixHex(rowA.sun, rowB.sun, ratio), sunI: lerp(rowA.sunI, rowB.sunI, ratio),
-    ml: mixHex(rowA.ml, rowB.ml, ratio), mlI: lerp(rowA.mlI, rowB.mlI, ratio),
-    bri: lerp(rowA.bri, rowB.bri, ratio), sat: lerp(rowA.sat, rowB.sat, ratio), hue: lerp(rowA.hue, rowB.hue, ratio),
-  }
+    const elevationDeg = Math.max(-90, Math.min(90, elevation))
+    let index = 0
+    while (index < RAMP.length - 2 && elevationDeg > RAMP[index + 1].el) {
+        index++
+    }
+    const rowA = RAMP[index],
+        rowB = RAMP[index + 1]
+    const ratio =
+        rowB.el === rowA.el ? 0 : (elevationDeg - rowA.el) / (rowB.el - rowA.el)
+    return {
+        amb: mixHex(rowA.amb, rowB.amb, ratio),
+        ambI: lerp(rowA.ambI, rowB.ambI, ratio),
+        sun: mixHex(rowA.sun, rowB.sun, ratio),
+        sunI: lerp(rowA.sunI, rowB.sunI, ratio),
+        ml: mixHex(rowA.ml, rowB.ml, ratio),
+        mlI: lerp(rowA.mlI, rowB.mlI, ratio),
+        bri: lerp(rowA.bri, rowB.bri, ratio),
+        sat: lerp(rowA.sat, rowB.sat, ratio),
+        hue: lerp(rowA.hue, rowB.hue, ratio),
+    }
 }
 
 /**
  * The whole look for one sun height.
  * @param {number} elevation degrees above the horizon (negative = below)
  * @param {{neutral?: boolean, off?: boolean}} opts neutral = a data layer is active, so hold the
- *        shipped lighting; off = the sun switch itself is off (defaults to the shared clock's state)
+ *        shipped lighting; off = the shadows are not showing (defaults to the shared clock's state)
  * @returns {{phase:string, neutral:boolean, off:boolean,
  *            roof:{ambientHex:string, ambientIntensity:number, sunHex:string, sunIntensity:number},
  *            mapLight:{color:string, intensity:number},
  *            ground:{brightnessMax:number, saturation:number, hueRotate:number}}}
  */
-export function sunLook(elevation, { neutral = false, off = !sunClock.enabled } = {}) {
-  const ramp = neutral || off ? NEUTRAL : rampAt(elevation)
-  return {
-    // The phase is the REAL one either way: the light may be held neutral, but the clock still tells
-    // the truth about the hour it stands at.
-    phase: phaseOf(elevation),
-    // `neutral` stays what the READER needs to know — "this light is not following the sun" — so the
-    // debug handle and any read-out keep telling the truth with the switch off.
-    neutral: neutral || off,
-    off,
-    roof: { ambientHex: ramp.amb, ambientIntensity: ramp.ambI, sunHex: ramp.sun, sunIntensity: ramp.sunI },
-    mapLight: { color: ramp.ml, intensity: ramp.mlI },
-    ground: { brightnessMax: ramp.bri, saturation: ramp.sat, hueRotate: ramp.hue },
-  }
+export function sunLook(
+    elevation,
+    { neutral = false, off = !shadowsVisible() } = {},
+) {
+    const ramp = neutral || off ? NEUTRAL : rampAt(elevation)
+    return {
+        // The phase is the REAL one either way: the light may be held neutral, but the clock still tells
+        // the truth about the hour it stands at.
+        phase: phaseOf(elevation),
+        // `neutral` stays what the READER needs to know — "this light is not following the sun" — so the
+        // debug handle and any read-out keep telling the truth with the switch off.
+        neutral: neutral || off,
+        off,
+        roof: {
+            ambientHex: ramp.amb,
+            ambientIntensity: ramp.ambI,
+            sunHex: ramp.sun,
+            sunIntensity: ramp.sunI,
+        },
+        mapLight: { color: ramp.ml, intensity: ramp.mlI },
+        ground: {
+            brightnessMax: ramp.bri,
+            saturation: ramp.sat,
+            hueRotate: ramp.hue,
+        },
+    }
 }

@@ -30,15 +30,15 @@ it to every screen is a reasonable next step and a separate decision, deliberate
 
 ## The files
 
-| file | what it is |
-| --- | --- |
-| `CalculateBar.svelte` | the module: the four states, the words, the dock that puts it under the header |
-| `types.ts` | the contract the face implements — the six props and the callback, and nothing else |
-| `CalcBarPill.svelte` | the face: the chosen design, and the argument for it in its own header |
+| file                  | what it is                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `CalculateBar.svelte` | the module: the four states, the words, the dock that puts it under the header      |
+| `types.ts`            | the contract the face implements — the six props and the callback, and nothing else |
+| `CalcBarPill.svelte`  | the face: the chosen design, and the argument for it in its own header              |
 
 The split between the module and its face survives the choice on purpose. A face is handed
 `state`, `label`, `note`, `staged`, `busy`, `ariaLabel`, `onrun` and nothing more: it decides how to
-*draw* the state, never what the state means or which words describe it. That is resolved once, in
+_draw_ the state, never what the state means or which words describe it. That is resolved once, in
 `CalculateBar.svelte`, which is what stops a redesign from quietly forking the four states or the
 Dutch that names them.
 

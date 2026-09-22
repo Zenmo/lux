@@ -4,6 +4,7 @@ import energy.lux.client.DefaultLuxClient
 import energy.lux.dto.CatalogGroup
 import energy.lux.dto.CatalogInputKind
 import energy.lux.dto.CatalogResponse
+import energy.lux.dto.ScenarioMetaData
 import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
@@ -11,13 +12,19 @@ import energy.lux.dto.DurationCurve
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
+import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
+import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValuesRequest
 import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.server.createServer
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
+import energy.lux.service.SimulationSession
+import energy.lux.service.ValuesResult
+import energy.lux.service.testSession
 import energy.lux.service.testSessionService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -54,7 +61,7 @@ class ClientRoundTripTest {
         val settings = ProjectSettings.builder().residential(false).build()
         val sessions = SessionRegistry(
             datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein") { error("unused") },
+                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
             ),
         )
         val server = createServer(sessions, 0).start()
@@ -77,7 +84,7 @@ class ClientRoundTripTest {
     @Test
     fun ktorClientFetchesResultsData() {
         val fixture = ResultsData(
-            scenario = "Custom",
+            scenarioUUID = null,
             engineVersion = "test",
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
@@ -94,7 +101,7 @@ class ClientRoundTripTest {
         try {
             val result = await { client.fetchResultsData("businesspark") }
 
-            assertEquals("Custom", result.scenario)
+            assertNull(result.scenarioUUID)
             assertEquals(1234.5, result.kpis.totalElectricityConsumed_MWh)
             assertNull(result.kpis.modelSelfSufficiency_fr)
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
@@ -119,7 +126,7 @@ class ClientRoundTripTest {
      */
     @Test
     fun ktorClientFetchesEveryScope() {
-        val area = ResultsData(scope = ResultsScope.ModelScope(), scenario = "Custom")
+        val area = ResultsData(scope = ResultsScope.ModelScope(), scenarioUUID = null)
         val gc = ResultsData(
             scope = ResultsScope.ConnectionScope(id = "GC-1"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
@@ -137,7 +144,7 @@ class ClientRoundTripTest {
         try {
             val readArea = await { client.fetchResultsData("businesspark") }
             assertInstanceOf(ResultsScope.ModelScope::class.java, readArea.scope)
-            assertEquals("Custom", readArea.scenario)
+            assertNull(readArea.scenarioUUID)
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
             assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)
@@ -168,8 +175,10 @@ class ClientRoundTripTest {
     @Test
     fun ktorClientFetchesCatalog() {
         val catalog = CatalogResponse(
-            scenario = "Custom",
-            scenarios = listOf("Huidige situatie", "Custom"),
+            scenarioUUID = null,
+            scenarios = listOf(
+                ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
+            ),
             settings = CatalogSettings(
                 timeStep_h = 0.25,
                 summerWeekNumber = 27,
@@ -221,8 +230,8 @@ class ClientRoundTripTest {
         try {
             val result = await { client.fetchCatalog("businesspark") }
 
-            assertEquals("Custom", result.scenario)
-            assertEquals(listOf("Huidige situatie", "Custom"), result.scenarios)
+            assertNull(result.scenarioUUID)
+            assertEquals(listOf("Huidige situatie"), result.scenarios.map { it.scenarioNameDutch })
             assertEquals(0.25, result.settings.timeStep_h)
             assertEquals("model", result.settings.source["timeStep_h"])
             assertEquals(1, result.tabs.size)
@@ -237,6 +246,50 @@ class ClientRoundTripTest {
                 "Met deze slider kun je instellen...",
                 result.infoTexts["householdRooftopPV"],
             )
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * The two `/values` routes over a real socket, through the compiled client: the recompute route
+     * answers results, the `?recompute=false` route answers the engine's standings.
+     */
+    @Test
+    fun ktorClientPostsAndAppliesValues() {
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(
+            base.em, base.catalog, base.dataset, base.residential, base.label,
+        ) {
+            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult =
+                if (recompute) {
+                    ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))
+                } else {
+                    ValuesResult.Applied(
+                        ValuesAppliedResponse(
+                            scenarioUUID = null,
+                            values = mapOf("household_rooftop_pv_pct" to 42.0),
+                            ranges = mapOf("household_rooftop_pv_pct" to listOf(10.0, 100.0)),
+                        )
+                    )
+                }
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val recomputed = await {
+                client.postValues("businesspark", null, arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
+            }
+            assertNull(recomputed.scenarioUUID)
+            assertEquals("test", recomputed.engineVersion)
+
+            val applied = await {
+                client.applyValues("businesspark", arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))
+            }
+            assertNull(applied.scenarioUUID)
+            assertEquals(42.0, applied.values["household_rooftop_pv_pct"])
+            assertEquals(listOf(10.0, 100.0), applied.ranges["household_rooftop_pv_pct"])
         } finally {
             client.close()
             server.stop()

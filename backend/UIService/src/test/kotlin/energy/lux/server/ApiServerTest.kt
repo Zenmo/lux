@@ -7,13 +7,17 @@ import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
+import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
+import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValuesRequest
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
+import energy.lux.service.ValuesResult
 import energy.lux.service.testSession
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
@@ -48,7 +52,7 @@ class ApiServerTest {
         val settings = ProjectSettings.builder().residential(false).build()
         val sessions = SessionRegistry(
             datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein") { error("unused") },
+                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )
@@ -64,7 +68,7 @@ class ApiServerTest {
     @Test
     fun getResultsDataReturnsTheWholeShape() {
         val results = ResultsData(
-            scenario = "Custom",
+            scenarioUUID = null,
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5),
             yearBalance_kW = arrayOf(10.0, -5.0),
         )
@@ -74,7 +78,7 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         val body = response.bodyString()
-        assertTrue(body.contains("\"scenario\":\"Custom\""), body)
+        assertTrue(body.contains("\"scenarioUUID\":null"), body)
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":1234.5"), body)
         assertTrue(body.contains("\"yearBalance_kW\":[10.0,-5.0]"), body)
         // encodeDefaults: an absent block is on the wire as an explicit null, not a missing key.
@@ -135,7 +139,7 @@ class ApiServerTest {
 
     @Test
     fun anAbsentScopeIsTheArea() {
-        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenario = "Custom"))))
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(scenarioUUID = null))))
 
         val response = handler(Request(GET, "/results-data?dataset=businesspark"))
 
@@ -308,8 +312,10 @@ class ApiServerTest {
         // Wiring + serialization only: the mapper reads live values off the model, so a bare
         // EnergyModel cannot exercise it (same as the company catalogue). Route shape is what is pinned.
         val catalog = energy.lux.dto.CatalogResponse(
-            scenario = "Custom",
-            scenarios = listOf("Huidige situatie", "Custom"),
+            scenarioUUID = null,
+            scenarios = listOf(
+                energy.lux.dto.ScenarioMetaData("11111111-1111-1111-1111-111111111111", "Huidige situatie", "Current situation", "", ""),
+            ),
             settings = energy.lux.dto.CatalogSettings(
                 timeStep_h = 0.25,
                 summerWeekNumber = 27,
@@ -354,7 +360,7 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build(), null
             ),
             "businesspark", false, "test",
         ) {
@@ -368,14 +374,76 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         val body = response.bodyString()
-        assertTrue(body.contains("\"scenario\":\"Custom\""), body)
-        assertTrue(body.contains("\"scenarios\":[\"Huidige situatie\",\"Custom\"]"), body)
+        assertTrue(body.contains("\"scenarioUUID\":null"), body)
+        assertTrue(body.contains("\"scenarioNameDutch\":\"Huidige situatie\""), body)
         assertTrue(body.contains("\"tabs\""), body)
         assertTrue(body.contains("\"sliders\""), body)
         assertTrue(body.contains("household_rooftop_pv_pct"), body)
         assertTrue(body.contains("\"settings\""), body)
         assertTrue(body.contains("\"infoTexts\""), body)
         assertTrue(body.contains("\"source\""), body)
+    }
+
+    @Test
+    fun postValuesRecomputesAndReturnsTypedResults() {
+        // Route wiring only: the real write runs the engine, so the session answers with a fixture.
+        val session = valuesSession(
+            ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/values?dataset=businesspark").body("""{"values":{"a":1.0}}""")
+        )
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenarioUUID\":null"), body)
+        assertTrue(body.contains("\"engineVersion\":\"test\""), body)
+    }
+
+    @Test
+    fun postValuesWithRecomputeFalseReturnsTheEngineStandings() {
+        val session = valuesSession(
+            ValuesResult.Applied(
+                ValuesAppliedResponse(
+                    scenarioUUID = "11111111-1111-1111-1111-111111111111",
+                    values = mapOf("a" to 1.0),
+                    ranges = mapOf("a" to listOf(0.0, 2.0)),
+                )
+            )
+        )
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/values?dataset=businesspark&recompute=false").body("""{"values":{"a":1.0}}""")
+        )
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"scenarioUUID\":\"11111111-1111-1111-1111-111111111111\""), body)
+        assertTrue(body.contains("\"values\":{\"a\":1.0}"), body)
+        assertTrue(body.contains("\"ranges\":{\"a\":[0.0,2.0]}"), body)
+    }
+
+    @Test
+    fun postValuesMalformedBodyIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(POST, "/values?dataset=businesspark").body("not-json"))
+
+        assertEquals(BAD_REQUEST, response.status)
+    }
+
+    /**
+     * A session that answers the values write from a fixture. The real [SimulationSession.updateValues]
+     * runs the engine (and can replace the model), which a bare [EnergyModel] cannot do.
+     */
+    private fun valuesSession(result: ValuesResult): SimulationSession {
+        val base = testSession(EnergyModel())
+        return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
+            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = result
+        }
     }
 
     @Test
@@ -406,7 +474,7 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build()
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build(), null
             ),
             "businesspark", false, "test",
         ) {
