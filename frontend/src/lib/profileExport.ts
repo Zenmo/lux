@@ -29,6 +29,7 @@
 //     `yyyy-MM-ddTHH:mm`, which is still ISO 8601 (local time, unspecified offset) and still sorts.
 import writeXlsxFile from 'write-excel-file/browser'
 import type { Row, SheetData } from 'write-excel-file/browser'
+import { getResultsData } from './api.js'
 import { assetFlowLabel } from './charts.js'
 import type { AssetFlow } from './charts.js'
 import { t, tf } from './i18n/labels'
@@ -222,8 +223,30 @@ export function sheetName(data: UiData): string {
     : kind === 'coop' ? t('export.sheet.coop')
       : kind === 'node' ? tf('export.sheet.node', { id })
         : t('export.sheet.area')
-  // Excel rejects : \ / ? * [ ] in a sheet name and truncates past 31 characters.
-  return raw.replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31)
+  return excelSafeName(raw, 31)
+}
+
+/** Excel rejects `: \ / ? * [ ]` in a sheet name, and truncates silently past 31 characters. */
+function excelSafeName(raw: string, maxLength: number): string {
+  return (raw || '').replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, maxLength)
+}
+
+/**
+ * ONE MEMBER'S SHEET NAME, under Excel's 31-character ceiling.
+ *
+ * The original's rule, verbatim (`f_getEnergyDataExportMap`): cut the name at 28 characters always, and if
+ * that collides with a sheet already in the book, append `(n)` where n is how many sheets already start with
+ * it — 28 + 3 = the 31 Excel allows. [taken] is the names already used, and is appended to.
+ *
+ * The original builds the name from `p_ownerID + ", " + address`; here it is `MemberSlices.label`, which the
+ * server already fills with "owner name, else address, else the id" for the chart legends.
+ */
+export function memberSheetName(label: string, taken: string[]): string {
+  const base = excelSafeName(label, 28) || '?'
+  let name = base
+  if (taken.includes(name)) name += `(${taken.filter((one) => one.startsWith(base)).length})`
+  taken.push(name)
+  return name
 }
 
 /** `Export_ModelData_<yyyyMMdd>.xlsx` — the original's own file name (`f_createExport`). */
@@ -312,16 +335,67 @@ export function buildSheet(data: UiData, selection: ReadonlySet<string>, unit: E
   return sheet
 }
 
+/** Which connections a group export writes a sheet for, and the dataset to read them from. */
+export interface PerMemberExport {
+  dataset: string
+  /** `ResultsData.members` — the ids and the labels the sheets are named after. */
+  members: readonly { id: string; label: string }[]
+}
+
+/**
+ * ONE SHEET PER CONNECTION IN THE GROUP — the original's `checkbox_exportPerGCCoop`.
+ *
+ * The year profiles of a single connection are what CONNECTION scope already serves, so this reads each
+ * member through the endpoint the results column uses for it rather than asking for a new one. That is also
+ * why it is read HERE, at the moment of export, instead of riding along in the coop payload: a member's year
+ * balance plus its asset flows measures about 2 MB of JSON, so carrying every member's would roughly double
+ * the payload of an ordinary recompute per connection — for data nothing on screen draws.
+ *
+ * Sequential on purpose. The engine answers these from one in-process model behind a `synchronized` block,
+ * so firing them in parallel would not make them land sooner, and it would hold every member's series in
+ * memory at once. [onProgress] is called before each read so the dialog can count sheets out loud.
+ *
+ * A member that fails to load is SKIPPED rather than failing the export: the group total and the members
+ * that did load are still worth having, and [onProgress] has already named the one being fetched.
+ */
+async function memberSheets(
+  perMember: PerMemberExport, selection: ReadonlySet<string>, unit: ExportUnit,
+  taken: string[], onProgress?: (done: number, total: number) => void,
+): Promise<{ data: SheetData; sheet: string }[]> {
+  const sheets: { data: SheetData; sheet: string }[] = []
+  const total = perMember.members.length
+  for (let index = 0; index < total; index++) {
+    const member = perMember.members[index]
+    onProgress?.(index + 1, total)
+    try {
+      const memberData = await getResultsData(perMember.dataset, { kind: 'gc', id: member.id }) as unknown as UiData
+      const sheet = buildSheet(memberData, selection, unit)
+      if (sheet.length > 0) sheets.push({ data: sheet, sheet: memberSheetName(member.label || member.id, taken) })
+    } catch (error) {
+      console.error(`[profile-export] could not read connection ${member.id}; its sheet is left out`, error)
+    }
+  }
+  return sheets
+}
+
 /**
  * Build the workbook and hand it to the browser's downloader.
  *
  * Resolves once the file has been offered; the dialog keeps its busy state until then, the way the original
- * held its "Excel export wordt gemaakt..." overlay.
+ * held its "Excel export wordt gemaakt..." overlay. With [perMember] the book opens on the group total and
+ * then carries a sheet per connection, which is the order the original writes them in.
  */
 export async function downloadProfileWorkbook(
   data: UiData, selection: ReadonlySet<string>, unit: ExportUnit,
+  perMember: PerMemberExport | null = null,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
   const sheet = buildSheet(data, selection, unit)
   if (sheet.length === 0) return
-  await writeXlsxFile([{ data: sheet, sheet: sheetName(data) }]).toFile(exportFileName())
+  const taken = [sheetName(data)]
+  const sheets = [{ data: sheet, sheet: taken[0] }]
+  if (perMember && perMember.members.length > 0) {
+    sheets.push(...await memberSheets(perMember, selection, unit, taken, onProgress))
+  }
+  await writeXlsxFile(sheets).toFile(exportFileName())
 }

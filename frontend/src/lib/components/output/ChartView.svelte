@@ -58,7 +58,7 @@
     type BarSpec } from '../../resultsData'
   import type { UiData } from '../../resultsUi'
 
-  let { data, sel, ctx, busy = false, previewing = false, scenarioName = null,
+  let { data, sel, ctx, busy = false, previewing = false, scenarioName = null, dataset = '', live = false,
         fit = 'dock', outerEl = undefined, reflow = 0, onlegend = undefined }: {
     data: UiData
     /** What is being looked at. Read-only here: the bar owns it. */
@@ -69,6 +69,10 @@
     previewing?: boolean
     /** Display name of the scenario on screen, for export filenames. Null on Custom and while unknown. */
     scenarioName?: string | null
+    /** Which dataset the Excel export reads a group's members from. Empty where nothing needs it. */
+    dataset?: string
+    /** Is an engine answering? The export's per-connection option reads each member live. */
+    live?: boolean
     fit?: 'dock' | 'width'
     /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
     outerEl?: HTMLElement | undefined
@@ -1391,7 +1395,7 @@
                     two-line change instead of a 300-line reflow of everything inside it. -->
 
       <!-- Outside .rc-canvas: it is a modal over the whole page, not a part of the picture. -->
-      <ProfileExportDialog open={exportOpen} {data} onclose={() => (exportOpen = false)} />
+      <ProfileExportDialog open={exportOpen} {data} {dataset} {live} onclose={() => (exportOpen = false)} />
     {/if}
 </div>
 

@@ -18,32 +18,33 @@
    */
   import { tick, untrack } from 'svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
-  import { t } from '../../i18n/labels'
+  import { t, tf } from '../../i18n/labels'
   import { defaultSelection, downloadProfileWorkbook, exportOptions } from '../../profileExport'
   import type { ExportRow, ExportUnit } from '../../profileExport'
   import type { UiData } from '../../resultsUi'
 
-  let { open = false, data, onclose }: {
+  let { open = false, data, dataset = '', live = false, onclose }: {
     open?: boolean
     /** The payload the chart behind this dialog is drawing — the export writes exactly that. */
     data: UiData
+    /** Which dataset to read the members of a group from. Only the per-connection option needs it. */
+    dataset?: string
+    /** Is an engine answering? The per-connection option reads each member live, so without one it cannot run. */
+    live?: boolean
     onclose?: () => void
   } = $props()
 
+  /** The per-connection option's key in `picked`. Not a carrier and not an asset flow — see `selection`. */
+  const PER_MEMBER = 'perMember'
+
   const options = $derived(exportOptions(data))
-  /**
-   * The original's `checkbox_exportPerGCCoop`, at group scope only. Offered and disabled rather than hidden:
-   * the option is real, and what stops it is a gap in the payload, which the sentence names. It is an
-   * ExportRow like any other so it draws through the same snippet.
-   */
-  const perMemberRow = $derived<ExportRow | null>((data.scope?.kind ?? 'model') !== 'coop' ? null : {
-    key: 'perMember', label: t('export.perMember'), disabled: true, reason: t('export.perMember.why'),
-  })
 
   let picked = $state<string[]>([])
   let unit = $state<ExportUnit>('kWh')
   let busy = $state(false)
   let failed = $state(false)
+  /** "sheet n of m" while the members are being read, so a slow group export is not a frozen button. */
+  let progress = $state<{ done: number; total: number } | null>(null)
 
   // Re-seeded every time the dialog OPENS, so a reader who unticks everything and closes does not find the
   // dialog empty next time. `untrack` keeps this keyed on `open` alone: reading the options reactively would
@@ -53,9 +54,39 @@
     untrack(() => { picked = defaultSelection(exportOptions(data)); failed = false })
   })
 
-  const selection = $derived(new Set(picked))
+  /**
+   * The series to write. [PER_MEMBER] is deliberately filtered out: it is a choice ABOUT the workbook, not a
+   * column in it, and letting it through would have `buildSheet` look for a series by that name.
+   */
+  const selection = $derived(new Set(picked.filter((key) => key !== PER_MEMBER)))
+  /**
+   * Is this row ticked? Reads `picked`, NOT `selection` — the per-connection row is a ticked choice that is
+   * deliberately not a series, so asking `selection` would draw it permanently unticked however often it was
+   * clicked.
+   */
+  const isTicked = (key: string): boolean => picked.includes(key)
   const electricityPicked = $derived(selection.has('ELECTRICITY'))
-  const canDownload = $derived(picked.length > 0 && !busy)
+  const canDownload = $derived(selection.size > 0 && !busy)
+
+  /**
+   * The original's `checkbox_exportPerGCCoop`, at group scope only: a sheet per connection beside the group
+   * total. It is an ExportRow like any other so it draws through the same snippet.
+   *
+   * Each member's year profiles are read one at a time when Download is pressed — see
+   * `profileExport.memberSheets` for why they are fetched then rather than carried in the coop payload. That
+   * read needs an engine, so without one the option is offered disabled with that as its reason rather than
+   * failing halfway through a download.
+   */
+  const members = $derived<{ id: string; label: string }[]>(
+    (data.members ?? []).map((member) => ({ id: member.id, label: member.label })),
+  )
+  const perMemberRow = $derived<ExportRow | null>((data.scope?.kind ?? 'model') !== 'coop' ? null : {
+    key: PER_MEMBER,
+    label: t('export.perMember'),
+    disabled: !live || members.length === 0,
+    reason: !live || members.length === 0 ? t('export.perMember.needsEngine') : '',
+  })
+  const perMemberPicked = $derived(perMemberRow != null && !perMemberRow.disabled && picked.includes(PER_MEMBER))
 
   function toggle(key: string): void {
     picked = picked.includes(key) ? picked.filter((one) => one !== key) : [...picked, key]
@@ -64,14 +95,18 @@
   async function download(): Promise<void> {
     busy = true
     failed = false
+    progress = null
     try {
-      await downloadProfileWorkbook(data, selection, unit)
+      const perMember = perMemberPicked ? { dataset, members } : null
+      await downloadProfileWorkbook(data, selection, unit, perMember,
+        (done, total) => (progress = { done, total }))
       onclose?.()
     } catch (error) {
       console.error('[profile-export] writing the workbook failed', error)
       failed = true
     } finally {
       busy = false
+      progress = null
     }
   }
 
@@ -112,8 +147,8 @@
 
 {#snippet checkRow(row: ExportRow)}
   <label class="pe__row" class:pe__row--dead={row.disabled}
-         data-key={row.key} data-state={row.disabled ? 'dead' : selection.has(row.key) ? 'on' : 'off'}>
-    <input type="checkbox" class="pe__box" checked={selection.has(row.key)} disabled={row.disabled || busy}
+         data-key={row.key} data-state={row.disabled ? 'dead' : isTicked(row.key) ? 'on' : 'off'}>
+    <input type="checkbox" class="pe__box" checked={isTicked(row.key)} disabled={row.disabled || busy}
            aria-describedby={row.reason ? `pe-why-${row.key}` : undefined}
            onchange={() => toggle(row.key)} />
     <span class="pe__labels">
@@ -158,7 +193,9 @@
         </span>
         <button type="button" class="pe__download" data-testid="profile-export-download"
                 disabled={!canDownload} onclick={download}>
-          {busy ? t('export.busy') : t('export.download')}
+          {#if busy && progress}{tf('export.busyMember', { done: progress.done, total: progress.total })}
+          {:else if busy}{t('export.busy')}
+          {:else}{t('export.download')}{/if}
         </button>
       </div>
 

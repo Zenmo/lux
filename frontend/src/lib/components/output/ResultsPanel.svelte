@@ -151,7 +151,7 @@
        It went around `.rc-result` before the picture left this file for ChartView (#197); it goes around
        the picture either way. -->
   <StaleChrome count={unrun} {busy}>
-    <ChartView {data} {sel} {ctx} {busy} {previewing} {scenarioName} {reflow} fit="dock" outerEl={rootEl}
+    <ChartView {data} {sel} {ctx} {busy} {previewing} {scenarioName} {dataset} {live} {reflow} fit="dock" outerEl={rootEl}
                onlegend={(rows) => (legendRows = rows)} />
   </StaleChrome>
 </div>

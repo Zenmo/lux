@@ -730,7 +730,8 @@ export const LABELS = {
   'export.busy': { nl: 'Excel export wordt gemaakt…', en: 'Creating the Excel export…' },
   /** remake — checkbox_exportPerGCCoop, offered disabled: see export.perMember.why */
   'export.perMember': { nl: 'Exporteer apart voor elke aansluiting in de groep', en: 'Export separately for every connection in the group' },
-  'export.perMember.why': { nl: 'De uitvoer bevat per aansluiting alleen weekprofielen, geen jaarprofielen — er is dus niets om per aansluiting over het jaar te schrijven.', en: 'The payload carries only week profiles per connection, no year profiles — so there is nothing to write per connection across the year.' },
+  'export.perMember.needsEngine': { nl: 'Alleen met een draaiende engine: het jaarprofiel van elke aansluiting wordt bij het downloaden opgehaald.', en: 'Only with a running engine: each connection’s year profile is fetched when you download.' },
+  'export.busyMember': { nl: 'Blad {done} van {total} wordt opgehaald…', en: 'Fetching sheet {done} of {total}…' },
   'export.nothingPicked': { nl: 'Kies minstens één profiel om te exporteren.', en: 'Pick at least one profile to export.' },
   'export.failed': { nl: 'Het exportbestand kon niet gemaakt worden.', en: 'The export file could not be created.' },
   /** remake — the sheet's first column (f_createExport) */
