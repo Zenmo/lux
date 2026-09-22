@@ -60,12 +60,13 @@ data class ResultsData(
 /**
  * One coop member's contribution, as the two week slices the profile charts draw.
  *
- * The members of a coop sum to that coop's own [ResultsData.summerWeek] / [ResultsData.winterWeek] by
- * construction: both come from the same per-connection accumulators, read once by
- * `RapidRunSerializer.memberSlices`. So the stacked view and the aggregate view are the same numbers, drawn
- * two ways — not a second calculation that could drift from the first.
+ * The members sum to the coop's own [ResultsData.summerWeek] / [ResultsData.winterWeek] by construction:
+ * both come from the same per-connection accumulators, read once by `SimulationSession.memberSlices`. So the
+ * stacked and aggregate views are the same numbers drawn two ways, not a second calculation that could drift.
  *
- * Only the WEEK slices are carried, not the year balance. See `RapidRunSerializer.memberSlices` for why.
+ * No year balance here: at ~2 MB of JSON per member it would roughly double an ordinary recompute per
+ * connection, for data nothing on screen draws. The Excel export needs it, and reads each member from
+ * CONNECTION scope at download time instead (`profileExport.memberSheets`).
  */
 @JsExport
 @Serializable
