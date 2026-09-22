@@ -1,108 +1,175 @@
 <script lang="ts">
-  // THE CONTEXT CARD that sits under the type buttons — the tab PAGE. Plain white/surface card; the type
-  // whose tab is open comes through in the title, the icon, and (via --card-hue/--card-tint) whatever
-  // controls it holds — sliders on the main screen, the e-hub body, the Bedrijfsportaal's company stack.
-  //
-  // It left ControlPanel with TypeTabs, for the same reason: the accent vars and the title are what make
-  // a page belong to its button, and a second copy of those rules is a second thing to keep true.
-  import TypeIcon from './TypeIcon.svelte'
-  import type { Snippet } from 'svelte'
+    // THE CONTEXT CARD that sits under the type buttons — the tab PAGE. Plain white/surface card; the type
+    // whose tab is open comes through in the title, the icon, and (via --card-hue/--card-tint) whatever
+    // controls it holds — sliders on the main screen, the e-hub body, the Bedrijfsportaal's company stack.
+    //
+    // It left ControlPanel with TypeTabs, for the same reason: the accent vars and the title are what make
+    // a page belong to its button, and a second copy of those rules is a second thing to keep true.
+    import TypeIcon from "./TypeIcon.svelte"
+    import type { Snippet } from "svelte"
 
-  let { id, labelledBy, type, page = undefined, title, testid = undefined, tight = false,
-        busy = false, children }: {
-    id: string
-    /** The DOM id of the tab this page belongs to (TypeTabs' `idPrefix`-`id`). */
-    labelledBy: string
-    /** Which of the four looks it wears — the same value the tab carries. */
-    type: string
-    /** Which page of that type is open, when the type has more than one. */
-    page?: string
-    title: string
-    testid?: string
-    /** Slider rows sit tighter than the card's default gap. */
-    tight?: boolean
-    busy?: boolean
-    children: Snippet
-  } = $props()
+    let {
+        id,
+        labelledBy,
+        type,
+        page = undefined,
+        title,
+        testid = undefined,
+        tight = false,
+        busy = false,
+        scroll = false,
+        children,
+    }: {
+        id: string
+        /** The DOM id of the tab this page belongs to (TypeTabs' `idPrefix`-`id`). */
+        labelledBy: string
+        /** Which of the four looks it wears — the same value the tab carries. */
+        type: string
+        /** Which page of that type is open, when the type has more than one. */
+        page?: string
+        title: string
+        testid?: string
+        /** Slider rows sit tighter than the card's default gap. */
+        tight?: boolean
+        busy?: boolean
+        /**
+         * The body scrolls and the card takes the height left where it sits, instead of growing and making
+         * its container scroll. Opt-in: the container needs a height of its own (Z1's rail), and one that
+         * is itself a scroller would end up with two scrollbars for one list.
+         */
+        scroll?: boolean
+        children: Snippet
+    } = $props()
 </script>
 
 <!-- A <div>, not a <section>: `role="tabpanel"` on a sectioning element trips Svelte's
      a11y_no_noninteractive_element_to_interactive_role check. -->
 <div
-  {id}
-  role="tabpanel"
-  aria-labelledby={labelledBy}
-  tabindex="0"
-  class="card"
-  data-type={type}
-  data-page={page}
-  data-testid={testid}>
-  <h3 class="card__title">
-    <span class="card__icon"><TypeIcon id={type} /></span>
-    <span>{title}</span>
-  </h3>
-  <div class="card__body" class:is-controls={tight} class:is-busy={busy}>{@render children()}</div>
+    {id}
+    role="tabpanel"
+    aria-labelledby={labelledBy}
+    tabindex="0"
+    class="card"
+    class:is-scroll={scroll}
+    data-type={type}
+    data-page={page}
+    data-testid={testid}
+>
+    <h3 class="card__title">
+        <span class="card__icon"><TypeIcon id={type} /></span>
+        <span>{title}</span>
+    </h3>
+    <!-- `lux-scroll` only while the body IS the scroller: the visible scrollbar is the only thing
+       saying the page continues below the fold. -->
+    <div
+        class="card__body"
+        class:is-controls={tight}
+        class:is-busy={busy}
+        class:lux-scroll={scroll}
+    >
+        {@render children()}
+    </div>
 </div>
 
 <style>
-  .card {
-    --card-tint: var(--lux-type-electricity-card);
-    --card-hue: var(--lux-type-electricity);
-    --card-accent: var(--lux-type-electricity-strong);
-    --chip-bg: var(--card-tint);
-    border: 1px solid var(--lux-border);
-    /* corner-audit: exempt — plain rounded corners, not the house-corner cut var(--lux-radius-lg)
+    .card {
+        --card-tint: var(--lux-type-electricity-card);
+        --card-hue: var(--lux-type-electricity);
+        --card-accent: var(--lux-type-electricity-strong);
+        --chip-bg: var(--card-tint);
+        border: 1px solid var(--lux-border);
+        /* corner-audit: exempt — plain rounded corners, not the house-corner cut var(--lux-radius-lg)
        carries elsewhere; redesign (issue #225 follow-up) direction for this card specifically. */
-    border-radius: 14px;
-    box-shadow: var(--lux-shadow-1);
-    /* Plain white/surface — colour lives in the title, the icon, the sliders and their badge, not the
+        border-radius: 14px;
+        box-shadow: var(--lux-shadow-1);
+        /* Plain white/surface — colour lives in the title, the icon, the sliders and their badge, not the
        card itself. */
-    background: var(--lux-surface);
-    overflow: hidden;
-  }
-  .card[data-type='warmte'] {
-    --card-tint: var(--lux-type-heat-card);
-    --card-hue: var(--lux-type-heat);
-    --card-accent: var(--lux-type-heat-strong);
-  }
-  .card[data-type='mobility'] {
-    --card-tint: var(--lux-type-transport-card);
-    --card-hue: var(--lux-type-transport);
-    --card-accent: var(--lux-type-transport-strong);
-  }
-  /* E-hub's pale teal tint, on the same card shell the other three types share. */
-  .card[data-type='ehub'] {
-    --card-tint: var(--lux-type-ehub-card);
-    --card-hue: var(--lux-type-ehub);
-    --card-accent: var(--lux-accent-fill);
-  }
-  :global([data-theme='dark']) .card {
-    --chip-bg: color-mix(in srgb, var(--card-tint) 18%, var(--lux-surface));
-  }
-  .card__title {
-    display: flex; align-items: center; gap: 10px;
-    margin: 0;
-    padding: var(--lux-space-3) var(--lux-space-4);
-    border-bottom: 1px solid var(--lux-border);
-    font: 700 var(--lux-text-xs)/1.2 var(--lux-font-display);
-    letter-spacing: 0.07em; text-transform: uppercase; color: var(--card-accent);
-  }
-  /* HolonBLOCK2CAPS carries a lot of built-in bottom leading (its line box sits well below the visible
+        background: var(--lux-surface);
+        overflow: hidden;
+        /* Never squeezed by its column: with `overflow: hidden` above, a squeeze cuts content off rather
+       than making it fit. `.card.is-scroll` overrides this. */
+        flex: none;
+    }
+    .card[data-type="warmte"] {
+        --card-tint: var(--lux-type-heat-card);
+        --card-hue: var(--lux-type-heat);
+        --card-accent: var(--lux-type-heat-strong);
+    }
+    .card[data-type="mobility"] {
+        --card-tint: var(--lux-type-transport-card);
+        --card-hue: var(--lux-type-transport);
+        --card-accent: var(--lux-type-transport-strong);
+    }
+    /* E-hub's pale teal tint, on the same card shell the other three types share. */
+    .card[data-type="ehub"] {
+        --card-tint: var(--lux-type-ehub-card);
+        --card-hue: var(--lux-type-ehub);
+        --card-accent: var(--lux-accent-fill);
+    }
+    :global([data-theme="dark"]) .card {
+        --chip-bg: color-mix(in srgb, var(--card-tint) 18%, var(--lux-surface));
+    }
+    .card__title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        padding: var(--lux-space-3) var(--lux-space-4);
+        border-bottom: 1px solid var(--lux-border);
+        font: 700 var(--lux-text-xs)/1.2 var(--lux-font-display);
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--card-accent);
+    }
+    /* HolonBLOCK2CAPS carries a lot of built-in bottom leading (its line box sits well below the visible
      glyphs), so `align-items: center` on the row centres the wrong box. line-height:1 on the word
      itself removes most of that slack; flex centring then lands on the glyphs, not the font metrics. */
-  .card__title span:last-child { line-height: 1; }
-  /* The icon rides in its own tinted chip — not a bare glyph — so it reads at a glance as "the icon
+    .card__title span:last-child {
+        line-height: 1;
+    }
+    /* The icon rides in its own tinted chip — not a bare glyph — so it reads at a glance as "the icon
      for this type," the same idea as TypeTabs' inactive icon colour, one step more concrete. */
-  .card__icon {
-    display: grid; place-items: center; flex: none;
-    width: 26px; height: 26px;
-    /* corner-audit: exempt — a small icon chip, same flat-corner direction as .card above. */
-    border-radius: 7px;
-    background: var(--chip-bg);
-    color: var(--card-accent);
-  }
+    .card__icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 26px;
+        height: 26px;
+        /* corner-audit: exempt — a small icon chip, same flat-corner direction as .card above. */
+        border-radius: 7px;
+        background: var(--chip-bg);
+        color: var(--card-accent);
+    }
 
-  .card__body { display: flex; flex-direction: column; gap: var(--lux-space-5); padding: var(--lux-space-4); }
-  .card__body.is-controls { gap: var(--lux-space-4); }
-  .card__body.is-busy { opacity: 0.6; }
+    .card__body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-5);
+        padding: var(--lux-space-4);
+    }
+    .card__body.is-controls {
+        gap: var(--lux-space-4);
+    }
+    .card__body.is-busy {
+        opacity: 0.6;
+    }
+
+    /* The card takes what is left in its column and the BODY scrolls, so the title stays put. The 180px
+     floor stops it being squeezed to its own title when what sits above is tall; past that the
+     container scrolls again. */
+    .card.is-scroll {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 180px;
+    }
+    .card.is-scroll .card__title {
+        flex: none;
+    }
+    /* overscroll-behavior keeps the wheel in the body instead of carrying on into the rail behind it. */
+    .card.is-scroll .card__body {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
 </style>

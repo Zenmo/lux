@@ -12,17 +12,7 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
-import energy.lux.engine.energyassets.J_EABuilding;
-import energy.lux.engine.energyassets.J_EAConsumption;
-import energy.lux.engine.energyassets.J_EAConversionGasBurner;
-import energy.lux.engine.energyassets.J_EAConversionGasCHP;
-import energy.lux.engine.energyassets.J_EAConversionHeatDeliverySet;
-import energy.lux.engine.energyassets.J_EAConversionHeatPump;
-import energy.lux.engine.energyassets.J_EAEV;
-import energy.lux.engine.energyassets.J_EAFuelVehicle;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.energyassets.J_EAProfile;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
@@ -186,12 +176,12 @@ public class EnergyAssetCreator {
     }
 
     // Production (PV / Wind / PT)
-    public void f_addPVProductionAsset(GridConnection parentGC, String name, double installedPower_kW, OL_PVOrientation orientation, EnergyModel energyModel) {
-        new J_EAProduction(parentGC, OL_EnergyAssetType.PHOTOVOLTAIC, name, OL_EnergyCarriers.ELECTRICITY, installedPower_kW, energyModel.p_timeParameters, f_getPVTProfilePointer(orientation, energyModel));
+    public J_EAProduction f_addPVProductionAsset(GridConnection parentGC, String name, double installedPower_kW, OL_PVOrientation orientation, EnergyModel energyModel) {
+        return new J_EAProduction(parentGC, OL_EnergyAssetType.PHOTOVOLTAIC, name, OL_EnergyCarriers.ELECTRICITY, installedPower_kW, energyModel.p_timeParameters, f_getPVTProfilePointer(orientation, energyModel));
     }
 
-    public void f_addWindProductionAsset(GridConnection parentGC, String name, double installedPower_kW, EnergyModel energyModel) {
-        new J_EAProduction(parentGC, OL_EnergyAssetType.WINDMILL, name, OL_EnergyCarriers.ELECTRICITY, installedPower_kW, energyModel.p_timeParameters, energyModel.pp_windProduction_fr);
+    public J_EAProduction f_addWindProductionAsset(GridConnection parentGC, String name, double installedPower_kW, EnergyModel energyModel) {
+        return new J_EAProduction(parentGC, OL_EnergyAssetType.WINDMILL, name, OL_EnergyCarriers.ELECTRICITY, installedPower_kW, energyModel.p_timeParameters, energyModel.pp_windProduction_fr);
     }
 
     public void f_addPTProductionAsset(GridConnection parentGC, String name, double installedPower_kW, OL_PVOrientation orientation, EnergyModel energyModel) {
@@ -367,11 +357,6 @@ public class EnergyAssetCreator {
         solarAbsorptionFactor_m2 = floorArea_m2 * avgcData.solarAbsorptionFloorSurfaceScalingFactor_fr();
 
         // Determine the heat capacity of the building based on a cooldown period
-        // Cooldown timescale as approximately 'measured' on an energy label A, free-standing, wooden house.
-        // Modern, terraced and stone houses might have longer cooldown timescale. (meaning it can more
-        // effectively buffer heat)
-        // (original comment on AVGC_data.p_buildingDefaultCooldownTimescale_hr, an agent parameter no AnyLogic
-        //  code ever reads - map_insulationLabel_cooldownPeriod_hr below is what the model actually uses.)
         switch (parentGC.p_insulationLabel) {
             case NONE:
             case UNKNOWN:
@@ -384,7 +369,6 @@ public class EnergyAssetCreator {
         double secondsPerHour = 3600;
         heatCapacity_JpK = lossFactor_WpK * secondsPerHour * buildingCooldownPeriod_hr; // as a function of LossFactor_WpK and cooldownTimescale_h
         parentGC.p_BuildingThermalAsset = new J_EABuilding(parentGC, maxPowerHeat_kW, lossFactor_WpK, energyModel.p_timeParameters, initialTemp_degC, heatCapacity_JpK, solarAbsorptionFactor_m2);
-        // Interior/exterior heat buffers left off (source has them commented out).
     }
 
     /** f_addHotWaterDemand (Functions.java:3278): DHW as a HEAT demand. Pool profile via f_getDHWProfile (null
@@ -452,13 +436,7 @@ public class EnergyAssetCreator {
         }
     }
 
-    /**
-     * f_addHeatAsset (Functions.java:2784): the heating conversion asset. Woonwijk is all GAS_BURNER (METHANE
-     * -&gt; HEAT). HYBRID/ELECTRIC heat pump + CHP ported verbatim, and DISTRICTHEAT (via
-     * {@link #f_createDefaultHeatGridNode}) + CUSTOM (via {@link #f_addCustomHeatAsset}, which throws
-     * unless overridden) since 2026-08-13 — all unexercised in the demos, no demo GC uses them.
-     * The ctors self-register on the owner GC, so discarded references are faithful. VOID in the source.
-     */
+
     public void f_addHeatAsset(GridConnection parentGC, OL_GridConnectionHeatingType heatAssetType, double maxHeatOutputPower_kW, EnergyModel energyModel, J_AVGC_data avgcData) {
         double heatOutputCapacityGasBurner_kW;
         double inputCapacityElectric_kW;
@@ -487,11 +465,6 @@ public class EnergyAssetCreator {
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 sourceAssetHeatPower_kW = 0;
                 belowZeroHeatpumpEtaReductionFactor = 1;
-
-                // No c_ambientDependentAssets.add here: the J_EA ctor self-attaches via GridConnection
-                // .f_connectToJ_EAFlex, which already adds every J_EAConversionHeatPump to that list
-                // (GridConnection.java:1027). Adding again gave a DUPLICATE entry, and removeEnergyAsset's
-                // ArrayList.remove drops only the first — leaving a stale entry on a detached asset.
                 new J_EAConversionHeatPump(parentGC, inputCapacityElectric_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
 
                 // Secondary heating asset (gas burner)
@@ -543,19 +516,15 @@ public class EnergyAssetCreator {
         }
     }
 
-    /** f_addCustomHeatAsset (Functions.java): multi-asset CUSTOM heating. Real guard — must be overridden by a
-     *  model-specific subclass; headless has none, so it throws (verbatim). */
     protected void f_addCustomHeatAsset(GridConnection parentGC, double maxHeatOutputPower_kW) {
         throw new RuntimeException("HeatingType is CUSTOM. You must override the function: f_addCustomHeatAsset!");
     }
 
-    /**
-     * The model's single HEAT grid node ("Heatgrid"), created on demand by the DISTRICTHEAT arm of
-     * {@link #f_addHeatAsset} when no HEAT-carrier node exists yet. Capacity is effectively unbounded
-     * (1e6 kW) and the location is (0,0) — a district-heat grid has no meaningful trafo position.
-     */
     protected GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
         GridNode GN_heat = energyModel.add_pop_gridNodes();
+        GN_heat.energyModel = energyModel;
+        GN_heat.onCreate();
+
         GN_heat.p_gridNodeID = "Heatgrid";
 
         // Check wether transformer capacity is known or estimated
@@ -733,5 +702,27 @@ public class EnergyAssetCreator {
             System.out.println("[Loader] WARNING: " + numTractors + " tractor(s) NOT modelled for GC "
                 + companyGridConnection.p_gridConnectionID + " (TractorProfile subsystem not ported) -> tractor petroleum under-counted");
         }
+    }
+
+    //To do: kan universeel gemaakt worden met juiste constructor voor alle energie dragers.
+    public J_EAFlexProfile f_createFlexProfileHeat(GridConnection GC, double totalHeatDemand_kWhpyr, String defaultProfilePointerName, EnergyModel energyModel){
+        //Get default profile pointer values
+        J_ProfilePointer defaultProfilePointer = energyModel.f_findProfile(defaultProfilePointerName);
+        double[] originalProfilePointerValues = defaultProfilePointer.getAllValues();
+        OL_ProfileUnits profileUnits = defaultProfilePointer.getProfileUnits();
+        double dataStartTime_h = defaultProfilePointer.getDataStartTime_h();
+        double dataTimeStep_h = defaultProfilePointer.getDataTimeStep_h();
+
+        //Create new profile values for this GCNBH specific heat profile
+        double[] profileValues_kW = new double[originalProfilePointerValues.length];
+        for(int i = 0; i < originalProfilePointerValues.length; i++){
+            profileValues_kW[i] = originalProfilePointerValues[i] * totalHeatDemand_kWhpyr;
+        }
+
+        J_ProfilePointer newProfilePointer = new J_ProfilePointer(GC.p_gridConnectionID + " " + defaultProfilePointerName + " PP", profileValues_kW, dataTimeStep_h, dataStartTime_h, OL_ProfileUnits.KW);
+        energyModel.f_addProfile(newProfilePointer);
+
+        return new J_EAFlexProfile(GC, OL_EnergyCarriers.HEAT, newProfilePointer, OL_AssetFlowCategories.spaceHeating_kW, energyModel.p_timeParameters);
+
     }
 }

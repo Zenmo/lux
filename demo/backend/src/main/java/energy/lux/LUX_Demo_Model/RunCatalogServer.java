@@ -30,14 +30,17 @@ public final class RunCatalogServer {
     private static SessionRegistry createSessionService() {
         ProjectSettings businesspark = energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder.getProjectSettings();
         ProjectSettings woonwijk = energy.lux.LUX_Demo_Model.woonwijk.ProjectSettingsBuilder.getProjectSettings();
+        ProjectSettings region = energy.lux.LUX_Demo_Model.region.ProjectSettingsBuilder.getProjectSettings();
 
         User businessparkUser = energy.lux.LUX_Demo_Model.businesspark.UserBuilder.getUser();
         User woonwijkUser = energy.lux.LUX_Demo_Model.woonwijk.UserBuilder.getUser();
+        User regionUser = energy.lux.LUX_Demo_Model.region.UserBuilder.getUser();
 
         // Null when UPLUX cannot hand one out (no user id, unreachable); that is a normal state and the
         // scenario list simply carries no user-saved scenarios.
         UserScenarioRepository businessparkScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(businessparkUser, businesspark);
         UserScenarioRepository woonwijkScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(woonwijkUser, woonwijk);
+        UserScenarioRepository regionScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(regionUser, region);
 
         var datasets = Map.of(
                 "businesspark", new SessionRegistry.DatasetSpec(businesspark, "Bedrijventerrein", businessparkScenarios, () -> Loader.builder()
@@ -50,6 +53,12 @@ public final class RunCatalogServer {
                         .project(woonwijk)
                         .user(woonwijkUser)
                         .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk())
+                        .build()),
+                "region", new SessionRegistry.DatasetSpec(region, "Regio", regionScenarios, () -> Loader.builder()
+                        .project(region)
+                        .user(regionUser)
+                        .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion())
+                        .regionModelDataReader(energy.lux.loader.datareader.regionmodeldatareader.RegionModelDataReader.builder().build())
                         .build()));
 
         SessionRegistry sessions = new SessionRegistry(datasets);

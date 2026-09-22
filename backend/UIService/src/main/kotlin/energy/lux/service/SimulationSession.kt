@@ -883,6 +883,7 @@ CatalogMapper.toResponse(catalog, em, scenarioUUID, residential)
             OL_GISObjectType.SOLARFARM,
             OL_GISObjectType.WINDFARM,
             OL_GISObjectType.BATTERY,
+            OL_GISObjectType.NEIGHBOURHOOD,
         )
     }
 }

@@ -11,6 +11,7 @@ import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
 import energy.lux.loader.gridconnectionbuilders.CustomGCBuilder;
 import energy.lux.loader.gridconnectionbuilders.ElectrolyserBuilder;
+import energy.lux.loader.gridconnectionbuilders.GCNeighbourhoodBuilder;
 import energy.lux.loader.gridconnectionbuilders.GenericCompanyBuilder;
 import energy.lux.loader.gridconnectionbuilders.HouseBuilder;
 import energy.lux.loader.gridconnectionbuilders.ParkingSpaceBuilder;
@@ -21,6 +22,7 @@ import energy.lux.loader.datareader.AVGCDataReader;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datareader.DataReader;
+import energy.lux.loader.datareader.regionmodeldatareader.RegionModelDataReader;
 
 /**
  * The Default loader thats builds the energymodel using 'helper builders' To override certain functions, 
@@ -68,6 +70,10 @@ public class Loader {
     @lombok.Builder.Default
     private final DataReader db = new DataReader();
 
+    // The region-model data reader. Null unless a project supplies one; when it is set, it runs after db.read()
+    // and adds what it read to db's own collections.
+    private final RegionModelDataReader regionModelDataReader;
+
     //Support builders
     @lombok.Builder.Default
     private final EnergyAssetCreator energyAssetCreator = new EnergyAssetCreator();
@@ -98,6 +104,8 @@ public class Loader {
     @lombok.Builder.Default
     private final HouseBuilder houseBuilder = new HouseBuilder();
     @lombok.Builder.Default
+    private final GCNeighbourhoodBuilder gcNeighbourhoodBuilder = new GCNeighbourhoodBuilder();
+    @lombok.Builder.Default
     private final CustomGCBuilder customGCBuilder = new CustomGCBuilder();
 
 
@@ -118,6 +126,9 @@ public class Loader {
 
         //Read the data Excels and CSVs
         db.read(project, user);
+
+        //Read the region model CSVs into db as well, when the project asked for them
+        if (regionModelDataReader != null) regionModelDataReader.readRegionModelData(project, user, db);
 
         // Initialize remaining-totals manager. Must precede the company creators.
         RemainingTotalsManager remainingTotalsManager = new RemainingTotalsManager(avgc_data);
@@ -148,6 +159,9 @@ public class Loader {
         // PBL lookup tables: no reader yet (no PBL sheets in the datasets and use_pbl_data is hardcoded false in DataReader),
         // so the PBL branch in f_addHeatAssetsToHouses never fires. Swap these two for the read lists once the sheets land.
         houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder, avgc_data, random, List.of(), List.of());
+
+        //Create neighbourhood GCs: empty for a project without a region model reader.
+        gcNeighbourhoodBuilder.f_createGCNeighbourhoods(db.c_GCNeighbourhood_data, energyAssetCreator, gisBuilder, avgc_data, energyModel);
 
         //Create custom GCs: LAST GC builder, so it can look up and change anything the others made.
         customGCBuilder.buildCustomGC(energyModel, energyAssetCreator, gisBuilder, avgc_data);
