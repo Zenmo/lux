@@ -1035,12 +1035,12 @@ export const LABELS = {
         en: "The CO₂ emissions the area causes through energy import: per month and per energy carrier, with the year total in tonnes.",
     },
     "info.co2.read": {
-        nl: "Kies een drager of “Totaal”. Alleen import telt (teruglevering vermindert de uitstoot niet). Elektriciteit gebruikt het uurlijkse emissieprofiel van de stroommix; de andere dragers een vaste life-cycle-factor per kWh (bv. gas 0,244 kg/kWh). Bij “Totaal” kan de maandweergave gewisseld worden naar de verdeling over de dragers.",
-        en: "Choose a carrier or “Total”. Only import counts (feed-in does not reduce the emissions). Electricity uses the hourly emission profile of the power mix; the other carriers a fixed life-cycle factor per kWh (e.g. gas 0.244 kg/kWh). Under “Total” the monthly view can be switched to the distribution across the carriers.",
+        nl: 'Kies een drager of "Totaal". Alleen import telt (teruglevering vermindert de uitstoot niet). Elektriciteit gebruikt per kwartier de emissiefactor van de Nederlandse stroommix in het gesimuleerde jaar; de andere dragers een vaste life-cycle-factor per kWh (bv. gas 0,244 kg/kWh). Vergelijk daarom alleen uitkomsten van hetzelfde jaar. Bij "Totaal" staan de dragers per maand op elkaar en kan de weergave gewisseld worden naar de verdeling over de dragers; klik op een drager in de legenda om hem te verbergen.',
+        en: 'Choose a carrier or "Total". Only import counts (feed-in does not reduce the emissions). Electricity uses, per quarter hour, the emission factor of the Dutch power mix in the simulated year; the other carriers a fixed life-cycle factor per kWh (e.g. gas 0.244 kg/kWh). So only compare results of the same year. Under "Total" the carriers are stacked per month and the view can be switched to the distribution across the carriers; click a carrier in the legend to hide it.',
     },
     "info.co2.source": {
-        nl: "AnyLogic ChartCO2. Faithful: de maand-bucketing, de import-only-regel en de factoren (life-cycle-catalogus + uurprofiel) zijn verbatim geport; warmte telt alleen mee bij echte warmtenet-levering. Niet geport: de vergelijkpijlen met de vorige run (headless is er geen vorige run) en de “custom CO₂”-toevoegingen (in de demo’s altijd leeg). Kleuren zijn het LUX-palet, in dezelfde drager-toewijzing als de sankey.",
-        en: "AnyLogic ChartCO2. Faithful: the month bucketing, the import-only rule and the factors (life-cycle catalogue + hourly profile) are ported verbatim; heat only counts on real district-heating delivery. Not ported: the comparison arrows with the previous run (headless there is no previous run) and the “custom CO₂” additions (always empty in the demos). Colours are the LUX palette, in the same carrier assignment as the sankey.",
+        nl: 'AnyLogic ChartCO2. Faithful: de maand-bucketing, de import-only-regel en de factoren (life-cycle-catalogus + kwartierprofiel van de stroommix uit NED) zijn verbatim geport; warmte telt alleen mee bij echte warmtenet-levering, behalve bij een transformator, die in zijn eigen drager meet. Niet geport: de vergelijkpijlen met de vorige run, want headless is er geen vorige run; en de "custom CO2"-toevoegingen (in de demo\'s altijd leeg). Kleuren zijn het LUX-palet, in dezelfde drager-toewijzing als de sankey.',
+        en: 'AnyLogic ChartCO2. Faithful: the month bucketing, the import-only rule and the factors (life-cycle catalogue + quarter-hour profile of the power mix from NED) are ported verbatim; heat only counts on real district-heating delivery, except at a transformer, which meters in its own carrier. Not ported: the comparison arrows with the previous run, because headless there is no previous run; and the "custom CO2" additions (always empty in the demos). Colours are the LUX palette, in the same carrier assignment as the sankey.',
     },
     "info.energyCosts.what": {
         nl: "De energiekosten van het gebied per jaar en per maand: importkosten, exportopbrengst en het netto verschil, per energiedrager of als totaal.",
@@ -1877,17 +1877,9 @@ export const LABELS = {
         nl: "Maandelijkse verdeling",
         en: "Monthly distribution",
     },
-    "results.co2.monthlyCaption": {
-        nl: "CO₂-uitstoot per maand (ton), door energie-import{suffix}.",
-        en: "CO₂ emissions per month (tonnes), from energy import{suffix}.",
-    },
-    "results.co2.allCarriersSuffix": {
-        nl: " van alle dragers",
-        en: " of all carriers",
-    },
-    "results.co2.pieCaption": {
-        nl: "Verdeling van de jaaruitstoot over de dragers (ton).",
-        en: "Distribution of the year emissions across the carriers (tonnes).",
+    "results.co2.noData": {
+        nl: "Geen CO2-gegevens in deze payload (oudere engine-snapshot).",
+        en: "No CO2 data in this payload (older engine snapshot).",
     },
     "results.costs.noCarrierData": {
         nl: "Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve dragers).",
