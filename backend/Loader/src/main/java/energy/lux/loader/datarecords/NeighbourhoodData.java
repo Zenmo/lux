@@ -5,14 +5,17 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 /**
  * NeighbourhoodData
  */
-@lombok.Builder
-@lombok.Value
+@lombok.experimental.SuperBuilder
+@lombok.Getter
+@lombok.ToString
+@lombok.EqualsAndHashCode
+@lombok.experimental.FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
 @lombok.experimental.Accessors(fluent = true)
 public class NeighbourhoodData {
 	String neighbourhoodcode;
 	String neighbourhoodname;
 	String districtcode;
-	OL_GISObjectType neighbourhoodtype; //REGION OR ANTILAYER (OR IN FUTURE GCNBH)
+	OL_GISObjectType neighbourhoodtype;
 	double latitude;
 	double longitude;
 	String polygon;
