@@ -23,43 +23,52 @@
 
    FROZEN. After E1 merges, this file is not edited by any later unit of the redesign plan.
    ============================================================ */
-.lux-root, [data-theme] {
-  /* ---------------------------------------------------------
+.lux-root,
+[data-theme] {
+    /* ---------------------------------------------------------
      1. CHARTS — unchanged, from styleguide/lux-dataviz.json.
      Series also differ in SHAPE/width/dash, never in colour alone (see charts.ts).
      --------------------------------------------------------- */
-  --dv-base: #8b8983;        /* basisbelasting */
-  --dv-hp: #0077bb;          /* warmtepomp */
-  --dv-ev: #33bbee;          /* ev */
-  --dv-pv: #fcc200;          /* pv-opwek */
-  --dv-batt: #009988;        /* batterij */
-  --dv-net: var(--lux-text);   /* netto -> themakleur, flipt met light/dark */
-  --dv-cap: #cc3311;           /* capaciteitsgrens: rode streepjeslijn + "x kVA"-label rechts */
-  /* categorisch (Tol Vibrant, kleurenblind-veilig) — vaste volgorde, niet overslaan */
-  --dv-cat-1: #009988; --dv-cat-2: #0077bb; --dv-cat-3: #33bbee; --dv-cat-4: #ee7733;
-  --dv-cat-5: #cc3311; --dv-cat-6: #ee3377; --dv-cat-7: #bbbbbb;
-  /* tariefvormen — NIET in lux-dataviz.json benoemd (afgeleid v/d categorische); TE BEVESTIGEN met Auke */
-  --dv-tarief-vast: #0077bb; --dv-tarief-dyn: #ee7733; --dv-tarief-cap: #009988; --dv-tarief-congestie: #cc3311;
+    --dv-base: #8b8983; /* basisbelasting */
+    --dv-hp: #0077bb; /* warmtepomp */
+    --dv-ev: #33bbee; /* ev */
+    --dv-pv: #fcc200; /* pv-opwek */
+    --dv-batt: #009988; /* batterij */
+    --dv-net: var(--lux-text); /* netto -> themakleur, flipt met light/dark */
+    --dv-cap: #cc3311; /* capaciteitsgrens: rode streepjeslijn + "x kVA"-label rechts */
+    /* categorisch (Tol Vibrant, kleurenblind-veilig) — vaste volgorde, niet overslaan */
+    --dv-cat-1: #009988;
+    --dv-cat-2: #0077bb;
+    --dv-cat-3: #33bbee;
+    --dv-cat-4: #ee7733;
+    --dv-cat-5: #cc3311;
+    --dv-cat-6: #ee3377;
+    --dv-cat-7: #bbbbbb;
+    /* tariefvormen — NIET in lux-dataviz.json benoemd (afgeleid v/d categorische); TE BEVESTIGEN met Auke */
+    --dv-tarief-vast: #0077bb;
+    --dv-tarief-dyn: #ee7733;
+    --dv-tarief-cap: #009988;
+    --dv-tarief-congestie: #cc3311;
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      2. VOLTAGE CLASSES — 10 steps (MapView VCLASS). VALUES UNCHANGED.
      Companion cues, already shipping and to be kept: line WIDTH (1.0 -> 6.0 px, scaled with
      zoom) and DASH pattern (none / [2,4] / [10,4] / [16,6]). The audit measured two deuteranopia
      collapses inside this ramp (50 kV vs 110 kV at 27.2, 50 kV vs 380 kV at 37.8) and both are
      already rescued by a different width AND a different dash — that is the pattern to copy.
      --------------------------------------------------------- */
-  --dv-vclass-unknown: #9a9a94;  /* onbekend/LV — width 1.0, dash [2,4] */
-  --dv-vclass-3kv:     #33bbee;  /* width 1.5, solid */
-  --dv-vclass-10kv:    #0077bb;  /* width 2.0, solid */
-  --dv-vclass-20kv:    #009988;  /* width 2.5, solid */
-  --dv-vclass-30kv:    #009988;  /* width 2.8, solid — SAME colour as 20 kV on purpose; width is the difference */
-  --dv-vclass-50kv:    #ee7733;  /* width 3.0, dash [10,4] */
-  --dv-vclass-110kv:   #ee3377;  /* width 3.5, dash [10,4] */
-  --dv-vclass-150kv:   #cc3311;  /* width 4.0, dash [10,4] */
-  --dv-vclass-220kv:   #994455;  /* width 5.0, dash [16,6] */
-  --dv-vclass-380kv:   #ffaa00;  /* width 6.0, dash [16,6] */
+    --dv-vclass-unknown: #9a9a94; /* onbekend/LV — width 1.0, dash [2,4] */
+    --dv-vclass-3kv: #33bbee; /* width 1.5, solid */
+    --dv-vclass-10kv: #0077bb; /* width 2.0, solid */
+    --dv-vclass-20kv: #009988; /* width 2.5, solid */
+    --dv-vclass-30kv: #009988; /* width 2.8, solid — SAME colour as 20 kV on purpose; width is the difference */
+    --dv-vclass-50kv: #ee7733; /* width 3.0, dash [10,4] */
+    --dv-vclass-110kv: #ee3377; /* width 3.5, dash [10,4] */
+    --dv-vclass-150kv: #cc3311; /* width 4.0, dash [10,4] */
+    --dv-vclass-220kv: #994455; /* width 5.0, dash [16,6] */
+    --dv-vclass-380kv: #ffaa00; /* width 6.0, dash [16,6] */
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      3. STATION TYPES — 7 + unknown (MapView STATION). VALUES CHANGED: the old set had two pairs
      a deuteranope cannot tell apart and one pair nobody can.
 
@@ -82,16 +91,16 @@
      COMPANION CUE, still owed by E3: radius alone does not separate these (Transport and
      Distributie both sit at 4.0), so the major types need distinct marker SHAPES.
      --------------------------------------------------------- */
-  --dv-station-hoofd:             #ffffff;  /* Hoofdstation — radius 5.0, major */
-  --dv-station-hv:                #cc3311;  /* HV-station — radius 5.5, major */
-  --dv-station-transport:         #ffaa00;  /* Transportverdeelstation — radius 4.0, major */
-  --dv-station-distributie:       #0077bb;  /* Distributieverdeelstation — radius 4.0, major */
-  --dv-station-net:               #33bbee;  /* Netstation — radius 2.6, minor */
-  --dv-station-klant:             #999999;  /* Klantstation — radius 2.2, minor */
-  --dv-station-klant-medegebruik: #882255;  /* Klantstation met medegebruik — radius 2.2, minor */
-  --dv-station-unknown:           #999999;  /* type niet herkend — same grey as Klantstation, by design */
+    --dv-station-hoofd: #ffffff; /* Hoofdstation — radius 5.0, major */
+    --dv-station-hv: #cc3311; /* HV-station — radius 5.5, major */
+    --dv-station-transport: #ffaa00; /* Transportverdeelstation — radius 4.0, major */
+    --dv-station-distributie: #0077bb; /* Distributieverdeelstation — radius 4.0, major */
+    --dv-station-net: #33bbee; /* Netstation — radius 2.6, minor */
+    --dv-station-klant: #999999; /* Klantstation — radius 2.2, minor */
+    --dv-station-klant-medegebruik: #882255; /* Klantstation met medegebruik — radius 2.2, minor */
+    --dv-station-unknown: #999999; /* type niet herkend — same grey as Klantstation, by design */
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      4. LOAD / CONGESTION RAMP — 4 ordered classes + unknown. ONE definition replacing FOUR copies
      (MapView KNEL_COLORS, MapView CONG_COLORS, MapView read-out dots, App.svelte legend swatches).
      CORRECTION (26 Jul): this header used to name overlays.ts CONGESTION_COLORS as a fifth copy that E1
@@ -113,25 +122,25 @@
      COMPANION CUE, still owed by E3: an outline-weight step or a hatch per class, exactly the way
      overlays.ts already carries `lineWidth` alongside its ramp.
      --------------------------------------------------------- */
-  --dv-load-low:     #1a9850;  /* < 60 % — roomy    (was #22c55e) */
-  --dv-load-mid:     #fee08b;  /* 60-80 %           (was #eab308) */
-  --dv-load-high:    #e08214;  /* 80-100 %          (was #f59e0b; the congestion copy had #f97316) */
-  --dv-load-over:    #a50f15;  /* >= 100 % — over   (was #dc2626) */
-  --dv-load-unknown: #6b7280;  /* no ratio known. NEVER invent "0 = lightly loaded".
+    --dv-load-low: #1a9850; /* < 60 % — roomy    (was #22c55e) */
+    --dv-load-mid: #fee08b; /* 60-80 %           (was #eab308) */
+    --dv-load-high: #e08214; /* 80-100 %          (was #f59e0b; the congestion copy had #f97316) */
+    --dv-load-over: #a50f15; /* >= 100 % — over   (was #dc2626) */
+    --dv-load-unknown: #6b7280; /* no ratio known. NEVER invent "0 = lightly loaded".
                                   The congestion copy used #9ca3af here; one grey now, this one. */
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      5. OUTAGES — 3 classes (MapView storColor, Liander iStoringen PC4, rolling 12 months).
      VALUES UNCHANGED: the audit measured the closest pair at 79.1 (our re-run: 85.8 deuteranopia,
      107.3 protanopia), so this ramp survives CVD as it stands.
      COMPANION CUE, still owed by E3: it has none at all today — a count label or a density hatch.
      --------------------------------------------------------- */
-  --dv-outage-low:  #fde68a;   /* 1-4 storingen */
-  --dv-outage-mid:  #fb923c;   /* 5-9 */
-  --dv-outage-high: #dc2626;   /* 10+ */
-  --dv-outage-line: #dc2626;   /* polygon outline for all three classes */
+    --dv-outage-low: #fde68a; /* 1-4 storingen */
+    --dv-outage-mid: #fb923c; /* 5-9 */
+    --dv-outage-high: #dc2626; /* 10+ */
+    --dv-outage-line: #dc2626; /* polygon outline for all three classes */
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      6. FEEDER LEVELS — LV / MS / HV service areas. ONE definition replacing TWO verbatim copies
      (MapView FEEDER_COLORS and App.svelte FEEDER_COLORS). VALUES UNCHANGED ON PURPOSE: LV vs MS
      measures 47.8 deuteranopia (audit: 35.9), which is thin, but only ONE level renders at a time
@@ -139,13 +148,13 @@
      Changing them would be an unforced visual change; consolidating the two copies was the fix the
      audit actually asked for. If E3 ever renders two levels at once, this needs revisiting.
      --------------------------------------------------------- */
-  --dv-feeder-lv: #0ea5e9;        /* sky */
-  --dv-feeder-ms: #8b5cf6;        /* violet */
-  --dv-feeder-hv: #ec4899;        /* roze */
-  --dv-feeder-fallback: #0ea5e9;  /* unrecognised level — deliberately LV's colour */
-  --dv-feeder-highlight: #f8fafc; /* the clicked LV->MS->HV chain, drawn on top at width 2.6 */
+    --dv-feeder-lv: #0ea5e9; /* sky */
+    --dv-feeder-ms: #8b5cf6; /* violet */
+    --dv-feeder-hv: #ec4899; /* roze */
+    --dv-feeder-fallback: #0ea5e9; /* unrecognised level — deliberately LV's colour */
+    --dv-feeder-highlight: #f8fafc; /* the clicked LV->MS->HV chain, drawn on top at width 2.6 */
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      7. BUILDING OVERLAYS — sequential (viridis) + qualitative (Okabe-Ito), from overlays.ts.
      VALUES UNCHANGED, deliberately: the audit calls overlays.ts the best-behaved file in the set
      ("move as-is; do not improve the ramps"). Viridis is perceptually uniform, CVD-safe and
@@ -155,17 +164,32 @@
      COMPANION CUE, already shipping: OverlayBucket carries `lineWidth` (0.6 + rank * 0.55) and a
      numeric `rank`, and MapOverlayStrip prints rank + swatch + width bar + range label per row.
      --------------------------------------------------------- */
-  --dv-viridis3-1: #fde725; --dv-viridis3-2: #22a884; --dv-viridis3-3: #414487;
-  --dv-viridis5-1: #fde725; --dv-viridis5-2: #7ad151; --dv-viridis5-3: #22a884;
-  --dv-viridis5-4: #2a788e; --dv-viridis5-5: #414487;
-  --dv-viridis7-1: #fde725; --dv-viridis7-2: #addc30; --dv-viridis7-3: #5ec962;
-  --dv-viridis7-4: #28ae80; --dv-viridis7-5: #21918c; --dv-viridis7-6: #31688e;
-  --dv-viridis7-7: #443983;
-  /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
-  --dv-qual-1: #e69f00; --dv-qual-2: #56b4e9; --dv-qual-3: #009e73; --dv-qual-4: #f0e442;
-  --dv-qual-5: #0072b2; --dv-qual-6: #d55e00; --dv-qual-7: #cc79a7; --dv-qual-8: #999999;
+    --dv-viridis3-1: #fde725;
+    --dv-viridis3-2: #22a884;
+    --dv-viridis3-3: #414487;
+    --dv-viridis5-1: #fde725;
+    --dv-viridis5-2: #7ad151;
+    --dv-viridis5-3: #22a884;
+    --dv-viridis5-4: #2a788e;
+    --dv-viridis5-5: #414487;
+    --dv-viridis7-1: #fde725;
+    --dv-viridis7-2: #addc30;
+    --dv-viridis7-3: #5ec962;
+    --dv-viridis7-4: #28ae80;
+    --dv-viridis7-5: #21918c;
+    --dv-viridis7-6: #31688e;
+    --dv-viridis7-7: #443983;
+    /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
+    --dv-qual-1: #e69f00;
+    --dv-qual-2: #56b4e9;
+    --dv-qual-3: #009e73;
+    --dv-qual-4: #f0e442;
+    --dv-qual-5: #0072b2;
+    --dv-qual-6: #d55e00;
+    --dv-qual-7: #cc79a7;
+    --dv-qual-8: #999999;
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      7b. PER-CONNECTION SERIES (10) — the stacked profile charts, when the reader asks a multi-GC
      selection to show its members separately ("Toon onderscheid tussen aansluitingen").
 
@@ -209,10 +233,18 @@
      an ECharts area series and the band edge that used to carry it was too loud on a jagged profile
      (see charts.ts stackedMembersOption).
      --------------------------------------------------------- */
-  --dv-gc-1: #049583; --dv-gc-2:  #c06a13; --dv-gc-3: #615eba; --dv-gc-4: #21853e; --dv-gc-5:  #a45195;
-  --dv-gc-6: #a58f02; --dv-gc-7:  #a84572; --dv-gc-8: #858405; --dv-gc-9: #0499cb; --dv-gc-10: #bf5367;
+    --dv-gc-1: #049583;
+    --dv-gc-2: #c06a13;
+    --dv-gc-3: #615eba;
+    --dv-gc-4: #21853e;
+    --dv-gc-5: #a45195;
+    --dv-gc-6: #a58f02;
+    --dv-gc-7: #a84572;
+    --dv-gc-8: #858405;
+    --dv-gc-9: #0499cb;
+    --dv-gc-10: #bf5367;
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      7c. ASSET-FLOW CATEGORIES — the per-device bands of the profile charts.
 
      Colour here follows the DEVICE, not its position in the stack: "zon" is the same amber in the year
@@ -260,62 +292,72 @@
 
      Dark is SELECTED, not flipped: same hue per category, its own lightness step against #1d1d1b.
      --------------------------------------------------------- */
-  --dv-flow-fixed-consumption:   #439fa2;  /* basisvraag        — teal          (was lightBlue) */
-  --dv-flow-batteries-charging:  #65e06e;  /* opslag in         — licht groen */
-  --dv-flow-electric-hob:        #d08439;  /* elektrisch koken  — oranje        (was peachPuff) */
-  --dv-flow-electrolyser:        #afcdf5;  /* elektrolyser      — licht azuur   (was dodgerBlue) */
-  --dv-flow-ev-charging:         #9451e8;  /* EV laden          — diep violet   (was korenbloem) */
-  --dv-flow-heat-pump:           #f386cd;  /* warmtepomp        — licht magenta (kept) */
-  --dv-flow-air-conditioning:    #c4334e;  /* koeling           — diep roze */
-  --dv-flow-batteries-discharge: #55bf5d;  /* opslag uit        — groen         (paar met opslag in) */
-  --dv-flow-chp:                 #27868f;  /* WKK               — diep teal     (was forestGreen) */
-  --dv-flow-pv:                  #fcd268;  /* zon               — licht goud    (was gold) */
-  --dv-flow-v2g:                 #bc40ea;  /* vehicle-to-grid   — orchidee      (kept) */
-  --dv-flow-wind:                #9cc6ee;  /* wind              — hemelsblauw   (was lightSkyBlue) */
-  --dv-flow-diesel-generator:    #c6bcaf;  /* dieselgenerator   — licht warm grijs (was puur grijs) */
-  --dv-flow-methane-generator:   #9f5e45;  /* gasgenerator      — diep bruin    (was tan) */
-  --dv-flow-hydrogen-fuelcell:   #f44c6b;  /* H2-brandstofcel   — karmijn */
-  --dv-flow-district-heat:       #cf8352;  /* warmtenet         — niet-elektrisch, nooit in deze twee stacks */
-  --dv-flow-pt-heat:             #d9736d;  /* zonnecollector    — niet-elektrisch, idem */
+    --dv-flow-fixed-consumption: #439fa2; /* basisvraag        — teal          (was lightBlue) */
+    --dv-flow-batteries-charging: #65e06e; /* opslag in         — licht groen */
+    --dv-flow-electric-hob: #d08439; /* elektrisch koken  — oranje        (was peachPuff) */
+    --dv-flow-electrolyser: #afcdf5; /* elektrolyser      — licht azuur   (was dodgerBlue) */
+    --dv-flow-ev-charging: #9451e8; /* EV laden          — diep violet   (was korenbloem) */
+    --dv-flow-heat-pump: #f386cd; /* warmtepomp        — licht magenta (kept) */
+    --dv-flow-air-conditioning: #c4334e; /* koeling           — diep roze */
+    --dv-flow-batteries-discharge: #55bf5d; /* opslag uit        — groen         (paar met opslag in) */
+    --dv-flow-chp: #27868f; /* WKK               — diep teal     (was forestGreen) */
+    --dv-flow-pv: #fcd268; /* zon               — licht goud    (was gold) */
+    --dv-flow-v2g: #bc40ea; /* vehicle-to-grid   — orchidee      (kept) */
+    --dv-flow-wind: #9cc6ee; /* wind              — hemelsblauw   (was lightSkyBlue) */
+    --dv-flow-diesel-generator: #c6bcaf; /* dieselgenerator   — licht warm grijs (was puur grijs) */
+    --dv-flow-methane-generator: #9f5e45; /* gasgenerator      — diep bruin    (was tan) */
+    --dv-flow-hydrogen-fuelcell: #f44c6b; /* H2-brandstofcel   — karmijn */
+    --dv-flow-district-heat: #cf8352; /* warmtenet         — niet-elektrisch, nooit in deze twee stacks */
+    --dv-flow-pt-heat: #d9736d; /* zonnecollector    — niet-elektrisch, idem */
 
-  /* ---------------------------------------------------------
+    /* ---------------------------------------------------------
      8. SINGLE MARKERS AND SCRIMS — the leftovers that are one colour each, not a ramp.
      VALUES UNCHANGED. `--dv-unknown` is one token for what was written twice (MapView
      OVERLAY_UNKNOWN and overlays.ts OVERLAY_UNKNOWN_COLOR — same hex, two places).
      --------------------------------------------------------- */
-  --dv-unknown: #6b7280;                          /* "no value for this object" — always its own legend row, never a bucket */
-  --dv-marker-charger: #a855f7;                   /* laadpunt-dot; radius grows with the number of points */
-  --dv-marker-charger-halo: #ffffff;              /* 1.5 px stroke around it, so it reads on any basemap */
-  --dv-marker-attach: #9a9a94;                    /* aansluitbrug-lijntje — same hex as --dv-vclass-unknown, on purpose */
+    --dv-unknown: #6b7280; /* "no value for this object" — always its own legend row, never a bucket */
+    --dv-marker-charger: #a855f7; /* laadpunt-dot; radius grows with the number of points */
+    --dv-marker-charger-halo: #ffffff; /* 1.5 px stroke around it, so it reads on any basemap */
+    --dv-marker-attach: #9a9a94; /* aansluitbrug-lijntje — same hex as --dv-vclass-unknown, on purpose */
 
-  /* De vier LOSSE assets met een eigen omtrek op de kaart (/geo.connections[].gisType). Elk paar is een vulling
+    /* De vier LOSSE assets met een eigen omtrek op de kaart (/geo.connections[].gisType). Elk paar is een vulling
      plus een lijn: de vulling alleen is te zacht om op de lichte en de donkere ondergrond allebei te lezen, de
      lijn geeft hem op beide een rand. Windpark is met opzet wit-met-zwart (Auke); de andere twee dragen de
      gebruikelijke kleur van hun soort, iets gedempt zodat ze naast de pand-vlakken niet gaan schreeuwen. */
-  /* Alle vier een kwart naar wit toe, zodat ze naast elkaar even hard aankomen. Zonnepark en netbatterij
+    /* Alle vier een kwart naar wit toe, zodat ze naast elkaar even hard aankomen. Zonnepark en netbatterij
      zijn de ijk (Auke: "perfect"); laadpaal en windpark zijn daar naartoe gehaald. Voor het windpark kan dat
      niet met MEER wit - het WAS al wit - dus daar gaat het de andere kant op: een zachte gebroken-wit in
      plaats van bijna-papierwit. Het blijft de witte van de vier, alleen zonder de gloed. De lijnen blijven
      zoals ze waren; die dragen de vorm en zijn juist wat de zachtere vullingen scherp houdt. */
-  --dv-gis-charger: #cea0fa;                      /* laadpaal    — paars, nog een kwart naar wit (was #be80f9) */
-  --dv-gis-charger-line: #6b21a8;
-  --dv-gis-solarfarm: #f2d890;                    /* zonnepark   — goudgeel, nog een kwart naar wit (was #eecb6b) */
-  --dv-gis-solarfarm-line: #8a6412;
-  --dv-gis-windfarm: #eef1f6;                     /* windpark    — wit met net genoeg lucht erin: #f4f6f9 gloeide,
+    --dv-gis-charger: #cea0fa; /* laadpaal    — paars, nog een kwart naar wit (was #be80f9) */
+    --dv-gis-charger-line: #6b21a8;
+    --dv-gis-solarfarm: #f2d890; /* zonnepark   — goudgeel, nog een kwart naar wit (was #eecb6b) */
+    --dv-gis-solarfarm-line: #8a6412;
+    --dv-gis-windfarm: #eef1f6; /* windpark    — wit met net genoeg lucht erin: #f4f6f9 gloeide,
                                                      #e4e8ee sloeg door naar grijs; dit ligt daartussen */
-  --dv-gis-windfarm-line: #3a4250;                /* was #10141a: puur zwart was harder dan de andere drie lijnen */
-  --dv-gis-battery: #ee9d99;                      /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
-  --dv-gis-battery-line: #7d221e;
-  /* De buurt (GCNeighborhood) hoort niet bij de vier hierboven: dat zijn losse objecten OP de kaart, dit is
+    --dv-gis-windfarm-line: #3a4250; /* was #10141a: puur zwart was harder dan de andere drie lijnen */
+    --dv-gis-battery: #ee9d99; /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
+    --dv-gis-battery-line: #7d221e;
+    /* De buurt (GCNeighborhood) hoort niet bij de vier hierboven: dat zijn losse objecten OP de kaart, dit is
      een vlak waar alle panden IN liggen. Daarom de standaardkleur teal — dezelfde familie als de panden —
      maar als grondvlak onder alles, met een duidelijke lijn: de vulling staat op lage dekking zodat de
      panden erbovenop leesbaar blijven, en de omtrek draagt de vorm. */
-  --dv-gis-neighbourhood: #2fa4a9;                /* buurt — teal, de standaardkleur */
-  --dv-gis-neighbourhood-line: #0b5f63;
-  --dv-scrim-hatch: rgba(12, 16, 22, 0.62);       /* hatch fill behind pattern-filled polygons */
-  --dv-scrim-station-ring: rgba(6, 10, 15, 0.85); /* dark ring that keeps station dots readable on a light basemap */
+    --dv-gis-neighbourhood: #2fa4a9; /* buurt — teal, de standaardkleur */
+    --dv-gis-neighbourhood-line: #0b5f63;
+    --dv-scrim-hatch: rgba(
+        12,
+        16,
+        22,
+        0.62
+    ); /* hatch fill behind pattern-filled polygons */
+    --dv-scrim-station-ring: rgba(
+        6,
+        10,
+        15,
+        0.85
+    ); /* dark ring that keeps station dots readable on a light basemap */
 
-  /* NOT here, on purpose: the four raster-basemap background colours in MapView.svelte
+    /* NOT here, on purpose: the four raster-basemap background colours in MapView.svelte
      (#0a0d12 dark, #dfe4ea light, #e8e5dd PDOK grijs, #c2c6b6 luchtfoto). They are matched to
      third-party tile imagery, not to the LUX palette; tokenising them would make the map flash the
      wrong colour under PDOK and aerial. Audit section 2.4: leave them literal, with a comment. */
@@ -332,26 +374,34 @@
    This block must stay AFTER the base block: both are specificity 0-1-0, so source order decides.
    ============================================================ */
 [data-theme="light"] {
-  --dv-gc-1: #0ca692; --dv-gc-2:  #d47d2e; --dv-gc-3: #4c469f; --dv-gc-4: #1f843d; --dv-gc-5:  #a9559a;
-  --dv-gc-6: #aa9408; --dv-gc-7:  #9d3a68; --dv-gc-8: #939205; --dv-gc-9: #059fd4; --dv-gc-10: #cd5f73;
+    --dv-gc-1: #0ca692;
+    --dv-gc-2: #d47d2e;
+    --dv-gc-3: #4c469f;
+    --dv-gc-4: #1f843d;
+    --dv-gc-5: #a9559a;
+    --dv-gc-6: #aa9408;
+    --dv-gc-7: #9d3a68;
+    --dv-gc-8: #939205;
+    --dv-gc-9: #059fd4;
+    --dv-gc-10: #cd5f73;
 
-  /* 7c on white — same hue AND same lightness ORDER per device as the dark set, re-solved against white.
+    /* 7c on white — same hue AND same lightness ORDER per device as the dark set, re-solved against white.
      All >= 3.1:1 on #ffffff; see the before/after table in 7c for what that headroom bought. */
-  --dv-flow-fixed-consumption:   #286668;
-  --dv-flow-batteries-charging:  #429949;
-  --dv-flow-electric-hob:        #895522;
-  --dv-flow-electrolyser:        #3f89e8;
-  --dv-flow-ev-charging:         #5c229b;
-  --dv-flow-heat-pump:           #c03498;
-  --dv-flow-air-conditioning:    #7b1b2e;
-  --dv-flow-batteries-discharge: #3d8f44;
-  --dv-flow-chp:                 #104b51;
-  --dv-flow-pv:                  #b28d22;
-  --dv-flow-v2g:                 #722290;
-  --dv-flow-wind:                #448bcb;
-  --dv-flow-diesel-generator:    #867f76;
-  --dv-flow-methane-generator:   #5c3424;
-  --dv-flow-hydrogen-fuelcell:   #b12243;
-  --dv-flow-district-heat:       #b06030;
-  --dv-flow-pt-heat:             #c0504a;
+    --dv-flow-fixed-consumption: #286668;
+    --dv-flow-batteries-charging: #429949;
+    --dv-flow-electric-hob: #895522;
+    --dv-flow-electrolyser: #3f89e8;
+    --dv-flow-ev-charging: #5c229b;
+    --dv-flow-heat-pump: #c03498;
+    --dv-flow-air-conditioning: #7b1b2e;
+    --dv-flow-batteries-discharge: #3d8f44;
+    --dv-flow-chp: #104b51;
+    --dv-flow-pv: #b28d22;
+    --dv-flow-v2g: #722290;
+    --dv-flow-wind: #448bcb;
+    --dv-flow-diesel-generator: #867f76;
+    --dv-flow-methane-generator: #5c3424;
+    --dv-flow-hydrogen-fuelcell: #b12243;
+    --dv-flow-district-heat: #b06030;
+    --dv-flow-pt-heat: #c0504a;
 }

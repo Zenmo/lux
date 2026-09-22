@@ -8,37 +8,51 @@
 // plain module that READS `langState.current` — which is what `t()` in labels.ts does — is still reactive
 // inside a component. That is what makes the switch re-render every visible label without a page reload.
 
-export type Lang = 'nl' | 'en'
+export type Lang = "nl" | "en"
 
 /** The offered languages, in the order the switch cycles through them. */
-export const LANGS: readonly Lang[] = ['nl', 'en']
+export const LANGS: readonly Lang[] = ["nl", "en"]
 
 export function isLang(v: unknown): v is Lang {
-  return v === 'nl' || v === 'en'
+    return v === "nl" || v === "en"
 }
 
-const KEY = 'lux-lang'
+const KEY = "lux-lang"
 
 /** `nl` ships as the default — this is a Dutch grid/energy-transition tool; English is the second reading. */
-export const langState = $state<{ current: Lang }>({ current: 'nl' })
+export const langState = $state<{ current: Lang }>({ current: "nl" })
 
 /** Called once at start-up (main.js), next to initTheme(): restore the saved choice, else stay Dutch. */
 export function initLang(): void {
-  let initial: Lang = 'nl'
-  try {
-    const saved = localStorage.getItem(KEY)
-    if (isLang(saved)) initial = saved
-  } catch { /* ignore */ }
-  apply(initial)
+    let initial: Lang = "nl"
+    try {
+        const saved = localStorage.getItem(KEY)
+        if (isLang(saved)) {
+            initial = saved
+        }
+    } catch {
+        /* ignore */
+    }
+    apply(initial)
 }
 
 /** Switch the UI language. A no-op when it is already the active one. */
 export function setLanguage(lang: Lang): void {
-  if (lang !== langState.current) apply(lang)
+    if (lang !== langState.current) {
+        apply(lang)
+    }
 }
 
 function apply(lang: Lang): void {
-  langState.current = lang
-  try { document.documentElement.lang = lang } catch { /* ignore */ }
-  try { localStorage.setItem(KEY, lang) } catch { /* ignore */ }
+    langState.current = lang
+    try {
+        document.documentElement.lang = lang
+    } catch {
+        /* ignore */
+    }
+    try {
+        localStorage.setItem(KEY, lang)
+    } catch {
+        /* ignore */
+    }
 }
