@@ -9,10 +9,12 @@
    * The asset-profile section appears only while electricity is ticked, exactly as the original hid
    * `gr_exportAssetFlows` behind `checkbox_electricity`.
    *
-   * A row the payload cannot answer is drawn disabled WITH ITS REASON rather than dropped — the same rule
+   * A row the payload cannot answer is drawn disabled rather than dropped — the same rule
    * `CapexConfigModal` follows, and for the same reason: a reader whose scenario has no wind should see that
-   * wind was considered. Colour carries nothing here; a ticked row is the tick plus a bold label, a disabled
-   * one is an empty box, a faint label and a sentence.
+   * wind was considered. It is NOT spelled out per row: the sentence was the same for all fifteen of them
+   * and said less than the grey row already does. Only the per-connection option keeps a written reason,
+   * because that one is particular. Colour carries nothing here; a ticked row is the tick plus a bold label,
+   * a disabled one is an empty box and a faint label.
    */
   import { tick, untrack } from 'svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
@@ -73,6 +75,22 @@
     }
   }
 
+  /**
+   * MOVE THE WHOLE DIALOG TO `document.body`.
+   *
+   * Without this it renders inside `<main>`, which `App.svelte` makes a stacking context at z-20 — so the
+   * scrim's own z-index is scored INSIDE that context and the header (z-30) and the map's layer, building
+   * and filter buttons (z-26) both draw over the card and keep taking clicks through it. The same trap
+   * `App.svelte` documents for the Bedrijfsportaal, which solves it by raising `<main>` itself.
+   *
+   * A modal is not part of the picture it was opened from, so it goes to the root instead: at body level the
+   * z-index means what it says, and one scrim covers and blocks everything behind it.
+   */
+  function portal(node: HTMLElement): { destroy: () => void } {
+    document.body.appendChild(node)
+    return { destroy: () => node.remove() }
+  }
+
   let card = $state<HTMLDivElement | undefined>(undefined)
   let closeButton = $state<HTMLButtonElement | undefined>(undefined)
   $effect(() => { if (open) void tick().then(() => closeButton?.focus()) })
@@ -96,17 +114,17 @@
   <label class="pe__row" class:pe__row--dead={row.disabled}
          data-key={row.key} data-state={row.disabled ? 'dead' : selection.has(row.key) ? 'on' : 'off'}>
     <input type="checkbox" class="pe__box" checked={selection.has(row.key)} disabled={row.disabled || busy}
-           aria-describedby={row.disabled ? `pe-why-${row.key}` : undefined}
+           aria-describedby={row.reason ? `pe-why-${row.key}` : undefined}
            onchange={() => toggle(row.key)} />
     <span class="pe__labels">
       <span class="pe__label">{row.label}</span>
-      {#if row.disabled}<span class="pe__why" id={`pe-why-${row.key}`}>{row.reason}</span>{/if}
+      {#if row.reason}<span class="pe__why" id={`pe-why-${row.key}`}>{row.reason}</span>{/if}
     </span>
   </label>
 {/snippet}
 
 {#if open}
-  <div class="pe__scrim" data-testid="profile-export-scrim" role="presentation"
+  <div class="pe__scrim" data-testid="profile-export-scrim" role="presentation" use:portal
        onclick={(event) => { if (event.target === event.currentTarget) onclose?.() }}
        onkeydown={onKeydown}>
     <div bind:this={card} class="pe" role="dialog" aria-modal="true" aria-labelledby="pe-title"

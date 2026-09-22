@@ -68,13 +68,18 @@ const FLOW_ORDER: readonly string[] = [
   'methaneGeneratorProductionElectric_kW', 'hydrogenFuelCellProductionElectric_kW',
 ]
 
-/** One tickable row of the dialog. A row the payload cannot answer is offered disabled, with its reason. */
+/** One tickable row of the dialog. A row the payload cannot answer is offered disabled rather than dropped. */
 export interface ExportRow {
   /** A carrier code (`ELECTRICITY`) or an asset-flow category (`pvProductionElectric_kW`). */
   key: string
   label: string
   disabled: boolean
-  /** Why it is disabled, in words. Empty when it is not. */
+  /**
+   * Why it is disabled, in words, for the rows that carry one. Empty for the carrier and profile rows: the
+   * reason is the same sentence for every one of them, and repeating it up to fifteen times down the dialog
+   * said less than the grey row already does. The one row that keeps it is the per-connection option, where
+   * the reason is particular and would not be guessable.
+   */
   reason: string
 }
 
@@ -150,6 +155,7 @@ function flowSeries(data: UiData): Map<string, ExportSeries> {
  *
  * Rows it cannot answer are listed disabled rather than dropped: the reader of a scenario without wind
  * should see that wind was considered and is not there, which is the same rule `CapexConfigModal` follows.
+ * They carry no [ExportRow.reason] — see that field for why.
  */
 export function exportOptions(data: UiData): ExportOptions {
   const carriers = carrierSeries(data)
@@ -159,13 +165,13 @@ export function exportOptions(data: UiData): ExportOptions {
       key,
       label: t(CARRIER_LABEL[key] ?? 'carrier.electricity'),
       disabled: !carriers.has(key),
-      reason: carriers.has(key) ? '' : t('export.reason.noCarrierSeries'),
+      reason: '',
     })),
     flows: FLOW_ORDER.map((key) => ({
       key,
       label: assetFlowLabel(key),
       disabled: !flows.has(key),
-      reason: flows.has(key) ? '' : t('export.reason.noFlowSeries'),
+      reason: '',
     })),
   }
 }
