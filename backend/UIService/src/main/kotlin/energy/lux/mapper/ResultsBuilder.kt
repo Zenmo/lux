@@ -363,12 +363,32 @@ class ResultsBuilder {
             if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) continue
             if (carrier == OL_EnergyCarriers.HEAT && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue
             val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(carrier) ?: continue
-            val monthlyKilograms = RapidRunSerializer.monthlyCo2Of(energyModel, accumulator.timeSeries_kW, accumulator.signalResolution_h, carrier)
-            var totalKilograms = 0.0
-            for (monthlyValue in monthlyKilograms) totalKilograms += monthlyValue
-            carrierDtos.add(Co2CarrierDto(carrier.toString(), monthlyKilograms.toList(), finiteOrNull(totalKilograms)))
+            carrierDtos.add(co2CarrierDto(energyModel, accumulator, carrier))
         }
         return Co2Dto(carrierDtos)
+    }
+
+    fun nodeCo2Dto(energyModel: EnergyModel, gridNode: GridNode): Co2Dto? {
+        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode) ?: return null
+        val carrier =
+            if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
+        return Co2Dto(listOf(co2CarrierDto(energyModel, accumulator, carrier)))
+    }
+
+    private fun co2CarrierDto(
+        energyModel: EnergyModel,
+        accumulator: ZeroAccumulator,
+        carrier: OL_EnergyCarriers,
+    ): Co2CarrierDto {
+        val monthlyKilograms = RapidRunSerializer.monthlyCo2Of(
+            energyModel,
+            accumulator.timeSeries_kW,
+            accumulator.signalResolution_h,
+            carrier,
+        )
+        var totalKilograms = 0.0
+        for (monthlyValue in monthlyKilograms) totalKilograms += monthlyValue
+        return Co2CarrierDto(carrier.toString(), monthlyKilograms.toList(), finiteOrNull(totalKilograms))
     }
 
     fun modelCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto {

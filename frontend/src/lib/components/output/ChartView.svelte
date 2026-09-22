@@ -61,6 +61,8 @@
         co2MonthlyOption,
         co2PieOption,
         co2TotalKg,
+        co2CarrierColorVar,
+        ecName,
         assetName,
         energyCostsOption,
         energyCostsTotals,
@@ -581,6 +583,11 @@
             ? sel.carrier
             : "ELECTRICITY",
     )
+    const co2CarrierLabel = $derived(
+        co2Effective === "Totaal"
+            ? t("common.allCarriers")
+            : ecName(co2Effective),
+    )
     const ecEffective = $derived<string>(
         sel.carrier
             && (sel.carrier === "Totaal" || ecCarriers.includes(sel.carrier))
@@ -865,10 +872,11 @@
             ]
         }
         if (c === "co2" && co2Carriers.length > 0) {
+            const kilograms = co2TotalKg(data.co2, co2Effective)
             return [
                 {
                     label: t("results.co2.kpiLabel"),
-                    value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000),
+                    value: fmt2f(kilograms / 1000),
                     unit: "ton",
                     featured: true,
                 },
@@ -1139,6 +1147,24 @@
             }))
             return g
         }
+        if (c === "co2" && co2Effective === "Totaal") {
+            const allCarriersKg = co2TotalKg(data.co2, "Totaal")
+            g.co2 = (data.co2?.carriers ?? []).map((carrier) => {
+                const name = ecName(carrier.carrier ?? "?")
+                const carrierKg = carrier.total_kg ?? 0
+                return {
+                    label: name,
+                    colorVar: co2CarrierColorVar(carrier.carrier ?? ""),
+                    toggle: name,
+                    value: `${fmt2f(carrierKg / 1000)} ton`,
+                    share:
+                        allCarriersKg > 0
+                            ? `${fmt1((carrierKg / allCarriersKg) * 100)} %`
+                            : "",
+                }
+            })
+            return g
+        }
         return g
     })
     /** Every row once, panels flattened away — the search index lists names, not places. */
@@ -1352,6 +1378,7 @@
         void sel.chart
         void sel.view
         void sel.page
+        void sel.carrier
         void splitOn
         hiddenSeries = []
     })
@@ -2392,32 +2419,44 @@
                         </p>
                     {/if}
                 {:else if sel.chart === "co2"}
-                    {#if co2Carriers.length === 0}
+                    {#if !data.co2}
+                        <p class="rc-empty__note">{t("results.co2.noData")}</p>
+                    {:else if co2Carriers.length === 0}
                         <p class="rc-empty__note">
                             {t("results.co2.emptyTitle")}
                         </p>
-                    {:else if co2Effective === "Totaal" && sel.view === "verdeling"}
-                        <p class="rc-note">{t("results.co2.pieCaption")}</p>
-                        <ChartPanel
-                            build={() => co2PieOption(data.co2)}
-                            height={chartH("co2")}
-                            label={`${t("results.chartTitle.co2")} ${t("common.allCarriers")}`}
-                        />
+                    {:else if co2Effective === "Totaal" && (sel.view === "verdeling" || !isFullYear)}
+                        <!-- A run shorter than a year has no monthly picture, so Totaal falls back to the split across carriers. -->
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.pie")}</p>
+                            <ChartPanel
+                                build={() => co2PieOption(data.co2)}
+                                height={chartH("co2")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.co2")} ${t("common.allCarriers")}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.co2 ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {:else if isFullYear}
-                        <p class="rc-note">
-                            {tf("results.co2.monthlyCaption", {
-                                suffix:
-                                    co2Effective === "Totaal"
-                                        ? t("results.co2.allCarriersSuffix")
-                                        : "",
-                            })}
-                        </p>
-                        <ChartPanel
-                            build={() =>
-                                co2MonthlyOption(data.co2, co2Effective)}
-                            height={chartH("co2")}
-                            label={`${t("results.chartTitle.co2")} ${co2Effective}`}
-                        />
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
+                            <ChartPanel
+                                build={() =>
+                                    co2MonthlyOption(data.co2, co2Effective)}
+                                height={chartH("co2")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.co2")} ${co2CarrierLabel}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.co2 ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {/if}
                 {:else if sel.chart === "energyCosts"}
                     {#if !data.costs?.energy || ecCarriers.length === 0}
