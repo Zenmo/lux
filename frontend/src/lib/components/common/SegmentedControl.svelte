@@ -148,8 +148,9 @@
 <!-- Glyph set kept deliberately small — a shape is added only when a specific segment needs one:
        · lock    — this app's own honesty mark for a choice the engine refuses;
        · factory — the business-park area choice;
-       · home    — the residential area choice.
-     All three share one drawing language: 24x24 box, no fill, currentColor stroke at 2, so they inherit
+       · home    — the residential area choice;
+       · region  — the region area choice.
+     All four share one drawing language: 24x24 box, no fill, currentColor stroke at 2, so they inherit
      the segment's ink and its chosen/unchosen state without a rule of their own. -->
 {#snippet glyph(name)}
   {#if name === 'lock'}
@@ -160,6 +161,9 @@
   {:else if name === 'home'}
     <!-- Roof, two walls, a door — the plainest house that still reads as one at 14 px. -->
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+  {:else if name === 'region'}
+    <!-- A folded map with one internal border: an AREA of buurten, not a single building. -->
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.5 9 4l6 2.5L22 4v13.5L15 20l-6-2.5L2 20z"/><path d="M9 4v13.5"/><path d="M15 6.5V20"/></svg>
   {/if}
 {/snippet}
 

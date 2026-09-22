@@ -25,6 +25,7 @@ import energy.lux.loader.datarecords.ChargingstationData;
 import energy.lux.loader.datarecords.CustomProfileData;
 import energy.lux.loader.datarecords.DefaultProfilesData;
 import energy.lux.loader.datarecords.ElectrolyserData;
+import energy.lux.loader.datarecords.GCNeighbourhoodData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 import energy.lux.loader.datarecords.ParcelData;
@@ -44,6 +45,7 @@ public class DataReader implements AutoCloseable {
     public DefaultProfilesData defaultProfiles_data;
     public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
     public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
+    public final List<GCNeighbourhoodData> c_GCNeighbourhood_data = new ArrayList<>();
     public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
     public final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
     public final List<BuildingData> c_houseBuilding_data = new ArrayList<>();
@@ -158,6 +160,8 @@ public class DataReader implements AutoCloseable {
                     .defaultHouseCookingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_cooking_demand"))
                     .defaultOfficeElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("building_e_demand_other"))
                     .defaultBuildingHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("building_h_demand"))
+                    .defaultIndustryOtherElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_e_demand"))
+                    .defaultIndustryOtherHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_h_demand"))
                     .truckTripsCSV(truckTripsCSV)
                     .householdTripsCSV(householdTripsCSV)
                     .cookingPatternCSV(cookingPatternCSV)
