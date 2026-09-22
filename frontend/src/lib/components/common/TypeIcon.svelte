@@ -3,9 +3,8 @@
   // square box; the e-hub diamond nearly fills it, so the other three use a tighter viewBox to read at
   // the same visual size — only the framing changed, not the paths themselves.
   //
-  // `size` is the edge of that box in px. 19 is the card header's own size and stays the default, so
-  // adding the prop changed nothing that already used this; TypeTabs asks for a larger one, because the
-  // glyph is what a type button is read by at a glance (the word under it is var(--lux-text-xs)).
+  // `size` is that box's edge in px. 19 is the card header's size and stays the default; TypeTabs asks
+  // for a larger one.
   let { id, size = 19 }: { id: string; size?: number } = $props()
 </script>
 

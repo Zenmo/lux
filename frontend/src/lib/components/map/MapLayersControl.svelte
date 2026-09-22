@@ -14,8 +14,8 @@
   // project's own list — and the scale of the chosen one (class names and counts) is in the legend window.
   //
   // THE STRIP NEVER GROWS. A layer with a sub-choice (the congestion map's offtake/feed-in, the congestion
-  // colouring's direction) shows it as a small segmented column right after its own picture, inside the
-  // same height. Every tile in it is the same width, with room for a name on two rows — see --lyr-tile.
+  // colouring's direction) shows it as a segmented column right after its own picture, inside the same
+  // height. Every tile is one width with room for two rows of name — see --lyr-tile.
   //
   // Colour is never the only carrier: a picture that is on has a ring AND a check mark AND a bold name; a
   // colouring that cannot be chosen is dashed and faded, with the reason in its tooltip.
@@ -135,9 +135,8 @@
   </span>
 {/snippet}
 
-<!-- The inside of ONE option in a sub-choice. The tick slot is always there, empty on the options that
-     are not chosen, so the words never shift sideways as the choice moves down the column — and the
-     chosen one is marked by a SHAPE as well as by the fill it sits on. -->
+<!-- One option's face. The tick slot is always there, empty when unchosen, so the words never shift
+     as the choice moves down the column — and the chosen one is marked by shape, not only by fill. -->
 {#snippet optFace(label: string)}
   <span class="lyr__opttick" aria-hidden="true">
     <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
@@ -220,24 +219,14 @@
   .lyr {
     --lyr-btn: var(--lux-map-layer-btn);
     --lyr-gap: var(--lux-space-2);
-    /* The strip's OWN type scale, one step under --lux-text-xs (12px). That token carries a "never
-       smaller than 12px" rule for body text, and this is deliberately outside it: these are picture
-       CAPTIONS — the mini map is what is being chosen and the word names it — and each one is also the
-       tile's `title`, so the text is reachable at full size. It buys two things at once: a name fits
-       on two rows in a much narrower tile, and the line the rows save goes back into the picture.
-       Revisit together if the 12px floor is ever made absolute.
-
-       One width for every tile in both strips, and one line height for their names. The strip's
-       height is fixed (--lyr-btn), so these and .lyr__pic share one budget: 40 + 2 + 27 = 69px of
-       the 70px an 80px strip has inside its border and padding.
-
-       74px is not a round number, it is a measurement: minus the tile's own 2 * 4px it leaves 66px,
-       and the widest single word any of these labels can put on a line is "consumption" at 64.2px
-       BOLD. Bold is the number that counts — the chosen tile's name goes to 700, and sizing to the
-       regular 60.4px would mean the word re-wrapped to a third row the moment you picked it, in a
-       box that only has two. Anything narrower costs that label its second row. */
+    /* One step under --lux-text-xs (12px), whose "never smaller" rule is meant for body text; these
+       are picture captions, and each is also its tile's `title`. */
     --lyr-text: 11px;
+    /* 74 = 66px of text + the tile's 2 * 4px. 66 fits the widest word these labels have,
+       "consumption", at its BOLD 64.2px — the weight the chosen tile takes, so sizing to the regular
+       60.4px would re-wrap it to a third row in a two-row box. */
     --lyr-tile: 74px;
+    /* 40 + 2 + 27 = 69 of the 70px an 80px strip holds inside its border and padding. */
     --lyr-line: 13px;
     position: fixed;
     left: var(--lux-space-3);
@@ -317,8 +306,7 @@
     height: var(--lyr-btn);
     width: max-content;
     max-width: calc(100vw - var(--lyr-btn) - var(--lyr-gap) - 2 * var(--lux-space-3));
-    /* 4px, not 5: the height is fixed at the button's, and the tiles now spend two text rows inside it
-       (--lyr-line). Every pixel of padding comes straight off the picture. */
+    /* 4, not 5: the second name row needs the pixel more than the padding does. */
     padding: 4px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -333,13 +321,9 @@
     .lyr__strip { max-width: calc(100vw - var(--lux-rail-left-w) - 2 * var(--lux-zone-gap) - var(--lyr-btn) - var(--lyr-gap) - var(--lux-space-3)); }
   }
 
-  /* A picture with its name under it, Google Maps' tile.
-
-     EVERY TILE IS THE SAME WIDTH, in both strips (--lyr-tile). It used to be `min-width: 60px` and then
-     whatever its own word needed, so a strip was a row of tiles of as many widths as it had names, and
-     the pictures — the thing you are actually choosing between — landed at that many unrelated
-     spacings. A fixed width puts them on an even pitch, and buys the longer names a second row instead
-     of a wider tile. */
+  /* A picture with its name under it, Google Maps' tile. One width for every tile in both strips
+     (--lyr-tile), so the pictures sit on an even pitch; a long name takes a second row, not a wider
+     tile. */
   .lyr__tile {
     flex: none;
     display: flex;
@@ -357,8 +341,7 @@
   }
   .lyr__tile:hover { background: var(--lux-surface-2); color: var(--lux-text); }
   .lyr__tile:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -2px; }
-  /* 40px, down from 44: the two name rows cost the picture something, but --lyr-text hands most of it
-     straight back, and the mini map is the same drawing either way. */
+  /* 40, down from 44: what the second name row costs, less what --lyr-text gives back. */
   .lyr__pic {
     position: relative;
     flex: none;
@@ -369,24 +352,15 @@
     border-radius: var(--lux-radius-sm);
   }
   .lyr__pic .lyr__svg { width: 100%; height: 100%; }
-  /* TWO ROWS, ALWAYS — the box is exactly `2 * --lyr-line` whether the name fills it or not, so a
-     one-word tile and a two-word tile put their pictures on the same line and the strip reads as a row
-     rather than a skyline. That fixed box does what the hidden bold copy used to: with the width fixed by
-     --lyr-tile and the height fixed here, a name going bold on selection can no longer re-wrap or
-     re-size anything, so the copy and its `data-text` are gone. (The sub-choice below still keeps one:
-     THAT groove is sized by its own words.)
-
-     A word too long for the tile is HYPHENATED, not chopped: Congestiekaart reads as "Congestie-" /
-     "kaart" rather than "Congestieka" / "art". That needs the document's `lang`, which lang.svelte.ts
-     already mirrors from the language switch, so the break follows the language the word is in.
-     `overflow-wrap` stays as the last resort for a word no dictionary can split, and anything past two
-     rows is cut rather than allowed to push the picture out of the strip. */
+  /* Exactly two rows whether the name fills them or not, so every picture sits on the same line. The
+     fixed box is also why the hidden bold copy is gone: bold can no longer re-wrap or re-size anything.
+     A word too long to fit hyphenates (Congestie-/kaart) off the document `lang`; `overflow-wrap` is
+     the last resort, and a third row is cut rather than allowed to push the picture out. */
   .lyr__name {
     display: block;
     width: 100%;
-    /* Two lines plus 1px: two 13px line boxes measure 27, not 26 — the second one's baseline lands on
-       a half pixel and the browser rounds the block up. Without the allowance that rounding is exactly
-       what gets cut, which is the descender of the p in "consumptie". */
+    /* +1px: two 13px line boxes measure 27, not 26, and without the allowance the rounding cuts the
+       descender off the p in "consumptie". */
     height: calc(2 * var(--lyr-line) + 1px);
     overflow: hidden;
     font-size: var(--lyr-text);
@@ -417,19 +391,11 @@
   .lyr__tile[aria-disabled='true'] .lyr__pic { border-style: dashed; border-color: var(--lux-border-strong); }
   .lyr__tile[aria-disabled='true'] .lyr__svg { opacity: 0.4; }
 
-  /* A SUB-CHOICE beside its picture — the congestion kaartlaag's afname/opwek, and the congestion
-     GEBOUWLAAG's afname/teruglevering/beide. Both are the same control and both are drawn by these
-     rules, because they ask the same question about the same number and a reader who has learnt one
-     has learnt the other.
-
-     They used to be loose outlined pills, each one boxed in its own border, which reads as three
-     independent buttons you may press in any combination — the opposite of what a radiogroup is. They
-     are one segmented control now: a single groove holding the options, the chosen one lifted out of it
-     as a filled card. That is the app's own shape for "exactly one of these" (TypeTabs' four type
-     buttons, the header's segmented controls), so the answer is legible before any of it is read.
-
-     The divider stays: it is what ties the column to the picture on its left rather than to the tile
-     that follows it. */
+  /* The sub-choice beside a picture — the congestion kaartlaag's afname/opwek and the congestion
+     gebouwlaag's afname/teruglevering/beide, one control drawn by one set of rules. A segmented
+     groove, not the loose outlined pills it was: those read as buttons you may press in any
+     combination, which is the opposite of a radiogroup. The left divider ties the column to the
+     picture before it rather than the tile after it. */
   .lyr__opts {
     flex: none;
     display: flex;
@@ -443,8 +409,7 @@
     border-radius: 0 var(--lux-radius-sm) var(--lux-radius-sm) 0;
     background: var(--lux-surface-2);
   }
-  /* A grid, not flex, so the tick column is the same width on every row and the words start on one
-     line — the same reason `.lyr__name` has a fixed box. */
+  /* Grid, not flex: the tick column is one width on every row, so the words start on one line. */
   .lyr__opt {
     display: grid;
     grid-template-columns: 9px auto;

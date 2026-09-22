@@ -53,7 +53,7 @@ public class Scenario2030Solution implements I_Scenario {
     public String getScenarioInfoEnglish(){
         return  "The same neighbourhood in 2030 as the scenario above, but now with " +
                 "storage: every house with solar panels also gets a home battery, and " +
-                "the three grid batteries are switched on. Solar panels, heat " +
+                "the three neighbourhood batteries are switched on. Solar panels, heat " +
                 "pumps, electric cooking and electric driving are set exactly the same, " +
                 "so the only difference is the storage.";
     }

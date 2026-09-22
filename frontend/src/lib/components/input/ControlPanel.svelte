@@ -528,25 +528,18 @@
      readout) in dark mode instead of using --card-tint directly. */
   .z1 { display: flex; flex-direction: column; gap: var(--lux-space-2); }
 
-  /* THE SLIDERS SCROLL, NOT THE COLUMN.
-
-     The rail used to be the only scroller on this side: a page with more sliders than fit pushed the
-     whole column down, so reaching the last slider meant scrolling Scenario and the four type buttons
-     off the top — and the rail's scrollbar is hidden (see App.svelte), so nothing said it had happened.
-     The column is the rail's own height now, Scenario and the type buttons hold their place at the top
-     of it, and the context card takes what is left with its BODY scrolling inside (TypeCard's `scroll`).
-
-     Only from `lg`, where the rail is a fixed-height grid column with the map behind it. Below that the
-     app stacks and the page itself scrolls, which is the right thing on a narrow screen: there is no
-     leftover height to hand the card, and `height: 100%` against an auto-height parent is simply
-     ignored, so this is scoped rather than relied on to no-op. */
+  /* THE SLIDERS SCROLL, NOT THE COLUMN. The rail was the only scroller here, so reaching the last
+     slider scrolled Scenario and the type buttons off the top — with the rail's scrollbar hidden (see
+     App.svelte), nothing said so. The column is the rail's height now and the card takes what is left,
+     its body scrolling inside (TypeCard's `scroll`). Only from `lg`: below that the app stacks and the
+     page scrolls, which is right on a narrow screen. */
   @media (min-width: 1024px) {
     .z1 { height: 100%; min-height: 0; }
   }
+
   /* corner-audit: exempt — plain, uniform rounded corners for this panel, not the app's house-corner
      cut (--lux-radius-lg is `14px 0 14px 14px`); redesign (issue #225 follow-up) direction.
-     `flex: none`: neither block ever gives up height to the card below it — the card has a floor of
-     its own (TypeCard) and past that the rail goes back to scrolling. */
+     `flex: none`: neither block gives up height to the card below, which has a floor of its own. */
   .z1-scenario, .z1-typepanel { border-radius: 14px; flex: none; }
 
   /* No card-level padding: the header has its own, and every row below carries its own too (full-bleed

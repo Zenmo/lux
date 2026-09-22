@@ -115,23 +115,19 @@
   const GN_RADIUS = ['match', ['get', 'type'], 'HVMV', 9, 6]
   const GN_RADIUS_SEL = ['match', ['get', 'type'], 'HVMV', 13, 10]
 
-  // Grid lines per voltage class — the "Kabels & lijnen" kaartlaag. They are the BOTTOM of the overlay
-  // stack, directly on the basemap: a cable crosses every shape the map draws, and drawn on top it was
-  // the one thing you could not look past — it cut through the buildings, the choropleths and the
-  // transformer nodes alike. Underneath, every polygon keeps its own edges and the cable is still read,
-  // because nothing below it competes. See `addNetLayers`, which inserts them before `GROUND_ORDER`.
+  // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
+  // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
   const NET_LAYERS = ['net-line-solid', 'net-line-hv', 'net-line-ehv', 'net-line-attach']
-  // Everything that sits ABOVE the cables, bottom to top, starting with the buurt vlakken that #236 put
-  // under the parking shapes. The three choropleth kaartlagen (congestie/storingen/feeders) are not added
-  // here — they insert themselves before 'houses-fill' — but their fills are listed so this still names
-  // the lowest shape on the map whichever of the ground layers a project happens to draw.
+  // Everything above the cables, bottom to top. The choropleth kaartlagen insert themselves before
+  // 'houses-fill' rather than being added here; their fills are listed so this still names the lowest
+  // shape whichever ground layers a project draws.
   const GROUND_ORDER = ['nbh-fill', 'nbh-sel-fill', 'nbh-line',
     'parking-fill', 'parking-hatch', 'parking-line',
     'congestie-fill', 'storingen-fill', 'feeders-fill',
     'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
   // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
   // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
-  // basemap swap re-inserts the raster under them rather than over them.
+  // basemap swap re-inserts the raster under them, not over them.
   const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
   // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
@@ -471,10 +467,8 @@
   function addNetLayers() {
     if (!net || map.getSource('net')) return
     map.addSource('net', { type: 'geojson', data: netFC(net) })
-    // Under every shape on the map — the buildings, the three choropleths and the transformer nodes.
-    // `before` is the lowest of those that exists; without one the cables are simply the bottom layer,
-    // which is the same place. Note these arrive AFTER the basemap (see onMount), so this cannot fall
-    // through to putting them under it: 'base' is not in `GROUND_ORDER`.
+    // The lowest ground layer that exists; with none, the cables are the bottom layer anyway. 'base' is
+    // not in GROUND_ORDER, so this can never put them under the basemap.
     const before = GROUND_ORDER.find((id) => map.getLayer(id))
     const notAttach = ['!=', ['get', 'kind'], 'attach']
     // LV/MV (< 50 kV): solid; colour+width encode voltage.

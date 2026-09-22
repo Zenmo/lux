@@ -17,7 +17,7 @@ public class ScenarioGridBattery implements I_Scenario {
 
     //Get scenario name for scenario radio button
     public String getScenarioNameDutch(){ return "Buurtbatterij"; }
-    public String getScenarioNameEnglish(){ return "Grid battery"; }
+    public String getScenarioNameEnglish(){ return "Neighbourhood battery"; }
 
     //Get Additional information for scenario radio button
     public String getScenarioInfoDutch(){
@@ -28,7 +28,7 @@ public class ScenarioGridBattery implements I_Scenario {
     }
     public String getScenarioInfoEnglish(){
         return  "The same as Future plans, and on top of that the area's shared " +
-                "grid battery is switched on. That battery charges when there " +
+                "neighbourhood battery is switched on. That battery charges when there " +
                 "is power to spare and gives it back when there is a shortfall, " +
                 "flattening the profile of the whole area.";
     }

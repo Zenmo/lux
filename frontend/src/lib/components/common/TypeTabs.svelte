@@ -81,9 +81,7 @@
   }
   .type:hover:not([aria-selected='true']) { background: var(--lux-surface); }
   .type[aria-disabled='true'] { opacity: 0.55; }
-  /* 24px of glyph in a 25px line — a step up from the 19px the card header uses, because at this size
-     the shape is what tells the four buttons apart before the word underneath is read. The box is
-     stated rather than left to the svg so the four labels still start on the same line. */
+  /* 24px of glyph in a stated 25px box, so the four labels start on the same line whatever the svg. */
   .type__icon { display: grid; place-items: center; height: 25px; }
   .type__label { text-align: center; overflow-wrap: anywhere; }
 
