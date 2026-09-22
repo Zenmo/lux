@@ -36,6 +36,7 @@ class ResultsMapper(
             co2 = rapidRunData?.let { builder.co2Dto(energyModel, it) },
             costs = rapidRunData?.takeIf { energyModel.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(energyModel, it) },
             assetFlows = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.assetFlowsDto(rr, tp) } } ?: emptyList(),
+            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gto = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.modelGtoDto(energyModel, rr, tp) } },
             gelijktijdigheid = rapidRunData?.let { builder.modelGelijktijdigheidDto(it) },
             gridConnections = energyModel.c_gridConnections.map { builder.gridConnectionDto(it) },

@@ -6,42 +6,69 @@
 // Works for any tablist whose tabs are <button role="tab"> with an aria-selected attribute (the components here).
 
 export function rovingTabs(node: HTMLElement) {
-  const tabs = (): HTMLElement[] => Array.from(node.querySelectorAll<HTMLElement>('[role="tab"]'))
+    const tabs = (): HTMLElement[] =>
+        Array.from(node.querySelectorAll<HTMLElement>('[role="tab"]'))
 
-  function applyTabindex() {
-    const tabElements = tabs()
-    let selectedIndex = tabElements.findIndex((tab) => tab.getAttribute('aria-selected') === 'true')
-    if (selectedIndex < 0) selectedIndex = 0
-    tabElements.forEach((tab, index) => { tab.tabIndex = index === selectedIndex ? 0 : -1 })
-  }
-
-  function onKeydown(e: KeyboardEvent) {
-    const tabElements = tabs()
-    const activeIndex = tabElements.indexOf(document.activeElement as HTMLElement)
-    if (activeIndex < 0) return
-    let nextIndex = activeIndex
-    switch (e.key) {
-      case 'ArrowRight': case 'ArrowDown': nextIndex = (activeIndex + 1) % tabElements.length; break
-      case 'ArrowLeft': case 'ArrowUp': nextIndex = (activeIndex - 1 + tabElements.length) % tabElements.length; break
-      case 'Home': nextIndex = 0; break
-      case 'End': nextIndex = tabElements.length - 1; break
-      default: return
+    function applyTabindex() {
+        const tabElements = tabs()
+        let selectedIndex = tabElements.findIndex(
+            (tab) => tab.getAttribute("aria-selected") === "true",
+        )
+        if (selectedIndex < 0) {
+            selectedIndex = 0
+        }
+        tabElements.forEach((tab, index) => {
+            tab.tabIndex = index === selectedIndex ? 0 : -1
+        })
     }
-    e.preventDefault()
-    tabElements[nextIndex].focus()
-    tabElements[nextIndex].click() // automatic activation — let the component's onclick set the state
-  }
 
-  node.addEventListener('keydown', onKeydown)
-  applyTabindex()
-  // Re-apply the roving tabindex whenever a selection flips (after a click/keyboard activation).
-  const observer = new MutationObserver(applyTabindex)
-  observer.observe(node, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] })
+    function onKeydown(e: KeyboardEvent) {
+        const tabElements = tabs()
+        const activeIndex = tabElements.indexOf(
+            document.activeElement as HTMLElement,
+        )
+        if (activeIndex < 0) {
+            return
+        }
+        let nextIndex = activeIndex
+        switch (e.key) {
+            case "ArrowRight":
+            case "ArrowDown":
+                nextIndex = (activeIndex + 1) % tabElements.length
+                break
+            case "ArrowLeft":
+            case "ArrowUp":
+                nextIndex =
+                    (activeIndex - 1 + tabElements.length) % tabElements.length
+                break
+            case "Home":
+                nextIndex = 0
+                break
+            case "End":
+                nextIndex = tabElements.length - 1
+                break
+            default:
+                return
+        }
+        e.preventDefault()
+        tabElements[nextIndex].focus()
+        tabElements[nextIndex].click() // automatic activation — let the component's onclick set the state
+    }
 
-  return {
-    destroy() {
-      node.removeEventListener('keydown', onKeydown)
-      observer.disconnect()
-    },
-  }
+    node.addEventListener("keydown", onKeydown)
+    applyTabindex()
+    // Re-apply the roving tabindex whenever a selection flips (after a click/keyboard activation).
+    const observer = new MutationObserver(applyTabindex)
+    observer.observe(node, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ["aria-selected"],
+    })
+
+    return {
+        destroy() {
+            node.removeEventListener("keydown", onKeydown)
+            observer.disconnect()
+        },
+    }
 }

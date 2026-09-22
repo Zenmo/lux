@@ -21,19 +21,19 @@
 /** @typedef {{ title: string, note?: string, demoId?: string, rows: ReadonlyArray<object> }} LegendGroup */
 
 export const mapChrome = $state({
-  /** The legend groups MapView computes — same array the floating panel used to render. */
-  legendGroups: [],
-  /** sunAtHour() for the loaded area: the moment plus elevation/azimuth. Null until the map is up. */
-  sun: null,
-  /** The phase row name from sunLight.js (`sun.phase.night` … `sun.phase.day`). */
-  phase: '',
+    /** The legend groups MapView computes — same array the floating panel used to render. */
+    legendGroups: [],
+    /** sunAtHour() for the loaded area: the moment plus elevation/azimuth. Null until the map is up. */
+    sun: null,
+    /** The phase row name from sunLight.js (`sun.phase.night` … `sun.phase.day`). */
+    phase: "",
 })
 
 export function publishLegend(groups) {
-  mapChrome.legendGroups = groups ?? []
+    mapChrome.legendGroups = groups ?? []
 }
 
 export function publishSun(sun, phase) {
-  mapChrome.sun = sun ?? null
-  mapChrome.phase = phase ?? ''
+    mapChrome.sun = sun ?? null
+    mapChrome.phase = phase ?? ""
 }

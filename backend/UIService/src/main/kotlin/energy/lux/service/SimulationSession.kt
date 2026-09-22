@@ -161,6 +161,7 @@ constructor(
                 co2 = builder.co2Dto(em, rapidRunData),
                 costs = builder.gcCostsDto(em, rapidRunData),
                 assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+                carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
                 gto = null,
                 gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
                 gridConnections = emptyList(),
@@ -212,6 +213,7 @@ constructor(
                     co2 = builder.co2Dto(em, rapidRunData),
                     costs = builder.modelCostsDto(em, rapidRunData),
                     assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+                    carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
                     gto = gtoWithCoopScope,
                     gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
                     gridConnections = emptyList(),
@@ -881,6 +883,7 @@ CatalogMapper.toResponse(catalog, em, scenarioUUID, residential)
             OL_GISObjectType.SOLARFARM,
             OL_GISObjectType.WINDFARM,
             OL_GISObjectType.BATTERY,
+            OL_GISObjectType.NEIGHBOURHOOD,
         )
     }
 }
