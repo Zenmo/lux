@@ -622,6 +622,11 @@ export const LABELS = {
         nl: "Klik de gebouwen aan die in de energiehub komen.",
         en: "Click the buildings that will join the energy hub.",
     },
+    /** Says HOW to click them, now that the filter's manual mode is the gate in front of that (issue #155). */
+    "ehub.selection.manualHint": {
+        nl: "Zet “Handmatige selectie” aan om gebouwen op de kaart aan te klikken.",
+        en: "Switch on “Manual selection” to pick buildings on the map.",
+    },
     "ehub.selection.count": {
         nl: "{n} aansluitingen in de hub",
         en: "{n} grid connections in the hub",
@@ -3116,6 +3121,10 @@ export const LABELS = {
     "controls.ehub.notWired": {
         nl: "De energiehub is hier nog niet aangesloten",
         en: "The energy hub is not wired up here yet",
+    },
+    "controls.ehub.configured": {
+        nl: "Er staat een energiehub open",
+        en: "An energy hub is open",
     },
     "onboarding.aria": {
         nl: "Welkom bij LUX energy twin",
