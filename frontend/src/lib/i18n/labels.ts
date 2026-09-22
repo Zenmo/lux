@@ -2609,15 +2609,19 @@ export const LABELS = {
         en: "Outages (12 months, PC4)",
     },
     "app.layers.congestion": {
-        nl: "Transportschaarste (voedingsgebieden)",
-        en: "Transport scarcity (supply areas)",
+        nl: "Congestiekaart (voedingsgebieden)",
+        en: "Congestion map (supply areas)",
     },
+    /** `\u00AD` is a SOFT HYPHEN: the layer tile is 74px and this word is wider, and with no Dutch
+     *  hyphenation dictionary for `hyphens: auto` the fallback chops it as "Congestiekaa"/"rt". It marks
+     *  where the compound may split, shows as "Congestie-"/"kaart" only when it must, and is invisible
+     *  otherwise. Nothing else reads this key. */
     "app.layers.congestionShort": {
-        nl: "Transportschaarste",
-        en: "Transport scarcity",
+        nl: "Congestie\u00ADkaart",
+        en: "Congestion map",
     },
-    "app.layers.congOfftake": { nl: "afname (LDN)", en: "offtake (LDN)" },
-    "app.layers.congFeedin": { nl: "opwek (ODN)", en: "generation (ODN)" },
+    "app.layers.congOfftake": { nl: "Afname (LDN)", en: "Offtake (LDN)" },
+    "app.layers.congFeedin": { nl: "Opwek (ODN)", en: "Generation (ODN)" },
     "app.layers.feeders": {
         nl: "Verzorgingsgebieden (LV/MS/HV)",
         en: "Supply areas (LV/MV/HV)",
@@ -2950,10 +2954,7 @@ export const LABELS = {
 
     "customgc.add.solarpark": { nl: "Zonnepark", en: "Solar park" },
     "customgc.add.windpark": { nl: "Windpark", en: "Wind park" },
-    "customgc.add.battery": {
-        nl: "Buurtbatterij",
-        en: "Neighbourhood battery",
-    },
+    "customgc.add.battery": { nl: "Buurtbatterij", en: "Grid battery" },
     "customgc.delete": { nl: "Verwijderen", en: "Remove" },
     "customgc.deleteAll": { nl: "Verwijder alles", en: "Remove all" },
     "customgc.add.aria": {
@@ -3008,7 +3009,7 @@ export const LABELS = {
     },
     "customgc.page.BATTERY": {
         nl: "INSTELLINGEN - BUURTBATTERIJ",
-        en: "SETTINGS - NEIGHBOURHOOD BATTERY",
+        en: "SETTINGS - GRID BATTERY",
     },
     "customgc.readout.name": { nl: "Naam", en: "Name" },
     "customgc.readout.area": { nl: "Totaal oppervlak", en: "Total area" },

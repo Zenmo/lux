@@ -575,6 +575,7 @@
             page="ehub"
             title={ehubTitle}
             testid="z1-card-ehub"
+            scroll
             {busy}
         >
             {@render ehubCard()}
@@ -587,6 +588,7 @@
             page={page.id}
             title={page.label}
             tight
+            scroll
             {busy}
         >
             {#if page.custom}
@@ -886,11 +888,25 @@
         gap: var(--lux-space-2);
     }
 
+    /* THE SLIDERS SCROLL, NOT THE COLUMN. The rail was the only scroller here, so reaching the last
+     slider scrolled Scenario and the type buttons off the top — with the rail's scrollbar hidden (see
+     App.svelte), nothing said so. The column is the rail's height now and the card takes what is left,
+     its body scrolling inside (TypeCard's `scroll`). Only from `lg`: below that the app stacks and the
+     page scrolls, which is right on a narrow screen. */
+    @media (min-width: 1024px) {
+        .z1 {
+            height: 100%;
+            min-height: 0;
+        }
+    }
+
     /* corner-audit: exempt — plain, uniform rounded corners for this panel, not the app's house-corner
-     cut (--lux-radius-lg is `14px 0 14px 14px`); redesign (issue #225 follow-up) direction. */
+     cut (--lux-radius-lg is `14px 0 14px 14px`); redesign (issue #225 follow-up) direction.
+     `flex: none`: neither block gives up height to the card below, which has a floor of its own. */
     .z1-scenario,
     .z1-typepanel {
         border-radius: 14px;
+        flex: none;
     }
 
     /* No card-level padding: the header has its own, and every row below carries its own too (full-bleed
