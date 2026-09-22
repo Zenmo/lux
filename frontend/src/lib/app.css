@@ -4,81 +4,91 @@
    Rule (Auke): styleguide first; Tailwind only where LUX is silent (layout/utilities).
    All colours/sizes/fonts resolve to var(--lux-*) and flip with <html data-theme>.
    ============================================================ */
-@import './lux/lux-tokens.css';
-@import 'tailwindcss';
-@import './lux/dataviz-tokens.css';
-@import './lux/lux-components.css';
+@import "./lux/lux-tokens.css";
+@import "tailwindcss";
+@import "./lux/dataviz-tokens.css";
+@import "./lux/lux-components.css";
 
 /* ---- Tailwind v4 token bridge: utilities (bg-surface, text-muted, p-4, rounded-brand, font-heading, text-lg)
         resolve to LUX tokens by REFERENCE, so they re-resolve on theme switch for free. LUX wins on conflicts. ---- */
 @theme {
-  /* Colours: semantic → var(--lux-*). NB no dark: variant — the variance lives in the token. */
-  --color-bg:            var(--lux-bg);
-  --color-surface:       var(--lux-surface);
-  --color-surface-2:     var(--lux-surface-2);
-  --color-overlay:       var(--lux-overlay);
-  --color-border:        var(--lux-border);
-  --color-border-strong: var(--lux-border-strong);
+    /* Colours: semantic → var(--lux-*). NB no dark: variant — the variance lives in the token. */
+    --color-bg: var(--lux-bg);
+    --color-surface: var(--lux-surface);
+    --color-surface-2: var(--lux-surface-2);
+    --color-overlay: var(--lux-overlay);
+    --color-border: var(--lux-border);
+    --color-border-strong: var(--lux-border-strong);
 
-  --color-text:          var(--lux-text);
-  --color-muted:         var(--lux-text-muted);
-  --color-faint:         var(--lux-text-faint);
+    --color-text: var(--lux-text);
+    --color-muted: var(--lux-text-muted);
+    --color-faint: var(--lux-text-faint);
 
-  --color-accent:        var(--lux-accent);
-  --color-accent-strong: var(--lux-accent-strong);
-  --color-accent-fill:   var(--lux-accent-fill);
-  --color-on-accent:     var(--lux-on-accent);   /* text/icons ON an accent fill -> text-on-accent */
-  --color-highlight:     var(--lux-highlight);
+    --color-accent: var(--lux-accent);
+    --color-accent-strong: var(--lux-accent-strong);
+    --color-accent-fill: var(--lux-accent-fill);
+    --color-on-accent: var(
+        --lux-on-accent
+    ); /* text/icons ON an accent fill -> text-on-accent */
+    --color-highlight: var(--lux-highlight);
 
-  --color-success-fg: var(--lux-success-fg);  --color-success-bg: var(--lux-success-bg);
-  --color-warning-fg: var(--lux-warning-fg);  --color-warning-bg: var(--lux-warning-bg);
-  --color-danger-fg:  var(--lux-danger-fg);   --color-danger-bg:  var(--lux-danger-bg);
-  --color-info-fg:    var(--lux-info-fg);     --color-info-bg:    var(--lux-info-bg);
+    --color-success-fg: var(--lux-success-fg);
+    --color-success-bg: var(--lux-success-bg);
+    --color-warning-fg: var(--lux-warning-fg);
+    --color-warning-bg: var(--lux-warning-bg);
+    --color-danger-fg: var(--lux-danger-fg);
+    --color-danger-bg: var(--lux-danger-bg);
+    --color-info-fg: var(--lux-info-fg);
+    --color-info-bg: var(--lux-info-bg);
 
-  /* Spacing: pin Tailwind's unit to the LUX 4px scale. Author by pixel-equiv (p-6=24, p-8=32, p-10=40, p-14=56).
+    /* Spacing: pin Tailwind's unit to the LUX 4px scale. Author by pixel-equiv (p-6=24, p-8=32, p-10=40, p-14=56).
      Because the unit is 4px, `gap-1.5` computes to exactly 6px = --lux-space-1_5, the one legal
      in-between step (44 uses, named as a token by E1). No alias is bridged for it on purpose:
      two spellings for one value is how a scale drifts. Keep writing gap-1.5 / py-1.5. */
-  --spacing: 4px;
+    --spacing: 4px;
 
-  /* Radii — incl. the Zenmo brand shape (one rounded corner bottom-left).
+    /* Radii — incl. the Zenmo brand shape (one rounded corner bottom-left).
      The values behind these keys are 4-value shorthands (the house corner shape, card A-35:
      top-right square), so every `rounded-sm/-md/-lg/-brand` utility loses its top-right corner
      for free. See lux-tokens.css for the shape and its one trap. */
-  --radius-sm:    var(--lux-radius-sm);
-  --radius-md:    var(--lux-radius-md);
-  --radius-lg:    var(--lux-radius-lg);
-  --radius-full:  var(--lux-radius-full);
-  --radius-brand: var(--lux-radius-brand);
-  /* The bare `rounded` utility is NOT one of the bridged steps — Tailwind v4 resolves it from its
+    --radius-sm: var(--lux-radius-sm);
+    --radius-md: var(--lux-radius-md);
+    --radius-lg: var(--lux-radius-lg);
+    --radius-full: var(--lux-radius-full);
+    --radius-brand: var(--lux-radius-brand);
+    /* The bare `rounded` utility is NOT one of the bridged steps — Tailwind v4 resolves it from its
      own `--radius` default (0.25rem), never from a theme key. Without this line the 15 bare
      `rounded` elements (11 in App.svelte, plus DemoBadge, InfoPopover, CustomButton, Skeleton)
      would keep all four corners and the shape would look half-applied. 4px is Tailwind's own
      default magnitude, kept as-is; only the corner is taken away.
      (`rounded-full` is unaffected: v4 hardcodes it to calc(infinity * 1px), not to a theme key —
      which is what we want, circles stay circles.) */
-  --radius:       4px 0 4px 4px;
+    --radius: 4px 0 4px 4px;
 
-  /* Fonts */
-  --font-display: var(--lux-font-display);
-  --font-heading: var(--lux-font-heading);
-  --font-body:    var(--lux-font-body);
-  --font-mono:    var(--lux-font-mono);
+    /* Fonts */
+    --font-display: var(--lux-font-display);
+    --font-heading: var(--lux-font-heading);
+    --font-body: var(--lux-font-body);
+    --font-mono: var(--lux-font-mono);
 
-  /* Type scale — LUX px overrides Tailwind's rem defaults (text-base = 15px, never < 12px). */
-  --text-xs:   var(--lux-text-xs);
-  --text-sm:   var(--lux-text-sm);
-  --text-base: var(--lux-text-base);
-  --text-lg:   var(--lux-text-lg);
-  --text-xl:   var(--lux-text-xl);
-  --text-2xl:  var(--lux-text-2xl);
-  --text-3xl:  var(--lux-text-3xl);
+    /* Type scale — LUX px overrides Tailwind's rem defaults (text-base = 15px, never < 12px). */
+    --text-xs: var(--lux-text-xs);
+    --text-sm: var(--lux-text-sm);
+    --text-base: var(--lux-text-base);
+    --text-lg: var(--lux-text-lg);
+    --text-xl: var(--lux-text-xl);
+    --text-2xl: var(--lux-text-2xl);
+    --text-3xl: var(--lux-text-3xl);
 
-  /* Shadows + z */
-  --shadow-1: var(--lux-shadow-1); --shadow-2: var(--lux-shadow-2); --shadow-3: var(--lux-shadow-3);
-  --z-sticky: var(--lux-z-sticky); --z-popover: var(--lux-z-popover); --z-drawer: var(--lux-z-drawer);
+    /* Shadows + z */
+    --shadow-1: var(--lux-shadow-1);
+    --shadow-2: var(--lux-shadow-2);
+    --shadow-3: var(--lux-shadow-3);
+    --z-sticky: var(--lux-z-sticky);
+    --z-popover: var(--lux-z-popover);
+    --z-drawer: var(--lux-z-drawer);
 
-  /* Header offset is NOT bridged as a named utility, because Tailwind's `top-*` scale is a
+    /* Header offset is NOT bridged as a named utility, because Tailwind's `top-*` scale is a
      multiplier of --spacing and 72px is not a multiple you want to author by hand. Write it as an
      arbitrary value instead — this is the guaranteed-working form, and the one E2-E5 should use:
          top-[var(--lux-header-offset)]   or, in a <style> block,   top: var(--lux-header-offset);
@@ -88,16 +98,20 @@
 /* ---- Base: the LUX root styling on the page (tokens.css .lux-root only applies bg/colour/font on .lux-root;
         <html data-theme> defines the token VALUES but not these, so apply them here once). ---- */
 @layer base {
-  html { min-height: 100%; }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background: var(--lux-bg);
-    color: var(--lux-text);
-    font-family: var(--lux-font-body);
-    font-size: var(--lux-text-base);
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    transition: background var(--lux-transition), color var(--lux-transition);
-  }
+    html {
+        min-height: 100%;
+    }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--lux-bg);
+        color: var(--lux-text);
+        font-family: var(--lux-font-body);
+        font-size: var(--lux-text-base);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        transition:
+            background var(--lux-transition),
+            color var(--lux-transition);
+    }
 }

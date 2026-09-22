@@ -44,6 +44,8 @@ data class ResultsData(
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
+    /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
+    val carrierBalances: Array<CarrierBalance> = emptyArray(),
     val gto: GtoTotals? = null,
     val gelijktijdigheid: SimultaneityTotals? = null,
     /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
@@ -58,12 +60,13 @@ data class ResultsData(
 /**
  * One coop member's contribution, as the two week slices the profile charts draw.
  *
- * The members of a coop sum to that coop's own [ResultsData.summerWeek] / [ResultsData.winterWeek] by
- * construction: both come from the same per-connection accumulators, read once by
- * `RapidRunSerializer.memberSlices`. So the stacked view and the aggregate view are the same numbers, drawn
- * two ways — not a second calculation that could drift from the first.
+ * The members sum to the coop's own [ResultsData.summerWeek] / [ResultsData.winterWeek] by construction:
+ * both come from the same per-connection accumulators, read once by `SimulationSession.memberSlices`. So the
+ * stacked and aggregate views are the same numbers drawn two ways, not a second calculation that could drift.
  *
- * Only the WEEK slices are carried, not the year balance. See `RapidRunSerializer.memberSlices` for why.
+ * No year balance here: at ~2 MB of JSON per member it would roughly double an ordinary recompute per
+ * connection, for data nothing on screen draws. The Excel export needs it, and reads each member from
+ * CONNECTION scope at download time instead (`profileExport.memberSheets`).
  */
 @JsExport
 @Serializable
@@ -183,6 +186,7 @@ data class ResultsTimeParameters(
     val runStartTime_h: Double = 0.0,
     val runEndTime_h: Double = 0.0,
     val steps: Int = 0,
+    val startYear: Int? = null,
 )
 
 /** The model-scope headline numbers (`f_calculateKPIs`). Null where the engine produced a non-finite value. */
@@ -414,6 +418,18 @@ data class AssetFlow(
      * it is what the results column gates zooming on. They cannot disagree unless the engine changes.
      */
     val full: Boolean = false,
+)
+
+/**
+ * One carrier's year balance (+ = offtake, − = feed-in). ELECTRICITY is also carried on its own as
+ * [ResultsData.yearBalance_kW], which every chart draws; this block exists for the Excel export.
+ */
+@JsExport
+@Serializable
+data class CarrierBalance(
+    val carrier: String = "",
+    val series_kW: Array<Double> = emptyArray(),
+    val resolution_h: Double? = null,
 )
 
 /** ChartGTO — the group transport requirement against the sum of the individual peaks. */

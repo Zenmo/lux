@@ -31,8 +31,8 @@
 // animating a sun nobody is looking at); it does not auto-resume, so coming back you are exactly
 // where you left, with the play button plainly showing "paused".
 
-import { HOURS_IN_YEAR, HOUR_STEP } from './solar.js'
-import { tf } from '../i18n/labels'
+import { HOURS_IN_YEAR, HOUR_STEP } from "./solar.js"
+import { tf } from "../i18n/labels"
 
 /** 21 Jun 2025, 13:00 — day 172, hour 4117, engine step 16468. */
 export const SUN_DEFAULT_HOUR = 171 * 24 + 13
@@ -53,27 +53,27 @@ export const SHADOW_MAX_SPEED = 15
 const MAX_TICKS_PER_SECOND = 10
 
 export const sunClock = $state({
-  /** 0…8760, always a whole number of `stepH`, in the engine's own hour base. */
-  hour: SUN_DEFAULT_HOUR,
-  playing: false,
-  /** Simulated minutes per real second — one of SPEEDS. */
-  speed: DEFAULT_SPEED,
-  /** The engine's time step in hours (`timeParameters.timeStep_h`); the clock only stands on it. */
-  stepH: HOUR_STEP,
-  /** Written by MapView: a data layer is active, so the light is held neutral (the instrument rule). */
-  neutral: false,
-  /**
-   * THE SHADOW SWITCH — off by default, and offered only on Profielen with Periode Live.
-   *
-   * DELIBERATELY NOT REMEMBERED across reloads, unlike the theme and the basemap. Remembering it would
-   * mean a reload can bring back unwanted lighting behaviour without anyone asking for it; "default
-   * off" then only holds on the very first visit, which is not what off means.
-   */
-  enabled: false,
-  /** Profielen stands on Periode Live in the results column. Written by ChartView. */
-  liveView: false,
-  /** The hour the shadows were last drawn at; null = none drawn. Pausing keeps it. */
-  shadowHour: null,
+    /** 0…8760, always a whole number of `stepH`, in the engine's own hour base. */
+    hour: SUN_DEFAULT_HOUR,
+    playing: false,
+    /** Simulated minutes per real second — one of SPEEDS. */
+    speed: DEFAULT_SPEED,
+    /** The engine's time step in hours (`timeParameters.timeStep_h`); the clock only stands on it. */
+    stepH: HOUR_STEP,
+    /** Written by MapView: a data layer is active, so the light is held neutral (the instrument rule). */
+    neutral: false,
+    /**
+     * THE SHADOW SWITCH — off by default, and offered only on Profielen with Periode Live.
+     *
+     * DELIBERATELY NOT REMEMBERED across reloads, unlike the theme and the basemap. Remembering it would
+     * mean a reload can bring back unwanted lighting behaviour without anyone asking for it; "default
+     * off" then only holds on the very first visit, which is not what off means.
+     */
+    enabled: false,
+    /** Profielen stands on Periode Live in the results column. Written by ChartView. */
+    liveView: false,
+    /** The hour the shadows were last drawn at; null = none drawn. Pausing keeps it. */
+    shadowHour: null,
 })
 
 let timer = null
@@ -83,27 +83,31 @@ const wrap = (h) => ((h % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
 
 /** Move the cursor, snapped to the engine's time step. Pausing is the caller's choice, not a side effect. */
 export function setHour(h) {
-  const step = sunClock.stepH
-  sunClock.hour = wrap(Math.round((Number(h) || 0) / step) * step)
+    const step = sunClock.stepH
+    sunClock.hour = wrap(Math.round((Number(h) || 0) / step) * step)
 }
 
 /** Jump to an engine step index directly. */
 export function setStep(step) {
-  setHour(Math.round(Number(step) || 0) * sunClock.stepH)
+    setHour(Math.round(Number(step) || 0) * sunClock.stepH)
 }
 
 /** The run's time step, from `timeParameters.timeStep_h`. Anything unusable keeps the current one. */
 export function setTimeStep(stepH) {
-  const next = Number(stepH)
-  if (!(next > 0) || next === sunClock.stepH) return
-  sunClock.stepH = next
-  setHour(sunClock.hour)
-  if (sunClock.playing) schedule()
+    const next = Number(stepH)
+    if (!(next > 0) || next === sunClock.stepH) {
+        return
+    }
+    sunClock.stepH = next
+    setHour(sunClock.hour)
+    if (sunClock.playing) {
+        schedule()
+    }
 }
 
 /** Are the shadows on the map right now? MapView lights the map from this and nothing else. */
 export function shadowsVisible() {
-  return sunClock.enabled && sunClock.liveView && sunClock.shadowHour != null
+    return sunClock.enabled && sunClock.liveView && sunClock.shadowHour != null
 }
 
 /**
@@ -111,103 +115,167 @@ export function shadowsVisible() {
  * are on AND Live is chosen: away from Live they keep the moment they were left at.
  */
 function followShadows() {
-  if (!sunClock.enabled || !sunClock.liveView || !sunClock.playing) return
-  sunClock.shadowHour = sunClock.speed <= SHADOW_MAX_SPEED ? sunClock.hour : null
+    if (!sunClock.enabled || !sunClock.liveView || !sunClock.playing) {
+        return
+    }
+    sunClock.shadowHour =
+        sunClock.speed <= SHADOW_MAX_SPEED ? sunClock.hour : null
 }
 
 /** Switch the shadows on or off. Off forgets the last moment they were drawn at. */
 export function setSunEnabled(on) {
-  const next = !!on
-  if (sunClock.enabled === next) return
-  sunClock.enabled = next
-  if (next) followShadows()
-  else sunClock.shadowHour = null
+    const next = !!on
+    if (sunClock.enabled === next) {
+        return
+    }
+    sunClock.enabled = next
+    if (next) {
+        followShadows()
+    } else {
+        sunClock.shadowHour = null
+    }
 }
 
 export function toggleSun() {
-  setSunEnabled(!sunClock.enabled)
+    setSunEnabled(!sunClock.enabled)
 }
 
 /** Written by the results column: is Profielen standing on Periode Live? */
 export function setLiveView(on) {
-  const next = !!on
-  if (sunClock.liveView === next) return
-  sunClock.liveView = next
-  followShadows()
+    const next = !!on
+    if (sunClock.liveView === next) {
+        return
+    }
+    sunClock.liveView = next
+    followShadows()
 }
 
-const hidden = () => typeof document !== 'undefined' && document.hidden
+const hidden = () => typeof document !== "undefined" && document.hidden
 
 /** (Re)start the timer for the current speed and step: whole steps per tick, at most 10 ticks a second. */
 function schedule() {
-  if (timer) clearInterval(timer)
-  const stepsPerSecond = sunClock.speed / (sunClock.stepH * 60)
-  const stepsPerTick = Math.max(1, Math.ceil(stepsPerSecond / MAX_TICKS_PER_SECOND))
-  timer = setInterval(() => {
-    // ALSO checked per tick, not only on the visibilitychange event: a tab already hidden when play()
-    // ran fires no event, so the event alone would leave the clock running — and a hidden tab is
-    // exactly where the browser throttles the timer, wasting battery on an animation nobody sees.
-    if (hidden()) { pause(); return }
-    setHour(sunClock.hour + stepsPerTick * sunClock.stepH)
-    followShadows()
-  }, (1000 * stepsPerTick) / stepsPerSecond)
+    if (timer) {
+        clearInterval(timer)
+    }
+    const stepsPerSecond = sunClock.speed / (sunClock.stepH * 60)
+    const stepsPerTick = Math.max(
+        1,
+        Math.ceil(stepsPerSecond / MAX_TICKS_PER_SECOND),
+    )
+    timer = setInterval(
+        () => {
+            // ALSO checked per tick, not only on the visibilitychange event: a tab already hidden when play()
+            // ran fires no event, so the event alone would leave the clock running — and a hidden tab is
+            // exactly where the browser throttles the timer, wasting battery on an animation nobody sees.
+            if (hidden()) {
+                pause()
+                return
+            }
+            setHour(sunClock.hour + stepsPerTick * sunClock.stepH)
+            followShadows()
+        },
+        (1000 * stepsPerTick) / stepsPerSecond,
+    )
 }
 
 export function play() {
-  if (sunClock.playing) return
-  sunClock.playing = true
-  if (!visibilityHooked && typeof document !== 'undefined') {
-    // A hidden tab pauses. No auto-resume: you come back to the moment you left.
-    document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
-    visibilityHooked = true
-  }
-  setHour(sunClock.hour)
-  followShadows()
-  schedule()
+    if (sunClock.playing) {
+        return
+    }
+    sunClock.playing = true
+    if (!visibilityHooked && typeof document !== "undefined") {
+        // A hidden tab pauses. No auto-resume: you come back to the moment you left.
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                pause()
+            }
+        })
+        visibilityHooked = true
+    }
+    setHour(sunClock.hour)
+    followShadows()
+    schedule()
 }
 
 /** Stop the clock. The shadows stay where they were last drawn. */
 export function pause() {
-  if (timer) { clearInterval(timer); timer = null }
-  sunClock.playing = false
+    if (timer) {
+        clearInterval(timer)
+        timer = null
+    }
+    sunClock.playing = false
 }
 
 export function togglePlay() {
-  if (sunClock.playing) pause(); else play()
+    if (sunClock.playing) {
+        pause()
+    } else {
+        play()
+    }
 }
 
 /** Set the speed to one of SPEEDS; a running clock carries on at the new pace straight away. */
 export function setSpeed(speed) {
-  if (!SPEEDS.includes(speed) || speed === sunClock.speed) return
-  sunClock.speed = speed
-  if (sunClock.playing) { schedule(); followShadows() }
+    if (!SPEEDS.includes(speed) || speed === sunClock.speed) {
+        return
+    }
+    sunClock.speed = speed
+    if (sunClock.playing) {
+        schedule()
+        followShadows()
+    }
 }
 
 export const canSlower = () => SPEEDS.indexOf(sunClock.speed) > 0
-export const canFaster = () => SPEEDS.indexOf(sunClock.speed) < SPEEDS.length - 1
-export function slower() { if (canSlower()) setSpeed(SPEEDS[SPEEDS.indexOf(sunClock.speed) - 1]) }
-export function faster() { if (canFaster()) setSpeed(SPEEDS[SPEEDS.indexOf(sunClock.speed) + 1]) }
+export const canFaster = () =>
+    SPEEDS.indexOf(sunClock.speed) < SPEEDS.length - 1
+export function slower() {
+    if (canSlower()) {
+        setSpeed(SPEEDS[SPEEDS.indexOf(sunClock.speed) - 1])
+    }
+}
+export function faster() {
+    if (canFaster()) {
+        setSpeed(SPEEDS[SPEEDS.indexOf(sunClock.speed) + 1])
+    }
+}
 
-const nlSpeed = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 2 })
+const nlSpeed = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 })
 /** A speed as simulated time per real second, in the largest whole unit: "3,75 min/s", "3 uur/s", "1 dag/s". */
 export function formatSpeed(speed) {
-  if (speed < 60) return tf('sun.speed.min', { n: nlSpeed.format(speed) })
-  if (speed < 1440) return tf('sun.speed.hour', { n: nlSpeed.format(speed / 60) })
-  return tf('sun.speed.day', { n: nlSpeed.format(speed / 1440) })
+    if (speed < 60) {
+        return tf("sun.speed.min", { n: nlSpeed.format(speed) })
+    }
+    if (speed < 1440) {
+        return tf("sun.speed.hour", { n: nlSpeed.format(speed / 60) })
+    }
+    return tf("sun.speed.day", { n: nlSpeed.format(speed / 1440) })
 }
 
 /** Jump back to the moment the app opens at. */
 export function resetHour() {
-  setHour(SUN_DEFAULT_HOUR)
+    setHour(SUN_DEFAULT_HOUR)
 }
 
 // DEBUG HANDLE, alongside window.__zeroMap / __zeroOverlay / __zeroSun (same reasoning: the map is
 // WebGL, so a screenshot freezes it, and a readable handle is the only honest way to check it). With
 // no year scrubber in the UI, `window.__zeroSunClock.setHour(4117)` jumps straight to any given moment
 // (sunrise, dusk, midnight), keeping the lighting ramp checkable.
-if (typeof window !== 'undefined') {
-  window.__zeroSunClock = {
-    clock: sunClock, setHour, setStep, setTimeStep, play, pause, togglePlay, setSpeed, slower, faster,
-    setSunEnabled, toggleSun, setLiveView, shadowsVisible,
-  }
+if (typeof window !== "undefined") {
+    window.__zeroSunClock = {
+        clock: sunClock,
+        setHour,
+        setStep,
+        setTimeStep,
+        play,
+        pause,
+        togglePlay,
+        setSpeed,
+        slower,
+        faster,
+        setSunEnabled,
+        toggleSun,
+        setLiveView,
+        shadowsVisible,
+    }
 }

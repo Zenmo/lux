@@ -2,9 +2,11 @@
 // is LIVE: sliders drive POST /values -> recompute -> updated KPIs/charts. When it isn't, App.svelte falls
 // back to the static frontend/public/data/*.json snapshots (read-only, no sliders).
 
-import { DefaultLuxClient, capacitySharingRequestFromJs } from 'lux-shared'
+import { DefaultLuxClient, capacitySharingRequestFromJs } from "lux-shared"
 
-const API_BASE = (import.meta.env?.VITE_ENGINE_API ?? 'http://localhost:8080').replace(/\/$/, '')
+const API_BASE = (
+    import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080"
+).replace(/\/$/, "")
 
 /** Kotlin/JS API client shared with the JVM backend. */
 export const client = new DefaultLuxClient(API_BASE)
@@ -35,12 +37,18 @@ export const client = new DefaultLuxClient(API_BASE)
  * @returns {Promise<import('lux-shared').ResultsData>}
  */
 export function getResultsData(dataset, scope) {
-  if (scope?.kind === 'gc' && scope.id) return client.fetchConnectionResultsData(dataset, scope.id)
-  if (scope?.kind === 'coop' && (scope.ids?.length ?? 0) >= 2) {
-    return client.fetchCoopResultsData(dataset, scope.id ?? null, [...scope.ids])
-  }
-  if (scope?.kind === 'node' && scope.id) return client.fetchNodeResultsData(dataset, scope.id)
-  return client.fetchResultsData(dataset)
+    if (scope?.kind === "gc" && scope.id) {
+        return client.fetchConnectionResultsData(dataset, scope.id)
+    }
+    if (scope?.kind === "coop" && (scope.ids?.length ?? 0) >= 2) {
+        return client.fetchCoopResultsData(dataset, scope.id ?? null, [
+            ...scope.ids,
+        ])
+    }
+    if (scope?.kind === "node" && scope.id) {
+        return client.fetchNodeResultsData(dataset, scope.id)
+    }
+    return client.fetchResultsData(dataset)
 }
 
 /**
@@ -48,17 +56,19 @@ export function getResultsData(dataset, scope) {
  * Throws if the server is unreachable.
  */
 export async function getCatalog(dataset, energyHub = false) {
-  return JSON.parse((await client.fetchCatalog(dataset, energyHub)).toJsonString())
+    return JSON.parse(
+        (await client.fetchCatalog(dataset, energyHub)).toJsonString(),
+    )
 }
 
 /** Current results payload (KPIs + series + per-GC) without recomputing. */
 export async function getResults(dataset) {
-  return JSON.parse((await client.fetchResults(dataset)).toJsonString())
+    return JSON.parse((await client.fetchResults(dataset)).toJsonString())
 }
 
 /** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */
 export async function getGeo(dataset) {
-  return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
+    return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
 }
 
 /**
@@ -74,7 +84,7 @@ export async function getGeo(dataset) {
  * is the model's scene origin — see the server-side DTO for why the payload carries one.
  */
 export async function getBuildings3d(dataset) {
-  return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
+    return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
 }
 
 /**
@@ -86,11 +96,16 @@ export async function getBuildings3d(dataset) {
  * cross the Kotlin/JS boundary as a `Map`.
  */
 export async function postValues(dataset, body, energyHub = false) {
-  const controlIds = Object.keys(body?.values ?? {})
-  const values = controlIds.map((id) => body.values[id])
-  const response = await client.postValues(
-    dataset, body?.scenarioUUID ?? null, controlIds, values, energyHub)
-  return JSON.parse(response.toJsonString())
+    const controlIds = Object.keys(body?.values ?? {})
+    const values = controlIds.map((id) => body.values[id])
+    const response = await client.postValues(
+        dataset,
+        body?.scenarioUUID ?? null,
+        controlIds,
+        values,
+        energyHub,
+    )
+    return JSON.parse(response.toJsonString())
 }
 
 /**
@@ -101,10 +116,15 @@ export async function postValues(dataset, body, energyHub = false) {
  * separate recompute action.
  */
 export async function applyValues(dataset, values, energyHub = false) {
-  const controlIds = Object.keys(values ?? {})
-  const nums = controlIds.map((id) => values[id])
-  const response = await client.applyValues(dataset, controlIds, nums, energyHub)
-  return JSON.parse(response.toJsonString())
+    const controlIds = Object.keys(values ?? {})
+    const nums = controlIds.map((id) => values[id])
+    const response = await client.applyValues(
+        dataset,
+        controlIds,
+        nums,
+        energyHub,
+    )
+    return JSON.parse(response.toJsonString())
 }
 
 /**
@@ -113,7 +133,7 @@ export async function applyValues(dataset, values, energyHub = false) {
  * Throws 404 for an unknown id.
  */
 export async function getCompany(dataset, id) {
-  return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
+    return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
 }
 
 /**
@@ -131,22 +151,29 @@ export async function getCompany(dataset, id) {
  *   separate key because `values` is number-only by contract and can't carry its 7x24 boolean grid.
  */
 export async function postCompany(dataset, id, values, tripConfig = null) {
-  const controlIds = Object.keys(values ?? {})
-  const nums = controlIds.map((k) => values[k])
-  const res = tripConfig
-    ? await client.postCompany(
-        dataset, id, controlIds, nums,
-        tripConfig.vehicleType ?? null,
-        tripConfig.matrix ?? null,
-        tripConfig.weeklyTravelDistance_km ?? null,
-        tripConfig.dailyDistinction ?? null,
-        tripConfig.activeDays ?? null,
-        tripConfig.reset ?? null,
-      )
-    : await client.postCompany(dataset, id, controlIds, nums)
-  const dto = JSON.parse(res.toJsonString())
-  return { ...dto.results, company: dto.company,
-    appliedCompanyValues: dto.appliedCompanyValues, appliedTripConfig: dto.appliedTripConfig }
+    const controlIds = Object.keys(values ?? {})
+    const nums = controlIds.map((k) => values[k])
+    const res = tripConfig
+        ? await client.postCompany(
+              dataset,
+              id,
+              controlIds,
+              nums,
+              tripConfig.vehicleType ?? null,
+              tripConfig.matrix ?? null,
+              tripConfig.weeklyTravelDistance_km ?? null,
+              tripConfig.dailyDistinction ?? null,
+              tripConfig.activeDays ?? null,
+              tripConfig.reset ?? null,
+          )
+        : await client.postCompany(dataset, id, controlIds, nums)
+    const dto = JSON.parse(res.toJsonString())
+    return {
+        ...dto.results,
+        company: dto.company,
+        appliedCompanyValues: dto.appliedCompanyValues,
+        appliedTripConfig: dto.appliedTripConfig,
+    }
 }
 
 /**
@@ -155,7 +182,9 @@ export async function postCompany(dataset, id, values, tripConfig = null) {
  * contract added).
  */
 export async function getCapacitySharing(dataset) {
-  return JSON.parse((await client.fetchCapacitySharing(dataset)).toJsonString())
+    return JSON.parse(
+        (await client.fetchCapacitySharing(dataset)).toJsonString(),
+    )
 }
 
 /**
@@ -168,25 +197,37 @@ export async function getCapacitySharing(dataset) {
  * engine's error message.
  */
 export async function postCapacitySharing(dataset, body) {
-  if (body?.action === 'clear') {
-    const response = await client.clearCapacitySharingContracts(dataset)
-    return mapCapacitySharingResponse(response)
-  }
+    if (body?.action === "clear") {
+        const response = await client.clearCapacitySharingContracts(dataset)
+        return mapCapacitySharingResponse(response)
+    }
 
-  const response = await client.createCapacitySharingContract(
-    dataset,
-    capacitySharingRequestFromJs(body),
-  )
-  return mapCapacitySharingResponse(response)
+    const response = await client.createCapacitySharingContract(
+        dataset,
+        capacitySharingRequestFromJs(body),
+    )
+    return mapCapacitySharingResponse(response)
 }
 
 /**
  * @param response {import("lux-shared").CapacitySharingPostResponse}
  */
 function mapCapacitySharingResponse(response) {
-  const dto = JSON.parse(response.toJsonString())
-  if (!dto.ok) return { ok: false, status: dto.status, kind: dto.kind ?? 'unknown', error: dto.error ?? `${dto.status}` }
-  return { ok: true, ...dto.state, contract: dto.contract, results: dto.results }
+    const dto = JSON.parse(response.toJsonString())
+    if (!dto.ok) {
+        return {
+            ok: false,
+            status: dto.status,
+            kind: dto.kind ?? "unknown",
+            error: dto.error ?? `${dto.status}`,
+        }
+    }
+    return {
+        ok: true,
+        ...dto.state,
+        contract: dto.contract,
+        results: dto.results,
+    }
 }
 
 /**
@@ -194,7 +235,7 @@ function mapCapacitySharingResponse(response) {
  * `{configured:false}` when there is no hub — that is a state, not an error.
  */
 export async function getEnergyHub(dataset) {
-  return JSON.parse((await client.fetchEnergyHub(dataset)).toJsonString())
+    return JSON.parse((await client.fetchEnergyHub(dataset)).toJsonString())
 }
 
 /**
@@ -204,46 +245,63 @@ export async function getEnergyHub(dataset) {
  * same flag.
  */
 export async function configureEnergyHub(dataset, memberIds) {
-  return JSON.parse((await client.configureEnergyHub(dataset, [...memberIds])).toJsonString())
+    return JSON.parse(
+        (
+            await client.configureEnergyHub(dataset, [...memberIds])
+        ).toJsonString(),
+    )
 }
 
 /** Take the hub down (`{action:'clear'}`). */
 export async function clearEnergyHub(dataset) {
-  return JSON.parse((await client.clearEnergyHub(dataset)).toJsonString())
+    return JSON.parse((await client.clearEnergyHub(dataset)).toJsonString())
 }
 
 export async function getCustomGcs(dataset, id) {
-  return JSON.parse((await client.fetchCustomGcs(dataset, id ?? null)).toJsonString())
+    return JSON.parse(
+        (await client.fetchCustomGcs(dataset, id ?? null)).toJsonString(),
+    )
 }
 
 export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
-  const res = await client.addCustomGc(
-    dataset, kind, gridNodeId, where.polygon ?? [], where.lat ?? null, where.lon ?? null)
-  return JSON.parse(res.toJsonString())
+    const res = await client.addCustomGc(
+        dataset,
+        kind,
+        gridNodeId,
+        where.polygon ?? [],
+        where.lat ?? null,
+        where.lon ?? null,
+    )
+    return JSON.parse(res.toJsonString())
 }
 
 export async function removeCustomGc(dataset, id) {
-  return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
+    return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
 }
 
 export async function removeAllCustomGcs(dataset) {
-  return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
+    return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
 }
 
 export async function applyCustomGcValues(dataset, id, values) {
-  const ids = Object.keys(values)
-  const res = await client.applyCustomGcValues(dataset, id, ids, ids.map((k) => values[k]))
-  return JSON.parse(res.toJsonString())
+    const ids = Object.keys(values)
+    const res = await client.applyCustomGcValues(
+        dataset,
+        id,
+        ids,
+        ids.map((k) => values[k]),
+    )
+    return JSON.parse(res.toJsonString())
 }
 
 /** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
 export async function isLive() {
-  try {
-    await client.fetchDatasets()
-    return true
-  } catch {
-    return false
-  }
+    try {
+        await client.fetchDatasets()
+        return true
+    } catch {
+        return false
+    }
 }
 
 export { API_BASE }

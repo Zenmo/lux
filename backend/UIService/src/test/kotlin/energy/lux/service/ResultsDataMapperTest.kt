@@ -25,7 +25,7 @@ class ResultsDataMapperTest {
     private fun fullPayload(): ResultsResponse = ResultsResponse(
         engineVersion = "zero-headless-phase2",
         timeParameters = TimeParametersDto(
-            timeStep_h = 0.25, runStartTime_h = 0.0, runEndTime_h = 8760.0, steps = 35040,
+            timeStep_h = 0.25, runStartTime_h = 0.0, runEndTime_h = 8760.0, steps = 35040, startYear = 2023,
         ),
         kpis = ResultsKpisDto(
             totalElectricityConsumed_MWh = 1234.5,
@@ -84,6 +84,10 @@ class ResultsDataMapperTest {
             ),
             AssetFlowDto(category = "evChargingPower_kW", integral_MWh = 12.0),
         ),
+        carrierBalances = listOf(
+            CarrierBalanceDto(carrier = "ELECTRICITY", series_kW = listOf(10.0, -5.0, 0.0), resolution_h = 0.25),
+            CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
+        ),
         gto = GtoDto(scope = "MODEL", memberCount = 7, gtoDelivery_kW = 900.0),
         gelijktijdigheid = GelijktijdigheidDto(import_MWh = 500.0, batteryPresent = true),
         gridConnections = listOf(
@@ -100,6 +104,7 @@ class ResultsDataMapperTest {
         assertEquals("zero-headless-phase2", results.engineVersion)
         assertEquals(35040, results.timeParameters.steps)
         assertEquals(0.25, results.timeParameters.timeStep_h)
+        assertEquals(2023, results.timeParameters.startYear)
         assertEquals(1234.5, results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.kpis.modelSelfSufficiency_fr)
         assertEquals(listOf(10.0, -5.0, 0.0), results.yearBalance_kW.toList())
@@ -128,6 +133,10 @@ class ResultsDataMapperTest {
         assertTrue(results.assetFlows[0].full)
         assertEquals(0, results.assetFlows[1].series_kW.size)
         assertFalse(results.assetFlows[1].full)
+        assertEquals(listOf("ELECTRICITY", "METHANE"), results.carrierBalances.map { it.carrier })
+        assertEquals(listOf(10.0, -5.0, 0.0), results.carrierBalances[0].series_kW.toList())
+        assertEquals(0.25, results.carrierBalances[0].resolution_h)
+        assertEquals(24.0, results.carrierBalances[1].resolution_h)
         assertEquals(7, results.gto?.memberCount)
         assertTrue(results.gelijktijdigheid?.batteryPresent == true)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
@@ -143,6 +152,8 @@ class ResultsDataMapperTest {
         assertEquals(0, results.yearBalance_kW.size)
         assertEquals(0, results.gridConnections.size)
         assertEquals(0, results.assetFlows.size)
+        assertEquals(0, results.carrierBalances.size)
+        assertNull(results.timeParameters.startYear)
         assertNull(results.batteries)
         assertNull(results.co2)
         assertNull(results.costs)
@@ -241,6 +252,53 @@ class ResultsDataMapperTest {
         assertEquals(1, resultsData.summerWeek.flows.size)
         assertEquals(168, resultsData.summerWeek.flows[0].series_kW.size)
         assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
+    }
+
+    /**
+     * The two rules from the AnyLogic export: only carriers the run has, and HEAT only with district heat.
+     *
+     * `initializeAccumulators` builds every carrier at 24 h and then replaces ELECTRICITY's with a time-step
+     * one, so quarter-hourly electricity beside daily-average gas is the normal case — and the case the
+     * export splits into its two `Datum` blocks.
+     */
+    @Test
+    fun carrierBalancesFollowTheActiveCarriersAndTheDistrictHeatRule() {
+        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        val carriers = java.util.EnumSet.of(
+            OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE, OL_EnergyCarriers.HEAT,
+        )
+        val builder = ResultsBuilder()
+
+        val withoutDistrictHeat = J_RapidRunData(timeParameters, true).apply {
+            assetsMetaData = J_AssetsMetaData()
+            initializeAccumulators(
+                carriers, carriers, java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+                java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
+            )
+        }
+        val balances = builder.carrierBalancesDto(withoutDistrictHeat, timeParameters)
+
+        // EC_ORDER minus HEAT: the accumulator exists, but without districtHeatDelivery_kW heat is not a
+        // carrier the original offers.
+        assertEquals(listOf("ELECTRICITY", "METHANE"), balances.map { it.carrier })
+        assertEquals(168, balances[0].series_kW?.size)
+        assertEquals(1.0, balances[0].resolution_h)
+        assertEquals(7, balances[1].series_kW?.size)
+        assertEquals(24.0, balances[1].resolution_h)
+
+        val withDistrictHeat = J_RapidRunData(timeParameters, true).apply {
+            assetsMetaData = J_AssetsMetaData()
+            initializeAccumulators(
+                carriers, carriers, java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+                java.util.EnumSet.of(OL_AssetFlowCategories.districtHeatDelivery_kW),
+            )
+        }
+
+        assertEquals(
+            listOf("ELECTRICITY", "METHANE", "HEAT"),
+            builder.carrierBalancesDto(withDistrictHeat, timeParameters).map { it.carrier },
+        )
+        assertEquals(0, builder.carrierBalancesDto(null, timeParameters).size)
     }
 
     private fun gcScope() = ResultsScope.ConnectionScope(id = "GC-1")

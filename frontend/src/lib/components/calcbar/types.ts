@@ -8,7 +8,7 @@
 // ============================================================================================
 
 /** The four states the module has to be able to say out loud. Same set the results column had. */
-export type CalcState = 'rest' | 'stale' | 'busy' | 'flash'
+export type CalcState = "rest" | "stale" | "busy" | "flash"
 
 /**
  * Everything a face gets. It is deliberately all strings, numbers and one callback: a face decides
@@ -16,20 +16,20 @@ export type CalcState = 'rest' | 'stale' | 'busy' | 'flash'
  * `rc.calc.*` in the label table, resolved once by CalculateBar so all faces say the same thing.
  */
 export interface CalcBarViewProps {
-  /** rest | stale | busy | flash — drive the whole look off this, not off `staged`/`busy` alone. */
-  state: CalcState
-  /** `rc.calc.run` — the action, in the current language. */
-  label: string
-  /** The honesty line: which of the four states the picture is in. Never omit it silently; a face
-   *  that has no room for it must still expose it (title + an aria-live region), because three of
-   *  the four states say the picture is NOT the current inputs. */
-  note: string
-  /** How many edits are staged and unrun. 0 in every state but `stale`. */
-  staged: number
-  /** The engine is running. The button must be disabled while it is. */
-  busy: boolean
-  /** `rc.calc.aria` — the accessible name of the button. */
-  ariaLabel: string
-  /** Run the engine. One call, no arguments: the app owns what that means. */
-  onrun: () => void
+    /** rest | stale | busy | flash — drive the whole look off this, not off `staged`/`busy` alone. */
+    state: CalcState
+    /** `rc.calc.run` — the action, in the current language. */
+    label: string
+    /** The honesty line: which of the four states the picture is in. Never omit it silently; a face
+     *  that has no room for it must still expose it (title + an aria-live region), because three of
+     *  the four states say the picture is NOT the current inputs. */
+    note: string
+    /** How many edits are staged and unrun. 0 in every state but `stale`. */
+    staged: number
+    /** The engine is running. The button must be disabled while it is. */
+    busy: boolean
+    /** `rc.calc.aria` — the accessible name of the button. */
+    ariaLabel: string
+    /** Run the engine. One call, no arguments: the app owns what that means. */
+    onrun: () => void
 }

@@ -10,6 +10,7 @@ data class TimeParametersDto(
     val runStartTime_h: Double? = null,
     val runEndTime_h: Double? = null,
     val steps: Int? = null,
+    val startYear: Int? = null,
 )
 
 @JsExport
@@ -181,6 +182,18 @@ data class AssetFlowDto(
     val series_kW: List<Double>? = null,
     val resolution_h: Double? = null,
     val full: Boolean? = null,
+)
+
+/**
+ * One carrier's year balance (`am_totalBalanceAccumulators_kW`). ELECTRICITY is also carried on its own as
+ * [ResultsResponse.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
+ */
+@JsExport
+@Serializable
+data class CarrierBalanceDto(
+    val carrier: String? = null,
+    val series_kW: List<Double>? = null,
+    val resolution_h: Double? = null,
 )
 
 @JsExport

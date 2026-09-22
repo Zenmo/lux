@@ -36,7 +36,7 @@
 // --lux-map-standard #008080, and --lux-cost-contract #ff0000 against --lux-cost-peak #008000. Neither is
 // reachable from this table, and no layer here may be re-pointed at them.
 
-import type { MapOverlay } from '../overlays'
+import type { MapOverlay } from "../overlays"
 
 /** A CSS custom-property name from lux/dataviz-tokens.css. Never a hex. */
 export type DvToken = `--dv-${string}`
@@ -60,43 +60,91 @@ export type DvToken = `--dv-${string}`
  *  • DEFAULT — absent on purpose: it has no value coding, and colours by building type instead
  *    (lib/map/buildingTypes.ts).
  */
-const OVERLAY_TOKENS: Readonly<Partial<Record<MapOverlay, readonly DvToken[]>>> = {
-  ELECTRICITY_CONSUMPTION: ['--dv-viridis5-1', '--dv-viridis5-2', '--dv-viridis5-3', '--dv-viridis5-4', '--dv-viridis5-5'],
-  PV_PRODUCTION: ['--dv-viridis3-1', '--dv-viridis3-2', '--dv-viridis3-3'],
-  CONGESTION: ['--dv-load-low', '--dv-load-mid', '--dv-load-high', '--dv-load-over'],
-  ENERGY_LABEL: ['--dv-viridis7-1', '--dv-viridis7-2', '--dv-viridis7-3', '--dv-viridis7-4',
-    '--dv-viridis7-5', '--dv-viridis7-6', '--dv-viridis7-7'],
-  // PUBLIC, PRIVATE, ELECTRIC, DISABLED, KISS_AND_RIDE — the order of lib/overlays.ts PARKING_SPACE_TYPES.
-  PARKING_TYPE: ['--dv-qual-2', '--dv-qual-1', '--dv-qual-4', '--dv-qual-7', '--dv-qual-6'],
-  CUSTOM: ['--dv-viridis5-5', '--dv-viridis5-4', '--dv-viridis5-3', '--dv-viridis5-2', '--dv-viridis5-1'],
+const OVERLAY_TOKENS: Readonly<
+    Partial<Record<MapOverlay, readonly DvToken[]>>
+> = {
+    ELECTRICITY_CONSUMPTION: [
+        "--dv-viridis5-1",
+        "--dv-viridis5-2",
+        "--dv-viridis5-3",
+        "--dv-viridis5-4",
+        "--dv-viridis5-5",
+    ],
+    PV_PRODUCTION: ["--dv-viridis3-1", "--dv-viridis3-2", "--dv-viridis3-3"],
+    CONGESTION: [
+        "--dv-load-low",
+        "--dv-load-mid",
+        "--dv-load-high",
+        "--dv-load-over",
+    ],
+    ENERGY_LABEL: [
+        "--dv-viridis7-1",
+        "--dv-viridis7-2",
+        "--dv-viridis7-3",
+        "--dv-viridis7-4",
+        "--dv-viridis7-5",
+        "--dv-viridis7-6",
+        "--dv-viridis7-7",
+    ],
+    // PUBLIC, PRIVATE, ELECTRIC, DISABLED, KISS_AND_RIDE — the order of lib/overlays.ts PARKING_SPACE_TYPES.
+    PARKING_TYPE: [
+        "--dv-qual-2",
+        "--dv-qual-1",
+        "--dv-qual-4",
+        "--dv-qual-7",
+        "--dv-qual-6",
+    ],
+    CUSTOM: [
+        "--dv-viridis5-5",
+        "--dv-viridis5-4",
+        "--dv-viridis5-3",
+        "--dv-viridis5-2",
+        "--dv-viridis5-1",
+    ],
 }
 
 /** Okabe-Ito, fixed order, do not skip (dataviz-tokens.css palette 7). Cycled for GRID_NEIGHBOURS. */
 const QUAL_CYCLE: readonly DvToken[] = [
-  '--dv-qual-1', '--dv-qual-2', '--dv-qual-3', '--dv-qual-4',
-  '--dv-qual-5', '--dv-qual-6', '--dv-qual-7', '--dv-qual-8',
+    "--dv-qual-1",
+    "--dv-qual-2",
+    "--dv-qual-3",
+    "--dv-qual-4",
+    "--dv-qual-5",
+    "--dv-qual-6",
+    "--dv-qual-7",
+    "--dv-qual-8",
 ]
 
 /** "no value for this object" — its own legend row in every layer, never a class (palette 8). */
-export const OVERLAY_UNKNOWN_TOKEN: DvToken = '--dv-unknown'
+export const OVERLAY_UNKNOWN_TOKEN: DvToken = "--dv-unknown"
 
 /**
  * The token for one class of one layer. Always returns a token, so no call site can fall back to a hex:
  * a rank past the end of a listed layer, or a layer with no list (GRID_NEIGHBOURS and anything a later
  * project adds), cycles the categorical set.
  */
-export function overlayToken(id: MapOverlay | string | null | undefined, rank: number): DvToken {
-  const table = id ? OVERLAY_TOKENS[id as MapOverlay] : undefined
-  if (table && rank >= 1 && rank <= table.length) return table[rank - 1]
-  return QUAL_CYCLE[(Math.max(1, Math.trunc(rank)) - 1) % QUAL_CYCLE.length]
+export function overlayToken(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): DvToken {
+    const table = id ? OVERLAY_TOKENS[id as MapOverlay] : undefined
+    if (table && rank >= 1 && rank <= table.length) {
+        return table[rank - 1]
+    }
+    return QUAL_CYCLE[(Math.max(1, Math.trunc(rank)) - 1) % QUAL_CYCLE.length]
 }
 
 /** The same token as a CSS value, for a DOM swatch: `var(--dv-…)`. */
-export function overlayVar(id: MapOverlay | string | null | undefined, rank: number): string {
-  return `var(${overlayToken(id, rank)})`
+export function overlayVar(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): string {
+    return `var(${overlayToken(id, rank)})`
 }
 
 /** How many classes this layer's token list declares; 0 = data-driven (GRID_NEIGHBOURS). */
-export function overlayClassCount(id: MapOverlay | string | null | undefined): number {
-  return (id ? OVERLAY_TOKENS[id as MapOverlay]?.length : 0) ?? 0
+export function overlayClassCount(
+    id: MapOverlay | string | null | undefined,
+): number {
+    return (id ? OVERLAY_TOKENS[id as MapOverlay]?.length : 0) ?? 0
 }

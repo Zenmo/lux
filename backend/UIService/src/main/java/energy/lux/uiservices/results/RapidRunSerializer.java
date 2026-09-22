@@ -1148,6 +1148,9 @@ public final class RapidRunSerializer {
         m.put("runStartTime_h", tp.getRunStartTime_h());
         m.put("runEndTime_h", tp.getRunEndTime_h());
         m.put("steps", (int) Math.round((tp.getRunEndTime_h() - tp.getRunStartTime_h()) / tp.getTimeStep_h()));
+        // Only the Excel export's "Datum" column needs it. Emitted here too, so the legacy /results
+        // payload does not drift from the typed one.
+        m.put("startYear", tp.getStartYear());
         return m;
     }
 
