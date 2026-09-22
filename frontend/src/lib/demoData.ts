@@ -19,33 +19,36 @@
 // COLOURBLIND RULE (Auke): the badge is a text label with a shape. Never colour alone, here or anywhere.
 
 export interface DemoDataRow {
-  /** the element as it appears on screen — the id the proof tour photographs */
-  readonly id: string
-  /** which screen it sits on */
-  readonly screen: 'kaart' | 'resultaten' | 'selectie' | 'bedrijf' | 'ehub'
-  /** where the numbers actually come from, exactly */
-  readonly source: string
-  /** why it is not real engine output */
-  readonly why: string
-  /** what has to happen for this row — and its badge — to be deleted */
-  readonly swapPath: string
+    /** the element as it appears on screen — the id the proof tour photographs */
+    readonly id: string
+    /** which screen it sits on */
+    readonly screen: "kaart" | "resultaten" | "selectie" | "bedrijf" | "ehub"
+    /** where the numbers actually come from, exactly */
+    readonly source: string
+    /** why it is not real engine output */
+    readonly why: string
+    /** what has to happen for this row — and its badge — to be deleted */
+    readonly swapPath: string
 }
 
 export const DEMO_DATA_REGISTRY = [
-  {
-    id: 'map.overlay.CUSTOM',
-    screen: 'kaart',
-    source: '`/results.gridConnections[].buildYear` — `GridConnection.p_buildYear`, the pand construction '
-      + 'year the loader reads from the project database, bucketed into five year classes. (Until WP1 this '
-      + "was the `bj` property of a static geojson shipped beside the app; the field is the same, the "
-      + 'source is now the engine. That did not retire this row — see `why`.)',
-    why: 'CUSTOM is an override hook by design: its button text in the AnyLogic source is literally '
-      + '"OVERSCHRIJF DIT VELD" and it ships with no data, because each project decides what it means. '
-      + 'Leaving it empty would have left an overlay that does nothing; filling it with an invented number '
-      + 'would have been worse. So it is filled with a real field and labelled as an example.',
-    swapPath: 'When a project supplies its own CUSTOM layer, replace the bucket source in overlays.ts and '
-      + 'delete this row — the badge disappears with it.',
-  },
+    {
+        id: "map.overlay.CUSTOM",
+        screen: "kaart",
+        source:
+            "`/results.gridConnections[].buildYear` — `GridConnection.p_buildYear`, the pand construction "
+            + "year the loader reads from the project database, bucketed into five year classes. (Until WP1 this "
+            + "was the `bj` property of a static geojson shipped beside the app; the field is the same, the "
+            + "source is now the engine. That did not retire this row — see `why`.)",
+        why:
+            "CUSTOM is an override hook by design: its button text in the AnyLogic source is literally "
+            + '"OVERSCHRIJF DIT VELD" and it ships with no data, because each project decides what it means. '
+            + "Leaving it empty would have left an overlay that does nothing; filling it with an invented number "
+            + "would have been worse. So it is filled with a real field and labelled as an example.",
+        swapPath:
+            "When a project supplies its own CUSTOM layer, replace the bucket source in overlays.ts and "
+            + "delete this row — the badge disappears with it.",
+    },
 ] as const satisfies readonly DemoDataRow[]
 
 /**
@@ -57,20 +60,24 @@ export const DECLARED_ROWS = 1
 type Assert<T extends true> = T
 type Equals<A, B> = A extends B ? (B extends A ? true : false) : false
 // If this line goes red, a badged element was added or removed: update DECLARED_ROWS and say so in the log.
-export type _DemoRegisterIsDeclared = Assert<Equals<typeof DEMO_DATA_REGISTRY['length'], typeof DECLARED_ROWS>>
+export type _DemoRegisterIsDeclared = Assert<
+    Equals<(typeof DEMO_DATA_REGISTRY)["length"], typeof DECLARED_ROWS>
+>
 
-const byId: ReadonlyMap<string, DemoDataRow> = new Map(DEMO_DATA_REGISTRY.map((row) => [row.id, row]))
+const byId: ReadonlyMap<string, DemoDataRow> = new Map(
+    DEMO_DATA_REGISTRY.map((row) => [row.id, row]),
+)
 
 /** Is this element demo-fed? The badge component asks this; nothing hardcodes a boolean. */
 export function isDemoFed(id: string): boolean {
-  return byId.has(id)
+    return byId.has(id)
 }
 
 export function demoRow(id: string): DemoDataRow | undefined {
-  return byId.get(id)
+    return byId.get(id)
 }
 
 /** The honesty line for the proof note: how many elements on screen are not real engine output. */
 export function demoDataCount(): number {
-  return DEMO_DATA_REGISTRY.length
+    return DEMO_DATA_REGISTRY.length
 }
