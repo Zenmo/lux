@@ -397,7 +397,7 @@
        the same shell with its own body (passed in as `ehubCard`) instead of a separate floating panel. -->
   {#if ehubSelected && ehubCard}
     <TypeCard id="subj-panel" labelledBy="subj-tab-ehub" type="ehub" page="ehub"
-              title={ehubTitle} testid="z1-card-ehub" {busy}>
+              title={ehubTitle} testid="z1-card-ehub" scroll {busy}>
       {@render ehubCard()}
     </TypeCard>
   {:else if current && page}

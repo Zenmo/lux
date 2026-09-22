@@ -1078,9 +1078,15 @@ export const LABELS = {
   'app.layers.publicChargers': { nl: 'Publieke laadpalen', en: 'Public charging points' },
   'app.layers.outages': { nl: 'Storingen (12 mnd, PC4)', en: 'Outages (12 months, PC4)' },
   'app.layers.congestion': { nl: 'Congestiekaart (voedingsgebieden)', en: 'Congestion map (supply areas)' },
-  'app.layers.congestionShort': { nl: 'Congestiekaart', en: 'Congestion map' },
-  'app.layers.congOfftake': { nl: 'afname (LDN)', en: 'offtake (LDN)' },
-  'app.layers.congFeedin': { nl: 'opwek (ODN)', en: 'generation (ODN)' },
+  /** The `\u00AD` is a SOFT HYPHEN, and it is the only reason this row is not plain text. In the layer
+   *  strip the tile is 74px wide and "Congestiekaart" is one word wider than that, so something has to
+   *  give: without a break point of its own the fallback chops it as "Congestiekaa"/"rt", because no
+   *  browser here ships a Dutch hyphenation dictionary for `hyphens: auto` to use. The soft hyphen says
+   *  where the compound may split, and shows as "Congestie-"/"kaart" only when the split is needed —
+   *  it is invisible at any width that fits. Nothing else reads this key. */
+  'app.layers.congestionShort': { nl: 'Congestie\u00ADkaart', en: 'Congestion map' },
+  'app.layers.congOfftake': { nl: 'Afname (LDN)', en: 'Offtake (LDN)' },
+  'app.layers.congFeedin': { nl: 'Opwek (ODN)', en: 'Generation (ODN)' },
   'app.layers.feeders': { nl: 'Verzorgingsgebieden (LV/MS/HV)', en: 'Supply areas (LV/MV/HV)' },
   'app.layers.feedersNote': { nl: 'Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.', en: 'Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.' },
   'app.layers.overlayHeading': { nl: 'Kaartlaag (kleuring)', en: 'Map layer (colouring)' },

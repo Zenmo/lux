@@ -220,12 +220,25 @@
   .lyr {
     --lyr-btn: var(--lux-map-layer-btn);
     --lyr-gap: var(--lux-space-2);
-    /* One width for every tile in both strips, and one line height for their names. The strip's own
-       height is fixed (--lyr-btn), so these two and .lyr__pic share a single budget: 39 + 2 + 2 * 14
-       = 69px of the 70px an 80px strip has inside its border and padding. 14px is the floor for a
-       12px --lux-text-xs with descenders — 13 cut the tail off the p in "consumptie". */
-    --lyr-tile: 92px;
-    --lyr-line: 14px;
+    /* The strip's OWN type scale, one step under --lux-text-xs (12px). That token carries a "never
+       smaller than 12px" rule for body text, and this is deliberately outside it: these are picture
+       CAPTIONS — the mini map is what is being chosen and the word names it — and each one is also the
+       tile's `title`, so the text is reachable at full size. It buys two things at once: a name fits
+       on two rows in a much narrower tile, and the line the rows save goes back into the picture.
+       Revisit together if the 12px floor is ever made absolute.
+
+       One width for every tile in both strips, and one line height for their names. The strip's
+       height is fixed (--lyr-btn), so these and .lyr__pic share one budget: 40 + 2 + 27 = 69px of
+       the 70px an 80px strip has inside its border and padding.
+
+       74px is not a round number, it is a measurement: minus the tile's own 2 * 4px it leaves 66px,
+       and the widest single word any of these labels can put on a line is "consumption" at 64.2px
+       BOLD. Bold is the number that counts — the chosen tile's name goes to 700, and sizing to the
+       regular 60.4px would mean the word re-wrapped to a third row the moment you picked it, in a
+       box that only has two. Anything narrower costs that label its second row. */
+    --lyr-text: 11px;
+    --lyr-tile: 74px;
+    --lyr-line: 13px;
     position: fixed;
     left: var(--lux-space-3);
     bottom: var(--lux-space-3);
@@ -281,7 +294,7 @@
     padding: 16px 2px 5px;
     background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.8) 55%);
     color: #ffffff;
-    font-size: var(--lux-text-xs);
+    font-size: var(--lyr-text);
     font-weight: 700;
     line-height: 1;
     text-align: center;
@@ -344,13 +357,13 @@
   }
   .lyr__tile:hover { background: var(--lux-surface-2); color: var(--lux-text); }
   .lyr__tile:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -2px; }
-  /* 39px, down from 44: the two name rows are worth more than the five pixels, and the mini map is the
-     same drawing either way. */
+  /* 40px, down from 44: the two name rows cost the picture something, but --lyr-text hands most of it
+     straight back, and the mini map is the same drawing either way. */
   .lyr__pic {
     position: relative;
     flex: none;
-    width: 39px;
-    height: 39px;
+    width: 40px;
+    height: 40px;
     overflow: hidden;
     border: 2px solid var(--lux-border);
     border-radius: var(--lux-radius-sm);
@@ -363,16 +376,23 @@
      re-size anything, so the copy and its `data-text` are gone. (The sub-choice below still keeps one:
      THAT groove is sized by its own words.)
 
-     Anything longer than two rows is cut rather than allowed to push the picture out of the strip;
-     `overflow-wrap` keeps a single long word (Congestiekaart, Energielabel) inside its own tile. */
+     A word too long for the tile is HYPHENATED, not chopped: Congestiekaart reads as "Congestie-" /
+     "kaart" rather than "Congestieka" / "art". That needs the document's `lang`, which lang.svelte.ts
+     already mirrors from the language switch, so the break follows the language the word is in.
+     `overflow-wrap` stays as the last resort for a word no dictionary can split, and anything past two
+     rows is cut rather than allowed to push the picture out of the strip. */
   .lyr__name {
     display: block;
     width: 100%;
-    height: calc(2 * var(--lyr-line));
+    /* Two lines plus 1px: two 13px line boxes measure 27, not 26 — the second one's baseline lands on
+       a half pixel and the browser rounds the block up. Without the allowance that rounding is exactly
+       what gets cut, which is the descender of the p in "consumptie". */
+    height: calc(2 * var(--lyr-line) + 1px);
     overflow: hidden;
-    font-size: var(--lux-text-xs);
+    font-size: var(--lyr-text);
     line-height: var(--lyr-line);
     text-align: center;
+    hyphens: auto;
     overflow-wrap: anywhere;
   }
   /* On: a ring round the picture, a check mark on it, and a bold name — three cues besides hue. */
@@ -436,7 +456,7 @@
     border-radius: 5px;
     background: transparent;
     color: var(--lux-text-muted);
-    font-size: var(--lux-text-xs);
+    font-size: var(--lyr-text);
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
