@@ -255,13 +255,11 @@ class ResultsDataMapperTest {
     }
 
     /**
-     * The two rules [ResultsBuilder.carrierBalancesDto] takes from the AnyLogic export: only carriers the run
-     * actually has, and HEAT only when there is real district-heat delivery.
+     * The two rules from the AnyLogic export: only carriers the run has, and HEAT only with district heat.
      *
-     * The resolutions are not a choice of ours either — `J_RapidRunData.initializeAccumulators` builds every
-     * carrier's balance at 24 h and then replaces ELECTRICITY's with a time-step one, so a mixed payload of
-     * quarter-hourly electricity and daily-average gas is the normal case, and it is exactly the case the
-     * Excel export splits into its two `Datum` blocks.
+     * `initializeAccumulators` builds every carrier at 24 h and then replaces ELECTRICITY's with a time-step
+     * one, so quarter-hourly electricity beside daily-average gas is the normal case — and the case the
+     * export splits into its two `Datum` blocks.
      */
     @Test
     fun carrierBalancesFollowTheActiveCarriersAndTheDistrictHeatRule() {
@@ -280,8 +278,8 @@ class ResultsDataMapperTest {
         }
         val balances = builder.carrierBalancesDto(withoutDistrictHeat, timeParameters)
 
-        // EC_ORDER, minus HEAT: the balance accumulator exists, but without districtHeatDelivery_kW the
-        // original does not offer heat as a carrier at all.
+        // EC_ORDER minus HEAT: the accumulator exists, but without districtHeatDelivery_kW heat is not a
+        // carrier the original offers.
         assertEquals(listOf("ELECTRICITY", "METHANE"), balances.map { it.carrier })
         assertEquals(168, balances[0].series_kW?.size)
         assertEquals(1.0, balances[0].resolution_h)

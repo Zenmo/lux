@@ -1,20 +1,13 @@
 <script lang="ts">
   /**
-   * THE PROFIELEN EXPORT MENU (issue #275) — the lux2 drawing of ChartProfielen's `gr_exportMenu`.
-   *
-   * Same four things the original asked for, in the same order: which energy carriers, which electrical
-   * asset profiles, kWh or kW, then Download. What each choice MEANS, and the workbook it produces, lives in
+   * The Profielen export menu — ChartProfielen's `gr_exportMenu`, redrawn. The workbook itself is
    * `profileExport.ts`; this file is the markup and the dialog's own state.
    *
-   * The asset-profile section appears only while electricity is ticked, exactly as the original hid
+   * The asset-profile section shows only while electricity is ticked, as the original hid
    * `gr_exportAssetFlows` behind `checkbox_electricity`.
    *
-   * A row the payload cannot answer is drawn disabled rather than dropped — the same rule
-   * `CapexConfigModal` follows, and for the same reason: a reader whose scenario has no wind should see that
-   * wind was considered. It is NOT spelled out per row: the sentence was the same for all fifteen of them
-   * and said less than the grey row already does. Only the per-connection option keeps a written reason,
-   * because that one is particular. Colour carries nothing here; a ticked row is the tick plus a bold label,
-   * a disabled one is an empty box and a faint label.
+   * Colour carries nothing: a ticked row is the tick plus a bold label, a disabled one an empty box and a
+   * faint label.
    */
   import { tick, untrack } from 'svelte'
   import SegmentedControl from '../common/SegmentedControl.svelte'
@@ -43,39 +36,27 @@
   let unit = $state<ExportUnit>('kWh')
   let busy = $state(false)
   let failed = $state(false)
-  /** "sheet n of m" while the members are being read, so a slow group export is not a frozen button. */
+  /** Counts the member reads, so a slow group export is not a frozen button. */
   let progress = $state<{ done: number; total: number } | null>(null)
 
-  // Re-seeded every time the dialog OPENS, so a reader who unticks everything and closes does not find the
-  // dialog empty next time. `untrack` keeps this keyed on `open` alone: reading the options reactively would
-  // re-seed the ticks under a reader whenever a recompute replaced the payload.
+  // Re-seeded on open, so unticking everything and closing does not leave the dialog empty next time.
+  // `untrack` keeps it keyed on `open`: a recompute must not re-tick the rows under the reader.
   $effect(() => {
     if (!open) return
     untrack(() => { picked = defaultSelection(exportOptions(data)); failed = false })
   })
 
-  /**
-   * The series to write. [PER_MEMBER] is deliberately filtered out: it is a choice ABOUT the workbook, not a
-   * column in it, and letting it through would have `buildSheet` look for a series by that name.
-   */
+  /** The series to write. [PER_MEMBER] is a choice about the workbook, not a column, so it is filtered out. */
   const selection = $derived(new Set(picked.filter((key) => key !== PER_MEMBER)))
-  /**
-   * Is this row ticked? Reads `picked`, NOT `selection` — the per-connection row is a ticked choice that is
-   * deliberately not a series, so asking `selection` would draw it permanently unticked however often it was
-   * clicked.
-   */
+  /** Reads `picked`, not `selection`: the per-connection row is ticked but is not a series. */
   const isTicked = (key: string): boolean => picked.includes(key)
   const electricityPicked = $derived(selection.has('ELECTRICITY'))
   const canDownload = $derived(selection.size > 0 && !busy)
 
   /**
-   * The original's `checkbox_exportPerGCCoop`, at group scope only: a sheet per connection beside the group
-   * total. It is an ExportRow like any other so it draws through the same snippet.
-   *
-   * Each member's year profiles are read one at a time when Download is pressed — see
-   * `profileExport.memberSheets` for why they are fetched then rather than carried in the coop payload. That
-   * read needs an engine, so without one the option is offered disabled with that as its reason rather than
-   * failing halfway through a download.
+   * `checkbox_exportPerGCCoop`, at group scope only — an ExportRow so it draws through the same snippet.
+   * Members are read live at download time (`profileExport.memberSheets`), so without an engine the option
+   * is disabled rather than failing halfway through.
    */
   const members = $derived<{ id: string; label: string }[]>(
     (data.members ?? []).map((member) => ({ id: member.id, label: member.label })),
@@ -111,15 +92,9 @@
   }
 
   /**
-   * MOVE THE WHOLE DIALOG TO `document.body`.
-   *
-   * Without this it renders inside `<main>`, which `App.svelte` makes a stacking context at z-20 — so the
-   * scrim's own z-index is scored INSIDE that context and the header (z-30) and the map's layer, building
-   * and filter buttons (z-26) both draw over the card and keep taking clicks through it. The same trap
-   * `App.svelte` documents for the Bedrijfsportaal, which solves it by raising `<main>` itself.
-   *
-   * A modal is not part of the picture it was opened from, so it goes to the root instead: at body level the
-   * z-index means what it says, and one scrim covers and blocks everything behind it.
+   * Move the dialog to `document.body`. Inside `<main>` — a stacking context at z-20 — the scrim's z-index
+   * is scored within it, so the header (z-30) and the map buttons (z-26) draw over the card and keep taking
+   * clicks. At body level the z-index means what it says. Same trap `App.svelte` notes for the portal.
    */
   function portal(node: HTMLElement): { destroy: () => void } {
     document.body.appendChild(node)

@@ -544,17 +544,13 @@ class ResultsBuilder {
     }
 
     /**
-     * Every active carrier's own year balance, in the original's carrier order
-     * ([RapidRunSerializer.EC_ORDER] == `UI_Results.c_defaultOrderEC`).
+     * Every active carrier's year balance, in [RapidRunSerializer.EC_ORDER] (`c_defaultOrderEC`).
      *
-     * Two rules are taken verbatim from the AnyLogic export
-     * (`ChartProfielen.f_getEnergyDataObjectExportMap`): a carrier is offered only when it is in
-     * `activeEnergyCarriers`, and HEAT counts only when there is real district-heat delivery — its balance
-     * accumulator exists whenever a heat asset does, but the original exports heat through the
-     * `districtHeatDelivery_kW` asset flow rather than as a carrier balance.
+     * Two rules from `ChartProfielen.f_getEnergyDataObjectExportMap`: a carrier counts only when it is in
+     * `activeEnergyCarriers`, and HEAT only with real district-heat delivery — its accumulator exists
+     * whenever a heat asset does, but the original exports heat as an asset flow, not a carrier.
      *
-     * [AssetFlowDto.resolution_h]'s reasoning applies here too: the resolution is MEASURED off the array
-     * against the run's own duration rather than read from the accumulator.
+     * Resolution is measured off the array against the run duration, as in [assetFlowsDto].
      */
     fun carrierBalancesDto(rapidRunData: J_RapidRunData?, timeParameters: J_TimeParameters?): List<CarrierBalanceDto> {
         val balances = mutableListOf<CarrierBalanceDto>()

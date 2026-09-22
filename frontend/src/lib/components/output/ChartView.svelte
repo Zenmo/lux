@@ -69,7 +69,7 @@
     previewing?: boolean
     /** Display name of the scenario on screen, for export filenames. Null on Custom and while unknown. */
     scenarioName?: string | null
-    /** Which dataset the Excel export reads a group's members from. Empty where nothing needs it. */
+    /** Which dataset the export reads a group's members from. */
     dataset?: string
     /** Is an engine answering? The export's per-connection option reads each member live. */
     live?: boolean
@@ -1019,11 +1019,8 @@
   $effect(() => () => { if (fit === 'dock') setLiveView(false) })
 
   /**
-   * THE EXCEL EXPORT BUTTON — Profielen only, which is where the AnyLogic menu lived.
-   *
-   * Gated on there being something to write rather than on the chart alone: at NODE scope the payload
-   * carries the node's own balance and no asset flows, and a scope with neither would open a dialog whose
-   * every row is disabled.
+   * Profielen only, where the AnyLogic menu lived. Gated on there being something to write, not on the chart
+   * alone: a scope with no series at all would open a dialog whose every row is disabled.
    */
   const canExportProfiles = $derived(
     sel.chart === 'profielen' &&
@@ -1032,10 +1029,8 @@
       (data.assetFlows?.length ?? 0) > 0),
   )
   let exportOpen = $state(false)
-  // A new picture, or a new thing being looked at, is a new reading — a dialog left open over it would be
-  // describing the old one. Keyed on the SELECTION and the scope, not on `data`: a recompute replaces the
-  // payload object without changing what the reader is looking at, and would otherwise close the dialog
-  // under them mid-tick.
+  // Close on a new chart or scope — the dialog would otherwise describe the old reading. Keyed on those and
+  // not on `data`, which a recompute replaces without changing what the reader is looking at.
   $effect(() => { void sel.chart; void scopeKind; void scopeId; exportOpen = false })
 
   const hasTools = $derived(hasPointerTools || canLockY || csvAction != null || chartInfo != null || canShadows
@@ -1114,9 +1109,8 @@
           {#if csvAction}
             <button type="button" class="rc-tool" title={csvAction.title} aria-label={csvAction.title} onclick={csvAction.run}>{@html icon('export', 15)}</button>
           {/if}
-          <!-- THE EXCEL EXPORT (issue #275), on Profielen only, where the original put it. It sits next to
-               the CSV button rather than replacing it: that one is one series in one file, this one is the
-               workbook the AnyLogic menu wrote, and the two icons and tooltips say which is which. -->
+          <!-- Beside the CSV button rather than replacing it: that one is a single series, this is the
+               workbook the AnyLogic menu wrote. The icons and tooltips tell them apart. -->
           {#if canExportProfiles}
             <button type="button" class="rc-tool" data-testid="prof-export-open"
                     title={t('export.tool')} aria-label={t('export.tool')}
@@ -1394,7 +1388,7 @@
       </div><!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
                     two-line change instead of a 300-line reflow of everything inside it. -->
 
-      <!-- Outside .rc-canvas: it is a modal over the whole page, not a part of the picture. -->
+      <!-- Outside .rc-canvas: a modal over the page, not part of the picture. -->
       <ProfileExportDialog open={exportOpen} {data} {dataset} {live} onclose={() => (exportOpen = false)} />
     {/if}
 </div>

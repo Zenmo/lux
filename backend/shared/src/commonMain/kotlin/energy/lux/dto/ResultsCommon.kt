@@ -10,13 +10,7 @@ data class TimeParametersDto(
     val runStartTime_h: Double? = null,
     val runEndTime_h: Double? = null,
     val steps: Int? = null,
-    /**
-     * The calendar year the run starts in (`J_TimeParameters.startYear`). Null on a payload that predates
-     * this field.
-     *
-     * The charts never needed it — they count in a flat 8760 h year — but the Excel export writes real
-     * ISO-8601 timestamps in its `Datum` column, and without the year there is no date to write.
-     */
+    /** `J_TimeParameters.startYear`. Only the Excel export's `Datum` column needs it; null on older payloads. */
     val startYear: Int? = null,
 )
 
@@ -192,11 +186,8 @@ data class AssetFlowDto(
 )
 
 /**
- * One energy carrier's total balance over the run (`am_totalBalanceAccumulators_kW`), as a year series.
- *
- * ELECTRICITY is also carried on its own as [ResultsResponse.yearBalance_kW], which every chart reads; this
- * block exists because the Excel export offers a column per carrier the way the AnyLogic export did, and
- * electricity was the only carrier whose time series ever reached the browser.
+ * One carrier's year balance (`am_totalBalanceAccumulators_kW`). ELECTRICITY is also carried on its own as
+ * [ResultsResponse.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
  */
 @JsExport
 @Serializable

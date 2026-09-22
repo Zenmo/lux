@@ -1148,9 +1148,8 @@ public final class RapidRunSerializer {
         m.put("runStartTime_h", tp.getRunStartTime_h());
         m.put("runEndTime_h", tp.getRunEndTime_h());
         m.put("steps", (int) Math.round((tp.getRunEndTime_h() - tp.getRunStartTime_h()) / tp.getTimeStep_h()));
-        // The charts count in a flat 8760 h year and never needed the calendar year; the Excel export's
-        // "Datum" column is a real date, so it does. Emitted here as well as in ResultsBuilder so the legacy
-        // /results payload does not drift from the typed one.
+        // Only the Excel export's "Datum" column needs it. Emitted here too, so the legacy /results
+        // payload does not drift from the typed one.
         m.put("startYear", tp.getStartYear());
         return m;
     }

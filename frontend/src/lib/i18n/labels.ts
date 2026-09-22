@@ -711,12 +711,12 @@ export const LABELS = {
   'results.export.quarterCsv': { nl: 'Download de 35.040 kwartierwaarden als CSV', en: 'Download the 35,040 quarter-hour values as CSV' },
   'results.export.monthCsv': { nl: 'Download de maandtotalen als CSV', en: 'Download the monthly totals as CSV' },
 
-  // --- The Profielen Excel export (issue #275; remake: ChartProfielen's gr_exportMenu) --------------------
-  // The Dutch of the menu's own labels is verbatim from that group's Level.level.xml; the column headers are
-  // verbatim from f_getProfileTypeName + f_getEnergyDataObjectExportMap.
-  /** lux2 — the toolbar button that opens the menu */
+  // --- The Profielen Excel export (remake: ChartProfielen's gr_exportMenu) -------------------------------
+  // Menu labels are verbatim from that group's Level.level.xml; column headers from f_getProfileTypeName
+  // and f_getEnergyDataObjectExportMap.
+  /** lux2 — the toolbar button */
   'export.tool': { nl: 'Exporteer profielen naar Excel', en: 'Export profiles to Excel' },
-  /** remake — txt_configureExport, in sentence case here because the rest of this UI is */
+  /** remake — txt_configureExport, in sentence case to match the rest of this UI */
   'export.title': { nl: 'Exporteren', en: 'Export' },
   /** remake — txt_exportEC */
   'export.carriers': { nl: 'Welke energiedragers wil je exporteren?', en: 'Which energy carriers do you want to export?' },
@@ -728,7 +728,7 @@ export const LABELS = {
   'export.download': { nl: 'Download', en: 'Download' },
   /** remake — txt_exportExcelIsCreated */
   'export.busy': { nl: 'Excel export wordt gemaakt…', en: 'Creating the Excel export…' },
-  /** remake — checkbox_exportPerGCCoop, offered disabled: see export.perMember.why */
+  /** remake — checkbox_exportPerGCCoop */
   'export.perMember': { nl: 'Exporteer apart voor elke aansluiting in de groep', en: 'Export separately for every connection in the group' },
   'export.perMember.needsEngine': { nl: 'Alleen met een draaiende engine: het jaarprofiel van elke aansluiting wordt bij het downloaden opgehaald.', en: 'Only with a running engine: each connection’s year profile is fetched when you download.' },
   'export.busyMember': { nl: 'Blad {done} van {total} wordt opgehaald…', en: 'Fetching sheet {done} of {total}…' },
@@ -736,14 +736,14 @@ export const LABELS = {
   'export.failed': { nl: 'Het exportbestand kon niet gemaakt worden.', en: 'The export file could not be created.' },
   /** remake — the sheet's first column (f_createExport) */
   'export.column.date': { nl: 'Datum', en: 'Date' },
-  /** remake — f_getProfileTypeName's "Netto " branch + the header f_getEnergyDataObjectExportMap writes */
+  /** remake — f_getProfileTypeName's "Netto " branch */
   'export.column.net': { nl: 'Netto {label} profiel [{unit}]', en: 'Net {label} profile [{unit}]' },
   /** remake — f_getProfileTypeName's "Dag gemiddeld " branch */
   'export.column.daily': { nl: 'Dag gemiddeld {label} profiel [{unit}]', en: 'Daily average {label} profile [{unit}]' },
-  /** remake — f_getEnergyDataExportMap's object names; the sheet each scope is written to */
+  /** remake — f_getEnergyDataExportMap's object names */
   'export.sheet.area': { nl: 'Totaal van gebied', en: 'Area total' },
   'export.sheet.coop': { nl: 'Totaal van groep aansluitingen', en: 'Connection group total' },
-  /** lux2 — the remake wrote "<ownerID>, <address>"; this payload carries neither */
+  /** lux2 — the remake wrote "<ownerID>, <address>"; this payload has neither */
   'export.sheet.connection': { nl: 'Aansluiting {id}', en: 'Connection {id}' },
   /** remake — f_getGridNodeExportMap */
   'export.sheet.node': { nl: 'Trafo {id}', en: 'Transformer {id}' },

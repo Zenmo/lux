@@ -1,32 +1,16 @@
-// ── THE PROFIELEN EXCEL EXPORT ────────────────────────────────────────────────────────────────────────────
-// The AnyLogic LUX had a menu at the top right of the Profielen chart: tick the energy carriers and the
-// electrical asset profiles you want, choose kWh or kW, press Download, and get an `Export_ModelData_<date>`
-// workbook. Issue #275 asks for the same thing here, in the same workbook layout.
+// The Excel export behind the Profielen chart, ported from ChartProfielen's `f_createExport`
+// (zero_results_UI/_alp/Agents/ChartProfielen/Code/Functions.java).
 //
-// The original is `zero_results_UI/_alp/Agents/ChartProfielen/Code/Functions.java` — `f_createExport`,
-// `f_getEnergyDataObjectExportMap`, `f_getGridNodeExportMap`, `f_getDate_ISO8601`, `f_getDate_days` and
-// `f_getProfileTypeName`. What that file does, column for column:
+// Sheet layout, per the original: a `Datum` column, the time-step profiles, then — if the run also kept
+// daily averages, which have fewer rows and so cannot share a date column — two empty columns, a second
+// `Datum` and the daily columns.
 //
-//   * one sheet per exported object, named after it;
-//   * the series split into the ones at the run's time step and the DAILY AVERAGES (24 h), because the two
-//     have different row counts and cannot share a date column;
-//   * a `Datum` column, then the time-step columns;
-//   * two empty columns, then a second `Datum` and the daily-average columns, when both kinds are present;
-//   * a header per column reading `Netto <device> profiel [kWh]` / `Dag gemiddeld <device> profiel [kWh]`.
-//
-// This module is everything about that which is not markup: which rows the dialog offers, which of them the
-// payload can actually answer, and the sheet those choices produce. `ProfileExportDialog.svelte` draws it.
-//
-// TWO DELIBERATE DEVIATIONS FROM THE ORIGINAL, both marked again at the line that makes them:
-//
-//  1. UNIT SCALING. AnyLogic multiplies every series by the run's `timeStep_h` when the unit is kWh —
-//     including the 24 h daily averages, which come out 96× too small under a `[kWh]` header. Each series is
-//     scaled by ITS OWN resolution here. Identical to the original for the time-step series, which is the
-//     common case and the only case when `storeTotalAssetFlows` is on.
-//  2. THE TIMESTAMP. AnyLogic wrote `yyyy-MM-dd'T'HH:mmXXX` in the JVM's default zone, so an export crossing
-//     a DST boundary repeats or skips an hour and changes offset halfway down the column. The engine counts
-//     flat hours from 1 January and has no DST, so the offset is dropped and the calendar is walked in UTC:
-//     `yyyy-MM-ddTHH:mm`, which is still ISO 8601 (local time, unspecified offset) and still sorts.
+// Two deliberate departures from the original, marked again where they happen:
+//  1. It scaled every series by the run's `timeStep_h` for kWh, including 24 h averages, making those 96x
+//     too small. Here each series is scaled by its own resolution.
+//  2. It wrote a zone offset, which changes halfway down a column across a DST boundary. The engine counts
+//     flat hours and has no DST, so the offset is dropped.
+
 import writeXlsxFile from 'write-excel-file/browser'
 import type { Row, SheetData } from 'write-excel-file/browser'
 import { getResultsData } from './api.js'
@@ -75,12 +59,7 @@ export interface ExportRow {
   key: string
   label: string
   disabled: boolean
-  /**
-   * Why it is disabled, in words, for the rows that carry one. Empty for the carrier and profile rows: the
-   * reason is the same sentence for every one of them, and repeating it up to fifteen times down the dialog
-   * said less than the grey row already does. The one row that keeps it is the per-connection option, where
-   * the reason is particular and would not be guessable.
-   */
+  /** Shown under the label when set. Only the per-connection row uses it; a grey row needs no sentence. */
   reason: string
 }
 
@@ -108,11 +87,8 @@ function timeStepOf(data: UiData): number {
 }
 
 /**
- * Every carrier the payload carries a year series for.
- *
- * ELECTRICITY falls back to `yearBalance_kW` when `carrierBalances` is absent — that block is newer than the
- * payload, and the static offline snapshots predate it, so without the fallback the export would be empty
- * exactly where the chart in front of it is not.
+ * Every carrier with a year series. ELECTRICITY falls back to `yearBalance_kW`, because `carrierBalances` is
+ * newer than the offline snapshots and without it they would export nothing.
  */
 function carrierSeries(data: UiData): Map<string, ExportSeries> {
   const found = new Map<string, ExportSeries>()
@@ -151,13 +127,7 @@ function flowSeries(data: UiData): Map<string, ExportSeries> {
   return found
 }
 
-/**
- * What this payload can be asked for.
- *
- * Rows it cannot answer are listed disabled rather than dropped: the reader of a scenario without wind
- * should see that wind was considered and is not there, which is the same rule `CapexConfigModal` follows.
- * They carry no [ExportRow.reason] — see that field for why.
- */
+/** Rows the payload cannot answer are listed disabled, not dropped: a scenario without wind should say so. */
 export function exportOptions(data: UiData): ExportOptions {
   const carriers = carrierSeries(data)
   const flows = flowSeries(data)
@@ -177,25 +147,20 @@ export function exportOptions(data: UiData): ExportOptions {
   }
 }
 
-/**
- * What is ticked when the dialog opens: electricity plus every flow that has numbers.
- *
- * The original starts from `c_selectedExportEC = {ELECTRICITY}` and then ticks whatever
- * `f_initializeExportButtons` finds present, which is this.
- */
+/** Ticked on open: electricity plus every flow with numbers — `f_initializeExportButtons`. */
 export function defaultSelection(options: ExportOptions): string[] {
   const picked = options.carriers.filter((row) => !row.disabled && row.key === 'ELECTRICITY').map((row) => row.key)
   return picked.concat(options.flows.filter((row) => !row.disabled).map((row) => row.key))
 }
 
-/** The engine's calendar: flat hours from 1 January of the run's own year, leap days and all. */
+/** Flat hours from 1 January of the run's own year, leap days included. */
 function stampAt(startYear: number, hoursElapsed: number): Date {
   return new Date(Date.UTC(startYear, 0, 1) + Math.round(hoursElapsed * 3600_000))
 }
 
 const pad2 = (value: number): string => String(value).padStart(2, '0')
 
-/** `yyyy-MM-ddTHH:mm` — see the deviation note at the top of this file for the missing offset. */
+/** `yyyy-MM-ddTHH:mm`. No zone offset — see departure 2 at the top of this file. */
 function dateTimeText(startYear: number, hoursElapsed: number): string {
   const at = stampAt(startYear, hoursElapsed)
   return `${at.getUTCFullYear()}-${pad2(at.getUTCMonth() + 1)}-${pad2(at.getUTCDate())}` +
@@ -209,12 +174,9 @@ function dateText(startYear: number, hoursElapsed: number): string {
 }
 
 /**
- * The sheet name, which is also what the original names the exported object: `Totaal van gebied`,
- * `Totaal van groep aansluitingen`, `Trafo <id>`.
+ * `Totaal van gebied` / `Aansluiting <id>` / `Totaal van groep aansluitingen` / `Trafo <id>`.
  *
- * A grid connection reads `Aansluiting <id>` rather than the original's `<ownerID>, <address>`: this payload
- * carries the id and no owner or address, and inventing a shape for data we do not have would be worse than
- * naming the sheet after what we do.
+ * A connection reads `Aansluiting <id>`, not the original's `<ownerID>, <address>`: this payload has neither.
  */
 export function sheetName(data: UiData): string {
   const kind = data.scope?.kind ?? 'model'
@@ -232,14 +194,8 @@ function excelSafeName(raw: string, maxLength: number): string {
 }
 
 /**
- * ONE MEMBER'S SHEET NAME, under Excel's 31-character ceiling.
- *
- * The original's rule, verbatim (`f_getEnergyDataExportMap`): cut the name at 28 characters always, and if
- * that collides with a sheet already in the book, append `(n)` where n is how many sheets already start with
- * it — 28 + 3 = the 31 Excel allows. [taken] is the names already used, and is appended to.
- *
- * The original builds the name from `p_ownerID + ", " + address`; here it is `MemberSlices.label`, which the
- * server already fills with "owner name, else address, else the id" for the chart legends.
+ * `f_getEnergyDataExportMap`'s rule: cut at 28 characters, and on a collision append `(n)` where n is how
+ * many sheets already start with it — 28 + 3 = the 31 Excel allows. [taken] is appended to.
  */
 export function memberSheetName(label: string, taken: string[]): string {
   const base = excelSafeName(label, 28) || '?'
@@ -249,13 +205,13 @@ export function memberSheetName(label: string, taken: string[]): string {
   return name
 }
 
-/** `Export_ModelData_<yyyyMMdd>.xlsx` — the original's own file name (`f_createExport`). */
+/** `Export_ModelData_<yyyyMMdd>.xlsx`, as `f_createExport` named it. */
 export function exportFileName(now: Date = new Date()): string {
   const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`
   return `Export_ModelData_${stamp}.xlsx`
 }
 
-/** The picked series, in the original's column order: the carriers first, then the electrical flows. */
+/** The picked series in the original's column order: carriers first, then electrical flows. */
 function pickedSeries(data: UiData, selection: ReadonlySet<string>): ExportSeries[] {
   const carriers = carrierSeries(data)
   const flows = flowSeries(data)
@@ -277,11 +233,7 @@ function columnHeader(series: ExportSeries, unit: ExportUnit): string {
   return tf(key, { label: series.label, unit })
 }
 
-/**
- * The workbook's one sheet, as rows.
- *
- * Empty when nothing is picked, which is what stops the dialog offering a download of a blank file.
- */
+/** One sheet, as rows. Empty when nothing is picked, so the dialog never offers a blank file. */
 export function buildSheet(data: UiData, selection: ReadonlySet<string>, unit: ExportUnit): SheetData {
   const picked = pickedSeries(data, selection)
   if (picked.length === 0) return []
@@ -302,8 +254,7 @@ export function buildSheet(data: UiData, selection: ReadonlySet<string>, unit: E
   }
   const valueColumns = (series: ExportSeries[]): void => {
     for (const one of series) {
-      // DEVIATION 1 (see the file header): each series integrates over ITS OWN resolution, where the
-      // original used the run's time step for all of them.
+      // Departure 1: each series integrates over its own resolution, not the run's time step.
       const factor = unit === 'kWh' ? one.resolution_h : 1
       columns.push({
         header: columnHeader(one, unit),
@@ -315,7 +266,7 @@ export function buildSheet(data: UiData, selection: ReadonlySet<string>, unit: E
   if (stepSeries.length > 0) {
     dateColumn(stepSeries, false)
     valueColumns(stepSeries)
-    // The original leaves two empty columns between the two blocks.
+    // Two empty columns between the blocks, as the original writes them.
     if (dailySeries.length > 0) columns.push({ header: '', cells: [] }, { header: '', cells: [] })
   }
   if (dailySeries.length > 0) {
@@ -335,28 +286,23 @@ export function buildSheet(data: UiData, selection: ReadonlySet<string>, unit: E
   return sheet
 }
 
-/** Which connections a group export writes a sheet for, and the dataset to read them from. */
+/** Which connections a group export writes sheets for, and the dataset to read them from. */
 export interface PerMemberExport {
   dataset: string
-  /** `ResultsData.members` — the ids and the labels the sheets are named after. */
+  /** From `ResultsData.members`; the label names the sheet. */
   members: readonly { id: string; label: string }[]
 }
 
 /**
- * ONE SHEET PER CONNECTION IN THE GROUP — the original's `checkbox_exportPerGCCoop`.
+ * One sheet per connection — the original's `checkbox_exportPerGCCoop`.
  *
- * The year profiles of a single connection are what CONNECTION scope already serves, so this reads each
- * member through the endpoint the results column uses for it rather than asking for a new one. That is also
- * why it is read HERE, at the moment of export, instead of riding along in the coop payload: a member's year
- * balance plus its asset flows measures about 2 MB of JSON, so carrying every member's would roughly double
- * the payload of an ordinary recompute per connection — for data nothing on screen draws.
+ * A member's year profiles are what connection scope already serves, so each is read here, at export time,
+ * rather than riding along in the coop payload: at ~2 MB of JSON each they would roughly double an ordinary
+ * recompute per connection, for data nothing on screen draws.
  *
- * Sequential on purpose. The engine answers these from one in-process model behind a `synchronized` block,
- * so firing them in parallel would not make them land sooner, and it would hold every member's series in
- * memory at once. [onProgress] is called before each read so the dialog can count sheets out loud.
- *
- * A member that fails to load is SKIPPED rather than failing the export: the group total and the members
- * that did load are still worth having, and [onProgress] has already named the one being fetched.
+ * Sequential because the engine answers from one in-process model behind a `synchronized` block — parallel
+ * would not land sooner and would hold every member's series at once. A member that fails to load is skipped
+ * so the rest of the book still arrives.
  */
 async function memberSheets(
   perMember: PerMemberExport, selection: ReadonlySet<string>, unit: ExportUnit,
@@ -379,11 +325,8 @@ async function memberSheets(
 }
 
 /**
- * Build the workbook and hand it to the browser's downloader.
- *
- * Resolves once the file has been offered; the dialog keeps its busy state until then, the way the original
- * held its "Excel export wordt gemaakt..." overlay. With [perMember] the book opens on the group total and
- * then carries a sheet per connection, which is the order the original writes them in.
+ * Build the workbook and hand it to the browser's downloader; resolves once the file has been offered.
+ * With [perMember] the book opens on the group total, then a sheet per connection — the original's order.
  */
 export async function downloadProfileWorkbook(
   data: UiData, selection: ReadonlySet<string>, unit: ExportUnit,

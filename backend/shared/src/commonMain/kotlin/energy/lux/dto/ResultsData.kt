@@ -44,10 +44,7 @@ data class ResultsData(
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
-    /**
-     * Every active carrier's own year balance. Empty at NODE scope, which has no `J_RapidRunData`, and on a
-     * payload that predates the block.
-     */
+    /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
     val gto: GtoTotals? = null,
     val gelijktijdigheid: SimultaneityTotals? = null,
@@ -188,10 +185,7 @@ data class ResultsTimeParameters(
     val runStartTime_h: Double = 0.0,
     val runEndTime_h: Double = 0.0,
     val steps: Int = 0,
-    /**
-     * The calendar year the run starts in. Null on a payload that predates the field — the charts count in a
-     * flat 8760 h year and never needed it, but the Excel export's `Datum` column is a real date.
-     */
+    /** The calendar year the run starts in. Only the Excel export's `Datum` column needs it. */
     val startYear: Int? = null,
 )
 
@@ -427,11 +421,8 @@ data class AssetFlow(
 )
 
 /**
- * One energy carrier's total balance over the run, as a year series (+ = offtake, − = feed-in).
- *
- * ELECTRICITY is also carried on its own as [ResultsData.yearBalance_kW], which is what every chart draws.
- * This block exists for the Excel export, which offers a column per carrier the way the AnyLogic export
- * did — electricity was the only carrier whose time series ever reached the browser.
+ * One carrier's year balance (+ = offtake, − = feed-in). ELECTRICITY is also carried on its own as
+ * [ResultsData.yearBalance_kW], which every chart draws; this block exists for the Excel export.
  */
 @JsExport
 @Serializable
