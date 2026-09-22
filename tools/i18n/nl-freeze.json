@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write — only after the Dutch change itself was approved",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1168,
-  "digest": "3d96bb298c3c0323ab29a0117af4ed4acc831b4982dc32f72ea05ea0dd744cac",
+  "rowCount": 1170,
+  "digest": "342811e5a142550809bf1281fe7b3bd573faac5e9ac19676594878976fbe9e37",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
