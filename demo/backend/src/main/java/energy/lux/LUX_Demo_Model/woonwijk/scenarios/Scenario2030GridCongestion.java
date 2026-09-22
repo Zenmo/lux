@@ -52,7 +52,7 @@ public class Scenario2030GridCongestion implements I_Scenario {
                 "roofs carry solar panels, 6 in 10 homes heat with a heat pump, 4 in 10 " +
                 "cook electrically, 3 in 10 drive electric and every public charging " +
                 "point is switched on. There are no home batteries and the " +
-                "neighbourhood batteries are off.";
+                "grid batteries are off.";
     }
 
     //Apply scenario
