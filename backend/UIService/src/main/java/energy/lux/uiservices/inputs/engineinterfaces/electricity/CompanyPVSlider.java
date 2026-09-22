@@ -1,17 +1,14 @@
 package energy.lux.uiservices.inputs.engineinterfaces.electricity;
 
-import com.anylogic.engine.Pair;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
@@ -20,7 +17,7 @@ import static java.lang.Math.min;
 
 public class CompanyPVSlider {
 
-    private static double MIN_INSTALLABLE_PV_kWp = 0.25; // About the size of a single panel
+    private static final double MIN_INSTALLABLE_PV_kWp = 0.25; // About the size of a single panel
 
     // Reader
     /**
@@ -36,21 +33,26 @@ public class CompanyPVSlider {
     public static double[] companiesPVRange_pct(EnergyModel em, List<GridConnection> companies) {
         double initialInstalledPv_kWp = 0;
         for (GridConnection company : companies) {
-            initialInstalledPv_kWp += em.c_scenarioMap_Current.get(company.p_uid).getCurrentPV_kW();
+            if (em.c_scenarioMap_Current.get(company.p_uid) != null) {
+                initialInstalledPv_kWp += pvAtStartup_kWp(company);
+            }
         }
         PVCapacity pvCapacity = getCompanyPVCapacity(em, companies);
-        double min = initialInstalledPv_kWp / pvCapacity.PVPotential_kWp * 100;
-        return new double[] {min, 100};
+        double min = 0;
+        if (pvCapacity.PVPotential_kWp > 0) {
+            min = initialInstalledPv_kWp / pvCapacity.PVPotential_kWp * 100;
+        }
+        double max = max(100, companiesPV_pct(em, companies));
+        return new double[] {min, max};
     }
 
     // Effect
     public static void setCompaniesPV_pct(
             EnergyModel em,
             double target_pct,
-            List<GridConnection> gcList,
-            List<GCUtility> orderedPVSystemsCompanies
+            List<GridConnection> gcList
     ) {
-        List<GCUtility> activeGCs = new ArrayList<>(orderedPVSystemsCompanies
+        List<GCUtility> activeGCs = new ArrayList<>(em.UtilityConnections
             .stream()
             .filter(x -> x.v_isActive)
             .filter(gcList::contains)
@@ -58,7 +60,6 @@ public class CompanyPVSlider {
         );
         PVCapacity totalPvCapacity = getCompanyPVCapacity(em, new ArrayList<>(activeGCs));
         double remaining_kWp = target_pct / 100 * totalPvCapacity.PVPotential_kWp - totalPvCapacity.installedPV_kWp;
-        //double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
         if (remaining_kWp > 0) {
             // add more PV
             for (GridConnection company : new ArrayList<>(activeGCs)) {
@@ -82,12 +83,11 @@ public class CompanyPVSlider {
             for (GCUtility company : new ArrayList<>(activeGCs)) {
                 double installedPv_kWp = companyPV_kWp(company);
                 if (installedPv_kWp > 0) {
-                    double PVAtStartup_kWp = em.c_scenarioMap_Current.get(company.p_uid).getCurrentPV_kW();
-                    double removedPv_kWp = min(toRemove_kWp, max(0, installedPv_kWp - PVAtStartup_kWp));
+                    double removedPv_kWp = min(toRemove_kWp, max(0, installedPv_kWp - pvAtStartup_kWp(company)));
                     toRemove_kWp -= removedPv_kWp;
                     setCompanyPV_kWp(em,installedPv_kWp - removedPv_kWp, company);
                 }
-                if (toRemove_kWp <= 0) {
+                if (toRemove_kWp <= MIN_INSTALLABLE_PV_kWp) {
                     return;
                 }
             }
@@ -97,15 +97,12 @@ public class CompanyPVSlider {
 
     // Reader
     public static double companyPV_kWp(GridConnection gc) {
-        return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+        return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW != null ? gc.v_liveAssetsMetaData.totalInstalledPVPower_kW : 0.0;
     }
 
     // RangeReader
     public static double[] companyPVRange_kWp(EnergyModel em, GridConnection gc) {
-        double min = 0;
-        if (em.c_scenarioMap_Current.get(gc.p_uid) != null) {
-            min = em.c_scenarioMap_Current.get(gc.p_uid).getCurrentPV_kW();
-        }
+        double min = pvAtStartup_kWp(gc);
         double max = em.avgc_data.avgRatioRoofPotentialPV() * gc.p_roofSurfaceArea_m2 * em.avgc_data.avgPVPower_kWpm2();
         if (max <= min) {
             max = min + 1000;
@@ -149,12 +146,17 @@ public class CompanyPVSlider {
 
     // Helper methods
     private static void updateOrdering(EnergyModel em, GridConnection gc) {
+        List<GridConnection> orderedPVSystemsCompanies; // get from EnergyModel
         orderedPVSystemsCompanies.remove(gc);
         orderedPVSystemsCompanies.add(0, (GCUtility) gc);
     }
 
     private static J_EAProduction pvAsset(GridConnection gc) {
         return findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+    }
+
+    private static double pvAtStartup_kWp(GridConnection gc) {
+        return gc.v_liveAssetsMetaData.initialPV_kW;
     }
 
     private static J_ProfilePointer profilePointerFor(EnergyModel em, GridConnection gc) {
@@ -194,7 +196,7 @@ public class CompanyPVSlider {
         for (GridConnection gc : gcList) {
             double gcInstalledPV_kWp = companyPV_kWp(gc);
             installedPV_kWp += gcInstalledPV_kWp;
-            PVPotential_kWp += max(gcInstalledPV_kWp, gc.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2);
+            PVPotential_kWp += max(pvAtStartup_kWp(gc), gc.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2);
         }
         return new PVCapacity(installedPV_kWp, PVPotential_kWp);
     }

@@ -248,9 +248,9 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> CompanyPVSlider.companyPV_pct(m, companies),
-                (m, v) -> CompanyPVSlider.setPVSystemCompanies(m, v, companies, this.orderedPVCompanies),
-                null
+                m -> CompanyPVSlider.companiesPV_pct(m, companies),
+                (m, v) -> CompanyPVSlider.setCompaniesPV_pct(m, v, companies),
+                m -> CompanyPVSlider.companiesPVRange_pct(m, companies)
         );
     }
 
