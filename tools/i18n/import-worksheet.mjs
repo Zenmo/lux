@@ -1,4 +1,6 @@
-// A-19-B — the validating importer: Obsidian worksheet -> `labels.ts`.
+// What does this script do?
+// -> It transforms a Markdown table with translations to the format for use in JavaScript.
+// -> The Markdown table is generated using generate-i18n-docs.mjs
 //
 //   usage:  node tools/i18n/import-worksheet.mjs                 dry run: say what would change
 //           node tools/i18n/import-worksheet.mjs --write         apply the English column
@@ -53,7 +55,7 @@ if (!exists(labelsPath)) {
 }
 
 const masterText = readText(labelsPath)
-const master = parseLabels(masterText).rows
+const master = (await parseLabels(labelsPath)).rows
 const byKey = new Map(master.map((r) => [r.key, r]))
 
 let sheet
