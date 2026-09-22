@@ -266,8 +266,15 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
             return context.fullYear
                 ? optsFromIds(["jaar", "maand"], VIEW_OPTS)
                 : []
+        // BOTH READINGS, WHATEVER THE DRAGER SAYS -- the Weergave list leads the carrier here rather than
+        // hanging off it, so the pie is reachable from wherever the reader is standing and `carrierChoicesFor`
+        // answers for Totaal once it is picked. What still empties the list is the DATA, never the selection:
+        // a run shorter than a year has no monthly picture, and one carrier has no split to draw, so the pie
+        // would be a single full circle (a grid node meters one carrier by definition, a connection can).
         case "co2":
-            return selection.carrier === "Totaal" && context.fullYear
+            return context.fullYear
+                && !context.scopeCarrier
+                && context.co2Carriers.length > 1
                 ? optsFromIds(["maand", "verdeling"], VIEW_OPTS)
                 : []
         default:
@@ -414,11 +421,15 @@ export function carrierChoicesFor(
                 opts: [...context.ecCarriers, "Totaal"].map(carrierOpt),
                 lock: null,
             }
+        // VERDELING IS THE SPLIT ACROSS CARRIERS, so it answers for Totaal and the cell locks: one carrier
+        // would leave a pie of a single full circle. Maandtotalen is where the carrier is a choice again.
         case "co2":
-            return {
-                opts: [...context.co2Carriers, "Totaal"].map(carrierOpt),
-                lock: null,
-            }
+            return selection.view === "verdeling"
+                ? { opts: [carrierOpt("Totaal")], lock: "Totaal" }
+                : {
+                      opts: [...context.co2Carriers, "Totaal"].map(carrierOpt),
+                      lock: null,
+                  }
         case "sankey":
             return { opts: [carrierOpt("ALL")], lock: "ALL" }
         // Feedback batch 1: Profielen offers all three carriers on every view. Only electricity has a time
@@ -734,6 +745,19 @@ export function pick(
         }
         next.period = id
     }
+    // THE CO2 CHART STANDS ON TOTAAL, arriving and on every step back to Maandtotalen. Coming off Verdeling
+    // the carrier is a choice again, and leaving it on whatever the lock held reads as the pie's carrier
+    // having been picked -- so the free cell opens on the same value the locked one showed, and stepping to
+    // one carrier's bars is the reader's next move rather than an undo. Arriving from Energie is the same
+    // story a chart earlier: Elektriciteit is a CO2 carrier too, so it would otherwise follow the reader in.
+    // A carrier chosen ON Maandtotalen stands: neither rule fires on a carrier pick.
+    const enteringCo2 = next.chart === "co2" && selection.chart !== "co2"
+    if (
+        enteringCo2
+        || (next.chart === "co2" && dimension === "view" && id === "maand")
+    ) {
+        next.carrier = "Totaal"
+    }
     return ensure(next, context)
 }
 
@@ -770,18 +794,14 @@ export function pickViewPage(
 }
 
 /**
- * Feedback batch 1: Financieel and Duurzaamheid are out of service on the AREA screen whatever the registry
- * says — they are drawn, struck through and inert, so the reader can see they are coming rather than that
- * they vanished.
+ * Feedback batch 1: Financieel is out of service whatever the registry says — drawn, struck through and
+ * inert, so the reader can see it is coming rather than that it vanished.
  *
- * It is a per-SCREEN answer, not a per-registry one, which is why every reader of it takes an override
- * (issue #197). The Bedrijfsportaal has drawn this connection's four cost charts since G4 and the AnyLogic
- * original had them too, so the portal passes an empty set: taking them away in the name of matching the
- * area screen would be losing a feature to gain a resemblance.
+ * Every reader of it takes an override, so a screen can still decide otherwise; today both the results
+ * column and the Bedrijfsportaal's board pass this set itself.
  */
 export const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>([
     "economic",
-    "sustainability",
 ])
 
 export function modeAvailable(
