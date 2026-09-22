@@ -306,6 +306,12 @@
   --dv-gis-windfarm-line: #3a4250;                /* was #10141a: puur zwart was harder dan de andere drie lijnen */
   --dv-gis-battery: #ee9d99;                      /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
   --dv-gis-battery-line: #7d221e;
+  /* De buurt (GCNeighborhood) hoort niet bij de vier hierboven: dat zijn losse objecten OP de kaart, dit is
+     een vlak waar alle panden IN liggen. Daarom de standaardkleur teal — dezelfde familie als de panden —
+     maar als grondvlak onder alles, met een duidelijke lijn: de vulling staat op lage dekking zodat de
+     panden erbovenop leesbaar blijven, en de omtrek draagt de vorm. */
+  --dv-gis-neighbourhood: #2fa4a9;                /* buurt — teal, de standaardkleur */
+  --dv-gis-neighbourhood-line: #0b5f63;
   --dv-scrim-hatch: rgba(12, 16, 22, 0.62);       /* hatch fill behind pattern-filled polygons */
   --dv-scrim-station-ring: rgba(6, 10, 15, 0.85); /* dark ring that keeps station dots readable on a light basemap */
 
