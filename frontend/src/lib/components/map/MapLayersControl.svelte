@@ -4,8 +4,8 @@
   // there are two kinds of layer, and both open the same way — a strip of pictures to the right, exactly as
   // tall as the button that opened it:
   //
-  //   KAARTLAGEN   what is drawn over the map: the cables & lines and transport scarcity. Each is on or off
-  //                on its own.
+  //   KAARTLAGEN   what is drawn over the map: the cables & lines and the congestion map. Each is on or
+  //                off on its own.
   //   GEBOUWLAGEN  which value colours the buildings (the kaartlaag). Exactly one is on, so it is a choice
   //                between pictures, each drawn in that layer's own palette — readable before it is made.
   //
@@ -13,8 +13,9 @@
   // Kaartlagen with the layers that are switched on. Which colourings exist is `loadedOverlays` — the
   // project's own list — and the scale of the chosen one (class names and counts) is in the legend window.
   //
-  // THE STRIP NEVER GROWS. A layer with a sub-choice (transport scarcity's offtake/feed-in, the congestion
-  // colouring's direction) shows it as a small column right after its own picture, inside the same height.
+  // THE STRIP NEVER GROWS. A layer with a sub-choice (the congestion map's offtake/feed-in, the congestion
+  // colouring's direction) shows it as a small segmented column right after its own picture, inside the
+  // same height. Every tile in it is the same width, with room for a name on two rows — see --lyr-tile.
   //
   // Colour is never the only carrier: a picture that is on has a ring AND a check mark AND a bold name; a
   // colouring that cannot be chosen is dashed and faded, with the reason in its tooltip.
@@ -134,6 +135,16 @@
   </span>
 {/snippet}
 
+<!-- The inside of ONE option in a sub-choice. The tick slot is always there, empty on the options that
+     are not chosen, so the words never shift sideways as the choice moves down the column — and the
+     chosen one is marked by a SHAPE as well as by the fill it sits on. -->
+{#snippet optFace(label: string)}
+  <span class="lyr__opttick" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+  </span>
+  <span class="lyr__optw" data-text={label}>{label}</span>
+{/snippet}
+
 <div class="lyr" data-testid="map-layers" data-open={open ?? 'none'}>
   {#if open}
     <!-- Outside click closes, and is swallowed: closing a strip must not also select a building. The two
@@ -153,18 +164,18 @@
         <button type="button" class="lyr__tile" role="switch" aria-checked={showNet} data-testid="map-layers-net"
                 title={t('app.layers.netLines')} onclick={() => (showNet = !showNet)}>
           <span class="lyr__pic">{@render mapLayers(true, false)}{#if showNet}{@render check()}{/if}</span>
-          <span class="lyr__name" data-text={t('app.layers.netLines')}>{t('app.layers.netLines')}</span>
+          <span class="lyr__name">{t('app.layers.netLines')}</span>
         </button>
         <button type="button" class="lyr__tile" role="switch" aria-checked={showCongestie} data-testid="map-layers-congestion"
                 title={t('app.layers.congestion')} onclick={() => (showCongestie = !showCongestie)}>
           <span class="lyr__pic">{@render mapLayers(false, true)}{#if showCongestie}{@render check()}{/if}</span>
-          <span class="lyr__name" data-text={t('app.layers.congestionShort')}>{t('app.layers.congestionShort')}</span>
+          <span class="lyr__name">{t('app.layers.congestionShort')}</span>
         </button>
         {#if showCongestie}
           <div class="lyr__opts" role="radiogroup" aria-label={t('app.layers.congestion')}>
             {#each CONG_MODES as o (o.id)}
               <button type="button" class="lyr__opt" role="radio" aria-checked={congMode === o.id}
-                      onclick={() => (congMode = o.id)}>{t(o.key)}</button>
+                      onclick={() => (congMode = o.id)}>{@render optFace(t(o.key))}</button>
             {/each}
           </div>
         {/if}
@@ -185,14 +196,14 @@
                   aria-disabled={!enabled} data-overlay-id={s.def.id} data-enabled={enabled}
                   title={enabled ? noteOf(s) : reasonOf(s)} onclick={() => pick(s)}>
             <span class="lyr__pic">{@render buildings(blockColors(s.def.id))}{#if overlay === s.def.id}{@render check()}{/if}</span>
-            <span class="lyr__name" data-text={t(s.def.labelKey)}>{t(s.def.labelKey)}</span>
+            <span class="lyr__name">{t(s.def.labelKey)}</span>
           </button>
           {#if s.def.id === 'CONGESTION' && overlay === 'CONGESTION'}
             <!-- The congestion colouring reads one direction of the load at a time. -->
             <div class="lyr__opts" role="radiogroup" aria-label={t('map.overlay.congestion.direction')}>
               {#each DIRECTIONS as d (d.id)}
                 <button type="button" class="lyr__opt" role="radio" aria-checked={congestionDirection === d.id}
-                        data-testid="congestion-direction" onclick={() => ondirection?.(d.id)}>{t(d.key)}</button>
+                        data-testid="congestion-direction" onclick={() => ondirection?.(d.id)}>{@render optFace(t(d.key))}</button>
               {/each}
             </div>
           {/if}
@@ -209,6 +220,12 @@
   .lyr {
     --lyr-btn: var(--lux-map-layer-btn);
     --lyr-gap: var(--lux-space-2);
+    /* One width for every tile in both strips, and one line height for their names. The strip's own
+       height is fixed (--lyr-btn), so these two and .lyr__pic share a single budget: 39 + 2 + 2 * 14
+       = 69px of the 70px an 80px strip has inside its border and padding. 14px is the floor for a
+       12px --lux-text-xs with descenders — 13 cut the tail off the p in "consumptie". */
+    --lyr-tile: 92px;
+    --lyr-line: 14px;
     position: fixed;
     left: var(--lux-space-3);
     bottom: var(--lux-space-3);
@@ -287,7 +304,9 @@
     height: var(--lyr-btn);
     width: max-content;
     max-width: calc(100vw - var(--lyr-btn) - var(--lyr-gap) - 2 * var(--lux-space-3));
-    padding: 5px;
+    /* 4px, not 5: the height is fixed at the button's, and the tiles now spend two text rows inside it
+       (--lyr-line). Every pixel of padding comes straight off the picture. */
+    padding: 4px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -301,15 +320,21 @@
     .lyr__strip { max-width: calc(100vw - var(--lux-rail-left-w) - 2 * var(--lux-zone-gap) - var(--lyr-btn) - var(--lyr-gap) - var(--lux-space-3)); }
   }
 
-  /* A picture with its name under it, Google Maps' tile. */
+  /* A picture with its name under it, Google Maps' tile.
+
+     EVERY TILE IS THE SAME WIDTH, in both strips (--lyr-tile). It used to be `min-width: 60px` and then
+     whatever its own word needed, so a strip was a row of tiles of as many widths as it had names, and
+     the pictures — the thing you are actually choosing between — landed at that many unrelated
+     spacings. A fixed width puts them on an even pitch, and buys the longer names a second row instead
+     of a wider tile. */
   .lyr__tile {
     flex: none;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-width: 60px;
+    gap: 2px;
+    width: var(--lyr-tile);
     padding: 0 var(--lux-space-1);
     border: 0;
     border-radius: var(--lux-radius-sm);
@@ -319,27 +344,37 @@
   }
   .lyr__tile:hover { background: var(--lux-surface-2); color: var(--lux-text); }
   .lyr__tile:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: -2px; }
+  /* 39px, down from 44: the two name rows are worth more than the five pixels, and the mini map is the
+     same drawing either way. */
   .lyr__pic {
     position: relative;
     flex: none;
-    width: 44px;
-    height: 44px;
+    width: 39px;
+    height: 39px;
     overflow: hidden;
     border: 2px solid var(--lux-border);
     border-radius: var(--lux-radius-sm);
   }
   .lyr__pic .lyr__svg { width: 100%; height: 100%; }
-  /* The name is bold when on; the hidden bold copy reserves that width up front, so switching a picture on
-     never shifts its neighbours. */
+  /* TWO ROWS, ALWAYS — the box is exactly `2 * --lyr-line` whether the name fills it or not, so a
+     one-word tile and a two-word tile put their pictures on the same line and the strip reads as a row
+     rather than a skyline. That fixed box does what the hidden bold copy used to: with the width fixed by
+     --lyr-tile and the height fixed here, a name going bold on selection can no longer re-wrap or
+     re-size anything, so the copy and its `data-text` are gone. (The sub-choice below still keeps one:
+     THAT groove is sized by its own words.)
+
+     Anything longer than two rows is cut rather than allowed to push the picture out of the strip;
+     `overflow-wrap` keeps a single long word (Congestiekaart, Energielabel) inside its own tile. */
   .lyr__name {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
+    display: block;
+    width: 100%;
+    height: calc(2 * var(--lyr-line));
+    overflow: hidden;
     font-size: var(--lux-text-xs);
-    line-height: 14px;
-    white-space: nowrap;
+    line-height: var(--lyr-line);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
-  .lyr__name::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
   /* On: a ring round the picture, a check mark on it, and a bold name — three cues besides hue. */
   .lyr__tile[aria-checked='true'] { color: var(--lux-text); }
   .lyr__tile[aria-checked='true'] .lyr__pic { border-color: var(--lux-accent-fill); box-shadow: 0 0 0 1px var(--lux-accent-fill); }
@@ -362,34 +397,64 @@
   .lyr__tile[aria-disabled='true'] .lyr__pic { border-style: dashed; border-color: var(--lux-border-strong); }
   .lyr__tile[aria-disabled='true'] .lyr__svg { opacity: 0.4; }
 
-  /* A sub-choice beside its picture: small stacked options, filled and bold when chosen. */
+  /* A SUB-CHOICE beside its picture — the congestion kaartlaag's afname/opwek, and the congestion
+     GEBOUWLAAG's afname/teruglevering/beide. Both are the same control and both are drawn by these
+     rules, because they ask the same question about the same number and a reader who has learnt one
+     has learnt the other.
+
+     They used to be loose outlined pills, each one boxed in its own border, which reads as three
+     independent buttons you may press in any combination — the opposite of what a radiogroup is. They
+     are one segmented control now: a single groove holding the options, the chosen one lifted out of it
+     as a filled card. That is the app's own shape for "exactly one of these" (TypeTabs' four type
+     buttons, the header's segmented controls), so the answer is legible before any of it is read.
+
+     The divider stays: it is what ties the column to the picture on its left rather than to the tile
+     that follows it. */
   .lyr__opts {
     flex: none;
     display: flex;
     flex-direction: column;
     justify-content: center;
+    align-self: center;
     gap: 2px;
-    padding-left: var(--lux-space-1);
+    margin-left: var(--lux-space-1);
+    padding: 3px;
     border-left: 1px solid var(--lux-border);
+    border-radius: 0 var(--lux-radius-sm) var(--lux-radius-sm) 0;
+    background: var(--lux-surface-2);
   }
+  /* A grid, not flex, so the tick column is the same width on every row and the words start on one
+     line — the same reason `.lyr__name` has a fixed box. */
   .lyr__opt {
-    height: 20px;
-    padding: 0 var(--lux-space-2);
-    border: 1px solid var(--lux-border);
-    border-radius: var(--lux-radius-sm);
+    display: grid;
+    grid-template-columns: 9px auto;
+    align-items: center;
+    gap: 4px;
+    min-height: 19px;
+    padding: 0 var(--lux-space-1_5) 0 var(--lux-space-1);
+    border: 0;
+    border-radius: 5px;
     background: transparent;
     color: var(--lux-text-muted);
     font-size: var(--lux-text-xs);
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
+    transition: background var(--lux-transition), color var(--lux-transition);
   }
-  .lyr__opt:hover { color: var(--lux-text); border-color: var(--lux-accent-border); }
+  .lyr__opt:hover { background: var(--lux-surface); color: var(--lux-text); }
   .lyr__opt:focus-visible { outline: 2px solid var(--lux-focus); outline-offset: 1px; }
+  /* Chosen: the fill, the tick and the weight, three cues for one state — colour alone never carries it. */
   .lyr__opt[aria-checked='true'] {
     background: var(--lux-accent-fill);
-    border-color: var(--lux-accent-fill);
     color: var(--lux-on-accent);
     font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
   }
+  .lyr__opttick { display: inline-flex; visibility: hidden; }
+  .lyr__opt[aria-checked='true'] .lyr__opttick { visibility: visible; }
+  /* The bold copy of the word is wider than the plain one, so the groove would widen as the choice
+     moves. Reserve the bold width on every row up front. */
+  .lyr__optw { display: inline-flex; flex-direction: column; align-items: flex-start; }
+  .lyr__optw::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
 </style>

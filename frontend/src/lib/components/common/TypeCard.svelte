@@ -9,7 +9,7 @@
   import type { Snippet } from 'svelte'
 
   let { id, labelledBy, type, page = undefined, title, testid = undefined, tight = false,
-        busy = false, children }: {
+        busy = false, scroll = false, children }: {
     id: string
     /** The DOM id of the tab this page belongs to (TypeTabs' `idPrefix`-`id`). */
     labelledBy: string
@@ -22,6 +22,13 @@
     /** Slider rows sit tighter than the card's default gap. */
     tight?: boolean
     busy?: boolean
+    /**
+     * The BODY scrolls inside the card, and the card takes whatever height is left where it sits,
+     * instead of growing and making its container scroll. Opt-in: only a card in a container with a
+     * height of its own can do this (Z1's rail), and a card in a container that is itself a scroller
+     * would end up with two scrollbars for one list.
+     */
+    scroll?: boolean
     children: Snippet
   } = $props()
 </script>
@@ -34,6 +41,7 @@
   aria-labelledby={labelledBy}
   tabindex="0"
   class="card"
+  class:is-scroll={scroll}
   data-type={type}
   data-page={page}
   data-testid={testid}>
@@ -41,7 +49,9 @@
     <span class="card__icon"><TypeIcon id={type} /></span>
     <span>{title}</span>
   </h3>
-  <div class="card__body" class:is-controls={tight} class:is-busy={busy}>{@render children()}</div>
+  <!-- `lux-scroll` only while the body IS the scroller: there the scrollbar is left visible, because it
+       is the only thing saying the page continues below the fold. -->
+  <div class="card__body" class:is-controls={tight} class:is-busy={busy} class:lux-scroll={scroll}>{@render children()}</div>
 </div>
 
 <style>
@@ -59,6 +69,9 @@
        card itself. */
     background: var(--lux-surface);
     overflow: hidden;
+    /* Never squeezed by whatever column holds it — `overflow: hidden` above means a squeeze is content
+       CUT OFF, not content made to fit. A scrolling card overrides this; see `.card.is-scroll`. */
+    flex: none;
   }
   .card[data-type='warmte'] {
     --card-tint: var(--lux-type-heat-card);
@@ -105,4 +118,14 @@
   .card__body { display: flex; flex-direction: column; gap: var(--lux-space-5); padding: var(--lux-space-4); }
   .card__body.is-controls { gap: var(--lux-space-4); }
   .card__body.is-busy { opacity: 0.6; }
+
+  /* SCROLLING CARD (`scroll`). The card takes the space left over in its column and the BODY is what
+     scrolls; the title stays put, so you can always see which page you are scrolling. The floor keeps
+     it from being squeezed down to its own title when what sits above it is tall — past that the
+     container goes back to scrolling, which is where this started. */
+  .card.is-scroll { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 180px; }
+  .card.is-scroll .card__title { flex: none; }
+  /* overscroll-behavior keeps the wheel in the sliders instead of carrying on into the rail behind them,
+     the same containment the scenario list uses. */
+  .card.is-scroll .card__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 </style>

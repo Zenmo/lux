@@ -115,9 +115,22 @@
   const GN_RADIUS = ['match', ['get', 'type'], 'HVMV', 9, 6]
   const GN_RADIUS_SEL = ['match', ['get', 'type'], 'HVMV', 13, 10]
 
+  // Grid lines per voltage class — the "Kabels & lijnen" kaartlaag. They are the BOTTOM of the overlay
+  // stack, directly on the basemap: a cable crosses every shape the map draws, and drawn on top it was
+  // the one thing you could not look past — it cut through the buildings, the choropleths and the
+  // transformer nodes alike. Underneath, every polygon keeps its own edges and the cable is still read,
+  // because nothing below it competes. See `addNetLayers`, which inserts them before `GROUND_ORDER`.
+  const NET_LAYERS = ['net-line-solid', 'net-line-hv', 'net-line-ehv', 'net-line-attach']
+  // Everything that sits ABOVE the cables, bottom to top. The three choropleth kaartlagen
+  // (congestie/storingen/feeders) are not added here — they insert themselves before 'houses-fill' — but
+  // their fills are listed so this still names the lowest shape on the map when parking is absent.
+  const GROUND_ORDER = ['parking-fill', 'parking-hatch', 'parking-line',
+    'congestie-fill', 'storingen-fill', 'feeders-fill',
+    'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
   // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
-  // raster, never map.setStyle — that would wipe every GeoJSON layer).
-  const OVERLAY_ORDER = ['parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
+  // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
+  // basemap swap re-inserts the raster under them rather than over them.
+  const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
   const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
   // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
   // added after them and would otherwise cover them.
@@ -450,11 +463,16 @@
 
   // Grid layers: lines per voltage class (colour+width+dash). MapLibre can't drive dash from data, so
   // there's a separate line layer per voltage tier (LV/MV solid, HV/EHV dashed). No stations any more —
-  // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any.
-  const NET_LAYERS = ['net-line-solid', 'net-line-hv', 'net-line-ehv', 'net-line-attach']
+  // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any. `NET_LAYERS` is at the
+  // top of this file, with the stack order it belongs to.
   function addNetLayers() {
     if (!net || map.getSource('net')) return
     map.addSource('net', { type: 'geojson', data: netFC(net) })
+    // Under every shape on the map — the buildings, the three choropleths and the transformer nodes.
+    // `before` is the lowest of those that exists; without one the cables are simply the bottom layer,
+    // which is the same place. Note these arrive AFTER the basemap (see onMount), so this cannot fall
+    // through to putting them under it: 'base' is not in `GROUND_ORDER`.
+    const before = GROUND_ORDER.find((id) => map.getLayer(id))
     const notAttach = ['!=', ['get', 'kind'], 'attach']
     // LV/MV (< 50 kV): solid; colour+width encode voltage.
     map.addLayer({
@@ -462,28 +480,28 @@
       filter: ['all', notAttach, ['<', ['get', 'vc'], 50000]],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.9 },
-    })
+    }, before)
     // HV (50-150 kV): thick dashed line.
     map.addLayer({
       id: 'net-line-hv', type: 'line', source: 'net',
       filter: ['all', notAttach, ['>=', ['get', 'vc'], 50000], ['<', ['get', 'vc'], 220000]],
       layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.4] },
-    })
+    }, before)
     // EHV (>= 220 kV): thickest, long dashes.
     map.addLayer({
       id: 'net-line-ehv', type: 'line', source: 'net',
       filter: ['all', notAttach, ['>=', ['get', 'vc'], 220000]],
       layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [1.6, 1.0] },
-    })
+    }, before)
     // Estimated attach bridges: thin dotted grey connection where the reconstruction bridges a gap.
     map.addLayer({
       id: 'net-line-attach', type: 'line', source: 'net',
       filter: ['==', ['get', 'kind'], 'attach'],
       layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
       paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
-    })
+    }, before)
     wireNetInteractions()
   }
   function refreshNet() { map.getSource('net')?.setData(netFC(net)) }
