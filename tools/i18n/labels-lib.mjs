@@ -12,11 +12,15 @@
 // generator and every check run on a bare `node` in CI in well under a second.
 //
 // PARSING RULES (they decide what the generated tables look like, so they are stated, not implied):
-//   * A label row is one line of the form  'key': { nl: <string literal>, en: <string literal> },
-//     with either quote style and standard backslash escapes. Multi-line rows are not supported,
-//     and since 26 Jul `parseLabels` THROWS on one instead of skipping it: the silent skip cost a
-//     rebase 10 invisible rows and two false "MISSING key" reports. A long value stays on one long
-//     line; that is the file's own style (several rows are already 300+ characters).
+//   * A label row is  'key': { nl: <string literal>, en: <string literal> },  with either quote
+//     style and standard backslash escapes. It may be on ONE line or WRAPPED over several: the
+//     Prettier commit (bea25b0) wrapped 700 of the 1170 rows, and a one-line-only parser read the
+//     file as empty. The row is collected by counting braces, skipping string literals whole, so a
+//     `}` inside a value cannot end it early.
+//   * A row whose values are not plain string literals (a template literal, a concatenation, a
+//     third field) is still UNREADABLE, and since 26 Jul `parseLabels` THROWS on one instead of
+//     skipping it: the silent skip cost a rebase 10 invisible rows and two false "MISSING key"
+//     reports.
 //   * A SECTION HEADER is either  // --- Title ---------   (dash-delimited banner), or a
 //     ONE-LINE  // Title  comment. A comment block of two or more plain `//` lines is prose about
 //     the section above it and is ignored. `/** ... */` doc comments are per-row notes and are
@@ -77,11 +81,18 @@ export const exists = (relOrAbs) =>
 // ---------------------------------------------------------------------------------------------
 
 const STR = String.raw`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`
+const KEY = String.raw`'[^']+'|"[^"]+"`
+/**
+ * One whole row. It may span several lines — `\s` matches the newlines, and the trailing comma the
+ * formatter adds before the closing brace is optional. `d` is on so [rewriteEnglish] can find the
+ * `en:` literal by offset and swap it without reflowing the row around it.
+ */
 const ROW_RE = new RegExp(
-  String.raw`^(\s*)('[^']+'):(\s*)\{\s*nl:\s*(${STR})\s*,\s*en:\s*(${STR})\s*\}(\s*,?\s*)$`,
+  String.raw`^(\s*)(${KEY}):(\s*)\{\s*nl:\s*(${STR})\s*,\s*en:\s*(${STR})\s*,?\s*\}(\s*,?\s*)$`,
+  'd',
 )
-/** Any line that opens a `'key': …` entry — used to make an unreadable row loud, not silent. */
-const KEYED_LINE_RE = /^\s*'[^']+':/
+/** A line that OPENS a row — used to find one, and to make an unreadable row loud, not silent. */
+const ROW_START_RE = new RegExp(String.raw`^\s*(${KEY}):\s*\{`)
 const BANNER_RE = /^\s*\/\/\s*-{3,}\s*(.*?)\s*-{3,}\s*$/
 const LINE_COMMENT_RE = /^\s*\/\//
 const START_RE = /^export const LABELS\s*=\s*\{/
@@ -107,8 +118,9 @@ export function unquote(literal) {
 
 /** Write a value back as a JS string literal, matching the style `labels.ts` already uses. */
 export function quote(value) {
-  const useDouble = value.includes("'") && !value.includes('"')
-  const q = useDouble ? '"' : "'"
+  // Double by default, to match the formatter; single only where that avoids escaping.
+  const useSingle = value.includes('"') && !value.includes("'")
+  const q = useSingle ? "'" : '"'
   const escaped = value
     .replace(/\\/g, '\\\\')
     .replace(new RegExp(q, 'g'), '\\' + q)
@@ -116,6 +128,36 @@ export function quote(value) {
     .replace(/\r/g, '\\r')
     .replace(/\t/g, '\\t')
   return q + escaped + q
+}
+
+/**
+ * The lines of one row, from the line that opens it to the one that closes its brace.
+ *
+ * Counts braces rather than looking for a closing line, so a `}` inside a string value cannot end
+ * the row early — string literals are skipped whole. Returns null if the brace never closes.
+ *
+ * @returns {{text: string, end: number} | null}
+ */
+function rowSpan(lines, start, limit) {
+  let depth = 0
+  for (let i = start; i < limit; i++) {
+    const line = lines[i]
+    for (let j = 0; j < line.length; j++) {
+      const ch = line[j]
+      if (ch === "'" || ch === '"') {
+        // Skip the literal, honouring backslash escapes, so its braces and quotes do not count.
+        const quoteChar = ch
+        j++
+        while (j < line.length && line[j] !== quoteChar) j += line[j] === '\\' ? 2 : 1
+      } else if (ch === '{') {
+        depth++
+      } else if (ch === '}') {
+        depth--
+        if (depth === 0) return { text: lines.slice(start, i + 1).join('\n'), end: i }
+      }
+    }
+  }
+  return null
 }
 
 /**
@@ -154,50 +196,78 @@ export function parseLabels(text = readText(LABELS_PATH)) {
       i = j
       continue
     }
-    const m = ROW_RE.exec(line)
-    if (m) {
-      rows.push({
-        key: m[2].slice(1, -1),
-        nl: unquote(m[4]),
-        en: unquote(m[5]),
-        section,
-        line: i + 1,
-      })
-    } else if (KEYED_LINE_RE.test(line)) {
-      // A line that starts a row but is not one this parser can read — the multi-line shape, a
-      // third field, a template literal. Without this it would be SKIPPED IN SILENCE: the row
-      // would vanish from both mirrors and from the freeze, and `check-key-parity.mjs` would
-      // report the key its own table holds as MISSING. Measured on 26 Jul: main's 23-row tail
-      // had 10 such rows and produced exactly that (2 keys "missing", 10 rows unfrozen), which
-      // is why this is loud now.
-      unreadable.push(i + 1)
+    if (ROW_START_RE.test(line)) {
+      const span = rowSpan(lines, i, end)
+      const m = span && ROW_RE.exec(span.text)
+      if (m) {
+        rows.push({
+          key: m[2].slice(1, -1),
+          nl: unquote(m[4]),
+          en: unquote(m[5]),
+          section,
+          line: i + 1,
+        })
+      } else {
+        // A row this parser cannot read — a third field, a template literal, a value that is not a
+        // plain string literal. Without this it would be SKIPPED IN SILENCE: the row would vanish
+        // from both mirrors and from the freeze, and `check-key-parity.mjs` would report the key its
+        // own table holds as MISSING. Measured on 26 Jul: main's 23-row tail had 10 such rows and
+        // produced exactly that (2 keys "missing", 10 rows unfrozen), which is why this is loud.
+        unreadable.push(i + 1)
+      }
+      i = span ? span.end + 1 : i + 1
+      continue
     }
     i++
   }
   if (unreadable.length) {
     throw new Error(
       `${LABELS_PATH}: ${unreadable.length} row(s) this parser cannot read, at line(s) ` +
-      `${unreadable.join(', ')}.\nA label row must be ONE line: 'key': { nl: '…', en: '…' },  ` +
-      `— see the PARSING RULES at the top of tools/i18n/labels-lib.mjs. Join the string parts ` +
-      `into one literal (the value may be as long as it likes) and re-run.`,
+      `${unreadable.join(', ')}.\nA label row is "key": { nl: <string>, en: <string> }, on one line ` +
+      `or wrapped over several — see the PARSING RULES at the top of tools/i18n/labels-lib.mjs. ` +
+      `Both values must be plain string literals: join template literals or concatenations into ` +
+      `one literal (it may be as long as it likes) and re-run.`,
     )
   }
   if (rows.length === 0) throw new Error(`${LABELS_PATH}: parsed 0 rows — the row shape changed`)
   return { rows, sections }
 }
 
-/** Replace the `en:` value of the named keys in `labels.ts`, touching nothing else. */
+/**
+ * Replace the `en:` value of the named keys in `labels.ts`, touching nothing else.
+ *
+ * The row is edited IN PLACE: only the English string literal is swapped, and the whitespace around
+ * it is left exactly as it was. That matters now the file is formatted — rebuilding the row as one
+ * line would unwrap every wrapped row the importer happens to touch, and the formatter would wrap it
+ * again on the next run, so an English edit would arrive as a reformatting diff.
+ */
 export function rewriteEnglish(text, changes) {
   const eol = detectEol(text)
   const lines = text.split(/\r?\n/)
   let applied = 0
-  for (let i = 0; i < lines.length; i++) {
-    const m = ROW_RE.exec(lines[i])
-    if (!m) continue
+  let i = 0
+  while (i < lines.length) {
+    if (!ROW_START_RE.test(lines[i])) {
+      i++
+      continue
+    }
+    const span = rowSpan(lines, i, lines.length)
+    const m = span && ROW_RE.exec(span.text)
+    if (!m) {
+      i = span ? span.end + 1 : i + 1
+      continue
+    }
     const key = m[2].slice(1, -1)
-    if (!Object.prototype.hasOwnProperty.call(changes, key)) continue
-    lines[i] = `${m[1]}${m[2]}:${m[3]}{ nl: ${m[4]}, en: ${quote(changes[key])} }${m[6]}`
-    applied++
+    if (Object.prototype.hasOwnProperty.call(changes, key)) {
+      // `d` on ROW_RE gives the English literal's offset inside the row, so the swap is exact.
+      const [from, to] = m.indices[5]
+      const rewritten = span.text.slice(0, from) + quote(changes[key]) + span.text.slice(to)
+      lines.splice(i, span.end - i + 1, ...rewritten.split('\n'))
+      applied++
+      i += rewritten.split('\n').length
+      continue
+    }
+    i = span.end + 1
   }
   return { text: lines.join(eol), applied }
 }
