@@ -31,11 +31,24 @@ export interface TimeParams {
     steps: number
     timeStep_h: number
     runEndTime_h: number
+    /** The calendar year the run starts in. Only the Excel export reads it; absent on older payloads. */
+    startYear?: number | null
 }
 export interface GridRow {
     id?: string
     scope?: string
     [k: string]: unknown
+}
+
+/**
+ * One carrier's year balance — the wire shape of `energy.lux.dto.CarrierBalance`. Here and not in
+ * `charts.ts` because no chart draws it; it exists for the Excel export's per-carrier columns.
+ */
+export interface CarrierBalance {
+    carrier?: string
+    series_kW?: number[] | null
+    /** Hours per sample. The engine keeps electricity at the run's time step and the rest as daily averages. */
+    resolution_h?: number | null
 }
 
 /** The four KPI rows the column prints — and, in `baseline`, compares against. */
@@ -72,6 +85,7 @@ export interface UiData {
     co2?: Co2Data
     costs?: CostsData
     assetFlows?: AssetFlow[]
+    carrierBalances?: CarrierBalance[]
     gto?: GtoData
     gelijktijdigheid?: GelijktijdigheidData
     gridConnections: GridRow[]
