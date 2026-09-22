@@ -106,86 +106,6 @@ public final class CompanyEffects {
      */
     public static final String PHYSICAL = "PHYSICAL";
 
-    /**
-     * {@code f_setGCCapacity(GridConnection, double, String)} (UI_company/Functions.java, ALCODESTART
-     * ::1713537591117) — VERBATIM. Reads the three live capacities, replaces the one the {@code type} names and
-     * writes all three back through {@code setCapacities_kW}. Bound to {@code sl_GCCapacityCompany} (DELIVERY)
-     * and {@code sl_GCCapacityCompany_Feedin} (FEEDIN).
-     *
-     * <p>NB the getters are the SHARED-capacity-inclusive ones
-     * ({@code getContractedDeliveryCapacity_kW() = own + currently shared}), exactly as in the source: with no
-     * capacity-sharing contract in play the shared term is 0, so this round-trips.
-     */
-    public static void setGCCapacity(GridConnection GC, double setGridConnectionCapacity_kW, String type) {
-        double contractedDeliveryCapacity_kW = GC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-        double contractedFeedinCapacity_kW = GC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
-        double physicalCapacity_kW = GC.v_liveConnectionMetaData.getPhysicalCapacity_kW();
-
-        switch (type) {
-            case DELIVERY:
-                contractedDeliveryCapacity_kW = setGridConnectionCapacity_kW;
-                break;
-            case FEEDIN:
-                contractedFeedinCapacity_kW = setGridConnectionCapacity_kW;
-                break;
-            case PHYSICAL:
-                physicalCapacity_kW = setGridConnectionCapacity_kW;
-                break;
-            default:
-                throw new IllegalArgumentException("unknown capacity type: "
-                        + type
-                        + " (use DELIVERY|FEEDIN|PHYSICAL)");
-        }
-
-        GC.v_liveConnectionMetaData.setCapacities_kW(
-                contractedDeliveryCapacity_kW,
-                contractedFeedinCapacity_kW,
-                physicalCapacity_kW
-        );
-    }
-
-    /**
-     * {@code f_setBattery(GridConnection, double)} (UI_company/Functions.java, ALCODESTART::1713537591121) —
-     * VERBATIM. 0 kWh removes the battery asset; otherwise it resizes (or creates) the electric storage asset,
-     * keeping the asset's own C-rate when it already has one and falling back to the AVGC default
-     * ({@code 1 / p_avgRatioBatteryCapacity_v_Power}) for a fresh battery, and installs
-     * {@code J_BatteryManagementSelfConsumption} when the connection has no battery algorithm yet.
-     *
-     * <p>The only edit vs the source is the two {@code zero_Interface.energyModel.*} qualifiers, which become the
-     * {@code em} parameter — the standard headless requalification declared throughout the collection-wide input effects.
-     */
-    public static void setBattery(EnergyModel em, GridConnection GC, double setBatteryCapacity_kWh) {
-        J_EAStorage batteryAsset =
-                findFirst(GC.c_storageAssets, p -> p.getEAType() == OL_EnergyAssetType.STORAGE_ELECTRIC);
-
-        if (setBatteryCapacity_kWh == 0) {
-            if (batteryAsset != null) {
-                batteryAsset.removeEnergyAsset();
-            }
-        } else {
-            double c_rate = 1.0 / em.avgc_data.avgRatioBatteryCapacity_v_Power();
-            if (batteryAsset == null) {
-                batteryAsset = new J_EAStorageElectric(
-                        GC,
-                        setBatteryCapacity_kWh * c_rate,
-                        setBatteryCapacity_kWh,
-                        0.5,
-                        em.p_timeParameters
-                );
-            } else {
-                if (batteryAsset.getStorageCapacity_kWh() != 0) {
-                    c_rate = ((J_EAStorageElectric) batteryAsset).getCapacityElectric_kW() / ((J_EAStorageElectric) batteryAsset)
-                        .getStorageCapacity_kWh();
-                }
-                ((J_EAStorageElectric) batteryAsset).setStorageCapacity_kWh(setBatteryCapacity_kWh, GC);
-                ((J_EAStorageElectric) batteryAsset).setCapacityElectric_kW(c_rate * setBatteryCapacity_kWh);
-            }
-            // Add battery algorithm if it is not present
-            if (GC.f_getBatteryManagement() == null) {
-                GC.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(GC, em.p_timeParameters));
-            }
-        }
-    }
 
     /**
      * {@code f_setPVSystem(GridConnection, double)} (UI_company/Functions.java, ALCODESTART::1713954180112) —
@@ -255,15 +175,6 @@ public final class CompanyEffects {
     public static double installedBattery_kWh(GridConnection gc) {
         J_EAStorage battery = findFirst(gc.c_storageAssets, p -> p.getEAType() == OL_EnergyAssetType.STORAGE_ELECTRIC);
         return battery != null ? battery.getStorageCapacity_kWh() : 0;
-    }
-
-    /**
-     * The PV ceiling of {@code f_setPVSliderPresets} (UI_company, ALCODESTART::1714139629738):
-     * {@code p_avgRatioRoofPotentialPV * p_roofSurfaceArea_m2 * p_avgPVPower_kWpm2}, with the source's own
-     * "flat roof" guard ({@code max <= min -> min + 1000}) applied by the caller against the baseline min.
-     */
-    public static double roofPVPotential_kW(EnergyModel em, GridConnection gc) {
-        return em.avgc_data.avgRatioRoofPotentialPV() * gc.p_roofSurfaceArea_m2 * em.avgc_data.avgPVPower_kWpm2();
     }
 
     /**
