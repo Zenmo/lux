@@ -65,7 +65,7 @@
             title={tab.title}
             onclick={() => onpick(tab.id)}
         >
-            <span class="type__icon"><TypeIcon id={tab.type} /></span>
+            <span class="type__icon"><TypeIcon id={tab.type} size={24} /></span>
             <span class="type__label">{tab.label}</span>
         </button>
     {/each}
@@ -106,10 +106,11 @@
     .type[aria-disabled="true"] {
         opacity: 0.55;
     }
+    /* 24px of glyph in a stated 25px box, so the four labels start on the same line whatever the svg. */
     .type__icon {
         display: grid;
         place-items: center;
-        height: 20px;
+        height: 25px;
     }
     .type__label {
         text-align: center;

@@ -1,15 +1,18 @@
 <script lang="ts">
     // One icon set, used both in the TYPE button and the context card header. All four icons share a
-    // 19×19 box; the e-hub diamond nearly fills it, so the other three use a tighter viewBox to read at
+    // square box; the e-hub diamond nearly fills it, so the other three use a tighter viewBox to read at
     // the same visual size — only the framing changed, not the paths themselves.
-    let { id }: { id: string } = $props()
+    //
+    // `size` is that box's edge in px. 19 is the card header's size and stays the default; TypeTabs asks
+    // for a larger one.
+    let { id, size = 19 }: { id: string; size?: number } = $props()
 </script>
 
 {#if id === "warmte"}
     <svg
         viewBox="3.12 1.52 17.76 17.76"
-        width="19"
-        height="19"
+        width={size}
+        height={size}
         fill="currentColor"
         aria-hidden="true"
     >
@@ -20,8 +23,8 @@
 {:else if id === "mobility"}
     <svg
         viewBox="2.51 3.01 17.97 17.97"
-        width="19"
-        height="19"
+        width={size}
+        height={size}
         fill="currentColor"
         aria-hidden="true"
     >
@@ -34,8 +37,8 @@
        bottom links are deliberately open, matching the original glyph. -->
     <svg
         viewBox="0 0 24 24"
-        width="19"
-        height="19"
+        width={size}
+        height={size}
         fill="none"
         stroke="currentColor"
         stroke-width="2.1"
@@ -51,8 +54,8 @@
 {:else}
     <svg
         viewBox="0.93 1.43 21.14 21.14"
-        width="19"
-        height="19"
+        width={size}
+        height={size}
         fill="currentColor"
         aria-hidden="true"
     >

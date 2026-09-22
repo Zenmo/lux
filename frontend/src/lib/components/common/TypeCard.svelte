@@ -17,6 +17,7 @@
         testid = undefined,
         tight = false,
         busy = false,
+        scroll = false,
         children,
     }: {
         id: string
@@ -31,6 +32,12 @@
         /** Slider rows sit tighter than the card's default gap. */
         tight?: boolean
         busy?: boolean
+        /**
+         * The body scrolls and the card takes the height left where it sits, instead of growing and making
+         * its container scroll. Opt-in: the container needs a height of its own (Z1's rail), and one that
+         * is itself a scroller would end up with two scrollbars for one list.
+         */
+        scroll?: boolean
         children: Snippet
     } = $props()
 </script>
@@ -43,6 +50,7 @@
     aria-labelledby={labelledBy}
     tabindex="0"
     class="card"
+    class:is-scroll={scroll}
     data-type={type}
     data-page={page}
     data-testid={testid}
@@ -51,7 +59,14 @@
         <span class="card__icon"><TypeIcon id={type} /></span>
         <span>{title}</span>
     </h3>
-    <div class="card__body" class:is-controls={tight} class:is-busy={busy}>
+    <!-- `lux-scroll` only while the body IS the scroller: the visible scrollbar is the only thing
+       saying the page continues below the fold. -->
+    <div
+        class="card__body"
+        class:is-controls={tight}
+        class:is-busy={busy}
+        class:lux-scroll={scroll}
+    >
         {@render children()}
     </div>
 </div>
@@ -71,6 +86,9 @@
        card itself. */
         background: var(--lux-surface);
         overflow: hidden;
+        /* Never squeezed by its column: with `overflow: hidden` above, a squeeze cuts content off rather
+       than making it fit. `.card.is-scroll` overrides this. */
+        flex: none;
     }
     .card[data-type="warmte"] {
         --card-tint: var(--lux-type-heat-card);
@@ -134,5 +152,24 @@
     }
     .card__body.is-busy {
         opacity: 0.6;
+    }
+
+    /* The card takes what is left in its column and the BODY scrolls, so the title stays put. The 180px
+     floor stops it being squeezed to its own title when what sits above is tall; past that the
+     container scrolls again. */
+    .card.is-scroll {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 180px;
+    }
+    .card.is-scroll .card__title {
+        flex: none;
+    }
+    /* overscroll-behavior keeps the wheel in the body instead of carrying on into the rail behind it. */
+    .card.is-scroll .card__body {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 </style>

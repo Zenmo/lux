@@ -1226,7 +1226,7 @@
         /* HOLONline2 reserves more descent than its glyphs ever use, so centring the line box (what align-items
        does) still leaves the visible letterforms riding high of the icon beside them. Nudge the ink down to
        match. */
-        margin-top: 4px;
+        margin-top: 3px;
     }
     .rc-opt__check {
         display: inline-flex;
