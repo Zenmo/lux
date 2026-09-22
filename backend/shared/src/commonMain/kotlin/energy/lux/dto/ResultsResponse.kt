@@ -22,6 +22,7 @@ data class ResultsResponse(
     val co2: Co2Dto? = null,
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto> = emptyList(),
+    val carrierBalances: List<CarrierBalanceDto> = emptyList(),
     val gto: GtoDto? = null,
     val gelijktijdigheid: GelijktijdigheidDto? = null,
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),

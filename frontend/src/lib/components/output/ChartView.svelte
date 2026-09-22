@@ -29,6 +29,7 @@
     import InfoPopover from "../common/InfoPopover.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import CapexConfigModal from "../input/CapexConfigModal.svelte"
+    import ProfileExportDialog from "./ProfileExportDialog.svelte"
     import NetloadHeatmap from "../map/NetloadHeatmap.svelte"
     import { HEAT_SCALES, type HeatScaleId } from "../../netloadHeatmap.js"
     import {
@@ -139,6 +140,8 @@
         busy = false,
         previewing = false,
         scenarioName = null,
+        dataset = "",
+        live = false,
         fit = "dock",
         outerEl = undefined,
         reflow = 0,
@@ -153,6 +156,10 @@
         previewing?: boolean
         /** Display name of the scenario on screen, for export filenames. Null on Custom and while unknown. */
         scenarioName?: string | null
+        /** Which dataset the export reads a group's members from. */
+        dataset?: string
+        /** Is an engine answering? The export's per-connection option reads each member live. */
+        live?: boolean
         fit?: "dock" | "width"
         /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
         outerEl?: HTMLElement | undefined
@@ -1812,12 +1819,33 @@
         }
     })
 
+    /**
+     * Profielen only, where the AnyLogic menu lived. Gated on there being something to write, not on the chart
+     * alone: a scope with no series at all would open a dialog whose every row is disabled.
+     */
+    const canExportProfiles = $derived(
+        sel.chart === "profielen"
+            && ((data.yearBalance_kW?.length ?? 0) > 0
+                || (data.carrierBalances?.length ?? 0) > 0
+                || (data.assetFlows?.length ?? 0) > 0),
+    )
+    let exportOpen = $state(false)
+    // Close on a new chart or scope — the dialog would otherwise describe the old reading. Keyed on those and
+    // not on `data`, which a recompute replaces without changing what the reader is looking at.
+    $effect(() => {
+        void sel.chart
+        void scopeKind
+        void scopeId
+        exportOpen = false
+    })
+
     const hasTools = $derived(
         hasPointerTools
             || canLockY
             || csvAction != null
             || chartInfo != null
-            || canShadows,
+            || canShadows
+            || canExportProfiles,
     )
 
     /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
@@ -1958,6 +1986,20 @@
                             onclick={csvAction.run}
                         >
                             {@html icon("export", 15)}
+                        </button>
+                    {/if}
+                    <!-- Beside the CSV button rather than replacing it: that one is a single series, this is the
+               workbook the AnyLogic menu wrote. The icons and tooltips tell them apart. -->
+                    {#if canExportProfiles}
+                        <button
+                            type="button"
+                            class="rc-tool"
+                            data-testid="prof-export-open"
+                            title={t("export.tool")}
+                            aria-label={t("export.tool")}
+                            onclick={() => (exportOpen = true)}
+                        >
+                            {@html icon("sheet", 15)}
                         </button>
                     {/if}
                     {#if chartInfo}<InfoPopover
@@ -2558,6 +2600,15 @@
         </div>
         <!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
                     two-line change instead of a 300-line reflow of everything inside it. -->
+
+        <!-- Outside .rc-canvas: a modal over the page, not part of the picture. -->
+        <ProfileExportDialog
+            open={exportOpen}
+            {data}
+            {dataset}
+            {live}
+            onclose={() => (exportOpen = false)}
+        />
     {/if}
 </div>
 
