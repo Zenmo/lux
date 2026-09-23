@@ -18,7 +18,8 @@ import org.http4k.routing.bind
  *
  * The whole batch is applied before the single recompute, so a request carrying twenty changes runs
  * the year once. `?recompute=false` skips that run and answers the engine's own standings instead —
- * a released slider uses that cheap route to see the real fleet without paying for a year.
+ * a released slider uses that cheap route to see the real fleet without paying for a year, and a
+ * scenario pick uses it to show the scenario's presets before the year runs.
  */
 class ValuesEndpoint : SessionSpecificEndpoint {
     override val route = "/values" bind POST

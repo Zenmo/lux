@@ -120,6 +120,16 @@ export async function applyValues(dataset, values) {
 }
 
 /**
+ * Apply a scenario WITHOUT recomputing the year (`POST /values?recompute=false`), and get back the slider
+ * standings its presets left (`{ scenarioUUID, values, ranges }`). A scenario pick calls this first, so the
+ * sliders show the scenario before the year runs; the run itself is a separate empty `postValues`.
+ */
+export async function applyScenario(dataset, scenarioUUID) {
+    const response = await client.applyScenario(dataset, scenarioUUID)
+    return JSON.parse(response.toJsonString())
+}
+
+/**
  * The company screen's per-connection control catalogue: every control with either a live value or the
  * reason it isn't served yet. Built per grid connection, so it's re-read after every company mutation.
  * Throws 404 for an unknown id.

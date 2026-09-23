@@ -26,6 +26,7 @@ import energy.lux.service.SimulationSession
 import energy.lux.service.ValuesResult
 import energy.lux.service.testSession
 import energy.lux.service.testSessionService
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
@@ -290,6 +291,43 @@ class ClientRoundTripTest {
             assertNull(applied.scenarioUUID)
             assertEquals(42.0, applied.values["household_rooftop_pv_pct"])
             assertEquals(listOf(10.0, 100.0), applied.ranges["household_rooftop_pv_pct"])
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /**
+     * A scenario pick through the compiled client travels on the `?recompute=false` route, so the session
+     * applies the scenario without running the year. The interface sends that run as its own request once
+     * the sliders show the presets (issue #158).
+     */
+    @Test
+    fun ktorClientAppliesAScenarioWithoutRecomputing() {
+        val scenario = "11111111-1111-1111-1111-111111111111"
+        val requests = CopyOnWriteArrayList<Pair<ValuesRequest, Boolean>>()
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(
+            base.em, base.catalog, base.dataset, base.residential, base.label,
+        ) {
+            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult {
+                requests.add(request to recompute)
+                return ValuesResult.Applied(
+                    ValuesAppliedResponse(
+                        scenarioUUID = request.scenarioUUID,
+                        values = mapOf("household_rooftop_pv_pct" to 42.0),
+                    )
+                )
+            }
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val applied = await { client.applyScenario("businesspark", scenario) }
+
+            assertEquals(listOf(ValuesRequest(scenarioUUID = scenario) to false), requests.toList())
+            assertEquals(scenario, applied.scenarioUUID)
+            assertEquals(42.0, applied.values["household_rooftop_pv_pct"])
         } finally {
             client.close()
             server.stop()

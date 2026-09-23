@@ -107,21 +107,32 @@ abstract class LuxClient<T : RapidRunResult>(
      * Apply slider values without recomputing the year, and return the engine's own slider standings
      * (`scenarioUUID`, `values` and the model-derived `ranges`). See [energy.lux.endpoints.ValuesEndpoint].
      *
-     * This is what a released knob calls. It carries no scenario — a scenario selection may replace
-     * the model and force a recompute, which answers [ResultsResponse] instead.
+     * This is what a released knob calls. It carries no scenario; [applyScenario] is the same route
+     * for a scenario pick.
      */
     suspend fun applyValues(
         dataset: String,
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
-    ): ValuesAppliedResponse {
-        val payload = ValuesRequest(values = valuesMap(controlIds, values)).toJsonString()
+    ): ValuesAppliedResponse =
+        postWithoutRecompute(dataset, ValuesRequest(values = valuesMap(controlIds, values)))
+
+    /**
+     * Apply a scenario without recomputing the year, and return the slider standings it left behind.
+     *
+     * A scenario replaces the model, and the replacement has not been run yet. The caller sends the
+     * run next, as an empty [postValues], after the sliders show the scenario's presets (issue #158).
+     */
+    suspend fun applyScenario(dataset: String, scenarioUUID: String): ValuesAppliedResponse =
+        postWithoutRecompute(dataset, ValuesRequest(scenarioUUID = scenarioUUID))
+
+    private suspend fun postWithoutRecompute(dataset: String, request: ValuesRequest): ValuesAppliedResponse {
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
             parameter("recompute", "false")
             contentType(ContentType.Application.Json)
-            setBody(payload)
+            setBody(request.toJsonString())
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")

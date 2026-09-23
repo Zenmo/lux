@@ -55,13 +55,17 @@ constructor(
      *
      * A scenario selection applies that scenario's presets first; explicit values apply on top and
      * flip the session to Custom. Every scenario replaces the model — a SerializedScenario IS a
-     * deserialized one, and any other is applied on top of the model the hard reset deserialized — so the
-     * year is never skipped after one: a model that has not been run has no results to report.
+     * deserialized one, and any other is applied on top of the model the hard reset deserialized.
+     *
+     * A scenario may be applied without running the year too. The replacement model has not been run,
+     * but it still answers the results of the run before it, because
+     * [energy.lux.uiservices.scenarios.SerializedScenario] carries them over. The interface uses this
+     * for a scenario pick (issue #158): the sliders show the scenario's presets first, and the run that
+     * follows is a separate empty request, so the scenario is applied once and the year runs once.
      *
      * See [energy.lux.endpoints.ValuesEndpoint].
      */
     open fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = synchronized(this) {
-        var modelWasReplaced = false
         val requestedScenarioUUID = request.scenarioUUID
         if (!requestedScenarioUUID.isNullOrBlank()) {
             val uuid = UUID.fromString(requestedScenarioUUID)
@@ -69,13 +73,12 @@ constructor(
                 ?: throw IllegalArgumentException("Unknown scenarioUUID: $requestedScenarioUUID")
             scenarioUUID = selected.scenarioUUID.toString()
             em = catalog.applyScenarioByUUID(uuid, em)
-            modelWasReplaced = true
         }
         if (request.values.isNotEmpty()) {
             catalog.applyValues(em, request.values)
             markCustom()
         }
-        if (!recompute && !modelWasReplaced) {
+        if (!recompute) {
             ValuesResult.Applied(
                 ValuesAppliedResponse(
                     scenarioUUID = scenarioUUID,
