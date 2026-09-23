@@ -10,9 +10,9 @@ import org.http4k.routing.bind
 /**
  * WHICH connections the energy hub this session holds is made of (`GET /energy-hub?dataset=...`).
  *
- * Membership only, plus the `coopId` that names those connections to every other route. The sliders the
- * hub's tabs serve are `GET /catalog?coop=<coopId>` — the SAME sliders the main screen has, read over these
- * connections instead of the whole model — so there is no second catalogue here to drift from the first.
+ * Membership only, plus the `coopId` that names those connections to every other route. The sliders a hub's
+ * tabs serve are `GET /catalog?coop=<coopId>` — the same sliders the main screen has, read over these
+ * connections — so there is no second catalogue here to drift from the first.
  *
  * Answers `configured: false` and nothing else when there is no hub — a session without one is an ordinary
  * state, not a 404.

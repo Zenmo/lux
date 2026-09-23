@@ -15,21 +15,18 @@ import org.http4k.routing.bind
 /**
  * A committed map filter's two actions (`POST /filter-coop?dataset=...`).
  *
- * `{action:"configure", ids:[...]}` makes the current selection STAND — the engine gets an
- * [energy.lux.engine.actors.EnergyCoop] over it and answers with the id that names it;
+ * `{action:"configure", ids:[...]}` makes the current selection STAND: the engine gets an
+ * [energy.lux.engine.actors.EnergyCoop] over it and answers with the id that names it.
  * `{action:"clear"}` drops it again.
  *
- * <b>Why a route at all, when the results read could just carry the ids?</b> Because the selection outlives
- * the read. The results column refreshes after every recompute, and rebuilding the same aggregate from the
- * same 200-odd ids each time repeated work the engine had already done — and put the whole membership in a
- * query string. A selection that stands gets a coop that stands, named by one short id.
+ * A route of its own, rather than ids on the results read, because the selection outlives the read: the
+ * results column refreshes after every recompute, and rebuilding the same aggregate from the same 200-odd
+ * ids each time both repeated the engine's work and put the whole membership in a query string.
  *
- * <b>And why not `/energy-hub`?</b> The two scope different things. A hub narrows the SLIDERS and the
- * results; a filter narrows only the results, because it is a way of looking at the model rather than of
- * editing part of it. They can stand at the same time, and the engine holds both: every loop walks
- * `pop_energyCoops` and a connection's `c_parentCoops` is a collection.
+ * Not `/energy-hub`, because the two scope different things — a hub narrows the sliders AND the results, a
+ * filter only the results. Both can stand at once; the engine holds as many coops as it is given.
  *
- * Neither action recomputes the year: nothing here changes the model's assets, only what is summed.
+ * Neither action recomputes the year: nothing here changes assets, only what is summed.
  */
 class FilterCoopPostEndpoint : SessionSpecificEndpoint {
     override val route = "/filter-coop" bind POST

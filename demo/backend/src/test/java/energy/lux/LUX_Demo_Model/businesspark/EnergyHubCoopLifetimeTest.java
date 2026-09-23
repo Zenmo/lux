@@ -23,19 +23,17 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
- * The lifetime of the coop behind an energy hub, and of the one behind a committed map filter, against a
- * real dataset.
+ * The lifetime of the coop behind an energy hub, and of the one behind a committed map filter.
  *
- * <p>These need connections the engine can actually aggregate — {@code f_initializeCustomCoop} reads live
- * data only the loader fills — so a hand-made {@code GridConnection} will not do.
+ * <p>Against a real dataset, because {@code f_initializeCustomCoop} reads live data only the loader fills —
+ * a hand-made {@code GridConnection} will not do.
  *
- * <p><b>Two tests here are {@link Disabled}.</b> A coop lives on ONE {@link EnergyModel} instance, and a
- * scenario press deserializes a new one, so today a hub's coop does not come across and its id stops
- * resolving. Rebuilding the coop on the new model, and keeping one id across that rebuild, are being
- * handled separately. The two tests are written and refitted so that re-enabling them is the only step left
- * once that lands — they are the specification, parked rather than deleted.
+ * <p><b>Two tests are {@link Disabled}.</b> A coop lives on ONE {@link EnergyModel} instance and a scenario
+ * press deserializes a new one, so a hub's coop does not come across and its id stops resolving. That is
+ * being fixed separately; the two tests are written against the current API so re-enabling them is the only
+ * step left.
  *
- * <p>A fresh model per test, since these add and remove coops; nothing here recomputes, so the anchors are
+ * <p>A fresh model per test, since these add and remove coops. Nothing recomputes, so the anchors are
  * untouched.
  */
 public class EnergyHubCoopLifetimeTest {
@@ -61,10 +59,8 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * Configuring a hub puts exactly one coop on the model, and the hub answers to its {@code p_uid}.
-     *
-     * <p>The hub holds that ID and looks the coop up, rather than holding the coop: a reference would be one
-     * that can go stale the moment the model is replaced, without saying so.
+     * Configuring a hub puts exactly one coop on the model, and the hub answers to its {@code p_uid}. The
+     * hub holds that ID and looks the coop up — a stored reference could go stale without saying so.
      */
     @Test
     void configuringAHubPutsOneCoopOnTheModel() {
@@ -82,11 +78,9 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * Closing a hub takes its coop off the model — off the population AND off {@code c_actors}, or a long
-     * session accumulates coops that every later {@code f_updateActiveAssetsMetaData} keeps refreshing.
-     *
-     * <p>Removing twice is quiet, because a clear can arrive after a dataset switch already took the model
-     * away.
+     * Closing a hub takes its coop off the population AND off {@code c_actors}, or a long session
+     * accumulates coops that every later {@code f_updateActiveAssetsMetaData} keeps refreshing. Removing
+     * twice is quiet, since a clear can arrive after a dataset switch.
      */
     @Test
     void closingAHubLeavesNothingBehind() {
@@ -104,11 +98,9 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * What was asked for out loud: closing a hub removes its coop, and the model keeps whatever the hub's
-     * sliders did to it.
-     *
-     * <p>A coop is a SCOPE, not a container — the effects wrote to the member connections themselves, so
-     * unbinding them leaves their assets exactly as they are.
+     * Closing a hub removes its coop, and the model keeps whatever the hub's sliders did to it. A coop is a
+     * SCOPE, not a container: the effects wrote to the member connections, so unbinding them leaves their
+     * assets alone.
      */
     @Test
     void closingAHubDoesNotUndoWhatItsSlidersDid() {
@@ -126,11 +118,9 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * A hub and a committed map filter can stand at the same time, and ending one does not end the other.
-     *
-     * <p>That arrangement is why the two are separate things: a hub narrows the sliders AND the results, a
-     * filter narrows only the results. The engine allows both — every loop walks {@code pop_energyCoops} and
-     * {@code c_parentCoops} is a collection.
+     * A hub and a committed map filter stand at the same time, and ending one does not end the other — the
+     * arrangement the two are for, since a hub narrows the sliders AND the results and a filter only the
+     * results. The engine allows it: every loop walks {@code pop_energyCoops}.
      */
     @Test
     void aHubAndAFilterStandTogetherAndEndSeparately() {
@@ -152,10 +142,9 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * A hub survives the model being replaced — which is what would let a scenario press leave it standing.
+     * A hub survives the model being replaced, which is what would let a scenario press leave it standing.
      *
-     * <p>DISABLED: a coop lives on one model instance and is not rebuilt on the new one yet, so
-     * {@code coopOn} answers null after the swap and the hub's id stops resolving.
+     * <p>DISABLED: the coop is not rebuilt on the new model yet, so {@code coopOn} answers null after a swap.
      */
     @Test
     @Disabled("a hub's coop is not yet rebuilt on the model a scenario press deserializes")
@@ -168,11 +157,11 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * And it keeps the SAME id across that rebuild.
+     * And it keeps the SAME id across that rebuild — the sharper of the two, because the request that
+     * presses a scenario is CARRYING the id from before the press. An id that changed mid-request would 404
+     * the slider writes and results read in that same request.
      *
-     * <p>DISABLED alongside the one above, and the sharper of the two: the request that presses a scenario
-     * is CARRYING the id from before the press, and the slider writes and results read in that same request
-     * are aimed at it. An id that changed mid-request would 404 a legitimate call.
+     * <p>DISABLED alongside the one above.
      */
     @Test
     @Disabled("a hub's coop id does not yet survive the model being replaced")

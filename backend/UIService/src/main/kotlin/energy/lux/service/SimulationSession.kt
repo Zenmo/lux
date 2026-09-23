@@ -187,12 +187,12 @@ constructor(
     }
 
     /**
-     * A building total — the same aggregate `POST /coop` already served, now carrying the whole chart set.
+     * A building total — the same aggregate `POST /coop` already served, now with the whole chart set.
      *
-     * AD-HOC, so the coop is built, read and removed inside one `synchronized` block, exactly as
-     * [RapidRunSerializer.coopDetailMap] does: nothing is recomputed, the aggregate only sums accumulators
-     * its members already have, and the model is left byte-identical to how it was found. A selection the
-     * user COMMITS — a hub, a map filter — is the other case, and goes through [namedCoopResults].
+     * AD-HOC: the coop is built, read and removed inside one `synchronized` block, as
+     * [RapidRunSerializer.coopDetailMap] does. Nothing is recomputed, the aggregate only sums accumulators
+     * its members already have, and the model is left byte-identical. A selection the user COMMITS goes
+     * through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
         val (results, memberSlicesArray) = synchronized(this) {
@@ -220,13 +220,9 @@ constructor(
     }
 
     /**
-     * The same totals for a coop this session HOLDS — the one behind an energy hub or a committed map
-     * filter — named by its id.
-     *
-     * Nothing is built and nothing is removed: the selection stands, so its coop stands, and
-     * `f_updateActiveAssetsMetaData` has been keeping it current all along. That is the whole reason a
-     * committed selection gets a persistent coop instead of an ad-hoc one — the results column refreshes
-     * after every run, and re-aggregating a fresh coop each time did the same work over again.
+     * The same totals for a coop this session HOLDS — an energy hub or a committed map filter — named by
+     * its id. Nothing is built and nothing is removed: the selection stands, so its coop stands, and
+     * `f_updateActiveAssetsMetaData` has been keeping it current.
      *
      * @throws IllegalArgumentException when this session holds no coop by that id — a selection the
      *     interface still believes in after a clear
@@ -247,10 +243,9 @@ constructor(
     }
 
     /**
-     * Everything a coop read reports, for a coop that is already on the model. Shared by the ad-hoc and the
-     * held paths so the two cannot drift: the only difference between them is who owns the coop's lifetime.
-     *
-     * GTO is the point of this scope, so unlike a single connection it is emitted.
+     * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
+     * paths so the two cannot drift — they differ only in who owns the coop's lifetime. GTO is the point of
+     * this scope, so unlike a single connection it is emitted.
      */
     private fun resultsOfCoop(
         coop: EnergyCoop,
@@ -645,22 +640,21 @@ constructor(
     @JvmField var energyHub: EnergyHubInputs? = null
 
     /**
-     * The `p_uid` of the coop behind a COMMITTED MAP FILTER, or null. An id rather than the coop itself: a
-     * coop lives on one [EnergyModel] instance, so a held reference is one that can go stale silently.
+     * The `p_uid` of the coop behind a COMMITTED MAP FILTER, or null. An id rather than the coop itself,
+     * since a coop lives on one [EnergyModel] instance and a held reference can go stale silently.
      *
-     * The second of the two selections a user can make stand. It differs from a hub in what it scopes:
-     * a hub narrows the sliders AND the results, a filter narrows only the RESULTS — the rail keeps
-     * reading the whole area, because a filter is a way of looking at the model, not of editing part of it.
-     * Which is why nothing here reaches [InputCatalog]; it is only ever a [ResultsScopeRequest.NamedCoop].
+     * A filter narrows only the RESULTS — the rail keeps reading the whole area, because a filter is a way
+     * of looking at the model, not of editing part of it. Which is why nothing here reaches [InputCatalog];
+     * it is only ever a [ResultsScopeRequest.NamedCoop].
      */
     @JvmField var filterCoopId: String? = null
 
     /**
-     * Commit a selection: the previous filter coop comes off the model and a new one goes on, because a
-     * filter whose selection changed is a different set of connections, not an edited one.
+     * Commit a selection: the previous filter coop comes off and a new one goes on, because a filter whose
+     * selection changed is a different set of connections, not an edited one.
      *
-     * The membership check is deliberately this method's own rather than shared with
-     * [energy.lux.uiservices.inputs.EnergyHubInputs.configure]: the two refuse for the same reasons today,
+     * The membership check is deliberately not shared with
+     * [energy.lux.uiservices.inputs.EnergyHubInputs.configure] — the two refuse for the same reasons today,
      * but a hub and a filter are different selections and nothing says they stay in step.
      *
      * @return the id the interface then names this selection by
@@ -681,11 +675,9 @@ constructor(
     }
 
     /**
-     * Selection dropped: the coop goes with it, so held coops cannot pile up across a session — every one
-     * left standing is one each later `f_updateActiveAssetsMetaData` keeps refreshing.
-     *
-     * What the model already is stays: a coop is a scope, not a container, so unbinding its members leaves
-     * their assets alone. Quiet when there is nothing to remove, so the interface can send it freely.
+     * Selection dropped: the coop goes with it, so held coops cannot pile up — every one left standing is
+     * one each later `f_updateActiveAssetsMetaData` keeps refreshing. A coop is a scope, not a container,
+     * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
      */
     open fun clearFilterCoop(): Unit = synchronized(this) {
         val coop = coopById(filterCoopId)
@@ -1076,16 +1068,14 @@ sealed interface ResultsScopeRequest {
     data class Connection(val id: String) : ResultsScopeRequest
 
     /**
-     * An AD-HOC aggregate over a membership the request itself carries — a building total, where the
-     * connections are whatever sits under one `pandid`. Built and removed inside the read, because nobody
-     * holds on to it: the next read of the same building carries the same list again.
+     * An AD-HOC aggregate over a membership the request carries — a building total, whose connections are
+     * whatever sits under one `pandid`. Built and removed inside the read, because nobody holds on to it.
      */
     data class Coop(val id: String?, val memberIds: List<String>) : ResultsScopeRequest
 
     /**
-     * A coop the session ALREADY HOLDS, named by its id — an energy hub or a committed map filter. The
-     * selection behind it stands until the user ends it, so the coop does too, and the read neither builds
-     * nor removes anything.
+     * A coop the session ALREADY HOLDS — an energy hub or a committed map filter. The selection stands
+     * until the user ends it, so the coop does too, and the read neither builds nor removes anything.
      */
     data class NamedCoop(val coopId: String) : ResultsScopeRequest
 

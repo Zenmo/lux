@@ -15,50 +15,27 @@ import java.util.UUID;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 /**
- * Everything a project's interface can be asked for, in three CATEGORIES — one per screen the source has:
+ * Everything a project's interface can be asked for, in three categories — one per screen:
  *
  * <ul>
- *   <li>{@link #scenarios()} — the scenario list ({@code UI_Scenarios}),</li>
- *   <li>{@link #dashboard()} — the ELECTRICITY, HEAT and MOBILITY tabs ({@code UI_Tabs}),</li>
- *   <li>{@link #company()} — one connection's own controls ({@code UI_company}).</li>
+ *   <li>{@link #scenarios()} — the scenario list ({@code UI_Scenarios})</li>
+ *   <li>{@link #dashboard()} — the ELECTRICITY, HEAT and MOBILITY tabs ({@code UI_Tabs})</li>
+ *   <li>{@link #company()} — one connection's own controls ({@code UI_company})</li>
  * </ul>
  *
- * <p><b>The energy hub is not among them, because it is not a set of inputs.</b> It serves no sliders of
- * its own: it is a narrower set of CONNECTIONS for the sliders {@link #dashboard()} already has, which is
- * exactly what the source does — {@code UI_EnergyHub} embeds its own {@code UI_Tabs} and initialises it
- * with the hub's coop where the main screen hands it the model. So a hub is a scope
- * ({@link EnergyHubInputs}, held by the session), never a category.
+ * <p>An energy hub is NOT a category: it serves no sliders of its own, only a narrower set of CONNECTIONS
+ * for the ones {@link #dashboard()} already has. It lives on the session — see {@link EnergyHubInputs}.
  *
- * <p><b>One catalog serves a dataset, not one {@link EnergyModel} instance.</b> A dataset produces many of
- * those over a session: the one the loader built, then a fresh deserialized one after every scenario press.
- * Every {@link InputDef} resolves the connections it reads and writes from what it is HANDED, and the
- * orders the effects walk live on the model instance itself ({@code EnergyModel.orderedCollections}). So
- * the catalog survives {@code SimulationSession.em} being replaced, and is built once per session.
+ * <p><b>Which inputs exist is settled at construction</b>, from the project: has it houses, companies,
+ * trucks? Narrowing the connections does not change that set. A hub sees the same rail as the whole area,
+ * same rows in the same order; only the values and ranges narrow.
  *
- * <p>What it decides at construction is which inputs EXIST for this dataset at all — the domain classes
- * gate on whether the model has houses or companies, which vehicle classes those companies own, whether
- * {@code avgPTPower_kWpm2 > 0}, and so on. Those answers are stable across a scenario swap within one
- * dataset, but not by construction: a scenario that adds a vehicle class a project had none of leaves that
- * class without a slider until the catalog is rebuilt.
+ * <p><b>One catalog per dataset, not per model.</b> A scenario press deserializes a new {@link EnergyModel},
+ * but every {@link InputDef} resolves its connections from what it is HANDED, so the catalog survives it.
  *
- * <p><b>Narrowing the connections does NOT change that set.</b> An energy hub is shown the same rail as
- * the whole area — same tabs, same rows, same order — and only the values and ranges those rows report
- * narrow to its members. Which sliders a screen has is a property of the project; which connections they
- * are about is a property of the request.
- *
- * <p><b>Reading and writing the inputs is this class's, not a category's.</b> The server knocks on one
- * door — {@link #currentValues}, {@link #currentRanges}, {@link #applyValue} — and the catalog decides
- * which category answers. Today only {@link #dashboard()} has {@link InputDef}s; when the company screen's
- * controls become {@link InputDef}s too, they join here rather than growing a second write path.
- *
- * <p><b>WHICH connections a call is about is one coop id.</b> Null means the whole model; anything else
- * names an {@link EnergyCoop} the engine holds — the coop behind an energy hub, say. A coop rather than
- * a list of connections because it is one short string on the wire, because the engine already has the
- * concept, and because a hub IS a coop in the source. Resolving it is {@link #connectionsOf}, once per
- * call.
- *
- * <p>{@link ProjectSettings} stops here: it says which scenario list a project has and feeds the {@code
- * settings} block of the catalog document, neither of which is any of the categories' business.
+ * <p>Reading and writing go through this class — {@link #currentValues}, {@link #currentRanges},
+ * {@link #applyValue} — rather than through a category, so the company screen's controls can join later
+ * instead of growing a second write path.
  */
 public final class InputCatalog {
     private final ScenarioManager scenarios;
@@ -135,16 +112,11 @@ public final class InputCatalog {
 
     // ------------------------------------------------------------------ which connections to ask about
     /**
-     * The connections one coop id names: every connection the model holds when it is null, that coop's
+     * The connections a coop id names: every connection the model holds when it is null, that coop's
      * members otherwise.
      *
-     * <p>Null is the main dashboard — the whole area — exactly as an absent scope has always meant. A coop
-     * id is what an energy hub's screen sends, and the coop carries the hub's own collective solar, wind
-     * and battery connections as well as the ones the user picked, so the collective sliders have something
-     * of their own to drive ({@code f_addSliderEAGridConnections} ends with {@code f_addMemberGCs}).
-     *
-     * @throws IllegalArgumentException when this model holds no coop by that id — a hub the caller still
-     *     believes in but a scenario press or a clear has since taken down
+     * @throws IllegalArgumentException when this model holds no coop by that id — a selection the caller
+     *     still believes in but a clear has since taken down
      */
     public List<GridConnection> connectionsOf(EnergyModel em, String coopId) {
         if (coopId == null) {
@@ -168,11 +140,9 @@ public final class InputCatalog {
 
     // ------------------------------------------------------------------ reading the inputs
     /**
-     * Just the VALUES, without the rest of the document: the interface reads them back after every edit,
-     * and by then the metadata (labels, ranges, groups) is already known. A reader that cannot produce a
-     * finite number falls back to {@link InputDef#defaultValue()} so this and the catalog document name
-     * the same number.
-     *
+     * Just the VALUES: the interface reads them back after every edit, by which point the labels, ranges
+     * and groups are already known. A reader that cannot produce a finite number falls back to
+     * {@link InputDef#defaultValue()}, so this and the catalog document always agree.
      */
     public Map<String, Double> currentValues(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
@@ -185,10 +155,9 @@ public final class InputCatalog {
     }
 
     /**
-     * Only the inputs whose RANGE comes from model state. That range moves: convert more companies to a
-     * heat pump and there is less left to convert, so the ceiling of the other heat rows drops. The
-     * interface reads them back after every edit, so a control can never be pushed past where the source
-     * can still go.
+     * Only the inputs whose RANGE comes from model state, which moves: convert more companies to a heat
+     * pump and there is less left to convert, so the other heat rows' ceiling drops. Read back after every
+     * edit, so a control can never be pushed past where the model can still go.
      */
     public Map<String, double[]> currentRanges(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
@@ -203,16 +172,15 @@ public final class InputCatalog {
 
     // ------------------------------------------------------------------ writing one of them
     /**
-     * Move ONE input, over one set of connections.
+     * Move ONE input, over one set of connections. Nothing happens for an id this catalog does not serve,
+     * or for a read-only row.
      *
-     * <p>Nothing happens for an id this catalog does not serve, or for an input with no effect (a
-     * read-only row like "Bedrijven met overige warmte"). What an input may reach is bounded by the
-     * connections it is handed, so a write made from an energy hub moves that hub's members and no one
-     * else — the id is the same one the whole area uses.
+     * <p>What an input may reach is bounded by the connections it is handed, so a write made from a hub
+     * moves that hub's members and nobody else — even though the slider id is the one the whole area uses.
      *
-     * <p>Does NOT recompute the year. One input is one edit; whether a batch of them is worth a run is the
-     * caller's decision, and the caller is also what keeps a batch in {@link #getInputObjects()} order —
-     * rooftop PV has to land before the home batteries whose denominator is houses-with-PV.
+     * <p>Does NOT recompute the year. Batching is the caller's job, and so is keeping a batch in
+     * {@link #getInputObjects()} order: rooftop PV must land before the home batteries whose denominator is
+     * houses-with-PV.
      */
     public void applyValue(EnergyModel em, String inputId, double value, String coopId) {
         InputDef def = byId(inputId);

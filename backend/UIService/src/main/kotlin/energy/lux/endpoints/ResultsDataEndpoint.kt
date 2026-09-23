@@ -30,9 +30,9 @@ import org.http4k.routing.bind
  * and the payload says both, in its `scope` block. A grid node has no rapid-run object at all, which is why
  * it is the scope with the shortest answer and the longest `notApplicable`.
  *
- * The two coop forms differ only in who owns the coop's lifetime. `ids` is an ad-hoc read and builds one for
- * the duration; `coop` names one the session is already holding for a selection the user committed, which
- * is both cheaper and shorter on the wire. They are the same `scope=coop` because the answer is identical.
+ * The two coop forms differ only in who owns the coop's lifetime: `ids` builds one for the duration of the
+ * read, `coop` names one the session already holds for a committed selection. Same `scope=coop`, because
+ * the answer is identical.
  *
  * One endpoint per chart would also have been wrong for the same reason as before: the column re-reads after
  * every recompute, and its selector has to know which blocks carry data before the user picks anything.
@@ -60,9 +60,8 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
     }
 
     /**
-     * Reads `scope`, `id`, `ids` and `coop` into the sealed request the session takes. Absent `scope` = the
-     * area; within `scope=coop`, `coop` wins over `ids` because naming a held selection is the more specific
-     * of the two.
+     * Reads `scope`, `id`, `ids` and `coop` into the sealed request the session takes. Absent `scope` is the
+     * area; within `scope=coop`, `coop` wins over `ids` as the more specific of the two.
      */
     private fun parseScope(request: Request): ResultsScopeRequest =
         when (val kind = request.query("scope") ?: ResultsScope.MODEL) {

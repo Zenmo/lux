@@ -18,9 +18,8 @@ import org.http4k.routing.bind
  * [energy.lux.engine.actors.EnergyCoop]; `{action:"clear"}` takes both down again. Both answer with the
  * hub's membership and the `coopId` that names it on the other routes.
  *
- * Slider values are NOT one of them: the hub serves the same sliders as the main screen, so they are written
- * where all the others are, with `POST /values` carrying that `coopId`. Neither action recomputes the year
- * — one `POST /values` does that for everything at once, the way the released-knob path already works.
+ * Slider values are NOT one of them: a hub serves the same sliders as the main screen, so they are written
+ * where all the others are, with `POST /values` carrying that `coopId`. Neither action recomputes the year.
  */
 class EnergyHubPostEndpoint : SessionSpecificEndpoint {
     override val route = "/energy-hub" bind POST

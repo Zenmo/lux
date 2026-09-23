@@ -1131,10 +1131,9 @@
     /**
      * Make the selection stand on the server and point the results column at it.
      *
-     * The engine aggregates a coop rather than summing peaks, and a coop that STANDS is one it keeps current
-     * across recomputes — so the column refreshes by naming one id instead of resending the membership.
-     * A commit that fails is not fatal: the ad-hoc read takes the same membership and needs no server state,
-     * so the column still draws.
+     * A coop that STANDS is one the engine keeps current across recomputes, so the column refreshes by
+     * naming one id instead of resending the membership. A failed commit is not fatal: the ad-hoc read
+     * takes the same membership and needs no server state, so the column still draws.
      */
     async function commitFilterCoop(ids, label) {
         if (sameIds(filterCoopIds, ids)) {

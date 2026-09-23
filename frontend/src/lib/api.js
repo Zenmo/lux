@@ -265,11 +265,11 @@ export async function clearEnergyHub(dataset) {
 /**
  * Make the current map selection STAND, and get back `{ coopId, memberIds }`.
  *
- * The results column then reads it as `getResultsData(dataset, {kind:'coop', coopId})`, which is one short
- * id per refresh instead of a few hundred connection ids, over an aggregate the engine keeps current.
+ * The results column then reads it as `getResultsData(dataset, {kind:'coop', coopId})` — one short id per
+ * refresh instead of a few hundred connection ids.
  *
- * Unlike a hub this does NOT scope the sliders — the rail keeps reading the whole area, because a filter
- * is a way of looking at the model rather than of editing part of it.
+ * Unlike a hub, this does NOT scope the sliders: the rail keeps reading the whole area, because a filter is
+ * a way of looking at the model rather than of editing part of it.
  */
 export async function configureFilterCoop(dataset, memberIds) {
     return JSON.parse(

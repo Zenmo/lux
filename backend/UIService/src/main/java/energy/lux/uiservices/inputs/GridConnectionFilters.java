@@ -192,19 +192,18 @@ public final class GridConnectionFilters {
     /**
      * The connection this set's "Zon op land" builds on.
      *
-     * <p>These three are the only filters that are not a plain narrowing, because "Zon op land", "Wind op
-     * land" and "Buurtbatterij capaciteit" do not spread over a collection — each sets the capacity of ONE
-     * synthetic connection, and the loader makes a set for the main screen and a set for the energy hub.
+     * <p>The three collective sliders are the only ones that are not a plain narrowing: each sets the
+     * capacity of ONE synthetic connection rather than spreading over a collection, and the loader makes a
+     * set for the main screen and a set for the energy hub.
      *
-     * <p><b>The main screen's connection wins, then the hub's.</b> The area is handed every connection the
-     * model holds and so carries both sets; a hub is handed its own coop and carries only its own. Naming
-     * them in that order is what tells the two screens apart, and it means no list has to be in any
-     * particular order for the answer to be right.
+     * <p><b>Main wins, then the hub's, then any connection flagged {@code p_isSliderGC}.</b> The area is
+     * handed every connection the model holds and carries both sets; a hub is handed its own coop and
+     * carries only its own — which is what tells the two screens apart, with no list having to be in any
+     * particular order.
      *
-     * <p>Falling back a third time to ANY connection flagged {@code p_isSliderGC} is not decoration: the
-     * loader skips {@code Main solarfarm slider} when the dataset supplies a slider solarfarm of its own,
-     * under its own id, and only makes the {@code EnergyHub *} set for a dataset with more than one company
-     * building. Such a project has a perfectly good slider connection under neither name.
+     * <p>The third step is not decoration: the loader skips {@code Main solarfarm slider} when a dataset
+     * brings its own under a different id, and only builds the {@code EnergyHub *} set for a dataset with
+     * more than one company building. Such a project has a working slider connection under neither name.
      *
      * @throws IllegalStateException when the set carries no slider connection of this kind at all
      */
