@@ -1,20 +1,25 @@
 package energy.lux.LUX_Demo_Model.businesspark;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import energy.lux.dto.Co2Carrier;
 import energy.lux.dto.ResultsData;
 import energy.lux.dto.ResultsScope;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
+import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.service.ResultsScopeRequest;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.results.RapidRunSerializer;
 
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeAll;
@@ -91,12 +96,39 @@ public class GridNodeResultsDataTest {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
 
         for (String field : new String[] {
-            "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "co2", "costs",
+            "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
             "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
         }) {
             assertTrue(Arrays.asList(results.getScope().getNotApplicable()).contains(field),
                     field + " is not answerable at node scope and has to say so");
         }
+    }
+
+    @Test
+    void aTransformerCountsTheCo2OfItsOwnOfftakeInItsOwnCarrier() {
+        GridNode node = aNodeWithCapacity();
+        OL_EnergyCarriers expectedCarrier = node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
+        ZeroAccumulator balance = RapidRunSerializer.nodeBalanceAcc(node);
+        double[] expectedMonthly_kg = RapidRunSerializer.monthlyCo2Of(
+                energyModel, balance.getTimeSeries_kW(), balance.getSignalResolution_h(), expectedCarrier);
+
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.p_gridNodeID));
+
+        assertFalse(Arrays.asList(results.getScope().getNotApplicable()).contains("co2"));
+        assertNotNull(results.getCo2());
+        assertEquals(1, results.getCo2().getCarriers().length);
+        Co2Carrier carrier = results.getCo2().getCarriers()[0];
+        assertEquals(expectedCarrier.toString(), carrier.getCarrier());
+        Double[] monthly_kg = carrier.getMonthly_kg();
+        assertEquals(12, monthly_kg.length);
+        double sumOfMonths_kg = 0.0;
+        for (int month = 0; month < 12; month++) {
+            assertEquals(expectedMonthly_kg[month], monthly_kg[month], 0.0);
+            sumOfMonths_kg += monthly_kg[month];
+        }
+        assertEquals(sumOfMonths_kg, carrier.getTotal_kg(), 0.0);
+        assertTrue(sumOfMonths_kg >= 0.0);
     }
 
     @Test

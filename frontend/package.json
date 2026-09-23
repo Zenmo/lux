@@ -1,58 +1,60 @@
 {
-	"name": "lux-frontend",
-	"version": "0.1.0",
-	"scripts": {
-		"build": "vite build",
-		"package": "svelte-package --tsconfig tsconfig.app.json",
-		"check": "svelte-check --tsconfig ./tsconfig.app.json",
-		"check-node": "tsc -p tsconfig.node.json"
-	},
-	"files": [
-		"dist",
-		"!dist/**/*.test.*",
-		"!dist/**/*.spec.*",
-		"src/lib",
-		"!src/lib/**/*.test.*",
-		"!src/lib/**/*.spec.*"
-	],
-	"sideEffects": [
-		"**/*.css"
-	],
-	"svelte": "./dist/index.js",
-	"types": "./dist/index.d.ts",
-	"type": "module",
-	"exports": {
-		".": {
-			"types": "./dist/index.d.ts",
-			"development": "./src/lib/index.ts",
-			"svelte": "./dist/index.js"
-		}
-	},
-	"peerDependencies": {
-		"svelte": "^5.0.0"
-	},
-	"dependencies": {
-		"echarts": "^6.1.0",
-		"maplibre-gl": "^5.24.0",
-		"lux-shared": "file:../backend/shared/build/dist/js/productionLibrary",
-		"three": "^0.185.1"
-	},
-	"devDependencies": {
-		"@sveltejs/package": "^2.5.8",
-		"@sveltejs/vite-plugin-svelte": "^7.2.0",
-		"@tailwindcss/vite": "^4.3.2",
-		"@types/node": "^24.13.3",
-		"publint": "^0.3.21",
-		"prettier": "^3.9.6",
-		"prettier-plugin-svelte": "^4.1.1",
-		"svelte": "^5.56.8",
-		"svelte-check": "^4.6.0",
-		"tailwindcss": "^4.3.2",
-		"typescript": "^6.0.3",
-		"unplugin-dts": "^1.0.3",
-		"vite": "^8.0.16"
-	},
-	"keywords": [
-		"svelte"
-	]
+    "name": "lux-frontend",
+    "version": "0.1.0",
+    "scripts": {
+        "build": "vite build",
+        "package": "svelte-package --tsconfig tsconfig.app.json",
+        "check": "svelte-check --tsconfig ./tsconfig.app.json",
+        "check-node": "tsc -p tsconfig.node.json"
+    },
+    "files": [
+        "dist",
+        "!dist/**/*.test.*",
+        "!dist/**/*.spec.*",
+        "src/lib",
+        "!src/lib/**/*.test.*",
+        "!src/lib/**/*.spec.*"
+    ],
+    "sideEffects": [
+        "**/*.css"
+    ],
+    "svelte": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "development": "./src/lib/index.ts",
+            "svelte": "./dist/index.js"
+        }
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
+    },
+    "dependencies": {
+        "echarts": "^6.1.0",
+        "lux-shared": "file:../backend/shared/build/dist/js/productionLibrary",
+        "maplibre-gl": "^5.24.0",
+        "three": "^0.185.1",
+        "write-excel-file": "^4.1.1"
+    },
+    "devDependencies": {
+        "@sveltejs/package": "^2.5.8",
+        "@sveltejs/vite-plugin-svelte": "^7.2.0",
+        "@tailwindcss/vite": "^4.3.2",
+        "@types/node": "^24.13.3",
+        "prettier": "^3.9.6",
+        "prettier-plugin-curly": "^0.4.1",
+        "prettier-plugin-svelte": "^4.1.1",
+        "publint": "^0.3.21",
+        "svelte": "^5.56.8",
+        "svelte-check": "^4.6.0",
+        "tailwindcss": "^4.3.2",
+        "typescript": "^6.0.3",
+        "unplugin-dts": "^1.0.3",
+        "vite": "^8.0.16"
+    },
+    "keywords": [
+        "svelte"
+    ]
 }

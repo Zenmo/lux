@@ -27,6 +27,7 @@ object ResultsDataMapper {
         co2 = co2(results.co2),
         costs = costs(results.costs),
         assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
+        carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
         gto = gto(results.gto),
         gelijktijdigheid = simultaneity(results.gelijktijdigheid),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
@@ -38,6 +39,7 @@ object ResultsDataMapper {
         runStartTime_h = dto?.runStartTime_h ?: 0.0,
         runEndTime_h = dto?.runEndTime_h ?: 0.0,
         steps = dto?.steps ?: 0,
+        startYear = dto?.startYear,
     )
 
     private fun kpis(dto: ResultsKpisDto?): ResultsKpis = ResultsKpis(
@@ -199,6 +201,12 @@ object ResultsDataMapper {
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
         resolution_h = dto.resolution_h,
         full = dto.full ?: false,
+    )
+
+    private fun carrierBalance(dto: CarrierBalanceDto): CarrierBalance = CarrierBalance(
+        carrier = dto.carrier ?: "",
+        series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
+        resolution_h = dto.resolution_h,
     )
 
     private fun gto(dto: GtoDto?): GtoTotals? {

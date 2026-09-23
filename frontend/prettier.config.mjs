@@ -12,6 +12,18 @@ export default {
     tabWidth: 4,
     semi: false,
     experimentalOperatorPosition: "start",
-    plugins: ["prettier-plugin-svelte"],
-    overrides: [{ files: "*.svelte", options: { parser: "svelte" } }],
+    plugins: [
+        "prettier-plugin-svelte",
+        "prettier-plugin-curly",
+    ],
+    overrides: [
+        {
+            files: "*.svelte",
+            options: {
+                parser: "svelte",
+                // Svelte trims whitespace
+                htmlWhitespaceSensitivity: "ignore",
+            }
+        }
+    ],
 }

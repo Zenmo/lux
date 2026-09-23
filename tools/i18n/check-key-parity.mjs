@@ -3,10 +3,10 @@
 //   usage:  node tools/i18n/check-key-parity.mjs [--src frontend/src]
 //
 // Two directions, both red:
-//   MISSING  a key handed to `t('…')` / `tf('…')` that `labels.ts` does not have  -> the UI would
+//   MISSING  a key handed to `t('…')` / `tf('…')` that `labels-data.mjs` does not have  -> the UI would
 //            render `undefined` (TypeScript catches the literal calls; this catches them without a
 //            toolchain, in under a second, and it is the check CI can afford to run on every push)
-//   ORPHAN   a key in `labels.ts` that appears nowhere under frontend/src         -> a dead row that
+//   ORPHAN   a key in `labels-data.mjs` that appears nowhere under frontend/src    -> a dead row that
 //            still costs Auke a line to review on the worksheet
 //
 // The tree had 12 orphans when this check was written (measured on 53a4278) and 36 when the unit was
@@ -48,7 +48,7 @@ function walk(dir, out = []) {
   return out
 }
 
-const { rows } = parseLabels()
+const { rows } = await parseLabels()
 const known = new Set(rows.map((r) => r.key))
 
 // A key handed to t()/tf() DIRECTLY: `t('common.year')`.

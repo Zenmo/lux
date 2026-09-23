@@ -1,1742 +1,3242 @@
 <script>
-  // Full-screen MapLibre map for the grid + buildings (DESIGN.md §7). A swappable raster basemap
-  // (dark/light/PDOK/aerial) with the model drawn on top as GeoJSON — transformer nodes as points, and the
-  // MODELLED buildings as real BAG footprints (2D fill / 3D fill-extrusion at 3DBAG height / 3D+ real
-  // LoD2.2 roofs). Colours come from the LUX tokens.
-  //   geo       = { gridNodes, connections, buildings }  (GET /geo or a static snapshot)
-  //               `buildings[]` HAS CARRIED THE FOOTPRINTS SINCE WP1. Until then they came from a static
-  //               file alongside the app (`data/<ds>.buildings.geojson`); now `buildingsFC` builds them
-  //               from `geo.buildings[].polygon`, the same ring `gisAreasFC` uses for the assets and with
-  //               the same lat/lon swap. One source for WHICH buildings exist, WHERE they are and WHICH
-  //               connections sit in them — those three could previously drift apart.
-  //   viewDim   = '2d' | '3d' | '3dplus'   (view toggle; 3d/3d+ tilt isometric)
-  //               '3d' has had no button since 21 Aug — App only offers 2D and 3dplus. The branch stays
-  //               because `3dplus` uses the same extrusion: no longer as a fallback (WP1 left that empty)
-  //               but as the CLICK TARGET under the roofs — see `houses-ext` in addLayersOnce
-  //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (dark/light follow the app theme; 'grijs' is
-  //               the PDOK BRT map — working, just without a button in the map bar since 21 Aug)
-  import { onMount } from 'svelte'
-  import maplibregl from 'maplibre-gl'
-  import 'maplibre-gl/dist/maplibre-gl.css'
-  import { showRoofs as roofsShow, hideRoofs as roofsHide, setRoofSun, setRoofColors, roofHeights, ROOF_LAYER_ID } from '../../map/roofs.js'
-  // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
-  // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
-  // same pattern as the theme toggle), and SunClock.svelte is the header's play button. This component is
-  // the only one that ties the three together — see the "sun" block near the end of the script.
-  import SunClock from '../../map/SunClock.svelte'
-  import { sunClock, shadowsVisible, SUN_DEFAULT_HOUR, pause as sunPause } from '../../map/sunClock.svelte.js'
-  import { sunAtHour } from '../../map/solar.js'
-  import { sunLook } from '../../map/sunLight.js'
-  import MapLegend from '../../map/MapLegend.svelte'
-  // Map-layer colours: token names only, never hex — see lib/map/overlayPalette.ts.
-  import { overlayToken, overlayVar, OVERLAY_UNKNOWN_TOKEN } from '../../map/overlayPalette'
-  import { BUILDING_TYPES, BUILDING_TYPE_LABEL_KEYS, BUILDING_TYPE_TOKENS, OTHER_BUILDING_TOKEN }
-    from '../../map/buildingTypes'
-  // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
-  // the classes the map paints.
-  import { bucketsFor, overlayDef, projectTypeOf, ordinalOf } from '../../overlays'
-  import { t, tf } from '../../i18n/labels'
+    // Full-screen MapLibre map for the grid + buildings (DESIGN.md §7). A swappable raster basemap
+    // (dark/light/PDOK/aerial) with the model drawn on top as GeoJSON — transformer nodes as points, and the
+    // MODELLED buildings as real BAG footprints (2D fill / 3D fill-extrusion at 3DBAG height / 3D+ real
+    // LoD2.2 roofs). Colours come from the LUX tokens.
+    //   geo       = { gridNodes, connections, buildings }  (GET /geo or a static snapshot)
+    //               `buildings[]` HAS CARRIED THE FOOTPRINTS SINCE WP1. Until then they came from a static
+    //               file alongside the app (`data/<ds>.buildings.geojson`); now `buildingsFC` builds them
+    //               from `geo.buildings[].polygon`, the same ring `gisAreasFC` uses for the assets and with
+    //               the same lat/lon swap. One source for WHICH buildings exist, WHERE they are and WHICH
+    //               connections sit in them — those three could previously drift apart.
+    //   viewDim   = '2d' | '3d' | '3dplus'   (view toggle; 3d/3d+ tilt isometric)
+    //               '3d' has had no button since 21 Aug — App only offers 2D and 3dplus. The branch stays
+    //               because `3dplus` uses the same extrusion: no longer as a fallback (WP1 left that empty)
+    //               but as the CLICK TARGET under the roofs — see `houses-ext` in addLayersOnce
+    //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (dark/light follow the app theme; 'grijs' is
+    //               the PDOK BRT map — working, just without a button in the map bar since 21 Aug)
+    import { onMount } from "svelte"
+    import maplibregl from "maplibre-gl"
+    import "maplibre-gl/dist/maplibre-gl.css"
+    import {
+        showRoofs as roofsShow,
+        hideRoofs as roofsHide,
+        setRoofSun,
+        setRoofColors,
+        roofHeights,
+        ROOF_LAYER_ID,
+    } from "../../map/roofs.js"
+    // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
+    // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
+    // same pattern as the theme toggle), and SunClock.svelte is the header's play button. This component is
+    // the only one that ties the three together — see the "sun" block near the end of the script.
+    import SunClock from "../../map/SunClock.svelte"
+    import {
+        sunClock,
+        shadowsVisible,
+        SUN_DEFAULT_HOUR,
+        pause as sunPause,
+    } from "../../map/sunClock.svelte.js"
+    import { sunAtHour } from "../../map/solar.js"
+    import { sunLook } from "../../map/sunLight.js"
+    import MapLegend from "../../map/MapLegend.svelte"
+    // Map-layer colours: token names only, never hex — see lib/map/overlayPalette.ts.
+    import {
+        overlayToken,
+        overlayVar,
+        OVERLAY_UNKNOWN_TOKEN,
+    } from "../../map/overlayPalette"
+    import {
+        BUILDING_TYPES,
+        BUILDING_TYPE_LABEL_KEYS,
+        BUILDING_TYPE_TOKENS,
+        OTHER_BUILDING_TOKEN,
+    } from "../../map/buildingTypes"
+    // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
+    // the classes the map paints.
+    import {
+        bucketsFor,
+        overlayDef,
+        projectTypeOf,
+        ordinalOf,
+    } from "../../overlays"
+    import { t, tf } from "../../i18n/labels"
 
-  let { geo = null, net = null, chargers = null, congestie = null, storingen = null, feeders = null, showNet = true, showChargers = false, showCongestie = false, congMode = 'afname', showStoringen = false, showFeeders = false, feederLevel = 'LV', viewDim = '2d', basemap = 'dark', dataset = '', onselect = null, onselectnode = null, onbuilding = null, onbackground = null, overlayPaint = null, selection = null,
-    drawing = null } = $props()
+    let {
+        geo = null,
+        net = null,
+        chargers = null,
+        congestie = null,
+        storingen = null,
+        feeders = null,
+        showNet = true,
+        showChargers = false,
+        showCongestie = false,
+        congMode = "afname",
+        showStoringen = false,
+        showFeeders = false,
+        feederLevel = "LV",
+        viewDim = "2d",
+        basemap = "dark",
+        dataset = "",
+        onselect = null,
+        onselectnode = null,
+        onbuilding = null,
+        onbackground = null,
+        overlayPaint = null,
+        selection = null,
+        drawing = null,
+    } = $props()
 
-  let container
-  let map = null
-  let loaded = false
+    let container
+    let map = null
+    let loaded = false
 
-  const currentTheme = () => document.documentElement.getAttribute('data-theme') || 'dark'
+    const currentTheme = () =>
+        document.documentElement.getAttribute("data-theme") || "dark"
 
-  function tok(name, fallback) {
-    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-    return value || fallback
-  }
-
-  // Every map layer colour comes from a named palette in lux/dataviz-tokens.css: one definition per ramp,
-  // so the map, the read-out card and the legend can't drift apart. MapLibre needs a RESOLVED colour
-  // string, not a `var(...)`, so every paint value goes through dv(). The one literal here is the
-  // "stylesheet not applied" guard: a neutral grey belonging to no ramp, so a missing token shows up as
-  // visibly wrong rather than a plausible-but-false class colour. Palettes stay lazy (functions, not
-  // consts) — dv() may only be read after the CSS is applied.
-  const DV_GUARD = '#6b7280'
-  const dv = (name) => tok(name, DV_GUARD)
-
-  // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); grijs = PDOK BRT background map;
-  // luchtfoto = PDOK ortho25.
-  // The four `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party
-  // tile imagery, not the LUX palette; a token would flash the wrong colour under grijs/luchtfoto while
-  // their tiles load.
-  // `grijs` has no button in the map bar, but is still a valid `basemap` value (accepted from the
-  // `lux-basemap` localStorage key) — this table is the implementation, the bar is just the storefront.
-  const CARTO_KEY = import.meta.env?.VITE_CARTO_KEY
-  const cartoTiles = (style) => ['a', 'b'].map((s) => `https://${s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${CARTO_KEY}`)
-  const BASES = {
-    dark:      { tiles: cartoTiles('dark_nolabels'), attr: '© OpenStreetMap © CARTO', bg: '#0a0d12', dim: 0.85 },
-    light:     { tiles: cartoTiles('light_nolabels'), attr: '© OpenStreetMap © CARTO', bg: '#dfe4ea', dim: 1 },
-    grijs:     { tiles: ['https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png'], attr: t('map.attr.pdokGrey'), bg: '#e8e5dd', dim: 1 },
-    luchtfoto: { tiles: ['https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg'], attr: t('map.attr.pdokAerial'), bg: '#c2c6b6', dim: 1 },
-  }
-  const base = (basemapKey) => BASES[basemapKey] || BASES.dark
-
-  // Voltage encoding, colourblind-safe: colour + width + dash together carry the voltage class.
-  // [voltage V, label, colour token, width, dash]. Values live in dataviz-tokens.css palette 2; width and
-  // dash are the companion cues that rescue the two deuteranopia collapses inside this ramp.
-  const VCLASS = [
-    [0,      t('map.vclass.unknown'), '--dv-vclass-unknown', 1.0, [2, 4]],
-    [3000,   '3 kV',        '--dv-vclass-3kv',     1.5, null],
-    [10000,  '10 kV',       '--dv-vclass-10kv',    2.0, null],
-    [20000,  '20 kV',       '--dv-vclass-20kv',    2.5, null],
-    [30000,  '30 kV',       '--dv-vclass-30kv',    2.8, null],
-    [50000,  '50 kV',       '--dv-vclass-50kv',    3.0, [10, 4]],
-    [110000, '110 kV',      '--dv-vclass-110kv',   3.5, [10, 4]],
-    [150000, '150 kV',      '--dv-vclass-150kv',   4.0, [10, 4]],
-    [220000, '220 kV',      '--dv-vclass-220kv',   5.0, [16, 6]],
-    [380000, '380 kV',      '--dv-vclass-380kv',   6.0, [16, 6]],
-  ]
-  // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
-  // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
-  // expressions went with it. `LOAD_TOKENS` stayed — the transport-scarcity layer still uses the same ramp.
-  //
-  // Match expressions on the feature property 'vc' (voltage class). The colour expression is a FUNCTION:
-  // dv() reads the stylesheet, so it may only be built at draw time.
-  const vcColor = () => {
-    const expr = ['match', ['get', 'vc']]
-    VCLASS.forEach(([voltage, , colorToken]) => { if (voltage) expr.push(voltage, dv(colorToken)) }); expr.push(dv(VCLASS[0][2]))
-    return expr
-  }
-  const vcWidthMatch = ['match', ['get', 'vc']]
-  VCLASS.forEach(([voltage, , , width]) => { if (voltage) vcWidthMatch.push(voltage, width) }); vcWidthMatch.push(VCLASS[0][3])
-  // Width encodes voltage on the map itself too (not just the legend), scaled with zoom.
-  const vcWidth = ['interpolate', ['linear'], ['zoom'], 10, ['*', 0.5, vcWidthMatch], 14, ['*', 0.9, vcWidthMatch], 17, ['*', 1.5, vcWidthMatch]]
-  // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
-  const LOAD_TOKENS = { onbekend: '--dv-load-unknown', laag: '--dv-load-low', matig: '--dv-load-mid', hoog: '--dv-load-high', over: '--dv-load-over' }
-  // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
-  const gnTypeColor = () => ['match', ['get', 'type'], 'HVMV', tok('--lux-accent-strong', '#6cc5c9'), tok('--lux-accent-fill', '#007e84')]
-  // Transformer radius: normal, and selected (+4 px — the shape cue alongside the selection colour).
-  const GN_RADIUS = ['match', ['get', 'type'], 'HVMV', 9, 6]
-  const GN_RADIUS_SEL = ['match', ['get', 'type'], 'HVMV', 13, 10]
-
-  // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
-  // raster, never map.setStyle — that would wipe every GeoJSON layer).
-  const OVERLAY_ORDER = ['nbh-fill', 'nbh-sel-fill', 'nbh-line', 'parking-fill', 'parking-hatch', 'parking-line', 'houses-fill', 'houses-ovl-hatch', 'houses-sel-fill', 'houses-line', 'houses-sel', 'houses-ext', 'sel-gc', 'grid-nodes']
-  const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
-  // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
-  // added after them and would otherwise cover them.
-  const MARKER_LAYERS = ['sel-gc', 'grid-nodes']
-
-  // Minimal inline style: a flat LUX background so 'load' fires immediately (independent of the network);
-  // the raster basemap and layers arrive async on top of it.
-  function baseStyle() {
-    return { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': base(basemap).bg } }] }
-  }
-
-  function applyBase(basemapKey) {
-    if (!map) return
-    const spec = base(basemapKey)
-    if (map.getLayer('base')) map.removeLayer('base')
-    if (map.getSource('base')) map.removeSource('base')
-    map.addSource('base', { type: 'raster', tiles: spec.tiles, tileSize: 256, attribution: spec.attr })
-    map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': spec.dim } }, firstOverlayId())
-    if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', spec.bg)
-    // The basemap was just re-created, so its paint properties reset to default: day/night light needs
-    // reapplying (see applySun, point 3) or a basemap swap at night would snap back to full daylight.
-    lastGround = null
-    applySun()
-  }
-
-  // GeoJSON sources: transformer nodes (points) + building footprints.
-  function nodeFC(geo) {
-    const nodeRanks = overlayPaint?.nodeRanks ?? null
-    return {
-      type: 'FeatureCollection',
-      // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
-      // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
-      // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
-      features: (geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').map((node) => {
-        const props = { id: node.id, type: node.type ?? '' }
-        const rank = nodeRanks?.[node.id]
-        if (rank) props.ovl = rank
-        return { type: 'Feature', geometry: { type: 'Point', coordinates: [node.lon, node.lat] }, properties: props }
-      }),
+    function tok(name, fallback) {
+        const value = getComputedStyle(document.documentElement)
+            .getPropertyValue(name)
+            .trim()
+        return value || fallback
     }
-  }
-  // No more fallback dot for connections without a footprint (#157). This used to draw a grey dot for
-  // every /geo connection that fell outside every BAG footprint, based on the static layer's own
-  // `conn_ids` field — but building-to-connection membership comes from the engine
-  // (/geo.buildings[].gridConnectionIds; see `pandConns` in App.svelte, which puts the engine ahead of
-  // the geojson for exactly this reason), so that dot could claim a connection was footprint-less when
-  // the engine actually placed it in a building. The map now follows the engine: what the engine puts in
-  // a building is that building on the map, and this layer draws nothing else. The GIS assets (charger,
-  // solar farm, wind farm, battery) keep their own fill layers (`gis-assets`, below) and were never part
-  // of this fallback.
-  const netFC = (net) => net && net.type === 'FeatureCollection' ? net : { type: 'FeatureCollection', features: [] }
 
-  // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
-  // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
-  // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
-  // rank means 'unknown' (never silently rank 1). Every rank carries THREE cues — colour, a hatch pattern,
-  // and outline width — the colourblind rule: meaning never rides on colour alone.
-  const HATCH_KINDS = ['solid', 'vertical', 'horizontal', 'diagonal', 'cross']
-  const hatchOf = (rank) => HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
-  const overlayActive = () => !!overlayPaint && overlayPaint.id && overlayPaint.id !== 'DEFAULT'
+    // Every map layer colour comes from a named palette in lux/dataviz-tokens.css: one definition per ramp,
+    // so the map, the read-out card and the legend can't drift apart. MapLibre needs a RESOLVED colour
+    // string, not a `var(...)`, so every paint value goes through dv(). The one literal here is the
+    // "stylesheet not applied" guard: a neutral grey belonging to no ramp, so a missing token shows up as
+    // visibly wrong rather than a plausible-but-false class colour. Palettes stay lazy (functions, not
+    // consts) — dv() may only be read after the CSS is applied.
+    const DV_GUARD = "#6b7280"
+    const dv = (name) => tok(name, DV_GUARD)
 
-  // ── THE BUILDINGS THIS MAP DRAWS ────────────────────────────────────────────────────────────────────
-  // WHICH buildings exist is an engine question, and `/geo` answers it: the server applies the same
-  // `isDrawn` as `/buildings-3d` (a building counts as long as one of its connections is active), so 2D
-  // and 3D+ can no longer disagree about the set. One filter remains here: a ring with too few points to
-  // be a surface. `/geo` returns `polygon: null` when the WKT was missing or unreadable, and such a
-  // building can't be drawn — its connections do still exist, but since #157 nothing draws them either.
-  const drawnBuildings = (geo) => (geo?.buildings ?? []).filter((building) => (building.polygon?.length ?? 0) > 2)
+    // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); grijs = PDOK BRT background map;
+    // luchtfoto = PDOK ortho25.
+    // The four `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party
+    // tile imagery, not the LUX palette; a token would flash the wrong colour under grijs/luchtfoto while
+    // their tiles load.
+    // `grijs` has no button in the map bar, but is still a valid `basemap` value (accepted from the
+    // `lux-basemap` localStorage key) — this table is the implementation, the bar is just the storefront.
+    const CARTO_KEY = import.meta.env?.VITE_CARTO_KEY
+    const cartoTiles = (style) =>
+        ["a", "b"].map(
+            (s) =>
+                `https://${s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${CARTO_KEY}`,
+        )
+    const BASES = {
+        dark: {
+            tiles: cartoTiles("dark_nolabels"),
+            attr: "© OpenStreetMap © CARTO",
+            bg: "#0a0d12",
+            dim: 0.85,
+        },
+        light: {
+            tiles: cartoTiles("light_nolabels"),
+            attr: "© OpenStreetMap © CARTO",
+            bg: "#dfe4ea",
+            dim: 1,
+        },
+        grijs: {
+            tiles: [
+                "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",
+            ],
+            attr: t("map.attr.pdokGrey"),
+            bg: "#e8e5dd",
+            dim: 1,
+        },
+        luchtfoto: {
+            tiles: [
+                "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg",
+            ],
+            attr: t("map.attr.pdokAerial"),
+            bg: "#c2c6b6",
+            dim: 1,
+        },
+    }
+    const base = (basemapKey) => BASES[basemapKey] || BASES.dark
 
-  // Adds rank + hatch as a feature property; MapLibre can't use feature-state in layout props, so the
-  // property travels with the data (162 and 658 features respectively — negligible).
-  //
-  // `pandid` AND `conn_ids` STILL CARRY THOSE NAMES, but now come from `/geo`: `b.id` is the same BAG
-  // building id the geojson carried (`GIS_Building.p_id`), and `b.gridConnectionIds` is
-  // `c_containedGridConnections` — the link App has used as its primary source since G3-U5. The NAMES stay
-  // because the whole app calls this thing a pandid (selection.pandid, overlayPaint.ranks, GcPicker); only
-  // the SOURCE changed. So a pandid the engine spells differently from the old geojson now wins — which
-  // was the intention.
-  //
-  // `/geo` delivers every ring as [[lat, lon], …]; GeoJSON wants [lon, lat]. Exactly the same swap
-  // `gisAreasFC` does further down, and for the same reason: it is the loader parser's lat-first order.
-  // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
-  function buildingsFC(geo) {
-    const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
-    const buildingTypes = overlayPaint?.buildingTypes ?? {}
-    // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
-    // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
-    const heights = roofHeights()
-    return {
-      type: 'FeatureCollection',
-      features: drawnBuildings(geo).map((building) => {
-        const props = { pandid: String(building.id), conn_ids: (building.gridConnectionIds ?? []).map(String) }
-        const rank = ranks?.[String(building.id)]
-        if (rank) { props.ovl = rank; props.hatch = hatchOf(rank) }
-        const buildingType = buildingTypes[String(building.id)]
-        if (buildingType) props.buildingType = buildingType
-        const height = heights?.[String(building.id)]
-        if (height) props.h = height
-        return {
-          type: 'Feature',
-          geometry: { type: 'Polygon', coordinates: [building.polygon.map(([lat, lon]) => [lon, lat])] },
-          properties: props,
+    // Voltage encoding, colourblind-safe: colour + width + dash together carry the voltage class.
+    // [voltage V, label, colour token, width, dash]. Values live in dataviz-tokens.css palette 2; width and
+    // dash are the companion cues that rescue the two deuteranopia collapses inside this ramp.
+    const VCLASS = [
+        [0, t("map.vclass.unknown"), "--dv-vclass-unknown", 1.0, [2, 4]],
+        [3000, "3 kV", "--dv-vclass-3kv", 1.5, null],
+        [10000, "10 kV", "--dv-vclass-10kv", 2.0, null],
+        [20000, "20 kV", "--dv-vclass-20kv", 2.5, null],
+        [30000, "30 kV", "--dv-vclass-30kv", 2.8, null],
+        [50000, "50 kV", "--dv-vclass-50kv", 3.0, [10, 4]],
+        [110000, "110 kV", "--dv-vclass-110kv", 3.5, [10, 4]],
+        [150000, "150 kV", "--dv-vclass-150kv", 4.0, [10, 4]],
+        [220000, "220 kV", "--dv-vclass-220kv", 5.0, [16, 6]],
+        [380000, "380 kV", "--dv-vclass-380kv", 6.0, [16, 6]],
+    ]
+    // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
+    // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
+    // expressions went with it. `LOAD_TOKENS` stayed — the transport-scarcity layer still uses the same ramp.
+    //
+    // Match expressions on the feature property 'vc' (voltage class). The colour expression is a FUNCTION:
+    // dv() reads the stylesheet, so it may only be built at draw time.
+    const vcColor = () => {
+        const expr = ["match", ["get", "vc"]]
+        VCLASS.forEach(([voltage, , colorToken]) => {
+            if (voltage) {
+                expr.push(voltage, dv(colorToken))
+            }
+        })
+        expr.push(dv(VCLASS[0][2]))
+        return expr
+    }
+    const vcWidthMatch = ["match", ["get", "vc"]]
+    VCLASS.forEach(([voltage, , , width]) => {
+        if (voltage) {
+            vcWidthMatch.push(voltage, width)
         }
-      }),
+    })
+    vcWidthMatch.push(VCLASS[0][3])
+    // Width encodes voltage on the map itself too (not just the legend), scaled with zoom.
+    const vcWidth = [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        10,
+        ["*", 0.5, vcWidthMatch],
+        14,
+        ["*", 0.9, vcWidthMatch],
+        17,
+        ["*", 1.5, vcWidthMatch],
+    ]
+    // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
+    const LOAD_TOKENS = {
+        onbekend: "--dv-load-unknown",
+        laag: "--dv-load-low",
+        matig: "--dv-load-mid",
+        hoog: "--dv-load-high",
+        over: "--dv-load-over",
     }
-  }
+    // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
+    const gnTypeColor = () => [
+        "match",
+        ["get", "type"],
+        "HVMV",
+        tok("--lux-accent-strong", "#6cc5c9"),
+        tok("--lux-accent-fill", "#007e84"),
+    ]
+    // Transformer radius: normal, and selected (+4 px — the shape cue alongside the selection colour).
+    const GN_RADIUS = ["match", ["get", "type"], "HVMV", 9, 6]
+    const GN_RADIUS_SEL = ["match", ["get", "type"], "HVMV", 13, 10]
 
-  // Hatch tiles (8x8) as map images; MapLibre tiles them over the fill itself.
-  // NB: addImage rejects a canvas element ("mismatched image size") — it needs ImageData.
-  function hatchImage(kind) {
-    const size = 8
-    const canvas = document.createElement('canvas')
-    canvas.width = size; canvas.height = size
-    const ctx = canvas.getContext('2d')
-    ctx.clearRect(0, 0, size, size)
-    ctx.strokeStyle = dv('--dv-scrim-hatch')
-    ctx.lineWidth = 1.4
-    ctx.beginPath()
-    if (kind === 'vertical') { ctx.moveTo(2, -1); ctx.lineTo(2, size + 1); ctx.moveTo(6, -1); ctx.lineTo(6, size + 1) }
-    else if (kind === 'horizontal') { ctx.moveTo(-1, 2); ctx.lineTo(size + 1, 2); ctx.moveTo(-1, 6); ctx.lineTo(size + 1, 6) }
-    else if (kind === 'diagonal') { ctx.moveTo(-2, size + 2); ctx.lineTo(size + 2, -2); ctx.moveTo(-2, 2); ctx.lineTo(2, -2); ctx.moveTo(size - 2, size + 2); ctx.lineTo(size + 2, size - 2) }
-    else if (kind === 'cross') { ctx.moveTo(2, -1); ctx.lineTo(2, size + 1); ctx.moveTo(6, -1); ctx.lineTo(6, size + 1); ctx.moveTo(-1, 2); ctx.lineTo(size + 1, 2); ctx.moveTo(-1, 6); ctx.lineTo(size + 1, 6) }
-    ctx.stroke()
-    return ctx.getImageData(0, 0, size, size)
-  }
-  function addHatchImages() {
-    for (const kind of HATCH_KINDS) {
-      const id = `lux-hatch-${kind}`
-      if (kind === 'solid' || map.hasImage(id)) continue
-      try { map.addImage(id, hatchImage(kind), { pixelRatio: 1 }) } catch (error) { console.warn('hatch image failed', kind, error) }
-    }
-  }
-  // ['match', ['get','ovl'], 1, colour1, ...] with an explicit 'unknown' colour as fallback.
-  // One token for "no value for this object" (dataviz palette 8).
-  const overlayUnknown = () => dv(OVERLAY_UNKNOWN_TOKEN)
-  // A map-layer class's colour comes from the style guide, not the data. App supplies WHICH ranks exist
-  // (a data question — how many loops, how many filled classes); overlayPalette.ts supplies what colours
-  // them. App sends the ranks as a plain list, so there's no colour value anywhere that nothing reads.
-  const ovlColors = () => {
-    const out = {}
-    for (const rank of overlayPaint?.rankList ?? []) out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
-    return out
-  }
-  // DEFAULT's building colours: one shade per building type, matched on the `buildingType` property.
-  const buildingTypeColor = () => {
-    const expr = ['match', ['get', 'buildingType']]
-    for (const type of BUILDING_TYPES) expr.push(type, dv(BUILDING_TYPE_TOKENS[type]))
-    expr.push(dv(OTHER_BUILDING_TOKEN))
-    return expr
-  }
-  // DEFAULT's building fill opacity per zoom level. The legend's building-type swatches take the same
-  // opacity, so a swatch shows the shade the map paints over the basemap rather than the bare token.
-  const BUILDING_FILL_OPACITY_STOPS = [[13, 0.45], [16, 0.62], [19, 0.7]]
-  const BUILDING_FILL_OPACITY = ['interpolate', ['linear'], ['zoom'], ...BUILDING_FILL_OPACITY_STOPS.flat()]
-  function buildingFillOpacityAt(zoom) {
-    const stops = BUILDING_FILL_OPACITY_STOPS
-    if (zoom <= stops[0][0]) return stops[0][1]
-    for (let index = 1; index < stops.length; index++) {
-      const [fromZoom, fromOpacity] = stops[index - 1]
-      const [toZoom, toOpacity] = stops[index]
-      if (zoom <= toZoom) return fromOpacity + ((toOpacity - fromOpacity) * (zoom - fromZoom)) / (toZoom - fromZoom)
-    }
-    return stops[stops.length - 1][1]
-  }
-  // Same map-layer colour on the 3D+ roofs. 2D colours `houses-fill`, 3D colours `houses-ext`, and 3D+
-  // sets that extrusion's opacity to 0 since the three.js roofs sit on top of it — without this block,
-  // 3D+ would stay LUX teal under any map layer. One source for all three: the same `overlayPaint.ranks`
-  // and style-guide table, written out here as pandid -> colour because a three.js material can't read a
-  // MapLibre expression.
-  function applyRoofColors() {
-    if (!map || !roofsOn) return
-    // Selection wins over the map-layer colour, on all three surfaces. A three.js material can't read an
-    // expression, so the selected buildings are just written last into the same table — one rule, and
-    // 3D+ needs no selection logic of its own.
-    const selectedIds = selPandIds()
-    if (!overlayActive()) {
-      const colors = {}
-      for (const [pandid, type] of Object.entries(overlayPaint?.buildingTypes ?? {})) {
-        colors[pandid] = dv(BUILDING_TYPE_TOKENS[type])
-      }
-      for (const pandid of selectedIds) colors[pandid] = selColor()
-      setRoofColors(map, { colors, fallback: dv(OTHER_BUILDING_TOKEN) })
-      return
-    }
-    const colors = {}
-    for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
-      colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
-    }
-    for (const pandid of selectedIds) colors[pandid] = selColor()
-    setRoofColors(map, { colors, fallback: overlayUnknown() })
-  }
-  function ovlMatch(table, fallback) {
-    const expr = ['match', ['get', 'ovl']]
-    for (const [rank, val] of Object.entries(table ?? {})) expr.push(Number(rank), val)
-    if (expr.length === 2) return fallback // no ranks -> no data-driven expression
-    expr.push(fallback)
-    return expr
-  }
-  // `applyOverlayPaint` sets only paint properties; `applyOverlay` does that plus re-uploading the two
-  // sources. Needed because selection now shares the same paints (extrusion, transformer node): a click
-  // must repaint them without re-sending the geojson, so applySelection calls only the paint half.
-  function applyOverlayPaint() {
-    if (!map || !loaded) return
-    // Debug handle next to window.__zeroMap: lets map-layer state be read without a screenshot
-    // (WebGL screenshots freeze — DOM/queryRenderedFeatures is the reliable route).
-    if (typeof window !== 'undefined') window.__zeroOverlay = overlayPaint
-    const overlayIsActive = overlayActive()
-    const colors = overlayIsActive ? ovlColors() : null
-    const widths = overlayIsActive ? overlayPaint.widths : null
-    if (map.getLayer('houses-fill')) {
-      map.setPaintProperty('houses-fill', 'fill-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor())
-      map.setPaintProperty('houses-fill', 'fill-opacity', overlayIsActive
-        ? ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.62, 19, 0.68]
-        : BUILDING_FILL_OPACITY)
-    }
-    if (map.getLayer('houses-line')) {
-      map.setPaintProperty('houses-line', 'line-color', overlayIsActive ? ovlMatch(colors, overlayUnknown()) : tok('--lux-accent-strong', '#6cc5c9'))
-      map.setPaintProperty('houses-line', 'line-width', overlayIsActive ? ovlMatch(widths, 0.6) : 0.6)
-      map.setPaintProperty('houses-line', 'line-opacity', overlayIsActive ? 0.95 : 0.8)
-    }
-    if (map.getLayer('houses-ext')) {
-      const extBase = overlayIsActive ? ovlMatch(colors, overlayUnknown()) : buildingTypeColor()
-      map.setPaintProperty('houses-ext', 'fill-extrusion-color', withSel(isSelPand(), selColor(), extBase))
-    }
-    const is3d = viewDim === '3d' || viewDim === '3dplus'
-    if (map.getLayer('houses-ovl-hatch')) {
-      map.setLayoutProperty('houses-ovl-hatch', 'visibility', overlayIsActive && !is3d ? 'visible' : 'none')
-    }
-    // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
-    applyRoofColors()
-    // Transformer nodes colour too under CONGESTION / GRID_NEIGHBOURS.
-    if (map.getLayer('grid-nodes')) {
-      const nodeOn = overlayIsActive && overlayPaint.nodeRanks && Object.keys(overlayPaint.nodeRanks).length > 0
-      const nodeBase = nodeOn ? ovlMatch(colors, overlayUnknown()) : gnTypeColor()
-      map.setPaintProperty('grid-nodes', 'circle-color', withSel(isSelNode(), selColor(), nodeBase))
-      // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
-      // map layer already colours these nodes too (colourblind rule).
-      map.setPaintProperty('grid-nodes', 'circle-radius',
-        withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS))
-      map.setPaintProperty('grid-nodes', 'circle-stroke-width',
-        withSel(isSelNode(), 3.5, 2))
-    }
-  }
+    // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
+    // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
+    const NET_LAYERS = [
+        "net-line-solid",
+        "net-line-hv",
+        "net-line-ehv",
+        "net-line-attach",
+    ]
+    // Everything above the cables, bottom to top. The choropleth kaartlagen insert themselves before
+    // 'houses-fill' rather than being added here; their fills are listed so this still names the lowest
+    // shape whichever ground layers a project draws.
+    const GROUND_ORDER = [
+        "nbh-fill",
+        "nbh-sel-fill",
+        "nbh-line",
+        "parking-fill",
+        "parking-hatch",
+        "parking-line",
+        "congestie-fill",
+        "storingen-fill",
+        "feeders-fill",
+        "houses-fill",
+        "houses-ovl-hatch",
+        "houses-sel-fill",
+        "houses-line",
+        "houses-sel",
+        "houses-ext",
+        "sel-gc",
+        "grid-nodes",
+    ]
+    // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
+    // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
+    // basemap swap re-inserts the raster under them, not over them.
+    const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
+    const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
+    // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
+    // added after them and would otherwise cover them.
+    const MARKER_LAYERS = ["sel-gc", "grid-nodes"]
 
-  function applyOverlay() {
-    applyOverlayPaint()
-    if (!map || !loaded) return
-    applyParking()
-    map.getSource('houses')?.setData(buildingsFC(geo))
-    map.getSource('grid-nodes')?.setData(nodeFC(geo))
-  }
-
-  // Selection on the map: the object colours, and a ring sits on top of it.
-  // selection = { pandid, pandids:[...], gcIds:[...], activeGcId, nodeId }.
-  //
-  // Two cues, not one — they don't mean the same thing:
-  //
-  //   COLOUR says WHICH OBJECT is selected. The object itself colours — the building (2D fill, 3D
-  //   extrusion, and 3D+ roof) and the transformer node. One selection colour for both: `--lux-map-selected`.
-  //
-  //   THE RING (`sel-gc`) says WHICH ADDRESS is active. A circle with a transparent fill and an accent
-  //   border, one per connection of the selected building: radius 8 + border 3 for the active address, 5
-  //   + 1.6 for the rest. Colour can't carry this — a building is one shape even with five connections in
-  //   it, so a coloured polygon has nowhere to put `activeGcId`. The ring is the only place on the map
-  //   that shows it; the right-hand panel is the other.
-  //
-  // The two overlap on purpose: the shape underneath is the SELECTION, the ring on top is the ADDRESS
-  // within that selection.
-  //
-  // Colourblind rule: colour never carries this alone. The building keeps its thick outline, the
-  // transformer grows and gets a thicker halo, and the ring is shape by definition — needed because an
-  // active map layer's class-1 viridis colour (#fde725) sits close to this selection yellow (#ffff00),
-  // and shape is what tells them apart.
-  /** The rings: one point per connection of the selected building, `active` = 1 for the open address. */
-  function selGcFC() {
-    const ids = new Set(selection?.gcIds ?? [])
-    if (!ids.size) return { type: 'FeatureCollection', features: [] }
-    const active = selection?.activeGcId ?? null
-    return {
-      type: 'FeatureCollection',
-      features: (geo?.connections ?? []).filter((conn) => ids.has(conn.id)).map((conn) => ({
-        type: 'Feature', geometry: { type: 'Point', coordinates: [conn.lon, conn.lat] },
-        properties: { id: conn.id, active: conn.id === active ? 1 : 0 },
-      })),
-    }
-  }
-  const selColor = () => dv('--lux-map-selected')
-  /** A FILTER selection can cover multiple buildings; a single building click counts as a list of one. */
-  function selPandIds() {
-    return selection?.pandids?.length
-      ? selection.pandids.map(String)
-      : (selection?.pandid ? [String(selection.pandid)] : [])
-  }
-  // Predicates per object kind. `to-string` because the engine serves node/connection ids both numeric
-  // (e.g. survey-derived connections) and textual, and `in` doesn't compare across types.
-  const isSelPand = () => ['in', ['get', 'pandid'], ['literal', selPandIds()]]
-  // Asset shapes also light up on a bare click on a connection (selection.gcId), not only when that
-  // connection sits in a building, filter, or e-hub selection. Each asset is one feature (MultiPolygon),
-  // so all four turbines of a wind farm light up together.
-  const selAssetIds = () => {
-    const ids = (selection?.gcIds ?? []).map(String)
-    if (selection?.gcId && !ids.includes(String(selection.gcId))) ids.push(String(selection.gcId))
-    return ids
-  }
-  const isSelAsset = () => ['in', ['to-string', ['get', 'id']], ['literal', selAssetIds()]]
-  const isSelNode = () => ['in', ['to-string', ['get', 'id']], ['literal', selection?.nodeId ? [String(selection.nodeId)] : []]]
-  const withSel = (pred, whenSelected, whenNot) => ['case', pred, whenSelected, whenNot]
-
-  function applySelection() {
-    if (!map || !loaded) return
-    const pands = selPandIds()
-    const inPands = ['in', ['get', 'pandid'], ['literal', pands]]
-    if (map.getLayer('houses-sel-fill')) map.setFilter('houses-sel-fill', inPands)
-    if (map.getLayer('houses-sel')) {
-      map.setFilter('houses-sel', inPands)
-      map.setPaintProperty('houses-sel', 'line-color', tok('--lux-accent-strong', '#6cc5c9'))
-    }
-    // The rings have their own source: which connections are in it depends on the selection, not the
-    // buildings. `line-color` above and `circle-stroke-color` here both read --lux-accent-strong, which
-    // differs per theme — retokenize() re-sets both through this path.
-    if (map.getLayer('gis-asset-sel-fill')) map.setFilter('gis-asset-sel-fill', isSelAsset())
-    if (map.getLayer('nbh-sel-fill')) map.setFilter('nbh-sel-fill', isSelAsset())
-    map.getSource('sel-gc')?.setData(selGcFC())
-    if (map.getLayer('sel-gc')) {
-      map.setPaintProperty('sel-gc', 'circle-stroke-color', tok('--lux-accent-strong', '#6cc5c9'))
-    }
-    // The extrusion and the transformer node share their paint property with the map layer, so they go
-    // through the same helper — the paint half, without re-uploading the sources.
-    applyOverlayPaint()
-  }
-
-  // Grid layers: lines per voltage class (colour+width+dash). MapLibre can't drive dash from data, so
-  // there's a separate line layer per voltage tier (LV/MV solid, HV/EHV dashed). No stations any more —
-  // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any.
-  const NET_LAYERS = ['net-line-solid', 'net-line-hv', 'net-line-ehv', 'net-line-attach']
-  function addNetLayers() {
-    if (!net || map.getSource('net')) return
-    map.addSource('net', { type: 'geojson', data: netFC(net) })
-    const notAttach = ['!=', ['get', 'kind'], 'attach']
-    // LV/MV (< 50 kV): solid; colour+width encode voltage.
-    map.addLayer({
-      id: 'net-line-solid', type: 'line', source: 'net',
-      filter: ['all', notAttach, ['<', ['get', 'vc'], 50000]],
-      layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.9 },
-    })
-    // HV (50-150 kV): thick dashed line.
-    map.addLayer({
-      id: 'net-line-hv', type: 'line', source: 'net',
-      filter: ['all', notAttach, ['>=', ['get', 'vc'], 50000], ['<', ['get', 'vc'], 220000]],
-      layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.4] },
-    })
-    // EHV (>= 220 kV): thickest, long dashes.
-    map.addLayer({
-      id: 'net-line-ehv', type: 'line', source: 'net',
-      filter: ['all', notAttach, ['>=', ['get', 'vc'], 220000]],
-      layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': vcColor(), 'line-width': vcWidth, 'line-opacity': 0.95, 'line-dasharray': [1.6, 1.0] },
-    })
-    // Estimated attach bridges: thin dotted grey connection where the reconstruction bridges a gap.
-    map.addLayer({
-      id: 'net-line-attach', type: 'line', source: 'net',
-      filter: ['==', ['get', 'kind'], 'attach'],
-      layout: { 'line-cap': 'round', 'line-join': 'round', visibility: showNet ? 'visible' : 'none' },
-      paint: { 'line-color': dv('--dv-marker-attach'), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [1, 2] },
-    })
-  }
-  function refreshNet() { map.getSource('net')?.setData(netFC(net)) }
-  function applyNetVisibility() {
-    if (!map) return
-    for (const id of NET_LAYERS) {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', showNet ? 'visible' : 'none')
-    }
-  }
-  // Click a transformer -> show its load detail (congestion). No feeder-area computation here — that's a
-  // data/engine concern (a sum over building->transformer links), not something the UI invents.
-  let selected = $state(null)
-  function clearSelection() { selected = null; clearHighlight() }
-
-  // Grid congestion (national capacity map): feeder-area choropleth, offtake or feed-in.
-  const congestieFC = (congestie) => congestie && congestie.type === 'FeatureCollection' ? congestie : { type: 'FeatureCollection', features: [] }
-  // Same four classes as the congestion layer, one definition: dataviz-tokens.css palette 4 (3 = queue/over, 0 = ample).
-  const congColor = (mode) => ['match', ['get', mode],
-    3, dv(LOAD_TOKENS.over), 2, dv(LOAD_TOKENS.hoog), 1, dv(LOAD_TOKENS.matig), 0, dv(LOAD_TOKENS.laag),
-    dv(LOAD_TOKENS.onbekend)]
-  const congOpacity = (mode) => ['case', ['<', ['get', mode], 0], 0.1, 0.34] // unknown barely visible
-  // Companion cue: outline width steps with the class, so the choropleth still reads without colour —
-  // the same trick as overlays.ts' `lineWidth`.
-  const congWidth = (mode) => ['match', ['get', mode], 3, 3.4, 2, 2.4, 1, 1.6, 0, 0.8, 0.6]
-  function addCongestieLayers() {
-    if (!congestie || map.getSource('congestie')) return
-    map.addSource('congestie', { type: 'geojson', data: congestieFC(congestie) })
-    // Low in the stack (just above the basemap, below buildings/grid) so lines stay readable.
-    const before = ['houses-fill', 'grid-nodes'].find((id) => map.getLayer(id))
-    map.addLayer({
-      id: 'congestie-fill', type: 'fill', source: 'congestie',
-      layout: { visibility: showCongestie ? 'visible' : 'none' },
-      paint: { 'fill-color': congColor(congMode), 'fill-opacity': congOpacity(congMode) },
-    }, before)
-    map.addLayer({
-      id: 'congestie-line', type: 'line', source: 'congestie',
-      layout: { visibility: showCongestie ? 'visible' : 'none' },
-      paint: { 'line-color': congColor(congMode), 'line-width': congWidth(congMode), 'line-opacity': 0.7 },
-    }, before)
-    map.on('mouseenter', 'congestie-fill', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'congestie-fill', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'congestie-fill', (e) => {
-      const props = e.features?.[0]?.properties; if (!props) return
-      e.originalEvent._netHit = true
-      selected = { congestie: props }
-    })
-  }
-  function refreshCongestie() { map.getSource('congestie')?.setData(congestieFC(congestie)) }
-  function applyCongestie() {
-    for (const id of ['congestie-fill', 'congestie-line']) {
-      if (!map.getLayer(id)) continue
-      map.setLayoutProperty(id, 'visibility', showCongestie ? 'visible' : 'none')
-    }
-    if (map.getLayer('congestie-fill')) {
-      map.setPaintProperty('congestie-fill', 'fill-color', congColor(congMode))
-      map.setPaintProperty('congestie-fill', 'fill-opacity', congOpacity(congMode))
-      map.setPaintProperty('congestie-line', 'line-color', congColor(congMode))
-      map.setPaintProperty('congestie-line', 'line-width', congWidth(congMode))
-    }
-  }
-
-  // Grid outages (Liander iStoringen, PC4, rolling 12 months): choropleth by outage count.
-  const storingenFC = (storingen) => storingen && storingen.type === 'FeatureCollection' ? storingen : { type: 'FeatureCollection', features: [] }
-  // 'rgba(0,0,0,0)' is MapLibre's transparent sentinel for '0 outages' — not a palette colour, stays literal.
-  const storColor = () => ['step', ['get', 'n12'], 'rgba(0,0,0,0)',
-    1, dv('--dv-outage-low'), 5, dv('--dv-outage-mid'), 10, dv('--dv-outage-high')]
-  const storOpacity = ['case', ['<', ['get', 'n12'], 1], 0.0, 0.5]
-  // Companion cue: outline width steps with the outage count.
-  const storWidth = ['step', ['get', 'n12'], 0.4, 1, 0.8, 5, 1.6, 10, 2.6]
-  function addStoringenLayers() {
-    if (!storingen || map.getSource('storingen')) return
-    map.addSource('storingen', { type: 'geojson', data: storingenFC(storingen) })
-    const before = ['houses-fill', 'grid-nodes'].find((id) => map.getLayer(id))
-    map.addLayer({
-      id: 'storingen-fill', type: 'fill', source: 'storingen',
-      layout: { visibility: showStoringen ? 'visible' : 'none' },
-      paint: { 'fill-color': storColor(), 'fill-opacity': storOpacity },
-    }, before)
-    map.addLayer({
-      id: 'storingen-line', type: 'line', source: 'storingen',
-      layout: { visibility: showStoringen ? 'visible' : 'none' },
-      paint: { 'line-color': dv('--dv-outage-line'), 'line-width': storWidth, 'line-opacity': ['case', ['<', ['get', 'n12'], 1], 0.15, 0.6] },
-    }, before)
-    map.on('mouseenter', 'storingen-fill', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'storingen-fill', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'storingen-fill', (e) => {
-      const props = e.features?.[0]?.properties; if (!props) return
-      e.originalEvent._netHit = true
-      selected = { storing: props }
-    })
-  }
-  function refreshStoringen() { map.getSource('storingen')?.setData(storingenFC(storingen)) }
-  function applyStoringenVisibility() {
-    for (const id of ['storingen-fill', 'storingen-line'])
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', showStoringen ? 'visible' : 'none')
-  }
-
-  // Feeder areas: LV/MV/HV fills built bottom-up from the building->transformer link. The shape comes
-  // from the data; the map only renders it, no computation here. One level at a time (feederLevel); a
-  // click highlights the nested LV->MV->HV chain via the node_id/parent_*-ids.
-  const feedersFC = (feeders) => feeders && feeders.type === 'FeatureCollection' ? feeders : { type: 'FeatureCollection', features: [] }
-  // One definition for the app (dataviz-tokens.css palette 6). `feederVar` gives the CSS variable for the
-  // read-out card below, `feederColor` the resolved string MapLibre needs — same token, two forms.
-  const FEEDER_TOKENS = { LV: '--dv-feeder-lv', MS: '--dv-feeder-ms', HV: '--dv-feeder-hv' } // sky / violet / pink
-  const feederVar = (lvl) => `var(${FEEDER_TOKENS[lvl] || '--dv-feeder-fallback'})`
-  const feederColor = (lvl) => dv(FEEDER_TOKENS[lvl] || '--dv-feeder-fallback')
-  const FEEDER_LAYERS = ['feeders-fill', 'feeders-line', 'feeders-line-est', 'feeders-hl']
-  const lvlFilter = (lvl) => ['==', ['get', 'level'], lvl]
-  function addFeederLayers() {
-    if (!feeders || map.getSource('feeders')) return
-    map.addSource('feeders', { type: 'geojson', data: feedersFC(feeders) })
-    // Below buildings/grid (just above congestion/outages) so buildings and grid lines stay readable.
-    const before = ['houses-fill', 'grid-nodes'].find((id) => map.getLayer(id))
-    const vis = showFeeders ? 'visible' : 'none'
-    map.addLayer({
-      id: 'feeders-fill', type: 'fill', source: 'feeders',
-      filter: lvlFilter(feederLevel), layout: { visibility: vis },
-      paint: { 'fill-color': feederColor(feederLevel), 'fill-opacity': 0.22 },
-    }, before)
-    // Certain hierarchy = solid border; estimated (attach bridge) = dashed, honestly flagged.
-    map.addLayer({
-      id: 'feeders-line', type: 'line', source: 'feeders',
-      filter: ['all', lvlFilter(feederLevel), ['==', ['get', 'zeker'], true]], layout: { visibility: vis },
-      paint: { 'line-color': feederColor(feederLevel), 'line-width': 1.4, 'line-opacity': 0.85 },
-    }, before)
-    map.addLayer({
-      id: 'feeders-line-est', type: 'line', source: 'feeders',
-      filter: ['all', lvlFilter(feederLevel), ['!=', ['get', 'zeker'], true]], layout: { visibility: vis },
-      paint: { 'line-color': feederColor(feederLevel), 'line-width': 1.2, 'line-opacity': 0.7, 'line-dasharray': [2, 1.5] },
-    }, before)
-    // Highlight chain (on click): above the fills, no level filter (shows LV+MV+HV together).
-    map.addLayer({
-      id: 'feeders-hl', type: 'line', source: 'feeders',
-      filter: ['in', ['get', 'node_id'], ['literal', []]], layout: { visibility: vis },
-      paint: { 'line-color': dv('--dv-feeder-highlight'), 'line-width': 2.6, 'line-opacity': 0.95 },
-    }, before)
-    map.on('mouseenter', 'feeders-fill', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'feeders-fill', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'feeders-fill', (e) => {
-      const props = e.features?.[0]?.properties; if (!props) return
-      e.originalEvent._netHit = true
-      selected = { feeder: props }
-      highlightChain(props)
-    })
-  }
-  function refreshFeeders() { map.getSource('feeders')?.setData(feedersFC(feeders)) }
-  function highlightChain(props) {
-    if (!map?.getLayer('feeders-hl')) return
-    // Chain nodes: LV -> its parent_MS + parent_HV; MV -> its parent_HV; HV -> itself.
-    const ids = props.level === 'LV' ? [props.node_id, props.parent_MS, props.parent_HV]
-      : props.level === 'MS' ? [props.node_id, props.parent_HV] : [props.node_id]
-    map.setFilter('feeders-hl', ['in', ['get', 'node_id'], ['literal', ids.filter(Boolean).map(String)]])
-  }
-  function clearHighlight() { if (map?.getLayer('feeders-hl')) map.setFilter('feeders-hl', ['in', ['get', 'node_id'], ['literal', []]]) }
-  function applyFeeders() {
-    const vis = showFeeders ? 'visible' : 'none'
-    for (const id of FEEDER_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis)
-    if (!map.getLayer('feeders-fill')) return
-    const color = feederColor(feederLevel)
-    map.setFilter('feeders-fill', lvlFilter(feederLevel)); map.setPaintProperty('feeders-fill', 'fill-color', color)
-    map.setFilter('feeders-line', ['all', lvlFilter(feederLevel), ['==', ['get', 'zeker'], true]]); map.setPaintProperty('feeders-line', 'line-color', color)
-    map.setFilter('feeders-line-est', ['all', lvlFilter(feederLevel), ['!=', ['get', 'zeker'], true]]); map.setPaintProperty('feeders-line-est', 'line-color', color)
-  }
-
-  // Public EV chargers (Open Charge Map): point layer, radius ~ number of charge points.
-  const chargersFC = (chargers) => chargers && chargers.type === 'FeatureCollection' ? chargers : { type: 'FeatureCollection', features: [] }
-  function addChargerLayers() {
-    if (!chargers || map.getSource('chargers')) return
-    map.addSource('chargers', { type: 'geojson', data: chargersFC(chargers) })
-    map.addLayer({
-      id: 'chargers', type: 'circle', source: 'chargers',
-      layout: { visibility: showChargers ? 'visible' : 'none' },
-      paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'],
-          11, ['min', 7, ['+', 3, ['*', 0.4, ['coalesce', ['get', 'points'], 1]]]],
-          16, ['min', 12, ['+', 5, ['*', 0.7, ['coalesce', ['get', 'points'], 1]]]]],
-        'circle-color': dv('--dv-marker-charger'), 'circle-opacity': 0.85,
-        'circle-stroke-width': 1.5, 'circle-stroke-color': dv('--dv-marker-charger-halo'),
-      },
-    })
-    map.on('mouseenter', 'chargers', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'chargers', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'chargers', (e) => {
-      const props = e.features?.[0]?.properties; if (!props) return
-      e.originalEvent._netHit = true
-      selected = { charger: { title: props.title, town: props.town, kw: props.kw, totkw: props.totkw, points: props.points } }
-    })
-  }
-  function refreshChargers() { map.getSource('chargers')?.setData(chargersFC(chargers)) }
-
-  // Standalone assets with their own outline: charger, solar farm, wind farm, and grid battery. They come
-  // from /geo.connections with a `gisType` and a `polygon`. Not to be confused with the Open Charge Map
-  // layer above, which is unrelated real-world context.
-  //
-  // Only present while active: deactivating a connection removes it from /geo, so the "active chargers in
-  // area" slider makes chargers appear and disappear as App re-reads /geo after every change.
-  //
-  // The shape is the click target, not just the dot: the dot stays as a handle when zoomed far out (a
-  // charger outline is then a couple of pixels), but both layers open the same connection.
-  const GIS_ASSET_TYPES = ['CHARGER', 'SOLARFARM', 'WINDFARM', 'BATTERY']
-  const gisAssetsOf = (geo) => (geo?.connections ?? []).filter((conn) => GIS_ASSET_TYPES.includes(conn.gisType) && (conn.polygons ?? []).some((ring) => (ring ?? []).length > 2))
-  // A connection is ONE feature, even with multiple shapes: a wind farm carries four turbines that should
-  // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
-  // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
-  // footprints get.
-  const closedRing = (rawRing) => {
-    const ring = rawRing.map(([lat, lon]) => [lon, lat])
-    const first = ring[0]
-    const last = ring[ring.length - 1]
-    if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]])
-    return ring
-  }
-  const gisAreasFC = (geo) => ({
-    type: 'FeatureCollection',
-    features: gisAssetsOf(geo).map((conn) => ({
-      type: 'Feature',
-      geometry: {
-        type: 'MultiPolygon',
-        coordinates: (conn.polygons ?? []).filter((ring) => (ring ?? []).length > 2).map((ring) => [closedRing(ring)]),
-      },
-      properties: { id: conn.id, gisType: conn.gisType },
-    })),
-  })
-  // One colour per kind, as a MapLibre match on the same property /geo sends along.
-  const byGisType = (suffix, fallback) => ['match', ['get', 'gisType'],
-    'CHARGER', dv('--dv-gis-charger' + suffix),
-    'SOLARFARM', dv('--dv-gis-solarfarm' + suffix),
-    'WINDFARM', dv('--dv-gis-windfarm' + suffix),
-    'BATTERY', dv('--dv-gis-battery' + suffix),
-    dv(fallback)]
-
-  function addGisAssetLayers() {
-    if (!geo || map.getSource('gis-assets')) return
-    map.addSource('gis-assets', { type: 'geojson', data: gisAreasFC(geo) })
-    map.addLayer({
-      id: 'gis-asset-fill', type: 'fill', source: 'gis-assets',
-      // 0.82 keeps white recognisably white (0.45 turned the wind farm grey against a dark basemap;
-      // 0.92 made everything shout) while still taking the edge off the coloured shapes — for the wind
-      // farm this is the only lever, since nothing is lighter than white.
-      paint: { 'fill-color': byGisType('', '--dv-unknown'), 'fill-opacity': 0.82 },
-    })
-    // Selected asset: the same selection-yellow fill as a selected building (--lux-map-selected), over
-    // its own colour. Only the filter moves (applySelection); colour and opacity are fixed, since this is one class.
-    map.addLayer({
-      id: 'gis-asset-sel-fill', type: 'fill', source: 'gis-assets',
-      filter: ['in', ['to-string', ['get', 'id']], ['literal', []]],
-      paint: { 'fill-color': dv('--lux-map-selected'), 'fill-opacity': 0.95 },
-    })
-    map.addLayer({
-      id: 'gis-asset-line', type: 'line', source: 'gis-assets',
-      paint: { 'line-color': byGisType('-line', '--dv-unknown'), 'line-width': 1.5 },
-    })
-    map.on('mouseenter', 'gis-asset-fill', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'gis-asset-fill', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'gis-asset-fill', (e) => {
-      const id = e.features?.[0]?.properties?.id
-      if (!id) return
-      if (!layerClickAllowed('asset')) return
-      e.originalEvent._netHit = true   // the background click below must not clear this selection again
-      onselect?.(String(id))
-    })
-  }
-  function refreshGisAssets() {
-    if (!map.getSource('gis-assets')) { addGisAssetLayers(); return }
-    map.getSource('gis-assets').setData(gisAreasFC(geo))
-  }
-
-  // Buurten (GCNeighborhood): a grid connection like any other, but its shape is an entire neighbourhood
-  // instead of a roof or a plot. It arrives the same way the four assets above do — /geo.connections with
-  // `gisType: 'NEIGHBOURHOOD'` and a polygon — and a click opens the same connection detail card a company
-  // building opens.
-  //
-  // Its own layers, not the `gis-assets` ones, for one reason: ORDER. The four assets are drawn over the
-  // buildings because they are small objects standing on the map. A buurt is the ground the buildings stand
-  // on, so at 0.82 fill it would hide a whole town and swallow every building click. These three layers go
-  // at the very bottom of OVERLAY_ORDER — under the parking shapes, under the panden — with a fill you can
-  // see through and an outline that carries the shape. Everything on top keeps its own click.
-  const nbhAreasOf = (geo) => (geo?.connections ?? []).filter((conn) => conn.gisType === 'NEIGHBOURHOOD' && (conn.polygons ?? []).some((ring) => (ring ?? []).length > 2))
-  const nbhAreasFC = (geo) => ({
-    type: 'FeatureCollection',
-    features: nbhAreasOf(geo).map((conn) => ({
-      type: 'Feature',
-      geometry: {
-        type: 'MultiPolygon',
-        coordinates: (conn.polygons ?? []).filter((ring) => (ring ?? []).length > 2).map((ring) => [closedRing(ring)]),
-      },
-      properties: { id: conn.id },
-    })),
-  })
-
-  function addNeighbourhoodLayers() {
-    if (!map || map.getSource('neighbourhoods')) return
-    map.addSource('neighbourhoods', { type: 'geojson', data: nbhAreasFC(geo) })
-    map.addLayer({
-      id: 'nbh-fill', type: 'fill', source: 'neighbourhoods',
-      // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the
-      // panden. Anything above ~0.3 turned the buildings on top into one flat teal field.
-      paint: {
-        'fill-color': dv('--dv-gis-neighbourhood'),
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 14, 0.2, 17, 0.12],
-      },
-    })
-    // Selected buurt: the same selection-yellow as a selected building, over its own colour. Only the
-    // filter moves (applySelection); colour and opacity are fixed, since this is one class.
-    map.addLayer({
-      id: 'nbh-sel-fill', type: 'fill', source: 'neighbourhoods',
-      filter: ['in', ['to-string', ['get', 'id']], ['literal', []]],
-      paint: { 'fill-color': dv('--lux-map-selected'), 'fill-opacity': 0.35 },
-    })
-    map.addLayer({
-      id: 'nbh-line', type: 'line', source: 'neighbourhoods',
-      paint: { 'line-color': dv('--dv-gis-neighbourhood-line'), 'line-width': 2, 'line-opacity': 0.9 },
-    })
-    map.on('mouseenter', 'nbh-fill', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'nbh-fill', () => { map.getCanvas().style.cursor = '' })
-    map.on('click', 'nbh-fill', (e) => {
-      const id = e.features?.[0]?.properties?.id
-      if (!id) return
-      // 'neighbourhood', not 'asset': while a custom GC is being drawn a buurt click does nothing, exactly
-      // like a building click. Only the REMOVE mode's own asset shapes stay clickable there.
-      if (!layerClickAllowed('neighbourhood')) return
-      e.originalEvent._netHit = true   // the background click below must not clear this selection again
-      onselect?.(String(id))
-    })
-  }
-  function refreshNeighbourhoods() {
-    if (!map) return
-    if (!map.getSource('neighbourhoods')) { addNeighbourhoodLayers(); return }
-    map.getSource('neighbourhoods').setData(nbhAreasFC(geo))
-  }
-
-  // Parking spaces (#129): the parking-shapes half of the PARKING_TYPE map layer. The type travels in
-  // /geo.parkingSpaces and the style guide decides the colour — five classes: the three named ones plus
-  // two folded silently into "private".
-  //
-  // Buildings colour on the SAME scale, from `eigenOprit` (Buildings sheet, column `private_parking`) —
-  // see lib/overlays.ts parkingOrdinalOfBuilding. One legend, two kinds of object; that building half
-  // flows through `overlayPaint.ranks`, same as every other layer.
-  //
-  // Only visible under this map layer — without it there are no shapes, no legend, no colour without an
-  // explanation.
-  //
-  // Three cues, one of them colour: the fill, the same hatch pattern per rank that buildings carry, and
-  // an outline that grows with the rank. A shape without a type gets the unknown colour, never class 1 —
-  // same rule as every other categorical layer.
-  const PARKING_OVERLAY = 'PARKING_TYPE'
-  const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
-  const parkingBuckets = () => bucketsFor(PARKING_OVERLAY, projectTypeOf(dataset))
-
-  const parkingFC = (geo) => ({
-    type: 'FeatureCollection',
-    features: (geo?.parkingSpaces ?? [])
-      .filter((space) => (space.polygon ?? []).length > 2)
-      .map((space) => {
-        // /geo delivers the ring as [[lat, lon], …]; GeoJSON wants [lon, lat] — same flip as elsewhere.
-        const ordinal = ordinalOf(PARKING_OVERLAY, space.type)
-        const rank = ordinal == null ? null : ordinal + 1
+    // Minimal inline style: a flat LUX background so 'load' fires immediately (independent of the network);
+    // the raster basemap and layers arrive async on top of it.
+    function baseStyle() {
         return {
-          type: 'Feature',
-          geometry: { type: 'Polygon', coordinates: [space.polygon.map(([lat, lon]) => [lon, lat])] },
-          properties: {
-            id: space.id, type: space.type ?? null, annotation: space.annotation ?? null,
-            ...(rank ? { ovl: rank, hatch: hatchOf(rank) } : {}),
-          },
+            version: 8,
+            sources: {},
+            layers: [
+                {
+                    id: "bg",
+                    type: "background",
+                    paint: { "background-color": base(basemap).bg },
+                },
+            ],
         }
-      }),
-  })
-
-  /** rank -> colour, from the style-guide table; same shape as `ovlColors()`, different set of rows. */
-  const parkingColors = () => {
-    const out = {}
-    for (const b of parkingBuckets()) out[b.rank] = dv(overlayToken(PARKING_OVERLAY, b.rank))
-    return out
-  }
-  const parkingWidths = () => {
-    const out = {}
-    for (const b of parkingBuckets()) out[b.rank] = b.lineWidth
-    return out
-  }
-
-  function addParkingLayers() {
-    if (!map || map.getSource('parking')) return
-    map.addSource('parking', { type: 'geojson', data: parkingFC(geo) })
-    addHatchImages()
-    map.addLayer({
-      id: 'parking-fill', type: 'fill', source: 'parking',
-      layout: { visibility: 'none' },
-      paint: {
-        'fill-color': ovlMatch(parkingColors(), overlayUnknown()),
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 16, 0.72, 19, 0.8],
-      },
-    })
-    map.addLayer({
-      id: 'parking-hatch', type: 'fill', source: 'parking',
-      filter: ['all', ['has', 'hatch'], ['!=', ['get', 'hatch'], 'solid']],
-      layout: { visibility: 'none' },
-      paint: {
-        'fill-pattern': ['match', ['get', 'hatch'],
-          'vertical', 'lux-hatch-vertical', 'horizontal', 'lux-hatch-horizontal',
-          'diagonal', 'lux-hatch-diagonal', 'cross', 'lux-hatch-cross', 'lux-hatch-vertical'],
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 17, 0.85],
-      },
-    })
-    map.addLayer({
-      id: 'parking-line', type: 'line', source: 'parking',
-      layout: { visibility: 'none' },
-      paint: {
-        'line-color': ovlMatch(parkingColors(), overlayUnknown()),
-        'line-width': ovlMatch(parkingWidths(), 0.6),
-        'line-opacity': 0.95,
-      },
-    })
-  }
-
-  /** Visible only while PARKING_TYPE is the chosen layer; otherwise all three layers stay off. */
-  function applyParking() {
-    if (!map || !loaded || !map.getLayer('parking-fill')) return
-    const parkingIsOn = parkingOn()
-    for (const id of ['parking-fill', 'parking-hatch', 'parking-line']) {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', parkingIsOn ? 'visible' : 'none')
     }
-    if (!parkingIsOn) return
-    map.setPaintProperty('parking-fill', 'fill-color', ovlMatch(parkingColors(), overlayUnknown()))
-    map.setPaintProperty('parking-line', 'line-color', ovlMatch(parkingColors(), overlayUnknown()))
-    map.setPaintProperty('parking-line', 'line-width', ovlMatch(parkingWidths(), 0.6))
-  }
 
-  function refreshParking() {
-    if (!map) return
-    if (!map.getSource('parking')) { addParkingLayers(); return }
-    map.getSource('parking').setData(parkingFC(geo))
-  }
+    function applyBase(basemapKey) {
+        if (!map) {
+            return
+        }
+        const spec = base(basemapKey)
+        if (map.getLayer("base")) {
+            map.removeLayer("base")
+        }
+        if (map.getSource("base")) {
+            map.removeSource("base")
+        }
+        map.addSource("base", {
+            type: "raster",
+            tiles: spec.tiles,
+            tileSize: 256,
+            attribution: spec.attr,
+        })
+        map.addLayer(
+            {
+                id: "base",
+                type: "raster",
+                source: "base",
+                paint: { "raster-opacity": spec.dim },
+            },
+            firstOverlayId(),
+        )
+        if (map.getLayer("bg")) {
+            map.setPaintProperty("bg", "background-color", spec.bg)
+        }
+        // The basemap was just re-created, so its paint properties reset to default: day/night light needs
+        // reapplying (see applySun, point 3) or a basemap swap at night would snap back to full daylight.
+        lastGround = null
+        applySun()
+    }
 
-  function wireBackgroundClick() {
-    // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
-    // left is the background click, which clears this map's own read-out. What it does to the
-    // SELECTION is not this map's call: `onbackground` goes through the same mode router as any other
-    // click, and only the DEFAULT mode falls back to clearing it — FILTER/EHUBSELECTION never reach that
-    // branch, so a click on nothing there clears nothing.
-    map.on('click', (e) => {
-      if (e.originalEvent._netHit) return
-      const hitLayers = HIT_TEST_LAYERS.filter(([id, kind]) => map.getLayer(id) && layerClickAllowed(kind))
-        .map(([id]) => id)
-      if (hitLayers.length && map.queryRenderedFeatures(e.point, { layers: hitLayers }).length) return
-      if (!drawing?.mode) clearSelection()
-      onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
-    })
-  }
+    // GeoJSON sources: transformer nodes (points) + building footprints.
+    function nodeFC(geo) {
+        const nodeRanks = overlayPaint?.nodeRanks ?? null
+        return {
+            type: "FeatureCollection",
+            // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
+            // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
+            // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
+            features: (geo?.gridNodes ?? [])
+                .filter((node) => node.type !== "SUBMV")
+                .map((node) => {
+                    const props = { id: node.id, type: node.type ?? "" }
+                    const rank = nodeRanks?.[node.id]
+                    if (rank) {
+                        props.ovl = rank
+                    }
+                    return {
+                        type: "Feature",
+                        geometry: {
+                            type: "Point",
+                            coordinates: [node.lon, node.lat],
+                        },
+                        properties: props,
+                    }
+                }),
+        }
+    }
+    // No more fallback dot for connections without a footprint (#157). This used to draw a grey dot for
+    // every /geo connection that fell outside every BAG footprint, based on the static layer's own
+    // `conn_ids` field — but building-to-connection membership comes from the engine
+    // (/geo.buildings[].gridConnectionIds; see `pandConns` in App.svelte, which puts the engine ahead of
+    // the geojson for exactly this reason), so that dot could claim a connection was footprint-less when
+    // the engine actually placed it in a building. The map now follows the engine: what the engine puts in
+    // a building is that building on the map, and this layer draws nothing else. The GIS assets (charger,
+    // solar farm, wind farm, battery) keep their own fill layers (`gis-assets`, below) and were never part
+    // of this fallback.
+    const netFC = (net) =>
+        net && net.type === "FeatureCollection"
+            ? net
+            : { type: "FeatureCollection", features: [] }
 
-  const HIT_TEST_LAYERS = [
-    ['houses-fill', 'building'], ['houses-ext', 'building'], ['grid-nodes', 'node'], ['gis-asset-fill', 'asset'],
-    ['nbh-fill', 'neighbourhood'],
-  ]
+    // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
+    // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
+    // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
+    // rank means 'unknown' (never silently rank 1). Every rank carries THREE cues — colour, a hatch pattern,
+    // and outline width — the colourblind rule: meaning never rides on colour alone.
+    const HATCH_KINDS = ["solid", "vertical", "horizontal", "diagonal", "cross"]
+    const hatchOf = (rank) => HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
+    const overlayActive = () =>
+        !!overlayPaint && overlayPaint.id && overlayPaint.id !== "DEFAULT"
 
-  function fitTo(geo) {
-    const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
-    if (!points.length) return false
-    const bounds = new maplibregl.LngLatBounds()
-    for (const point of points) bounds.extend([point.lon, point.lat])
-    map.fitBounds(bounds, { padding: 80, duration: 0, maxZoom: 17 })
-    return true
-  }
-  /** The area the camera has already been set to. See `fitIfNewArea`. */
-  let fittedDataset = null
-  /**
-   * Point the camera at the area — BUT ONLY IF IT IS A DIFFERENT AREA.
-   *
-   * `/geo` is re-read after EVERY edit (a scenario, a slider), and `getGeo` returns a fresh object each
-   * time, so the effect below runs again. If that called `fitBounds` unconditionally, the map would jump
-   * back to the whole area on every scenario switch and your rotated, zoomed-in view would be gone.
-   * Framing belongs to a NEW area, not to new numbers about the same area.
-   *
-   * The area only counts as done once it has actually been framed: an empty `/geo` (no points yet) must
-   * not cancel the real framing that comes after it.
-   */
-  function fitIfNewArea(geo) {
-    if (fittedDataset === dataset) return
-    if (fitTo(geo)) fittedDataset = dataset
-  }
+    // ── THE BUILDINGS THIS MAP DRAWS ────────────────────────────────────────────────────────────────────
+    // WHICH buildings exist is an engine question, and `/geo` answers it: the server applies the same
+    // `isDrawn` as `/buildings-3d` (a building counts as long as one of its connections is active), so 2D
+    // and 3D+ can no longer disagree about the set. One filter remains here: a ring with too few points to
+    // be a surface. `/geo` returns `polygon: null` when the WKT was missing or unreadable, and such a
+    // building can't be drawn — its connections do still exist, but since #157 nothing draws them either.
+    const drawnBuildings = (geo) =>
+        (geo?.buildings ?? []).filter(
+            (building) => (building.polygon?.length ?? 0) > 2,
+        )
 
-  // The string branch is still needed, even now that `buildingsFC` builds the features itself and puts
-  // `conn_ids` in as a REAL array: MapLibre runs a geojson source through its own vector-tile encoding,
-  // which hands a composite property back as JSON text in `e.features`. What goes in is therefore not
-  // always what comes out — this is the place that absorbs that.
-  const connIdsOf = (props) => {
-    let ids = props?.conn_ids
-    if (typeof ids === 'string') { try { ids = JSON.parse(ids) } catch { ids = [] } }
-    return ids ?? []
-  }
-  const firstConnId = (props) => connIdsOf(props)[0] ?? null
-
-  function addLayersOnce() {
-    if (map.getSource('houses')) return
-    // Ground shapes first: parking spaces belong UNDER buildings, and style order is draw order. The buurt
-    // vlakken go under those again — they are the ground the parking spaces and the panden lie on.
-    addNeighbourhoodLayers()
-    addParkingLayers()
-    map.addSource('houses', { type: 'geojson', data: buildingsFC(geo), promoteId: 'pandid' })
-    map.addSource('grid-nodes', { type: 'geojson', data: nodeFC(geo) })
-
-    // 2D footprint (fill) — the default view; a teal shade per building type.
-    map.addLayer({
-      id: 'houses-fill', type: 'fill', source: 'houses',
-      paint: {
-        'fill-color': buildingTypeColor(),
-        'fill-opacity': BUILDING_FILL_OPACITY,
-      },
-    })
-    // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
-    addHatchImages()
-    map.addLayer({
-      id: 'houses-ovl-hatch', type: 'fill', source: 'houses',
-      filter: ['all', ['has', 'hatch'], ['!=', ['get', 'hatch'], 'solid']],
-      layout: { visibility: 'none' },
-      paint: {
-        'fill-pattern': ['match', ['get', 'hatch'],
-          'vertical', 'lux-hatch-vertical', 'horizontal', 'lux-hatch-horizontal',
-          'diagonal', 'lux-hatch-diagonal', 'cross', 'lux-hatch-cross', 'lux-hatch-vertical'],
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 17, 0.85],
-      },
-    })
-    // The selection fill — above the map-layer fill and the hatch, so a selected building is visible even
-    // with a map layer active. Only the filter moves (applySelection); colour and opacity are fixed,
-    // since this is one class: selected or not.
-    map.addLayer({
-      id: 'houses-sel-fill', type: 'fill', source: 'houses',
-      filter: ['in', ['get', 'pandid'], ['literal', []]],
-      paint: {
-        'fill-color': dv('--lux-map-selected'),
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 16, 0.7, 19, 0.78],
-      },
-    })
-    map.addLayer({
-      id: 'houses-line', type: 'line', source: 'houses',
-      paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 0.6, 'line-opacity': 0.8 },
-    })
-    // Selection outline of the clicked building (thick + accent; a shape cue alongside the fill above).
-    map.addLayer({
-      id: 'houses-sel', type: 'line', source: 'houses',
-      filter: ['in', ['get', 'pandid'], ['literal', []]],
-      paint: { 'line-color': tok('--lux-accent-strong', '#6cc5c9'), 'line-width': 3, 'line-opacity': 1 },
-    })
-    // 3D extrusion at 3DBAG height (hidden until 3D/3D+). filter ['has','h'] = buildings with a height only.
+    // Adds rank + hatch as a feature property; MapLibre can't use feature-state in layout props, so the
+    // property travels with the data (162 and 658 features respectively — negligible).
     //
-    // IN 3D+ THIS IS THE CLICK TARGET, not the display: the roofs sit above it and this layer lies beneath
-    // them at opacity 0 (see setViewDim). That is not a side effect but the only way a building can be
-    // clicked in 3D+ — roofs.js has no raycaster, and `houses-fill` is off in 3D.
+    // `pandid` AND `conn_ids` STILL CARRY THOSE NAMES, but now come from `/geo`: `b.id` is the same BAG
+    // building id the geojson carried (`GIS_Building.p_id`), and `b.gridConnectionIds` is
+    // `c_containedGridConnections` — the link App has used as its primary source since G3-U5. The NAMES stay
+    // because the whole app calls this thing a pandid (selection.pandid, overlayPaint.ranks, GcPicker); only
+    // the SOURCE changed. So a pandid the engine spells differently from the old geojson now wins — which
+    // was the intention.
     //
-    // WHERE `h` COMES FROM, since WP1. It used to come from the static geojson (3DBAG height per building).
-    // That is gone and `/geo` carries no height, so it now comes from `/buildings-3d` — the response that
-    // has arrived in 3D+ anyway — through `roofHeights()` in roofs.js. No second source, no extra request,
-    // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings that have a
-    // roof, which is the right set, but the old fallback "3D+ without roofs shows the visible extrusion"
-    // no longer exists — no roofs now means no heights. Invisible on the two demo projects; on a project
-    // without 3DBAG, 3D+ is empty from now on. That is WP6a in docs/gis-data-from-backend.md.
-    map.addLayer({
-      id: 'houses-ext', type: 'fill-extrusion', source: 'houses', filter: ['has', 'h'],
-      layout: { visibility: 'none' },
-      paint: {
-        'fill-extrusion-color': buildingTypeColor(),
-        'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9,
-      },
-    })
-    // Connections of the selected building: one ring per address, a thicker ring for the active address.
-    // Sits above the extrusion so it stays readable in 3D too; the coloured fill underneath is unaffected
-    // (see the selection block above — colour = selection, ring = address).
-    map.addSource('sel-gc', { type: 'geojson', data: selGcFC() })
-    map.addLayer({
-      id: 'sel-gc', type: 'circle', source: 'sel-gc',
-      paint: {
-        'circle-radius': ['case', ['==', ['get', 'active'], 1], 8, 5],
-        'circle-color': 'rgba(0,0,0,0)',
-        'circle-stroke-width': ['case', ['==', ['get', 'active'], 1], 3, 1.6],
-        'circle-stroke-color': tok('--lux-accent-strong', '#6cc5c9'),
-      },
-    })
-    // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
-    map.addLayer({
-      id: 'grid-nodes', type: 'circle', source: 'grid-nodes',
-      paint: {
-        'circle-radius': GN_RADIUS,
-        'circle-color': gnTypeColor(),
-        'circle-stroke-width': 2, 'circle-stroke-color': tok('--lux-surface', '#1d1d1b'),
-      },
-    })
-
-    wireInteractions()
-    wireBackgroundClick()
-    addDrawingLayers()
-  }
-
-  //
-  const DRAW_RED = '#ff0000'
-  const vertexFC = () => ({
-    type: 'FeatureCollection',
-    features: (drawing?.vertices ?? []).map((v, i) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
-      properties: { i },
-    })),
-  })
-  const previewFC = () => {
-    const ring = (drawing?.preview ?? []).map((v) => [v.lng, v.lat])
-    if (ring.length < 3) return { type: 'FeatureCollection', features: [] }
-    return {
-      type: 'FeatureCollection',
-      features: [{
-        type: 'Feature',
-        geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
-        properties: {},
-      }],
+    // `/geo` delivers every ring as [[lat, lon], …]; GeoJSON wants [lon, lat]. Exactly the same swap
+    // `gisAreasFC` does further down, and for the same reason: it is the loader parser's lat-first order.
+    // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
+    function buildingsFC(geo) {
+        const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+        const buildingTypes = overlayPaint?.buildingTypes ?? {}
+        // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
+        // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
+        const heights = roofHeights()
+        return {
+            type: "FeatureCollection",
+            features: drawnBuildings(geo).map((building) => {
+                const props = {
+                    pandid: String(building.id),
+                    conn_ids: (building.gridConnectionIds ?? []).map(String),
+                }
+                const rank = ranks?.[String(building.id)]
+                if (rank) {
+                    props.ovl = rank
+                    props.hatch = hatchOf(rank)
+                }
+                const buildingType = buildingTypes[String(building.id)]
+                if (buildingType) {
+                    props.buildingType = buildingType
+                }
+                const height = heights?.[String(building.id)]
+                if (height) {
+                    props.h = height
+                }
+                return {
+                    type: "Feature",
+                    geometry: {
+                        type: "Polygon",
+                        coordinates: [
+                            building.polygon.map(([lat, lon]) => [lon, lat]),
+                        ],
+                    },
+                    properties: props,
+                }
+            }),
+        }
     }
-  }
 
-  function addDrawingLayers() {
-    if (map.getSource('cgc-preview')) return
-    map.addSource('cgc-preview', { type: 'geojson', data: previewFC() })
-    map.addSource('cgc-vertices', { type: 'geojson', data: vertexFC() })
-    map.addLayer({
-      id: 'cgc-preview-fill', type: 'fill', source: 'cgc-preview',
-      paint: { 'fill-color': DRAW_RED, 'fill-opacity': 0.2 },
-    })
-    map.addLayer({
-      id: 'cgc-preview-line', type: 'line', source: 'cgc-preview',
-      paint: { 'line-color': DRAW_RED, 'line-width': 1.5, 'line-dasharray': [2, 1.5] },
-    })
-    map.addLayer({
-      id: 'cgc-vertices', type: 'circle', source: 'cgc-vertices',
-      paint: {
-        'circle-radius': 4,
-        'circle-color': DRAW_RED,
-        'circle-stroke-width': 1.5,
-        'circle-stroke-color': tok('--lux-on-accent', '#ffffff'),
-      },
-    })
-  }
-
-  function refreshDrawing() {
-    if (!map || !loaded) return
-    if (!map.getSource('cgc-preview')) { addDrawingLayers(); return }
-    map.getSource('cgc-preview').setData(previewFC())
-    map.getSource('cgc-vertices').setData(vertexFC())
-  }
-
-  function layerClickAllowed(layer) {
-    const mode = drawing?.mode ?? null
-    if (!mode) return true
-    if (mode === 'REMOVE') return layer === 'asset'
-    return (drawing?.phase ?? 'polygon') === 'transformer' && layer === 'node'
-  }
-
-  function wireInteractions() {
-    // No hover popup (too distracting): mouse-over does nothing. The cursor becomes a hand over anything
-    // with data, and a click opens that connection's detail card.
-    const pointer = () => { map.getCanvas().style.cursor = 'pointer' }
-    const clear = () => { map.getCanvas().style.cursor = '' }
-    // A building click is the only entry point into the click chain. One connection => select it
-    // directly; more than one => the address picker. The hit test stays MapLibre's; MapView decides
-    // nothing about the selection itself.
-    const clickHouse = (e) => {
-      const feature = e.features?.[0]
-      if (!feature) return
-      if (!layerClickAllowed('building')) return
-      e.originalEvent._netHit = true
-      const ids = connIdsOf(feature.properties).map(String)
-      const pandid = String(feature.properties?.pandid ?? '')
-      if (onbuilding) { onbuilding({ pandid, connIds: ids, lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat } }); return }
-      const id = ids[0] ?? null
-      if (id) onselect?.(id)
+    // Hatch tiles (8x8) as map images; MapLibre tiles them over the fill itself.
+    // NB: addImage rejects a canvas element ("mismatched image size") — it needs ImageData.
+    function hatchImage(kind) {
+        const size = 8
+        const canvas = document.createElement("canvas")
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext("2d")
+        ctx.clearRect(0, 0, size, size)
+        ctx.strokeStyle = dv("--dv-scrim-hatch")
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        if (kind === "vertical") {
+            ctx.moveTo(2, -1)
+            ctx.lineTo(2, size + 1)
+            ctx.moveTo(6, -1)
+            ctx.lineTo(6, size + 1)
+        } else if (kind === "horizontal") {
+            ctx.moveTo(-1, 2)
+            ctx.lineTo(size + 1, 2)
+            ctx.moveTo(-1, 6)
+            ctx.lineTo(size + 1, 6)
+        } else if (kind === "diagonal") {
+            ctx.moveTo(-2, size + 2)
+            ctx.lineTo(size + 2, -2)
+            ctx.moveTo(-2, 2)
+            ctx.lineTo(2, -2)
+            ctx.moveTo(size - 2, size + 2)
+            ctx.lineTo(size + 2, size - 2)
+        } else if (kind === "cross") {
+            ctx.moveTo(2, -1)
+            ctx.lineTo(2, size + 1)
+            ctx.moveTo(6, -1)
+            ctx.lineTo(6, size + 1)
+            ctx.moveTo(-1, 2)
+            ctx.lineTo(size + 1, 2)
+            ctx.moveTo(-1, 6)
+            ctx.lineTo(size + 1, 6)
+        }
+        ctx.stroke()
+        return ctx.getImageData(0, 0, size, size)
     }
-    for (const layerId of ['houses-fill', 'houses-ext']) {
-      map.on('mouseenter', layerId, pointer)
-      map.on('mouseleave', layerId, clear)
-      map.on('click', layerId, clickHouse)
+    function addHatchImages() {
+        for (const kind of HATCH_KINDS) {
+            const id = `lux-hatch-${kind}`
+            if (kind === "solid" || map.hasImage(id)) {
+                continue
+            }
+            try {
+                map.addImage(id, hatchImage(kind), { pixelRatio: 1 })
+            } catch (error) {
+                console.warn("hatch image failed", kind, error)
+            }
+        }
     }
-    // Model transformer node: click opens its per-scope detail panel. Registered after the building
-    // handlers so a transformer wins on overlap; _netHit stops the background click from clearing it.
-    map.on('mouseenter', 'grid-nodes', pointer)
-    map.on('mouseleave', 'grid-nodes', clear)
-    map.on('click', 'grid-nodes', (e) => {
-      const feature = e.features?.[0]; if (!feature) return
-      if (!layerClickAllowed('node')) return
-      e.originalEvent._netHit = true
-      onselectnode?.(feature.properties.id)
-    })
-  }
+    // ['match', ['get','ovl'], 1, colour1, ...] with an explicit 'unknown' colour as fallback.
+    // One token for "no value for this object" (dataviz palette 8).
+    const overlayUnknown = () => dv(OVERLAY_UNKNOWN_TOKEN)
+    // A map-layer class's colour comes from the style guide, not the data. App supplies WHICH ranks exist
+    // (a data question — how many loops, how many filled classes); overlayPalette.ts supplies what colours
+    // them. App sends the ranks as a plain list, so there's no colour value anywhere that nothing reads.
+    const ovlColors = () => {
+        const out = {}
+        for (const rank of overlayPaint?.rankList ?? []) {
+            out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
+        }
+        return out
+    }
+    // DEFAULT's building colours: one shade per building type, matched on the `buildingType` property.
+    const buildingTypeColor = () => {
+        const expr = ["match", ["get", "buildingType"]]
+        for (const type of BUILDING_TYPES) {
+            expr.push(type, dv(BUILDING_TYPE_TOKENS[type]))
+        }
+        expr.push(dv(OTHER_BUILDING_TOKEN))
+        return expr
+    }
+    // DEFAULT's building fill opacity per zoom level. The legend's building-type swatches take the same
+    // opacity, so a swatch shows the shade the map paints over the basemap rather than the bare token.
+    const BUILDING_FILL_OPACITY_STOPS = [
+        [13, 0.45],
+        [16, 0.62],
+        [19, 0.7],
+    ]
+    const BUILDING_FILL_OPACITY = [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        ...BUILDING_FILL_OPACITY_STOPS.flat(),
+    ]
+    function buildingFillOpacityAt(zoom) {
+        const stops = BUILDING_FILL_OPACITY_STOPS
+        if (zoom <= stops[0][0]) {
+            return stops[0][1]
+        }
+        for (let index = 1; index < stops.length; index++) {
+            const [fromZoom, fromOpacity] = stops[index - 1]
+            const [toZoom, toOpacity] = stops[index]
+            if (zoom <= toZoom) {
+                return (
+                    fromOpacity
+                    + ((toOpacity - fromOpacity) * (zoom - fromZoom))
+                        / (toZoom - fromZoom)
+                )
+            }
+        }
+        return stops[stops.length - 1][1]
+    }
+    // Same map-layer colour on the 3D+ roofs. 2D colours `houses-fill`, 3D colours `houses-ext`, and 3D+
+    // sets that extrusion's opacity to 0 since the three.js roofs sit on top of it — without this block,
+    // 3D+ would stay LUX teal under any map layer. One source for all three: the same `overlayPaint.ranks`
+    // and style-guide table, written out here as pandid -> colour because a three.js material can't read a
+    // MapLibre expression.
+    function applyRoofColors() {
+        if (!map || !roofsOn) {
+            return
+        }
+        // Selection wins over the map-layer colour, on all three surfaces. A three.js material can't read an
+        // expression, so the selected buildings are just written last into the same table — one rule, and
+        // 3D+ needs no selection logic of its own.
+        const selectedIds = selPandIds()
+        if (!overlayActive()) {
+            const colors = {}
+            for (const [pandid, type] of Object.entries(
+                overlayPaint?.buildingTypes ?? {},
+            )) {
+                colors[pandid] = dv(BUILDING_TYPE_TOKENS[type])
+            }
+            for (const pandid of selectedIds) {
+                colors[pandid] = selColor()
+            }
+            setRoofColors(map, { colors, fallback: dv(OTHER_BUILDING_TOKEN) })
+            return
+        }
+        const colors = {}
+        for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
+            colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
+        }
+        for (const pandid of selectedIds) {
+            colors[pandid] = selColor()
+        }
+        setRoofColors(map, { colors, fallback: overlayUnknown() })
+    }
+    function ovlMatch(table, fallback) {
+        const expr = ["match", ["get", "ovl"]]
+        for (const [rank, val] of Object.entries(table ?? {})) {
+            expr.push(Number(rank), val)
+        }
+        if (expr.length === 2) {
+            return fallback
+        } // no ranks -> no data-driven expression
+        expr.push(fallback)
+        return expr
+    }
+    // `applyOverlayPaint` sets only paint properties; `applyOverlay` does that plus re-uploading the two
+    // sources. Needed because selection now shares the same paints (extrusion, transformer node): a click
+    // must repaint them without re-sending the geojson, so applySelection calls only the paint half.
+    function applyOverlayPaint() {
+        if (!map || !loaded) {
+            return
+        }
+        // Debug handle next to window.__zeroMap: lets map-layer state be read without a screenshot
+        // (WebGL screenshots freeze — DOM/queryRenderedFeatures is the reliable route).
+        if (typeof window !== "undefined") {
+            window.__zeroOverlay = overlayPaint
+        }
+        const overlayIsActive = overlayActive()
+        const colors = overlayIsActive ? ovlColors() : null
+        const widths = overlayIsActive ? overlayPaint.widths : null
+        if (map.getLayer("houses-fill")) {
+            map.setPaintProperty(
+                "houses-fill",
+                "fill-color",
+                overlayIsActive
+                    ? ovlMatch(colors, overlayUnknown())
+                    : buildingTypeColor(),
+            )
+            map.setPaintProperty(
+                "houses-fill",
+                "fill-opacity",
+                overlayIsActive
+                    ? [
+                          "interpolate",
+                          ["linear"],
+                          ["zoom"],
+                          13,
+                          0.5,
+                          16,
+                          0.62,
+                          19,
+                          0.68,
+                      ]
+                    : BUILDING_FILL_OPACITY,
+            )
+        }
+        if (map.getLayer("houses-line")) {
+            map.setPaintProperty(
+                "houses-line",
+                "line-color",
+                overlayIsActive
+                    ? ovlMatch(colors, overlayUnknown())
+                    : tok("--lux-accent-strong", "#6cc5c9"),
+            )
+            map.setPaintProperty(
+                "houses-line",
+                "line-width",
+                overlayIsActive ? ovlMatch(widths, 0.6) : 0.6,
+            )
+            map.setPaintProperty(
+                "houses-line",
+                "line-opacity",
+                overlayIsActive ? 0.95 : 0.8,
+            )
+        }
+        if (map.getLayer("houses-ext")) {
+            const extBase = overlayIsActive
+                ? ovlMatch(colors, overlayUnknown())
+                : buildingTypeColor()
+            map.setPaintProperty(
+                "houses-ext",
+                "fill-extrusion-color",
+                withSel(isSelPand(), selColor(), extBase),
+            )
+        }
+        const is3d = viewDim === "3d" || viewDim === "3dplus"
+        if (map.getLayer("houses-ovl-hatch")) {
+            map.setLayoutProperty(
+                "houses-ovl-hatch",
+                "visibility",
+                overlayIsActive && !is3d ? "visible" : "none",
+            )
+        }
+        // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
+        applyRoofColors()
+        // Transformer nodes colour too under CONGESTION / GRID_NEIGHBOURS.
+        if (map.getLayer("grid-nodes")) {
+            const nodeOn =
+                overlayIsActive
+                && overlayPaint.nodeRanks
+                && Object.keys(overlayPaint.nodeRanks).length > 0
+            const nodeBase = nodeOn
+                ? ovlMatch(colors, overlayUnknown())
+                : gnTypeColor()
+            map.setPaintProperty(
+                "grid-nodes",
+                "circle-color",
+                withSel(isSelNode(), selColor(), nodeBase),
+            )
+            // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
+            // map layer already colours these nodes too (colourblind rule).
+            map.setPaintProperty(
+                "grid-nodes",
+                "circle-radius",
+                withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS),
+            )
+            map.setPaintProperty(
+                "grid-nodes",
+                "circle-stroke-width",
+                withSel(isSelNode(), 3.5, 2),
+            )
+        }
+    }
 
-  function refreshData() {
-    map.getSource('houses')?.setData(buildingsFC(geo))
-    map.getSource('grid-nodes')?.setData(nodeFC(geo))
-    refreshNeighbourhoods()
-    refreshParking()
-  }
+    function applyOverlay() {
+        applyOverlayPaint()
+        if (!map || !loaded) {
+            return
+        }
+        applyParking()
+        map.getSource("houses")?.setData(buildingsFC(geo))
+        map.getSource("grid-nodes")?.setData(nodeFC(geo))
+    }
 
-  // View: 2D (flat), 3D (extrusion + isometric tilt), 3D+ (real LoD2.2 roofs).
-  let roofsOn = false
-  /**
-   * Puts the point layers back on top after a 3D+ mount.
-   *
-   * Why this is needed: the roof layer is `renderingMode: '3d'` and is added at the back of the style
-   * (roofs.js) — deliberately, since ground shapes shouldn't sit over a building. But that also puts the
-   * roofs above the point layers, which need to stay on top. MapLibre draws everything after the first 3D
-   * layer without a depth test, purely in style order, so "on top" here literally means "later in the
-   * list" — without this, the selection ring would disappear under the roof in 3D.
-   *
-   * `moveLayer(id)` with no second argument puts a layer at the back; iterating in source order keeps
-   * their relative stacking intact (ring below transformer node).
-   */
-  function raiseMarkers() {
-    if (!map || !map.getLayer(ROOF_LAYER_ID)) return
-    for (const id of MARKER_LAYERS) if (map.getLayer(id)) map.moveLayer(id)
-  }
-  /**
-   * Mount the 3D+ roofs and set `roofsOn`. Returns `false` if the area changed while loading — that result
-   * is then stale and the caller must do nothing further with it.
-   *
-   * `force` re-fetches the geometry even though the layer is already up: that is what a scenario switch
-   * needs, because there WHICH buildings are drawn changes without the view changing.
-   */
-  async function mountRoofs(force = false) {
-    const forDataset = dataset
-    const mounted = await roofsShow(map, forDataset, tok('--lux-accent-fill', '#007e84'), force).catch(() => false)
-    // If the area changes while the geometry loads, this result is stale: writing it into `roofsOn` anyway
-    // turned a successful new mount back to `false`, and 3D+ looked empty.
-    if (forDataset !== dataset) return false
-    roofsOn = mounted
-    // The heights only exist AFTER this mount, and `houses-ext` — 3D+'s click target — reads them from the
-    // feature property `h`. So rewrite the source, in both directions: on a successful mount they are added,
-    // on a failed one they belong out. Without this the first 3D+ switch stays click-less.
-    if (map.getSource('houses')) map.getSource('houses').setData(buildingsFC(geo))
-    if (roofsOn) { raiseMarkers(); applyRoofColors() }
-    return true
-  }
-
-  async function setViewDim(dim) {
-    if (!map || !loaded) return
-    const is3d = dim === '3d' || dim === '3dplus'
-    const wantRoofs = dim === '3dplus'
-
-    // Roofs (3D+): try to show them. If that works, the extrusion stays in the stack but invisible
-    // (opacity 0) as the hover/click target UNDER the roofs — since WP1 it takes its height from that same
-    // response (see `houses-ext` in addLayersOnce).
+    // Selection on the map: the object colours, and a ring sits on top of it.
+    // selection = { pandid, pandids:[...], gcIds:[...], activeGcId, nodeId }.
     //
-    // THE FALLBACK BELOW HAS BECOME AN EMPTY SHELL. "If the area has no 3D, fall back to the visible
-    // extrusion so 3D+ is never an empty map" — that worked when the height came from a DIFFERENT file than
-    // the roofs. Now they come from the same response, so no roofs = no heights = an empty extrusion. The
-    // lines stay because they will be correct again as soon as WP6a sources the height elsewhere; what is
-    // gone is the promise.
-    if (wantRoofs) {
-      if (!(await mountRoofs())) return   // gebied gewisseld tijdens het laden; deze uitkomst is oud
-    } else if (roofsOn) {
-      roofsHide(map); roofsOn = false
+    // Two cues, not one — they don't mean the same thing:
+    //
+    //   COLOUR says WHICH OBJECT is selected. The object itself colours — the building (2D fill, 3D
+    //   extrusion, and 3D+ roof) and the transformer node. One selection colour for both: `--lux-map-selected`.
+    //
+    //   THE RING (`sel-gc`) says WHICH ADDRESS is active. A circle with a transparent fill and an accent
+    //   border, one per connection of the selected building: radius 8 + border 3 for the active address, 5
+    //   + 1.6 for the rest. Colour can't carry this — a building is one shape even with five connections in
+    //   it, so a coloured polygon has nowhere to put `activeGcId`. The ring is the only place on the map
+    //   that shows it; the right-hand panel is the other.
+    //
+    // The two overlap on purpose: the shape underneath is the SELECTION, the ring on top is the ADDRESS
+    // within that selection.
+    //
+    // Colourblind rule: colour never carries this alone. The building keeps its thick outline, the
+    // transformer grows and gets a thicker halo, and the ring is shape by definition — needed because an
+    // active map layer's class-1 viridis colour (#fde725) sits close to this selection yellow (#ffff00),
+    // and shape is what tells them apart.
+    /** The rings: one point per connection of the selected building, `active` = 1 for the open address. */
+    function selGcFC() {
+        const ids = new Set(selection?.gcIds ?? [])
+        if (!ids.size) {
+            return { type: "FeatureCollection", features: [] }
+        }
+        const active = selection?.activeGcId ?? null
+        return {
+            type: "FeatureCollection",
+            features: (geo?.connections ?? [])
+                .filter((conn) => ids.has(conn.id))
+                .map((conn) => ({
+                    type: "Feature",
+                    geometry: {
+                        type: "Point",
+                        coordinates: [conn.lon, conn.lat],
+                    },
+                    properties: {
+                        id: conn.id,
+                        active: conn.id === active ? 1 : 0,
+                    },
+                })),
+        }
     }
-    const roofsShown = wantRoofs && roofsOn
+    const selColor = () => dv("--lux-map-selected")
+    /** A FILTER selection can cover multiple buildings; a single building click counts as a list of one. */
+    function selPandIds() {
+        return selection?.pandids?.length
+            ? selection.pandids.map(String)
+            : selection?.pandid
+              ? [String(selection.pandid)]
+              : []
+    }
+    // Predicates per object kind. `to-string` because the engine serves node/connection ids both numeric
+    // (e.g. survey-derived connections) and textual, and `in` doesn't compare across types.
+    const isSelPand = () => ["in", ["get", "pandid"], ["literal", selPandIds()]]
+    // Asset shapes also light up on a bare click on a connection (selection.gcId), not only when that
+    // connection sits in a building, filter, or e-hub selection. Each asset is one feature (MultiPolygon),
+    // so all four turbines of a wind farm light up together.
+    const selAssetIds = () => {
+        const ids = (selection?.gcIds ?? []).map(String)
+        if (selection?.gcId && !ids.includes(String(selection.gcId))) {
+            ids.push(String(selection.gcId))
+        }
+        return ids
+    }
+    const isSelAsset = () => [
+        "in",
+        ["to-string", ["get", "id"]],
+        ["literal", selAssetIds()],
+    ]
+    const isSelNode = () => [
+        "in",
+        ["to-string", ["get", "id"]],
+        ["literal", selection?.nodeId ? [String(selection.nodeId)] : []],
+    ]
+    const withSel = (pred, whenSelected, whenNot) => [
+        "case",
+        pred,
+        whenSelected,
+        whenNot,
+    ]
 
-    if (map.getLayer('houses-fill')) map.setLayoutProperty('houses-fill', 'visibility', is3d ? 'none' : 'visible')
-    if (map.getLayer('houses-line')) map.setLayoutProperty('houses-line', 'visibility', is3d ? 'none' : 'visible')
-    // The hatch layer belongs to the 2D fill; in 3D the extrusion carries the map-layer colour.
-    if (map.getLayer('houses-ovl-hatch')) map.setLayoutProperty('houses-ovl-hatch', 'visibility', !is3d && overlayActive() ? 'visible' : 'none')
-    // The two selection layers are 2D fills; in 3D(+) the extrusion/roof carries the selection colour instead.
-    if (map.getLayer('houses-sel-fill')) map.setLayoutProperty('houses-sel-fill', 'visibility', is3d ? 'none' : 'visible')
-    if (map.getLayer('houses-sel')) map.setLayoutProperty('houses-sel', 'visibility', is3d ? 'none' : 'visible')
-    if (map.getLayer('houses-ext')) {
-      map.setLayoutProperty('houses-ext', 'visibility', is3d ? 'visible' : 'none')
-      map.setPaintProperty('houses-ext', 'fill-extrusion-opacity', roofsShown ? 0 : 0.9)
+    function applySelection() {
+        if (!map || !loaded) {
+            return
+        }
+        const pands = selPandIds()
+        const inPands = ["in", ["get", "pandid"], ["literal", pands]]
+        if (map.getLayer("houses-sel-fill")) {
+            map.setFilter("houses-sel-fill", inPands)
+        }
+        if (map.getLayer("houses-sel")) {
+            map.setFilter("houses-sel", inPands)
+            map.setPaintProperty(
+                "houses-sel",
+                "line-color",
+                tok("--lux-accent-strong", "#6cc5c9"),
+            )
+        }
+        // The rings have their own source: which connections are in it depends on the selection, not the
+        // buildings. `line-color` above and `circle-stroke-color` here both read --lux-accent-strong, which
+        // differs per theme — retokenize() re-sets both through this path.
+        if (map.getLayer("gis-asset-sel-fill")) {
+            map.setFilter("gis-asset-sel-fill", isSelAsset())
+        }
+        if (map.getLayer("nbh-sel-fill")) {
+            map.setFilter("nbh-sel-fill", isSelAsset())
+        }
+        map.getSource("sel-gc")?.setData(selGcFC())
+        if (map.getLayer("sel-gc")) {
+            map.setPaintProperty(
+                "sel-gc",
+                "circle-stroke-color",
+                tok("--lux-accent-strong", "#6cc5c9"),
+            )
+        }
+        // The extrusion and the transformer node share their paint property with the map layer, so they go
+        // through the same helper — the paint half, without re-uploading the sources.
+        applyOverlayPaint()
     }
 
-    // Camera: only the pitch changes (isometric for 3D(+), flat for 2D). Bearing/zoom/center stay put so
-    // orientation survives switching between 2D/3D/3D+.
-    map.easeTo({ pitch: is3d ? 60 : 0, duration: 600 })
-
-    // The view decides WHICH surfaces need light, so re-apply the sun after every switch: a freshly
-    // mounted roof then comes up already matching the clock (turning on 3D+ at 21:00 shows a low
-    // northwest sun, not midday light).
-    applySun()
-  }
-
-  // The sun: one moment, three surfaces.
-  // The clock (the play button in the header) runs through the simulated year 2025; while the shadows show
-  // and follow it, each step computes the sun position for that moment and this area, which drives:
-  //   1. light on the 3D+ roofs (three.js, in roofs.js) — the only surface whose ambient light we also
-  //      own, so the only one that can actually go dark;
-  //   2. MapLibre's own light on the 3D extrusion (`setLight`, anchor 'map' = fixed to the world, not the
-  //      camera; azimuth from north, polar = 90 - elevation). Only set when that extrusion is the
-  //      visible surface — off in 2D, and at opacity 0 under the roofs in 3D+, where re-setting a style
-  //      property every tick would just be wasted work;
-  //   3. the basemap: a raster layer, so day/night is three paint properties (brightness-max / saturation
-  //      / hue-rotate) and nothing needs redrawing.
-  //
-  // The instrument rule: with a map layer active, buildings colour by DATA VALUE (applyOverlay above). A
-  // sun that tints and dims those shapes would make that colour unreliable to read. So as soon as a map
-  // layer is active, the light falls back to neutral — pure white, full ambient strength, and all three
-  // basemap properties back to their MapLibre defaults — and the control states this in words ("layer
-  // active - light neutral"). The direction still follows the clock: white light on a coloured shape
-  // scales brightness, it can't shift hue. The demo keeps running without the instrument lying.
-  //
-  // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the light
-  // only moves while the shadows follow a playing clock — at 15 simulated minutes a second or slower, so at
-  // most one step a second (sunClock.svelte.js). A stopped clock asks for nothing — the same reason roofs.js
-  // gives for not running a 60fps loop (flicker under the half-transparent panels).
-  //
-  // What the sun is computed for: the centroid of the loaded area's own points (measured: residential
-  // 4.705/52.514, business park 4.637/51.768 — the same coordinates the roof metadata and geo file name).
-  // Over the few kilometres of one area the sun position differs ~0.01°, so the centroid is accurate
-  // enough, and it's a measured number, not an assumption.
-  const sunSite = $derived.by(() => {
-    const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
-    if (!points.length) return { lon: 4.705, lat: 52.514 } // = the map's initial centre below
-    let lon = 0, lat = 0
-    for (const point of points) { lon += point.lon; lat += point.lat }
-    return { lon: lon / points.length, lat: lat / points.length }
-  })
-  // THE SHADOWS DECIDE WHICH MOMENT LIGHTS THE MAP, not the clock. While they show, the light stands at the
-  // moment they were last drawn (`shadowHour`: it follows the clock while the year plays slowly enough and
-  // holds still on pause). While they don't, it rests at the app's opening moment — so a year playing in
-  // the header with the shadows off moves nothing on the map, not even the light's direction.
-  const sunNow = $derived.by(() => sunAtHour(shadowsVisible() ? sunClock.shadowHour : SUN_DEFAULT_HOUR, sunSite.lat, sunSite.lon))
-  const sunLookNow = $derived.by(() => sunLook(sunNow.elevation, { neutral: overlayActive() }))
-  // The extrusion is the visible surface only in 3D, and in 3D+ only when the roofs failed to mount
-  // (then 3D+ falls back to the extrusion — see setViewDim).
-  const extrusionLit = () => viewDim === '3d' || (viewDim === '3dplus' && !roofsOn)
-
-  // Only write what changes: at full daylight and full night these numbers hold still, so no style
-  // property moves at all. Around sunrise/sunset they do.
-  let lastGround = null
-  let lastMapLight = null
-  const same = (a, b, eps) => a != null && b != null && Math.abs(a - b) < eps
-
-  function applySun() {
-    if (!map || !loaded) return
-    const sun = sunNow
-    const look = sunLookNow
-    // 1. the 3D+ roofs
-    setRoofSun(map, { azimuth: sun.azimuth, elevation: sun.elevation, ...look.roof })
-    // 2. MapLibre's light on the extrusion
-    if (extrusionLit()) {
-      const azimuth = Math.round(sun.azimuth * 10) / 10
-      // Polar = 90 - elevation, clamped to the horizon: the library has no sun below the horizon (that
-      // would light the undersides). How dark the night gets is the intensity's job.
-      const polar = Math.min(90, Math.round((90 - sun.elevation) * 10) / 10)
-      const changed = !lastMapLight
-        || !same(lastMapLight.azimuth, azimuth, 0.15) || !same(lastMapLight.polar, polar, 0.15)
-        || !same(lastMapLight.intensity, look.mapLight.intensity, 0.01)
-        || lastMapLight.color !== look.mapLight.color
-      if (changed) {
-        lastMapLight = { azimuth, polar, intensity: look.mapLight.intensity, color: look.mapLight.color }
-        // MapLibre's shadow faces take the light's COMPLEMENTARY colour (one rule in its shader), so a
-        // warm sun gives blue shadow sides, and ambient is fixed at 0.03 — flat blocks can never go
-        // truly dark. That's the library's behaviour, not a choice made here.
-        map.setLight({ anchor: 'map', position: [1.15, azimuth, polar], color: look.mapLight.color, intensity: look.mapLight.intensity })
-      }
+    // Grid layers: lines per voltage class (colour+width+dash). MapLibre can't drive dash from data, so
+    // there's a separate line layer per voltage tier (LV/MV solid, HV/EHV dashed). No stations any more —
+    // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any. `NET_LAYERS` is at the
+    // top of this file, with the stack order it belongs to.
+    function addNetLayers() {
+        if (!net || map.getSource("net")) {
+            return
+        }
+        map.addSource("net", { type: "geojson", data: netFC(net) })
+        // The lowest ground layer that exists; with none, the cables are the bottom layer anyway. 'base' is
+        // not in GROUND_ORDER, so this can never put them under the basemap.
+        const before = GROUND_ORDER.find((id) => map.getLayer(id))
+        const notAttach = ["!=", ["get", "kind"], "attach"]
+        // LV/MV (< 50 kV): solid; colour+width encode voltage.
+        map.addLayer(
+            {
+                id: "net-line-solid",
+                type: "line",
+                source: "net",
+                filter: ["all", notAttach, ["<", ["get", "vc"], 50000]],
+                layout: {
+                    "line-cap": "round",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": vcColor(),
+                    "line-width": vcWidth,
+                    "line-opacity": 0.9,
+                },
+            },
+            before,
+        )
+        // HV (50-150 kV): thick dashed line.
+        map.addLayer(
+            {
+                id: "net-line-hv",
+                type: "line",
+                source: "net",
+                filter: [
+                    "all",
+                    notAttach,
+                    [">=", ["get", "vc"], 50000],
+                    ["<", ["get", "vc"], 220000],
+                ],
+                layout: {
+                    "line-cap": "butt",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": vcColor(),
+                    "line-width": vcWidth,
+                    "line-opacity": 0.95,
+                    "line-dasharray": [2.2, 1.4],
+                },
+            },
+            before,
+        )
+        // EHV (>= 220 kV): thickest, long dashes.
+        map.addLayer(
+            {
+                id: "net-line-ehv",
+                type: "line",
+                source: "net",
+                filter: ["all", notAttach, [">=", ["get", "vc"], 220000]],
+                layout: {
+                    "line-cap": "butt",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": vcColor(),
+                    "line-width": vcWidth,
+                    "line-opacity": 0.95,
+                    "line-dasharray": [1.6, 1.0],
+                },
+            },
+            before,
+        )
+        // Estimated attach bridges: thin dotted grey connection where the reconstruction bridges a gap.
+        map.addLayer(
+            {
+                id: "net-line-attach",
+                type: "line",
+                source: "net",
+                filter: ["==", ["get", "kind"], "attach"],
+                layout: {
+                    "line-cap": "round",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": dv("--dv-marker-attach"),
+                    "line-width": 1.2,
+                    "line-opacity": 0.7,
+                    "line-dasharray": [1, 2],
+                },
+            },
+            before,
+        )
     }
-    // 3. the basemap (raster). With a map layer active these are exactly MapLibre's defaults.
-    if (map.getLayer('base')) {
-      const ground = look.ground
-      const brightness = Math.round(ground.brightnessMax * 100) / 100
-      const saturation = Math.round(ground.saturation * 100) / 100
-      const hue = Math.round(ground.hueRotate * 10) / 10
-      if (!lastGround || !same(lastGround.bri, brightness, 0.005) || !same(lastGround.sat, saturation, 0.005) || !same(lastGround.hue, hue, 0.05)) {
-        lastGround = { bri: brightness, sat: saturation, hue }
-        map.setPaintProperty('base', 'raster-brightness-max', brightness)
-        map.setPaintProperty('base', 'raster-saturation', saturation)
-        map.setPaintProperty('base', 'raster-hue-rotate', hue)
-      }
+    function refreshNet() {
+        map.getSource("net")?.setData(netFC(net))
     }
-    // Debug handle next to window.__zeroMap / __zeroOverlay: lets the sun position be read without a
-    // screenshot (WebGL screenshots freeze — see applyOverlay).
-    if (typeof window !== 'undefined') {
-      window.__zeroSun = {
-        hour: sun.hour, step: sun.step, dayOfYear: sun.dayOfYear, offsetHours: sun.offsetHours,
-        local: `${String(sun.date).padStart(2, '0')}-${String(sun.month + 1).padStart(2, '0')}-2025 ${String(sun.hours).padStart(2, '0')}:${String(sun.minutes).padStart(2, '0')}`,
-        elevation: sun.elevation, azimuth: sun.azimuth, phase: look.phase, neutral: look.neutral,
-        site: sunSite, playing: sunClock.playing, viewDim, roofsOn,
-        roof: look.roof, mapLight: look.mapLight, ground: look.ground,
-      }
+    function applyNetVisibility() {
+        if (!map) {
+            return
+        }
+        for (const id of NET_LAYERS) {
+            if (map.getLayer(id)) {
+                map.setLayoutProperty(
+                    id,
+                    "visibility",
+                    showNet ? "visible" : "none",
+                )
+            }
+        }
     }
-  }
+    // Click a transformer -> show its load detail (congestion). No feeder-area computation here — that's a
+    // data/engine concern (a sum over building->transformer links), not something the UI invents.
+    let selected = $state(null)
+    function clearSelection() {
+        selected = null
+        clearHighlight()
+    }
 
-  function retokenize() {
-    if (!map) return
-    if (map.getLayer('grid-nodes')) map.setPaintProperty('grid-nodes', 'circle-stroke-color', tok('--lux-surface', '#1d1d1b'))
-    // Building and node colours live in applyOverlay: it picks between the LUX tokens (DEFAULT) and the
-    // map-layer scale, so a theme switch doesn't override an active map layer.
-    applyOverlay()
-    applySelection()
-  }
+    // Grid congestion (national capacity map): feeder-area choropleth, offtake or feed-in.
+    const congestieFC = (congestie) =>
+        congestie && congestie.type === "FeatureCollection"
+            ? congestie
+            : { type: "FeatureCollection", features: [] }
+    // Same four classes as the congestion layer, one definition: dataviz-tokens.css palette 4 (3 = queue/over, 0 = ample).
+    const congColor = (mode) => [
+        "match",
+        ["get", mode],
+        3,
+        dv(LOAD_TOKENS.over),
+        2,
+        dv(LOAD_TOKENS.hoog),
+        1,
+        dv(LOAD_TOKENS.matig),
+        0,
+        dv(LOAD_TOKENS.laag),
+        dv(LOAD_TOKENS.onbekend),
+    ]
+    const congOpacity = (mode) => ["case", ["<", ["get", mode], 0], 0.1, 0.34] // unknown barely visible
+    // Companion cue: outline width steps with the class, so the choropleth still reads without colour —
+    // the same trick as overlays.ts' `lineWidth`.
+    const congWidth = (mode) => [
+        "match",
+        ["get", mode],
+        3,
+        3.4,
+        2,
+        2.4,
+        1,
+        1.6,
+        0,
+        0.8,
+        0.6,
+    ]
+    function addCongestieLayers() {
+        if (!congestie || map.getSource("congestie")) {
+            return
+        }
+        map.addSource("congestie", {
+            type: "geojson",
+            data: congestieFC(congestie),
+        })
+        // Low in the stack (just above the basemap, below buildings/grid) so lines stay readable.
+        const before = ["houses-fill", "grid-nodes"].find((id) =>
+            map.getLayer(id),
+        )
+        map.addLayer(
+            {
+                id: "congestie-fill",
+                type: "fill",
+                source: "congestie",
+                layout: { visibility: showCongestie ? "visible" : "none" },
+                paint: {
+                    "fill-color": congColor(congMode),
+                    "fill-opacity": congOpacity(congMode),
+                },
+            },
+            before,
+        )
+        map.addLayer(
+            {
+                id: "congestie-line",
+                type: "line",
+                source: "congestie",
+                layout: { visibility: showCongestie ? "visible" : "none" },
+                paint: {
+                    "line-color": congColor(congMode),
+                    "line-width": congWidth(congMode),
+                    "line-opacity": 0.7,
+                },
+            },
+            before,
+        )
+        map.on("mouseenter", "congestie-fill", () => {
+            map.getCanvas().style.cursor = "pointer"
+        })
+        map.on("mouseleave", "congestie-fill", () => {
+            map.getCanvas().style.cursor = ""
+        })
+        map.on("click", "congestie-fill", (e) => {
+            const props = e.features?.[0]?.properties
+            if (!props) {
+                return
+            }
+            e.originalEvent._netHit = true
+            selected = { congestie: props }
+        })
+    }
+    function refreshCongestie() {
+        map.getSource("congestie")?.setData(congestieFC(congestie))
+    }
+    function applyCongestie() {
+        for (const id of ["congestie-fill", "congestie-line"]) {
+            if (!map.getLayer(id)) {
+                continue
+            }
+            map.setLayoutProperty(
+                id,
+                "visibility",
+                showCongestie ? "visible" : "none",
+            )
+        }
+        if (map.getLayer("congestie-fill")) {
+            map.setPaintProperty(
+                "congestie-fill",
+                "fill-color",
+                congColor(congMode),
+            )
+            map.setPaintProperty(
+                "congestie-fill",
+                "fill-opacity",
+                congOpacity(congMode),
+            )
+            map.setPaintProperty(
+                "congestie-line",
+                "line-color",
+                congColor(congMode),
+            )
+            map.setPaintProperty(
+                "congestie-line",
+                "line-width",
+                congWidth(congMode),
+            )
+        }
+    }
 
-  onMount(() => {
-    map = new maplibregl.Map({
-      container, style: baseStyle(),
-      center: [4.705, 52.514], zoom: 13, maxPitch: 75,
-      // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one plain
-      // attribution line under the zoom control, below in this file. The attribution itself doesn't
-      // disappear — `refreshSources()` reads the same `sources[*].attribution` that control would show.
-      attributionControl: false,
+    // Grid outages (Liander iStoringen, PC4, rolling 12 months): choropleth by outage count.
+    const storingenFC = (storingen) =>
+        storingen && storingen.type === "FeatureCollection"
+            ? storingen
+            : { type: "FeatureCollection", features: [] }
+    // 'rgba(0,0,0,0)' is MapLibre's transparent sentinel for '0 outages' — not a palette colour, stays literal.
+    const storColor = () => [
+        "step",
+        ["get", "n12"],
+        "rgba(0,0,0,0)",
+        1,
+        dv("--dv-outage-low"),
+        5,
+        dv("--dv-outage-mid"),
+        10,
+        dv("--dv-outage-high"),
+    ]
+    const storOpacity = ["case", ["<", ["get", "n12"], 1], 0.0, 0.5]
+    // Companion cue: outline width steps with the outage count.
+    const storWidth = ["step", ["get", "n12"], 0.4, 1, 0.8, 5, 1.6, 10, 2.6]
+    function addStoringenLayers() {
+        if (!storingen || map.getSource("storingen")) {
+            return
+        }
+        map.addSource("storingen", {
+            type: "geojson",
+            data: storingenFC(storingen),
+        })
+        const before = ["houses-fill", "grid-nodes"].find((id) =>
+            map.getLayer(id),
+        )
+        map.addLayer(
+            {
+                id: "storingen-fill",
+                type: "fill",
+                source: "storingen",
+                layout: { visibility: showStoringen ? "visible" : "none" },
+                paint: {
+                    "fill-color": storColor(),
+                    "fill-opacity": storOpacity,
+                },
+            },
+            before,
+        )
+        map.addLayer(
+            {
+                id: "storingen-line",
+                type: "line",
+                source: "storingen",
+                layout: { visibility: showStoringen ? "visible" : "none" },
+                paint: {
+                    "line-color": dv("--dv-outage-line"),
+                    "line-width": storWidth,
+                    "line-opacity": [
+                        "case",
+                        ["<", ["get", "n12"], 1],
+                        0.15,
+                        0.6,
+                    ],
+                },
+            },
+            before,
+        )
+        map.on("mouseenter", "storingen-fill", () => {
+            map.getCanvas().style.cursor = "pointer"
+        })
+        map.on("mouseleave", "storingen-fill", () => {
+            map.getCanvas().style.cursor = ""
+        })
+        map.on("click", "storingen-fill", (e) => {
+            const props = e.features?.[0]?.properties
+            if (!props) {
+                return
+            }
+            e.originalEvent._netHit = true
+            selected = { storing: props }
+        })
+    }
+    function refreshStoringen() {
+        map.getSource("storingen")?.setData(storingenFC(storingen))
+    }
+    function applyStoringenVisibility() {
+        for (const id of ["storingen-fill", "storingen-line"]) {
+            if (map.getLayer(id)) {
+                map.setLayoutProperty(
+                    id,
+                    "visibility",
+                    showStoringen ? "visible" : "none",
+                )
+            }
+        }
+    }
+
+    // Feeder areas: LV/MV/HV fills built bottom-up from the building->transformer link. The shape comes
+    // from the data; the map only renders it, no computation here. One level at a time (feederLevel); a
+    // click highlights the nested LV->MV->HV chain via the node_id/parent_*-ids.
+    const feedersFC = (feeders) =>
+        feeders && feeders.type === "FeatureCollection"
+            ? feeders
+            : { type: "FeatureCollection", features: [] }
+    // One definition for the app (dataviz-tokens.css palette 6). `feederVar` gives the CSS variable for the
+    // read-out card below, `feederColor` the resolved string MapLibre needs — same token, two forms.
+    const FEEDER_TOKENS = {
+        LV: "--dv-feeder-lv",
+        MS: "--dv-feeder-ms",
+        HV: "--dv-feeder-hv",
+    } // sky / violet / pink
+    const feederVar = (lvl) =>
+        `var(${FEEDER_TOKENS[lvl] || "--dv-feeder-fallback"})`
+    const feederColor = (lvl) =>
+        dv(FEEDER_TOKENS[lvl] || "--dv-feeder-fallback")
+    const FEEDER_LAYERS = [
+        "feeders-fill",
+        "feeders-line",
+        "feeders-line-est",
+        "feeders-hl",
+    ]
+    const lvlFilter = (lvl) => ["==", ["get", "level"], lvl]
+    function addFeederLayers() {
+        if (!feeders || map.getSource("feeders")) {
+            return
+        }
+        map.addSource("feeders", { type: "geojson", data: feedersFC(feeders) })
+        // Below buildings/grid (just above congestion/outages) so buildings and grid lines stay readable.
+        const before = ["houses-fill", "grid-nodes"].find((id) =>
+            map.getLayer(id),
+        )
+        const vis = showFeeders ? "visible" : "none"
+        map.addLayer(
+            {
+                id: "feeders-fill",
+                type: "fill",
+                source: "feeders",
+                filter: lvlFilter(feederLevel),
+                layout: { visibility: vis },
+                paint: {
+                    "fill-color": feederColor(feederLevel),
+                    "fill-opacity": 0.22,
+                },
+            },
+            before,
+        )
+        // Certain hierarchy = solid border; estimated (attach bridge) = dashed, honestly flagged.
+        map.addLayer(
+            {
+                id: "feeders-line",
+                type: "line",
+                source: "feeders",
+                filter: [
+                    "all",
+                    lvlFilter(feederLevel),
+                    ["==", ["get", "zeker"], true],
+                ],
+                layout: { visibility: vis },
+                paint: {
+                    "line-color": feederColor(feederLevel),
+                    "line-width": 1.4,
+                    "line-opacity": 0.85,
+                },
+            },
+            before,
+        )
+        map.addLayer(
+            {
+                id: "feeders-line-est",
+                type: "line",
+                source: "feeders",
+                filter: [
+                    "all",
+                    lvlFilter(feederLevel),
+                    ["!=", ["get", "zeker"], true],
+                ],
+                layout: { visibility: vis },
+                paint: {
+                    "line-color": feederColor(feederLevel),
+                    "line-width": 1.2,
+                    "line-opacity": 0.7,
+                    "line-dasharray": [2, 1.5],
+                },
+            },
+            before,
+        )
+        // Highlight chain (on click): above the fills, no level filter (shows LV+MV+HV together).
+        map.addLayer(
+            {
+                id: "feeders-hl",
+                type: "line",
+                source: "feeders",
+                filter: ["in", ["get", "node_id"], ["literal", []]],
+                layout: { visibility: vis },
+                paint: {
+                    "line-color": dv("--dv-feeder-highlight"),
+                    "line-width": 2.6,
+                    "line-opacity": 0.95,
+                },
+            },
+            before,
+        )
+        map.on("mouseenter", "feeders-fill", () => {
+            map.getCanvas().style.cursor = "pointer"
+        })
+        map.on("mouseleave", "feeders-fill", () => {
+            map.getCanvas().style.cursor = ""
+        })
+        map.on("click", "feeders-fill", (e) => {
+            const props = e.features?.[0]?.properties
+            if (!props) {
+                return
+            }
+            e.originalEvent._netHit = true
+            selected = { feeder: props }
+            highlightChain(props)
+        })
+    }
+    function refreshFeeders() {
+        map.getSource("feeders")?.setData(feedersFC(feeders))
+    }
+    function highlightChain(props) {
+        if (!map?.getLayer("feeders-hl")) {
+            return
+        }
+        // Chain nodes: LV -> its parent_MS + parent_HV; MV -> its parent_HV; HV -> itself.
+        const ids =
+            props.level === "LV"
+                ? [props.node_id, props.parent_MS, props.parent_HV]
+                : props.level === "MS"
+                  ? [props.node_id, props.parent_HV]
+                  : [props.node_id]
+        map.setFilter("feeders-hl", [
+            "in",
+            ["get", "node_id"],
+            ["literal", ids.filter(Boolean).map(String)],
+        ])
+    }
+    function clearHighlight() {
+        if (map?.getLayer("feeders-hl")) {
+            map.setFilter("feeders-hl", [
+                "in",
+                ["get", "node_id"],
+                ["literal", []],
+            ])
+        }
+    }
+    function applyFeeders() {
+        const vis = showFeeders ? "visible" : "none"
+        for (const id of FEEDER_LAYERS) {
+            if (map.getLayer(id)) {
+                map.setLayoutProperty(id, "visibility", vis)
+            }
+        }
+        if (!map.getLayer("feeders-fill")) {
+            return
+        }
+        const color = feederColor(feederLevel)
+        map.setFilter("feeders-fill", lvlFilter(feederLevel))
+        map.setPaintProperty("feeders-fill", "fill-color", color)
+        map.setFilter("feeders-line", [
+            "all",
+            lvlFilter(feederLevel),
+            ["==", ["get", "zeker"], true],
+        ])
+        map.setPaintProperty("feeders-line", "line-color", color)
+        map.setFilter("feeders-line-est", [
+            "all",
+            lvlFilter(feederLevel),
+            ["!=", ["get", "zeker"], true],
+        ])
+        map.setPaintProperty("feeders-line-est", "line-color", color)
+    }
+
+    // Public EV chargers (Open Charge Map): point layer, radius ~ number of charge points.
+    const chargersFC = (chargers) =>
+        chargers && chargers.type === "FeatureCollection"
+            ? chargers
+            : { type: "FeatureCollection", features: [] }
+    function addChargerLayers() {
+        if (!chargers || map.getSource("chargers")) {
+            return
+        }
+        map.addSource("chargers", {
+            type: "geojson",
+            data: chargersFC(chargers),
+        })
+        map.addLayer({
+            id: "chargers",
+            type: "circle",
+            source: "chargers",
+            layout: { visibility: showChargers ? "visible" : "none" },
+            paint: {
+                "circle-radius": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    11,
+                    [
+                        "min",
+                        7,
+                        [
+                            "+",
+                            3,
+                            ["*", 0.4, ["coalesce", ["get", "points"], 1]],
+                        ],
+                    ],
+                    16,
+                    [
+                        "min",
+                        12,
+                        [
+                            "+",
+                            5,
+                            ["*", 0.7, ["coalesce", ["get", "points"], 1]],
+                        ],
+                    ],
+                ],
+                "circle-color": dv("--dv-marker-charger"),
+                "circle-opacity": 0.85,
+                "circle-stroke-width": 1.5,
+                "circle-stroke-color": dv("--dv-marker-charger-halo"),
+            },
+        })
+        map.on("mouseenter", "chargers", () => {
+            map.getCanvas().style.cursor = "pointer"
+        })
+        map.on("mouseleave", "chargers", () => {
+            map.getCanvas().style.cursor = ""
+        })
+        map.on("click", "chargers", (e) => {
+            const props = e.features?.[0]?.properties
+            if (!props) {
+                return
+            }
+            e.originalEvent._netHit = true
+            selected = {
+                charger: {
+                    title: props.title,
+                    town: props.town,
+                    kw: props.kw,
+                    totkw: props.totkw,
+                    points: props.points,
+                },
+            }
+        })
+    }
+    function refreshChargers() {
+        map.getSource("chargers")?.setData(chargersFC(chargers))
+    }
+
+    // Standalone assets with their own outline: charger, solar farm, wind farm, and grid battery. They come
+    // from /geo.connections with a `gisType` and a `polygon`. Not to be confused with the Open Charge Map
+    // layer above, which is unrelated real-world context.
+    //
+    // Only present while active: deactivating a connection removes it from /geo, so the "active chargers in
+    // area" slider makes chargers appear and disappear as App re-reads /geo after every change.
+    //
+    // The shape is the click target, not just the dot: the dot stays as a handle when zoomed far out (a
+    // charger outline is then a couple of pixels), but both layers open the same connection.
+    const GIS_ASSET_TYPES = ["CHARGER", "SOLARFARM", "WINDFARM", "BATTERY"]
+    const gisAssetsOf = (geo) =>
+        (geo?.connections ?? []).filter(
+            (conn) =>
+                GIS_ASSET_TYPES.includes(conn.gisType)
+                && (conn.polygons ?? []).some(
+                    (ring) => (ring ?? []).length > 2,
+                ),
+        )
+    // A connection is ONE feature, even with multiple shapes: a wind farm carries four turbines that should
+    // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
+    // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
+    // footprints get.
+    const closedRing = (rawRing) => {
+        const ring = rawRing.map(([lat, lon]) => [lon, lat])
+        const first = ring[0]
+        const last = ring[ring.length - 1]
+        if (first[0] !== last[0] || first[1] !== last[1]) {
+            ring.push([first[0], first[1]])
+        }
+        return ring
+    }
+    const gisAreasFC = (geo) => ({
+        type: "FeatureCollection",
+        features: gisAssetsOf(geo).map((conn) => ({
+            type: "Feature",
+            geometry: {
+                type: "MultiPolygon",
+                coordinates: (conn.polygons ?? [])
+                    .filter((ring) => (ring ?? []).length > 2)
+                    .map((ring) => [closedRing(ring)]),
+            },
+            properties: { id: conn.id, gisType: conn.gisType },
+        })),
     })
-    // Zoom control: MapLibre's own NavigationControl (no custom build when the framework already has
-    // one); no compass. The CSS at the end of this file shifts the corner left so the button doesn't
-    // disappear under the right rail — it belongs at the bottom-right of the MAP, not the window.
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'bottom-right')
-    if (typeof window !== 'undefined') window.__zeroMap = map // debug handle
-    // Any style/source change (basemap swap, layer added) can change the source list.
-    map.on('styledata', refreshSources)
-    map.on('zoomend', () => { legendZoom = map.getZoom() })
-    map.on('load', () => {
-      loaded = true
-      map.resize()
-      addLayersOnce()      // overlays first...
-      applyBase(basemap)   // ...then the basemap underneath them
-      refreshSources()
-      if (geo) { refreshData(); fitIfNewArea(geo) }
-      if (congestie) addCongestieLayers()
-      if (storingen) addStoringenLayers()
-      if (feeders) addFeederLayers()
-      if (net) addNetLayers()
-      if (chargers) addChargerLayers()
-      if (geo) addGisAssetLayers()
-      applyOverlay()
-      applySelection()
-      if (viewDim !== '2d') setViewDim(viewDim)
-    })
-    const resizeObserver = new ResizeObserver(() => map?.resize())
-    resizeObserver.observe(container)
-    setTimeout(() => map?.resize(), 300)
-    // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
-    const themeObserver = new MutationObserver(() => retokenize())
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    // The clock timer lives in the store so the button can start it without knowing about the map, so it
-    // must be stopped here too: once the map is gone there's nothing left to light.
-    return () => { sunPause(); themeObserver.disconnect(); resizeObserver.disconnect(); map?.remove() }
-  })
+    // One colour per kind, as a MapLibre match on the same property /geo sends along.
+    const byGisType = (suffix, fallback) => [
+        "match",
+        ["get", "gisType"],
+        "CHARGER",
+        dv("--dv-gis-charger" + suffix),
+        "SOLARFARM",
+        dv("--dv-gis-solarfarm" + suffix),
+        "WINDFARM",
+        dv("--dv-gis-windfarm" + suffix),
+        "BATTERY",
+        dv("--dv-gis-battery" + suffix),
+        dv(fallback),
+    ]
 
-  // React to prop changes (each effect reads only its own state -> no cross-triggers).
-  $effect(() => { const nextBasemap = basemap; if (map && loaded) applyBase(nextBasemap) })
-  $effect(() => { const nextViewDim = viewDim; if (map && loaded) setViewDim(nextViewDim) })
-  // (An effect used to sit here that pushed the BAG footprints into roofs.js, because the 3D+ layer had to
-  // reconstruct from them which triangle belonged to which building. `/buildings-3d` delivers the surfaces
-  // per building, so that link — and this second data source for it — no longer exists.)
-  $effect(() => {
-    const nextGeo = geo
-    if (!map || !loaded || !nextGeo) return
-    refreshData()
-    refreshGisAssets()   // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
-    // ...and that applies just as much to the BUILDINGS. A scenario can pause a connection; the server only
-    // draws a building while one is active, so if 3D+ is on the geometry has to be fetched again. App reads
-    // /geo after every edit, so this effect is exactly the moment. `force` bypasses the "already mounted"
-    // gate, which would otherwise filter out precisely this change.
-    if (roofsOn) mountRoofs(true)
-    fitIfNewArea(nextGeo)   // alleen bij een ANDER gebied — zie fitIfNewArea
-  })
-  // Grid layer: create the layers on first arrival, refresh only the data after that. Visibility is separate.
-  $effect(() => {
-    const netDep = net // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !netDep) return
-    if (map.getSource('net')) refreshNet(); else addNetLayers()
-  })
-  $effect(() => {
-    const chargersDep = chargers // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !chargersDep) return
-    if (map.getSource('chargers')) refreshChargers(); else addChargerLayers()
-  })
-  $effect(() => { const showChargersDep = showChargers; if (map && loaded) applyChargerVisibility() }) // eslint-disable-line no-unused-vars
-  $effect(() => {
-    const congestieDep = congestie // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !congestieDep) return
-    if (map.getSource('congestie')) refreshCongestie(); else addCongestieLayers()
-  })
-  $effect(() => { const showCongestieDep = showCongestie, congModeDep = congMode; if (map && loaded) applyCongestie() }) // eslint-disable-line no-unused-vars
-  $effect(() => {
-    const storingenDep = storingen // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !storingenDep) return
-    if (map.getSource('storingen')) refreshStoringen(); else addStoringenLayers()
-  })
-  $effect(() => { const showStoringenDep = showStoringen; if (map && loaded) applyStoringenVisibility() }) // eslint-disable-line no-unused-vars
-  $effect(() => {
-    const feedersDep = feeders // eslint-disable-line no-unused-vars
-    if (!map || !loaded || !feedersDep) return
-    if (map.getSource('feeders')) refreshFeeders(); else addFeederLayers()
-  })
-  $effect(() => { const showFeedersDep = showFeeders, feederLevelDep = feederLevel; if (map && loaded) applyFeeders() }) // eslint-disable-line no-unused-vars
-  $effect(() => { const showNetDep = showNet; if (map && loaded) applyNetVisibility() }) // eslint-disable-line no-unused-vars
-  // Map-layer choice: re-set colour + pattern + outline width in one go.
-  $effect(() => { const overlayPaintDep = overlayPaint; if (map && loaded) applyOverlay() }) // eslint-disable-line no-unused-vars
-  $effect(() => {
-    const drawingDep = drawing // eslint-disable-line no-unused-vars
-    if (!map || !loaded) return
-    refreshDrawing()
-    map.getCanvas().style.cursor = drawing?.mode ? 'crosshair' : ''
-  })
-  // Selection (building + its connections + the active address).
-  $effect(() => { const selectionDep = selection, geoDep = geo; if (map && loaded) applySelection() }) // eslint-disable-line no-unused-vars
-  // The sun: one effect for all three surfaces. It reads the computed position and its look, so it runs
-  // on every clock tick, every slider drag, every view switch, and whenever a map layer toggles.
-  // `sunClock.playing` is included only so the debug handle window.__zeroSun is correct right after a
-  // play/pause click; applySun only writes what actually changes, so this costs nothing when idle.
-  $effect(() => { const sunNowDep = sunNow, sunLookNowDep = sunLookNow, sunPlayingDep = sunClock.playing; if (map && loaded) applySun() }) // eslint-disable-line no-unused-vars
-  // Only this component knows whether the light should stay neutral (it has overlayPaint), so it writes
-  // that into the shared clock for the control to read.
-  $effect(() => { sunClock.neutral = overlayActive() })
-
-  // ── Z3 — WHAT THE LEGEND ABOVE THE MAP SHOWS ──────────────────────────────────────────────────────
-  // The original puts a "LEGENDA" box under the map with four rows and their counts:
-  // Selection · Detailed company: 13 · Standard company: 208 · Other buildings
-  // (screenshots-anylogic\chrome_qj2sOwbncI.png). We take over its SHAPE — class + name + count — but
-  // only for the classes this map actually draws: under DEFAULT, `houses-fill` paints every building
-  // type in its own shade (lib/map/buildingTypes.ts), and each type on the map gets a row.
-  //
-  // The counts are derived, not tallied during drawing: once per data change.
-  const legendBuildingCount = $derived(drawnBuildings(geo).length)
-  // The zoom level at the end of the last zoom, so a swatch can take the fill opacity the map paints at.
-  let legendZoom = $state(13)
-  /** The 2D fill is translucent, so the swatch takes its opacity at the current zoom. The 3D extrusion and
-   *  roofs are drawn nearly opaque and lit by the sun, so there the swatch stays solid. */
-  const buildingSwatchOpacity = $derived(viewDim === '2d' ? buildingFillOpacityAt(legendZoom) : 1)
-  /** Drawn buildings per DEFAULT building type; the `null` key counts those without one. */
-  const legendBuildingTypeCounts = $derived.by(() => {
-    const counts = new Map()
-    for (const building of drawnBuildings(geo)) {
-      const type = overlayPaint?.buildingTypes?.[String(building.id)] ?? null
-      counts.set(type, (counts.get(type) ?? 0) + 1)
-    }
-    return counts
-  })
-  // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
-  const legendNodeCount = $derived((geo?.gridNodes ?? []).filter((node) => node.type !== 'SUBMV').length)
-  // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
-  // click, more for a filter selection.
-  const legendSelCount = $derived(
-    selection?.pandids?.length ? selection.pandids.length : (selection?.pandid ? 1 : 0),
-  )
-  // And how many RINGS are there? Not `gcIds.length` — a ring is only drawn for connections that actually
-  // exist in `geo.connections` (with a coordinate), so count exactly what `selGcFC()` builds.
-  const legendSelRingCount = $derived.by(() => {
-    const ids = new Set(selection?.gcIds ?? [])
-    if (!ids.size) return 0
-    return (geo?.connections ?? []).filter((conn) => ids.has(conn.id)).length
-  })
-
-  // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
-  // The list isn't written by hand — it's read from the map style's own sources
-  // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
-  // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
-  // display, not the attribution itself. Adding a source later just means one more `attribution:` on it;
-  // this list picks it up automatically. Order: the basemap ('base') first, then the rest in style order,
-  // duplicates removed.
-  const BASE_SOURCE_ID = 'base'
-  let mapSources = $state([])
-  function refreshSources() {
-    if (!map) return
-    let style
-    try { style = map.getStyle() } catch { return }   // style not ready yet: the next styledata picks it up
-    const entries = Object.entries(style?.sources ?? {})
-    const result = []
-    for (const [id, source] of entries) {
-      const text = typeof source?.attribution === 'string' ? source.attribution.trim() : ''
-      if (!text) continue
-      result.push({ id, text, isBase: id === BASE_SOURCE_ID })
-    }
-    result.sort((a, b) => Number(b.isBase) - Number(a.isBase))
-    const seen = new Set()
-    const deduped = result.filter((entry) => (seen.has(entry.text) ? false : (seen.add(entry.text), true)))
-    // Only write if something actually changed: `styledata` fires often.
-    if (deduped.length !== mapSources.length || deduped.some((entry, index) => entry.text !== mapSources[index]?.text)) {
-      mapSources = deduped
-    }
-  }
-
-  // The chosen map layer in the legend: the layer already coloured the buildings, but the legend used to
-  // stay silent about it, so colour alone carried the meaning until high zoom (where the rank number
-  // appears on the building). This group adds the two colourless carriers: the class name in words and
-  // the count in digits.
-  const overlayId = $derived(overlayPaint?.id ?? 'DEFAULT')
-  const overlayOn = $derived(!!overlayId && overlayId !== 'DEFAULT')
-  // Counted from the same rank table the map paints with, so the legend can't quote a different number
-  // than what's on screen.
-  const overlayCounts = $derived.by(() => {
-    const counts = new Map()
-    for (const rank of Object.values(overlayPaint?.ranks ?? {})) counts.set(rank, (counts.get(rank) ?? 0) + 1)
-    // PARKING_TYPE also colours parking spaces, which aren't in `ranks` (that's buildings). The legend
-    // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
-    // show a 0 while the map still draws it.
-    if (overlayId === 'PARKING_TYPE') {
-      for (const space of geo?.parkingSpaces ?? []) {
-        const ordinal = ordinalOf('PARKING_TYPE', space.type)
-        if (ordinal != null) counts.set(ordinal + 1, (counts.get(ordinal + 1) ?? 0) + 1)
-      }
-    }
-    return counts
-  })
-  /** What the "no value" row is measured against: everything this layer can colour. */
-  const legendUnitCount = $derived(legendBuildingCount
-    + (overlayId === 'PARKING_TYPE' ? (geo?.parkingSpaces ?? []).length : 0))
-  // Each class row also carries its rank (the number drawn on the building) and its outline width, the two
-  // cues that do not depend on colour.
-  const overlayLegendGroup = $derived.by(() => {
-    if (!overlayOn) return null
-    const counts = overlayCounts
-    const rows = []
-    if (overlayId === 'GRID_NEIGHBOURS') {
-      // The ring node per rank comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-      // ring's transformers by now, so the row would end up named after a random transformer. Every ring
-      // gets a row, however many there are: the legend window scrolls.
-      const ranks = Object.keys(overlayPaint?.ringByRank ?? {}).map(Number).sort((a, b) => a - b)
-      for (const rank of ranks) {
-        rows.push({
-          label: `${t('map.overlay.loopPrefix')}${rank} · ${overlayPaint.ringByRank[rank]}`,
-          shape: 'square', color: overlayVar(overlayId, rank), count: counts.get(rank) ?? 0,
-          rank, lineWidth: overlayPaint.widths?.[rank],
+    function addGisAssetLayers() {
+        if (!geo || map.getSource("gis-assets")) {
+            return
+        }
+        map.addSource("gis-assets", { type: "geojson", data: gisAreasFC(geo) })
+        map.addLayer({
+            id: "gis-asset-fill",
+            type: "fill",
+            source: "gis-assets",
+            // 0.82 keeps white recognisably white (0.45 turned the wind farm grey against a dark basemap;
+            // 0.92 made everything shout) while still taking the edge off the coloured shapes — for the wind
+            // farm this is the only lever, since nothing is lighter than white.
+            paint: {
+                "fill-color": byGisType("", "--dv-unknown"),
+                "fill-opacity": 0.82,
+            },
         })
-      }
-    } else {
-      // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
-      for (const b of bucketsFor(overlayId, projectTypeOf(dataset))) {
-        rows.push({
-          label: b.label, shape: 'square', color: overlayVar(overlayId, b.rank), count: counts.get(b.rank) ?? 0,
-          rank: b.rank, lineWidth: b.lineWidth,
+        // Selected asset: the same selection-yellow fill as a selected building (--lux-map-selected), over
+        // its own colour. Only the filter moves (applySelection); colour and opacity are fixed, since this is one class.
+        map.addLayer({
+            id: "gis-asset-sel-fill",
+            type: "fill",
+            source: "gis-assets",
+            filter: ["in", ["to-string", ["get", "id"]], ["literal", []]],
+            paint: {
+                "fill-color": dv("--lux-map-selected"),
+                "fill-opacity": 0.95,
+            },
         })
-      }
+        map.addLayer({
+            id: "gis-asset-line",
+            type: "line",
+            source: "gis-assets",
+            paint: {
+                "line-color": byGisType("-line", "--dv-unknown"),
+                "line-width": 1.5,
+            },
+        })
+        map.on("mouseenter", "gis-asset-fill", () => {
+            map.getCanvas().style.cursor = "pointer"
+        })
+        map.on("mouseleave", "gis-asset-fill", () => {
+            map.getCanvas().style.cursor = ""
+        })
+        map.on("click", "gis-asset-fill", (e) => {
+            const id = e.features?.[0]?.properties?.id
+            if (!id) {
+                return
+            }
+            if (!layerClickAllowed("asset")) {
+                return
+            }
+            e.originalEvent._netHit = true // the background click below must not clear this selection again
+            onselect?.(String(id))
+        })
     }
-    // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
-    // with a 0 would suggest a class the map doesn't draw.
-    let ranked = 0
-    for (const count of counts.values()) ranked += count
-    const unknown = Math.max(0, legendUnitCount - ranked)
-    // The unknown row may appear here on its own: a model with no MS ring at all colours everything grey
-    // under grid-neighbours, and a silent legend is worse than one row explaining why. Hence testing
-    // rows OR unknown, not rows alone.
-    if (!rows.length && !unknown) return null
-    if (unknown) {
-      rows.push({
-        label: t('map.overlay.unknown'), shape: 'square', color: `var(${OVERLAY_UNKNOWN_TOKEN})`, count: unknown,
-        dashed: true, rank: null, lineWidth: null,
-      })
+    function refreshGisAssets() {
+        if (!map.getSource("gis-assets")) {
+            addGisAssetLayers()
+            return
+        }
+        map.getSource("gis-assets").setData(gisAreasFC(geo))
     }
-    const def = overlayDef(overlayId)
-    return {
-      title: 'KAARTLAAG',
-      note: `(${t(def.labelKey)}) ${t('map.overlay.rankHint')}`,
-      // The demo-data marker travels with the layer: if it's registered (lib/demoData.ts), this legend
-      // carries the badge too — an honesty marker belongs everywhere the classes are read, not only in
-      // the panel that chooses the layer.
-      demoId: `map.overlay.${overlayId}`,
-      rows,
-    }
-  })
 
-  // Every colour arrives as a CSS variable — the same tokens the map layers above resolve via dv(). No
-  // hex anywhere in this block, so the legend and the map can't drift apart again.
-  const legendGroups = $derived.by(() => {
-    const out = []
-    // The chosen map layer sits on top: it's the only block that changes when you pick a different
-    // layer, so it belongs where you see it immediately.
-    if (overlayLegendGroup) out.push(overlayLegendGroup)
-    const base = []
-    if (legendSelCount) {
-      base.push({
-        label: t(legendSelCount > 1 ? 'map.legend.selectionMany' : 'map.legend.selectionOne'),
-        shape: 'square', color: 'var(--lux-map-selected)', count: legendSelCount,
-        note: t('map.legend.selectionNote'),
-      })
-    }
-    // The ring is a SECOND row, not another swatch on the same row: it counts something different
-    // (addresses, not buildings) and means something different (which address is open, not which object
-    // is selected).
-    if (legendSelRingCount) {
-      base.push({
-        label: t('map.legend.selectionRing'),
-        shape: 'ring', color: 'var(--lux-accent-strong)', count: legendSelRingCount,
-        note: t('map.legend.selectionRingNote'),
-      })
-    }
-    // With a map layer active, `houses-fill` paints the layer's class colour instead of the building-type
-    // shades, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
-    if (overlayOn) {
-      base.push({ label: t('map.legend.buildingOverlay'), shape: 'square', count: legendBuildingCount })
-    } else {
-      for (const type of BUILDING_TYPES) {
-        const count = legendBuildingTypeCounts.get(type)
-        if (!count) continue
-        base.push({
-          label: t(BUILDING_TYPE_LABEL_KEYS[type]), shape: 'square', color: `var(${BUILDING_TYPE_TOKENS[type]})`, count,
-          opacity: buildingSwatchOpacity,
-        })
-      }
-      const otherCount = legendBuildingTypeCounts.get(null)
-      if (otherCount) {
-        base.push({
-          label: t('map.legend.otherBuilding'), shape: 'square', color: `var(${OTHER_BUILDING_TOKEN})`, count: otherCount,
-          opacity: buildingSwatchOpacity,
-        })
-      }
-    }
-    if (legendNodeCount) {
-      base.push({ label: t('map.legend.trafoByType'), shape: 'dot', color: 'var(--dv-station-net)', count: legendNodeCount })
-    }
-    out.push({
-      title: t('map.legend.buildingsTitle'),
-      rows: base,
+    // Buurten (GCNeighborhood): a grid connection like any other, but its shape is an entire neighbourhood
+    // instead of a roof or a plot. It arrives the same way the four assets above do — /geo.connections with
+    // `gisType: 'NEIGHBOURHOOD'` and a polygon — and a click opens the same connection detail card a company
+    // building opens.
+    //
+    // Its own layers, not the `gis-assets` ones, for one reason: ORDER. The four assets are drawn over the
+    // buildings because they are small objects standing on the map. A buurt is the ground the buildings stand
+    // on, so at 0.82 fill it would hide a whole town and swallow every building click. These three layers go
+    // at the very bottom of OVERLAY_ORDER — under the parking shapes, under the panden — with a fill you can
+    // see through and an outline that carries the shape. Everything on top keeps its own click.
+    const nbhAreasOf = (geo) =>
+        (geo?.connections ?? []).filter(
+            (conn) =>
+                conn.gisType === "NEIGHBOURHOOD"
+                && (conn.polygons ?? []).some(
+                    (ring) => (ring ?? []).length > 2,
+                ),
+        )
+    const nbhAreasFC = (geo) => ({
+        type: "FeatureCollection",
+        features: nbhAreasOf(geo).map((conn) => ({
+            type: "Feature",
+            geometry: {
+                type: "MultiPolygon",
+                coordinates: (conn.polygons ?? [])
+                    .filter((ring) => (ring ?? []).length > 2)
+                    .map((ring) => [closedRing(ring)]),
+            },
+            properties: { id: conn.id },
+        })),
     })
 
-    // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
-    // tokens as the map layers above.
-    if (showNet && net) {
-      out.push({
-        title: t('map.legend.netTitle'),
-        rows: [
-          { label: t('map.legend.mv10'), shape: 'line', color: 'var(--dv-vclass-10kv)' },
-          { label: t('map.legend.mv2030'), shape: 'line', color: 'var(--dv-vclass-20kv)' },
-          { label: t('map.legend.hv50150'), shape: 'line', color: 'var(--dv-vclass-150kv)', dashed: true },
-          { label: t('map.legend.ehv220380'), shape: 'line', color: 'var(--dv-vclass-380kv)', dashed: true },
-          { label: t('map.legend.bridgeEstimated'), shape: 'line', color: 'var(--dv-vclass-unknown)', dashed: true },
-        ],
-      })
+    function addNeighbourhoodLayers() {
+        if (!map || map.getSource("neighbourhoods")) {
+            return
+        }
+        map.addSource("neighbourhoods", {
+            type: "geojson",
+            data: nbhAreasFC(geo),
+        })
+        map.addLayer({
+            id: "nbh-fill",
+            type: "fill",
+            source: "neighbourhoods",
+            // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the
+            // panden. Anything above ~0.3 turned the buildings on top into one flat teal field.
+            paint: {
+                "fill-color": dv("--dv-gis-neighbourhood"),
+                "fill-opacity": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    11,
+                    0.3,
+                    14,
+                    0.2,
+                    17,
+                    0.12,
+                ],
+            },
+        })
+        // Selected buurt: the same selection-yellow as a selected building, over its own colour. Only the
+        // filter moves (applySelection); colour and opacity are fixed, since this is one class.
+        map.addLayer({
+            id: "nbh-sel-fill",
+            type: "fill",
+            source: "neighbourhoods",
+            filter: ["in", ["to-string", ["get", "id"]], ["literal", []]],
+            paint: {
+                "fill-color": dv("--lux-map-selected"),
+                "fill-opacity": 0.35,
+            },
+        })
+        map.addLayer({
+            id: "nbh-line",
+            type: "line",
+            source: "neighbourhoods",
+            paint: {
+                "line-color": dv("--dv-gis-neighbourhood-line"),
+                "line-width": 2,
+                "line-opacity": 0.9,
+            },
+        })
+        map.on("mouseenter", "nbh-fill", () => {
+            map.getCanvas().style.cursor = "pointer"
+        })
+        map.on("mouseleave", "nbh-fill", () => {
+            map.getCanvas().style.cursor = ""
+        })
+        map.on("click", "nbh-fill", (e) => {
+            const id = e.features?.[0]?.properties?.id
+            if (!id) {
+                return
+            }
+            // 'neighbourhood', not 'asset': while a custom GC is being drawn a buurt click does nothing, exactly
+            // like a building click. Only the REMOVE mode's own asset shapes stay clickable there.
+            if (!layerClickAllowed("neighbourhood")) {
+                return
+            }
+            e.originalEvent._netHit = true // the background click below must not clear this selection again
+            onselect?.(String(id))
+        })
     }
-    if (showCongestie && congestie) {
-      out.push({
-        title: t('map.legend.congestionTitle'),
-        note: t(congMode === 'opwek' ? 'map.legend.congestionFeedin' : 'map.legend.congestionOfftake'),
-        rows: [
-          { label: t('map.legend.ample'), shape: 'square', color: 'var(--dv-load-low)' },
-          { label: t('map.legend.limited'), shape: 'square', color: 'var(--dv-load-mid)' },
-          { label: t('map.legend.full'), shape: 'square', color: 'var(--dv-load-high)' },
-          { label: t('map.legend.queue'), shape: 'square', color: 'var(--dv-load-over)' },
-        ],
-      })
+    function refreshNeighbourhoods() {
+        if (!map) {
+            return
+        }
+        if (!map.getSource("neighbourhoods")) {
+            addNeighbourhoodLayers()
+            return
+        }
+        map.getSource("neighbourhoods").setData(nbhAreasFC(geo))
     }
-    if (showStoringen && storingen) {
-      out.push({
-        title: t('map.legend.outagesTitle'),
-        note: t('map.legend.outagesNote'),
-        rows: [
-          { label: t('map.legend.outages14'), shape: 'square', color: 'var(--dv-outage-low)' },
-          { label: t('map.legend.outages59'), shape: 'square', color: 'var(--dv-outage-mid)' },
-          { label: t('map.legend.outages10'), shape: 'square', color: 'var(--dv-outage-high)' },
-        ],
-      })
+
+    // Parking spaces (#129): the parking-shapes half of the PARKING_TYPE map layer. The type travels in
+    // /geo.parkingSpaces and the style guide decides the colour — five classes: the three named ones plus
+    // two folded silently into "private".
+    //
+    // Buildings colour on the SAME scale, from `eigenOprit` (Buildings sheet, column `private_parking`) —
+    // see lib/overlays.ts parkingOrdinalOfBuilding. One legend, two kinds of object; that building half
+    // flows through `overlayPaint.ranks`, same as every other layer.
+    //
+    // Only visible under this map layer — without it there are no shapes, no legend, no colour without an
+    // explanation.
+    //
+    // Three cues, one of them colour: the fill, the same hatch pattern per rank that buildings carry, and
+    // an outline that grows with the rank. A shape without a type gets the unknown colour, never class 1 —
+    // same rule as every other categorical layer.
+    const PARKING_OVERLAY = "PARKING_TYPE"
+    const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
+    const parkingBuckets = () =>
+        bucketsFor(PARKING_OVERLAY, projectTypeOf(dataset))
+
+    const parkingFC = (geo) => ({
+        type: "FeatureCollection",
+        features: (geo?.parkingSpaces ?? [])
+            .filter((space) => (space.polygon ?? []).length > 2)
+            .map((space) => {
+                // /geo delivers the ring as [[lat, lon], …]; GeoJSON wants [lon, lat] — same flip as elsewhere.
+                const ordinal = ordinalOf(PARKING_OVERLAY, space.type)
+                const rank = ordinal == null ? null : ordinal + 1
+                return {
+                    type: "Feature",
+                    geometry: {
+                        type: "Polygon",
+                        coordinates: [
+                            space.polygon.map(([lat, lon]) => [lon, lat]),
+                        ],
+                    },
+                    properties: {
+                        id: space.id,
+                        type: space.type ?? null,
+                        annotation: space.annotation ?? null,
+                        ...(rank ? { ovl: rank, hatch: hatchOf(rank) } : {}),
+                    },
+                }
+            }),
+    })
+
+    /** rank -> colour, from the style-guide table; same shape as `ovlColors()`, different set of rows. */
+    const parkingColors = () => {
+        const out = {}
+        for (const b of parkingBuckets()) {
+            out[b.rank] = dv(overlayToken(PARKING_OVERLAY, b.rank))
+        }
+        return out
     }
-    if (showFeeders && feeders) {
-      const lvl = t(feederLevel === 'LV' ? 'map.level.lvTrafo' : feederLevel === 'MS' ? 'map.level.mvStation' : 'map.level.hvStation')
-      out.push({
-        title: t('map.legend.feedersTitle'),
-        note: `(${lvl})`,
-        rows: [
-          { label: t('map.legend.feederArea'), shape: 'square', color: feederVar(feederLevel) },
-          { label: t('map.legend.feederEstimated'), shape: 'line', color: feederVar(feederLevel), dashed: true },
-        ],
-      })
+    const parkingWidths = () => {
+        const out = {}
+        for (const b of parkingBuckets()) {
+            out[b.rank] = b.lineWidth
+        }
+        return out
     }
-    if (showChargers && chargers) {
-      out.push({ title: t('map.legend.chargersTitle'), rows: [{ label: t('map.legend.publicCharger'), shape: 'dot', color: 'var(--dv-marker-charger)' }] })
+
+    function addParkingLayers() {
+        if (!map || map.getSource("parking")) {
+            return
+        }
+        map.addSource("parking", { type: "geojson", data: parkingFC(geo) })
+        addHatchImages()
+        map.addLayer({
+            id: "parking-fill",
+            type: "fill",
+            source: "parking",
+            layout: { visibility: "none" },
+            paint: {
+                "fill-color": ovlMatch(parkingColors(), overlayUnknown()),
+                "fill-opacity": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    13,
+                    0.55,
+                    16,
+                    0.72,
+                    19,
+                    0.8,
+                ],
+            },
+        })
+        map.addLayer({
+            id: "parking-hatch",
+            type: "fill",
+            source: "parking",
+            filter: [
+                "all",
+                ["has", "hatch"],
+                ["!=", ["get", "hatch"], "solid"],
+            ],
+            layout: { visibility: "none" },
+            paint: {
+                "fill-pattern": [
+                    "match",
+                    ["get", "hatch"],
+                    "vertical",
+                    "lux-hatch-vertical",
+                    "horizontal",
+                    "lux-hatch-horizontal",
+                    "diagonal",
+                    "lux-hatch-diagonal",
+                    "cross",
+                    "lux-hatch-cross",
+                    "lux-hatch-vertical",
+                ],
+                "fill-opacity": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    13,
+                    0.55,
+                    17,
+                    0.85,
+                ],
+            },
+        })
+        map.addLayer({
+            id: "parking-line",
+            type: "line",
+            source: "parking",
+            layout: { visibility: "none" },
+            paint: {
+                "line-color": ovlMatch(parkingColors(), overlayUnknown()),
+                "line-width": ovlMatch(parkingWidths(), 0.6),
+                "line-opacity": 0.95,
+            },
+        })
     }
-    return out
-  })
+
+    /** Visible only while PARKING_TYPE is the chosen layer; otherwise all three layers stay off. */
+    function applyParking() {
+        if (!map || !loaded || !map.getLayer("parking-fill")) {
+            return
+        }
+        const parkingIsOn = parkingOn()
+        for (const id of ["parking-fill", "parking-hatch", "parking-line"]) {
+            if (map.getLayer(id)) {
+                map.setLayoutProperty(
+                    id,
+                    "visibility",
+                    parkingIsOn ? "visible" : "none",
+                )
+            }
+        }
+        if (!parkingIsOn) {
+            return
+        }
+        map.setPaintProperty(
+            "parking-fill",
+            "fill-color",
+            ovlMatch(parkingColors(), overlayUnknown()),
+        )
+        map.setPaintProperty(
+            "parking-line",
+            "line-color",
+            ovlMatch(parkingColors(), overlayUnknown()),
+        )
+        map.setPaintProperty(
+            "parking-line",
+            "line-width",
+            ovlMatch(parkingWidths(), 0.6),
+        )
+    }
+
+    function refreshParking() {
+        if (!map) {
+            return
+        }
+        if (!map.getSource("parking")) {
+            addParkingLayers()
+            return
+        }
+        map.getSource("parking").setData(parkingFC(geo))
+    }
+
+    function wireBackgroundClick() {
+        // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
+        // left is the background click, which clears this map's own read-out. What it does to the
+        // SELECTION is not this map's call: `onbackground` goes through the same mode router as any other
+        // click, and only the DEFAULT mode falls back to clearing it — FILTER/EHUBSELECTION never reach that
+        // branch, so a click on nothing there clears nothing.
+        map.on("click", (e) => {
+            if (e.originalEvent._netHit) {
+                return
+            }
+            const hitLayers = HIT_TEST_LAYERS.filter(
+                ([id, kind]) => map.getLayer(id) && layerClickAllowed(kind),
+            ).map(([id]) => id)
+            if (
+                hitLayers.length
+                && map.queryRenderedFeatures(e.point, { layers: hitLayers })
+                    .length
+            ) {
+                return
+            }
+            if (!drawing?.mode) {
+                clearSelection()
+            }
+            onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
+        })
+    }
+
+    const HIT_TEST_LAYERS = [
+        ["houses-fill", "building"],
+        ["houses-ext", "building"],
+        ["grid-nodes", "node"],
+        ["gis-asset-fill", "asset"],
+        ["nbh-fill", "neighbourhood"],
+    ]
+
+    function fitTo(geo) {
+        const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+        if (!points.length) {
+            return false
+        }
+        const bounds = new maplibregl.LngLatBounds()
+        for (const point of points) {
+            bounds.extend([point.lon, point.lat])
+        }
+        map.fitBounds(bounds, { padding: 80, duration: 0, maxZoom: 17 })
+        return true
+    }
+    /** The area the camera has already been set to. See `fitIfNewArea`. */
+    let fittedDataset = null
+    /**
+     * Point the camera at the area — BUT ONLY IF IT IS A DIFFERENT AREA.
+     *
+     * `/geo` is re-read after EVERY edit (a scenario, a slider), and `getGeo` returns a fresh object each
+     * time, so the effect below runs again. If that called `fitBounds` unconditionally, the map would jump
+     * back to the whole area on every scenario switch and your rotated, zoomed-in view would be gone.
+     * Framing belongs to a NEW area, not to new numbers about the same area.
+     *
+     * The area only counts as done once it has actually been framed: an empty `/geo` (no points yet) must
+     * not cancel the real framing that comes after it.
+     */
+    function fitIfNewArea(geo) {
+        if (fittedDataset === dataset) {
+            return
+        }
+        if (fitTo(geo)) {
+            fittedDataset = dataset
+        }
+    }
+
+    // The string branch is still needed, even now that `buildingsFC` builds the features itself and puts
+    // `conn_ids` in as a REAL array: MapLibre runs a geojson source through its own vector-tile encoding,
+    // which hands a composite property back as JSON text in `e.features`. What goes in is therefore not
+    // always what comes out — this is the place that absorbs that.
+    const connIdsOf = (props) => {
+        let ids = props?.conn_ids
+        if (typeof ids === "string") {
+            try {
+                ids = JSON.parse(ids)
+            } catch {
+                ids = []
+            }
+        }
+        return ids ?? []
+    }
+    const firstConnId = (props) => connIdsOf(props)[0] ?? null
+
+    function addLayersOnce() {
+        if (map.getSource("houses")) {
+            return
+        }
+        // Ground shapes first: parking spaces belong UNDER buildings, and style order is draw order. The buurt
+        // vlakken go under those again — they are the ground the parking spaces and the panden lie on.
+        addNeighbourhoodLayers()
+        addParkingLayers()
+        map.addSource("houses", {
+            type: "geojson",
+            data: buildingsFC(geo),
+            promoteId: "pandid",
+        })
+        map.addSource("grid-nodes", { type: "geojson", data: nodeFC(geo) })
+
+        // 2D footprint (fill) — the default view; a teal shade per building type.
+        map.addLayer({
+            id: "houses-fill",
+            type: "fill",
+            source: "houses",
+            paint: {
+                "fill-color": buildingTypeColor(),
+                "fill-opacity": BUILDING_FILL_OPACITY,
+            },
+        })
+        // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
+        addHatchImages()
+        map.addLayer({
+            id: "houses-ovl-hatch",
+            type: "fill",
+            source: "houses",
+            filter: [
+                "all",
+                ["has", "hatch"],
+                ["!=", ["get", "hatch"], "solid"],
+            ],
+            layout: { visibility: "none" },
+            paint: {
+                "fill-pattern": [
+                    "match",
+                    ["get", "hatch"],
+                    "vertical",
+                    "lux-hatch-vertical",
+                    "horizontal",
+                    "lux-hatch-horizontal",
+                    "diagonal",
+                    "lux-hatch-diagonal",
+                    "cross",
+                    "lux-hatch-cross",
+                    "lux-hatch-vertical",
+                ],
+                "fill-opacity": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    13,
+                    0.55,
+                    17,
+                    0.85,
+                ],
+            },
+        })
+        // The selection fill — above the map-layer fill and the hatch, so a selected building is visible even
+        // with a map layer active. Only the filter moves (applySelection); colour and opacity are fixed,
+        // since this is one class: selected or not.
+        map.addLayer({
+            id: "houses-sel-fill",
+            type: "fill",
+            source: "houses",
+            filter: ["in", ["get", "pandid"], ["literal", []]],
+            paint: {
+                "fill-color": dv("--lux-map-selected"),
+                "fill-opacity": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    13,
+                    0.55,
+                    16,
+                    0.7,
+                    19,
+                    0.78,
+                ],
+            },
+        })
+        map.addLayer({
+            id: "houses-line",
+            type: "line",
+            source: "houses",
+            paint: {
+                "line-color": tok("--lux-accent-strong", "#6cc5c9"),
+                "line-width": 0.6,
+                "line-opacity": 0.8,
+            },
+        })
+        // Selection outline of the clicked building (thick + accent; a shape cue alongside the fill above).
+        map.addLayer({
+            id: "houses-sel",
+            type: "line",
+            source: "houses",
+            filter: ["in", ["get", "pandid"], ["literal", []]],
+            paint: {
+                "line-color": tok("--lux-accent-strong", "#6cc5c9"),
+                "line-width": 3,
+                "line-opacity": 1,
+            },
+        })
+        // 3D extrusion at 3DBAG height (hidden until 3D/3D+). filter ['has','h'] = buildings with a height only.
+        //
+        // IN 3D+ THIS IS THE CLICK TARGET, not the display: the roofs sit above it and this layer lies beneath
+        // them at opacity 0 (see setViewDim). That is not a side effect but the only way a building can be
+        // clicked in 3D+ — roofs.js has no raycaster, and `houses-fill` is off in 3D.
+        //
+        // WHERE `h` COMES FROM, since WP1. It used to come from the static geojson (3DBAG height per building).
+        // That is gone and `/geo` carries no height, so it now comes from `/buildings-3d` — the response that
+        // has arrived in 3D+ anyway — through `roofHeights()` in roofs.js. No second source, no extra request,
+        // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings that have a
+        // roof, which is the right set, but the old fallback "3D+ without roofs shows the visible extrusion"
+        // no longer exists — no roofs now means no heights. Invisible on the two demo projects; on a project
+        // without 3DBAG, 3D+ is empty from now on. That is WP6a in docs/gis-data-from-backend.md.
+        map.addLayer({
+            id: "houses-ext",
+            type: "fill-extrusion",
+            source: "houses",
+            filter: ["has", "h"],
+            layout: { visibility: "none" },
+            paint: {
+                "fill-extrusion-color": buildingTypeColor(),
+                "fill-extrusion-height": ["get", "h"],
+                "fill-extrusion-base": 0,
+                "fill-extrusion-opacity": 0.9,
+            },
+        })
+        // Connections of the selected building: one ring per address, a thicker ring for the active address.
+        // Sits above the extrusion so it stays readable in 3D too; the coloured fill underneath is unaffected
+        // (see the selection block above — colour = selection, ring = address).
+        map.addSource("sel-gc", { type: "geojson", data: selGcFC() })
+        map.addLayer({
+            id: "sel-gc",
+            type: "circle",
+            source: "sel-gc",
+            paint: {
+                "circle-radius": ["case", ["==", ["get", "active"], 1], 8, 5],
+                "circle-color": "rgba(0,0,0,0)",
+                "circle-stroke-width": [
+                    "case",
+                    ["==", ["get", "active"], 1],
+                    3,
+                    1.6,
+                ],
+                "circle-stroke-color": tok("--lux-accent-strong", "#6cc5c9"),
+            },
+        })
+        // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
+        map.addLayer({
+            id: "grid-nodes",
+            type: "circle",
+            source: "grid-nodes",
+            paint: {
+                "circle-radius": GN_RADIUS,
+                "circle-color": gnTypeColor(),
+                "circle-stroke-width": 2,
+                "circle-stroke-color": tok("--lux-surface", "#1d1d1b"),
+            },
+        })
+
+        wireInteractions()
+        wireBackgroundClick()
+        addDrawingLayers()
+    }
+
+    //
+    const DRAW_RED = "#ff0000"
+    const vertexFC = () => ({
+        type: "FeatureCollection",
+        features: (drawing?.vertices ?? []).map((v, i) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [v.lng, v.lat] },
+            properties: { i },
+        })),
+    })
+    const previewFC = () => {
+        const ring = (drawing?.preview ?? []).map((v) => [v.lng, v.lat])
+        if (ring.length < 3) {
+            return { type: "FeatureCollection", features: [] }
+        }
+        return {
+            type: "FeatureCollection",
+            features: [
+                {
+                    type: "Feature",
+                    geometry: {
+                        type: "Polygon",
+                        coordinates: [[...ring, ring[0]]],
+                    },
+                    properties: {},
+                },
+            ],
+        }
+    }
+
+    function addDrawingLayers() {
+        if (map.getSource("cgc-preview")) {
+            return
+        }
+        map.addSource("cgc-preview", { type: "geojson", data: previewFC() })
+        map.addSource("cgc-vertices", { type: "geojson", data: vertexFC() })
+        map.addLayer({
+            id: "cgc-preview-fill",
+            type: "fill",
+            source: "cgc-preview",
+            paint: { "fill-color": DRAW_RED, "fill-opacity": 0.2 },
+        })
+        map.addLayer({
+            id: "cgc-preview-line",
+            type: "line",
+            source: "cgc-preview",
+            paint: {
+                "line-color": DRAW_RED,
+                "line-width": 1.5,
+                "line-dasharray": [2, 1.5],
+            },
+        })
+        map.addLayer({
+            id: "cgc-vertices",
+            type: "circle",
+            source: "cgc-vertices",
+            paint: {
+                "circle-radius": 4,
+                "circle-color": DRAW_RED,
+                "circle-stroke-width": 1.5,
+                "circle-stroke-color": tok("--lux-on-accent", "#ffffff"),
+            },
+        })
+    }
+
+    function refreshDrawing() {
+        if (!map || !loaded) {
+            return
+        }
+        if (!map.getSource("cgc-preview")) {
+            addDrawingLayers()
+            return
+        }
+        map.getSource("cgc-preview").setData(previewFC())
+        map.getSource("cgc-vertices").setData(vertexFC())
+    }
+
+    function layerClickAllowed(layer) {
+        const mode = drawing?.mode ?? null
+        if (!mode) {
+            return true
+        }
+        if (mode === "REMOVE") {
+            return layer === "asset"
+        }
+        return (
+            (drawing?.phase ?? "polygon") === "transformer" && layer === "node"
+        )
+    }
+
+    function wireInteractions() {
+        // No hover popup (too distracting): mouse-over does nothing. The cursor becomes a hand over anything
+        // with data, and a click opens that connection's detail card.
+        const pointer = () => {
+            map.getCanvas().style.cursor = "pointer"
+        }
+        const clear = () => {
+            map.getCanvas().style.cursor = ""
+        }
+        // A building click is the only entry point into the click chain. One connection => select it
+        // directly; more than one => the address picker. The hit test stays MapLibre's; MapView decides
+        // nothing about the selection itself.
+        const clickHouse = (e) => {
+            const feature = e.features?.[0]
+            if (!feature) {
+                return
+            }
+            if (!layerClickAllowed("building")) {
+                return
+            }
+            e.originalEvent._netHit = true
+            const ids = connIdsOf(feature.properties).map(String)
+            const pandid = String(feature.properties?.pandid ?? "")
+            if (onbuilding) {
+                onbuilding({
+                    pandid,
+                    connIds: ids,
+                    lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat },
+                })
+                return
+            }
+            const id = ids[0] ?? null
+            if (id) {
+                onselect?.(id)
+            }
+        }
+        for (const layerId of ["houses-fill", "houses-ext"]) {
+            map.on("mouseenter", layerId, pointer)
+            map.on("mouseleave", layerId, clear)
+            map.on("click", layerId, clickHouse)
+        }
+        // Model transformer node: click opens its per-scope detail panel. Registered after the building
+        // handlers so a transformer wins on overlap; _netHit stops the background click from clearing it.
+        map.on("mouseenter", "grid-nodes", pointer)
+        map.on("mouseleave", "grid-nodes", clear)
+        map.on("click", "grid-nodes", (e) => {
+            const feature = e.features?.[0]
+            if (!feature) {
+                return
+            }
+            if (!layerClickAllowed("node")) {
+                return
+            }
+            e.originalEvent._netHit = true
+            onselectnode?.(feature.properties.id)
+        })
+    }
+
+    function refreshData() {
+        map.getSource("houses")?.setData(buildingsFC(geo))
+        map.getSource("grid-nodes")?.setData(nodeFC(geo))
+        refreshNeighbourhoods()
+        refreshParking()
+    }
+
+    // View: 2D (flat), 3D (extrusion + isometric tilt), 3D+ (real LoD2.2 roofs).
+    let roofsOn = false
+    /**
+     * Puts the point layers back on top after a 3D+ mount.
+     *
+     * Why this is needed: the roof layer is `renderingMode: '3d'` and is added at the back of the style
+     * (roofs.js) — deliberately, since ground shapes shouldn't sit over a building. But that also puts the
+     * roofs above the point layers, which need to stay on top. MapLibre draws everything after the first 3D
+     * layer without a depth test, purely in style order, so "on top" here literally means "later in the
+     * list" — without this, the selection ring would disappear under the roof in 3D.
+     *
+     * `moveLayer(id)` with no second argument puts a layer at the back; iterating in source order keeps
+     * their relative stacking intact (ring below transformer node).
+     */
+    function raiseMarkers() {
+        if (!map || !map.getLayer(ROOF_LAYER_ID)) {
+            return
+        }
+        for (const id of MARKER_LAYERS) {
+            if (map.getLayer(id)) {
+                map.moveLayer(id)
+            }
+        }
+    }
+    /**
+     * Mount the 3D+ roofs and set `roofsOn`. Returns `false` if the area changed while loading — that result
+     * is then stale and the caller must do nothing further with it.
+     *
+     * `force` re-fetches the geometry even though the layer is already up: that is what a scenario switch
+     * needs, because there WHICH buildings are drawn changes without the view changing.
+     */
+    async function mountRoofs(force = false) {
+        const forDataset = dataset
+        const mounted = await roofsShow(
+            map,
+            forDataset,
+            tok("--lux-accent-fill", "#007e84"),
+            force,
+        ).catch(() => false)
+        // If the area changes while the geometry loads, this result is stale: writing it into `roofsOn` anyway
+        // turned a successful new mount back to `false`, and 3D+ looked empty.
+        if (forDataset !== dataset) {
+            return false
+        }
+        roofsOn = mounted
+        // The heights only exist AFTER this mount, and `houses-ext` — 3D+'s click target — reads them from the
+        // feature property `h`. So rewrite the source, in both directions: on a successful mount they are added,
+        // on a failed one they belong out. Without this the first 3D+ switch stays click-less.
+        if (map.getSource("houses")) {
+            map.getSource("houses").setData(buildingsFC(geo))
+        }
+        if (roofsOn) {
+            raiseMarkers()
+            applyRoofColors()
+        }
+        return true
+    }
+
+    async function setViewDim(dim) {
+        if (!map || !loaded) {
+            return
+        }
+        const is3d = dim === "3d" || dim === "3dplus"
+        const wantRoofs = dim === "3dplus"
+
+        // Roofs (3D+): try to show them. If that works, the extrusion stays in the stack but invisible
+        // (opacity 0) as the hover/click target UNDER the roofs — since WP1 it takes its height from that same
+        // response (see `houses-ext` in addLayersOnce).
+        //
+        // THE FALLBACK BELOW HAS BECOME AN EMPTY SHELL. "If the area has no 3D, fall back to the visible
+        // extrusion so 3D+ is never an empty map" — that worked when the height came from a DIFFERENT file than
+        // the roofs. Now they come from the same response, so no roofs = no heights = an empty extrusion. The
+        // lines stay because they will be correct again as soon as WP6a sources the height elsewhere; what is
+        // gone is the promise.
+        if (wantRoofs) {
+            if (!(await mountRoofs())) {
+                return
+            } // gebied gewisseld tijdens het laden; deze uitkomst is oud
+        } else if (roofsOn) {
+            roofsHide(map)
+            roofsOn = false
+        }
+        const roofsShown = wantRoofs && roofsOn
+
+        if (map.getLayer("houses-fill")) {
+            map.setLayoutProperty(
+                "houses-fill",
+                "visibility",
+                is3d ? "none" : "visible",
+            )
+        }
+        if (map.getLayer("houses-line")) {
+            map.setLayoutProperty(
+                "houses-line",
+                "visibility",
+                is3d ? "none" : "visible",
+            )
+        }
+        // The hatch layer belongs to the 2D fill; in 3D the extrusion carries the map-layer colour.
+        if (map.getLayer("houses-ovl-hatch")) {
+            map.setLayoutProperty(
+                "houses-ovl-hatch",
+                "visibility",
+                !is3d && overlayActive() ? "visible" : "none",
+            )
+        }
+        // The two selection layers are 2D fills; in 3D(+) the extrusion/roof carries the selection colour instead.
+        if (map.getLayer("houses-sel-fill")) {
+            map.setLayoutProperty(
+                "houses-sel-fill",
+                "visibility",
+                is3d ? "none" : "visible",
+            )
+        }
+        if (map.getLayer("houses-sel")) {
+            map.setLayoutProperty(
+                "houses-sel",
+                "visibility",
+                is3d ? "none" : "visible",
+            )
+        }
+        if (map.getLayer("houses-ext")) {
+            map.setLayoutProperty(
+                "houses-ext",
+                "visibility",
+                is3d ? "visible" : "none",
+            )
+            map.setPaintProperty(
+                "houses-ext",
+                "fill-extrusion-opacity",
+                roofsShown ? 0 : 0.9,
+            )
+        }
+
+        // Camera: only the pitch changes (isometric for 3D(+), flat for 2D). Bearing/zoom/center stay put so
+        // orientation survives switching between 2D/3D/3D+.
+        map.easeTo({ pitch: is3d ? 60 : 0, duration: 600 })
+
+        // The view decides WHICH surfaces need light, so re-apply the sun after every switch: a freshly
+        // mounted roof then comes up already matching the clock (turning on 3D+ at 21:00 shows a low
+        // northwest sun, not midday light).
+        applySun()
+    }
+
+    // The sun: one moment, three surfaces.
+    // The clock (the play button in the header) runs through the simulated year 2025; while the shadows show
+    // and follow it, each step computes the sun position for that moment and this area, which drives:
+    //   1. light on the 3D+ roofs (three.js, in roofs.js) — the only surface whose ambient light we also
+    //      own, so the only one that can actually go dark;
+    //   2. MapLibre's own light on the 3D extrusion (`setLight`, anchor 'map' = fixed to the world, not the
+    //      camera; azimuth from north, polar = 90 - elevation). Only set when that extrusion is the
+    //      visible surface — off in 2D, and at opacity 0 under the roofs in 3D+, where re-setting a style
+    //      property every tick would just be wasted work;
+    //   3. the basemap: a raster layer, so day/night is three paint properties (brightness-max / saturation
+    //      / hue-rotate) and nothing needs redrawing.
+    //
+    // The instrument rule: with a map layer active, buildings colour by DATA VALUE (applyOverlay above). A
+    // sun that tints and dims those shapes would make that colour unreliable to read. So as soon as a map
+    // layer is active, the light falls back to neutral — pure white, full ambient strength, and all three
+    // basemap properties back to their MapLibre defaults — and the control states this in words ("layer
+    // active - light neutral"). The direction still follows the clock: white light on a coloured shape
+    // scales brightness, it can't shift hue. The demo keeps running without the instrument lying.
+    //
+    // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the light
+    // only moves while the shadows follow a playing clock — at 15 simulated minutes a second or slower, so at
+    // most one step a second (sunClock.svelte.js). A stopped clock asks for nothing — the same reason roofs.js
+    // gives for not running a 60fps loop (flicker under the half-transparent panels).
+    //
+    // What the sun is computed for: the centroid of the loaded area's own points (measured: residential
+    // 4.705/52.514, business park 4.637/51.768 — the same coordinates the roof metadata and geo file name).
+    // Over the few kilometres of one area the sun position differs ~0.01°, so the centroid is accurate
+    // enough, and it's a measured number, not an assumption.
+    const sunSite = $derived.by(() => {
+        const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+        if (!points.length) {
+            return { lon: 4.705, lat: 52.514 }
+        } // = the map's initial centre below
+        let lon = 0,
+            lat = 0
+        for (const point of points) {
+            lon += point.lon
+            lat += point.lat
+        }
+        return { lon: lon / points.length, lat: lat / points.length }
+    })
+    // THE SHADOWS DECIDE WHICH MOMENT LIGHTS THE MAP, not the clock. While they show, the light stands at the
+    // moment they were last drawn (`shadowHour`: it follows the clock while the year plays slowly enough and
+    // holds still on pause). While they don't, it rests at the app's opening moment — so a year playing in
+    // the header with the shadows off moves nothing on the map, not even the light's direction.
+    const sunNow = $derived.by(() =>
+        sunAtHour(
+            shadowsVisible() ? sunClock.shadowHour : SUN_DEFAULT_HOUR,
+            sunSite.lat,
+            sunSite.lon,
+        ),
+    )
+    const sunLookNow = $derived.by(() =>
+        sunLook(sunNow.elevation, { neutral: overlayActive() }),
+    )
+    // The extrusion is the visible surface only in 3D, and in 3D+ only when the roofs failed to mount
+    // (then 3D+ falls back to the extrusion — see setViewDim).
+    const extrusionLit = () =>
+        viewDim === "3d" || (viewDim === "3dplus" && !roofsOn)
+
+    // Only write what changes: at full daylight and full night these numbers hold still, so no style
+    // property moves at all. Around sunrise/sunset they do.
+    let lastGround = null
+    let lastMapLight = null
+    const same = (a, b, eps) => a != null && b != null && Math.abs(a - b) < eps
+
+    function applySun() {
+        if (!map || !loaded) {
+            return
+        }
+        const sun = sunNow
+        const look = sunLookNow
+        // 1. the 3D+ roofs
+        setRoofSun(map, {
+            azimuth: sun.azimuth,
+            elevation: sun.elevation,
+            ...look.roof,
+        })
+        // 2. MapLibre's light on the extrusion
+        if (extrusionLit()) {
+            const azimuth = Math.round(sun.azimuth * 10) / 10
+            // Polar = 90 - elevation, clamped to the horizon: the library has no sun below the horizon (that
+            // would light the undersides). How dark the night gets is the intensity's job.
+            const polar = Math.min(
+                90,
+                Math.round((90 - sun.elevation) * 10) / 10,
+            )
+            const changed =
+                !lastMapLight
+                || !same(lastMapLight.azimuth, azimuth, 0.15)
+                || !same(lastMapLight.polar, polar, 0.15)
+                || !same(lastMapLight.intensity, look.mapLight.intensity, 0.01)
+                || lastMapLight.color !== look.mapLight.color
+            if (changed) {
+                lastMapLight = {
+                    azimuth,
+                    polar,
+                    intensity: look.mapLight.intensity,
+                    color: look.mapLight.color,
+                }
+                // MapLibre's shadow faces take the light's COMPLEMENTARY colour (one rule in its shader), so a
+                // warm sun gives blue shadow sides, and ambient is fixed at 0.03 — flat blocks can never go
+                // truly dark. That's the library's behaviour, not a choice made here.
+                map.setLight({
+                    anchor: "map",
+                    position: [1.15, azimuth, polar],
+                    color: look.mapLight.color,
+                    intensity: look.mapLight.intensity,
+                })
+            }
+        }
+        // 3. the basemap (raster). With a map layer active these are exactly MapLibre's defaults.
+        if (map.getLayer("base")) {
+            const ground = look.ground
+            const brightness = Math.round(ground.brightnessMax * 100) / 100
+            const saturation = Math.round(ground.saturation * 100) / 100
+            const hue = Math.round(ground.hueRotate * 10) / 10
+            if (
+                !lastGround
+                || !same(lastGround.bri, brightness, 0.005)
+                || !same(lastGround.sat, saturation, 0.005)
+                || !same(lastGround.hue, hue, 0.05)
+            ) {
+                lastGround = { bri: brightness, sat: saturation, hue }
+                map.setPaintProperty(
+                    "base",
+                    "raster-brightness-max",
+                    brightness,
+                )
+                map.setPaintProperty("base", "raster-saturation", saturation)
+                map.setPaintProperty("base", "raster-hue-rotate", hue)
+            }
+        }
+        // Debug handle next to window.__zeroMap / __zeroOverlay: lets the sun position be read without a
+        // screenshot (WebGL screenshots freeze — see applyOverlay).
+        if (typeof window !== "undefined") {
+            window.__zeroSun = {
+                hour: sun.hour,
+                step: sun.step,
+                dayOfYear: sun.dayOfYear,
+                offsetHours: sun.offsetHours,
+                local: `${String(sun.date).padStart(2, "0")}-${String(sun.month + 1).padStart(2, "0")}-2025 ${String(sun.hours).padStart(2, "0")}:${String(sun.minutes).padStart(2, "0")}`,
+                elevation: sun.elevation,
+                azimuth: sun.azimuth,
+                phase: look.phase,
+                neutral: look.neutral,
+                site: sunSite,
+                playing: sunClock.playing,
+                viewDim,
+                roofsOn,
+                roof: look.roof,
+                mapLight: look.mapLight,
+                ground: look.ground,
+            }
+        }
+    }
+
+    function retokenize() {
+        if (!map) {
+            return
+        }
+        if (map.getLayer("grid-nodes")) {
+            map.setPaintProperty(
+                "grid-nodes",
+                "circle-stroke-color",
+                tok("--lux-surface", "#1d1d1b"),
+            )
+        }
+        // Building and node colours live in applyOverlay: it picks between the LUX tokens (DEFAULT) and the
+        // map-layer scale, so a theme switch doesn't override an active map layer.
+        applyOverlay()
+        applySelection()
+    }
+
+    onMount(() => {
+        map = new maplibregl.Map({
+            container,
+            style: baseStyle(),
+            center: [4.705, 52.514],
+            zoom: 13,
+            maxPitch: 75,
+            // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one plain
+            // attribution line under the zoom control, below in this file. The attribution itself doesn't
+            // disappear — `refreshSources()` reads the same `sources[*].attribution` that control would show.
+            attributionControl: false,
+        })
+        // Zoom control: MapLibre's own NavigationControl (no custom build when the framework already has
+        // one); no compass. The CSS at the end of this file shifts the corner left so the button doesn't
+        // disappear under the right rail — it belongs at the bottom-right of the MAP, not the window.
+        map.addControl(
+            new maplibregl.NavigationControl({
+                showCompass: false,
+                showZoom: true,
+            }),
+            "bottom-right",
+        )
+        if (typeof window !== "undefined") {
+            window.__zeroMap = map
+        } // debug handle
+        // Any style/source change (basemap swap, layer added) can change the source list.
+        map.on("styledata", refreshSources)
+        map.on("zoomend", () => {
+            legendZoom = map.getZoom()
+        })
+        map.on("load", () => {
+            loaded = true
+            map.resize()
+            addLayersOnce() // overlays first...
+            applyBase(basemap) // ...then the basemap underneath them
+            refreshSources()
+            if (geo) {
+                refreshData()
+                fitIfNewArea(geo)
+            }
+            if (congestie) {
+                addCongestieLayers()
+            }
+            if (storingen) {
+                addStoringenLayers()
+            }
+            if (feeders) {
+                addFeederLayers()
+            }
+            if (net) {
+                addNetLayers()
+            }
+            if (chargers) {
+                addChargerLayers()
+            }
+            if (geo) {
+                addGisAssetLayers()
+            }
+            applyOverlay()
+            applySelection()
+            if (viewDim !== "2d") {
+                setViewDim(viewDim)
+            }
+        })
+        const resizeObserver = new ResizeObserver(() => map?.resize())
+        resizeObserver.observe(container)
+        setTimeout(() => map?.resize(), 300)
+        // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
+        const themeObserver = new MutationObserver(() => retokenize())
+        themeObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["data-theme"],
+        })
+        // The clock timer lives in the store so the button can start it without knowing about the map, so it
+        // must be stopped here too: once the map is gone there's nothing left to light.
+        return () => {
+            sunPause()
+            themeObserver.disconnect()
+            resizeObserver.disconnect()
+            map?.remove()
+        }
+    })
+
+    // React to prop changes (each effect reads only its own state -> no cross-triggers).
+    $effect(() => {
+        const nextBasemap = basemap
+        if (map && loaded) {
+            applyBase(nextBasemap)
+        }
+    })
+    $effect(() => {
+        const nextViewDim = viewDim
+        if (map && loaded) {
+            setViewDim(nextViewDim)
+        }
+    })
+    // (An effect used to sit here that pushed the BAG footprints into roofs.js, because the 3D+ layer had to
+    // reconstruct from them which triangle belonged to which building. `/buildings-3d` delivers the surfaces
+    // per building, so that link — and this second data source for it — no longer exists.)
+    $effect(() => {
+        const nextGeo = geo
+        if (!map || !loaded || !nextGeo) {
+            return
+        }
+        refreshData()
+        refreshGisAssets() // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
+        // ...and that applies just as much to the BUILDINGS. A scenario can pause a connection; the server only
+        // draws a building while one is active, so if 3D+ is on the geometry has to be fetched again. App reads
+        // /geo after every edit, so this effect is exactly the moment. `force` bypasses the "already mounted"
+        // gate, which would otherwise filter out precisely this change.
+        if (roofsOn) {
+            mountRoofs(true)
+        }
+        fitIfNewArea(nextGeo) // alleen bij een ANDER gebied — zie fitIfNewArea
+    })
+    // Grid layer: create the layers on first arrival, refresh only the data after that. Visibility is separate.
+    $effect(() => {
+        const netDep = net // eslint-disable-line no-unused-vars
+        if (!map || !loaded || !netDep) {
+            return
+        }
+        if (map.getSource("net")) {
+            refreshNet()
+        } else {
+            addNetLayers()
+        }
+    })
+    $effect(() => {
+        const chargersDep = chargers // eslint-disable-line no-unused-vars
+        if (!map || !loaded || !chargersDep) {
+            return
+        }
+        if (map.getSource("chargers")) {
+            refreshChargers()
+        } else {
+            addChargerLayers()
+        }
+    })
+    $effect(() => {
+        const showChargersDep = showChargers
+        if (map && loaded) {
+            applyChargerVisibility()
+        }
+    }) // eslint-disable-line no-unused-vars
+    $effect(() => {
+        const congestieDep = congestie // eslint-disable-line no-unused-vars
+        if (!map || !loaded || !congestieDep) {
+            return
+        }
+        if (map.getSource("congestie")) {
+            refreshCongestie()
+        } else {
+            addCongestieLayers()
+        }
+    })
+    $effect(() => {
+        const showCongestieDep = showCongestie,
+            congModeDep = congMode
+        if (map && loaded) {
+            applyCongestie()
+        }
+    }) // eslint-disable-line no-unused-vars
+    $effect(() => {
+        const storingenDep = storingen // eslint-disable-line no-unused-vars
+        if (!map || !loaded || !storingenDep) {
+            return
+        }
+        if (map.getSource("storingen")) {
+            refreshStoringen()
+        } else {
+            addStoringenLayers()
+        }
+    })
+    $effect(() => {
+        const showStoringenDep = showStoringen
+        if (map && loaded) {
+            applyStoringenVisibility()
+        }
+    }) // eslint-disable-line no-unused-vars
+    $effect(() => {
+        const feedersDep = feeders // eslint-disable-line no-unused-vars
+        if (!map || !loaded || !feedersDep) {
+            return
+        }
+        if (map.getSource("feeders")) {
+            refreshFeeders()
+        } else {
+            addFeederLayers()
+        }
+    })
+    $effect(() => {
+        const showFeedersDep = showFeeders,
+            feederLevelDep = feederLevel
+        if (map && loaded) {
+            applyFeeders()
+        }
+    }) // eslint-disable-line no-unused-vars
+    $effect(() => {
+        const showNetDep = showNet
+        if (map && loaded) {
+            applyNetVisibility()
+        }
+    }) // eslint-disable-line no-unused-vars
+    // Map-layer choice: re-set colour + pattern + outline width in one go.
+    $effect(() => {
+        const overlayPaintDep = overlayPaint
+        if (map && loaded) {
+            applyOverlay()
+        }
+    }) // eslint-disable-line no-unused-vars
+    $effect(() => {
+        const drawingDep = drawing // eslint-disable-line no-unused-vars
+        if (!map || !loaded) {
+            return
+        }
+        refreshDrawing()
+        map.getCanvas().style.cursor = drawing?.mode ? "crosshair" : ""
+    })
+    // Selection (building + its connections + the active address).
+    $effect(() => {
+        const selectionDep = selection,
+            geoDep = geo
+        if (map && loaded) {
+            applySelection()
+        }
+    }) // eslint-disable-line no-unused-vars
+    // The sun: one effect for all three surfaces. It reads the computed position and its look, so it runs
+    // on every clock tick, every slider drag, every view switch, and whenever a map layer toggles.
+    // `sunClock.playing` is included only so the debug handle window.__zeroSun is correct right after a
+    // play/pause click; applySun only writes what actually changes, so this costs nothing when idle.
+    $effect(() => {
+        const sunNowDep = sunNow,
+            sunLookNowDep = sunLookNow,
+            sunPlayingDep = sunClock.playing
+        if (map && loaded) {
+            applySun()
+        }
+    }) // eslint-disable-line no-unused-vars
+    // Only this component knows whether the light should stay neutral (it has overlayPaint), so it writes
+    // that into the shared clock for the control to read.
+    $effect(() => {
+        sunClock.neutral = overlayActive()
+    })
+
+    // ── Z3 — WHAT THE LEGEND ABOVE THE MAP SHOWS ──────────────────────────────────────────────────────
+    // The original puts a "LEGENDA" box under the map with four rows and their counts:
+    // Selection · Detailed company: 13 · Standard company: 208 · Other buildings
+    // (screenshots-anylogic\chrome_qj2sOwbncI.png). We take over its SHAPE — class + name + count — but
+    // only for the classes this map actually draws: under DEFAULT, `houses-fill` paints every building
+    // type in its own shade (lib/map/buildingTypes.ts), and each type on the map gets a row.
+    //
+    // The counts are derived, not tallied during drawing: once per data change.
+    const legendBuildingCount = $derived(drawnBuildings(geo).length)
+    // The zoom level at the end of the last zoom, so a swatch can take the fill opacity the map paints at.
+    let legendZoom = $state(13)
+    /** The 2D fill is translucent, so the swatch takes its opacity at the current zoom. The 3D extrusion and
+     *  roofs are drawn nearly opaque and lit by the sun, so there the swatch stays solid. */
+    const buildingSwatchOpacity = $derived(
+        viewDim === "2d" ? buildingFillOpacityAt(legendZoom) : 1,
+    )
+    /** Drawn buildings per DEFAULT building type; the `null` key counts those without one. */
+    const legendBuildingTypeCounts = $derived.by(() => {
+        const counts = new Map()
+        for (const building of drawnBuildings(geo)) {
+            const type =
+                overlayPaint?.buildingTypes?.[String(building.id)] ?? null
+            counts.set(type, (counts.get(type) ?? 0) + 1)
+        }
+        return counts
+    })
+    // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
+    const legendNodeCount = $derived(
+        (geo?.gridNodes ?? []).filter((node) => node.type !== "SUBMV").length,
+    )
+    // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
+    // click, more for a filter selection.
+    const legendSelCount = $derived(
+        selection?.pandids?.length
+            ? selection.pandids.length
+            : selection?.pandid
+              ? 1
+              : 0,
+    )
+    // And how many RINGS are there? Not `gcIds.length` — a ring is only drawn for connections that actually
+    // exist in `geo.connections` (with a coordinate), so count exactly what `selGcFC()` builds.
+    const legendSelRingCount = $derived.by(() => {
+        const ids = new Set(selection?.gcIds ?? [])
+        if (!ids.size) {
+            return 0
+        }
+        return (geo?.connections ?? []).filter((conn) => ids.has(conn.id))
+            .length
+    })
+
+    // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
+    // The list isn't written by hand — it's read from the map style's own sources
+    // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
+    // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
+    // display, not the attribution itself. Adding a source later just means one more `attribution:` on it;
+    // this list picks it up automatically. Order: the basemap ('base') first, then the rest in style order,
+    // duplicates removed.
+    const BASE_SOURCE_ID = "base"
+    let mapSources = $state([])
+    function refreshSources() {
+        if (!map) {
+            return
+        }
+        let style
+        try {
+            style = map.getStyle()
+        } catch {
+            return
+        } // style not ready yet: the next styledata picks it up
+        const entries = Object.entries(style?.sources ?? {})
+        const result = []
+        for (const [id, source] of entries) {
+            const text =
+                typeof source?.attribution === "string"
+                    ? source.attribution.trim()
+                    : ""
+            if (!text) {
+                continue
+            }
+            result.push({ id, text, isBase: id === BASE_SOURCE_ID })
+        }
+        result.sort((a, b) => Number(b.isBase) - Number(a.isBase))
+        const seen = new Set()
+        const deduped = result.filter((entry) =>
+            seen.has(entry.text) ? false : (seen.add(entry.text), true),
+        )
+        // Only write if something actually changed: `styledata` fires often.
+        if (
+            deduped.length !== mapSources.length
+            || deduped.some(
+                (entry, index) => entry.text !== mapSources[index]?.text,
+            )
+        ) {
+            mapSources = deduped
+        }
+    }
+
+    // The chosen map layer in the legend: the layer already coloured the buildings, but the legend used to
+    // stay silent about it, so colour alone carried the meaning until high zoom (where the rank number
+    // appears on the building). This group adds the two colourless carriers: the class name in words and
+    // the count in digits.
+    const overlayId = $derived(overlayPaint?.id ?? "DEFAULT")
+    const overlayOn = $derived(!!overlayId && overlayId !== "DEFAULT")
+    // Counted from the same rank table the map paints with, so the legend can't quote a different number
+    // than what's on screen.
+    const overlayCounts = $derived.by(() => {
+        const counts = new Map()
+        for (const rank of Object.values(overlayPaint?.ranks ?? {})) {
+            counts.set(rank, (counts.get(rank) ?? 0) + 1)
+        }
+        // PARKING_TYPE also colours parking spaces, which aren't in `ranks` (that's buildings). The legend
+        // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
+        // show a 0 while the map still draws it.
+        if (overlayId === "PARKING_TYPE") {
+            for (const space of geo?.parkingSpaces ?? []) {
+                const ordinal = ordinalOf("PARKING_TYPE", space.type)
+                if (ordinal != null) {
+                    counts.set(ordinal + 1, (counts.get(ordinal + 1) ?? 0) + 1)
+                }
+            }
+        }
+        return counts
+    })
+    /** What the "no value" row is measured against: everything this layer can colour. */
+    const legendUnitCount = $derived(
+        legendBuildingCount
+            + (overlayId === "PARKING_TYPE"
+                ? (geo?.parkingSpaces ?? []).length
+                : 0),
+    )
+    // Each class row also carries its rank (the number drawn on the building) and its outline width, the two
+    // cues that do not depend on colour.
+    const overlayLegendGroup = $derived.by(() => {
+        if (!overlayOn) {
+            return null
+        }
+        const counts = overlayCounts
+        const rows = []
+        if (overlayId === "GRID_NEIGHBOURS") {
+            // The ring node per rank comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
+            // ring's transformers by now, so the row would end up named after a random transformer. Every ring
+            // gets a row, however many there are: the legend window scrolls.
+            const ranks = Object.keys(overlayPaint?.ringByRank ?? {})
+                .map(Number)
+                .sort((a, b) => a - b)
+            for (const rank of ranks) {
+                rows.push({
+                    label: `${t("map.overlay.loopPrefix")}${rank} · ${overlayPaint.ringByRank[rank]}`,
+                    shape: "square",
+                    color: overlayVar(overlayId, rank),
+                    count: counts.get(rank) ?? 0,
+                    rank,
+                    lineWidth: overlayPaint.widths?.[rank],
+                })
+            }
+        } else {
+            // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
+            for (const b of bucketsFor(overlayId, projectTypeOf(dataset))) {
+                rows.push({
+                    label: b.label,
+                    shape: "square",
+                    color: overlayVar(overlayId, b.rank),
+                    count: counts.get(b.rank) ?? 0,
+                    rank: b.rank,
+                    lineWidth: b.lineWidth,
+                })
+            }
+        }
+        // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
+        // with a 0 would suggest a class the map doesn't draw.
+        let ranked = 0
+        for (const count of counts.values()) {
+            ranked += count
+        }
+        const unknown = Math.max(0, legendUnitCount - ranked)
+        // The unknown row may appear here on its own: a model with no MS ring at all colours everything grey
+        // under grid-neighbours, and a silent legend is worse than one row explaining why. Hence testing
+        // rows OR unknown, not rows alone.
+        if (!rows.length && !unknown) {
+            return null
+        }
+        if (unknown) {
+            rows.push({
+                label: t("map.overlay.unknown"),
+                shape: "square",
+                color: `var(${OVERLAY_UNKNOWN_TOKEN})`,
+                count: unknown,
+                dashed: true,
+                rank: null,
+                lineWidth: null,
+            })
+        }
+        const def = overlayDef(overlayId)
+        return {
+            title: "KAARTLAAG",
+            note: `(${t(def.labelKey)}) ${t("map.overlay.rankHint")}`,
+            // The demo-data marker travels with the layer: if it's registered (lib/demoData.ts), this legend
+            // carries the badge too — an honesty marker belongs everywhere the classes are read, not only in
+            // the panel that chooses the layer.
+            demoId: `map.overlay.${overlayId}`,
+            rows,
+        }
+    })
+
+    // Every colour arrives as a CSS variable — the same tokens the map layers above resolve via dv(). No
+    // hex anywhere in this block, so the legend and the map can't drift apart again.
+    const legendGroups = $derived.by(() => {
+        const out = []
+        // The chosen map layer sits on top: it's the only block that changes when you pick a different
+        // layer, so it belongs where you see it immediately.
+        if (overlayLegendGroup) {
+            out.push(overlayLegendGroup)
+        }
+        const base = []
+        if (legendSelCount) {
+            base.push({
+                label: t(
+                    legendSelCount > 1
+                        ? "map.legend.selectionMany"
+                        : "map.legend.selectionOne",
+                ),
+                shape: "square",
+                color: "var(--lux-map-selected)",
+                count: legendSelCount,
+                note: t("map.legend.selectionNote"),
+            })
+        }
+        // The ring is a SECOND row, not another swatch on the same row: it counts something different
+        // (addresses, not buildings) and means something different (which address is open, not which object
+        // is selected).
+        if (legendSelRingCount) {
+            base.push({
+                label: t("map.legend.selectionRing"),
+                shape: "ring",
+                color: "var(--lux-accent-strong)",
+                count: legendSelRingCount,
+                note: t("map.legend.selectionRingNote"),
+            })
+        }
+        // With a map layer active, `houses-fill` paints the layer's class colour instead of the building-type
+        // shades, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
+        if (overlayOn) {
+            base.push({
+                label: t("map.legend.buildingOverlay"),
+                shape: "square",
+                count: legendBuildingCount,
+            })
+        } else {
+            for (const type of BUILDING_TYPES) {
+                const count = legendBuildingTypeCounts.get(type)
+                if (!count) {
+                    continue
+                }
+                base.push({
+                    label: t(BUILDING_TYPE_LABEL_KEYS[type]),
+                    shape: "square",
+                    color: `var(${BUILDING_TYPE_TOKENS[type]})`,
+                    count,
+                    opacity: buildingSwatchOpacity,
+                })
+            }
+            const otherCount = legendBuildingTypeCounts.get(null)
+            if (otherCount) {
+                base.push({
+                    label: t("map.legend.otherBuilding"),
+                    shape: "square",
+                    color: `var(${OTHER_BUILDING_TOKEN})`,
+                    count: otherCount,
+                    opacity: buildingSwatchOpacity,
+                })
+            }
+        }
+        if (legendNodeCount) {
+            base.push({
+                label: t("map.legend.trafoByType"),
+                shape: "dot",
+                color: "var(--dv-station-net)",
+                count: legendNodeCount,
+            })
+        }
+        out.push({
+            title: t("map.legend.buildingsTitle"),
+            rows: base,
+        })
+
+        // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
+        // tokens as the map layers above.
+        if (showNet && net) {
+            out.push({
+                title: t("map.legend.netTitle"),
+                rows: [
+                    {
+                        label: t("map.legend.mv10"),
+                        shape: "line",
+                        color: "var(--dv-vclass-10kv)",
+                    },
+                    {
+                        label: t("map.legend.mv2030"),
+                        shape: "line",
+                        color: "var(--dv-vclass-20kv)",
+                    },
+                    {
+                        label: t("map.legend.hv50150"),
+                        shape: "line",
+                        color: "var(--dv-vclass-150kv)",
+                        dashed: true,
+                    },
+                    {
+                        label: t("map.legend.ehv220380"),
+                        shape: "line",
+                        color: "var(--dv-vclass-380kv)",
+                        dashed: true,
+                    },
+                    {
+                        label: t("map.legend.bridgeEstimated"),
+                        shape: "line",
+                        color: "var(--dv-vclass-unknown)",
+                        dashed: true,
+                    },
+                ],
+            })
+        }
+        if (showCongestie && congestie) {
+            out.push({
+                title: t("map.legend.congestionTitle"),
+                note: t(
+                    congMode === "opwek"
+                        ? "map.legend.congestionFeedin"
+                        : "map.legend.congestionOfftake",
+                ),
+                rows: [
+                    {
+                        label: t("map.legend.ample"),
+                        shape: "square",
+                        color: "var(--dv-load-low)",
+                    },
+                    {
+                        label: t("map.legend.limited"),
+                        shape: "square",
+                        color: "var(--dv-load-mid)",
+                    },
+                    {
+                        label: t("map.legend.full"),
+                        shape: "square",
+                        color: "var(--dv-load-high)",
+                    },
+                    {
+                        label: t("map.legend.queue"),
+                        shape: "square",
+                        color: "var(--dv-load-over)",
+                    },
+                ],
+            })
+        }
+        if (showStoringen && storingen) {
+            out.push({
+                title: t("map.legend.outagesTitle"),
+                note: t("map.legend.outagesNote"),
+                rows: [
+                    {
+                        label: t("map.legend.outages14"),
+                        shape: "square",
+                        color: "var(--dv-outage-low)",
+                    },
+                    {
+                        label: t("map.legend.outages59"),
+                        shape: "square",
+                        color: "var(--dv-outage-mid)",
+                    },
+                    {
+                        label: t("map.legend.outages10"),
+                        shape: "square",
+                        color: "var(--dv-outage-high)",
+                    },
+                ],
+            })
+        }
+        if (showFeeders && feeders) {
+            const lvl = t(
+                feederLevel === "LV"
+                    ? "map.level.lvTrafo"
+                    : feederLevel === "MS"
+                      ? "map.level.mvStation"
+                      : "map.level.hvStation",
+            )
+            out.push({
+                title: t("map.legend.feedersTitle"),
+                note: `(${lvl})`,
+                rows: [
+                    {
+                        label: t("map.legend.feederArea"),
+                        shape: "square",
+                        color: feederVar(feederLevel),
+                    },
+                    {
+                        label: t("map.legend.feederEstimated"),
+                        shape: "line",
+                        color: feederVar(feederLevel),
+                        dashed: true,
+                    },
+                ],
+            })
+        }
+        if (showChargers && chargers) {
+            out.push({
+                title: t("map.legend.chargersTitle"),
+                rows: [
+                    {
+                        label: t("map.legend.publicCharger"),
+                        shape: "dot",
+                        color: "var(--dv-marker-charger)",
+                    },
+                ],
+            })
+        }
+        return out
+    })
 </script>
 
 <div class="map" bind:this={container}></div>
@@ -1755,86 +3255,338 @@
      `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in case the line is
      cut short on a narrow map. -->
 {#if mapSources.length}
-  <p class="mapattr" data-testid="map-sources" data-count={mapSources.length}
-     title={mapSources.map((s) => s.text.replace(/<[^>]*>/g, '')).join(' · ')}>
-    {#each mapSources as s, i (s.id)}
-      <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
+    <p
+        class="mapattr"
+        data-testid="map-sources"
+        data-count={mapSources.length}
+        title={mapSources
+            .map((s) => s.text.replace(/<[^>]*>/g, ""))
+            .join(" · ")}
+    >
+        {#each mapSources as s, i (s.id)}
+            <!-- MapLibre-attributies mogen HTML met links bevatten; die komen uit onze eigen BASES-tabel
            en uit de kaartstijl, niet van de gebruiker. -->
-      {#if i > 0}<span aria-hidden="true"> · </span>{/if}<span data-source-id={s.id}>{@html s.text}</span>
-    {/each}
-  </p>
+            {#if i > 0}<span aria-hidden="true">·</span>{/if}
+            <span data-source-id={s.id}>{@html s.text}</span>
+        {/each}
+    </p>
 {/if}
 
 <!-- Read-out: appears on clicking a transformer (load), charger, feeder area, or outage. -->
 {#if selected}
-  <!-- `readout-dock` sets the header offset via --lux-header-offset — one number, one place. -->
-  <div class="readout-dock absolute left-1/2 z-10 w-[min(92vw,22rem)] -translate-x-1/2">
-    <div class="lux-panel flex flex-col gap-1.5 px-3 py-2 text-xs">
-      {#if selected.charger}
-        <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">🔌 {selected.charger.title || t('map.readout.charger')}</span>
-          <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
-        </div>
-        <span class="text-muted">{selected.charger.town || ''}{selected.charger.points ? tf(selected.charger.points > 1 ? 'map.readout.chargePoints' : 'map.readout.chargePoint', { n: selected.charger.points }) : ''}</span>
-        {#if selected.charger.kw}<span class="text-muted">{tf('map.readout.chargerKw', { kw: selected.charger.kw })}{selected.charger.totkw ? tf('map.readout.chargerTotKw', { kw: selected.charger.totkw }) : ''}</span>{/if}
-      {:else if selected.congestie}
-        {@const congestieProps = selected.congestie}
-        {@const lbl = (state) => t(state >= 3 ? 'map.readout.congQueue' : state === 2 ? 'map.readout.congFull' : state === 1 ? 'map.readout.congLimited' : state === 0 ? 'map.readout.congAmple' : 'map.readout.congUnknown')}
-        <!-- Same ramp as the map (dataviz palette 4) and the same second cue: ring width steps with the
+    <!-- `readout-dock` sets the header offset via --lux-header-offset — one number, one place. -->
+    <div
+        class="readout-dock absolute left-1/2 z-10 w-[min(92vw,22rem)] -translate-x-1/2"
+    >
+        <div class="lux-panel flex flex-col gap-1.5 px-3 py-2 text-xs">
+            {#if selected.charger}
+                <div class="flex items-start justify-between gap-2">
+                    <span class="font-heading font-semibold text-text">
+                        🔌 {selected.charger.title || t("map.readout.charger")}
+                    </span>
+                    <button
+                        type="button"
+                        onclick={() => (selected = null)}
+                        aria-label={t("common.close")}
+                        class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <span class="text-muted">
+                    {selected.charger.town || ""}{selected.charger.points
+                        ? tf(
+                              selected.charger.points > 1
+                                  ? "map.readout.chargePoints"
+                                  : "map.readout.chargePoint",
+                              { n: selected.charger.points },
+                          )
+                        : ""}
+                </span>
+                {#if selected.charger.kw}<span class="text-muted">
+                        {tf("map.readout.chargerKw", {
+                            kw: selected.charger.kw,
+                        })}{selected.charger.totkw
+                            ? tf("map.readout.chargerTotKw", {
+                                  kw: selected.charger.totkw,
+                              })
+                            : ""}
+                    </span>{/if}
+            {:else if selected.congestie}
+                {@const congestieProps = selected.congestie}
+                {@const lbl = (state) =>
+                    t(
+                        state >= 3
+                            ? "map.readout.congQueue"
+                            : state === 2
+                              ? "map.readout.congFull"
+                              : state === 1
+                                ? "map.readout.congLimited"
+                                : state === 0
+                                  ? "map.readout.congAmple"
+                                  : "map.readout.congUnknown",
+                    )}
+                <!-- Same ramp as the map (dataviz palette 4) and the same second cue: ring width steps with the
              class, so the dot reads without colour too. -->
-        {@const dot = (state) => state >= 3 ? 'var(--dv-load-over)' : state === 2 ? 'var(--dv-load-high)' : state === 1 ? 'var(--dv-load-mid)' : state === 0 ? 'var(--dv-load-low)' : 'var(--dv-load-unknown)'}
-        {@const ring = (state) => state >= 3 ? 2.6 : state === 2 ? 1.8 : state === 1 ? 1.2 : state === 0 ? 0.6 : 0}
-        <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">{congestieProps.naam || congestieProps.vg}</span>
-          <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
+                {@const dot = (state) =>
+                    state >= 3
+                        ? "var(--dv-load-over)"
+                        : state === 2
+                          ? "var(--dv-load-high)"
+                          : state === 1
+                            ? "var(--dv-load-mid)"
+                            : state === 0
+                              ? "var(--dv-load-low)"
+                              : "var(--dv-load-unknown)"}
+                {@const ring = (state) =>
+                    state >= 3
+                        ? 2.6
+                        : state === 2
+                          ? 1.8
+                          : state === 1
+                            ? 1.2
+                            : state === 0
+                              ? 0.6
+                              : 0}
+                <div class="flex items-start justify-between gap-2">
+                    <span class="font-heading font-semibold text-text">
+                        {congestieProps.naam || congestieProps.vg}
+                    </span>
+                    <button
+                        type="button"
+                        onclick={() => (selected = null)}
+                        aria-label={t("common.close")}
+                        class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <span class="text-muted">
+                    {tf("map.readout.supplyArea", {
+                        rnb: congestieProps.rnb || "—",
+                    })}{congestieProps.jaar ? ` · ${congestieProps.jaar}` : ""}
+                </span>
+                <span class="flex items-center gap-1.5 text-muted">
+                    <span
+                        class="lg-dot"
+                        style="width:9px;height:9px;background:{dot(
+                            congestieProps.afname,
+                        )};box-shadow:0 0 0 {ring(
+                            congestieProps.afname,
+                        )}px var(--lux-text-muted)"
+                    ></span>
+                    {tf("map.readout.offtakeLabel", {
+                        state: lbl(congestieProps.afname),
+                    })}{congestieProps.cap_af != null
+                        ? tf("map.readout.capMw", {
+                              used: Math.round(congestieProps.ben_af),
+                              cap: Math.round(congestieProps.cap_af),
+                          })
+                          + (congestieProps.wacht_af
+                              ? tf("map.readout.queueMw", {
+                                    mw: Math.round(congestieProps.wacht_af),
+                                })
+                              : "")
+                        : ""}
+                </span>
+                <span class="flex items-center gap-1.5 text-muted">
+                    <span
+                        class="lg-dot"
+                        style="width:9px;height:9px;background:{dot(
+                            congestieProps.opwek,
+                        )};box-shadow:0 0 0 {ring(
+                            congestieProps.opwek,
+                        )}px var(--lux-text-muted)"
+                    ></span>
+                    {tf("map.readout.feedinLabel", {
+                        state: lbl(congestieProps.opwek),
+                    })}{congestieProps.cap_op != null
+                        ? tf("map.readout.capMw", {
+                              used: Math.round(congestieProps.ben_op),
+                              cap: Math.round(congestieProps.cap_op),
+                          })
+                          + (congestieProps.wacht_op
+                              ? tf("map.readout.queueMw", {
+                                    mw: Math.round(congestieProps.wacht_op),
+                                })
+                              : "")
+                        : ""}
+                </span>
+                <span class="text-faint">{t("map.readout.nbnlSource")}</span>
+            {:else if selected.storing}
+                {@const storingProps = selected.storing}
+                <div class="flex items-start justify-between gap-2">
+                    <span class="font-heading font-semibold text-text">
+                        {tf("map.readout.postcodeArea", {
+                            pc4: storingProps.pc4,
+                        })}
+                    </span>
+                    <button
+                        type="button"
+                        onclick={() => (selected = null)}
+                        aria-label={t("common.close")}
+                        class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <!-- Outages ramp (dataviz palette 5) + ring width as a second cue; the count is also shown in digits. -->
+                <span class="flex items-center gap-1.5 text-muted">
+                    <span
+                        class="lg-dot"
+                        style="width:9px;height:9px;background:{storingProps.n12
+                        >= 10
+                            ? 'var(--dv-outage-high)'
+                            : storingProps.n12 >= 5
+                              ? 'var(--dv-outage-mid)'
+                              : storingProps.n12 >= 1
+                                ? 'var(--dv-outage-low)'
+                                : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {storingProps.n12
+                        >= 10
+                            ? 2.6
+                            : storingProps.n12 >= 5
+                              ? 1.6
+                              : storingProps.n12 >= 1
+                                ? 0.8
+                                : 0}px var(--lux-text-muted)"
+                    ></span>
+                    {tf(
+                        storingProps.n12 === 1
+                            ? "map.readout.outageLineOne"
+                            : "map.readout.outageLine",
+                        { n12: storingProps.n12, ntot: storingProps.ntot },
+                    )}
+                </span>
+                <span class="text-faint">{t("map.readout.outageSource")}</span>
+            {:else if selected.feeder}
+                {@const feederProps = selected.feeder}
+                {@const lvlLabel = t(
+                    feederProps.level === "LV"
+                        ? "map.readout.feederLv"
+                        : feederProps.level === "MS"
+                          ? "map.readout.feederMv"
+                          : "map.readout.feederHv",
+                )}
+                <div class="flex items-start justify-between gap-2">
+                    <span class="font-heading font-semibold text-text">
+                        {feederProps.naam || feederProps.trafo_id || "—"}
+                    </span>
+                    <button
+                        type="button"
+                        onclick={clearSelection}
+                        aria-label={t("common.close")}
+                        class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <span class="flex items-center gap-1.5 text-muted">
+                    <span
+                        class="lg-sw"
+                        style="background:{feederVar(
+                            feederProps.level,
+                        )};opacity:0.8"
+                    ></span>
+                    {lvlLabel}
+                </span>
+                <span class="text-muted">
+                    {tf("map.readout.feederBuildings", {
+                        n: feederProps.n_panden,
+                    })}{feederProps.level === "MS"
+                        ? tf("map.readout.feederLvCount", {
+                              n: feederProps.n_lv,
+                          })
+                        : feederProps.level === "HV"
+                          ? tf("map.readout.feederMvCount", {
+                                n: feederProps.n_ms,
+                            })
+                          : ""}
+                </span>
+                {#if feederProps.level === "LV"}<span class="text-faint">
+                        {tf("map.readout.hierarchyPrefix", {
+                            state: t(
+                                feederProps.zeker
+                                    ? "map.readout.hierarchyCertain"
+                                    : "map.readout.hierarchyEstimated",
+                            ),
+                        })}{feederProps.reached_tennet
+                            ? ""
+                            : t("map.readout.noTennet")}
+                    </span>{/if}
+                <span class="text-faint">{t("map.readout.feederShape")}</span>
+            {:else}
+                <div class="flex items-start justify-between gap-2">
+                    <span class="font-heading font-semibold text-text">
+                        {selected.st}{selected.name
+                            ? ` — ${selected.name}`
+                            : ""}
+                    </span>
+                    <button
+                        type="button"
+                        onclick={clearSelection}
+                        aria-label={t("common.close")}
+                        class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text"
+                    >
+                        ✕
+                    </button>
+                </div>
+                {#if selected.ratio != null}
+                    <!-- Transformer load: same ramp and same ring-width step as the stations on the map. -->
+                    <span class="mt-1 flex items-center gap-1.5 text-muted">
+                        <span
+                            class="lg-dot"
+                            style="width:8px;height:8px;background:{selected.ratio
+                            >= 1
+                                ? 'var(--dv-load-over)'
+                                : selected.ratio >= 0.8
+                                  ? 'var(--dv-load-high)'
+                                  : selected.ratio >= 0.6
+                                    ? 'var(--dv-load-mid)'
+                                    : 'var(--dv-load-low)'};box-shadow:0 0 0 {selected.ratio
+                            >= 1
+                                ? 2.6
+                                : selected.ratio >= 0.8
+                                  ? 1.8
+                                  : selected.ratio >= 0.6
+                                    ? 1.2
+                                    : 0.6}px var(--lux-text-muted)"
+                        ></span>
+                        {tf("map.readout.trafoLoad", {
+                            pct: Math.round(selected.ratio * 100),
+                            peak: Math.max(
+                                selected.afn || 0,
+                                selected.ter || 0,
+                            ),
+                            kva: selected.kva,
+                        })}
+                        <span class="text-faint">
+                            {t("map.readout.estimated")}
+                        </span>
+                    </span>
+                {:else}
+                    <span class="text-faint">
+                        {t("map.readout.noTrafoData")}
+                    </span>
+                {/if}
+                <span class="text-faint">{t("map.readout.clickToClear")}</span>
+            {/if}
         </div>
-        <span class="text-muted">{tf('map.readout.supplyArea', { rnb: congestieProps.rnb || '—' })}{congestieProps.jaar ? ` · ${congestieProps.jaar}` : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(congestieProps.afname)};box-shadow:0 0 0 {ring(congestieProps.afname)}px var(--lux-text-muted)"></span>{tf('map.readout.offtakeLabel', { state: lbl(congestieProps.afname) })}{congestieProps.cap_af != null ? tf('map.readout.capMw', { used: Math.round(congestieProps.ben_af), cap: Math.round(congestieProps.cap_af) }) + (congestieProps.wacht_af ? tf('map.readout.queueMw', { mw: Math.round(congestieProps.wacht_af) }) : '') : ''}</span>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{dot(congestieProps.opwek)};box-shadow:0 0 0 {ring(congestieProps.opwek)}px var(--lux-text-muted)"></span>{tf('map.readout.feedinLabel', { state: lbl(congestieProps.opwek) })}{congestieProps.cap_op != null ? tf('map.readout.capMw', { used: Math.round(congestieProps.ben_op), cap: Math.round(congestieProps.cap_op) }) + (congestieProps.wacht_op ? tf('map.readout.queueMw', { mw: Math.round(congestieProps.wacht_op) }) : '') : ''}</span>
-        <span class="text-faint">{t('map.readout.nbnlSource')}</span>
-      {:else if selected.storing}
-        {@const storingProps = selected.storing}
-        <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">{tf('map.readout.postcodeArea', { pc4: storingProps.pc4 })}</span>
-          <button type="button" onclick={() => (selected = null)} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
-        </div>
-        <!-- Outages ramp (dataviz palette 5) + ring width as a second cue; the count is also shown in digits. -->
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:9px;height:9px;background:{storingProps.n12 >= 10 ? 'var(--dv-outage-high)' : storingProps.n12 >= 5 ? 'var(--dv-outage-mid)' : storingProps.n12 >= 1 ? 'var(--dv-outage-low)' : 'var(--dv-load-unknown)'};box-shadow:0 0 0 {storingProps.n12 >= 10 ? 2.6 : storingProps.n12 >= 5 ? 1.6 : storingProps.n12 >= 1 ? 0.8 : 0}px var(--lux-text-muted)"></span>{tf(storingProps.n12 === 1 ? 'map.readout.outageLineOne' : 'map.readout.outageLine', { n12: storingProps.n12, ntot: storingProps.ntot })}</span>
-        <span class="text-faint">{t('map.readout.outageSource')}</span>
-      {:else if selected.feeder}
-        {@const feederProps = selected.feeder}
-        {@const lvlLabel = t(feederProps.level === 'LV' ? 'map.readout.feederLv' : feederProps.level === 'MS' ? 'map.readout.feederMv' : 'map.readout.feederHv')}
-        <div class="flex items-start justify-between gap-2">
-          <span class="font-heading font-semibold text-text">{feederProps.naam || feederProps.trafo_id || '—'}</span>
-          <button type="button" onclick={clearSelection} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
-        </div>
-        <span class="flex items-center gap-1.5 text-muted"><span class="lg-sw" style="background:{feederVar(feederProps.level)};opacity:0.8"></span>{lvlLabel}</span>
-        <span class="text-muted">{tf('map.readout.feederBuildings', { n: feederProps.n_panden })}{feederProps.level === 'MS' ? tf('map.readout.feederLvCount', { n: feederProps.n_lv }) : feederProps.level === 'HV' ? tf('map.readout.feederMvCount', { n: feederProps.n_ms }) : ''}</span>
-        {#if feederProps.level === 'LV'}<span class="text-faint">{tf('map.readout.hierarchyPrefix', { state: t(feederProps.zeker ? 'map.readout.hierarchyCertain' : 'map.readout.hierarchyEstimated') })}{feederProps.reached_tennet ? '' : t('map.readout.noTennet')}</span>{/if}
-        <span class="text-faint">{t('map.readout.feederShape')}</span>
-      {:else}
-      <div class="flex items-start justify-between gap-2">
-        <span class="font-heading font-semibold text-text">{selected.st}{selected.name ? ` — ${selected.name}` : ''}</span>
-        <button type="button" onclick={clearSelection} aria-label={t('common.close')} class="grid h-5 w-5 place-items-center rounded-full text-muted transition hover:bg-border hover:text-text">✕</button>
-      </div>
-      {#if selected.ratio != null}
-        <!-- Transformer load: same ramp and same ring-width step as the stations on the map. -->
-        <span class="mt-1 flex items-center gap-1.5 text-muted"><span class="lg-dot" style="width:8px;height:8px;background:{selected.ratio >= 1 ? 'var(--dv-load-over)' : selected.ratio >= 0.8 ? 'var(--dv-load-high)' : selected.ratio >= 0.6 ? 'var(--dv-load-mid)' : 'var(--dv-load-low)'};box-shadow:0 0 0 {selected.ratio >= 1 ? 2.6 : selected.ratio >= 0.8 ? 1.8 : selected.ratio >= 0.6 ? 1.2 : 0.6}px var(--lux-text-muted)"></span>{tf('map.readout.trafoLoad', { pct: Math.round(selected.ratio * 100), peak: Math.max(selected.afn || 0, selected.ter || 0), kva: selected.kva })} <span class="text-faint">{t('map.readout.estimated')}</span></span>
-      {:else}
-        <span class="text-faint">{t('map.readout.noTrafoData')}</span>
-      {/if}
-      <span class="text-faint">{t('map.readout.clickToClear')}</span>
-      {/if}
     </div>
-  </div>
 {/if}
 
 <style>
-  .map { position: absolute; inset: 0; width: 100%; height: 100%; }
-  /* One number for "hangs under the header" — see --lux-header-offset in lux-tokens.css. */
-  .readout-dock { top: var(--lux-header-offset); }
+    .map {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+    /* One number for "hangs under the header" — see --lux-header-offset in lux-tokens.css. */
+    .readout-dock {
+        top: var(--lux-header-offset);
+    }
 
-  /* Zoom control, bottom-right on the map: MapLibre docks it to the container corner, and the container
+    /* Zoom control, bottom-right on the map: MapLibre docks it to the container corner, and the container
      here is the whole window (the map runs full-bleed under the floating rails), so without correction
      it would sit behind the results rail. These rules shift the corner to the edge of the visible map,
      using the same numbers the left side already uses (--lux-dock-*-clear). Below `lg` the app stacks
@@ -1844,81 +3596,136 @@
      every control in a corner (maplibre-gl.css), `--mapattr-h` the attribution line's height. The corner
      is lifted by that line plus a 4px gap, whether a line shows or not, so the pill never jumps when the
      basemap changes. */
-  .map, .mapattr {
-    --mapctl-right: var(--lux-space-3);
-    --mapctl-margin: 10px;
-    --mapattr-h: 18px;
-  }
-  @media (min-width: 1024px) { .map, .mapattr { --mapctl-right: var(--lux-dock-right-clear); } }
-  /* From 1700px the right rail is 600px (--lux-rail-right-w-wide), so the corner shifts with it. */
-  @media (min-width: 1700px) {
-    .map, .mapattr { --mapctl-right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)); }
-  }
-  .map :global(.maplibregl-ctrl-bottom-right) {
-    right: var(--mapctl-right);
-    bottom: calc(var(--lux-space-3) + var(--mapattr-h) + var(--lux-space-1) - var(--mapctl-margin));
-  }
-  /* One vertical pill, dark teal, with white + and - icons: MapLibre draws its own +/- as a dark-grey
+    .map,
+    .mapattr {
+        --mapctl-right: var(--lux-space-3);
+        --mapctl-margin: 10px;
+        --mapattr-h: 18px;
+    }
+    @media (min-width: 1024px) {
+        .map,
+        .mapattr {
+            --mapctl-right: var(--lux-dock-right-clear);
+        }
+    }
+    /* From 1700px the right rail is 600px (--lux-rail-right-w-wide), so the corner shifts with it. */
+    @media (min-width: 1700px) {
+        .map,
+        .mapattr {
+            --mapctl-right: calc(
+                var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)
+            );
+        }
+    }
+    .map :global(.maplibregl-ctrl-bottom-right) {
+        right: var(--mapctl-right);
+        bottom: calc(
+            var(--lux-space-3) + var(--mapattr-h) + var(--lux-space-1) -
+                var(--mapctl-margin)
+        );
+    }
+    /* One vertical pill, dark teal, with white + and - icons: MapLibre draws its own +/- as a dark-grey
      background SVG (fill='%23333' in maplibre-gl.css), which `color` can't recolour, so both icons are
      replaced here with the same paths as MapLibre's own, in white, inlined as a data URI (no extra file,
      no network request). The hex is literal because a CSS variable can't go inside a url(); #007e84 is
      --lux-brand-teal, theme-independent, and white on it measures 4.87:1 (AA). These rules live inside
      `.map` so they win on specificity over MapLibre's own rule; its forced-colors variant (OS
      high-contrast mode) is left alone. */
-  .map :global(.maplibregl-ctrl-group) {
-    background: var(--lux-brand-teal);
-    border: 1px solid var(--lux-brand-teal);
-    border-radius: var(--lux-radius-full);
-    box-shadow: none;
-    overflow: hidden;
-  }
-  .map :global(.maplibregl-ctrl-group button) { width: 32px; height: 32px; }
-  /* Divider between + and -: MapLibre defaults to #ddd there, which is a grey streak on teal. */
-  .map :global(.maplibregl-ctrl-group button + button) { border-top: 1px solid rgba(255, 255, 255, 0.4); }
-  .map :global(.maplibregl-ctrl-group button:not(:disabled):hover) { background-color: var(--lux-accent-fill-hover); }
-  .map :global(.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon) {
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
-  }
-  .map :global(.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) {
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
-  }
+    .map :global(.maplibregl-ctrl-group) {
+        background: var(--lux-brand-teal);
+        border: 1px solid var(--lux-brand-teal);
+        border-radius: var(--lux-radius-full);
+        box-shadow: none;
+        overflow: hidden;
+    }
+    .map :global(.maplibregl-ctrl-group button) {
+        width: 32px;
+        height: 32px;
+    }
+    /* Divider between + and -: MapLibre defaults to #ddd there, which is a grey streak on teal. */
+    .map :global(.maplibregl-ctrl-group button + button) {
+        border-top: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    .map :global(.maplibregl-ctrl-group button:not(:disabled):hover) {
+        background-color: var(--lux-accent-fill-hover);
+    }
+    .map
+        :global(
+            .maplibregl-ctrl
+                button.maplibregl-ctrl-zoom-in
+                .maplibregl-ctrl-icon
+        ) {
+        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
+    }
+    .map
+        :global(
+            .maplibregl-ctrl
+                button.maplibregl-ctrl-zoom-out
+                .maplibregl-ctrl-icon
+        ) {
+        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
+    }
 
-  /* THE ATTRIBUTION LINE, under the zoom control: its right edge on the pill's right edge (the corner's
+    /* THE ATTRIBUTION LINE, under the zoom control: its right edge on the pill's right edge (the corner's
      edge plus MapLibre's margin), its bottom level with the rails. Always one line — on a narrow map it
      ends in an ellipsis instead of wrapping up into the pill, with the full text in the tooltip — and it
      stops short of the layer buttons in the map's bottom-left corner.
      The translucent plate keeps it legible on every basemap: the muted ink on the surface at 88%
      measures at least 5.4:1 in either theme, even with pure black or pure white showing through. */
-  .mapattr {
-    --mapattr-left: calc(var(--lux-space-3) + var(--lux-map-layer-btn) + var(--lux-space-3));
-    position: absolute;
-    right: calc(var(--mapctl-right) + var(--mapctl-margin));
-    bottom: var(--lux-space-3);
-    z-index: 12;
-    max-width: calc(100% - var(--mapattr-left) - var(--mapctl-right) - var(--mapctl-margin));
-    height: var(--mapattr-h);
-    margin: 0;
-    padding: 0 var(--lux-space-1_5);
-    overflow: hidden;
-    border-radius: var(--lux-radius-sm);
-    background: color-mix(in srgb, var(--lux-surface) 88%, transparent);
-    color: var(--lux-text-muted);
-    font-size: var(--lux-text-xs);
-    line-height: var(--mapattr-h);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  @media (min-width: 1024px) {
-    .mapattr { --mapattr-left: calc(var(--lux-dock-left-clear) + var(--lux-map-layer-btn) + var(--lux-space-3)); }
-  }
-  /* Links a source brings along (MapLibre supplies HTML) must stay visibly links. */
-  .mapattr :global(a) { color: inherit; text-decoration: underline; }
+    .mapattr {
+        --mapattr-left: calc(
+            var(--lux-space-3) + var(--lux-map-layer-btn) + var(--lux-space-3)
+        );
+        position: absolute;
+        right: calc(var(--mapctl-right) + var(--mapctl-margin));
+        bottom: var(--lux-space-3);
+        z-index: 12;
+        max-width: calc(
+            100% - var(--mapattr-left) - var(--mapctl-right) -
+                var(--mapctl-margin)
+        );
+        height: var(--mapattr-h);
+        margin: 0;
+        padding: 0 var(--lux-space-1_5);
+        overflow: hidden;
+        border-radius: var(--lux-radius-sm);
+        background: color-mix(in srgb, var(--lux-surface) 88%, transparent);
+        color: var(--lux-text-muted);
+        font-size: var(--lux-text-xs);
+        line-height: var(--mapattr-h);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    @media (min-width: 1024px) {
+        .mapattr {
+            --mapattr-left: calc(
+                var(--lux-dock-left-clear) + var(--lux-map-layer-btn) +
+                    var(--lux-space-3)
+            );
+        }
+    }
+    /* Links a source brings along (MapLibre supplies HTML) must stay visibly links. */
+    .mapattr :global(a) {
+        color: inherit;
+        text-decoration: underline;
+    }
 
-  /* Only the swatches the read-out panel above uses. The dot carries its class in two cues: the fill
+    /* Only the swatches the read-out panel above uses. The dot carries its class in two cues: the fill
      (dataviz palette) and the ring width (box-shadow, set per row) — the same ring-width step the map
      layers use. */
-  .lg-dot { display: inline-block; border-radius: var(--lux-radius-full); flex: none; }
-  /* corner-audit: exempt — map legend swatch, 12x10px. Too small for the house shape (A-35) to read
+    .lg-dot {
+        display: inline-block;
+        border-radius: var(--lux-radius-full);
+        flex: none;
+    }
+    /* corner-audit: exempt — map legend swatch, 12x10px. Too small for the house shape (A-35) to read
      as anything but a rendering fault, and its shape is a meaning cue that must match the other rows. */
-  .lg-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; opacity: 0.55; flex: none; }
+    .lg-sw {
+        display: inline-block;
+        width: 12px;
+        height: 10px;
+        border-radius: 2px;
+        opacity: 0.55;
+        flex: none;
+    }
 </style>
