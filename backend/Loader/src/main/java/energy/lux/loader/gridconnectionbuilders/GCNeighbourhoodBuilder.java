@@ -119,6 +119,9 @@ public class GCNeighbourhoodBuilder {
 
 	protected void createVehicles(GCNeighborhood GC_NBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 
+		//Personenauto's staan gesplitst op de data; het model telt ze voorlopig per brandstoftype bij elkaar op.
+		VehicleFleetData companyCars = nbhData.companyCars(), personalCars = nbhData.personalCars();
+
 		//Time classes
 		J_TimeParameters timeParameters = energyModel.p_timeParameters;
 		J_TimeVariables timeVariables = energyModel.p_timeVariables;
@@ -196,9 +199,9 @@ public class GCNeighbourhoodBuilder {
 					//E car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesEV;
-					vehicleScaling = orZero(nbhData.nbOfElectricCars())/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfElectric()) + orZero(personalCars.nbOfElectric()))/5.0;
 					if (vehicleScaling < 0) {
-						System.out.println("(GZ_NBH.getNbOfElectricCars())/5 gives negative value! " + vehicleScaling);
+						System.out.println("companyCars+personalCars nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
 					}
 
@@ -211,9 +214,9 @@ public class GCNeighbourhoodBuilder {
 					//E van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansEV;
-					vehicleScaling = orZero(nbhData.nbOfElectricVans())/5.0;
+					vehicleScaling = orZero(nbhData.vans().nbOfElectric())/5.0;
 					if (vehicleScaling < 0) {
-						System.out.println("(GZ_NBH.getNbOfElectricVans())/5 gives negative value! " + vehicleScaling);
+						System.out.println("vans().nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
 					}
 
@@ -226,9 +229,9 @@ public class GCNeighbourhoodBuilder {
 					//E truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksEV;
-					vehicleScaling = orZero(nbhData.nbOfElectricTrucks())/5.0;
+					vehicleScaling = orZero(nbhData.trucks().nbOfElectric())/5.0;
 					if (vehicleScaling < 0) {
-						System.out.println("(GZ_NBH.getNbOfElectricTrucks())/5 gives negative value! " + vehicleScaling);
+						System.out.println("trucks().nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
 					}
 
@@ -258,7 +261,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 car settings
 					vehicleType = OL_VehicleType.CAR;
 					//tripTrackers = tripTrackersVehiclesHydrogen;
-					vehicleScaling = ((double) nbhData.nbOfHydrogenCars())/5;
+					vehicleScaling = (orZero(companyCars.nbOfHydrogen()) + orZero(personalCars.nbOfHydrogen()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionCar_kWhpkm();
 					//break;
 					continue; // --> So no h2 cars in the model (not needed for now)
@@ -267,7 +270,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansHydrogen;
-					vehicleScaling = ((double) nbhData.nbOfHydrogenVans())/5;
+					vehicleScaling = orZero(nbhData.vans().nbOfHydrogen())/5.0;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionVan_kWhpkm();
 					break;
 
@@ -275,7 +278,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksHydrogen;
-					vehicleScaling = ((double) nbhData.nbOfHydrogenTrucks())/5;
+					vehicleScaling = orZero(nbhData.trucks().nbOfHydrogen())/5.0;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionTruck_kWhpkm();
 					break;
 			}
@@ -297,7 +300,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesDiesel;
-					vehicleScaling = (nbhData.nbOfDieselCars() + orZero(nbhData.nbOfHybridCars()))/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfDiesel()) + orZero(personalCars.nbOfDiesel()) + orZero(companyCars.nbOfGasoline()) + orZero(personalCars.nbOfGasoline()) + orZero(companyCars.nbOfHybrid()) + orZero(personalCars.nbOfHybrid()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionCar_kWhpkm();
 					break;
 
@@ -305,7 +308,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansDiesel;
-					vehicleScaling = ((double) nbhData.nbOfDieselVans() + nbhData.nbOfHybridVans())/5;
+					vehicleScaling = (orZero(nbhData.vans().nbOfDiesel()) + orZero(nbhData.vans().nbOfGasoline()) + orZero(nbhData.vans().nbOfHybrid()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionVan_kWhpkm();
 					break;
 
@@ -313,7 +316,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksDiesel;
-					vehicleScaling = ((double) nbhData.nbOfDieselTrucks() + nbhData.nbOfHybridTrucks())/5;
+					vehicleScaling = (orZero(nbhData.trucks().nbOfDiesel()) + orZero(nbhData.trucks().nbOfGasoline()) + orZero(nbhData.trucks().nbOfHybrid()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionTruck_kWhpkm();
 					break;
 			}
@@ -413,12 +416,12 @@ public class GCNeighbourhoodBuilder {
 
 	protected void addRooftopPV(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Households
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacitySmallScale_kW()), avgcData.defaultPVOrientation(), energyModel);
-		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialSmallScale_kW();
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacityHouses_kW()), avgcData.defaultPVOrientation(), energyModel);
+		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialHouses_kW();
 
 		//Companies
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarInstalledCapacityLargeScale_kW(), avgcData.defaultPVOrientation(), energyModel);
-		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialLargeScale_kW();
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarInstalledCapacityCompanies_kW(), avgcData.defaultPVOrientation(), energyModel);
+		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialCompanies_kW();
 	}
 
 
