@@ -72,9 +72,9 @@ public class EnergyHubScopeTest {
     @Test
     void aHubIsShownTheSameRailAsTheWholeArea() {
         SimulationSession session = session();
-        CatalogResponse area = session.getCatalog(false);
+        CatalogResponse area = session.getCatalog(null);
         session.configureEnergyHub(houseMembers);
-        CatalogResponse hub = session.getCatalog(true);
+        CatalogResponse hub = session.getCatalog(hubCoopId(session));
         assertNotNull(hub);
 
         assertEquals(groupIds(area), groupIds(hub), "same tabs and groups, in the same order");
@@ -92,22 +92,24 @@ public class EnergyHubScopeTest {
         session.configureEnergyHub(houseMembers);
 
         String pv = ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT;
-        double areaBefore = sliderValue(session.getCatalog(false), pv);
-        double hubBefore = sliderValue(session.getCatalog(true), pv);
+        double areaBefore = sliderValue(session.getCatalog(null), pv);
+        double hubBefore = sliderValue(session.getCatalog(hubCoopId(session)), pv);
 
-        session.updateValues(new ValuesRequest(null, Map.of(pv, 100.0)), false, true);
+        session.updateValues(
+                new ValuesRequest(null, Map.of(pv, 100.0), hubCoopId(session)), false, hubCoopId(session));
 
-        assertEquals(100.0, sliderValue(session.getCatalog(true), pv), 0.5,
+        assertEquals(100.0, sliderValue(session.getCatalog(hubCoopId(session)), pv), 0.5,
                 "every house in the hub now has PV");
-        double areaAfter = sliderValue(session.getCatalog(false), pv);
+        double areaAfter = sliderValue(session.getCatalog(null), pv);
         assertTrue(areaAfter >= areaBefore,
                 "the area counts the hub's houses too — it is one model (equal when they already had PV)");
         assertTrue(areaAfter < 100.0,
                 "but only the hub's houses moved, so the area is nowhere near 100 % — this is the "
                         + "assertion that would fail if the write had escaped the hub");
 
-        session.updateValues(new ValuesRequest(null, Map.of(pv, hubBefore)), false, true);
-        assertEquals(areaBefore, sliderValue(session.getCatalog(false), pv), 0.5,
+        session.updateValues(
+                new ValuesRequest(null, Map.of(pv, hubBefore), hubCoopId(session)), false, hubCoopId(session));
+        assertEquals(areaBefore, sliderValue(session.getCatalog(null), pv), 0.5,
                 "and putting the hub's reading back puts the area's back");
     }
 
@@ -116,7 +118,7 @@ public class EnergyHubScopeTest {
      * company among its connections for the effect to walk.
      *
      * <p>That is the guarantee, and it is a stronger one than hiding the row: it holds for any request,
-     * including a stale or hand-made body aimed at {@code ?hub=true}. What an input may reach is bounded by
+     * including a stale or hand-made body carrying the hub's coop id. What an input may reach is bounded by
      * the connections it is handed, never by what the screen happened to draw.
      */
     @Test
@@ -125,13 +127,14 @@ public class EnergyHubScopeTest {
         session.configureEnergyHub(houseMembers);
 
         String companyPv = ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT;
-        assertTrue(groupIds(session.getCatalog(true)).contains("el_companies"),
+        assertTrue(groupIds(session.getCatalog(hubCoopId(session))).contains("el_companies"),
                 "precondition: the hub IS served the company page");
-        double areaBefore = sliderValue(session.getCatalog(false), companyPv);
+        double areaBefore = sliderValue(session.getCatalog(null), companyPv);
 
-        session.updateValues(new ValuesRequest(null, Map.of(companyPv, 100.0)), false, true);
+        session.updateValues(
+                new ValuesRequest(null, Map.of(companyPv, 100.0), hubCoopId(session)), false, hubCoopId(session));
 
-        assertEquals(areaBefore, sliderValue(session.getCatalog(false), companyPv), 1e-9,
+        assertEquals(areaBefore, sliderValue(session.getCatalog(null), companyPv), 1e-9,
                 "a hub of houses cannot put PV on every company in the area");
     }
 
@@ -142,11 +145,17 @@ public class EnergyHubScopeTest {
         session.configureEnergyHub(houseMembers);
 
         String pv = ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT;
-        session.updateValues(new ValuesRequest(null, Map.of(pv, 100.0)), false, true);
+        session.updateValues(
+                new ValuesRequest(null, Map.of(pv, 100.0), hubCoopId(session)), false, hubCoopId(session));
         assertNotEquals(
-                sliderValue(session.getCatalog(true), pv),
-                sliderValue(session.getCatalog(false), pv),
+                sliderValue(session.getCatalog(hubCoopId(session)), pv),
+                sliderValue(session.getCatalog(null), pv),
                 "one slider, two readings — the whole point of scoping by connections");
+    }
+
+    /** The id of the coop this session's hub lives in — what the interface scopes its sliders by. */
+    private static String hubCoopId(SimulationSession session) {
+        return session.getEnergyHub().getCoopId();
     }
 
     private static SimulationSession session() {

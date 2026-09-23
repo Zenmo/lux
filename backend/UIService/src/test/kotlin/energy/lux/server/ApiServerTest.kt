@@ -25,7 +25,6 @@ import org.http4k.core.Method.OPTIONS
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
-import org.http4k.core.Status.Companion.CONFLICT
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -114,6 +113,59 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
+    }
+
+    /**
+     * The same route, for a selection the session is HOLDING — an energy hub or a committed map filter,
+     * named by its coop id instead of by its membership.
+     *
+     * Same `scope=coop`, because the answer is identical; what differs is who owns the coop's lifetime. The
+     * results column re-reads after every recompute, so sending one short id rather than a few hundred
+     * connection ids is the whole reason a committed selection gets a coop that stands.
+     */
+    @Test
+    fun theSameRouteAnswersAHeldSelectionByItsCoopId() {
+        val held = ResultsData(
+            scope = ResultsScope.CoopScope(id = "coop-1", memberIds = arrayOf("A", "B")),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:coop-1" to held))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&coop=coop-1"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
+        // `coop` wins over `ids`: naming a held selection is the more specific of the two.
+        val both = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&coop=coop-1&ids=X,Y"))
+        assertEquals(OK, both.status)
+    }
+
+    /**
+     * Committing a selection is a write, so an id the model does not carry is refused before anything is
+     * held — and a bare model carries none.
+     */
+    @Test
+    fun aFilterCoopOverUnknownConnectionsIsRejected() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/filter-coop?dataset=businesspark")
+                .body("""{"action":"configure","ids":["A","B"]}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown gridConnection"), response.bodyString())
+    }
+
+    /** Clearing is quiet whether or not a selection stood, so the interface can send it unconditionally. */
+    @Test
+    fun clearingAFilterCoopThatIsNotThereIsFine() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear"}""")
+        )
+
+        assertEquals(OK, response.status)
     }
 
     /**
@@ -365,7 +417,7 @@ class ApiServerTest {
             ),
             "businesspark", false, "test",
         ) {
-            override fun getCatalog(energyHub: Boolean): energy.lux.dto.CatalogResponse = catalog
+            override fun getCatalog(coopId: String?): energy.lux.dto.CatalogResponse = catalog
         }
         val handler = createHandler(
             energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session))
@@ -446,7 +498,7 @@ class ApiServerTest {
             override fun updateValues(
                 request: ValuesRequest,
                 recompute: Boolean,
-                energyHub: Boolean,
+                coopId: String?,
             ): ValuesResult = result
         }
     }
@@ -730,35 +782,28 @@ class ApiServerTest {
     }
 
     /**
-     * Asking for the hub's document when the server holds no hub is a 409: the caller's state and the
-     * server's have drifted apart rather than the request being malformed.
+     * A coop id this session does not hold is a 404 on both routes.
+     *
+     * The scope is NAMED by the caller rather than inferred by the server, so a stale id — a hub the
+     * interface still believes in after a clear or a scenario press — is the two states having drifted
+     * apart, and it is refused before anything is read or written. Falling through to the whole model
+     * would be the dangerous answer: one set of sliders serves both screens, so a write meant for three
+     * connections would land on all 225.
      */
     @Test
-    fun getCatalogForAHubThatIsNotConfiguredIsConflict() {
+    fun anUnknownCoopIdIsNotFound() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
-        val response = handler(Request(GET, "/catalog?dataset=businesspark&hub=true"))
+        val read = handler(Request(GET, "/catalog?dataset=businesspark&coop=no-such-coop"))
+        assertEquals(NOT_FOUND, read.status)
+        assertTrue(read.bodyString().contains("unknown coop"), read.bodyString())
 
-        assertEquals(CONFLICT, response.status)
-        assertTrue(response.bodyString().contains("no energy hub"), response.bodyString())
-    }
-
-    /**
-     * And the same for a write. Values aimed at a hub the server does not hold must not fall through to the
-     * whole model — one set of sliders serves both screens, so a silent fall-through would move 225
-     * connections instead of three.
-     */
-    @Test
-    fun postValuesForAHubThatIsNotConfiguredIsConflict() {
-        val handler = createHandler(testSessionService(EnergyModel()))
-
-        val response = handler(
-            Request(POST, "/values?dataset=businesspark&hub=true")
-                .body("""{"values":{"company_rooftop_pv_pct":100.0}}""")
+        val write = handler(
+            Request(POST, "/values?dataset=businesspark")
+                .body("""{"coopId":"no-such-coop","values":{"large_scale_pv_ha":10.0}}""")
         )
-
-        assertEquals(CONFLICT, response.status)
-        assertTrue(response.bodyString().contains("no energy hub"), response.bodyString())
+        assertEquals(NOT_FOUND, write.status)
+        assertTrue(write.bodyString().contains("unknown coop"), write.bodyString())
     }
 
     /**

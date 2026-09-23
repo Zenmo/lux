@@ -13,7 +13,6 @@ import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.uiservices.inputs.EnergyHubInputs;
 import energy.lux.uiservices.inputs.GridConnectionFilters;
-import energy.lux.uiservices.inputs.GridConnectionScopes;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,27 +21,28 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * What {@link GridConnectionScopes} and {@link GridConnectionFilters} mean against a real dataset.
+ * What {@link GridConnectionFilters} means against a real dataset.
  *
- * <p>The unit test beside them (`backend/…/service/GridConnectionScopesTest`) pins the list arithmetic on
- * a bare model. These are the three claims that need actual connections:
+ * <p>The unit test beside it pins the empty-set behaviour. These are the three claims that need actual
+ * connections:
  *
  * <ul>
- *   <li><b>{@code active} is the model's own word.</b> The filters work on a list that has already left
- *       the model's hands, so they ask {@code gc.f_isActive()} where the model asks which collection a
+ *   <li><b>{@code active} is the model's own word.</b> The filters work on a list that has already left the
+ *       model's hands, so they ask {@code gc.f_isActive()} where the model asks which collection a
  *       connection is in. If those two ever disagree, every "active houses" reading in the interface is
  *       quietly wrong, and this is the only place that would say so.</li>
- *   <li><b>A filter hands back a copy.</b> The sliders hold on to what they are given; handing back one
- *       of {@code c_gridConnections} / {@code c_pausedGridConnections} would let an effect reorder the
- *       model by accident.</li>
- *   <li><b>The ordering contract.</b> A scope's own collective connections come first, which is the whole
- *       reason {@code sliderSolarFarm} can answer with {@code Main solarfarm slider} for the area and
- *       {@code EnergyHub solarfarm slider} for a hub — out of a model that carries both.</li>
+ *   <li><b>A filter hands back a copy.</b> The sliders hold on to what they are given; handing back one of
+ *       {@code c_gridConnections} / {@code c_pausedGridConnections} would let an effect reorder the model
+ *       by accident.</li>
+ *   <li><b>Name priority tells the two screens apart.</b> The area is handed every connection the model
+ *       holds, which carries BOTH the {@code Main *} and {@code EnergyHub *} sets, and gets the main one.
+ *       A hub is handed its coop, which carries only its own, and gets that. No list has to be in any
+ *       particular order for either answer to be right.</li>
  * </ul>
  *
  * <p>One model load for the class (~10 s); nothing here mutates the model, so the anchors are untouched.
  */
-public class GridConnectionScopesTest {
+public class GridConnectionFiltersTest {
 
     private static EnergyModel em;
     private static List<String> hubMembers;
@@ -98,53 +98,39 @@ public class GridConnectionScopesTest {
     }
 
     @Test
-    void theAreaDrivesItsOwnCollectiveConnectionsAndSoDoesAHub() {
-        List<GridConnection> area = GridConnectionScopes.resolve(em, GridConnectionScopes.wholeModel(em));
-        List<GridConnection> hub = GridConnectionScopes.resolve(
-                em, EnergyHubInputs.configure(em, hubMembers).sliderConnectionIds());
+    void theAreaDrivesTheMainConnectionsAndAHubItsOwn() {
+        List<GridConnection> area = em.f_getAllGridConnections();
+        List<GridConnection> hub = EnergyHubInputs.configure(em, hubMembers)
+                .coopOn(em)
+                .f_getMemberGridConnectionsCollectionPointer();
 
-        assertNotNull(GridConnectionFilters.sliderSolarFarm(area));
-        assertEquals(GridConnectionScopes.MAIN_SOLAR_SLIDER_GC_ID,
+        assertEquals(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID,
                 GridConnectionFilters.sliderSolarFarm(area).p_gridConnectionID);
-        assertEquals(GridConnectionScopes.MAIN_WIND_SLIDER_GC_ID,
+        assertEquals(GridConnectionFilters.MAIN_WIND_SLIDER_GC_ID,
                 GridConnectionFilters.sliderWindFarm(area).p_gridConnectionID);
-        assertEquals(GridConnectionScopes.MAIN_BATTERY_SLIDER_GC_ID,
+        assertEquals(GridConnectionFilters.MAIN_BATTERY_SLIDER_GC_ID,
                 GridConnectionFilters.sliderBattery(area).p_gridConnectionID);
 
-        assertEquals(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID,
+        assertEquals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID,
                 GridConnectionFilters.sliderSolarFarm(hub).p_gridConnectionID);
-        assertEquals(EnergyHubInputs.EHUB_WIND_SLIDER_GC_ID,
+        assertEquals(GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID,
                 GridConnectionFilters.sliderWindFarm(hub).p_gridConnectionID);
-        assertEquals(EnergyHubInputs.EHUB_BATTERY_SLIDER_GC_ID,
+        assertEquals(GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID,
                 GridConnectionFilters.sliderBattery(hub).p_gridConnectionID);
     }
 
     /**
      * The area's set still CONTAINS the hub's synthetic connections — it is one model, and a solar farm a
-     * hub builds stands in the area. Only which one the area's slider DRIVES is decided by the order.
+     * hub builds stands in the area. Only which one the area's slider DRIVES is decided by the priority.
      */
     @Test
     void theAreaCountsTheHubsConnectionsWithoutDrivingThem() {
-        List<GridConnection> area = GridConnectionScopes.resolve(em, GridConnectionScopes.wholeModel(em));
+        List<GridConnection> area = em.f_getAllGridConnections();
 
-        assertNotNull(GridConnectionFilters.byId(area, EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID));
+        assertNotNull(GridConnectionFilters.byId(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID));
         assertNotSame(
-                GridConnectionFilters.byId(area, EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID),
+                GridConnectionFilters.byId(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
                 GridConnectionFilters.sliderSolarFarm(area));
-    }
-
-    /** Every connection the model holds, each of them once, and nothing invented. */
-    @Test
-    void theWholeModelIsEveryConnectionExactlyOnce() {
-        List<String> ids = GridConnectionScopes.wholeModel(em);
-        Set<String> distinct = new LinkedHashSet<>(ids);
-
-        assertEquals(ids.size(), distinct.size(), "no connection is named twice");
-        assertEquals(idsOf(em.f_getAllGridConnections()), distinct, "and none is missing or invented");
-        assertEquals(GridConnectionScopes.MAIN_SOLAR_SLIDER_GC_ID, ids.get(0));
-        assertTrue(ids.indexOf(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID) > 2,
-                "the hub's connections are in the set, behind the area's own");
-        assertEquals(em.f_getAllGridConnections().size(), ids.size());
     }
 
     private static Set<String> idsOf(List<GridConnection> gridConnections) {

@@ -68,7 +68,7 @@ public class UpdateValuesTest {
         Map<String, Double> values = new LinkedHashMap<>();
         values.put(ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT, 100.0);
         values.put(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT, 100.0);
-        session.updateValues(new ValuesRequest(null, values), false, false);
+        session.updateValues(new ValuesRequest(null, values, null), false, null);
 
         assertEquals(activeHouses(), housesWith(OL_AssetFlowCategories.pvProductionElectric_kW),
                 "every active house has PV after the batch");
@@ -92,9 +92,9 @@ public class UpdateValuesTest {
         String scenarioUUID = scenarios.get(0).getScenarioUUID().toString();
 
         session.updateValues(
-                new ValuesRequest(scenarioUUID, Map.of(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT, 100.0)),
+                new ValuesRequest(scenarioUUID, Map.of(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT, 100.0), null),
                 true,
-                false);
+                null);
 
         EnergyModel after = session.em;
         assertNotSame(em, after, "a scenario press deserializes a new model");

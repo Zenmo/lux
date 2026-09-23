@@ -31,14 +31,20 @@ export const client = new DefaultLuxClient(API_BASE)
  * mutate, so this is read AFTER a slider write to pick up what that write produced.
  *
  * @param {string} dataset
- * @param {{ kind?: 'model' | 'gc' | 'coop' | 'node', id?: string | null, ids?: readonly string[] }} [scope]
+ * @param {{ kind?: 'model' | 'gc' | 'coop' | 'node', id?: string | null, ids?: readonly string[],
+ *   coopId?: string | null }} [scope]
  *   omit for the whole area; `{kind:'gc', id}` for one connection; `{kind:'coop', id, ids}` for a building
- *   total over at least two connections; `{kind:'node', id}` for one transformer/station.
+ *   total over at least two connections; `{kind:'coop', coopId}` for a selection the server is HOLDING — a
+ *   hub or a committed filter, which sends one id instead of its whole membership; `{kind:'node', id}` for
+ *   one transformer/station.
  * @returns {Promise<import('lux-shared').ResultsData>}
  */
 export function getResultsData(dataset, scope) {
     if (scope?.kind === "gc" && scope.id) {
         return client.fetchConnectionResultsData(dataset, scope.id)
+    }
+    if (scope?.kind === "coop" && scope.coopId) {
+        return client.fetchHeldCoopResultsData(dataset, scope.coopId)
     }
     if (scope?.kind === "coop" && (scope.ids?.length ?? 0) >= 2) {
         return client.fetchCoopResultsData(dataset, scope.id ?? null, [
@@ -55,9 +61,9 @@ export function getResultsData(dataset, scope) {
  * Slider metadata + current values + scenario list for a dataset (`GET /catalog`).
  * Throws if the server is unreachable.
  */
-export async function getCatalog(dataset, energyHub = false) {
+export async function getCatalog(dataset, coopId = null) {
     return JSON.parse(
-        (await client.fetchCatalog(dataset, energyHub)).toJsonString(),
+        (await client.fetchCatalog(dataset, coopId)).toJsonString(),
     )
 }
 
@@ -95,7 +101,7 @@ export async function getBuildings3d(dataset) {
  * The typed route takes parallel id/value arrays rather than a map — a plain JS object does not
  * cross the Kotlin/JS boundary as a `Map`.
  */
-export async function postValues(dataset, body, energyHub = false) {
+export async function postValues(dataset, body, coopId = null) {
     const controlIds = Object.keys(body?.values ?? {})
     const values = controlIds.map((id) => body.values[id])
     const response = await client.postValues(
@@ -115,7 +121,7 @@ export async function postValues(dataset, body, energyHub = false) {
  * sliders of that class have to show the real fleet at once. The expensive year run stays behind the
  * separate recompute action.
  */
-export async function applyValues(dataset, values, energyHub = false) {
+export async function applyValues(dataset, values, coopId = null) {
     const controlIds = Object.keys(values ?? {})
     const nums = controlIds.map((id) => values[id])
     const response = await client.applyValues(
@@ -239,10 +245,9 @@ export async function getEnergyHub(dataset) {
 }
 
 /**
- * Put a hub together from the connections picked on the map. Its sliders are then `getCatalog(dataset,
- * true)` — the SAME slider ids as the main screen, over the hub's members only, with a group that has no
- * connection in the hub simply absent — and its values go out through `applyValues`/`postValues` with the
- * same flag.
+ * Put a hub together from the connections picked on the map, and get back the id of the coop the engine
+ * holds it in. Its sliders are then `getCatalog(dataset, coopId)` — the SAME slider ids as the main screen,
+ * read over the hub's members — and its values go out through `applyValues`/`postValues` with that id.
  */
 export async function configureEnergyHub(dataset, memberIds) {
     return JSON.parse(
@@ -252,9 +257,31 @@ export async function configureEnergyHub(dataset, memberIds) {
     )
 }
 
-/** Take the hub down (`{action:'clear'}`). */
+/** Take the hub down (`{action:'clear'}`). The coop goes with it; what its sliders did to the model stays. */
 export async function clearEnergyHub(dataset) {
     return JSON.parse((await client.clearEnergyHub(dataset)).toJsonString())
+}
+
+/**
+ * Make the current map selection STAND, and get back `{ coopId, memberIds }`.
+ *
+ * The results column then reads it as `getResultsData(dataset, {kind:'coop', coopId})`, which is one short
+ * id per refresh instead of a few hundred connection ids, over an aggregate the engine keeps current.
+ *
+ * Unlike a hub this does NOT scope the sliders — the rail keeps reading the whole area, because a filter
+ * is a way of looking at the model rather than of editing part of it.
+ */
+export async function configureFilterCoop(dataset, memberIds) {
+    return JSON.parse(
+        (
+            await client.configureFilterCoop(dataset, [...memberIds])
+        ).toJsonString(),
+    )
+}
+
+/** Drop the committed selection, and its coop with it (`{action:'clear'}`). */
+export async function clearFilterCoop(dataset) {
+    return JSON.parse((await client.clearFilterCoop(dataset)).toJsonString())
 }
 
 export async function getCustomGcs(dataset, id) {

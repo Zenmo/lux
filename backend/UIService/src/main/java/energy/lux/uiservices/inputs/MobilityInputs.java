@@ -48,7 +48,7 @@ public class MobilityInputs {
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
         // The page gate, asked once of the loaded model — see ElectricityInputs.
-        List<GridConnection> all = GridConnectionScopes.wholeModelConnections(em);
+        List<GridConnection> all = em.f_getAllGridConnections();
         if (!houses(all).isEmpty()) {
             inputObjects.addAll(createHouseholdInputObjects(em));
         }
@@ -61,7 +61,7 @@ public class MobilityInputs {
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<GridConnection> all = GridConnectionScopes.wholeModelConnections(em);
+        List<GridConnection> all = em.f_getAllGridConnections();
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.
@@ -270,7 +270,7 @@ public class MobilityInputs {
 
     private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em) {
         // One vehicle class, one condition: a project whose companies own no truck serves no truck sliders.
-        List<GCUtility> all = companies(GridConnectionScopes.wholeModelConnections(em));
+        List<GCUtility> all = companies(em.f_getAllGridConnections());
         List<InputDef> sliders = new ArrayList<>();
         if (hasCompanyVehicles(all, OL_VehicleType.CAR)) {
             sliders.addAll(createCompanyCarSliders());

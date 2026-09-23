@@ -15,7 +15,7 @@ import java.util.List;
  * members of one energy hub. Neither is captured: an {@link InputCatalog} is built once per session and
  * answers for whatever model and connections it is handed, which is what lets the main dashboard's sliders
  * and the hub's be the same objects rather than two parallel sets. The list is
- * {@link GridConnectionScopes}' business to build and {@link GridConnectionFilters}' to narrow.
+ * {@link InputCatalog}'s business to hand out and {@link GridConnectionFilters}' to narrow.
  *
  * <p><b>The list changes what an input READS, never whether it exists.</b> WHICH inputs a project serves
  * is settled once, when the catalog is built from the loaded model, so configuring an energy hub cannot

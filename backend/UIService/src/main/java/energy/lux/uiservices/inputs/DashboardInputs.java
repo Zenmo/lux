@@ -50,8 +50,10 @@ public final class DashboardInputs {
     /**
      * Every input the dashboard defines, in APPLY order: electricity first, then heat, then mobility.
      *
-     * <p>All of them, whichever connections are asked about: whether a given one is SERVED is
-     * {@link InputDef#isPresent}'s answer, asked per request.
+     * <p>ALL of them, whichever connections are asked about. Which inputs exist is settled once, at
+     * construction, from the project the model was loaded for; narrowing the connections — an energy hub
+     * asking over its own members — narrows the VALUES and RANGES those inputs report and nothing else.
+     * An energy hub is shown the same rail as the whole area, same rows in the same order.
      */
     public List<InputDef> getInputObjects() {
         return this.inputObjects;

@@ -32,9 +32,9 @@ public class ElectricityInputs {
         List<InputDef> inputObjects = new ArrayList<>();
         // WHICH inputs a project serves is settled here, once, against the loaded model — narrowing the
         // connections to an energy hub later changes what they read, never how many of them there are.
-        List<GridConnection> all = GridConnectionScopes.wholeModelConnections(em);
+        List<GridConnection> all = em.f_getAllGridConnections();
 
-        inputObjects.addAll(createGCProductionAndGridBatteryInputObjects(all));
+        inputObjects.addAll(createGCProductionAndGridBatteryInputObjects());
         // f_initializeElectricityPages' hasHouses / hasCompanies: a project without houses has nothing for
         // the household inputs to read or change, and their ordered collections were never built.
         if (!houses(all).isEmpty()) {
@@ -48,37 +48,16 @@ public class ElectricityInputs {
     }
 
     /// InputDef Constructors
-    private List<InputDef> createGCProductionAndGridBatteryInputObjects(List<GridConnection> all) {
-        // Each collective slider exists only where the DATASET carries the synthetic connection it drives —
-        // the loader only makes them for some projects (energy.lux.loader.SliderGCBuilder). Which connection
-        // a given screen then drives is a read-time question the filters answer over the connections handed
-        // in, and one they may answer with nothing: see asList below.
+    private List<InputDef> createGCProductionAndGridBatteryInputObjects() {
+        // Not gated. Every project the loader builds carries a slider connection for each of these — the
+        // Main set unless the dataset brought its own — and GridConnectionFilters says so out loud by
+        // throwing rather than answering "none". Which one a given screen drives is a read-time question.
         List<InputDef> inputObjects = new ArrayList<>();
-        if (sliderSolarFarm(all) != null) {
-            inputObjects.add(createDefaultSolarFieldSlider());
-        }
-        if (sliderWindFarm(all) != null) {
-            inputObjects.add(createDefaultWindParkSlider());
-        }
-        if (sliderBattery(all) != null) {
-            inputObjects.add(createDefaultNeighbourhoodBatterySlider());
-        }
-        if (!sliderSolarAndWindFarms(all).isEmpty()) {
-            inputObjects.add(createGCProductionCurtailmentCheckbox());
-        }
+        inputObjects.add(createDefaultSolarFieldSlider());
+        inputObjects.add(createDefaultWindParkSlider());
+        inputObjects.add(createDefaultNeighbourhoodBatterySlider());
+        inputObjects.add(createGCProductionCurtailmentCheckbox());
         return inputObjects;
-    }
-
-    /**
-     * The collective connection as a list for the effect to walk — EMPTY when the connections handed in
-     * carry none.
-     *
-     * <p>A dataset can have the main screen's {@code Main *} connections without the hub's
-     * {@code EnergyHub *} ones, so a slider the project serves may still find nothing to drive once the
-     * connections narrow to a hub. It then reads 0 and writes nothing, rather than the row disappearing.
-     */
-    private static <T extends GridConnection> List<T> asList(T gridConnection) {
-        return gridConnection == null ? List.of() : List.of(gridConnection);
     }
 
     public InputDef createDefaultSolarFieldSlider() {
@@ -100,7 +79,7 @@ public class ElectricityInputs {
                                 energyProductionSites(gcs)
                         )
                 ),
-                asList(sliderSolarFarm(gcs))
+                List.of(sliderSolarFarm(gcs))
         ), (m, gcs) -> SolarFieldSlider.range_MWh(m, sliderSolarFarm(gcs), energyProductionSites(gcs)));
     }
 
@@ -118,7 +97,7 @@ public class ElectricityInputs {
                                 energyProductionSites(gcs)
                         )
                 ),
-                asList(sliderWindFarm(gcs))
+                List.of(sliderWindFarm(gcs))
         ), (m, gcs) -> WindFarmSlider.range_MWh(m, sliderWindFarm(gcs), energyProductionSites(gcs)));
     }
 
@@ -136,7 +115,7 @@ public class ElectricityInputs {
                                 gridBatteries(gcs)
                         )
                 ) * 1000.0,
-                asList(sliderBattery(gcs))
+                List.of(sliderBattery(gcs))
         ), (m, gcs) -> GridBatterySlider.range_MWh(m, sliderBattery(gcs), gridBatteries(gcs)));
     }
 

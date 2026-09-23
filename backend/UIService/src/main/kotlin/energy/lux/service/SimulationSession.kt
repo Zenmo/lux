@@ -17,8 +17,8 @@ import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
+import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.EnergyHubInputs
-import energy.lux.uiservices.inputs.GridConnectionScopes
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
@@ -51,24 +51,6 @@ constructor(
     }
 
     /**
-     * WHICH connections a request is about, as ids: the hub's members when it asks for the hub, every
-     * connection the model holds otherwise.
-     *
-     * Asked for explicitly rather than inferred from "a hub exists", so that `GET /catalog` keeps meaning
-     * one thing, both scopes stay readable at any time, and no unrelated endpoint starts behaving
-     * differently because a hub was configured somewhere else in the interface.
-     *
-     * @throws IllegalStateException when the hub is asked for and none is configured
-     */
-    private fun connectionIdsFor(energyHub: Boolean): List<String> =
-        if (!energyHub) {
-            GridConnectionScopes.wholeModel(em)
-        } else {
-            (this.energyHub ?: throw IllegalStateException("no energy hub is configured in this session"))
-                .sliderConnectionIds()
-        }
-
-    /**
      * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
      * [recompute] false — the engine's own slider standings without running the year.
      *
@@ -77,9 +59,8 @@ constructor(
      * deserialized one, and any other is applied on top of the model the hard reset deserialized — so the
      * year is never skipped after one: a model that has not been run has no results to report.
      *
-     * [energyHub] aims the values at the hub's members instead of the whole model — the same slider ids,
-     * a narrower set of connections. It is resolved BEFORE anything is applied, so a request aimed at a hub
-     * this session no longer holds is refused rather than half-applied to the area.
+     * [coopId] aims the values at one coop's members instead of the whole model — the same slider ids, a
+     * narrower set of connections. Null is the whole area.
      *
      * See [energy.lux.endpoints.ValuesEndpoint].
      */
@@ -87,12 +68,8 @@ constructor(
     open fun updateValues(
         request: ValuesRequest,
         recompute: Boolean,
-        energyHub: Boolean = false,
+        coopId: String? = null,
     ): ValuesResult = synchronized(this) {
-        // Resolved up front so a request aimed at a hub this session no longer holds is refused before
-        // anything is applied — and resolved AGAIN after a scenario press, because that deserializes a new
-        // model whose set of connections is not the old one's.
-        var ids = connectionIdsFor(energyHub)
         var modelWasReplaced = false
         val requestedScenarioUUID = request.scenarioUUID
         if (!requestedScenarioUUID.isNullOrBlank()) {
@@ -102,10 +79,6 @@ constructor(
             scenarioUUID = selected.scenarioUUID.toString()
             em = catalog.applyScenarioByUUID(uuid, em)
             modelWasReplaced = true
-            // A configured HUB needs nothing here, for the same reason [catalog] does not: it holds member
-            // ids, so it points at the same connections in the new instance. The whole model's ids are a
-            // different matter — they were read off the instance that has just been replaced.
-            ids = connectionIdsFor(energyHub)
         }
         if (request.values.isNotEmpty()) {
             // CATALOGUE order, not the request's: one input's reader counts over what another has just
@@ -113,7 +86,7 @@ constructor(
             // catalogue holds that order; a loop over the request map would not have it.
             for (d in catalog.inputObjects) {
                 val value = request.values[d.id()] ?: continue
-                catalog.applyValue(em, d.id(), value, ids)
+                catalog.applyValue(em, d.id(), value, coopId)
             }
             markCustom()
         }
@@ -121,8 +94,8 @@ constructor(
             ValuesResult.Applied(
                 ValuesAppliedResponse(
                     scenarioUUID = scenarioUUID,
-                    values = catalog.currentValues(em, ids),
-                    ranges = catalog.currentRanges(em, ids).mapValues { it.value.toList() },
+                    values = catalog.currentValues(em, coopId),
+                    ranges = catalog.currentRanges(em, coopId).mapValues { it.value.toList() },
                 )
             )
         } else {
@@ -161,6 +134,7 @@ constructor(
             is ResultsScopeRequest.Model -> modelResults()
             is ResultsScopeRequest.Connection -> connectionResults(request.id)
             is ResultsScopeRequest.Coop -> coopResults(request.id, request.memberIds)
+            is ResultsScopeRequest.NamedCoop -> namedCoopResults(request.coopId)
             is ResultsScopeRequest.Node -> nodeResults(request.id)
         }
 
@@ -215,10 +189,10 @@ constructor(
     /**
      * A building total — the same aggregate `POST /coop` already served, now carrying the whole chart set.
      *
-     * The coop is built, read and removed inside one `synchronized` block, exactly as
+     * AD-HOC, so the coop is built, read and removed inside one `synchronized` block, exactly as
      * [RapidRunSerializer.coopDetailMap] does: nothing is recomputed, the aggregate only sums accumulators
-     * its members already have, and the model is left byte-identical to how it was found. GTO is the point of
-     * this scope, so unlike a single connection it is emitted.
+     * its members already have, and the model is left byte-identical to how it was found. A selection the
+     * user COMMITS — a hub, a map filter — is the other case, and goes through [namedCoopResults].
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
         val (results, memberSlicesArray) = synchronized(this) {
@@ -231,36 +205,7 @@ constructor(
             }
             val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters)
             try {
-                val rapidRunData = coop.v_rapidRunData
-                val timeParameters = em.p_timeParameters
-                val timeStep_h = timeParameters?.timeStep_h ?: 0.25
-                val gto = if (timeParameters != null) builder.coopGtoDto(coop, rapidRunData, timeParameters) else null
-                val gtoWithCoopScope = gto?.copy(
-                    scope = "COOP",
-                    memberCount = members.size,
-                )
-                val memberSlices = memberSlices(members)
-
-                val resultsResponse = ResultsResponse(
-                    scenarioUUID = scenarioUUID,
-                    engineVersion = ENGINE_VERSION,
-                    timeParameters = builder.timeParametersDto(em),
-                    kpis = builder.rapidRunResultsKpisDto(rapidRunData),
-                    yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-                    summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-                    winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
-                    sankey = builder.sankeyDto(rapidRunData),
-                    netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
-                    batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
-                    co2 = builder.co2Dto(em, rapidRunData),
-                    costs = builder.modelCostsDto(em, rapidRunData),
-                    assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
-                    carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
-                    gto = gtoWithCoopScope,
-                    gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
-                    gridConnections = emptyList(),
-                )
-                resultsResponse to memberSlices
+                resultsOfCoop(coop, members)
             } finally {
                 // Leave no trace, the same two steps `RapidRunSerializer.coopDetailMap` takes: remove the coop
                 // from the population (which also reverses `gc.c_parentCoops`) AND from `c_actors`, which
@@ -272,6 +217,75 @@ constructor(
         }
         val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
         return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
+    }
+
+    /**
+     * The same totals for a coop this session HOLDS — the one behind an energy hub or a committed map
+     * filter — named by its id.
+     *
+     * Nothing is built and nothing is removed: the selection stands, so its coop stands, and
+     * `f_updateActiveAssetsMetaData` has been keeping it current all along. That is the whole reason a
+     * committed selection gets a persistent coop instead of an ad-hoc one — the results column refreshes
+     * after every run, and re-aggregating a fresh coop each time did the same work over again.
+     *
+     * @throws IllegalArgumentException when this session holds no coop by that id — a selection the
+     *     interface still believes in after a clear
+     */
+    private fun namedCoopResults(coopId: String): ResultsData {
+        val (results, memberSlicesArray, memberIds) = synchronized(this) {
+            val coop = coopById(coopId)
+                ?: throw IllegalArgumentException("unknown coop: $coopId")
+            val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
+            require(members.size >= 2) {
+                "energy coop needs at least 2 grid connections, got ${members.size}"
+            }
+            val (response, slices) = resultsOfCoop(coop, members)
+            Triple(response, slices, members.map { it.p_gridConnectionID })
+        }
+        val scope = ResultsScope.CoopScope(id = coopId, memberIds = memberIds.toTypedArray())
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
+    }
+
+    /**
+     * Everything a coop read reports, for a coop that is already on the model. Shared by the ad-hoc and the
+     * held paths so the two cannot drift: the only difference between them is who owns the coop's lifetime.
+     *
+     * GTO is the point of this scope, so unlike a single connection it is emitted.
+     */
+    private fun resultsOfCoop(
+        coop: EnergyCoop,
+        members: List<GridConnection>,
+    ): Pair<ResultsResponse, Array<MemberSlices>> {
+        val rapidRunData = coop.v_rapidRunData
+        val timeParameters = em.p_timeParameters
+        val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val gto = if (timeParameters != null) builder.coopGtoDto(coop, rapidRunData, timeParameters) else null
+        val gtoWithCoopScope = gto?.copy(
+            scope = "COOP",
+            memberCount = members.size,
+        )
+        val memberSlices = memberSlices(members)
+
+        val resultsResponse = ResultsResponse(
+            scenarioUUID = scenarioUUID,
+            engineVersion = ENGINE_VERSION,
+            timeParameters = builder.timeParametersDto(em),
+            kpis = builder.rapidRunResultsKpisDto(rapidRunData),
+            yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
+            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            sankey = builder.sankeyDto(rapidRunData),
+            netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+            batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
+            co2 = builder.co2Dto(em, rapidRunData),
+            costs = builder.modelCostsDto(em, rapidRunData),
+            assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
+            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
+            gto = gtoWithCoopScope,
+            gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
+            gridConnections = emptyList(),
+        )
+        return resultsResponse to memberSlices
     }
 
     /**
@@ -607,15 +621,15 @@ constructor(
     /**
      * The tab -> group -> slider document, for one scope.
      *
-     * [energyHub] asks for the hub's version of it: the same sliders over the hub's members, with the pages
-     * the hub has no connection for simply absent. That is `UI_EnergyHub.f_initializeEnergyHubTabs`, which
-     * hands its own `UI_Tabs` the hub's coop where the main screen hands it the model.
+     * [coopId] asks for one coop's version of it: the same sliders, read over that coop's members. That is
+     * `UI_EnergyHub.f_initializeEnergyHubTabs`, which hands its own `UI_Tabs` the hub's coop where the main
+     * screen hands it the model. Null is the whole area.
      *
      * See [energy.lux.endpoints.CatalogEndpoint].
      */
     @JvmOverloads
-    open fun getCatalog(energyHub: Boolean = false): CatalogResponse = synchronized(this) {
-        CatalogMapper.toResponse(catalog, em, connectionIdsFor(energyHub), scenarioUUID, residential)
+    open fun getCatalog(coopId: String? = null): CatalogResponse = synchronized(this) {
+        CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, residential)
     }
 
     // ------------------------------------------------------------------ the energy hub
@@ -630,6 +644,62 @@ constructor(
      */
     @JvmField var energyHub: EnergyHubInputs? = null
 
+    /**
+     * The `p_uid` of the coop behind a COMMITTED MAP FILTER, or null. An id rather than the coop itself: a
+     * coop lives on one [EnergyModel] instance, so a held reference is one that can go stale silently.
+     *
+     * The second of the two selections a user can make stand. It differs from a hub in what it scopes:
+     * a hub narrows the sliders AND the results, a filter narrows only the RESULTS — the rail keeps
+     * reading the whole area, because a filter is a way of looking at the model, not of editing part of it.
+     * Which is why nothing here reaches [InputCatalog]; it is only ever a [ResultsScopeRequest.NamedCoop].
+     */
+    @JvmField var filterCoopId: String? = null
+
+    /**
+     * Commit a selection: the previous filter coop comes off the model and a new one goes on, because a
+     * filter whose selection changed is a different set of connections, not an edited one.
+     *
+     * The membership check is deliberately this method's own rather than shared with
+     * [energy.lux.uiservices.inputs.EnergyHubInputs.configure]: the two refuse for the same reasons today,
+     * but a hub and a filter are different selections and nothing says they stay in step.
+     *
+     * @return the id the interface then names this selection by
+     * @throws IllegalArgumentException for an unknown connection or fewer than two of them
+     */
+    open fun configureFilterCoop(ids: List<String>): String = synchronized(this) {
+        val byId = em.f_getAllGridConnections().associateBy { it.p_gridConnectionID }
+        val members = ids.distinct().map {
+            byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
+        }
+        require(members.size >= 2) {
+            "a coop needs at least 2 grid connections, got ${members.size}"
+        }
+        clearFilterCoop()
+        val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters)
+        filterCoopId = coop.p_uid
+        coop.p_uid
+    }
+
+    /**
+     * Selection dropped: the coop goes with it, so held coops cannot pile up across a session — every one
+     * left standing is one each later `f_updateActiveAssetsMetaData` keeps refreshing.
+     *
+     * What the model already is stays: a coop is a scope, not a container, so unbinding its members leaves
+     * their assets alone. Quiet when there is nothing to remove, so the interface can send it freely.
+     */
+    open fun clearFilterCoop(): Unit = synchronized(this) {
+        val coop = coopById(filterCoopId)
+        if (coop != null) {
+            em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
+            em.c_actors.remove(coop)
+        }
+        filterCoopId = null
+    }
+
+    /** The coop this model carries under that `p_uid`, or null. The one way a coop is ever looked up here. */
+    private fun coopById(coopId: String?): EnergyCoop? =
+        coopId?.let { id -> em.pop_energyCoops.firstOrNull { it.p_uid == id } }
+
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
     open fun getEnergyHub(): EnergyHubState = synchronized(this) { energyHubState() }
 
@@ -640,12 +710,25 @@ constructor(
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
+        energyHub?.removeFrom(em)
         energyHub = EnergyHubInputs.configure(em, ids)
         energyHubState()
     }
 
-    /** Take the hub down — only ever because the interface asked; a model swap no longer needs it. */
+    /**
+     * Take the hub down, and its coop with it — a coop left standing is one every later
+     * `f_updateActiveAssetsMetaData` keeps refreshing, and they would pile up across a session.
+     *
+     * **The model keeps whatever the hub's sliders did to it.** A coop is a SCOPE, not a container: the
+     * effects wrote to the member connections themselves, so removing the coop unbinds the members
+     * (`c_parentCoops`) without touching their assets. A user who raised rooftop PV inside a hub and then
+     * closed the hub sees that PV in the area totals, which is the point — the hub was a way of aiming the
+     * same sliders at fewer connections, not a sandbox.
+     *
+     * Only ever because the interface asked; a model swap no longer needs it.
+     */
     open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
+        energyHub?.removeFrom(em)
         energyHub = null
         energyHubState()
     }
@@ -654,6 +737,7 @@ constructor(
         val hub = energyHub ?: return EnergyHubState()
         return EnergyHubState(
             configured = true,
+            coopId = hub.coopId(),
             memberIds = hub.memberIds(),
             collectiveAssetIds = hub.collectiveAssetIds(),
             coopIds = hub.coopIds(em),
@@ -990,6 +1074,20 @@ constructor(
 sealed interface ResultsScopeRequest {
     data object Model : ResultsScopeRequest
     data class Connection(val id: String) : ResultsScopeRequest
+
+    /**
+     * An AD-HOC aggregate over a membership the request itself carries — a building total, where the
+     * connections are whatever sits under one `pandid`. Built and removed inside the read, because nobody
+     * holds on to it: the next read of the same building carries the same list again.
+     */
     data class Coop(val id: String?, val memberIds: List<String>) : ResultsScopeRequest
+
+    /**
+     * A coop the session ALREADY HOLDS, named by its id — an energy hub or a committed map filter. The
+     * selection behind it stands until the user ends it, so the coop does too, and the read neither builds
+     * nor removes anything.
+     */
+    data class NamedCoop(val coopId: String) : ResultsScopeRequest
+
     data class Node(val id: String) : ResultsScopeRequest
 }

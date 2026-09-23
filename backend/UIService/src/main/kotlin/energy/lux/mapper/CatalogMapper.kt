@@ -9,7 +9,6 @@ import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.catalog.InfoTexts
-import energy.lux.uiservices.inputs.GridConnectionScopes
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
@@ -47,12 +46,12 @@ object CatalogMapper {
     fun toResponse(
         catalog: InputCatalog,
         em: EnergyModel,
-        gridConnectionIds: List<String>,
+        coopId: String?,
         scenarioUUID: String?,
         residential: Boolean,
     ): CatalogResponse {
-        // The scope arrives as IDS and becomes connections once, here, rather than per input.
-        val gcs = GridConnectionScopes.resolve(em, gridConnectionIds)
+        // The scope is one coop id — null for the whole area — and becomes connections once, here.
+        val gcs = catalog.connectionsOf(em, coopId)
         // Bucket the inputs by their group id, preserving first-seen order within a group. Which inputs
         // there ARE was settled when the catalogue was built (f_initializeElectricityPages' "no houses, no
         // household page"), so this document has the same rows whatever [gridConnectionIds] narrows to —

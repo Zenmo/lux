@@ -21,6 +21,7 @@ import org.http4k.routing.bind
  * /results-data                                  the whole area (the default)
  * /results-data?scope=gc&id=SF1                  one grid connection
  * /results-data?scope=coop&id=<pand>&ids=A,B,C   a building total over several connections
+ * /results-data?scope=coop&coop=<uid>            a selection the session HOLDS — a hub, a map filter
  * /results-data?scope=node&id=SF-TR1             one transformer/station
  * ```
  * They are one route rather than four because they are one screen: the results column redraws itself around
@@ -28,6 +29,10 @@ import org.http4k.routing.bind
  * four. What differs is which rapid-run object the engine reads and which blocks that scope can produce —
  * and the payload says both, in its `scope` block. A grid node has no rapid-run object at all, which is why
  * it is the scope with the shortest answer and the longest `notApplicable`.
+ *
+ * The two coop forms differ only in who owns the coop's lifetime. `ids` is an ad-hoc read and builds one for
+ * the duration; `coop` names one the session is already holding for a selection the user committed, which
+ * is both cheaper and shorter on the wire. They are the same `scope=coop` because the answer is identical.
  *
  * One endpoint per chart would also have been wrong for the same reason as before: the column re-reads after
  * every recompute, and its selector has to know which blocks carry data before the user picks anything.
@@ -54,19 +59,23 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
         return Response(OK).body(dtoJson.encodeToString(ResultsData.serializer(), body))
     }
 
-    /** Reads `scope`, `id` and `ids` into the sealed request the session takes. Absent `scope` = the area. */
+    /**
+     * Reads `scope`, `id`, `ids` and `coop` into the sealed request the session takes. Absent `scope` = the
+     * area; within `scope=coop`, `coop` wins over `ids` because naming a held selection is the more specific
+     * of the two.
+     */
     private fun parseScope(request: Request): ResultsScopeRequest =
         when (val kind = request.query("scope") ?: ResultsScope.MODEL) {
             ResultsScope.MODEL -> ResultsScopeRequest.Model
             ResultsScope.GC -> ResultsScopeRequest.Connection(
                 request.query("id") ?: throw IllegalArgumentException("scope=gc needs 'id'"),
             )
-            ResultsScope.COOP -> {
+            ResultsScope.COOP -> request.query("coop")?.let { ResultsScopeRequest.NamedCoop(it) } ?: run {
                 val ids = request.query("ids")
                     ?.split(',')
                     ?.map(String::trim)
                     ?.filter(String::isNotEmpty)
-                    ?: throw IllegalArgumentException("scope=coop needs 'ids'")
+                    ?: throw IllegalArgumentException("scope=coop needs 'ids' or 'coop'")
                 if (ids.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${ids.size}")
                 ResultsScopeRequest.Coop(request.query("id"), ids)
             }

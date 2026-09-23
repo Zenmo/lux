@@ -52,6 +52,8 @@ class FixtureSession(
             ?: throw IllegalArgumentException("unknown gridConnection: ${request.id}")
         is ResultsScopeRequest.Coop -> byScope["coop:${request.memberIds.joinToString(",")}"]
             ?: throw IllegalArgumentException("unknown gridConnection in ${request.memberIds}")
+        is ResultsScopeRequest.NamedCoop -> byScope["coop:${request.coopId}"]
+            ?: throw IllegalArgumentException("unknown coop: ${request.coopId}")
         is ResultsScopeRequest.Node -> byScope["node:${request.id}"]
             ?: throw IllegalArgumentException("unknown gridNode: ${request.id}")
     }

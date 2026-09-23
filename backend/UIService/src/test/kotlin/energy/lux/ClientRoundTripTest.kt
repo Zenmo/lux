@@ -223,7 +223,7 @@ class ClientRoundTripTest {
         val session = object : energy.lux.service.SimulationSession(
             base.em, base.catalog, base.dataset, base.residential, base.label,
         ) {
-            override fun getCatalog(energyHub: Boolean): CatalogResponse = catalog
+            override fun getCatalog(coopId: String?): CatalogResponse = catalog
         }
         val server = createServer(testSessionService(session.em, session = session), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
@@ -265,7 +265,7 @@ class ClientRoundTripTest {
             override fun updateValues(
                 request: ValuesRequest,
                 recompute: Boolean,
-                energyHub: Boolean,
+                coopId: String?,
             ): ValuesResult =
                 if (recompute) {
                     ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))

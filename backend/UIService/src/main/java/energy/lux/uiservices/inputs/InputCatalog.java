@@ -2,14 +2,17 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.dto.ScenarioMetaData;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.ScenarioManager;
 import energy.lux.uplux.UserScenarioRepository;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 /**
  * Everything a project's interface can be asked for, in three CATEGORIES — one per screen the source has:
@@ -48,9 +51,11 @@ import java.util.UUID;
  * which category answers. Today only {@link #dashboard()} has {@link InputDef}s; when the company screen's
  * controls become {@link InputDef}s too, they join here rather than growing a second write path.
  *
- * <p><b>Ids in, connections inside.</b> A scope arrives as connection IDS — that is what survives
- * {@code SimulationSession.em} being replaced by a scenario press, and what the wire already speaks — and
- * {@link GridConnectionScopes#resolve} turns them into connections once per call, in the order given.
+ * <p><b>WHICH connections a call is about is one coop id.</b> Null means the whole model; anything else
+ * names an {@link EnergyCoop} the engine holds — the coop behind an energy hub, say. A coop rather than
+ * a list of connections because it is one short string on the wire, because the engine already has the
+ * concept, and because a hub IS a coop in the source. Resolving it is {@link #connectionsOf}, once per
+ * call.
  *
  * <p>{@link ProjectSettings} stops here: it says which scenario list a project has and feeds the {@code
  * settings} block of the catalog document, neither of which is any of the categories' business.
@@ -128,6 +133,30 @@ public final class InputCatalog {
         return this.dashboard.getInputObjects();
     }
 
+    // ------------------------------------------------------------------ which connections to ask about
+    /**
+     * The connections one coop id names: every connection the model holds when it is null, that coop's
+     * members otherwise.
+     *
+     * <p>Null is the main dashboard — the whole area — exactly as an absent scope has always meant. A coop
+     * id is what an energy hub's screen sends, and the coop carries the hub's own collective solar, wind
+     * and battery connections as well as the ones the user picked, so the collective sliders have something
+     * of their own to drive ({@code f_addSliderEAGridConnections} ends with {@code f_addMemberGCs}).
+     *
+     * @throws IllegalArgumentException when this model holds no coop by that id — a hub the caller still
+     *     believes in but a scenario press or a clear has since taken down
+     */
+    public List<GridConnection> connectionsOf(EnergyModel em, String coopId) {
+        if (coopId == null) {
+            return em.f_getAllGridConnections();
+        }
+        EnergyCoop coop = findFirst(em.pop_energyCoops, c -> c.p_uid.equals(coopId));
+        if (coop == null) {
+            throw new IllegalArgumentException("unknown coop: " + coopId);
+        }
+        return coop.f_getMemberGridConnectionsCollectionPointer();
+    }
+
     ////Scenarios
     public List<ScenarioMetaData> getScenariosMetaDataKotlin() {
         return this.scenarios.getScenariosMetaDataKotlin();
@@ -145,8 +174,8 @@ public final class InputCatalog {
      * the same number.
      *
      */
-    public Map<String, Double> currentValues(EnergyModel em, List<String> gridConnectionIds) {
-        List<GridConnection> gcs = GridConnectionScopes.resolve(em, gridConnectionIds);
+    public Map<String, Double> currentValues(EnergyModel em, String coopId) {
+        List<GridConnection> gcs = connectionsOf(em, coopId);
         LinkedHashMap<String, Double> out = new LinkedHashMap<>();
         for (InputDef d : getInputObjects()) {
             double v = d.reader() != null ? d.reader().read(em, gcs) : Double.NaN;
@@ -161,8 +190,8 @@ public final class InputCatalog {
      * interface reads them back after every edit, so a control can never be pushed past where the source
      * can still go.
      */
-    public Map<String, double[]> currentRanges(EnergyModel em, List<String> gridConnectionIds) {
-        List<GridConnection> gcs = GridConnectionScopes.resolve(em, gridConnectionIds);
+    public Map<String, double[]> currentRanges(EnergyModel em, String coopId) {
+        List<GridConnection> gcs = connectionsOf(em, coopId);
         LinkedHashMap<String, double[]> out = new LinkedHashMap<>();
         for (InputDef d : getInputObjects()) {
             if (d.range() != null) {
@@ -185,12 +214,12 @@ public final class InputCatalog {
      * caller's decision, and the caller is also what keeps a batch in {@link #getInputObjects()} order —
      * rooftop PV has to land before the home batteries whose denominator is houses-with-PV.
      */
-    public void applyValue(EnergyModel em, String inputId, double value, List<String> gridConnectionIds) {
+    public void applyValue(EnergyModel em, String inputId, double value, String coopId) {
         InputDef def = byId(inputId);
         if (def == null || def.effect() == null) {
             return;
         }
-        List<GridConnection> gcs = GridConnectionScopes.resolve(em, gridConnectionIds);
+        List<GridConnection> gcs = connectionsOf(em, coopId);
         def.effect().apply(em, value, gcs);
         // faithful: f_resetSettings refreshes activeAssetFlows per effect
         em.f_updateActiveAssetsMetaData();

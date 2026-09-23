@@ -42,6 +42,8 @@
         getEnergyHub,
         configureEnergyHub,
         clearEnergyHub,
+        configureFilterCoop,
+        clearFilterCoop,
     } from "./api.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
@@ -956,6 +958,7 @@
             scopeSel = null
             selectedGcId = null
         }
+        dropFilterCoop()
     }
     function setThreshold(key, value) {
         commitFilters(
@@ -1119,8 +1122,75 @@
         }
     }
 
-    // >1 connection selected => an ad-hoc energy co-op over the selection (the engine's real collective
-    // aggregation via POST /coop, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
+    // The coop the SERVER is holding for the committed selection, and the membership it is over. Plain
+    // variables, not $state: the effect below writes them on every selection change and reads them to decide
+    // whether anything changed, which as reactive state would re-trigger that same effect.
+    let filterCoopId = null
+    let filterCoopIds = []
+
+    /**
+     * Make the selection stand on the server and point the results column at it.
+     *
+     * The engine aggregates a coop rather than summing peaks, and a coop that STANDS is one it keeps current
+     * across recomputes — so the column refreshes by naming one id instead of resending the membership.
+     * A commit that fails is not fatal: the ad-hoc read takes the same membership and needs no server state,
+     * so the column still draws.
+     */
+    async function commitFilterCoop(ids, label) {
+        if (sameIds(filterCoopIds, ids)) {
+            // Same selection, different label (a threshold moved without changing who is in): the coop
+            // standing on the server is still the right one, so only the heading is re-pointed.
+            scopeSel = {
+                type: "coop",
+                id: label,
+                coopId: filterCoopId,
+                ids,
+                kind: "selection",
+            }
+            return
+        }
+        filterCoopIds = [...ids]
+        try {
+            const committed = await configureFilterCoop(dataset, ids)
+            // A newer selection may have overtaken this one while the request was in flight; that one owns
+            // the column now, and its own commit will set the scope.
+            if (!sameIds(filterCoopIds, ids)) {
+                return
+            }
+            filterCoopId = committed?.coopId ?? null
+            scopeSel = {
+                type: "coop",
+                id: label,
+                coopId: filterCoopId,
+                ids,
+                kind: "selection",
+            }
+        } catch (err) {
+            console.error("[filter-coop] commit failed", err)
+            filterCoopId = null
+            scopeSel = { type: "coop", id: label, ids, kind: "selection" }
+        }
+    }
+
+    /** Selection dropped: the coop goes with it, so a session does not accumulate held coops. */
+    async function dropFilterCoop() {
+        if (filterCoopId === null && filterCoopIds.length === 0) {
+            return
+        }
+        filterCoopId = null
+        filterCoopIds = []
+        try {
+            await clearFilterCoop(dataset)
+        } catch (err) {
+            console.error("[filter-coop] clear failed", err)
+        }
+    }
+
+    // >1 connection selected => an energy co-op over the selection that the server HOLDS (the engine's real
+    // collective aggregation, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
+    //
+    // A filter scopes the RESULTS only. The rail keeps reading the whole area, because a filter is a way of
+    // looking at the model rather than of editing part of it — unlike a hub, which narrows both.
     //
     // Skipped while a hub is ACTIVE: there the results column belongs to the hub, and opening the filter
     // to look at something on the map must not quietly replace what it is showing (#155).
@@ -1132,13 +1202,15 @@
         const label = filterSummary
         if (ids.length > 1) {
             selectedGcId = null
-            scopeSel = { type: "coop", id: label, ids, kind: "selection" }
+            commitFilterCoop([...ids], label)
         } else if (ids.length === 1) {
             selectedGcId = ids[0]
             scopeSel = { type: "gc", id: ids[0] }
+            dropFilterCoop()
         } else if (scopeSel?.kind === "selection") {
             selectedGcId = null
             scopeSel = null
+            dropFilterCoop()
         }
     })
 
@@ -1162,7 +1234,7 @@
     // It tracks the DOCUMENT the rail is holding rather than the hub's phase, because the two can differ for
     // as long as one read is in flight — reconfiguring an active hub goes back to SELECTING while its tabs
     // are still on screen, and a value written then is still the hub's.
-    let hubScoped = $state(false)
+    let coopId = $state(null)
 
     function applyEnergyHubState(state) {
         ehubState.coopIds = state?.configured ? (state.coopIds ?? []) : []
@@ -1174,10 +1246,9 @@
             return
         }
         try {
-            applyEnergyHubState(
-                await configureEnergyHub(dataset, ehubState.members),
-            )
-            await readCatalogForScope(true)
+            const hub = await configureEnergyHub(dataset, ehubState.members)
+            applyEnergyHubState(hub)
+            await readCatalogForScope(hub?.coopId ?? null)
         } catch (err) {
             ehubState.error = { key: "ehub.error.request", detail: err.message }
         }
@@ -1188,16 +1259,17 @@
      *
      * Crossing between the area and a hub is the one moment the SAME slider id means a different set of
      * connections, so an edit that has not reached the model yet cannot be carried across: it was aimed at
-     * the connections that were on screen when it was made.
+     * the connections that were on screen when it was made. [coop] is the hub's coop id, or null for the
+     * whole area.
      */
-    async function readCatalogForScope(energyHub) {
+    async function readCatalogForScope(coop) {
         if (!live) {
             return
         }
-        const fresh = await getCatalog(dataset, energyHub)
+        const fresh = await getCatalog(dataset, coop)
         catalog = fresh
         catalogDataset = dataset
-        hubScoped = energyHub
+        coopId = coop
         sliderValues = initSliderValues(fresh)
         stagedValues = {}
     }
@@ -1249,7 +1321,13 @@
         if (ids.length < 2 || sameIds(scopeSel.ids ?? [], ids)) {
             return
         }
-        scopeSel = { type: "coop", id: "ehub", ids: [...ids], kind: "hub" }
+        scopeSel = {
+            type: "coop",
+            id: "ehub",
+            coopId,
+            ids: [...ids],
+            kind: "hub",
+        }
     }
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
@@ -1361,7 +1439,7 @@
         // Back to the area: the same rail, asked about every connection again.
         if (live) {
             clearEnergyHub(dataset).catch(() => {})
-            readCatalogForScope(false).catch(() => {})
+            readCatalogForScope(null).catch(() => {})
         }
         resetCapacitySharingSettings()
         filterOpen = false
@@ -1558,7 +1636,7 @@
         markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
             getGeo(dataset).catch(() => null),
-            getCatalog(dataset, hubScoped).catch(() => null),
+            getCatalog(dataset, coopId).catch(() => null),
         ])
         if (freshGeo) {
             geo = freshGeo
@@ -1805,6 +1883,9 @@
         if (sel.type === "gc") {
             return { kind: "gc", id: sel.id }
         }
+        if (sel.type === "coop" && sel.coopId) {
+            return { kind: "coop", id: sel.id, coopId: sel.coopId }
+        }
         if (sel.type === "coop" && (sel.ids?.length ?? 0) >= 2) {
             return { kind: "coop", id: sel.id, ids: sel.ids }
         }
@@ -1975,7 +2056,11 @@
             }
             catalog = catalogData
             catalogDataset = datasetId
-            hubScoped = false // a dataset load takes the session's hub down with it
+            coopId = null // a dataset load takes the session's hub down with it
+            // ...and its filter coop, which belongs to the session that just went away. Forgotten rather
+            // than cleared: there is no coop left on the new model to clear.
+            filterCoopId = null
+            filterCoopIds = []
             sliderValues = initSliderValues(catalogData)
             data = initialResults
             live = true
@@ -2249,11 +2334,7 @@
         markUnrun(id)
         const mine = ++commitSeq
         try {
-            const response = await applyValues(
-                dataset,
-                { [id]: value },
-                hubScoped,
-            )
+            const response = await applyValues(dataset, { [id]: value }, coopId)
             if (mine !== commitSeq) {
                 return
             } // a later commit already landed; it wins
@@ -2313,7 +2394,7 @@
         busy = true
         try {
             // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
-            const response = await postValues(dataset, body, hubScoped)
+            const response = await postValues(dataset, body, coopId)
             data = response
             // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
             // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
@@ -2321,7 +2402,7 @@
             // vehicles). Reading the standings back is the only way to show what the engine actually holds,
             // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
             // after a manual edit), so no separate assignment is needed here.
-            const catalogData = await getCatalog(dataset, hubScoped)
+            const catalogData = await getCatalog(dataset, coopId)
             catalog = catalogData
             catalogDataset = dataset
             sliderValues = initSliderValues(catalogData)
@@ -2955,12 +3036,12 @@
                 {/if}
                 {#if live && catalog}
                     <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
-             same sliders over its members only (#155), read back with `hubScoped`. `inputTabs` is a
+             same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
              project's override of the AREA's Electricity page and names ids by hand, so it does not apply
              to a hub whose document may not serve them. -->
                     <ControlPanel
                         {catalog}
-                        inputTabs={!hubScoped && catalogDataset === dataset
+                        inputTabs={!coopId && catalogDataset === dataset
                             ? inputTabs?.[dataset]
                             : undefined}
                         bind:sliderValues
