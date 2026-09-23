@@ -28,7 +28,7 @@ if (!exists(LABELS_PATH)) {
   process.exit(2)
 }
 
-const { rows } = parseLabels()
+const { rows } = await parseLabels()
 const fresh = buildFreeze(rows)
 
 const manifest = {

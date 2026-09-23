@@ -1,7 +1,7 @@
 # The UI-string loop, gated (unit A-19-B; option B of the plan
 # `lux-vault/Plans/Research - UI text management (NL-EN).md`).
 #
-# The 261-row Dutch/English table of the interface lives in `frontend/src/lib/i18n/labels.ts` and is
+# The Dutch/English table of the interface lives in `frontend/src/lib/i18n/labels-data.mjs` and is
 # mirrored into `lux-vault/Plans/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is
 # Auke's editing surface. Until this job existed, nothing stopped the two from drifting apart, and
 # PR #42's claim that the Dutch column never moved was held up by care alone.
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Regenerate the vault worksheet from labels.ts
+      - name: Regenerate the vault worksheet from labels-data.mjs
         run: node tools/i18n/generate-i18n-docs.mjs
       - name: No drift - the committed mirror IS what the generator produces
         run: git diff --exit-code

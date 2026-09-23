@@ -3,17 +3,17 @@
 //   usage:  node tools/i18n/generate-i18n-docs.mjs            rewrite the worksheet table
 //           node tools/i18n/generate-i18n-docs.mjs --check     exit 1 if it has drifted
 //
-// Master   : frontend/src/lib/i18n/labels.ts
+// Master   : frontend/src/lib/i18n/labels-data.mjs
 // Worksheet: lux-vault/Plans/Worksheet - UI terms NL-EN.md      (ONLY the table is generated —
 //            everything above the `| # | Key | ... |` header line is Auke's prose and is copied
 //            through byte for byte; the generator never touches it)
 //
 // The frontend mirror `frontend/src/lib/i18n/TRANSLATIONS.md` was dropped on 31 Aug 2026. It was a
-// second rendering of `labels.ts`, which already reads as one line per label with both languages on
+// second rendering of the master, which already reads as one line per label with both languages on
 // it, and nothing but this generator ever touched it. With it went `--skip-frontend`, which only
 // existed for the `frontend/**` write fence that `.claude/settings.json` no longer has.
 //
-// Deterministic: same `labels.ts` in, same bytes out. That is what lets CI regenerate and fail on
+// Deterministic: same `labels-data.mjs` in, same bytes out. That is what lets CI regenerate and fail on
 // `git diff --exit-code`. Exit 0 = in sync / written. Exit 1 = drift (--check). Exit 2 = setup problem.
 
 import {
@@ -57,15 +57,13 @@ function report(target) {
   if (diffs.length > 12) console.error(`  … and ${diffs.length - 12} more`)
 }
 
-let master
+let rows
 try {
-  master = readText(LABELS_PATH)
+  rows = (await parseLabels()).rows
 } catch (e) {
   console.error(`cannot read the master ${LABELS_PATH}: ${e.message}`)
   process.exit(2)
 }
-
-const { rows } = parseLabels(master)
 const targets = []
 
 if (exists(WORKSHEET_PATH)) {
