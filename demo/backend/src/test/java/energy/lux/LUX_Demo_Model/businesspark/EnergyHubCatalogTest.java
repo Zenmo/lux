@@ -101,8 +101,14 @@ public class EnergyHubCatalogTest {
         hubMembers = List.copyOf(members);
     }
 
+    /**
+     * A hub is shown the SAME rail as the whole area — configuring one narrows what the rows read, never
+     * which rows there are. Businesspark has no houses at all, so what this pins from its side is that the
+     * project's own gates still hold: no household page anywhere, hub or not.
+     * {@code woonwijk/EnergyHubScopeTest} pins the other side, where the project has both.
+     */
     @Test
-    void aHubOfCompaniesServesTheCompanyGroupsAndNoHouseholdGroup() {
+    void aHubIsShownTheSameRailAsTheWholeArea() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
         CatalogResponse hubCatalog = session.getCatalog(true);
@@ -110,14 +116,13 @@ public class EnergyHubCatalogTest {
 
         Set<String> groups = groupIds(hubCatalog);
         assertTrue(groups.contains("el_companies"), "a hub of companies serves the company electricity page");
-        assertFalse(groups.contains("el_households"), "no house joined this hub, so no household page");
+        assertFalse(groups.contains("el_households"),
+                "businesspark has no houses, so nothing serves a household page — hub or area");
         assertFalse(groups.contains("wm_households"), "...and no household heat page either");
         assertFalse(groups.contains("mob_households1"), "...nor the private-parking page");
 
-        // A hub can only narrow what the model serves, never widen it: every group it has is one the main
-        // screen has too.
-        assertTrue(groupIds(modelCatalog()).containsAll(groups),
-                "a hub served a group the model itself does not: " + groups);
+        assertEquals(groupIds(modelCatalog()), groups,
+                "the hub's rail is the area's rail, group for group");
     }
 
     @Test

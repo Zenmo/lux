@@ -53,13 +53,12 @@ object CatalogMapper {
     ): CatalogResponse {
         // The scope arrives as IDS and becomes connections once, here, rather than per input.
         val gcs = GridConnectionScopes.resolve(em, gridConnectionIds)
-        // Bucket the inputs by their group id, preserving first-seen order within a group. An input these
-        // connections are not served is left out entirely — that is f_initializeElectricityPages' "no
-        // houses, no household page", asked per request instead of once when the catalogue was built —
-        // and the GROUP_ORDER walk below then drops whatever group that leaves empty.
+        // Bucket the inputs by their group id, preserving first-seen order within a group. Which inputs
+        // there ARE was settled when the catalogue was built (f_initializeElectricityPages' "no houses, no
+        // household page"), so this document has the same rows whatever [gridConnectionIds] narrows to —
+        // only the values and ranges differ.
         val byGroup = LinkedHashMap<String, MutableList<CatalogSlider>>()
         for (d in catalog.inputObjects) {
-            if (!d.isPresent(em, gcs)) continue
             byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs, residential))
         }
         // Two groups on the SAME tab with the SAME name are two pages of one thing and get "(i/n)"

@@ -32,13 +32,16 @@ import java.util.UUID;
  * orders the effects walk live on the model instance itself ({@code EnergyModel.orderedCollections}). So
  * the catalog survives {@code SimulationSession.em} being replaced, and is built once per session.
  *
- * <p>What it does still decide at construction is which inputs EXIST for this dataset at all — the domain
- * classes gate on which vehicle classes companies own, whether {@code avgPTPower_kWpm2 > 0}, and so on.
- * Those answers are stable across a scenario swap within one dataset, but not by construction: a scenario
- * that adds a vehicle class a project had none of leaves that class without a slider until the catalog is
- * rebuilt. What is NOT decided here is which of them a given request is SERVED — that is
- * {@link InputDef#isPresent}, asked per set of connections, and it is what lets a hub of companies simply
- * not have the household page.
+ * <p>What it decides at construction is which inputs EXIST for this dataset at all — the domain classes
+ * gate on whether the model has houses or companies, which vehicle classes those companies own, whether
+ * {@code avgPTPower_kWpm2 > 0}, and so on. Those answers are stable across a scenario swap within one
+ * dataset, but not by construction: a scenario that adds a vehicle class a project had none of leaves that
+ * class without a slider until the catalog is rebuilt.
+ *
+ * <p><b>Narrowing the connections does NOT change that set.</b> An energy hub is shown the same rail as
+ * the whole area — same tabs, same rows, same order — and only the values and ranges those rows report
+ * narrow to its members. Which sliders a screen has is a property of the project; which connections they
+ * are about is a property of the request.
  *
  * <p><b>Reading and writing the inputs is this class's, not a category's.</b> The server knocks on one
  * door — {@link #currentValues}, {@link #currentRanges}, {@link #applyValue} — and the catalog decides
@@ -141,16 +144,11 @@ public final class InputCatalog {
      * finite number falls back to {@link InputDef#defaultValue()} so this and the catalog document name
      * the same number.
      *
-     * <p>An input these connections are not served is absent here too, for the same reason it is absent
-     * from the document: reading it would answer about connections the screen is not showing.
      */
     public Map<String, Double> currentValues(EnergyModel em, List<String> gridConnectionIds) {
         List<GridConnection> gcs = GridConnectionScopes.resolve(em, gridConnectionIds);
         LinkedHashMap<String, Double> out = new LinkedHashMap<>();
         for (InputDef d : getInputObjects()) {
-            if (!d.isPresent(em, gcs)) {
-                continue;
-            }
             double v = d.reader() != null ? d.reader().read(em, gcs) : Double.NaN;
             out.put(d.id(), Double.isFinite(v) ? v : d.defaultValue());
         }
@@ -167,7 +165,7 @@ public final class InputCatalog {
         List<GridConnection> gcs = GridConnectionScopes.resolve(em, gridConnectionIds);
         LinkedHashMap<String, double[]> out = new LinkedHashMap<>();
         for (InputDef d : getInputObjects()) {
-            if (d.range() != null && d.isPresent(em, gcs)) {
+            if (d.range() != null) {
                 out.put(d.id(), d.range().read(em, gcs));
             }
         }
@@ -178,10 +176,10 @@ public final class InputCatalog {
     /**
      * Move ONE input, over one set of connections.
      *
-     * <p>Nothing happens for an id this catalog does not serve, for an input with no effect (a read-only
-     * row like "Bedrijven met overige warmte"), or for one these connections are not served — that last
-     * check is what makes a single set of inputs safe to show on two screens: a value the hub's rail could
-     * never have displayed cannot move anything from the hub, however it got into the request.
+     * <p>Nothing happens for an id this catalog does not serve, or for an input with no effect (a
+     * read-only row like "Bedrijven met overige warmte"). What an input may reach is bounded by the
+     * connections it is handed, so a write made from an energy hub moves that hub's members and no one
+     * else — the id is the same one the whole area uses.
      *
      * <p>Does NOT recompute the year. One input is one edit; whether a batch of them is worth a run is the
      * caller's decision, and the caller is also what keeps a batch in {@link #getInputObjects()} order —
@@ -193,9 +191,6 @@ public final class InputCatalog {
             return;
         }
         List<GridConnection> gcs = GridConnectionScopes.resolve(em, gridConnectionIds);
-        if (!def.isPresent(em, gcs)) {
-            return;
-        }
         def.effect().apply(em, value, gcs);
         // faithful: f_resetSettings refreshes activeAssetFlows per effect
         em.f_updateActiveAssetsMetaData();

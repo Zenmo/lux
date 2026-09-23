@@ -93,6 +93,16 @@ public final class GridConnectionScopes {
     }
 
     /**
+     * Every connection the model holds, in scope order — {@link #resolve} of {@link #wholeModel}.
+     *
+     * <p>This is what decides WHICH inputs a project serves, once, when the catalog is built. Narrowing to
+     * an energy hub later changes what those inputs read, never how many of them there are.
+     */
+    public static List<GridConnection> wholeModelConnections(EnergyModel em) {
+        return resolve(em, wholeModel(em));
+    }
+
+    /**
      * The connections these ids name, IN THE GIVEN ORDER — the resolution every entry point does once,
      * before it hands anything to an {@link InputDef}.
      *

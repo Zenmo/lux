@@ -47,33 +47,35 @@ public class MobilityInputs {
     /// Input Def Constructors
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // The page gate as a PRESENCE, so the connections the caller brings decide — see ElectricityInputs.
-        inputObjects.addAll(ElectricityInputs.withPresence(
-                createHouseholdInputObjects(em), ElectricityInputs.HAS_HOUSES));
-        inputObjects.addAll(ElectricityInputs.withPresence(
-                createCompanyInputObjects(em), ElectricityInputs.HAS_COMPANIES));
+        // The page gate, asked once of the loaded model — see ElectricityInputs.
+        List<GridConnection> all = GridConnectionScopes.wholeModelConnections(em);
+        if (!houses(all).isEmpty()) {
+            inputObjects.addAll(createHouseholdInputObjects(em));
+        }
+        if (!companies(all).isEmpty()) {
+            inputObjects.addAll(createCompanyInputObjects(em));
+        }
 
         return inputObjects;
     }
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
+        List<GridConnection> all = GridConnectionScopes.wholeModelConnections(em);
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.
-        inputObjects.addAll(ElectricityInputs.withPresence(
-                List.of(
-                        createHouseholdPrivateEVSlider(),
-                        createHouseholdPrivateEVChargingAttitude(),
-                        createHouseholdPrivateEVV2GCapabilitySlider(),
-                        createHouseholdPrivateEVV2GActivationCheckbox()
-                ),
-                (m, gcs) -> hasPrivateParkedCars(houses(gcs))));
-        // Presence-gated like the vehicle-class sliders below: no chargers means no "Publieke laadpalen" page,
-        // rather than a page of controls that cannot move anything.
-        inputObjects.addAll(ElectricityInputs.withPresence(
-                createPublicChargerInputObjects(em),
-                (m, gcs) -> !publicChargers(gcs).isEmpty()));
+        if (hasPrivateParkedCars(houses(all))) {
+            inputObjects.add(createHouseholdPrivateEVSlider());
+            inputObjects.add(createHouseholdPrivateEVChargingAttitude());
+            inputObjects.add(createHouseholdPrivateEVV2GCapabilitySlider());
+            inputObjects.add(createHouseholdPrivateEVV2GActivationCheckbox());
+        }
+        // Gated like the vehicle-class sliders below: no chargers in the dataset means no "Publieke
+        // laadpalen" page, rather than a page of controls that cannot move anything.
+        if (!publicChargers(all).isEmpty()) {
+            inputObjects.addAll(createPublicChargerInputObjects(em));
+        }
         return inputObjects;
     }
 
@@ -267,17 +269,19 @@ public class MobilityInputs {
     }
 
     private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em) {
-        // One vehicle class, one condition: a hub whose companies own no truck serves no truck sliders,
-        // exactly as a project without trucks does.
+        // One vehicle class, one condition: a project whose companies own no truck serves no truck sliders.
+        List<GCUtility> all = companies(GridConnectionScopes.wholeModelConnections(em));
         List<InputDef> sliders = new ArrayList<>();
-        sliders.addAll(ElectricityInputs.withPresence(createCompanyCarSliders(), ownsVehicle(OL_VehicleType.CAR)));
-        sliders.addAll(ElectricityInputs.withPresence(createCompanyVanSliders(), ownsVehicle(OL_VehicleType.VAN)));
-        sliders.addAll(ElectricityInputs.withPresence(createCompanyTruckSliders(), ownsVehicle(OL_VehicleType.TRUCK)));
+        if (hasCompanyVehicles(all, OL_VehicleType.CAR)) {
+            sliders.addAll(createCompanyCarSliders());
+        }
+        if (hasCompanyVehicles(all, OL_VehicleType.VAN)) {
+            sliders.addAll(createCompanyVanSliders());
+        }
+        if (hasCompanyVehicles(all, OL_VehicleType.TRUCK)) {
+            sliders.addAll(createCompanyTruckSliders());
+        }
         return sliders;
-    }
-
-    private static InputDef.Presence ownsVehicle(OL_VehicleType type) {
-        return (m, gcs) -> hasCompanyVehicles(companies(gcs), type);
     }
 
     private List<InputDef> createCompanyCarSliders() {

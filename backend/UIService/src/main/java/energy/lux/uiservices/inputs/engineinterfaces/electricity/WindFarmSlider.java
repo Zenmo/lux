@@ -8,8 +8,15 @@ import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 
 public class WindFarmSlider {
-    // Reader
+    /**
+     * Capacity standing on the slider's own connection. {@code null} — the set of connections handed
+     * in carries no such connection — reads as nothing standing, which is what lets one slider serve
+     * a screen whose connections have no synthetic one to drive.
+     */
     public static double capacity_MW(GCEnergyProduction gc) {
+        if (gc == null) {
+            return 0;
+        }
         double capacity_kW = 0;
         for (J_EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.WINDMILL) {

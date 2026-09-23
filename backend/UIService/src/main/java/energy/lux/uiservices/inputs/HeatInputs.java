@@ -31,11 +31,14 @@ public class HeatInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // The page gate as a PRESENCE, so the connections the caller brings decide — see ElectricityInputs.
-        inputObjects.addAll(ElectricityInputs.withPresence(
-                createHouseholdInputObjects(em), ElectricityInputs.HAS_HOUSES));
-        inputObjects.addAll(ElectricityInputs.withPresence(
-                createCompanyInputObjects(em), ElectricityInputs.HAS_COMPANIES));
+        // The page gate, asked once of the loaded model — see ElectricityInputs.
+        List<GridConnection> all = GridConnectionScopes.wholeModelConnections(em);
+        if (!houses(all).isEmpty()) {
+            inputObjects.addAll(createHouseholdInputObjects(em));
+        }
+        if (!companies(all).isEmpty()) {
+            inputObjects.addAll(createCompanyInputObjects(em));
+        }
 
         return inputObjects;
     }
@@ -50,8 +53,9 @@ public class HeatInputs {
         // buffer as ... / p_avgPTPower_kWpm2 (HouseholdPTSlider:85), so at 0 it divides 0 by 0, writes NaN
         // capacities and poisons every total downstream. AnyLogic shows the slider regardless and would produce
         // the same NaN; showing it only where PT is real is a deliberate headless deviation.
-        inputObjects.add(createHouseholdPTSlider()
-                .withPresence((m, gcs) -> m.avgc_data.avgPTPower_kWpm2() > 0));
+        if (em.avgc_data.avgPTPower_kWpm2() > 0) {
+            inputObjects.add(createHouseholdPTSlider());
+        }
         InputDef insulationSlider = createHouseholdInsulationSlider();
         inputObjects.add(insulationSlider);
         return inputObjects;
@@ -318,8 +322,7 @@ public class HeatInputs {
                 null,
                 null,
                 true,
-                "Not yet implemented.",
-                null
+                "Not yet implemented."
         );
     }
 

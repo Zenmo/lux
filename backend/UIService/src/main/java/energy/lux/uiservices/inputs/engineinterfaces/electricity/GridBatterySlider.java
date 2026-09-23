@@ -6,9 +6,13 @@ import energy.lux.engine.gridconnections.GCGridBattery;
 import java.util.List;
 
 public class GridBatterySlider {
-    // Reader
+    /**
+     * Capacity standing on the slider's own connection. {@code null} — the set of connections handed
+     * in carries no such connection — reads as nothing standing, which is what lets one slider serve
+     * a screen whose connections have no synthetic one to drive.
+     */
     public static double capacity_MWh(GCGridBattery gc) {
-        if (gc.p_batteryAsset == null) {
+        if (gc == null || gc.p_batteryAsset == null) {
             return 0.0;
         }
         return gc.p_batteryAsset.getStorageCapacity_kWh() / 1000.0;
