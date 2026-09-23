@@ -300,7 +300,7 @@ class ClientRoundTripTest {
     /**
      * A scenario pick through the compiled client travels on the `?recompute=false` route, so the session
      * applies the scenario without running the year. The interface sends that run as its own request once
-     * the sliders show the presets (issue #158).
+     * the sliders show the presets.
      */
     @Test
     fun ktorClientAppliesAScenarioWithoutRecomputing() {

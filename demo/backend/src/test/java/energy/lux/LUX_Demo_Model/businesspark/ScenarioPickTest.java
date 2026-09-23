@@ -21,8 +21,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * A scenario pick in the interface, on a REAL model (issue #158): the scenario is applied first and the
- * sliders are set to its presets, and only after that does the year run, once.
+ * A scenario pick in the interface, on a REAL model: the scenario is applied first and the sliders are
+ * set to its presets, and only after that does the year run, once.
  *
  * <p>The interface sends two requests for one pick. The first applies the scenario with
  * {@code recompute=false} and answers the slider standings. The second is an empty recompute. The

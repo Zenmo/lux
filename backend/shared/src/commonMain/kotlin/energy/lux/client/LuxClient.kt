@@ -121,7 +121,7 @@ abstract class LuxClient<T : RapidRunResult>(
      * Apply a scenario without recomputing the year, and return the slider standings it left behind.
      *
      * A scenario replaces the model, and the replacement has not been run yet. The caller sends the
-     * run next, as an empty [postValues], after the sliders show the scenario's presets (issue #158).
+     * run next, as an empty [postValues], after the sliders show the scenario's presets.
      */
     suspend fun applyScenario(dataset: String, scenarioUUID: String): ValuesAppliedResponse =
         postWithoutRecompute(dataset, ValuesRequest(scenarioUUID = scenarioUUID))

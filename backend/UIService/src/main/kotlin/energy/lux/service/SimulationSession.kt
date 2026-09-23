@@ -60,8 +60,8 @@ constructor(
      * A scenario may be applied without running the year too. The replacement model has not been run,
      * but it still answers the results of the run before it, because
      * [energy.lux.uiservices.scenarios.SerializedScenario] carries them over. The interface uses this
-     * for a scenario pick (issue #158): the sliders show the scenario's presets first, and the run that
-     * follows is a separate empty request, so the scenario is applied once and the year runs once.
+     * for a scenario pick: the sliders show the scenario's presets first, and the run that follows is a
+     * separate empty request, so the scenario is applied once and the year runs once.
      *
      * See [energy.lux.endpoints.ValuesEndpoint].
      */

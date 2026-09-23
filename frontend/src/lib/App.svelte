@@ -2461,10 +2461,10 @@
         stagedValues = {}
         stagedScenario = scenarioUUID
         markUnrun(SCENARIO_EDIT)
-        // Two steps, in this order (issue #158): the scenario reaches the model and the sliders move to its
-        // presets, and only then does the year run. It runs straight away rather than waiting for the Calculate
-        // button, because a scenario switches assets on/off (e.g. a neighbourhood battery) and the map should
-        // not stay out of sync with the model. `busy` is held across both steps, so no other run can start in
+        // Two steps, in this order: the scenario reaches the model and the sliders move to its presets, and
+        // only then does the year run. It runs straight away rather than waiting for the Calculate button,
+        // because a scenario switches assets on/off (e.g. a neighbourhood battery) and the map should not
+        // stay out of sync with the model. `busy` is held across both steps, so no other run can start in
         // between.
         const datasetId = dataset
         busy = true
