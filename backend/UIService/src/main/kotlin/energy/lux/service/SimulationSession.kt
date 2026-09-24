@@ -632,7 +632,7 @@ constructor(
      * The hub this session holds, or null.
      *
      * It lives here rather than in [catalog] because it is not a category of inputs — it serves no
-     * sliders of its own, only a narrower set of connections for the ones the dashboard already has. It
+     * sliders of its own, only a narrower set of connections for the ones the mainInterface already has. It
      * survives [em] being replaced for the same reason the catalogue does: it holds member IDS and
      * resolves them against whatever model it is handed, so a scenario press leaves a configured hub
      * standing, pointing at the same connections in the new instance.

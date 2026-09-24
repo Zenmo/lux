@@ -77,10 +77,10 @@ public class GridConnectionFiltersTest {
 
         assertEquals(
                 idsOf(em.f_getActiveGridConnections()),
-                idsOf(GridConnectionFilters.active(all)),
+                idsOf(GridConnectionFilters.getActive(all)),
                 "f_isActive() has to answer for a list the model no longer owns");
         assertEquals(all.size(),
-                GridConnectionFilters.active(all).size() + GridConnectionFilters.paused(all).size(),
+                GridConnectionFilters.getActive(all).size() + GridConnectionFilters.getPaused(all).size(),
                 "and every connection is one or the other");
     }
 
@@ -89,7 +89,7 @@ public class GridConnectionFiltersTest {
         List<GridConnection> all = em.f_getAllGridConnections();
         int sizeBefore = all.size();
 
-        List<GridConnection> active = GridConnectionFilters.active(all);
+        List<GridConnection> active = GridConnectionFilters.getActive(all);
         assertNotSame(all, active);
         active.clear();
 
@@ -105,18 +105,18 @@ public class GridConnectionFiltersTest {
                 .f_getMemberGridConnectionsCollectionPointer();
 
         assertEquals(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID,
-                GridConnectionFilters.sliderSolarFarm(area).p_gridConnectionID);
+                GridConnectionFilters.getSliderSolarFarm(area).p_gridConnectionID);
         assertEquals(GridConnectionFilters.MAIN_WIND_SLIDER_GC_ID,
-                GridConnectionFilters.sliderWindFarm(area).p_gridConnectionID);
+                GridConnectionFilters.getSliderWindFarm(area).p_gridConnectionID);
         assertEquals(GridConnectionFilters.MAIN_BATTERY_SLIDER_GC_ID,
-                GridConnectionFilters.sliderBattery(area).p_gridConnectionID);
+                GridConnectionFilters.getSliderBattery(area).p_gridConnectionID);
 
         assertEquals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID,
-                GridConnectionFilters.sliderSolarFarm(hub).p_gridConnectionID);
+                GridConnectionFilters.getSliderSolarFarm(hub).p_gridConnectionID);
         assertEquals(GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID,
-                GridConnectionFilters.sliderWindFarm(hub).p_gridConnectionID);
+                GridConnectionFilters.getSliderWindFarm(hub).p_gridConnectionID);
         assertEquals(GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID,
-                GridConnectionFilters.sliderBattery(hub).p_gridConnectionID);
+                GridConnectionFilters.getSliderBattery(hub).p_gridConnectionID);
     }
 
     /**
@@ -127,10 +127,10 @@ public class GridConnectionFiltersTest {
     void theAreaCountsTheHubsConnectionsWithoutDrivingThem() {
         List<GridConnection> area = em.f_getAllGridConnections();
 
-        assertNotNull(GridConnectionFilters.byId(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID));
+        assertNotNull(GridConnectionFilters.getById(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID));
         assertNotSame(
-                GridConnectionFilters.byId(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
-                GridConnectionFilters.sliderSolarFarm(area));
+                GridConnectionFilters.getById(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
+                GridConnectionFilters.getSliderSolarFarm(area));
     }
 
     private static Set<String> idsOf(List<GridConnection> gridConnections) {

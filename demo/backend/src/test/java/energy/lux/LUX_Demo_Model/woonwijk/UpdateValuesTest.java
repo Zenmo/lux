@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
  * <p>It used to be free. {@code InputCatalog.applyValues(map)} walked its own list of definitions and
  * picked values out of the request, so the request could not impose an order. {@code applyValue} moves
  * one input at a time, which means the ordering is now something the CALLER holds — and the caller is
- * {@code SimulationSession.updateValues}, which walks {@code DashboardInputs.getInputObjects()}. This
+ * {@code SimulationSession.updateValues}, which walks {@code MainInterfaceInputs.getInputObjects()}. This
  * test is what says so out loud.
  *
  * <p>One model load for the class; it mutates the model, which is why it is its own class — the anchors

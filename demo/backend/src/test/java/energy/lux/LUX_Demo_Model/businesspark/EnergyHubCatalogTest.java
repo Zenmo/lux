@@ -179,8 +179,8 @@ public class EnergyHubCatalogTest {
     void movingTheHubsSolarSliderBuildsOnTheHubsOwnConnection() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
-        GridConnection hubSolar = byId(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID);
-        GridConnection areaSolar = byId(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID);
+        GridConnection hubSolar = getById(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID);
+        GridConnection areaSolar = getById(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID);
         assertNotNull(hubSolar);
         assertNotNull(areaSolar);
         double areaSolarBefore = installedPv_kW(areaSolar);
@@ -243,9 +243,9 @@ public class EnergyHubCatalogTest {
 
         List<GridConnection> hub = configured.coopOn(em).f_getMemberGridConnectionsCollectionPointer();
         List<GridConnection> area = em.f_getAllGridConnections();
-        assertEquals(hubMembers.size(), GridConnectionFilters.activeCompanies(hub).size(),
+        assertEquals(hubMembers.size(), GridConnectionFilters.getActiveCompanies(hub).size(),
                 "the hub's connections are the three members");
-        assertTrue(GridConnectionFilters.activeCompanies(area).size() > hubMembers.size(),
+        assertTrue(GridConnectionFilters.getActiveCompanies(area).size() > hubMembers.size(),
                 "and the area's are everything, which on businesspark is more");
 
         double hubBefore = companyPv.reader().read(em, hub);
@@ -398,7 +398,7 @@ public class EnergyHubCatalogTest {
     }
 
     /** A connection by id, active or paused — a collective slider connection starts in the paused list. */
-    private static GridConnection byId(String id) {
+    private static GridConnection getById(String id) {
         for (GridConnection gc : em.c_pausedGridConnections) {
             if (id.equals(gc.p_gridConnectionID)) {
                 return gc;

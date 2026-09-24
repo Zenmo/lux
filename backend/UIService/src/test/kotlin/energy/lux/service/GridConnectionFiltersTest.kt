@@ -26,24 +26,24 @@ class GridConnectionFiltersTest {
 
     @Test
     fun narrowingFiltersAnswerEmpty() {
-        assertTrue(GridConnectionFilters.active(none).isEmpty())
-        assertTrue(GridConnectionFilters.paused(none).isEmpty())
-        assertTrue(GridConnectionFilters.houses(none).isEmpty())
-        assertTrue(GridConnectionFilters.activeHouses(none).isEmpty())
-        assertTrue(GridConnectionFilters.companies(none).isEmpty())
-        assertTrue(GridConnectionFilters.activeCompanies(none).isEmpty())
-        assertTrue(GridConnectionFilters.publicChargers(none).isEmpty())
-        assertTrue(GridConnectionFilters.energyProductionSites(none).isEmpty())
-        assertTrue(GridConnectionFilters.gridBatteries(none).isEmpty())
-        assertTrue(GridConnectionFilters.energyConversionSites(none).isEmpty())
-        assertTrue(GridConnectionFilters.districtHeatingSystems(none).isEmpty())
-        assertTrue(GridConnectionFilters.neighborhoods(none).isEmpty())
+        assertTrue(GridConnectionFilters.getActive(none).isEmpty())
+        assertTrue(GridConnectionFilters.getPaused(none).isEmpty())
+        assertTrue(GridConnectionFilters.getHouses(none).isEmpty())
+        assertTrue(GridConnectionFilters.getActiveHouses(none).isEmpty())
+        assertTrue(GridConnectionFilters.getCompanies(none).isEmpty())
+        assertTrue(GridConnectionFilters.getActiveCompanies(none).isEmpty())
+        assertTrue(GridConnectionFilters.getPublicChargers(none).isEmpty())
+        assertTrue(GridConnectionFilters.getEnergyProductionSites(none).isEmpty())
+        assertTrue(GridConnectionFilters.getGridBatteries(none).isEmpty())
+        assertTrue(GridConnectionFilters.getEnergyConversionSites(none).isEmpty())
+        assertTrue(GridConnectionFilters.getDistrictHeatingSystems(none).isEmpty())
+        assertTrue(GridConnectionFilters.getNeighborhoods(none).isEmpty())
     }
 
     @Test
     fun byIdIsNullSafeBothWays() {
-        assertNull(GridConnectionFilters.byId(none, "A"))
-        assertNull(GridConnectionFilters.byId(none, null))
+        assertNull(GridConnectionFilters.getById(none, "A"))
+        assertNull(GridConnectionFilters.getById(none, null))
     }
 
     /**
@@ -53,10 +53,10 @@ class GridConnectionFiltersTest {
     @Test
     fun theCollectivePickersSayWhatIsMissing() {
         for (picker in listOf<() -> Any>(
-            { GridConnectionFilters.sliderSolarFarm(none) },
-            { GridConnectionFilters.sliderWindFarm(none) },
-            { GridConnectionFilters.sliderBattery(none) },
-            { GridConnectionFilters.sliderSolarAndWindFarms(none) },
+            { GridConnectionFilters.getSliderSolarFarm(none) },
+            { GridConnectionFilters.getSliderWindFarm(none) },
+            { GridConnectionFilters.getSliderBattery(none) },
+            { GridConnectionFilters.getSliderSolarAndWindFarms(none) },
         )) {
             val thrown = assertThrows(IllegalStateException::class.java) { picker() }
             assertTrue(thrown.message!!.contains("Main "), thrown.message)

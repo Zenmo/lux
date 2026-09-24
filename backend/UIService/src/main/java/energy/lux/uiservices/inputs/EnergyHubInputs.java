@@ -160,7 +160,7 @@ public final class EnergyHubInputs {
      */
     public List<String> coopIds(EnergyModel em) {
         Set<String> live = new LinkedHashSet<>();
-        for (GridConnection gc : active(em.f_getAllGridConnections())) {
+        for (GridConnection gc : getActive(em.f_getAllGridConnections())) {
             live.add(gc.p_gridConnectionID);
         }
         List<String> out = new ArrayList<>();
@@ -188,7 +188,7 @@ public final class EnergyHubInputs {
             OL_AssetFlowCategories flow
     ) {
         Set<String> members = new LinkedHashSet<>(memberIds);
-        for (GCEnergyProduction gc : energyProductionSites(all)) {
+        for (GCEnergyProduction gc : getEnergyProductionSites(all)) {
             if (members.contains(gc.p_gridConnectionID)
                     && gc.p_isSliderGC
                     && gc.v_liveAssetsMetaData.activeAssetFlows.contains(flow)) {
@@ -203,7 +203,7 @@ public final class EnergyHubInputs {
      */
     private static String memberSliderBattery(List<GridConnection> all, List<String> memberIds) {
         Set<String> members = new LinkedHashSet<>(memberIds);
-        for (GCGridBattery gc : gridBatteries(all)) {
+        for (GCGridBattery gc : getGridBatteries(all)) {
             if (members.contains(gc.p_gridConnectionID) && gc.p_isSliderGC && gc.p_batteryAsset != null) {
                 return gc.p_gridConnectionID;
             }

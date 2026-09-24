@@ -19,12 +19,12 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
  *
  * <ul>
  *   <li>{@link #scenarios()} — the scenario list ({@code UI_Scenarios})</li>
- *   <li>{@link #dashboard()} — the ELECTRICITY, HEAT and MOBILITY tabs ({@code UI_Tabs})</li>
+ *   <li>{@link #mainInterface()} — the ELECTRICITY, HEAT and MOBILITY tabs ({@code UI_Tabs})</li>
  *   <li>{@link #company()} — one connection's own controls ({@code UI_company})</li>
  * </ul>
  *
  * <p>An energy hub is NOT a category: it serves no sliders of its own, only a narrower set of CONNECTIONS
- * for the ones {@link #dashboard()} already has. It lives on the session — see {@link EnergyHubInputs}.
+ * for the ones {@link #mainInterface()} already has. It lives on the session — see {@link EnergyHubInputs}.
  *
  * <p><b>Which inputs exist is settled at construction</b>, from the project: has it houses, companies,
  * trucks? Narrowing the connections does not change that set. A hub sees the same rail as the whole area,
@@ -39,18 +39,18 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
  */
 public final class InputCatalog {
     private final ScenarioManager scenarios;
-    private final DashboardInputs dashboard;
+    private final MainInterfaceInputs mainInterface;
     private final CompanyInputs company;
     private final ProjectSettings project;
 
     private InputCatalog(
             ScenarioManager scenarios,
-            DashboardInputs dashboard,
+            MainInterfaceInputs mainInterface,
             CompanyInputs company,
             ProjectSettings project
     ) {
         this.scenarios = scenarios;
-        this.dashboard = dashboard;
+        this.mainInterface = mainInterface;
         this.company = company;
         this.project = project;
     }
@@ -65,7 +65,7 @@ public final class InputCatalog {
     ) {
         return new InputCatalog(
                 new ScenarioManager(project, userScenarioRepository, em),
-                new DashboardInputs(em),
+                new MainInterfaceInputs(em),
                 new CompanyInputs(),
                 project
         );
@@ -83,8 +83,8 @@ public final class InputCatalog {
      * The ELECTRICITY, HEAT and MOBILITY tabs — the sliders themselves, whichever screen is showing them
      * and whichever connections it is showing them over.
      */
-    public DashboardInputs dashboard() {
-        return this.dashboard;
+    public MainInterfaceInputs mainInterface() {
+        return this.mainInterface;
     }
 
     /**
@@ -104,10 +104,10 @@ public final class InputCatalog {
 
     // ------------------------------------------------------------------ convenience
     /**
-     * Every input the dashboard defines, in apply order — {@link DashboardInputs#getInputObjects()}.
+     * Every input the mainInterface defines, in apply order — {@link MainInterfaceInputs#getInputObjects()}.
      */
     public List<InputDef> getInputObjects() {
-        return this.dashboard.getInputObjects();
+        return this.mainInterface.getInputObjects();
     }
 
     // ------------------------------------------------------------------ which connections to ask about

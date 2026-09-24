@@ -107,7 +107,7 @@ object CatalogMapper {
         // The BOUNDS come from the live range when there is one — a live range moves with the model —
         // and the declared min/max are only the fallback. A reader that cannot produce a finite number
         // falls back to the default value, so the served value is always a number the frontend can
-        // render; `DashboardInputs.currentValues` makes the same substitution, so both paths agree.
+        // render; `MainInterfaceInputs.currentValues` makes the same substitution, so both paths agree.
         val liveRange = d.range()?.read(em, gcs)
         val raw = d.reader()?.read(em, gcs) ?: Double.NaN
         return CatalogSlider(

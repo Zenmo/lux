@@ -68,15 +68,15 @@ public final class CustomGcService {
     private static final String BATTERY_ID_PREFIX = "Custom_Grid_Battery_";
 
     public List<GCEnergyProduction> getCustomSolarfarms(EnergyModel energyModel) {
-        return withIdPrefix(GridConnectionFilters.energyProductionSites(energyModel.f_getAllGridConnections()), SOLARFARM_ID_PREFIX);
+        return withIdPrefix(GridConnectionFilters.getEnergyProductionSites(energyModel.f_getAllGridConnections()), SOLARFARM_ID_PREFIX);
     }
 
     public List<GCEnergyProduction> getCustomWindfarms(EnergyModel energyModel) {
-        return withIdPrefix(GridConnectionFilters.energyProductionSites(energyModel.f_getAllGridConnections()), WINDFARM_ID_PREFIX);
+        return withIdPrefix(GridConnectionFilters.getEnergyProductionSites(energyModel.f_getAllGridConnections()), WINDFARM_ID_PREFIX);
     }
 
     public List<GCGridBattery> getCustomBatteries(EnergyModel energyModel) {
-        return withIdPrefix(GridConnectionFilters.gridBatteries(energyModel.f_getAllGridConnections()), BATTERY_ID_PREFIX);
+        return withIdPrefix(GridConnectionFilters.getGridBatteries(energyModel.f_getAllGridConnections()), BATTERY_ID_PREFIX);
     }
 
     public CustomGcKind kindOf(EnergyModel energyModel, String gcId) {

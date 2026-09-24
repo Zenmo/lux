@@ -54,7 +54,7 @@ public final class GridConnectionFilters {
      * a list that has already left the model's hands. {@code GridConnectionFiltersTest} pins the two
      * against each other.
      */
-    public static List<GridConnection> active(List<GridConnection> gridConnections) {
+    public static List<GridConnection> getActive(List<GridConnection> gridConnections) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : gridConnections) {
             if (gc.f_isActive()) {
@@ -68,7 +68,7 @@ public final class GridConnectionFilters {
      * The connections that are switched off — a charger pool the slider has not reached yet, or a
      * collective slider's synthetic connection before anything is built on it.
      */
-    public static List<GridConnection> paused(List<GridConnection> gridConnections) {
+    public static List<GridConnection> getPaused(List<GridConnection> gridConnections) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : gridConnections) {
             if (!gc.f_isActive()) {
@@ -80,112 +80,112 @@ public final class GridConnectionFilters {
 
     // ------------------------------------------------------------------ by type
     /** Every house in this set, active and paused alike. */
-    public static List<GCHouse> houses(List<GridConnection> gridConnections) {
+    public static List<GCHouse> getHouses(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCHouse.class);
     }
 
     /** {@code f_getActiveSliderGridConnections_houses}. */
-    public static List<GCHouse> activeHouses(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCHouse.class);
+    public static List<GCHouse> getActiveHouses(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCHouse.class);
     }
 
-    public static List<GCHouse> pausedHouses(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCHouse.class);
+    public static List<GCHouse> getPausedHouses(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCHouse.class);
     }
 
     /** Every company in this set, active and paused alike. */
-    public static List<GCUtility> companies(List<GridConnection> gridConnections) {
+    public static List<GCUtility> getCompanies(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCUtility.class);
     }
 
     /** {@code f_getActiveSliderGridConnections_utilities}. */
-    public static List<GCUtility> activeCompanies(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCUtility.class);
+    public static List<GCUtility> getActiveCompanies(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCUtility.class);
     }
 
-    public static List<GCUtility> pausedCompanies(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCUtility.class);
+    public static List<GCUtility> getPausedCompanies(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCUtility.class);
     }
 
     /**
      * The whole charger pool in this set. The public-charger slider both counts and MOVES paused ones —
      * 0 % shows none, 100 % shows all twenty — so this one is rarely wanted narrowed to the active ones.
      */
-    public static List<GCPublicCharger> publicChargers(List<GridConnection> gridConnections) {
+    public static List<GCPublicCharger> getPublicChargers(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCPublicCharger.class);
     }
 
-    public static List<GCPublicCharger> activePublicChargers(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCPublicCharger.class);
+    public static List<GCPublicCharger> getActivePublicChargers(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCPublicCharger.class);
     }
 
-    public static List<GCPublicCharger> pausedPublicChargers(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCPublicCharger.class);
+    public static List<GCPublicCharger> getPausedPublicChargers(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCPublicCharger.class);
     }
 
     /**
      * {@code f_getAllSliderGridConnections_production} — what the collective solar and wind sliders count
      * as ALREADY STANDING before they add anything.
      */
-    public static List<GCEnergyProduction> energyProductionSites(List<GridConnection> gridConnections) {
+    public static List<GCEnergyProduction> getEnergyProductionSites(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCEnergyProduction.class);
     }
 
-    public static List<GCEnergyProduction> activeEnergyProductionSites(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCEnergyProduction.class);
+    public static List<GCEnergyProduction> getActiveEnergyProductionSites(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCEnergyProduction.class);
     }
 
-    public static List<GCEnergyProduction> pausedEnergyProductionSites(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCEnergyProduction.class);
+    public static List<GCEnergyProduction> getPausedEnergyProductionSites(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCEnergyProduction.class);
     }
 
     /** {@code f_getAllSliderGridConnections_gridBatteries}, the same role for the battery slider. */
-    public static List<GCGridBattery> gridBatteries(List<GridConnection> gridConnections) {
+    public static List<GCGridBattery> getGridBatteries(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCGridBattery.class);
     }
 
-    public static List<GCGridBattery> activeGridBatteries(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCGridBattery.class);
+    public static List<GCGridBattery> getActiveGridBatteries(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCGridBattery.class);
     }
 
-    public static List<GCGridBattery> pausedGridBatteries(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCGridBattery.class);
+    public static List<GCGridBattery> getPausedGridBatteries(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCGridBattery.class);
     }
 
-    public static List<GCEnergyConversion> energyConversionSites(List<GridConnection> gridConnections) {
+    public static List<GCEnergyConversion> getEnergyConversionSites(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCEnergyConversion.class);
     }
 
-    public static List<GCEnergyConversion> activeEnergyConversionSites(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCEnergyConversion.class);
+    public static List<GCEnergyConversion> getActiveEnergyConversionSites(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCEnergyConversion.class);
     }
 
-    public static List<GCEnergyConversion> pausedEnergyConversionSites(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCEnergyConversion.class);
+    public static List<GCEnergyConversion> getPausedEnergyConversionSites(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCEnergyConversion.class);
     }
 
-    public static List<GCDistrictHeating> districtHeatingSystems(List<GridConnection> gridConnections) {
+    public static List<GCDistrictHeating> getDistrictHeatingSystems(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCDistrictHeating.class);
     }
 
-    public static List<GCDistrictHeating> activeDistrictHeatingSystems(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCDistrictHeating.class);
+    public static List<GCDistrictHeating> getActiveDistrictHeatingSystems(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCDistrictHeating.class);
     }
 
-    public static List<GCDistrictHeating> pausedDistrictHeatingSystems(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCDistrictHeating.class);
+    public static List<GCDistrictHeating> getPausedDistrictHeatingSystems(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCDistrictHeating.class);
     }
 
-    public static List<GCNeighborhood> neighborhoods(List<GridConnection> gridConnections) {
+    public static List<GCNeighborhood> getNeighborhoods(List<GridConnection> gridConnections) {
         return ofType(gridConnections, GCNeighborhood.class);
     }
 
-    public static List<GCNeighborhood> activeNeighborhoods(List<GridConnection> gridConnections) {
-        return ofType(active(gridConnections), GCNeighborhood.class);
+    public static List<GCNeighborhood> getActiveNeighborhoods(List<GridConnection> gridConnections) {
+        return ofType(getActive(gridConnections), GCNeighborhood.class);
     }
 
-    public static List<GCNeighborhood> pausedNeighborhoods(List<GridConnection> gridConnections) {
-        return ofType(paused(gridConnections), GCNeighborhood.class);
+    public static List<GCNeighborhood> getPausedNeighborhoods(List<GridConnection> gridConnections) {
+        return ofType(getPaused(gridConnections), GCNeighborhood.class);
     }
 
     // ------------------------------------------------------------------ the collective slider connections
@@ -207,20 +207,20 @@ public final class GridConnectionFilters {
      *
      * @throws IllegalStateException when the set carries no slider connection of this kind at all
      */
-    public static GCEnergyProduction sliderSolarFarm(List<GridConnection> gridConnections) {
+    public static GCEnergyProduction getSliderSolarFarm(List<GridConnection> gridConnections) {
         return sliderProduction(gridConnections, OL_EnergyAssetType.PHOTOVOLTAIC,
                 MAIN_SOLAR_SLIDER_GC_ID, EHUB_SOLAR_SLIDER_GC_ID, "solar");
     }
 
-    /** As {@link #sliderSolarFarm}, for "Wind op land". */
-    public static GCEnergyProduction sliderWindFarm(List<GridConnection> gridConnections) {
+    /** As {@link #getSliderSolarFarm}, for "Wind op land". */
+    public static GCEnergyProduction getSliderWindFarm(List<GridConnection> gridConnections) {
         return sliderProduction(gridConnections, OL_EnergyAssetType.WINDMILL,
                 MAIN_WIND_SLIDER_GC_ID, EHUB_WIND_SLIDER_GC_ID, "wind");
     }
 
-    /** As {@link #sliderSolarFarm}, for "Buurtbatterij capaciteit". */
-    public static GCGridBattery sliderBattery(List<GridConnection> gridConnections) {
-        List<GCGridBattery> batteries = gridBatteries(gridConnections);
+    /** As {@link #getSliderSolarFarm}, for "Buurtbatterij capaciteit". */
+    public static GCGridBattery getSliderBattery(List<GridConnection> gridConnections) {
+        List<GCGridBattery> batteries = getGridBatteries(gridConnections);
         GCGridBattery gc = findFirst(batteries, b -> MAIN_BATTERY_SLIDER_GC_ID.equals(b.p_gridConnectionID));
         if (gc == null) {
             gc = findFirst(batteries, b -> EHUB_BATTERY_SLIDER_GC_ID.equals(b.p_gridConnectionID));
@@ -239,13 +239,13 @@ public final class GridConnectionFilters {
     /**
      * Solar and wind together, the pair the collective curtailment checkbox toggles.
      */
-    public static List<GCEnergyProduction> sliderSolarAndWindFarms(List<GridConnection> gridConnections) {
-        return List.of(sliderSolarFarm(gridConnections), sliderWindFarm(gridConnections));
+    public static List<GCEnergyProduction> getSliderSolarAndWindFarms(List<GridConnection> gridConnections) {
+        return List.of(getSliderSolarFarm(gridConnections), getSliderWindFarm(gridConnections));
     }
 
     // ------------------------------------------------------------------ by id
     /** One connection of this set by its id, or {@code null}. */
-    public static GridConnection byId(List<GridConnection> gridConnections, String gridConnectionID) {
+    public static GridConnection getById(List<GridConnection> gridConnections, String gridConnectionID) {
         if (gridConnectionID == null) {
             return null;
         }
@@ -276,7 +276,7 @@ public final class GridConnectionFilters {
             String energyHubId,
             String what
     ) {
-        List<GCEnergyProduction> sites = energyProductionSites(gridConnections);
+        List<GCEnergyProduction> sites = getEnergyProductionSites(gridConnections);
         GCEnergyProduction gc = findFirst(sites, p -> mainId.equals(p.p_gridConnectionID));
         if (gc == null) {
             gc = findFirst(sites, p -> energyHubId.equals(p.p_gridConnectionID));

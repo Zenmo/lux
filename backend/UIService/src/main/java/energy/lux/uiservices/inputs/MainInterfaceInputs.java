@@ -30,13 +30,13 @@ import java.util.List;
  * tests and gives the pending vehicles-per-charger handover somewhere to be passed in
  * ({@code new MobilityInputs(em, vehiclesPerCharger)}).
  */
-public final class DashboardInputs {
+public final class MainInterfaceInputs {
     private final ElectricityInputs electricity;
     private final HeatInputs heat;
     private final MobilityInputs mobility;
     private final List<InputDef> inputObjects;
 
-    DashboardInputs(EnergyModel em) {
+    MainInterfaceInputs(EnergyModel em) {
         this.electricity = new ElectricityInputs(em);
         this.heat = new HeatInputs(em);
         this.mobility = new MobilityInputs(em);

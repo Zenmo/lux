@@ -11,7 +11,7 @@ import java.util.Map;
  *
  * <p>Every other screen addresses a set of connections; this one addresses exactly ONE ("select a
  * connection, then these controls and these results are that connection's"). So it is the same idea as
- * {@link DashboardInputs} with a list of one, and that is where it is going: its controls become
+ * {@link MainInterfaceInputs} with a list of one, and that is where it is going: its controls become
  * {@link InputDef}s driven by {@code applyValue} over a single connection id, which is the proof that the
  * shape generalises.
  *
@@ -44,7 +44,7 @@ public final class CompanyInputs {
     /**
      * Apply values to one connection; answers the ids it actually applied.
      *
-     * <p>Still a map rather than {@code DashboardInputs.applyValue}'s single value: the company screen's
+     * <p>Still a map rather than {@code MainInterfaceInputs.applyValue}'s single value: the company screen's
      * controls are not {@link InputDef}s, so there is no ordered list to walk and no presence to ask.
      * It gains both with the port.
      */

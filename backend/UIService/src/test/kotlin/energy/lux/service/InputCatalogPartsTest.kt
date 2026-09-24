@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
  * The catalogue's three CATEGORIES — one per screen the source has — are reachable, and independent.
  *
  * A smoke test rather than a behaviour test: what each category serves has its own tests (the demo
- * module's gate tests for the dashboard, `CompanyCatalogTest` for the company screen). What is pinned
+ * module's gate tests for the mainInterface, `CompanyCatalogTest` for the company screen). What is pinned
  * here is that naming them did not entangle them, and that there are three — the energy hub is not among
  * them, because it serves no inputs of its own.
  */
@@ -30,18 +30,18 @@ class InputCatalogPartsTest {
         val catalog = catalog()
 
         assertNotNull(catalog.scenarios(), "UI_Scenarios")
-        assertNotNull(catalog.dashboard(), "UI_Tabs — the ELECTRICITY / HEAT / MOBILITY inputs")
+        assertNotNull(catalog.mainInterface(), "UI_Tabs — the ELECTRICITY / HEAT / MOBILITY inputs")
         assertNotNull(catalog.company(), "UI_company")
         assertNotNull(catalog.project(), "and the project whose settings the document reports")
 
-        // The dashboard's three domain classes hold the seeded RNGs their effects draw from, so they are
-        // held rather than rebuilt per read.
-        val dashboard = catalog.dashboard()
-        assertSame(dashboard, catalog.dashboard())
-        assertSame(dashboard.electricity(), catalog.dashboard().electricity())
-        assertNotNull(dashboard.heat())
-        assertNotNull(dashboard.mobility())
-        assertSame(dashboard.inputObjects, catalog.inputObjects, "one list, not a copy per call")
+        // The main interface's three domain classes hold the seeded RNGs their effects draw from, so they
+        // are held rather than rebuilt per read.
+        val mainInterface = catalog.mainInterface()
+        assertSame(mainInterface, catalog.mainInterface())
+        assertSame(mainInterface.electricity(), catalog.mainInterface().electricity())
+        assertNotNull(mainInterface.heat())
+        assertNotNull(mainInterface.mobility())
+        assertSame(mainInterface.inputObjects, catalog.inputObjects, "one list, not a copy per call")
     }
 
     /**
@@ -56,7 +56,7 @@ class InputCatalogPartsTest {
     fun thereAreThreeCategoriesAndNoneOfThemIsAnEnergyHub() {
         val declared = InputCatalog::class.java.declaredMethods.filter { it.parameterCount == 0 }.map { it.name }
 
-        assertTrue(declared.containsAll(listOf("scenarios", "dashboard", "company")), "$declared")
+        assertTrue(declared.containsAll(listOf("scenarios", "mainInterface", "company")), "$declared")
         assertTrue(
             declared.none { it.contains("energyHub", ignoreCase = true) },
             "the hub is a scope, not a category: $declared",
