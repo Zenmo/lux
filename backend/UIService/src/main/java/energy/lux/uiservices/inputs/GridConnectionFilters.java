@@ -201,10 +201,10 @@ public final class GridConnectionFilters {
      * only its own. That is what tells the two screens apart, and it means no list has to be in any
      * particular order for the answer to be right.
      *
-     * <p>Named rather than selected on {@code p_isSliderGC}, because that flag is on its way out. The
-     * source still leans on it — {@code Zero_Interface.f_getMainInterfaceSliderEAGCs} selects by the flag
-     * and uses these names only to EXCLUDE the hub's — so a dataset that supplies its own slider connection
-     * under some third id resolves there and throws here. The message says which ids were expected.
+     * <p>Named, not selected on a flag. The source's {@code f_getMainInterfaceSliderEAGCs} still picks by
+     * {@code p_isSliderGC} and uses these names only to EXCLUDE the hub's, but that flag is being taken out
+     * of the loader and the engine, so nothing here depends on it. A dataset that supplies its own slider
+     * connection under some third id therefore throws, and the message says which ids were expected.
      *
      * @throws IllegalStateException when the set carries no slider connection of this kind at all
      */

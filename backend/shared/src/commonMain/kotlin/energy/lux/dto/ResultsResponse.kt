@@ -59,7 +59,6 @@ data class ResultsGridConnectionDto(
     val scope: String? = null,
     val active: Boolean? = null,
     val type: String? = null,
-    val isSliderGC: Boolean? = null,
     val energyLabel: String? = null,
     val eigenOprit: Boolean? = null,
     val buildYear: Int? = null,

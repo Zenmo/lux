@@ -2,10 +2,7 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.gridconnections.GCEnergyProduction;
-import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -22,10 +19,9 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
  * already has, which is what the source does: {@code UI_EnergyHub} embeds a {@code UI_Tabs} and hands it
  * the hub's coop where the main screen hands it the model.
  *
- * <p>The coop's members are the picked connections PLUS the hub's own solar, wind and battery connections
- * ({@code f_addSliderEAGridConnections} ends with {@code f_addMemberGCs}). Without them, a solar farm the
- * hub's own slider just built would produce outside the picture the hub is showing. A member that is
- * already a slider connection takes that role; otherwise the loader's named {@code EnergyHub *} asset does.
+ * <p>The coop's members are the picked connections PLUS the loader's {@code EnergyHub *} solar, wind and
+ * battery connections ({@code f_addSliderEAGridConnections} ends with {@code f_addMemberGCs}). Without
+ * them, a solar farm the hub's own slider just built would produce outside the picture the hub is showing.
  *
  * <p><b>This class holds an ID, never the coop itself.</b> A coop lives on one {@link EnergyModel}
  * instance, so a reference to one can go stale without saying so. {@link #coopOn} looks it up by
@@ -70,14 +66,12 @@ public final class EnergyHubInputs {
             throw new IllegalArgumentException("an energy hub needs at least 2 grid connections, got "
                     + members.size());
         }
-        // f_addSliderEAGridConnections: a member that is itself a slider connection takes the role, else the
-        // loader's named asset, else nothing at all for that slider.
+        // f_addSliderEAGridConnections: the hub takes in the loader's named collective connections, so its
+        // own solar/wind/battery slider has something to build on inside its own picture.
         List<String> assets = new ArrayList<>();
-        addAsset(assets, memberSliderGc(all, members, OL_AssetFlowCategories.pvProductionElectric_kW),
-                known, EHUB_SOLAR_SLIDER_GC_ID, members);
-        addAsset(assets, memberSliderGc(all, members, OL_AssetFlowCategories.windProductionElectric_kW),
-                known, EHUB_WIND_SLIDER_GC_ID, members);
-        addAsset(assets, memberSliderBattery(all, members), known, EHUB_BATTERY_SLIDER_GC_ID, members);
+        addAsset(assets, known, EHUB_SOLAR_SLIDER_GC_ID, members);
+        addAsset(assets, known, EHUB_WIND_SLIDER_GC_ID, members);
+        addAsset(assets, known, EHUB_BATTERY_SLIDER_GC_ID, members);
 
         EnergyHubInputs hub = new EnergyHubInputs(List.copyOf(members), List.copyOf(assets));
         hub.addCoopTo(em);
@@ -178,50 +172,15 @@ public final class EnergyHubInputs {
     }
 
     /**
-     * {@code f_addSliderEAGridConnections}, first half: a MEMBER that is itself a slider connection carrying
-     * this flow takes the collective role, so a hub built around someone's own solar park drives that park
-     * rather than a synthetic one. Null when no member qualifies.
+     * The loader's named asset, if this model carries it and it is not already a member — a member is in
+     * the coop anyway, so adding it again would only duplicate it.
      */
-    private static String memberSliderGc(
-            List<GridConnection> all,
-            List<String> memberIds,
-            OL_AssetFlowCategories flow
-    ) {
-        Set<String> members = new LinkedHashSet<>(memberIds);
-        for (GCEnergyProduction gc : getEnergyProductionSites(all)) {
-            if (members.contains(gc.p_gridConnectionID)
-                    && gc.p_isSliderGC
-                    && gc.v_liveAssetsMetaData.activeAssetFlows.contains(flow)) {
-                return gc.p_gridConnectionID;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * The same, for the battery role. A battery connection without an asset cannot carry it.
-     */
-    private static String memberSliderBattery(List<GridConnection> all, List<String> memberIds) {
-        Set<String> members = new LinkedHashSet<>(memberIds);
-        for (GCGridBattery gc : getGridBatteries(all)) {
-            if (members.contains(gc.p_gridConnectionID) && gc.p_isSliderGC && gc.p_batteryAsset != null) {
-                return gc.p_gridConnectionID;
-            }
-        }
-        return null;
-    }
-
-    /** The member that took the role, else the loader's named asset. Members are skipped: the coop has them. */
     private static void addAsset(
             List<String> assets,
-            String memberRole,
             Set<String> known,
             String loaderAssetId,
             List<String> memberIds
     ) {
-        if (memberRole != null) {
-            return;   // a member fills the role; it is in the coop already
-        }
         if (known.contains(loaderAssetId) && !memberIds.contains(loaderAssetId)) {
             assets.add(loaderAssetId);
         }

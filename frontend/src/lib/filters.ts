@@ -253,8 +253,6 @@ export interface GcFacts {
     readonly active: boolean
     /** the grid-connection class the engine reports: `GCHouse`, `GCUtility`, `GridConnection`, … */
     readonly type: string
-    /** area-level slider connection (solar/wind farm, battery) rather than an individual building */
-    readonly isSliderGC: boolean
     readonly produced_MWh: number
     readonly consumed_MWh: number
     readonly import_MWh: number
@@ -281,7 +279,6 @@ export interface ResultsGcRow {
     id: string
     active?: boolean
     type?: string | null
-    isSliderGC?: boolean
     produced_MWh?: number | null
     consumed_MWh?: number | null
     import_MWh?: number | null
@@ -320,7 +317,6 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
             id: row.id,
             active: row.active !== false,
             type: row.type ?? "",
-            isSliderGC: row.isSliderGC === true,
             produced_MWh: toNumber(row.produced_MWh),
             consumed_MWh: toNumber(row.consumed_MWh),
             import_MWh: toNumber(row.import_MWh),
@@ -492,12 +488,15 @@ function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
             return fact.type === GC_TYPE_HOUSE
         case "COMPANIES":
             return fact.type === GC_TYPE_UTILITY
-        // An active PV asset AND a real GIS object, excluding slider-driven PV farms. The GIS-object and
-        // slider checks are exact; yearly production is a stated proxy for "has an active PV asset flow".
+        // An active PV asset AND a real GIS object. Yearly production is a stated proxy for "has an active
+        // PV asset flow"; the GIS-object check is exact.
+        //
+        // That check is also what keeps the area's slider solar farms out: the loader builds them at
+        // latitude/longitude 0, `/geo` skips anything at 0,0, and they sit in no building — so they never
+        // have a GIS object. There used to be an explicit `!isSliderGC` here as well; it excluded exactly
+        // the same connections, and the flag behind it is being taken out of the loader and the engine.
         case "HAS_PV":
-            return (
-                fact.produced_MWh > 0 && fact.hasGisObject && !fact.isSliderGC
-            )
+            return fact.produced_MWh > 0 && fact.hasGisObject
         case "DETAILED":
             return fact.detailed === true
         case "NONDETAILED":
