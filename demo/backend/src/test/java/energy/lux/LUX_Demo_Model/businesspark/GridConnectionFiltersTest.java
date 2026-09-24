@@ -97,6 +97,14 @@ public class GridConnectionFiltersTest {
         assertFalse(em.f_getActiveGridConnections().isEmpty(), "...and the model alone");
     }
 
+    /**
+     * The area is driven BY NAME, a hub BY FLAG — and they still land on different connections.
+     *
+     * <p>The area carries both sets, so {@code Main solarfarm slider} picks its own out of them. A hub is
+     * handed its coop, which does not contain the main connection at all, so the lookup falls through to
+     * {@code p_isSliderGC} and finds the {@code EnergyHub *} asset the hub took in. Only the main ids are
+     * looked up by name anywhere, which is what the source does.
+     */
     @Test
     void theAreaDrivesTheMainConnectionsAndAHubItsOwn() {
         List<GridConnection> area = em.f_getAllGridConnections();
@@ -111,25 +119,26 @@ public class GridConnectionFiltersTest {
         assertEquals(GridConnectionFilters.MAIN_BATTERY_SLIDER_GC_ID,
                 GridConnectionFilters.getSliderBattery(area).p_gridConnectionID);
 
-        assertEquals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID,
+        assertEquals(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID,
                 GridConnectionFilters.getSliderSolarFarm(hub).p_gridConnectionID);
-        assertEquals(GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID,
+        assertEquals(EnergyHubInputs.EHUB_WIND_SLIDER_GC_ID,
                 GridConnectionFilters.getSliderWindFarm(hub).p_gridConnectionID);
-        assertEquals(GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID,
+        assertEquals(EnergyHubInputs.EHUB_BATTERY_SLIDER_GC_ID,
                 GridConnectionFilters.getSliderBattery(hub).p_gridConnectionID);
     }
 
     /**
      * The area's set still CONTAINS the hub's synthetic connections — it is one model, and a solar farm a
-     * hub builds stands in the area. Only which one the area's slider DRIVES is decided by the priority.
+     * hub builds stands in the area. Only which one the area's slider DRIVES differs, and the main id
+     * settles that: both are flagged {@code p_isSliderGC}, so without the name the area could pick either.
      */
     @Test
     void theAreaCountsTheHubsConnectionsWithoutDrivingThem() {
         List<GridConnection> area = em.f_getAllGridConnections();
 
-        assertNotNull(GridConnectionFilters.getById(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID));
+        assertNotNull(GridConnectionFilters.getById(area, EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID));
         assertNotSame(
-                GridConnectionFilters.getById(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
+                GridConnectionFilters.getById(area, EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID),
                 GridConnectionFilters.getSliderSolarFarm(area));
     }
 

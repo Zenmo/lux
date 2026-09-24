@@ -37,6 +37,19 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
  */
 public final class EnergyHubInputs {
 
+    /**
+     * The ids the loader gives the hub's own collective connections when it builds them
+     * ({@code Zero_Loader}'s {@code p_defaultEnergyHubSliderGCName_*}).
+     *
+     * <p>They live here rather than in {@link GridConnectionFilters} because only this class still needs
+     * them, and only to RESOLVE the assets a new hub takes into its coop. Nothing looks a slider connection
+     * up by them any more: {@link GridConnectionFilters#getSliderSolarFarm} and its siblings find the hub's
+     * by {@code p_isSliderGC}, the way the source does.
+     */
+    public static final String EHUB_SOLAR_SLIDER_GC_ID = "EnergyHub solarfarm slider";
+    public static final String EHUB_WIND_SLIDER_GC_ID = "EnergyHub windfarm slider";
+    public static final String EHUB_BATTERY_SLIDER_GC_ID = "EnergyHub battery slider";
+
     private final List<String> memberIds;
     private final List<String> collectiveAssetIds;
     /** The {@code p_uid} of this hub's coop — an id to look up with, not a reference that can go stale. */

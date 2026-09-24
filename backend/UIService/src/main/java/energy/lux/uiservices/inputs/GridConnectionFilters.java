@@ -38,9 +38,6 @@ public final class GridConnectionFilters {
     public static final String MAIN_SOLAR_SLIDER_GC_ID = "Main solarfarm slider";
     public static final String MAIN_WIND_SLIDER_GC_ID = "Main windfarm slider";
     public static final String MAIN_BATTERY_SLIDER_GC_ID = "Main battery slider";
-    public static final String EHUB_SOLAR_SLIDER_GC_ID = "EnergyHub solarfarm slider";
-    public static final String EHUB_WIND_SLIDER_GC_ID = "EnergyHub windfarm slider";
-    public static final String EHUB_BATTERY_SLIDER_GC_ID = "EnergyHub battery slider";
 
     private GridConnectionFilters() {
     }
@@ -196,26 +193,26 @@ public final class GridConnectionFilters {
      * capacity of ONE synthetic connection rather than spreading over a collection, and the loader makes a
      * set for the main screen and a set for the energy hub.
      *
-     * <p><b>Main wins, then the hub's, then any connection flagged {@code p_isSliderGC}.</b> The area is
-     * handed every connection the model holds and carries both sets; a hub is handed its own coop and
-     * carries only its own — which is what tells the two screens apart, with no list having to be in any
-     * particular order.
+     * <p><b>The main connection by name, else any connection flagged {@code p_isSliderGC} that carries
+     * the right asset.</b> The name is only ever the MAIN one: {@code Main solarfarm slider} is the id the
+     * loader invents when a dataset supplies no slider solarfarm of its own, so looking it up first picks
+     * the area's out of a list that also holds the hub's.
      *
-     * <p>The third step is not decoration: the loader skips {@code Main solarfarm slider} when a dataset
-     * brings its own under a different id, and only builds the {@code EnergyHub *} set for a dataset with
-     * more than one company building. Such a project has a working slider connection under neither name.
+     * <p>A hub is handed its own coop, which does not contain the main connection, and falls through to
+     * the flag — finding the {@code EnergyHub *} asset its own screen built. That is how the source does
+     * it too: {@code Zero_Interface.f_getMainInterfaceSliderEAGCs} selects on {@code p_isSliderGC} and uses
+     * the hub's names only to EXCLUDE, and {@code UI_EnergyHub.f_addSliderEAGridConnections} scans its
+     * members for the flag before falling back to a name.
      *
      * @throws IllegalStateException when the set carries no slider connection of this kind at all
      */
     public static GCEnergyProduction getSliderSolarFarm(List<GridConnection> gridConnections) {
-        return sliderProduction(gridConnections, OL_EnergyAssetType.PHOTOVOLTAIC,
-                MAIN_SOLAR_SLIDER_GC_ID, EHUB_SOLAR_SLIDER_GC_ID, "solar");
+        return sliderProduction(gridConnections, OL_EnergyAssetType.PHOTOVOLTAIC, MAIN_SOLAR_SLIDER_GC_ID);
     }
 
     /** As {@link #getSliderSolarFarm}, for "Wind op land". */
     public static GCEnergyProduction getSliderWindFarm(List<GridConnection> gridConnections) {
-        return sliderProduction(gridConnections, OL_EnergyAssetType.WINDMILL,
-                MAIN_WIND_SLIDER_GC_ID, EHUB_WIND_SLIDER_GC_ID, "wind");
+        return sliderProduction(gridConnections, OL_EnergyAssetType.WINDMILL, MAIN_WIND_SLIDER_GC_ID);
     }
 
     /** As {@link #getSliderSolarFarm}, for "Buurtbatterij capaciteit". */
@@ -223,15 +220,11 @@ public final class GridConnectionFilters {
         List<GCGridBattery> batteries = getGridBatteries(gridConnections);
         GCGridBattery gc = findFirst(batteries, b -> MAIN_BATTERY_SLIDER_GC_ID.equals(b.p_gridConnectionID));
         if (gc == null) {
-            gc = findFirst(batteries, b -> EHUB_BATTERY_SLIDER_GC_ID.equals(b.p_gridConnectionID));
-        }
-        if (gc == null) {
             gc = findFirst(batteries, b -> b.p_isSliderGC && b.p_batteryAsset != null);
         }
         if (gc == null) {
             throw new IllegalStateException("no battery slider connection among these grid connections - "
-                    + "expected " + MAIN_BATTERY_SLIDER_GC_ID + ", " + EHUB_BATTERY_SLIDER_GC_ID
-                    + " or a connection flagged p_isSliderGC");
+                    + "expected " + MAIN_BATTERY_SLIDER_GC_ID);
         }
         return gc;
     }
@@ -272,22 +265,16 @@ public final class GridConnectionFilters {
     private static GCEnergyProduction sliderProduction(
             List<GridConnection> gridConnections,
             OL_EnergyAssetType assetType,
-            String mainId,
-            String energyHubId,
-            String what
+            String mainId
     ) {
         List<GCEnergyProduction> sites = getEnergyProductionSites(gridConnections);
         GCEnergyProduction gc = findFirst(sites, p -> mainId.equals(p.p_gridConnectionID));
         if (gc == null) {
-            gc = findFirst(sites, p -> energyHubId.equals(p.p_gridConnectionID));
-        }
-        if (gc == null) {
             gc = findFirst(sites, p -> p.p_isSliderGC && carries(p, assetType));
         }
         if (gc == null) {
-            throw new IllegalStateException("no " + what + " slider connection among these grid connections"
-                    + " - expected " + mainId + ", " + energyHubId
-                    + " or a connection flagged p_isSliderGC");
+            throw new IllegalStateException("no " + assetType + " slider connection among these grid"
+                    + " connections - expected " + mainId);
         }
         return gc;
     }
