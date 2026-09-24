@@ -27,7 +27,7 @@
         controls = "",
         size = "md",
     }: {
-        /** Button text (always from the string table — see lib/i18n/labels.ts). */
+        /** Button text (always from the string table — see lib/i18n/labels-data.mjs). */
         label: string
         /** CustomButton.setSelected(...) */
         selected?: boolean

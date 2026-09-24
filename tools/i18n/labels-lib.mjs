@@ -2,29 +2,23 @@
 // `lux-vault/Plans/Research - UI text management (NL-EN).md` §3).
 //
 // One master, one generated mirror:
-//   frontend/src/lib/i18n/labels.ts                 THE MASTER (261 rows, nl + en)
-//   lux-vault/Plans/Worksheet - UI terms NL-EN.md   generated table body, Auke's editing surface
+//   frontend/src/lib/i18n/labels-data.mjs          THE MASTER (one row per label, nl + en)
+//   lux-vault/Plans/Worksheet - UI terms NL-EN.md  generated table body, Auke's editing surface
 //
 // A second mirror, `frontend/src/lib/i18n/TRANSLATIONS.md`, was dropped on 31 Aug 2026 — it re-rendered
 // the master for readers who can read the master.
 //
-// The master is parsed line by line on purpose: no TypeScript toolchain, no `npm install`, so the
-// generator and every check run on a bare `node` in CI in well under a second.
+// The master is plain ESM with JSDoc types, so it is READ BY IMPORTING IT and inspecting the exported
+// `LABELS` object: no TypeScript toolchain, no `npm install`, no row parsing. Quote style, line
+// wrapping and escape sequences are the JavaScript engine's problem, not this file's. The only thing
+// still read from the source text is trivia an import cannot carry: each row's line number and the
+// `//` section banner above it.
 //
-// PARSING RULES (they decide what the generated tables look like, so they are stated, not implied):
-//   * A label row is  'key': { nl: <string literal>, en: <string literal> },  with either quote
-//     style and standard backslash escapes. It may be on ONE line or WRAPPED over several: the
-//     Prettier commit (bea25b0) wrapped 700 of the 1170 rows, and a one-line-only parser read the
-//     file as empty. The row is collected by counting braces, skipping string literals whole, so a
-//     `}` inside a value cannot end it early.
-//   * A row whose values are not plain string literals (a template literal, a concatenation, a
-//     third field) is still UNREADABLE, and since 26 Jul `parseLabels` THROWS on one instead of
-//     skipping it: the silent skip cost a rebase 10 invisible rows and two false "MISSING key"
-//     reports.
-//   * A SECTION HEADER is either  // --- Title ---------   (dash-delimited banner), or a
-//     ONE-LINE  // Title  comment. A comment block of two or more plain `//` lines is prose about
-//     the section above it and is ignored. `/** ... */` doc comments are per-row notes and are
-//     ignored as well.
+// SECTION HEADERS (they decide what the generated tables look like, so they are stated, not implied):
+//   * a dash-delimited banner  // --- Title ---------  , or
+//   * a ONE-LINE  // Title  comment.
+// A comment block of two or more plain `//` lines is prose about the section above it and is ignored.
+// `/** ... */` doc comments are per-row notes and are ignored as well.
 //
 // Encoding of a cell in a markdown table (both directions, lossless):
 //   leading/trailing SPACE -> `␣` (one per space)   a GFM table cell cannot carry edge whitespace
@@ -35,12 +29,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '..', '..')
 
-export const LABELS_PATH = 'frontend/src/lib/i18n/labels.ts'
+export const LABELS_PATH = 'frontend/src/lib/i18n/labels-data.mjs'
 export const WORKSHEET_PATH = 'lux-vault/Plans/Worksheet - UI terms NL-EN.md'
 export const FREEZE_PATH = 'tools/i18n/nl-freeze.json'
 
@@ -77,48 +71,14 @@ export const exists = (relOrAbs) =>
   fs.existsSync(path.isAbsolute(relOrAbs) ? relOrAbs : abs(relOrAbs))
 
 // ---------------------------------------------------------------------------------------------
-// the master: frontend/src/lib/i18n/labels.ts
+// the master: frontend/src/lib/i18n/labels-data.mjs
 // ---------------------------------------------------------------------------------------------
 
-const STR = String.raw`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`
-const KEY = String.raw`'[^']+'|"[^"]+"`
-/**
- * One whole row. It may span several lines — `\s` matches the newlines, and the trailing comma the
- * formatter adds before the closing brace is optional. `d` is on so [rewriteEnglish] can find the
- * `en:` literal by offset and swap it without reflowing the row around it.
- */
-const ROW_RE = new RegExp(
-  String.raw`^(\s*)(${KEY}):(\s*)\{\s*nl:\s*(${STR})\s*,\s*en:\s*(${STR})\s*,?\s*\}(\s*,?\s*)$`,
-  'd',
-)
-/** A line that OPENS a row — used to find one, and to make an unreadable row loud, not silent. */
-const ROW_START_RE = new RegExp(String.raw`^\s*(${KEY}):\s*\{`)
 const BANNER_RE = /^\s*\/\/\s*-{3,}\s*(.*?)\s*-{3,}\s*$/
 const LINE_COMMENT_RE = /^\s*\/\//
-const START_RE = /^export const LABELS\s*=\s*\{/
-const END_RE = /^\}\s*as const satisfies/
 
-/** Turn a JS string literal (either quote style) into its value. */
-export function unquote(literal) {
-  const body = literal.slice(1, -1)
-  return body.replace(/\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)/g, (_, esc) => {
-    if (esc[0] === 'u' || esc[0] === 'x') return String.fromCodePoint(parseInt(esc.replace(/[ux{}]/g, ''), 16))
-    switch (esc) {
-      case 'n': return '\n'
-      case 'r': return '\r'
-      case 't': return '\t'
-      case 'b': return '\b'
-      case 'f': return '\f'
-      case 'v': return '\v'
-      case '0': return '\0'
-      default: return esc
-    }
-  })
-}
-
-/** Write a value back as a JS string literal, matching the style `labels.ts` already uses. */
+/** Write a value back as a JS string literal, in the double-quoted style the master uses. */
 export function quote(value) {
-  // Double by default, to match the formatter; single only where that avoids escaping.
   const useSingle = value.includes('"') && !value.includes("'")
   const q = useSingle ? "'" : '"'
   const escaped = value
@@ -130,146 +90,147 @@ export function quote(value) {
   return q + escaped + q
 }
 
+/** The absolute path of the master, from a repo-relative or absolute one. */
+const masterAbs = (relOrAbs) => (path.isAbsolute(relOrAbs) ? relOrAbs : abs(relOrAbs))
+
 /**
- * The lines of one row, from the line that opens it to the one that closes its brace.
+ * Import the master and return its exported `LABELS` object plus its keys in source order.
  *
- * Counts braces rather than looking for a closing line, so a `}` inside a string value cannot end
- * the row early — string literals are skipped whole. Returns null if the brace never closes.
- *
- * @returns {{text: string, end: number} | null}
+ * This is a real `import()`: the engine has already turned the source into values, and all we do is
+ * check the shape. Nothing here knows what a "row" looks like, which is the point.
  */
-function rowSpan(lines, start, limit) {
-  let depth = 0
-  for (let i = start; i < limit; i++) {
-    const line = lines[i]
-    for (let j = 0; j < line.length; j++) {
-      const ch = line[j]
-      if (ch === "'" || ch === '"') {
-        // Skip the literal, honouring backslash escapes, so its braces and quotes do not count.
-        const quoteChar = ch
-        j++
-        while (j < line.length && line[j] !== quoteChar) j += line[j] === '\\' ? 2 : 1
-      } else if (ch === '{') {
-        depth++
-      } else if (ch === '}') {
-        depth--
-        if (depth === 0) return { text: lines.slice(start, i + 1).join('\n'), end: i }
-      }
+async function loadLabels(relOrAbs) {
+  let mod
+  try {
+    mod = await import(pathToFileURL(masterAbs(relOrAbs)).href)
+  } catch (e) {
+    throw new Error(`${relOrAbs}: cannot import the master — ${e.message}`)
+  }
+  const labels = mod.LABELS ?? mod.default?.LABELS
+  if (!labels || typeof labels !== 'object') {
+    throw new Error(`${relOrAbs}: does not export a LABELS object`)
+  }
+  const keys = Object.keys(labels)
+  if (keys.length === 0) throw new Error(`${relOrAbs}: LABELS is empty — the table shape changed`)
+  for (const key of keys) {
+    const row = labels[key]
+    if (!row || typeof row.nl !== 'string' || typeof row.en !== 'string') {
+      throw new Error(`${relOrAbs}: row "${key}" is not { nl: string, en: string }`)
     }
   }
-  return null
+  return { labels, keys }
 }
 
-/**
- * Parse the master.
- * @returns {{rows: {key:string,nl:string,en:string,section:string,line:number}[], sections: string[]}}
- */
-export function parseLabels(text = readText(LABELS_PATH)) {
-  const lines = text.split(/\r?\n/)
-  const start = lines.findIndex((l) => START_RE.test(l))
-  if (start < 0) throw new Error(`${LABELS_PATH}: no "export const LABELS = {" found`)
-  const end = lines.findIndex((l, i) => i > start && END_RE.test(l))
-  if (end < 0) throw new Error(`${LABELS_PATH}: no "} as const satisfies" found`)
+/** The source offset at which each key is declared, in the order the keys are given. */
+function locateKeys(text, keys, label) {
+  const positions = new Map()
+  let cursor = 0
+  for (const key of keys) {
+    const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`(["'])${esc}\\1\\s*:`, 'g')
+    re.lastIndex = cursor
+    const m = re.exec(text)
+    if (!m) throw new Error(`${label}: cannot locate row "${key}" in the source`)
+    positions.set(key, m.index)
+    cursor = m.index + m[0].length
+  }
+  return positions
+}
 
-  const rows = []
-  const sections = []
-  const unreadable = []
+/** The active `//` section at every line (0-based line index -> section title). */
+function sectionsByLine(lines) {
+  const byLine = new Array(lines.length).fill('')
   let section = ''
-  let i = start + 1
-  while (i < end) {
-    const line = lines[i]
-    if (LINE_COMMENT_RE.test(line)) {
+  let i = 0
+  while (i < lines.length) {
+    if (LINE_COMMENT_RE.test(lines[i])) {
       let j = i
-      while (j < end && LINE_COMMENT_RE.test(lines[j])) j++
+      while (j < lines.length && LINE_COMMENT_RE.test(lines[j])) j++
       const run = lines.slice(i, j)
       const banner = BANNER_RE.exec(run[0])
       if (banner && banner[1]) {
         section = banner[1]
-        sections.push(section)
       } else if (run.length === 1) {
         const title = run[0].replace(/^\s*\/\/\s?/, '').trimEnd()
-        if (title) {
-          section = title
-          sections.push(section)
-        }
+        if (title) section = title
       }
+      for (let k = i; k < j; k++) byLine[k] = section
       i = j
       continue
     }
-    if (ROW_START_RE.test(line)) {
-      const span = rowSpan(lines, i, end)
-      const m = span && ROW_RE.exec(span.text)
-      if (m) {
-        rows.push({
-          key: m[2].slice(1, -1),
-          nl: unquote(m[4]),
-          en: unquote(m[5]),
-          section,
-          line: i + 1,
-        })
-      } else {
-        // A row this parser cannot read — a third field, a template literal, a value that is not a
-        // plain string literal. Without this it would be SKIPPED IN SILENCE: the row would vanish
-        // from both mirrors and from the freeze, and `check-key-parity.mjs` would report the key its
-        // own table holds as MISSING. Measured on 26 Jul: main's 23-row tail had 10 such rows and
-        // produced exactly that (2 keys "missing", 10 rows unfrozen), which is why this is loud.
-        unreadable.push(i + 1)
-      }
-      i = span ? span.end + 1 : i + 1
-      continue
-    }
+    byLine[i] = section
     i++
   }
-  if (unreadable.length) {
-    throw new Error(
-      `${LABELS_PATH}: ${unreadable.length} row(s) this parser cannot read, at line(s) ` +
-      `${unreadable.join(', ')}.\nA label row is "key": { nl: <string>, en: <string> }, on one line ` +
-      `or wrapped over several — see the PARSING RULES at the top of tools/i18n/labels-lib.mjs. ` +
-      `Both values must be plain string literals: join template literals or concatenations into ` +
-      `one literal (it may be as long as it likes) and re-run.`,
-    )
+  return byLine
+}
+
+/** 0-based character offsets at which each line starts. */
+function lineStarts(text) {
+  const starts = [0]
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1)
+  return starts
+}
+
+/** 1-based line number of a character offset, via binary search over `starts`. */
+function lineAt(pos, starts) {
+  let lo = 0
+  let hi = starts.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (starts[mid] <= pos) lo = mid
+    else hi = mid - 1
   }
-  if (rows.length === 0) throw new Error(`${LABELS_PATH}: parsed 0 rows — the row shape changed`)
-  return { rows, sections }
+  return lo + 1
 }
 
 /**
- * Replace the `en:` value of the named keys in `labels.ts`, touching nothing else.
+ * Parse the master into rows, in source order.
  *
- * The row is edited IN PLACE: only the English string literal is swapped, and the whitespace around
- * it is left exactly as it was. That matters now the file is formatted — rebuilding the row as one
- * line would unwrap every wrapped row the importer happens to touch, and the formatter would wrap it
- * again on the next run, so an English edit would arrive as a reformatting diff.
+ * Values come from importing the module and reading `LABELS`; only `line` and `section` come from the
+ * source text, because a comment and a position are not things a module export can carry.
+ *
+ * @returns {Promise<{rows: {key:string,nl:string,en:string,section:string,line:number}[]}>}
+ */
+export async function parseLabels(relOrAbs = LABELS_PATH) {
+  const { labels, keys } = await loadLabels(relOrAbs)
+  const text = readText(relOrAbs)
+  const positions = locateKeys(text, keys, relOrAbs)
+  const sectionAt = sectionsByLine(text.split(/\r?\n/))
+  const starts = lineStarts(text)
+  const rows = keys.map((key) => {
+    const line = lineAt(positions.get(key), starts)
+    return { key, nl: labels[key].nl, en: labels[key].en, section: sectionAt[line - 1] ?? '', line }
+  })
+  return { rows }
+}
+
+/**
+ * Replace the `en:` value of the named keys in the master source, touching nothing else.
+ *
+ * The row layout is not assumed: the key is located, its `nl:` literal is skipped AS A LITERAL, and
+ * the `en:` literal that follows is swapped out. Comments and the formatter's wrapping survive.
  */
 export function rewriteEnglish(text, changes) {
-  const eol = detectEol(text)
-  const lines = text.split(/\r?\n/)
-  let applied = 0
-  let i = 0
-  while (i < lines.length) {
-    if (!ROW_START_RE.test(lines[i])) {
-      i++
-      continue
-    }
-    const span = rowSpan(lines, i, lines.length)
-    const m = span && ROW_RE.exec(span.text)
-    if (!m) {
-      i = span ? span.end + 1 : i + 1
-      continue
-    }
-    const key = m[2].slice(1, -1)
-    if (Object.prototype.hasOwnProperty.call(changes, key)) {
-      // `d` on ROW_RE gives the English literal's offset inside the row, so the swap is exact.
-      const [from, to] = m.indices[5]
-      const rewritten = span.text.slice(0, from) + quote(changes[key]) + span.text.slice(to)
-      lines.splice(i, span.end - i + 1, ...rewritten.split('\n'))
-      applied++
-      i += rewritten.split('\n').length
-      continue
-    }
-    i = span.end + 1
+  const edits = []
+  for (const [key, value] of Object.entries(changes)) {
+    const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const keyRe = new RegExp(`(["'])${esc}\\1\\s*:`, 'g')
+    const keyMatch = keyRe.exec(text)
+    if (!keyMatch) continue
+    const nlRe = /\bnl\s*:\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g
+    nlRe.lastIndex = keyRe.lastIndex
+    if (!nlRe.exec(text)) continue
+    const enRe = /\ben\s*:\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g
+    enRe.lastIndex = nlRe.lastIndex
+    const enMatch = enRe.exec(text)
+    if (!enMatch) continue
+    const start = enMatch.index + enMatch[0].indexOf(enMatch[1])
+    edits.push({ start, end: start + 2 + enMatch[2].length, text: quote(value) })
   }
-  return { text: lines.join(eol), applied }
+  edits.sort((a, b) => b.start - a.start)
+  let out = text
+  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  return { text: out, applied: edits.length }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -359,7 +320,7 @@ export const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').diges
 export function buildFreeze(rows) {
   const map = {}
   for (const r of rows) map[r.key] = sha256(r.nl)
-  const digest = sha256(rows.map((r) => `${r.key} ${r.nl}`).join(''))
+  const digest = sha256(rows.map((r) => `${r.key}\x00${r.nl}`).join('\x01'))
   return { rowCount: rows.length, digest, rows: map }
 }
 

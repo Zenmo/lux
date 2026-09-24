@@ -4,7 +4,7 @@
 // selector all agree with what is on screen.
 //
 // Why the state lives HERE and not in `labels.ts`: runes only compile in `.svelte.ts` / `.svelte.js` modules,
-// and `labels.ts` is a plain `.ts` table imported by 15 files. A `$state` proxy carries its own signals, so a
+// and `labels.ts` is a plain `.ts` module imported by the app. A `$state` proxy carries its own signals, so a
 // plain module that READS `langState.current` — which is what `t()` in labels.ts does — is still reactive
 // inside a component. That is what makes the switch re-render every visible label without a page reload.
 

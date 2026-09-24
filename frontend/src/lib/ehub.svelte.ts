@@ -9,7 +9,7 @@
 //
 // THE SHAPE: exactly like `lib/overlays.ts` and `lib/filters.ts` — one registry row per control the remake has,
 // each row carrying `served` (does the stack behind it exist?) and a `noteKey` that says WHY when it does not.
-// Nothing branches on a control literal; the panel renders the registry. Every visible word is a labels.ts key.
+// Nothing branches on a control literal; the panel renders the registry. Every visible word is a labels-data.mjs key.
 
 import type { LabelKey } from "./i18n/labels"
 

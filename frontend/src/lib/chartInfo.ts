@@ -2,7 +2,7 @@
 //   what   — one sentence: WHAT the chart shows.
 //   read   — HOW you read it (axes, signs, definitions).
 //   source — where the data comes from and what is faithful vs reconstructed.
-// The actual texts live in `lib/i18n/labels.ts` under `info.<chart>.what|read|source`, resolved via
+// The actual texts live in `lib/i18n/labels-data.mjs` under `info.<chart>.what|read|source`, resolved via
 // `t()` in InfoPopover.svelte. They describe mechanically what the code does, without physics interpretation.
 
 import type { LabelKey } from "./i18n/labels.js"
