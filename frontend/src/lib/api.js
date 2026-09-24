@@ -109,7 +109,7 @@ export async function postValues(dataset, body, coopId = null) {
         body?.scenarioUUID ?? null,
         controlIds,
         values,
-        energyHub,
+        coopId,
     )
     return JSON.parse(response.toJsonString())
 }
@@ -124,12 +124,7 @@ export async function postValues(dataset, body, coopId = null) {
 export async function applyValues(dataset, values, coopId = null) {
     const controlIds = Object.keys(values ?? {})
     const nums = controlIds.map((id) => values[id])
-    const response = await client.applyValues(
-        dataset,
-        controlIds,
-        nums,
-        energyHub,
-    )
+    const response = await client.applyValues(dataset, controlIds, nums, coopId)
     return JSON.parse(response.toJsonString())
 }
 
