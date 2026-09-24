@@ -10,10 +10,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * SDE_elektra_{jaar}.csv -> solarfarms_{jaar}.csv, one row per SDE installation in a selected buurt.
+ * SDE_elektra_{year}.csv -> solarfarms_{year}.csv, one row per SDE installation in a selected neighbourhood.
  *
  * The header is exactly the field names of the loader's SolarfarmData, lowercased, plus the installation's
- * own buurtcode as neighbourhoodcode for the same reason as in WindFarmDataAssembler.
+ * own neighbourhood code as neighbourhoodcode for the same reason as in WindFarmDataAssembler.
  *
  * Only realised solar counts: the SDE file also carries wind, biomass and geothermal, and projects that
  * were awarded but never built.
@@ -27,7 +27,7 @@ public class SolarFarmDataAssembler {
 		"capacity_electric_kw", "connection_capacity_kw", "contracted_delivery_capacity_kw", "contracted_feed_in_capacity_kw",
 		"latitude", "longitude", "polygon");
 
-	//Niet het jaar van assembleData(): wind en zon joinen op buurtcode_2023, welk jaar de buurten ook hebben.
+	//Not assembleData()'s year: wind and solar join on buurtcode_2023 whatever year the neighbourhoods come from.
 	protected final String sourceFileName;
 	protected final String targetFileFormat;
 
@@ -44,24 +44,24 @@ public class SolarFarmDataAssembler {
 		if (!RegionDataAssembler.present(sourceFile)) return;
 		try (CsvSource r = CsvSource.open(sourceFile); CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
 			while (r.next()) {
-				String buurtcode = r.raw("buurtcode_2023");
-				if (!RegionDataAssembler.inSelection(nbhCodes, buurtcode)) continue;
+				String neighbourhoodCode = r.raw("buurtcode_2023");
+				if (!RegionDataAssembler.inSelection(nbhCodes, neighbourhoodCode)) continue;
 				if (!"Gerealiseerd".equals(r.raw("Status")) || !"Zon".equals(r.raw("Categorie"))) continue;
 				Double ratedPower_MW = r.number("V_MW");
 				if (ratedPower_MW == null) continue;
-				String plaats = r.raw("Plaats");
+				String place = r.raw("Plaats");
 
 				Map<String, String> row = CsvTarget.row();
-				row.put("neighbourhoodcode", buurtcode); //zoals de bron hem spelt, zodat de buurt hem exact terugvindt
+				row.put("neighbourhoodcode", neighbourhoodCode); //as the source spells it, so the neighbourhood finds it back exactly
 				row.put("gc_id", r.raw("Referentie"));
-				row.put("gc_name", plaats);
+				row.put("gc_name", place);
 				row.put("owner_id", "");
 				row.put("streetname", "");
 				row.put("house_number", "");
 				row.put("house_letter", "");
 				row.put("house_addition", "");
 				row.put("postalcode", "");
-				row.put("city", plaats);
+				row.put("city", place);
 				row.put("gridnode_id", "");
 				row.put("initially_active", "true");
 				row.put("orientation", "");

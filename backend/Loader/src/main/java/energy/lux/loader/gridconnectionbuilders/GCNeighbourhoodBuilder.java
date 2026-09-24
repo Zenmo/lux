@@ -12,6 +12,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.J_FlexProfileManagementDefault;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.DoubleCompare;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
@@ -405,7 +406,50 @@ public class GCNeighbourhoodBuilder {
 			new J_EAConversionHydrogenBurner(GCNBH, capacityThermal_kW, avgcData.avgEfficiencyHydrogenBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHydrogenBurner_degC());
 			J_EAConversionHeatPump LTHeatPump = new J_EAConversionHeatPump(GCNBH, capacityThermal_kW/3, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureElectricHeatpump_degC(), energyModel.pp_ambientTemperature_degC.getCurrentValue(), 0, 1, OL_AmbientTempType.HEAT_GRID );
 			LTHeatPump.setCOP(avgcData.avgLowTempHeatGridHPCOP());
+
+			//After the capacity sizing, so the gas burner is still sized on the full heat demand
+			applyHeatingFractions(GCNBH, nbhData, heatingManagement);
 		}
+	}
+
+	protected void applyHeatingFractions(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, J_HeatingManagementNeighborhood heatingManagement) {
+		for (OL_Sectors sector : List.of(OL_Sectors.HOUSEHOLDS, OL_Sectors.SERVICES, OL_Sectors.INDUSTRY, OL_Sectors.AGRICULTURE)) {
+			Map<OL_GridConnectionHeatingType, Double> fractions = heatingFractions(nbhData, sector);
+			List<OL_GridConnectionHeatingType> supportedTypes = heatingManagement.getHeatAssetTypes(sector);
+
+			double total = 0;
+			for (Map.Entry<OL_GridConnectionHeatingType, Double> fraction : fractions.entrySet()) {
+				if (fraction.getValue() != 0 && !supportedTypes.contains(fraction.getKey())) throw new RuntimeException("Heating fraction " + fraction.getKey() + " is " + fraction.getValue() + " for sector " + sector + " in NBH ( " + GCNBH.p_gridConnectionID + " ), but the heating management has no such asset for that sector.");
+				total += fraction.getValue();
+			}
+			if (DoubleCompare.greaterThanZero(total - 1)) throw new RuntimeException("Heating fractions for sector " + sector + " in NBH ( " + GCNBH.p_gridConnectionID + " ) add up to " + total + ", which is more than 1.");
+
+			double remainder_fr = DoubleCompare.greaterThanZero(1 - total) ? 1 - total : 0;
+			Map<OL_GridConnectionHeatingType, Double> heatingMethodPct = new HashMap<>();
+			for (OL_GridConnectionHeatingType type : supportedTypes){
+				heatingMethodPct.put(type, orZero(fractions.get(type)) * 100);
+			}
+			heatingMethodPct.merge(OL_GridConnectionHeatingType.GAS_BURNER, remainder_fr * 100, Double::sum);
+			heatingManagement.setHeatingMethodPct(sector, heatingMethodPct);
+		}
+	}
+
+	protected Map<OL_GridConnectionHeatingType, Double> heatingFractions(GCNeighbourhoodData nbhData, OL_Sectors sector) {
+		if (sector == OL_Sectors.HOUSEHOLDS) return heatingFractionMap(nbhData.householdNaturalGasBurner_fr(), nbhData.householdHybridHeatPump_fr(), nbhData.householdElectricHeatPump_fr(), nbhData.householdDistrictHeating_fr(), nbhData.householdLowTempDistrictHeating_fr());
+		if (sector == OL_Sectors.SERVICES) return heatingFractionMap(nbhData.servicesNaturalGasBurner_fr(), nbhData.servicesHybridHeatPump_fr(), nbhData.servicesElectricHeatPump_fr(), nbhData.servicesDistrictHeating_fr(), nbhData.servicesLowTempDistrictHeating_fr());
+		if (sector == OL_Sectors.INDUSTRY) return heatingFractionMap(nbhData.industryNaturalGasBurner_fr(), nbhData.industryHybridHeatPump_fr(), nbhData.industryElectricHeatPump_fr(), nbhData.industryDistrictHeating_fr(), nbhData.industryLowTempDistrictHeating_fr());
+		if (sector == OL_Sectors.AGRICULTURE) return heatingFractionMap(nbhData.agricultureNaturalGasBurner_fr(), nbhData.agricultureHybridHeatPump_fr(), nbhData.agricultureElectricHeatPump_fr(), nbhData.agricultureDistrictHeating_fr(), nbhData.agricultureLowTempDistrictHeating_fr());
+		throw new RuntimeException("No heating fractions known for sector: " + sector);
+	}
+
+	private static Map<OL_GridConnectionHeatingType, Double> heatingFractionMap(Double gasBurner_fr, Double hybridHeatPump_fr, Double electricHeatPump_fr, Double districtHeating_fr, Double lowTempDistrictHeating_fr) {
+		return new HashMap<>(Map.of(
+				OL_GridConnectionHeatingType.GAS_BURNER,        orZero(gasBurner_fr),
+				OL_GridConnectionHeatingType.HYBRID_HEATPUMP,   orZero(hybridHeatPump_fr),
+				OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, orZero(electricHeatPump_fr),
+				OL_GridConnectionHeatingType.DISTRICTHEAT,      orZero(districtHeating_fr),
+				OL_GridConnectionHeatingType.LT_DISTRICTHEAT,   orZero(lowTempDistrictHeating_fr)
+		));
 	}
 
 

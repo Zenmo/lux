@@ -10,11 +10,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * windturbines_{jaar}.csv -> windfarms_{jaar}.csv, one row per turbine in a selected buurt.
+ * windturbines_{year}.csv -> windfarms_{year}.csv, one row per turbine in a selected neighbourhood.
  *
  * The header is exactly the field names of the loader's WindfarmData, lowercased. The turbine's own
- * buurtcode is written alongside them as neighbourhoodcode, because WindfarmData has no field for it and
- * without it the grouping per buurt cannot be rebuilt on the reading side.
+ * neighbourhood code is written alongside them as neighbourhoodcode, because WindfarmData has no field for it
+ * and without it the grouping per neighbourhood cannot be rebuilt on the reading side.
  */
 public class WindFarmDataAssembler {
 
@@ -25,7 +25,7 @@ public class WindFarmDataAssembler {
 		"capacity_electric_kw", "connection_capacity_kw", "contracted_delivery_capacity_kw", "contracted_feed_in_capacity_kw",
 		"latitude", "longitude", "polygon");
 
-	//Niet het jaar van assembleData(): wind en zon joinen op buurtcode_2023, welk jaar de buurten ook hebben.
+	//Not assembleData()'s year: wind and solar join on buurtcode_2023 whatever year the neighbourhoods come from.
 	protected final String sourceFileName;
 	protected final String targetFileFormat;
 
@@ -43,13 +43,13 @@ public class WindFarmDataAssembler {
 		int nextId = 1;
 		try (CsvSource r = CsvSource.open(sourceFile); CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
 			while (r.next()) {
-				String buurtcode = r.raw("buurtcode_2023"); // matches the buurtcode the neighbourhoods file is keyed on
-				if (!RegionDataAssembler.inSelection(nbhCodes, buurtcode)) continue;
+				String neighbourhoodCode = r.raw("buurtcode_2023"); // matches the neighbourhood code the neighbourhoods file is keyed on
+				if (!RegionDataAssembler.inSelection(nbhCodes, neighbourhoodCode)) continue;
 				Double ratedPower_kW = r.number("kw");
 				if (ratedPower_kW == null) continue;
 
 				Map<String, String> row = CsvTarget.row();
-				row.put("neighbourhoodcode", buurtcode); //zoals de bron hem spelt, zodat de buurt hem exact terugvindt
+				row.put("neighbourhoodcode", neighbourhoodCode); //as the source spells it, so the neighbourhood finds it back exactly
 				row.put("gc_id", "WT_" + nextId++);
 				row.put("gc_name", r.raw("naam"));
 				row.put("owner_id", r.raw("eigenaar"));

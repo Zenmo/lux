@@ -38,7 +38,7 @@ public final class NeighborhoodDataInspector {
 // * households, agriculture/industry/services heating mix by that sector's own company-
 // * location count, vehicle drivetrain mix by that category's own total -- all real
 // * counts already on the record itself, not looked up elsewhere -- so a 50-household
-// * buurt doesn't get the same influence on the regional figure as a 5,000-household one.
+// * neighbourhood doesn't get the same influence on the regional figure as a 5,000-household one.
 // */
 //public final class NeighborhoodDataInspector {
 //

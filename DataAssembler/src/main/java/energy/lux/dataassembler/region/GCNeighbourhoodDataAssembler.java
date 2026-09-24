@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * kerncijfers_buurten_{jaar}_met_geometrie.csv -> GCNeighbourhoods_{project}.csv, one row per selected buurt.
+ * kerncijfers_buurten_{year}_met_geometrie.csv -> GCNeighbourhoods_{project}.csv, one row per selected neighbourhood.
  *
  * The header is exactly the field names of the loader's GCNeighbourhoodData and the NeighbourhoodData it
  * extends, lowercased. The nested fields are handled like this: companyCars/personalCars/vans/trucks are
@@ -19,8 +19,8 @@ import java.util.Set;
  * regionScenarioData is not written yet.
  *
  * A column the source has no value for is written empty, never as a zero or a false. The loader reads an
- * empty cell as null and means "unknown" by it, and that distinction is worth keeping: a buurt with no
- * measured EV count is not a buurt without EVs. Only a value the source states, or one derived from values
+ * empty cell as null and means "unknown" by it, and that distinction is worth keeping: a neighbourhood with no
+ * measured EV count is not a neighbourhood without EVs. Only a value the source states, or one derived from values
  * it states, is written.
  */
 public class GCNeighbourhoodDataAssembler {
@@ -74,15 +74,15 @@ public class GCNeighbourhoodDataAssembler {
 		if (!RegionDataAssembler.present(sourceFile)) return;
 		try (CsvSource r = CsvSource.open(sourceFile); CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
 			while (r.next()) {
-				String buurtcode = r.raw("codering");
-				if (!RegionDataAssembler.inSelection(nbhCodes, buurtcode)) continue;
-				w.write(row(r, buurtcode));
+				String neighbourhoodCode = r.raw("codering");
+				if (!RegionDataAssembler.inSelection(nbhCodes, neighbourhoodCode)) continue;
+				w.write(row(r, neighbourhoodCode));
 			}
-			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " buurten");
+			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " neighbourhoods");
 		}
 	}
 
-	protected Map<String, String> row(CsvSource r, String buurtcode) {
+	protected Map<String, String> row(CsvSource r, String neighbourhoodCode) {
 		Double households = r.number("huishoudens_totaal");
 		Double totalCars = r.number("personenautos_totaal");
 		Double totalVans = r.number("bestelautos_totaal"), totalTrucks = r.number("vrachtautos_totaal");
@@ -90,10 +90,10 @@ public class GCNeighbourhoodDataAssembler {
 		Double gasolineCars = r.number("personenautos_brandstof_benzine");
 
 		Map<String, String> row = CsvTarget.row();
-		row.put("neighbourhoodcode", buurtcode);
+		row.put("neighbourhoodcode", neighbourhoodCode);
 		row.put("neighbourhoodname", r.raw("wijken_en_buurten"));
 		row.put("districtcode", "");
-		//Niet uit de bron maar uit het bestand zelf: elke rij hierin is een buurt.
+		//Not from the source but from the file itself: every row in here is a neighbourhood.
 		row.put("neighbourhoodtype", "NEIGHBOURHOOD");
 		row.put("latitude", CsvSource.format(r.number("latitude")));
 		row.put("longitude", CsvSource.format(r.number("longitude")));
@@ -111,18 +111,21 @@ public class GCNeighbourhoodDataAssembler {
 		row.put("surfacearealand_ha", CsvSource.format(r.number("oppervlakte_land")));
 		row.put("surfaceareawater_ha", CsvSource.format(r.number("oppervlakte_water")));
 		row.put("municipalityname", r.raw("gemeentenaam"));
-		row.put("municipalitycode", CsvSource.normalizeGemeentecode(buurtcode));
+		row.put("municipalitycode", CsvSource.normalizeMunicipalityCode(neighbourhoodCode));
 		row.put("isbusinesspark", "");
 		row.put("nbofhouseholds", CsvSource.format(households));
 		row.put("population", CsvSource.format(r.number("aantal_inwoners")));
 		row.put("housingstock", CsvSource.format(r.number("woningvoorraad_woningvoorraad")));
 
-		//Verwarming: bron in procenten, deze kolommen in fracties. elektrisch_hoog_gas is hybride, niet volledig elektrisch.
-		row.put("householdnaturalgasburner_fr", CsvSource.format(fractionOfSum(r.number("individuele_cv"), r.number("blokverwarming"))));
+		//Heating: the source is in percentages, these columns in fractions. elektrisch_hoog_gas is hybrid, not fully electric.
+		//Only the known non-gas shares are written; the gas burner is the remainder the loader derives from them. individuele_cv
+		//and blokverwarming are a different statistic from the stadsverwarming columns and already count the same homes, so
+		//adding all of them put 2039 of the 14574 neighbourhoods over 100%.
+		row.put("householdnaturalgasburner_fr", "");
 		row.put("householdhybridheatpump_fr", CsvSource.format(fractionOfSum(r.number("elektrisch_hoog_gas"))));
-		row.put("householdelectricheatpump_fr", CsvSource.format(fractionOfSum(r.number("elektrisch_laag_gas"), r.number("elektrisch_zonder_gas"))));
+		row.put("householdelectricheatpump_fr", CsvSource.format(fractionOfSum(r.number("elektrisch_laag_gas"))));
 		row.put("householddistrictheating_fr", CsvSource.format(fractionOfSum(r.number("stadsverwarming_zonder_gas"), r.number("stadsverwarming_laag_gas"), r.number("stadsverwarming_hoog_gas"))));
-		//CBS Hoofdverwarmingsinstallaties splitst lage temperatuur niet af, en dekt alleen huishoudens.
+		//CBS Hoofdverwarmingsinstallaties does not split out low temperature, and covers households only.
 		row.put("householdlowtempdistrictheating_fr", "");
 		for (String sector : new String[]{"services", "industry", "agriculture"}) {
 			row.put(sector + "naturalgasburner_fr", ""); row.put(sector + "hybridheatpump_fr", ""); row.put(sector + "electricheatpump_fr", "");
@@ -136,8 +139,8 @@ public class GCNeighbourhoodDataAssembler {
 		row.put("rooftopsolarpotentialcompanies_kw", "");
 		row.put("rooftopsolarpotentialhouses_kw", "");
 
-		//Geen bron voor zakelijke personenauto's. ev_car_bev_realization_2025 is de enige gemeten EV-telling, en
-		//CBS splitst personenauto's alleen in benzine en overige, dus diesel is de rest van die overige.
+		//No source for company cars. ev_car_bev_realization_2025 is the only measured EV count, and CBS splits cars
+		//into petrol and other only, so diesel is whatever is left of that other.
 		putFleet(row, "companycars", null, null, null, null, null);
 		putFleet(row, "personalcars", bevCars, null, gasolineCars, remainder(totalCars, bevCars, gasolineCars), null);
 		putFleet(row, "vans", null, null, null, totalVans, null);
@@ -171,28 +174,28 @@ public class GCNeighbourhoodDataAssembler {
 		row.put(fleet + "_nbofhybrid", CsvSource.format(hybrid));
 	}
 
-	/** installed_small_scale_kw staat nog niet in de buurten-CSV, dus vandaag vult solar_woningen_kwp dit altijd. */
+	/** installed_small_scale_kw is not in the neighbourhoods CSV yet, so today solar_woningen_kwp always fills this. */
 	protected Double householdPV(CsvSource r) {
 		Double smallScale = r.number("installed_small_scale_kw");
 		return smallScale != null ? smallScale : r.number("solar_woningen_kwp");
 	}
 
-	/** installed_large_scale_kw staat nog niet in de buurten-CSV, en er is geen tweede bron om op terug te vallen. */
+	/** installed_large_scale_kw is not in the neighbourhoods CSV yet, and there is no second source to fall back on. */
 	protected Double companyPV(CsvSource r) {
 		return r.number("installed_large_scale_kw");
 	}
 
-	/** Leeg als de bron niets zegt; alleen "true" of "false" als er wel een waarde staat. */
+	/** Empty when the source says nothing; only "true" or "false" when there is a value. */
 	private static String bool(String raw) { return raw == null ? "" : String.valueOf("true".equalsIgnoreCase(raw)); }
 
-	/** Onbekend telt niet als nul: ontbreekt een van de delen, dan is de hele fractie onbekend. */
+	/** Unknown does not count as zero: if one of the parts is missing, the whole fraction is unknown. */
 	private static Double fractionOfSum(Double... percentages) {
 		double total = 0.0;
 		for (Double p : percentages) { if (p == null) return null; total += p; }
 		return total / 100.0;
 	}
 
-	/** Onbekend telt niet als nul: ontbreekt een sector, dan is het totaal over de sectoren onbekend. */
+	/** Unknown does not count as zero: if a sector is missing, the total across sectors is unknown. */
 	private static Double sumOfSectors(CsvSource r, String prefix, String suffix) {
 		double total = 0.0;
 		for (String s : SECTOR_CODES) { Double v = r.number(prefix + s + suffix); if (v == null) return null; total += v; }
@@ -204,9 +207,9 @@ public class GCNeighbourhoodDataAssembler {
 	}
 
 	/**
-	 * De rest van het gemeten totaal. Alleen het totaal hoeft bekend te zijn: een onbekende deelvloot telt in
-	 * deze aftrekking als nul, net als in de loader, anders zou een buurt zonder gemeten EV-telling ook geen
-	 * dieselauto's meer hebben.
+	 * Whatever is left of the measured total. Only the total has to be known: an unknown sub-fleet counts as zero
+	 * in this subtraction, as it does in the loader, or a neighbourhood with no measured EV count would end up
+	 * with no diesel cars either.
 	 */
 	private static Double remainder(Double total, Double... parts) {
 		if (total == null) return null;

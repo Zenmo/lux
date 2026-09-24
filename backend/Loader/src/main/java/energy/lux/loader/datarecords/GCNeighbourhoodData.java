@@ -26,32 +26,32 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	int housingStock;
 
 	//Heating shares - household
-	double householdNaturalGasBurner_fr;
-	double householdHybridHeatPump_fr;
+	Double householdNaturalGasBurner_fr;
+	Double householdHybridHeatPump_fr;
 	Double householdElectricHeatPump_fr;
-	double householdDistrictHeating_fr;
-	double householdLowTempDistrictHeating_fr;
+	Double householdDistrictHeating_fr;
+	Double householdLowTempDistrictHeating_fr;
 
 	//Heating shares - services
-	double servicesNaturalGasBurner_fr;
-	double servicesHybridHeatPump_fr;
-	double servicesElectricHeatPump_fr;
-	double servicesDistrictHeating_fr;
-	double servicesLowTempDistrictHeating_fr;
+	Double servicesNaturalGasBurner_fr;
+	Double servicesHybridHeatPump_fr;
+	Double servicesElectricHeatPump_fr;
+	Double servicesDistrictHeating_fr;
+	Double servicesLowTempDistrictHeating_fr;
 
 	//Heating shares - industry
-	double industryNaturalGasBurner_fr;
-	double industryHybridHeatPump_fr;
-	double industryElectricHeatPump_fr;
-	double industryDistrictHeating_fr;
-	double industryLowTempDistrictHeating_fr;
+	Double industryNaturalGasBurner_fr;
+	Double industryHybridHeatPump_fr;
+	Double industryElectricHeatPump_fr;
+	Double industryDistrictHeating_fr;
+	Double industryLowTempDistrictHeating_fr;
 
 	//Heating shares - agriculture
-	double agricultureNaturalGasBurner_fr;
-	double agricultureHybridHeatPump_fr;
-	double agricultureElectricHeatPump_fr;
-	double agricultureDistrictHeating_fr;
-	double agricultureLowTempDistrictHeating_fr;
+	Double agricultureNaturalGasBurner_fr;
+	Double agricultureHybridHeatPump_fr;
+	Double agricultureElectricHeatPump_fr;
+	Double agricultureDistrictHeating_fr;
+	Double agricultureLowTempDistrictHeating_fr;
 
 	//Grid & renewable capacity
 	double gridCapacityDelivery_kW;

@@ -13,11 +13,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * transformers.csv -> gridnodes_{jaar}.csv, holding only the nodes the selected buurten actually hang off.
+ * transformers.csv -> gridnodes_{year}.csv, holding only the nodes the selected neighbourhoods actually hang off.
  *
- * transformers.csv carries no buurtcode, so the selection cannot be applied while reading. The buurten file
- * is read first for the voedingsgebied_id of every selected buurt, then every row of the target year is held
- * long enough to climb primary_parent_id up to the TenneT station that no buurt references directly. That
+ * transformers.csv carries no neighbourhood code, so the selection cannot be applied while reading. The
+ * neighbourhoods file is read first for the voedingsgebied_id of every selected neighbourhood, then every row of
+ * the target year is held long enough to climb primary_parent_id up to the TenneT station that no neighbourhood
+ * references directly. A TenneT station publishes no delivery capacity of its own, so it gets
+ * FALLBACK_CAPACITY_KW with is_capacity_available false rather than being dropped -- dropping it broke the climb
+ * and left every neighbourhood's parent dangling. That
  * narrowing is the whole reason this belongs in a creator: it is one-off work the model would otherwise
  * repeat on every load.
  *
@@ -37,7 +40,7 @@ public class GridNodeDataAssembler {
 		"resolved_year_delivery", "resolved_year_feed_in",
 		"congestion_area_delivery", "congestion_area_feed_in", "color_code_delivery", "color_code_feed_in");
 
-	//transformers.csv draagt geen jaar in zijn naam; het jaar binnen het bestand is de forecastYear van assembleData().
+	//transformers.csv carries no year in its name; the year inside the file is assembleData()'s forecastYear.
 	protected final String sourceFileName;
 	protected final String targetFileFormat;
 
@@ -58,18 +61,20 @@ public class GridNodeDataAssembler {
 		Map<String, String> parentOf = new LinkedHashMap<>();
 		try (CsvSource r = CsvSource.open(transformersFile)) {
 			while (r.next()) {
-				Double jaar = r.number("jaar");
-				if (jaar == null || (int) (double) jaar != forecastYear) continue;
+				Double year = r.number("jaar");
+				if (year == null || (int) (double) year != forecastYear) continue;
 				String type = mapType(r.raw("type"));
 				if (type == null) continue;
 
-				//Zonder plek of afnamecapaciteit is een voedingsgebied niet te plaatsen en niet te beoordelen.
-				Double queueDelivery = r.number("wachtrij_afname"), latitude = r.number("latitude");
-				Double longitude = r.number("longitude"), capacityDelivery = r.number("aanwezige_transportcapaciteit_afname");
-				if (queueDelivery == null || latitude == null || longitude == null || capacityDelivery == null) continue;
+				//Only a location is truly required: a node without coordinates cannot be placed. Delivery capacity is missing
+				//on every TenneT station, and skipping those was exactly what kept the top of the chain out of the model.
+				Double latitude = r.number("latitude"), longitude = r.number("longitude");
+				if (latitude == null || longitude == null) continue;
+				Double capacityDelivery = r.number("aanwezige_transportcapaciteit_afname");
+				Double queueDelivery = r.number("wachtrij_afname");
 
 				String gridnodeId = r.raw("transformer_id");
-				byId.put(gridnodeId, row(r, gridnodeId, type, jaar, queueDelivery, latitude, longitude, capacityDelivery));
+				byId.put(gridnodeId, row(r, gridnodeId, type, year, queueDelivery, latitude, longitude, capacityDelivery));
 				parentOf.put(gridnodeId, r.raw("primary_parent_id"));
 			}
 		}
@@ -81,8 +86,9 @@ public class GridNodeDataAssembler {
 		}
 
 		try (CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
+			w.write(topNode(kept.stream().map(byId::get).toList()));
 			for (String id : kept) w.write(byId.get(id));
-			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " gridnodes (" + referenced.size() + " referenced by the selection, rest is their parent chain)");
+			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " gridnodes (" + referenced.size() + " referenced by the selection, rest is their parent chain and " + TOP_NODE_ID + ")");
 		}
 	}
 
@@ -98,7 +104,13 @@ public class GridNodeDataAssembler {
 		return ids;
 	}
 
-	private static Map<String, String> row(CsvSource r, String gridnodeId, String type, Double jaar, Double queueDelivery, Double latitude, Double longitude, Double capacityDelivery) {
+	/** What a node with no published delivery capacity is given, so that it still reaches the model. */
+	protected static final double FALLBACK_CAPACITY_KW = 10000.0;
+
+	/** The top node, as every project has one. Anything without a parent of its own hangs off this. */
+	protected static final String TOP_NODE_ID = "T0";
+
+	private static Map<String, String> row(CsvSource r, String gridnodeId, String type, Double year, Double queueDelivery, Double latitude, Double longitude, Double capacityDelivery) {
 		Map<String, String> row = CsvTarget.row();
 		row.put("gridnode_id", gridnodeId);
 		row.put("fid", gridnodeId);
@@ -107,9 +119,11 @@ public class GridNodeDataAssembler {
 		row.put("description", r.raw("info"));
 		row.put("latitude", CsvSource.format(latitude));
 		row.put("longitude", CsvSource.format(longitude));
-		row.put("parent_node_id", r.raw("primary_parent_id"));
-		row.put("is_capacity_available", String.valueOf(queueDelivery <= 0.0));
-		row.put("capacity_kw", CsvSource.format(capacityDelivery * 1000.0)); //brondata in MW
+		row.put("parent_node_id", parentOrTopNode(r.raw("primary_parent_id")));
+		//is_capacity_available is the known-flag, not a queue judgement: it sets p_realCapacityAvailable, and through
+		//that topLevelGridCapacitiesKnown in the engine. An invented capacity is therefore by definition not known.
+		row.put("is_capacity_available", String.valueOf(capacityDelivery != null));
+		row.put("capacity_kw", CsvSource.format(capacityDelivery != null ? capacityDelivery * 1000.0 : FALLBACK_CAPACITY_KW)); //the source data is in MW
 		row.put("subscope", "");
 		row.put("service_area_polygon", r.raw("service_area_polygon"));
 		row.put("gridnodeprofileloadertype", "");
@@ -117,14 +131,14 @@ public class GridNodeDataAssembler {
 		row.put("name", r.raw("naam"));
 		row.put("operator", r.raw("operator"));
 		row.put("province", r.raw("provincie"));
-		row.put("forecast_year", CsvSource.format(jaar));
+		row.put("forecast_year", CsvSource.format(year));
 		row.put("voltage_kv", CsvSource.format(r.number("voltage_kv")));
 		row.put("capacity_feed_in_kw", CsvSource.format(toKw(r.number("aanwezige_transportcapaciteit_invoeding"))));
 		row.put("required_capacity_delivery_kw", CsvSource.format(toKw(r.number("benodigde_transportcapaciteit_afname"))));
 		row.put("required_capacity_feed_in_kw", CsvSource.format(toKw(r.number("benodigde_transportcapaciteit_invoeding"))));
 		row.put("unique_requests_delivery", CsvSource.format(r.number("unieke_verzoeken_afname")));
 		row.put("unique_requests_feed_in", CsvSource.format(r.number("unieke_verzoeken_invoeding")));
-		row.put("queue_delivery_kw", CsvSource.format(queueDelivery * 1000.0));
+		row.put("queue_delivery_kw", CsvSource.format(toKw(queueDelivery)));
 		row.put("queue_feed_in_kw", CsvSource.format(toKw(r.number("wachtrij_invoeding"))));
 		row.put("forecast_capacity_delivery_kw", CsvSource.format(toKw(r.number("voorspelde_capaciteit_afname"))));
 		row.put("forecast_capacity_feed_in_kw", CsvSource.format(toKw(r.number("voorspelde_capaciteit_invoeding"))));
@@ -135,6 +149,42 @@ public class GridNodeDataAssembler {
 		row.put("color_code_delivery", CsvSource.format(r.number("afname_kleurcode")));
 		row.put("color_code_feed_in", CsvSource.format(r.number("opwek_kleurcode")));
 		return row;
+	}
+
+	/**
+	 * The source says "n.a." where a node has no parent. That is not a name, so it becomes the top node here:
+	 * that way the whole tree hangs off a root instead of off a sentinel that points at nothing.
+	 */
+	protected static String parentOrTopNode(String parent) {
+		return (parent == null || parent.isEmpty() || "n.a.".equalsIgnoreCase(parent)) ? TOP_NODE_ID : parent;
+	}
+
+	/** Invented here, so without a parent and without a known capacity, at the centre of what hangs below it. */
+	protected static Map<String, String> topNode(List<Map<String, String>> nodes) {
+		Map<String, String> row = CsvTarget.row();
+		for (String column : COLUMNS) row.put(column, "");
+		row.put("gridnode_id", TOP_NODE_ID);
+		row.put("fid", TOP_NODE_ID);
+		row.put("status", "true");
+		row.put("type", "HVHV");
+		row.put("parent_node_id", "");
+		row.put("is_capacity_available", "false");
+		row.put("capacity_kw", CsvSource.format(FALLBACK_CAPACITY_KW));
+		row.put("latitude", CsvSource.format(mean(nodes, "latitude")));
+		row.put("longitude", CsvSource.format(mean(nodes, "longitude")));
+		return row;
+	}
+
+	private static double mean(List<Map<String, String>> nodes, String column) {
+		double total = 0.0;
+		int counted = 0;
+		for (Map<String, String> node : nodes) {
+			String v = node.get(column);
+			if (v == null || v.isEmpty()) continue;
+			total += Double.parseDouble(v);
+			counted++;
+		}
+		return counted == 0 ? 0.0 : total / counted;
 	}
 
 	private static Double toKw(Double megawatt) { return megawatt == null ? null : megawatt * 1000.0; }

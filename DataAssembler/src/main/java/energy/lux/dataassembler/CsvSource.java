@@ -81,15 +81,21 @@ public final class CsvSource implements AutoCloseable {
 		return out.toArray(new String[0]);
 	}
 
-	/** Canonical join key for a buurtcode: "BU05050101", "05050101" and "bu 0505 0101" all become "BU05050101". */
-	public static String normalizeBuurtcode(String buurtcode) {
-		if (buurtcode == null) return "";
-		String digits = buurtcode.replaceAll("[^0-9]", "");
-		return digits.isEmpty() ? "" : "BU" + digits;
+	/**
+	 * Canonical join key for a neighbourhood code: "BU05050101", "05050101" and "bu 0505 0101" all become
+	 * "BU05050101". Letters inside the code are part of it, not noise: Amsterdam spells 517 of its
+	 * neighbourhoods "BU0363AA01" and up, and dropping the letters collapsed all 110 of the ...01 ones onto
+	 * "BU036301", so selecting one of them selected every one.
+	 */
+	public static String normalizeNeighbourhoodCode(String neighbourhoodCode) {
+		if (neighbourhoodCode == null) return "";
+		String body = neighbourhoodCode.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-Z]", "");
+		if (body.startsWith("BU")) body = body.substring(2);
+		return body.isEmpty() ? "" : "BU" + body;
 	}
 
-	/** Canonical join key for a gemeentecode: a buurtcode's leading digits become "GM0505". */
-	public static String normalizeGemeentecode(String code) {
+	/** Canonical join key for a municipality code: a neighbourhood code's leading digits become "GM0505". */
+	public static String normalizeMunicipalityCode(String code) {
 		String digits = (code == null) ? "" : code.replaceAll("[^0-9]", "");
 		return digits.length() < 4 ? "" : "GM" + digits.substring(0, 4);
 	}

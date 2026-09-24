@@ -10,7 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Extracts the selected buurten out of the NL-wide region sources and writes the per-project CSVs the
+ * Extracts the selected neighbourhoods out of the NL-wide region sources and writes the per-project CSVs the
  * region model reads, so that narrowing happens once here instead of on every model load.
  *
  * Built through its Lombok builder, so a caller changes what it needs and inherits the rest:
@@ -44,14 +44,14 @@ public class RegionDataAssembler {
 	@lombok.Builder.Default protected GridNodeDataAssembler gridNodeAssembler = new GridNodeDataAssembler();
 
 	/**
-	 * Writes one file per creator into targetDir for exactly the buurten the project selects. Each file is
+	 * Writes one file per creator into targetDir for exactly the neighbourhoods the project selects. Each file is
 	 * named Prefix_projectName.csv, the same shape DataReader resolves a project's own inputs with, so the
 	 * result drops straight into a project data folder. The selection is never open: a project that states no
-	 * buurten gets empty files, not the whole country.
+	 * neighbourhoods gets empty files, not the whole country.
 	 */
 	public void assembleData(int year, Path targetDir, String projectName, SelectedRegions selectedRegions) {
 		Set<String> selection = resolveNeighbourhoodCodes(selectedRegions);
-		System.out.println("[RegionDataAssembler] " + selection.size() + " buurten from " + sourceDir + " -> " + targetDir);
+		System.out.println("[RegionDataAssembler] " + selection.size() + " neighbourhoods from " + sourceDir + " -> " + targetDir);
 		try {
 			neighbourhoodAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
 			neighbourhoodScenarioAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
@@ -64,25 +64,25 @@ public class RegionDataAssembler {
 	}
 
 	/**
-	 * The buurtcodes a project's selection comes down to. For now that is only the buurten it lists: a
-	 * gemeente is not yet resolved to the buurten inside it. The lookup belongs here once it exists, which is
-	 * why this is an instance method: it will need sourceDir to read the buurten file that carries the
-	 * gemeentecode.
+	 * The neighbourhood codes a project's selection comes down to. For now that is only the neighbourhoods it
+	 * lists: a municipality is not yet resolved to the neighbourhoods inside it. The lookup belongs here once it
+	 * exists, which is why this is an instance method: it will need sourceDir to read the neighbourhoods file that
+	 * carries the municipality code.
 	 *
-	 * A project that states nothing selects nothing: no SelectedRegions, or one with no buurten in it, gives
-	 * an empty set and writes empty files. There is no spelling of "no selection" that means the whole
-	 * country -- extracting all 14574 buurten is never what a project wants, and it should not be reachable
+	 * A project that states nothing selects nothing: no SelectedRegions, or one with no neighbourhoods in it,
+	 * gives an empty set and writes empty files. There is no spelling of "no selection" that means the whole
+	 * country -- extracting all 14574 neighbourhoods is never what a project wants, and it should not be reachable
 	 * by leaving a list unset.
 	 */
 	protected Set<String> resolveNeighbourhoodCodes(SelectedRegions selectedRegions) {
 		if (selectedRegions == null) return Set.of();
 		if (selectedRegions.selectedMunicipalityCodes() != null && !selectedRegions.selectedMunicipalityCodes().isEmpty()) {
-			System.out.println("[RegionDataAssembler] ignoring selectedMunicipalityCodes " + selectedRegions.selectedMunicipalityCodes() + " for now; a municipality-to-buurt lookup comes later, until then only selectedNeighbourhoodCodes narrows the selection");
+			System.out.println("[RegionDataAssembler] ignoring selectedMunicipalityCodes " + selectedRegions.selectedMunicipalityCodes() + " for now; a municipality-to-neighbourhood lookup comes later, until then only selectedNeighbourhoodCodes narrows the selection");
 		}
 		return normalise(selectedRegions.selectedNeighbourhoodCodes());
 	}
 
-	//Een ontbrekende bron levert geen bestand op in plaats van een fout, dezelfde regel die de loader op zijn eigen invoer toepast.
+	//A missing source yields no file rather than an error, the same rule the loader applies to its own inputs.
 	protected static boolean present(Path file) {
 		if (java.nio.file.Files.exists(file)) return true;
 		System.out.println("[RegionDataAssembler] skipped, no such source: " + file);
@@ -94,14 +94,14 @@ public class RegionDataAssembler {
 		if (nbhCodes == null) return Set.of();
 		Set<String> selection = new LinkedHashSet<>();
 		for (String code : nbhCodes) {
-			String key = CsvSource.normalizeBuurtcode(code);
+			String key = CsvSource.normalizeNeighbourhoodCode(code);
 			if (!key.isEmpty()) selection.add(key);
 		}
 		return selection;
 	}
 
 	/** Whether a row belongs to the selection. Nothing qualifies when the selection is empty. */
-	public static boolean inSelection(Set<String> selection, String buurtcode) {
-		return selection != null && selection.contains(CsvSource.normalizeBuurtcode(buurtcode));
+	public static boolean inSelection(Set<String> selection, String neighbourhoodCode) {
+		return selection != null && selection.contains(CsvSource.normalizeNeighbourhoodCode(neighbourhoodCode));
 	}
 }

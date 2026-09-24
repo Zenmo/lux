@@ -68,6 +68,7 @@ public class GridNodeBuilder {
                         case SUBMV:
                         case MVMV:
                         case HVMV:
+                        case HVHV:
                             GN.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
                             break;
                         default:
@@ -129,6 +130,9 @@ public class GridNodeBuilder {
                     break;
                 case HVMV:
                     GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 50.0);
+                    break;
+                case HVHV:
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 100.0);
                     break;
                 default:
                 throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");

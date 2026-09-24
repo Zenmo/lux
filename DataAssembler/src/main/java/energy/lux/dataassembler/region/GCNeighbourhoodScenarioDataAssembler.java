@@ -12,13 +12,13 @@ import energy.lux.dataassembler.CsvSource;
 import energy.lux.dataassembler.CsvTarget;
 
 /**
- * kerncijfers_buurten_{jaar}_met_geometrie.csv -> GCNeighbourhoodScenarios_{project}.csv, one row per buurt.
+ * kerncijfers_buurten_{year}_met_geometrie.csv -> GCNeighbourhoodScenarios_{project}.csv, one row per neighbourhood.
  *
  * The header is nbhcode plus every field of the loader's RegionScenarioData, lowercased. vehicleFleetProjection
  * is a map rather than a value, so it is flattened one column per leaf:
  * vehiclefleetprojection_{scenario}_{year}_{vehicletype}_{fueltype}, 3 x 4 x 3 x 5 = 180 of them.
  *
- * nbhcode is how the reader finds a buurt's row, and is the only column here that is not a field of the record.
+ * nbhcode is how the reader finds a neighbourhood's row, and is the only column here that is not a field of the record.
  *
  * Most of what this record can hold has no source in this CSV: the district heating scenarios and the WEQ/RES
  * planning come from data_Drechtsteden, the heat strategy from neighborhoods_heatVision, and the remaining
@@ -116,23 +116,23 @@ public class GCNeighbourhoodScenarioDataAssembler {
 		if (!RegionDataAssembler.present(sourceFile)) return;
 		try (CsvSource r = CsvSource.open(sourceFile); CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
 			while (r.next()) {
-				String buurtcode = r.raw("codering");
-				if (!RegionDataAssembler.inSelection(nbhCodes, buurtcode)) continue;
-				w.write(row(r, buurtcode));
+				String neighbourhoodCode = r.raw("codering");
+				if (!RegionDataAssembler.inSelection(nbhCodes, neighbourhoodCode)) continue;
+				w.write(row(r, neighbourhoodCode));
 			}
-			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " buurten");
+			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " neighbourhoods");
 		}
 	}
 
-	protected Map<String, String> row(CsvSource r, String buurtcode) {
+	protected Map<String, String> row(CsvSource r, String neighbourhoodCode) {
 		Double totalCars = r.number("personenautos_totaal");
 		Double totalVans = r.number("bestelautos_totaal"), totalTrucks = r.number("vrachtautos_totaal");
-		//De onder-/bovengrens is een onzekerheidsband op de huidige telling, niet per jaar gepubliceerd, dus hij geldt voor elk projectiejaar.
+		//The lower/upper bound is an uncertainty band on the current count, not published per year, so it holds for every projected year.
 		Double vansLower = r.number("bestelautos_ondergrens"), vansUpper = r.number("bestelautos_bovengrens");
 		Double trucksLower = r.number("vrachtautos_ondergrens"), trucksUpper = r.number("vrachtautos_bovengrens");
 
 		Map<String, String> row = CsvTarget.row();
-		row.put("nbhcode", buurtcode);
+		row.put("nbhcode", neighbourhoodCode);
 
 		for (String scenario : EV_PROJECTION_SCENARIOS) {
 			Double scenarioVans = scenarioTotal(scenario, vansLower, totalVans, vansUpper);
@@ -147,12 +147,12 @@ public class GCNeighbourhoodScenarioDataAssembler {
 	}
 
 	/**
-	 * Alleen de elektrische auto's, bestelauto's, vrachtauto's en PHEV-auto's hebben een bron; waterstof bestaat
-	 * niet in deze data, benzine is niet per jaar bekend en diesel is de rest van het totaal voor dat scenario.
+	 * Only the electric cars, vans, trucks and PHEV cars have a source; hydrogen does not exist in this data,
+	 * petrol is not known per year, and diesel is whatever is left of that scenario's total.
 	 */
 	protected void putFleet(Map<String, String> row, CsvSource r, String scenario, int year, Double totalCars, Double totalVans, Double totalTrucks) {
 		String scenarioYear = "_" + scenario.toLowerCase(Locale.ROOT) + "_" + year;
-		//ElaadNL dekt maar een deel van de buurten, leeg is hier geen fout
+		//ElaadNL covers only part of the neighbourhoods, so empty is not an error here
 		Double evCars = r.number("ev_car_bev" + scenarioYear);
 		Double phevCars = r.number("ev_car_phev" + scenarioYear);
 		Double evVans = r.number("ev_van" + scenarioYear);
@@ -171,14 +171,14 @@ public class GCNeighbourhoodScenarioDataAssembler {
 		row.put(fleetColumn(scenario, year, vehicleType, "nbofhybrid"), CsvSource.format(hybrid));
 	}
 
-	/** Ontbreekt een grens, dan is de puntschatting het enige dat we hebben. */
+	/** When a bound is missing, the point estimate is all we have. */
 	protected static Double scenarioTotal(String scenario, Double lower, Double middle, Double upper) {
 		if ("LOW".equals(scenario)) return lower == null ? middle : lower;
 		if ("HIGH".equals(scenario)) return upper == null ? middle : upper;
 		return middle;
 	}
 
-	/** De rest van het gemeten totaal; een onbekende deelvloot telt in deze aftrekking als nul. */
+	/** Whatever is left of the measured total; an unknown sub-fleet counts as zero in this subtraction. */
 	private static Double remainder(Double total, Double... parts) {
 		if (total == null) return null;
 		double rest = total;

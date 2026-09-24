@@ -3,7 +3,6 @@ package energy.lux.loader;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
-import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.loader.datarecords.BatteryData;
 import energy.lux.loader.datarecords.GridNodeData;
@@ -27,9 +26,9 @@ public class SliderGCBuilder {
         WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
         BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
 
-        GridNodeData topGridNode = findFirst(db.c_gridNode_data, node -> node.type() == OL_GridNodeType.HVMV);
+        GridNodeData topGridNode = findFirst(db.c_gridNode_data, node -> node.parent_node_id() == null || node.parent_node_id().isEmpty());
         if (topGridNode == null) {
-            throw new RuntimeException("Unable to find top GridNode of type HVMV to create slider assets.");
+            throw new RuntimeException("Unable to find a top GridNode without a parent to create slider assets.");
         }
         String topGridNodeID = topGridNode.gridnode_id();
 
