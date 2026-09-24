@@ -47,8 +47,8 @@ class GridConnectionFiltersTest {
     }
 
     /**
-     * The message names the id it looked for, so a dataset carrying its slider connection under some other
-     * id is told what is expected rather than just failing.
+     * The message names BOTH ids it looked for, so a dataset carrying its slider connection under some
+     * other id is told what to call it rather than just failing.
      */
     @Test
     fun theCollectivePickersSayWhatIsMissing() {
@@ -60,6 +60,7 @@ class GridConnectionFiltersTest {
         )) {
             val thrown = assertThrows(IllegalStateException::class.java) { picker() }
             assertTrue(thrown.message!!.contains("Main "), thrown.message)
+            assertTrue(thrown.message!!.contains("EnergyHub "), thrown.message)
         }
     }
 }

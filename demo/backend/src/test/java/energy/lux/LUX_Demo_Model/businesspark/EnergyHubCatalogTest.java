@@ -160,7 +160,7 @@ public class EnergyHubCatalogTest {
         // The loader creates the hub's three assets for a project with more than one company building, which
         // businesspark is. If that ever stops being true the assertion below says so instead of a page
         // silently going missing.
-        assertTrue(state.getCollectiveAssetIds().contains(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID),
+        assertTrue(state.getCollectiveAssetIds().contains(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
                 "businesspark carries the hub's own solar connection");
         assertFalse(state.getCollectiveAssetIds().contains(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID),
                 "the main screen's collective connection is not the hub's to move");
@@ -179,7 +179,7 @@ public class EnergyHubCatalogTest {
     void movingTheHubsSolarSliderBuildsOnTheHubsOwnConnection() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
-        GridConnection hubSolar = getById(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID);
+        GridConnection hubSolar = getById(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID);
         GridConnection areaSolar = getById(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID);
         assertNotNull(hubSolar);
         assertNotNull(areaSolar);
@@ -191,7 +191,7 @@ public class EnergyHubCatalogTest {
         assertTrue(installedPv_kW(hubSolar) > 0, "the hub's own solar connection is what got built on");
         assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9,
                 "the area's collective connection is not the hub's to move");
-        assertTrue(after.getCoopIds().contains(EnergyHubInputs.EHUB_SOLAR_SLIDER_GC_ID),
+        assertTrue(after.getCoopIds().contains(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
                 "and now that it produces, the hub's results have to count it");
 
         applyToHub(session, Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 0.0));
