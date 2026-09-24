@@ -18,17 +18,12 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double surfaceAreaWater_ha;
 	String municipalityName;
 	String municipalityCode;
-
-	//Status & flags
 	boolean isBusinessPark;
-
 
 	//Population & housing detail
 	int nbOfHouseholds;
 	int population;
 	int housingStock;
-
-	//Energy averages
 
 	//Heating shares - household
 	double householdNaturalGasBurner_fr;

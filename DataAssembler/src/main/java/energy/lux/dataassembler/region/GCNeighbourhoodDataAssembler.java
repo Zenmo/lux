@@ -51,9 +51,8 @@ public class GCNeighbourhoodDataAssembler {
 		c.add("total_comp_elec_delivery_kwh_p_yr"); c.add("total_comp_gas_delivery_m3_p_yr");
 		c.add("total_nr_comp_cars"); c.add("total_nr_comp_vans"); c.add("total_nr_comp_trucks");
 		c.add("surfaceareatotal_ha"); c.add("surfacearealand_ha"); c.add("surfaceareawater_ha");
-		c.add("municipalityname"); c.add("municipalitycode"); c.add("isbusinesspark"); c.add("urbanitydegree");
+		c.add("municipalityname"); c.add("municipalitycode"); c.add("isbusinesspark");
 		c.add("nbofhouseholds"); c.add("population"); c.add("housingstock");
-		c.add("avgelectricitfeedinhouseholds_kwhphousehold");
 		for (String sector : HEATING_SECTORS) {
 			c.add(sector + "naturalgasburner_fr"); c.add(sector + "hybridheatpump_fr"); c.add(sector + "electricheatpump_fr");
 			c.add(sector + "districtheating_fr"); c.add(sector + "lowtempdistrictheating_fr");
@@ -61,14 +60,12 @@ public class GCNeighbourhoodDataAssembler {
 		c.add("gridcapacitydelivery_kw"); c.add("gridcapacityfeedin_kw");
 		c.add("rooftopsolarinstalledcapacitycompanies_kw"); c.add("rooftopsolarinstalledcapacityhouses_kw");
 		c.add("rooftopsolarpotentialcompanies_kw"); c.add("rooftopsolarpotentialhouses_kw");
-		c.add("nbofsolarinstallations"); c.add("solarwoningen_kwp");
 		for (String fleet : FLEETS) for (String fuel : FUEL_TYPES) c.add(fleet + "_" + fuel);
 		c.add("nbofmotorcycles"); c.add("nbofpublicchargingpoints"); c.add("gridnode_id");
 		c.add("nbofcompanylocationstotal");
 		for (String s : SECTOR_CODES) c.add("nbofcompanylocations" + s);
 		for (String s : SECTOR_CODES) c.add("electricitydemandsector" + s + "_kwh");
 		for (String s : SECTOR_CODES) c.add("gasdemandsector" + s + "_m3");
-		c.add("datafilledfrommunicipalityaverage"); c.add("energydemandsectorequallydistributed");
 		return List.copyOf(c);
 	}
 
@@ -116,11 +113,9 @@ public class GCNeighbourhoodDataAssembler {
 		row.put("municipalityname", r.raw("gemeentenaam"));
 		row.put("municipalitycode", CsvSource.normalizeGemeentecode(buurtcode));
 		row.put("isbusinesspark", "");
-		row.put("urbanitydegree", CsvSource.format(r.number("mate_van_stedelijkheid")));
 		row.put("nbofhouseholds", CsvSource.format(households));
 		row.put("population", CsvSource.format(r.number("aantal_inwoners")));
 		row.put("housingstock", CsvSource.format(r.number("woningvoorraad_woningvoorraad")));
-		row.put("avgelectricitfeedinhouseholds_kwhphousehold", CsvSource.format(r.number("gemiddelde_elektriciteitsteruglevering")));
 
 		//Verwarming: bron in procenten, deze kolommen in fracties. elektrisch_hoog_gas is hybride, niet volledig elektrisch.
 		row.put("householdnaturalgasburner_fr", CsvSource.format(fractionOfSum(r.number("individuele_cv"), r.number("blokverwarming"))));
@@ -136,12 +131,10 @@ public class GCNeighbourhoodDataAssembler {
 
 		row.put("gridcapacitydelivery_kw", "");
 		row.put("gridcapacityfeedin_kw", "");
-		row.put("rooftopsolarinstalledcapacitycompanies_kw", "");
-		row.put("rooftopsolarinstalledcapacityhouses_kw", CsvSource.format(r.number("solar_woningen_kwp")));
+		row.put("rooftopsolarinstalledcapacitycompanies_kw", CsvSource.format(companyPV(r)));
+		row.put("rooftopsolarinstalledcapacityhouses_kw", CsvSource.format(householdPV(r)));
 		row.put("rooftopsolarpotentialcompanies_kw", "");
 		row.put("rooftopsolarpotentialhouses_kw", "");
-		row.put("nbofsolarinstallations", CsvSource.format(r.number("solar_woningen_count")));
-		row.put("solarwoningen_kwp", CsvSource.format(r.number("solar_woningen_kwp")));
 
 		//Geen bron voor zakelijke personenauto's. ev_car_bev_realization_2025 is de enige gemeten EV-telling, en
 		//CBS splitst personenauto's alleen in benzine en overige, dus diesel is de rest van die overige.
@@ -167,8 +160,6 @@ public class GCNeighbourhoodDataAssembler {
 		for (String s : SECTOR_CODES) row.put("electricitydemandsector" + s + "_kwh", CsvSource.format(r.number("elec_verbruik_" + s + "_kwh")));
 		for (String s : SECTOR_CODES) row.put("gasdemandsector" + s + "_m3", CsvSource.format(r.number("gas_verbruik_" + s + "_m3")));
 
-		row.put("datafilledfrommunicipalityaverage", bool(r.raw("data_from_mun_average")));
-		row.put("energydemandsectorequallydistributed", bool(r.raw("energieverbruik_sector_gelijk_verdeeld")));
 		return row;
 	}
 
@@ -178,6 +169,17 @@ public class GCNeighbourhoodDataAssembler {
 		row.put(fleet + "_nbofgasoline", CsvSource.format(gasoline));
 		row.put(fleet + "_nbofdiesel", CsvSource.format(diesel));
 		row.put(fleet + "_nbofhybrid", CsvSource.format(hybrid));
+	}
+
+	/** installed_small_scale_kw staat nog niet in de buurten-CSV, dus vandaag vult solar_woningen_kwp dit altijd. */
+	protected Double householdPV(CsvSource r) {
+		Double smallScale = r.number("installed_small_scale_kw");
+		return smallScale != null ? smallScale : r.number("solar_woningen_kwp");
+	}
+
+	/** installed_large_scale_kw staat nog niet in de buurten-CSV, en er is geen tweede bron om op terug te vallen. */
+	protected Double companyPV(CsvSource r) {
+		return r.number("installed_large_scale_kw");
 	}
 
 	/** Leeg als de bron niets zegt; alleen "true" of "false" als er wel een waarde staat. */

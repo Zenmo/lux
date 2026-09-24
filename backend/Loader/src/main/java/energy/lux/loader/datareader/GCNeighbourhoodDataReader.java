@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
+import energy.lux.engine.dataclasses.RegionScenarioData;
 import energy.lux.engine.dataclasses.VehicleFleetData;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.loader.LoaderProjectSettings;
@@ -26,6 +27,9 @@ import energy.lux.loader.datarecords.WindfarmData;
  * already resolved "n.a." and the -99999 marker its own sources use, so nothing of the sort is checked for
  * again on this side.
  *
+ * The scenario half of a buurt lives in its own GCNeighbourhoodScenarios_ file, read here into a map keyed by
+ * nbhcode and attached as regionScenarioData.
+ *
  * Wind and solar are not read from this file. They arrive in the project's own Windfarms_/Solarfarms_ files
  * and are handed to read() as the lists DataReader loaded them into; a farm naming a buurt is claimed into
  * that buurt here and removed from the list, so what stays behind is exactly the farms that are a grid
@@ -36,6 +40,9 @@ public class GCNeighbourhoodDataReader {
 
 	protected static final String GCNEIGHBOURHOODS_DATA_FILE_NAME_PREFIX = "GCNeighbourhoods_";
 
+	//Swap for a project-specific subclass instead of overriding this whole class.
+	protected GCNeighbourhoodScenarioDataReader scenarioDataReader = new GCNeighbourhoodScenarioDataReader();
+
 	/**
 	 * Claims the farms that name a buurt in this file out of the two lists, so what stays behind is what the
 	 * model should still build as a grid connection of its own.
@@ -45,6 +52,8 @@ public class GCNeighbourhoodDataReader {
 	 * standalone connection instead of quietly losing it.
 	 */
 	public List<GCNeighbourhoodData> read(Path dataDir, LoaderProjectSettings project, List<SolarfarmData> solarfarms, List<WindfarmData> windfarms) throws IOException {
+		//Read whole and indexed once: one lookup per buurt beats rescanning the file for each of them.
+		Map<String, RegionScenarioData> scenarioByNeighbourhood = scenarioDataReader.read(dataDir, project);
 		Map<String, List<SolarfarmData>> solarByNeighbourhood = groupByNeighbourhood(solarfarms, SolarfarmData::neighbourhoodcode);
 		Map<String, List<WindfarmData>> windByNeighbourhood = groupByNeighbourhood(windfarms, WindfarmData::neighbourhoodcode);
 		//Op identiteit, niet op waarde: twee identieke installaties zijn twee installaties.
@@ -59,7 +68,7 @@ public class GCNeighbourhoodDataReader {
 				List<WindfarmData> ownWindfarms = windByNeighbourhood.getOrDefault(code, List.of());
 				claimedSolar.addAll(ownSolarfarms);
 				claimedWind.addAll(ownWindfarms);
-				neighbourhoods.add(parseRow(r, code, ownSolarfarms, ownWindfarms));
+				neighbourhoods.add(parseRow(r, code, ownSolarfarms, ownWindfarms, scenarioByNeighbourhood.getOrDefault(code, EMPTY_SCENARIO)));
 			}
 		}
 
@@ -68,7 +77,14 @@ public class GCNeighbourhoodDataReader {
 		return neighbourhoods;
 	}
 
-	protected GCNeighbourhoodData parseRow(RowReader r, String code, List<SolarfarmData> solarfarms, List<WindfarmData> windfarms) {
+	/**
+	 * A buurt with no row in the scenario file gets an empty RegionScenarioData rather than null, so reading a
+	 * scenario value is always safe and an absent one reads as null like any other unknown. Null here would
+	 * mean every caller has to guard before it can ask anything at all.
+	 */
+	protected static final RegionScenarioData EMPTY_SCENARIO = RegionScenarioData.builder().build();
+
+	protected GCNeighbourhoodData parseRow(RowReader r, String code, List<SolarfarmData> solarfarms, List<WindfarmData> windfarms, RegionScenarioData scenarioData) {
 		return GCNeighbourhoodData.builder()
 				.neighbourhoodcode(code)
 				.neighbourhoodname(r.getString("neighbourhoodname"))
@@ -131,6 +147,8 @@ public class GCNeighbourhoodDataReader {
 				.personalCars(fleet(r, "personalcars"))
 				.vans(fleet(r, "vans"))
 				.trucks(fleet(r, "trucks"))
+
+				.regionScenarioData(scenarioData)
 
 				.nbOfMotorcycles(orZero(r.getIntN("nbofmotorcycles")))
 				.nbOfPublicChargingPoints(r.getIntN("nbofpublicchargingpoints"))

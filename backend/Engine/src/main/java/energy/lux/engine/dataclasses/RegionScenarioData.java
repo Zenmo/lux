@@ -13,51 +13,51 @@ public class RegionScenarioData {
 	Map<String, Map<Integer, Map<OL_VehicleType, VehicleFleetData>>> vehicleFleetProjection;
 
 	//CBS woningvoorraad
-	double percentageSingleFamilyHomes_pct;
+	Double percentageSingleFamilyHomes_pct;
 	Double percentageRowHomes_pct;
 	Double percentageCornerHomes_pct;
 	Double percentageSemiDetachedHomes_pct;
 	Double percentageDetachedHomes_pct;
-	double percentageMultiFamilyHomes_pct;
-	double percentageOwnerOccupied_pct;
-	double percentageRental_pct;
-	double percentageOwnedByHousingCorporation_pct;
-	double percentageOwnedByOtherLandlords_pct;
+	Double percentageMultiFamilyHomes_pct;
+	Double percentageOwnerOccupied_pct;
+	Double percentageRental_pct;
+	Double percentageOwnedByHousingCorporation_pct;
+	Double percentageOwnedByOtherLandlords_pct;
 	Double percentageOwnershipUnknown_pct;
-	double percentageBuiltBefore2000_pct;
-	double percentageBuiltFrom2000_pct;
+	Double percentageBuiltBefore2000_pct;
+	Double percentageBuiltFrom2000_pct;
 	Double percentageDistrictHeatingCBS_pct;
 
 	//CBS gebied & adressen
 	String mostCommonPostcode;
-	double coveragePercentageOfMostCommonPostcode;
-	double addressDensity;
+	Double coveragePercentageOfMostCommonPostcode;
+	Double addressDensity;
 	Integer urbanityDegree;
 
 	//Energy averages
 	Double avgElectricitFeedInHouseholds_kWhpHousehold;
 
 	//Rooftop solar
-	double rooftopSolarRemainingPotentialCompanies_kW;
-	double rooftopSolarRemainingPotentialHouses_kW;
+	Double rooftopSolarRemainingPotentialCompanies_kW;
+	Double rooftopSolarRemainingPotentialHouses_kW;
 	Integer nbOfSolarInstallations;
 
 	//District heating scenarios
-	double districtHeatingPrivate_h35;
-	double districtHeatingSocialHousing_h35;
-	double districtHeatingVve_h35;
-	double districtHeatingUtility_h35;
-	double districtHeatingTotal_h35;
-	double districtHeatingPrivate_h50;
-	double districtHeatingSocialHousing_h50;
-	double districtHeatingVve_h50;
-	double districtHeatingUtility_h50;
-	double districtHeatingTotal_h50;
-	double districtHeatingPrivate_totWEQ;
-	double districtHeatingSocialHousing_totWEQ;
-	double districtHeatingVve_totWEQ;
-	double districtHeatingUtility_totWEQ;
-	double districtHeatingTotal_totWEQ;
+	Double districtHeatingPrivate_h35;
+	Double districtHeatingSocialHousing_h35;
+	Double districtHeatingVve_h35;
+	Double districtHeatingUtility_h35;
+	Double districtHeatingTotal_h35;
+	Double districtHeatingPrivate_h50;
+	Double districtHeatingSocialHousing_h50;
+	Double districtHeatingVve_h50;
+	Double districtHeatingUtility_h50;
+	Double districtHeatingTotal_h50;
+	Double districtHeatingPrivate_totWEQ;
+	Double districtHeatingSocialHousing_totWEQ;
+	Double districtHeatingVve_totWEQ;
+	Double districtHeatingUtility_totWEQ;
+	Double districtHeatingTotal_totWEQ;
 
 	//WarmteTransitie plan
 	String wtpActiedoelen;
@@ -70,14 +70,14 @@ public class RegionScenarioData {
 	//WarmteTransitie strategie per buurt
 	String heatStrategy;
 	String heatStrategyChangeHistory;
-	boolean heatStrategyRealized;
+	Boolean heatStrategyRealized;
 
 	//WEQ & RES planning
-	double districtHeatingPlanned_utility_WEQ;
-	double districtHeatingPlanned_households_WEQ;
-	double total_utility_WEQ;
-	double total_households_WEQ;
-	double RESPVPlanned_kW;
-	double RESWindPlanned_kW;
+	Double districtHeatingPlanned_utility_WEQ;
+	Double districtHeatingPlanned_households_WEQ;
+	Double total_utility_WEQ;
+	Double total_households_WEQ;
+	Double RESPVPlanned_kW;
+	Double RESWindPlanned_kW;
 
 }

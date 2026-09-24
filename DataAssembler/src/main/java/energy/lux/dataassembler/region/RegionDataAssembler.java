@@ -38,6 +38,7 @@ public class RegionDataAssembler {
 
 	//Swap one of these for a project-specific subclass instead of overriding this whole class
 	@lombok.Builder.Default protected GCNeighbourhoodDataAssembler neighbourhoodAssembler = new GCNeighbourhoodDataAssembler();
+	@lombok.Builder.Default protected GCNeighbourhoodScenarioDataAssembler neighbourhoodScenarioAssembler = new GCNeighbourhoodScenarioDataAssembler();
 	@lombok.Builder.Default protected SolarFarmDataAssembler solarFarmAssembler = new SolarFarmDataAssembler();
 	@lombok.Builder.Default protected WindFarmDataAssembler windFarmAssembler = new WindFarmDataAssembler();
 	@lombok.Builder.Default protected GridNodeDataAssembler gridNodeAssembler = new GridNodeDataAssembler();
@@ -53,6 +54,7 @@ public class RegionDataAssembler {
 		System.out.println("[RegionDataAssembler] " + selection.size() + " buurten from " + sourceDir + " -> " + targetDir);
 		try {
 			neighbourhoodAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
+			neighbourhoodScenarioAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
 			solarFarmAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
 			windFarmAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
 			gridNodeAssembler.assembleData(neighbourhoodAssembler.sourceFile(sourceDir, year), sourceDir, targetDir, projectName, selection, gridnodeForecastYear);
