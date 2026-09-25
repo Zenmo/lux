@@ -1,8 +1,11 @@
 package energy.lux.uiservices.scenarios;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.uiservices.CustomCoop;
 import energy.lux.uiservices.serialization.SerializerUtil;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -70,7 +73,39 @@ public class SerializedScenario implements I_Scenario{
         // Rebuilds the live DataSets / FlowsMaps that are deliberately left out of the save.
         deserialized.f_startAfterDeserialisation();
         f_carryRapidRunDataOver(energyModel, deserialized);
+        f_carryCustomCoopOver(energyModel, deserialized);
         return deserialized;
+    }
+
+    private static EnergyCoop f_findCustomCoop(EnergyModel model) {
+        for (EnergyCoop coop : model.pop_energyCoops) {
+            if (CustomCoop.ACTOR_ID.equals(coop.p_actorID)) {
+                return coop;
+            }
+        }
+        return null;
+    }
+
+    private static void f_carryCustomCoopOver(EnergyModel previousModel, EnergyModel deserialized) {
+        EnergyCoop previousCoop = f_findCustomCoop(previousModel);
+        if (previousCoop == null || f_findCustomCoop(deserialized) != null) {
+            return;
+        }
+        Map<String, GridConnection> deserializedByUid = new HashMap<>();
+        for (GridConnection GC : deserialized.f_getAllGridConnections()) {
+            deserializedByUid.put(GC.p_uid, GC);
+        }
+        ArrayList<GridConnection> members = new ArrayList<>();
+        for (GridConnection previousGC : previousCoop.c_memberGridConnections) {
+            GridConnection GC = deserializedByUid.get(previousGC.p_uid);
+            if (GC != null) {
+                members.add(GC);
+            }
+        }
+        if (members.isEmpty()) {
+            return;
+        }
+        deserialized.f_addEnergyCoop(members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID);
     }
 
     /**
