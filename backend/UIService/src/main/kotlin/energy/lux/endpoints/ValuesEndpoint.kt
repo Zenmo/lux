@@ -19,7 +19,8 @@ import org.http4k.routing.bind
  *
  * The whole batch is applied before the single recompute, so a request carrying twenty changes runs
  * the year once. `?recompute=false` skips that run and answers the engine's own standings instead —
- * a released slider uses that cheap route to see the real fleet without paying for a year.
+ * a released slider uses that cheap route to see the real fleet without paying for a year, and a
+ * scenario pick uses it to show the scenario's presets before the year runs.
  *
  * A `coopId` in the body aims the same slider ids at that coop's members instead of the whole model, and
  * answers its standings — what an energy hub's screen sends. What a value can reach is bounded by the

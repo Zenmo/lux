@@ -1,5 +1,5 @@
 <script>
-    import { untrack } from "svelte"
+    import { tick, untrack } from "svelte"
     import "./app.css"
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
@@ -30,6 +30,7 @@
         getResults,
         postValues,
         applyValues,
+        applyScenario,
         getGeo,
         getCapacitySharing,
         postCapacitySharing,
@@ -2246,12 +2247,15 @@
         return () => cancelAnimationFrame(frameId)
     })
 
-    // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
-    // collected here and nothing reaches the model until the results column's Calculate band is pressed.
-    // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
-    // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
+    // --- STAGED INPUTS. Touching a slider no longer runs the engine: every edit is collected here and nothing
+    // reaches the model until the results column's Calculate band is pressed. That sends ONE POST /values
+    // {scenario?, values?} — the server applies the scenario's presets first and the manual values on top,
+    // then does a single batched rapid run (SimulationSession.updateValues). A scenario pick runs the year
+    // itself, see `onScenarioPick`.
     let stagedValues = $state({}) // sliderId -> value, waiting for the Calculate band
-    let stagedScenario = $state(null) // scenario UUID (or the interface's Custom sentinel), waiting for the same press
+    // The interface's Custom sentinel, or a scenario UUID while `onScenarioPick` applies it. A scenario
+    // that could not be applied stays staged, so the Calculate band sends it along with the run.
+    let stagedScenario = $state(null)
     const staged = $derived(
         Object.keys(stagedValues).length + (stagedScenario ? 1 : 0),
     )
@@ -2323,27 +2327,7 @@
             if (mine !== commitSeq) {
                 return
             } // a later commit already landed; it wins
-            if (response?.values) {
-                sliderValues = { ...sliderValues, ...response.values }
-            }
-            // Ranges derived from model state move with whatever just happened: every business switched to a
-            // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
-            // this the slider could move past what the engine can actually reach.
-            if (response?.ranges && catalog) {
-                for (const tab of catalog.tabs) {
-                    for (const group of tab.groups) {
-                        for (const def of group.sliders) {
-                            const range = response.ranges[def.id]
-                            if (range) {
-                                def.min = range[0]
-                                def.max = range[1]
-                            }
-                        }
-                    }
-                }
-                catalog = { ...catalog }
-            }
-            applyScenarioState(response)
+            showStandings(response)
             // The value is already applied in the model — resending it with the recompute would apply it
             // again, and asking a fleet already at 80.4% for 80% moves it again.
             const rest = { ...stagedValues }
@@ -2365,6 +2349,32 @@
         }
     }
 
+    /** Show the engine's own slider standings (`POST /values?recompute=false`) on the rail: the values it
+      holds, the ranges that move with the model, and the scenario the session is on. */
+    function showStandings(response) {
+        if (response?.values) {
+            sliderValues = { ...sliderValues, ...response.values }
+        }
+        // Ranges derived from model state move with whatever just happened: every business switched to a
+        // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
+        // this the slider could move past what the engine can actually reach.
+        if (response?.ranges && catalog) {
+            for (const tab of catalog.tabs) {
+                for (const group of tab.groups) {
+                    for (const def of group.sliders) {
+                        const range = response.ranges[def.id]
+                        if (range) {
+                            def.min = range[0]
+                            def.max = range[1]
+                        }
+                    }
+                }
+            }
+            catalog = { ...catalog }
+        }
+        applyScenarioState(response)
+    }
+
     async function runCalculation() {
         if (!catalog || busy) {
             return
@@ -2379,33 +2389,38 @@
         busy = true
         try {
             // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
-            const response = await postValues(dataset, body, coopId)
-            data = response
-            // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
-            // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
-            // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
-            // vehicles). Reading the standings back is the only way to show what the engine actually holds,
-            // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
-            // after a manual edit), so no separate assignment is needed here.
-            const catalogData = await getCatalog(dataset, coopId)
-            catalog = catalogData
-            catalogDataset = dataset
-            sliderValues = initSliderValues(catalogData)
-            const freshGeo = await getGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
-            if (freshGeo) {
-                geo = freshGeo
-            }
-            stagedValues = {}
-            stagedScenario = null
-            // The picture on screen has now been through a year run with every edit made so far, so the button
-            // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: the
-            // catch below leaves it standing, which is right — a failed run has simulated nothing.
-            unrunIds = new Set()
+            await runYear(body)
         } catch (err) {
             error = err.message
         } finally {
             busy = false
         }
+    }
+
+    /** The one POST /values that runs the year, and the reads that follow it. The caller holds `busy`. */
+    async function runYear(body) {
+        const response = await postValues(dataset, body, coopId)
+        data = response
+        // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
+        // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
+        // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
+        // vehicles). Reading the standings back is the only way to show what the engine actually holds,
+        // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
+        // after a manual edit), so no separate assignment is needed here.
+        const catalogData = await getCatalog(dataset, coopId)
+        catalog = catalogData
+        catalogDataset = dataset
+        sliderValues = initSliderValues(catalogData)
+        const freshGeo = await getGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
+        if (freshGeo) {
+            geo = freshGeo
+        }
+        stagedValues = {}
+        stagedScenario = null
+        // The picture on screen has now been through a year run with every edit made so far, so the button
+        // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: when the
+        // run throws, the caller's catch leaves it standing, which is right — a failed run has simulated nothing.
+        unrunIds = new Set()
     }
 
     // Header height derives from LOGO_H, not fixed padding: the header uses py-0 so the tallest child
@@ -2591,13 +2606,41 @@
         stagedValues = {}
         stagedScenario = scenarioUUID
         markUnrun(SCENARIO_EDIT)
-        // Recomputes immediately rather than waiting for the Calculate button: a scenario switches assets
-        // on/off (e.g. a neighbourhood battery, or B1/B2/B3), and those go through the grid topology the map
-        // reads — waiting would show the map out of sync with the model. The cheap apply-and-report route
-        // can't be used here either: some scenarios build a fresh model with nothing computed yet (/results
-        // would 500), so this takes the same full path as the Calculate button, just triggered earlier — no
-        // extra cost, since that recompute was going to happen regardless.
-        await runCalculation()
+        // Two steps, in this order: the scenario reaches the model and the sliders move to its presets, and
+        // only then does the year run. It runs straight away rather than waiting for the Calculate button,
+        // because a scenario switches assets on/off (e.g. a neighbourhood battery) and the map should not
+        // stay out of sync with the model. `busy` is held across both steps, so no other run can start in
+        // between.
+        const datasetId = dataset
+        busy = true
+        try {
+            // 1. Apply WITHOUT running the year; the answer is where the presets left every slider.
+            const standings = await applyScenario(datasetId, scenarioUUID)
+            if (datasetId !== dataset) {
+                // The user switched projects meanwhile. That project's load owns the screen now, and this
+                // pick is not one of its scenarios, so nothing of it is shown and no year runs.
+                stagedScenario = null
+                return
+            }
+            showStandings(standings)
+            // The scenario is in the model now. Left staged, the run below would apply it a second time.
+            stagedScenario = null
+            getGeo(datasetId)
+                .then((geoData) => {
+                    if (geoData && datasetId === dataset) {
+                        geo = geoData
+                    }
+                })
+                .catch(() => {})
+            // 2. Once the rail shows those standings, the year runs, once. Nothing is staged any more, so the
+            // run applies nothing: it only recomputes what the model already holds.
+            await tick()
+            await runYear({})
+        } catch (err) {
+            error = err.message
+        } finally {
+            busy = false
+        }
     }
 </script>
 

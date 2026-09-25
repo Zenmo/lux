@@ -113,14 +113,25 @@ abstract class LuxClient<T : RapidRunResult>(
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
         coopId: String? = null,
-    ): ValuesAppliedResponse {
-        val payload = ValuesRequest(values = valuesMap(controlIds, values), coopId = coopId).toJsonString()
+    ): ValuesAppliedResponse =
+        postWithoutRecompute(dataset, ValuesRequest(values = valuesMap(controlIds, values), coopId = coopId))
+
+    /**
+     * Apply a scenario without recomputing the year, and return the slider standings it left behind.
+     *
+     * A scenario replaces the model, and the replacement has not been run yet. The caller sends the
+     * run next, as an empty [postValues], after the sliders show the scenario's presets.
+     */
+    suspend fun applyScenario(dataset: String, scenarioUUID: String): ValuesAppliedResponse =
+        postWithoutRecompute(dataset, ValuesRequest(scenarioUUID = scenarioUUID))
+
+    private suspend fun postWithoutRecompute(dataset: String, request: ValuesRequest): ValuesAppliedResponse {
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
             parameter("recompute", "false")
             contentType(ContentType.Application.Json)
-            setBody(payload)
+            setBody(request.toJsonString())
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
