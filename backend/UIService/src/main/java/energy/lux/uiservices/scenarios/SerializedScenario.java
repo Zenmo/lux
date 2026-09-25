@@ -3,6 +3,7 @@ package energy.lux.uiservices.scenarios;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.uiservices.CustomCoop;
 import energy.lux.uiservices.serialization.SerializerUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,8 +19,6 @@ public class SerializedScenario implements I_Scenario{
     private final String scenarioInfoEnglish;
 
     private final String serializedEngineJSON;
-
-    private static final String CUSTOM_COOP_ACTOR_ID = "Custom Coop for filtered GC list";
 
     //Default constructor
     public SerializedScenario(String scenarioNameDutch, String scenarioNameEnglish, String scenarioInfoDutch, String scenarioInfoEnglish, String serializedEngineJSON){
@@ -80,7 +79,7 @@ public class SerializedScenario implements I_Scenario{
 
     private static EnergyCoop f_findCustomCoop(EnergyModel model) {
         for (EnergyCoop coop : model.pop_energyCoops) {
-            if (CUSTOM_COOP_ACTOR_ID.equals(coop.p_actorID)) {
+            if (CustomCoop.ACTOR_ID.equals(coop.p_actorID)) {
                 return coop;
             }
         }
@@ -106,7 +105,7 @@ public class SerializedScenario implements I_Scenario{
         if (members.isEmpty()) {
             return;
         }
-        deserialized.f_addEnergyCoop(members, deserialized.p_timeParameters);
+        deserialized.f_addEnergyCoop(members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID);
     }
 
     /**
