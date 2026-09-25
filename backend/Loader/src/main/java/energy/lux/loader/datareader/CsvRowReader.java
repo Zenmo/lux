@@ -23,9 +23,6 @@ import java.util.Map;
  */
 class CsvRowReader implements RowReader {
 
-    private static final String NOT_AVAILABLE = "n.a.";
-    private static final double MISSING_SENTINEL = -99999.0;
-
     private final BufferedReader reader;
     private final Map<String, Integer> headerIndex = new HashMap<>();
     private final char separator;
@@ -86,23 +83,10 @@ class CsvRowReader implements RowReader {
         return rawValue(column);
     }
 
-    /**
-     * "n.a." is how the region-model exports write a numeric they have no value for -- verified in
-     * kerncijfers_buurten_2024 (aantal_publieke_laadpalen, every row) and transformers.csv. It is read as
-     * null here, on the numeric path only: getString still hands back the literal cell.
-     *
-     * -99999 is the same thing in the other spelling, and by far the more common one: 731940 cells across
-     * 70 columns of kerncijfers_buurten_2024 carry it. Only that exact value is treated as missing, never
-     * "any negative": windturbines_{jaar}.csv's x is a real RD coordinate that is negative for 173 offshore
-     * turbines, and kerncijfers_gemeenten's *_afwijking_pct is a signed deviation, so clamping every
-     * negative would silently corrupt both.
-     */
     @Override
     public Double getDoubleN(String column) {
         String s = rawValue(column);
-        if (s == null || s.equalsIgnoreCase(NOT_AVAILABLE)) return null;
-        double value = Double.parseDouble(decimalNormalised(s));
-        return value == MISSING_SENTINEL ? null : value;
+        return s == null ? null : Double.parseDouble(decimalNormalised(s));
     }
 
     /**
@@ -120,7 +104,7 @@ class CsvRowReader implements RowReader {
     @Override
     public double getDouble(String column) {
         Double v = getDoubleN(column);
-        if (v == null) throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank or n.a.");
+        if (v == null) throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank");
         return v;
     }
 
@@ -133,7 +117,7 @@ class CsvRowReader implements RowReader {
     @Override
     public int getInt(String column) {
         Integer v = getIntN(column);
-        if (v == null) throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank or n.a.");
+        if (v == null) throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank");
         return v;
     }
 

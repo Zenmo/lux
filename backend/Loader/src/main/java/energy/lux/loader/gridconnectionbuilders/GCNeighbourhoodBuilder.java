@@ -120,6 +120,9 @@ public class GCNeighbourhoodBuilder {
 
 	protected void createVehicles(GCNeighborhood GC_NBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 
+		//How many energy assets one vehicle type is spread over: each carries an Xth of the fleet and its own trip tracker
+		final int numberOfEAPerVehicleType = 5;
+
 		//Personenauto's staan gesplitst op de data; het model telt ze voorlopig per brandstoftype bij elkaar op.
 		VehicleFleetData companyCars = nbhData.companyCars(), personalCars = nbhData.personalCars();
 
@@ -131,25 +134,27 @@ public class GCNeighbourhoodBuilder {
 
 		//Create triptrackers
 		int[] vehicleTripsIndexNrs=  {1, 37, 42, 69, 137}; // Randomly selected trip tracker numbers
+		if (vehicleTripsIndexNrs.length != numberOfEAPerVehicleType) {
+			throw new RuntimeException("vehicleTripsIndexNrs holds " + vehicleTripsIndexNrs.length + " trip tracker numbers, but every vehicle type needs exactly " + numberOfEAPerVehicleType + " of them.");
+		}
+		J_ActivityTrackerTrips[] tripTrackersVehiclesEV = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
+		//J_ActivityTrackerTrips[] tripTrackersVehiclesHydrogen = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
+		J_ActivityTrackerTrips[] tripTrackersVehiclesDiesel = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
 
-		J_ActivityTrackerTrips[] tripTrackersVehiclesEV = new J_ActivityTrackerTrips[5];
-		//J_ActivityTrackerTrips[] tripTrackersVehiclesHydrogen = new J_ActivityTrackerTrips[5];
-		J_ActivityTrackerTrips[] tripTrackersVehiclesDiesel = new J_ActivityTrackerTrips[5];
+		J_ActivityTrackerTrips[] tripTrackersVansEV = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
+		J_ActivityTrackerTrips[] tripTrackersVansHydrogen = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
+		J_ActivityTrackerTrips[] tripTrackersVansDiesel = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
 
-		J_ActivityTrackerTrips[] tripTrackersVansEV = new J_ActivityTrackerTrips[5];
-		J_ActivityTrackerTrips[] tripTrackersVansHydrogen = new J_ActivityTrackerTrips[5];
-		J_ActivityTrackerTrips[] tripTrackersVansDiesel = new J_ActivityTrackerTrips[5];
-
-		J_ActivityTrackerTrips[] tripTrackersTrucksEV = new J_ActivityTrackerTrips[5];
-		J_ActivityTrackerTrips[] tripTrackersTrucksHydrogen = new J_ActivityTrackerTrips[5];
-		J_ActivityTrackerTrips[] tripTrackersTrucksDiesel = new J_ActivityTrackerTrips[5];
+		J_ActivityTrackerTrips[] tripTrackersTrucksEV = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
+		J_ActivityTrackerTrips[] tripTrackersTrucksHydrogen = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
+		J_ActivityTrackerTrips[] tripTrackersTrucksDiesel = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
 
 		//Avg distance per year per vehicle type
 		double averageKMperYearCars = avgcData.avgAnnualTravelDistancePrivateCar_km(); // Or companyCar?
 		double averageKMperYearVans =  avgcData.avgAnnualTravelDistanceVan_km();
 		double averageKMperYearTrucks = avgcData.avgAnnualTravelDistanceTruck_km();
 
-		for (int i = 0; i < 5; i++){
+		for (int i = 0; i < numberOfEAPerVehicleType; i++){
 
 			//Create car triptrackers
 			tripTrackersVehiclesEV[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], null, null, timeParameters, timeVariables);
@@ -185,7 +190,7 @@ public class GCNeighbourhoodBuilder {
 		double timestep_h = timeParameters.getTimeStep_h();
 		double energyConsumption_kWhpkm = 0;
 		OL_VehicleType vehicleType = null;
-		J_ActivityTrackerTrips[] tripTrackers = new J_ActivityTrackerTrips[5]; // If null: the vehicle will create a new one
+		J_ActivityTrackerTrips[] tripTrackers = new J_ActivityTrackerTrips[numberOfEAPerVehicleType]; // If null: the vehicle will create a new one
 		double vehicleScaling = 0;
 
 		////Create the electric vehicles
@@ -200,7 +205,7 @@ public class GCNeighbourhoodBuilder {
 					//E car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesEV;
-					vehicleScaling = (orZero(companyCars.nbOfElectric()) + orZero(personalCars.nbOfElectric()))/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfElectric()) + orZero(personalCars.nbOfElectric())) / (double) numberOfEAPerVehicleType;
 					if (vehicleScaling < 0) {
 						System.out.println("companyCars+personalCars nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -215,7 +220,7 @@ public class GCNeighbourhoodBuilder {
 					//E van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansEV;
-					vehicleScaling = orZero(nbhData.vans().nbOfElectric())/5.0;
+					vehicleScaling = orZero(nbhData.vans().nbOfElectric()) / (double) numberOfEAPerVehicleType;
 					if (vehicleScaling < 0) {
 						System.out.println("vans().nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -230,7 +235,7 @@ public class GCNeighbourhoodBuilder {
 					//E truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksEV;
-					vehicleScaling = orZero(nbhData.trucks().nbOfElectric())/5.0;
+					vehicleScaling = orZero(nbhData.trucks().nbOfElectric()) / (double) numberOfEAPerVehicleType;
 					if (vehicleScaling < 0) {
 						System.out.println("trucks().nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -242,7 +247,7 @@ public class GCNeighbourhoodBuilder {
 					break;
 			}
 
-			for (int k = 0; k < 5; k++) {
+			for (int k = 0; k < numberOfEAPerVehicleType; k++) {
 				//Create the vehicles
 				J_EAEV EV = new J_EAEV(GC_NBH, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_r, timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTrackers[k]);
 
@@ -262,7 +267,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 car settings
 					vehicleType = OL_VehicleType.CAR;
 					//tripTrackers = tripTrackersVehiclesHydrogen;
-					vehicleScaling = (orZero(companyCars.nbOfHydrogen()) + orZero(personalCars.nbOfHydrogen()))/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfHydrogen()) + orZero(personalCars.nbOfHydrogen())) / (double) numberOfEAPerVehicleType;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionCar_kWhpkm();
 					//break;
 					continue; // --> So no h2 cars in the model (not needed for now)
@@ -271,7 +276,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansHydrogen;
-					vehicleScaling = orZero(nbhData.vans().nbOfHydrogen())/5.0;
+					vehicleScaling = orZero(nbhData.vans().nbOfHydrogen()) / (double) numberOfEAPerVehicleType;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionVan_kWhpkm();
 					break;
 
@@ -279,12 +284,12 @@ public class GCNeighbourhoodBuilder {
 					//H2 truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksHydrogen;
-					vehicleScaling = orZero(nbhData.trucks().nbOfHydrogen())/5.0;
+					vehicleScaling = orZero(nbhData.trucks().nbOfHydrogen()) / (double) numberOfEAPerVehicleType;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionTruck_kWhpkm();
 					break;
 			}
 
-			for (int k = 0; k < 5; k++) {
+			for (int k = 0; k < numberOfEAPerVehicleType; k++) {
 				//Create the vehicles
 				J_EAFuelVehicle hydrogenVehicle = new J_EAFuelVehicle(GC_NBH, energyConsumption_kWhpkm, timeParameters, vehicleScaling, vehicleType, tripTrackers[k], OL_EnergyCarriers.HYDROGEN, OL_AssetFlowCategories.hydrogenForTransport_kW);
 
@@ -301,7 +306,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesDiesel;
-					vehicleScaling = (orZero(companyCars.nbOfDiesel()) + orZero(personalCars.nbOfDiesel()) + orZero(companyCars.nbOfGasoline()) + orZero(personalCars.nbOfGasoline()) + orZero(companyCars.nbOfHybrid()) + orZero(personalCars.nbOfHybrid()))/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfDiesel()) + orZero(personalCars.nbOfDiesel()) + orZero(companyCars.nbOfGasoline()) + orZero(personalCars.nbOfGasoline()) + orZero(companyCars.nbOfHybrid()) + orZero(personalCars.nbOfHybrid())) / (double) numberOfEAPerVehicleType;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionCar_kWhpkm();
 					break;
 
@@ -309,7 +314,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansDiesel;
-					vehicleScaling = (orZero(nbhData.vans().nbOfDiesel()) + orZero(nbhData.vans().nbOfGasoline()) + orZero(nbhData.vans().nbOfHybrid()))/5.0;
+					vehicleScaling = (orZero(nbhData.vans().nbOfDiesel()) + orZero(nbhData.vans().nbOfGasoline()) + orZero(nbhData.vans().nbOfHybrid())) / (double) numberOfEAPerVehicleType;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionVan_kWhpkm();
 					break;
 
@@ -317,12 +322,12 @@ public class GCNeighbourhoodBuilder {
 					//Diesel truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksDiesel;
-					vehicleScaling = (orZero(nbhData.trucks().nbOfDiesel()) + orZero(nbhData.trucks().nbOfGasoline()) + orZero(nbhData.trucks().nbOfHybrid()))/5.0;
+					vehicleScaling = (orZero(nbhData.trucks().nbOfDiesel()) + orZero(nbhData.trucks().nbOfGasoline()) + orZero(nbhData.trucks().nbOfHybrid())) / (double) numberOfEAPerVehicleType;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionTruck_kWhpkm();
 					break;
 			}
 
-			for (int k = 0; k < 5; k++) {
+			for (int k = 0; k < numberOfEAPerVehicleType; k++) {
 				//Create the vehicles
 				J_EAFuelVehicle DieselVehicle = new J_EAFuelVehicle(GC_NBH, energyConsumption_kWhpkm, timeParameters, vehicleScaling, vehicleType, tripTrackers[k], OL_EnergyCarriers.PETROLEUM_FUEL, OL_AssetFlowCategories.petroleumFuelForTransport_kW);
 
@@ -332,7 +337,6 @@ public class GCNeighbourhoodBuilder {
 			}
 		}
 	}
-
 	protected void createHeatingAssets(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		double gasToHeat_kWhpm3 = avgcData.gas_kWhpm3() * avgcData.avgEfficiencyGasBurner_fr();
 
