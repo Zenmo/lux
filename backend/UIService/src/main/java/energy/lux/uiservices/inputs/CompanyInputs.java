@@ -7,12 +7,12 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.uiservices.catalog.CompanyEffects;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyBatterySlider;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyPVSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.CurtailmentCheckbox;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.ElectricityReductionIncreaseSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.heat.CompanyHeatingSystemsRadioButton;
 import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
@@ -35,8 +35,7 @@ public final class CompanyInputs {
      * The scenario radio, applied by {@link #applyValues} but not modelled here.
      */
     public static final String SCENARIO_RADIO_ID = "rb_scenariosPrivateUI";
-    private static final List<String> HEATING_LABELS =
-            List.of("HR ketel aardgas", "Hybride warmtepomp", "Elek. warmtepomp", "Warmtenet", "Custom");
+
     private static final List<OL_GridConnectionHeatingType> HEATING_OPTIONS = List.of(
             OL_GridConnectionHeatingType.GAS_BURNER,
             OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
@@ -101,14 +100,12 @@ public final class CompanyInputs {
     }
 
     private final GridConnection gc;
-    private final CompanyEffects.Baseline baseline;
     private final String vehicleBoundsSource;
     private final List<InputDef> inputObjects;
     private final Map<String, InputDef> byId;
 
     private CompanyInputs(EnergyModel em, GridConnection gc) {
         this.gc = gc;
-        this.baseline = CompanyEffects.baseline(em, gc);
 
         List<VehicleScenario.VehicleSlider> vehicles = VehicleScenario.companySliders(em, gc);
         this.vehicleBoundsSource = vehicles.isEmpty() ? null : vehicles.get(0).boundsSource();
@@ -135,10 +132,6 @@ public final class CompanyInputs {
         return this.inputObjects;
     }
 
-    public CompanyEffects.Baseline getBaseline() {
-        return this.baseline;
-    }
-
     public String getVehicleBoundsSource() {
         return this.vehicleBoundsSource;
     }
@@ -156,34 +149,38 @@ public final class CompanyInputs {
                         "Contr. capaciteit (af.)",
                         "grid",
                         0,
-                        baseline.physical_kW(),
+                        gc.v_liveConnectionMetaData.getPhysicalCapacity_kW(),
                         1,
-                        gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
+                        CapacitySliders.GCCapacity_kW(gc, CapacitySliders.DELIVERY),
                         "kW",
                         InputType.SLIDER,
-                        m -> gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
-                        (m, v) -> CapacitySliders.setGCCapacity(gc, v, CapacitySliders.DELIVERY),
-                        null
+                        m -> CapacitySliders.GCCapacity_kW(gc, CapacitySliders.DELIVERY),
+                        (m, v) -> CapacitySliders.setGCCapacity_kW(gc, v, CapacitySliders.DELIVERY),
+                        m -> CapacitySliders.GCCapacityRange_kW(gc)
                 ),
                 new InputDef(
                         "sl_GCCapacityCompany_Feedin",
                         "Contr. capaciteit (te.)",
                         "grid",
                         0,
-                        baseline.physical_kW(),
+                        gc.v_liveConnectionMetaData.getPhysicalCapacity_kW(),
                         1,
-                        gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
+                        CapacitySliders.GCCapacity_kW(gc, CapacitySliders.FEEDIN),
                         "kW",
                         InputType.SLIDER,
-                        m -> gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
-                        (m, v) -> CapacitySliders.setGCCapacity(gc, v, CapacitySliders.FEEDIN),
-                        null
+                        m -> CapacitySliders.GCCapacity_kW(gc, CapacitySliders.FEEDIN),
+                        (m, v) -> CapacitySliders.setGCCapacity_kW(gc, v, CapacitySliders.FEEDIN),
+                        m -> CapacitySliders.GCCapacityRange_kW(gc)
                 ),
-                new InputDef("cb_curtailmentCompany", "Curtailment opwek", "grid", 0, InputType.CHECKBOX, m -> gc.f_isAssetManagementActive(
-                        I_CurtailManagement.class
+                new InputDef(
+                        "cb_curtailmentCompany",
+                        "Curtailment opwek",
+                        "grid",
+                        0,
+                        InputType.CHECKBOX,
+                        m -> gc.f_isAssetManagementActive(I_CurtailManagement.class) ? 1: 0,
+                        (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, one)
                 )
-                ? 1
-                : 0, (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, one))
         );
     }
 
@@ -192,8 +189,9 @@ public final class CompanyInputs {
         double[] pvRange = CompanyPVSlider.companyPVRange_kWp(em, gc);
         double pvMin = Math.round(pvRange[0]);
         double pvMax = Math.round(pvRange[1]);
-        double batMin = Math.round(baseline.battery_kWh());
-        double batMax = Math.max(batMin * 2, 1000 + 1000 * Math.ceil(baseline.pv_kW() / 1000.0));
+        double[] battRange = CompanyBatterySlider.batteryRange_kWh(gc);
+        double batMin = Math.round(battRange[0]);
+        double batMax = Math.round(battRange[1]);
         return List.of(
                 new InputDef(
                         "sl_rooftopPVCompany",
@@ -202,12 +200,12 @@ public final class CompanyInputs {
                         pvMin,
                         pvMax,
                         1,
-                        CompanyEffects.installedPV_kW(gc),
+                        CompanyPVSlider.companyPV_kWp(gc),
                         "kW",
                         InputType.SLIDER,
                         m -> CompanyPVSlider.companyPV_kWp(gc),
                         (m, v) -> CompanyPVSlider.setCompanyPV_kWp(m, v, gc),
-                        m -> CompanyPVSlider.companyPVRange_kWp(gc)
+                        m -> CompanyPVSlider.companyPVRange_kWp(m, gc)
                 ),
                 new InputDef(
                         "sl_batteryCompany",
@@ -216,12 +214,12 @@ public final class CompanyInputs {
                         batMin,
                         batMax,
                         1,
-                        CompanyEffects.installedBattery_kWh(gc),
+                        CompanyBatterySlider.installedBattery_kWh(gc),
                         "kWh",
                         InputType.SLIDER,
-                        m -> CompanyEffects.installedBattery_kWh(gc),
-                        (m, v) -> CompanyBatterySlider.setBattery(m, gc, v),
-                        null
+                        m -> CompanyBatterySlider.installedBattery_kWh(gc),
+                        (m, v) -> CompanyBatterySlider.setBattery_kWh(m, v, gc),
+                        m -> CompanyBatterySlider.batteryRange_kWh(gc)
                 ),
                 new InputDef(
                         "sl_electricityDemandCompanyReduction",
@@ -230,10 +228,10 @@ public final class CompanyInputs {
                         SAVINGS_MIN,
                         SAVINGS_MAX,
                         1,
-                        CompanyEffects.electricitySavingsPct(gc),
+                        ElectricityReductionIncreaseSlider.demandSavings_pct(one),
                         "%",
                         InputType.SLIDER,
-                        m -> CompanyEffects.electricitySavingsPct(gc),
+                        m -> ElectricityReductionIncreaseSlider.demandSavings_pct(one),
                         (m, v) -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(m, v, one),
                         null
                 )
@@ -247,11 +245,11 @@ public final class CompanyInputs {
                         "rb_heatingTypePrivateUI",
                         "Warmte",
                         "heat",
-                        heatingRadioIndex(gc),
+                        CompanyHeatingSystemsRadioButton.companyHeatingTypeLabel(gc),
                         InputType.ENUM,
-                        m -> heatingRadioIndex(gc),
-                        (m, v) -> CompanyEffects.setHeatingType(m, gc, HEATING_OPTIONS.get((int) Math.round(v))),
-                        HEATING_LABELS,
+                        m -> CompanyHeatingSystemsRadioButton.companyHeatingTypeLabel(gc),
+                        (m, v) -> CompanyHeatingSystemsRadioButton.setCompanyHeatingTypeFromLabelIndex(m, v, gc),
+                        CompanyHeatingSystemsRadioButton.HEATING_LABELS,
                         List.of(4),
                         WHY_HEATING_CUSTOM
                 ),
@@ -262,10 +260,10 @@ public final class CompanyInputs {
                         SAVINGS_MIN,
                         SAVINGS_MAX,
                         1,
-                        CompanyEffects.heatSavingsPct(gc),
+                        HeatReductionIncreaseSlider.heatDemandReduction_pct(one),
                         "%",
                         InputType.SLIDER,
-                        m -> CompanyEffects.heatSavingsPct(gc),
+                        m -> HeatReductionIncreaseSlider.heatDemandReduction_pct(one),
                         (m, v) -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(m, v, one),
                         null
                 )
@@ -283,23 +281,24 @@ public final class CompanyInputs {
                         SAVINGS_MIN,
                         SAVINGS_MAX,
                         1,
-                        CompanyEffects.transportSavingsPct(gc),
+                        MobilityReductionIncreaseSlider.transportSavings_pct(one),
                         "%",
                         InputType.SLIDER,
-                        m -> CompanyEffects.transportSavingsPct(gc),
+                        m -> MobilityReductionIncreaseSlider.transportSavings_pct(one),
                         (m, v) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(m, v, one),
                         null
                 )
         );
         out.add(
-                new InputDef("cb_smartChargingCompany", "Slim laden", "mobility", 0, InputType.CHECKBOX, m -> smartChargingOn(
-                        gc
+                new InputDef(
+                        "cb_smartChargingCompany",
+                        "Slim laden",
+                        "mobility",
+                        0,
+                        InputType.CHECKBOX,
+                        m -> smartChargingOn(gc) ? 1: 0,
+                        (m, v) -> SmartChargingInput.setChargingAttitude(m, v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE, one)
                 )
-                ? 1
-                : 0, (m, v) -> SmartChargingInput.setChargingAttitude(
-                        m,
-                        v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE,
-                        one))
         );
         for (VehicleScenario.VehicleSlider v : vehicles) {
             // Bounds are the preset formulas over the connection's scenario record and do not move
@@ -466,19 +465,7 @@ public final class CompanyInputs {
     }
 
     // ------------------------------------------------------------------ readers shared with the mapper
-    /**
-     * {@code f_setSelectedGCSliders} heating-radio reader (ALCODESTART::1725439625846), verbatim mapping:
-     * GAS_BURNER 0, HYBRID_HEATPUMP 1, ELECTRIC_HEATPUMP 2, DISTRICTHEAT/LT_DISTRICTHEAT 3, else 4 (Custom).
-     */
-    private static int heatingRadioIndex(GridConnection gc) {
-        return switch (gc.f_getCurrentHeatingType()) {
-            case GAS_BURNER -> 0;
-            case HYBRID_HEATPUMP -> 1;
-            case ELECTRIC_HEATPUMP -> 2;
-            case DISTRICTHEAT, LT_DISTRICTHEAT -> 3;
-            default -> 4;
-        };
-    }
+
 
     /**
      * {@code f_setSelectedGCSliders} smart-charging reader (REMAKE_SPEC §4.3): the checkbox is on when the

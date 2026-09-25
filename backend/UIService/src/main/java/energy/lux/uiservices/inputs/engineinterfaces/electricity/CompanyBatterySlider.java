@@ -15,6 +15,13 @@ public class CompanyBatterySlider {
         return gc.p_batteryAsset != null ? gc.p_batteryAsset.getStorageCapacity_kWh() : 0;
     }
 
+    // RangeReader
+    public static double[] batteryRange_kWh(GridConnection gc) {
+        double min = Math.round(gc.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh * 1000);
+        double max = Math.max(min * 2, 1000 + 1000 * Math.ceil(gc.v_liveAssetsMetaData.totalInstalledPVPower_kW / 1000.0));
+        return new double[]{min, max};
+    }
+
     // Effect
     public static void setBattery_kWh(EnergyModel em, double setBatteryCapacity_kWh, GridConnection gc) {
         J_EAStorageElectric batteryAsset = gc.p_batteryAsset;

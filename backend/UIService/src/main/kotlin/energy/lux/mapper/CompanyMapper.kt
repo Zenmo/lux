@@ -76,7 +76,7 @@ object CompanyMapper {
             active = gc.v_isActive,
             address = gc.p_address?.address,
             owner = gc.p_ownerID,
-            physicalCapacity_kW = inputs.baseline.physical_kW(),
+            physicalCapacity_kW = gc.v_liveConnectionMetaData.physicalCapacity_kW,
             contractedDelivery_kW = gc.v_liveConnectionMetaData.contractedDeliveryCapacity_kW,
             contractedFeedin_kW = gc.v_liveConnectionMetaData.contractedFeedinCapacity_kW,
             ownedConnections = ownedConnections(gc),

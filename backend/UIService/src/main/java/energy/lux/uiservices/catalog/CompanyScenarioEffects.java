@@ -5,7 +5,9 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyBatterySlider;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyPVSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.grid.CapacitySliders;
+import energy.lux.uiservices.inputs.engineinterfaces.heat.CompanyHeatingSystemsRadioButton;
 import energy.lux.uiservices.scenarios.VehicleScenario;
 
 /**
@@ -71,7 +73,7 @@ public final class CompanyScenarioEffects {
         // Heating savings — sl_heatDemandCompanyReduction.setValue(0, true) -> no-op.
 
         // Heating type — folded direct effect; currentHeatingType == GC.f_getCurrentHeatingType() -> early-return.
-        CompanyEffects.setHeatingType(em, GC, s.getCurrentHeatingType());
+        CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, GC, s.getCurrentHeatingType());
 
         // Electricity savings — sl_electricityDemandCompanyReduction.setValue(0, true) -> no-op.
 
@@ -80,18 +82,18 @@ public final class CompanyScenarioEffects {
         double currentContractFeedinCapacity_kW = s.getCurrentContractFeedinCapacity_kW();
         double currentPhysicalConnectionCapacity_kW = s.getCurrentPhysicalConnectionCapacity_kW();
         GC.v_liveConnectionMetaData.setCapacities_kW(currentContractDeliveryCapacity_kW, currentContractFeedinCapacity_kW, currentPhysicalConnectionCapacity_kW);
-        CapacitySliders.setGCCapacity(GC, currentContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
-        CapacitySliders.setGCCapacity(GC, currentContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
+        CapacitySliders.setGCCapacity_kW(GC, currentContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
+        CapacitySliders.setGCCapacity_kW(GC, currentContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
 
         // Solar panel power — sl_rooftopPVCompany.setValue(v_minPVSlider, true); v_minPVSlider = roundToInt(
         // currentPV_kW). currentPV_kW equals the loaded PV asset's capacity -> setCapacityElectric_kW difference 0.
         int v_minPVSlider = roundToInt(s.getCurrentPV_kW());
-        CompanyEffects.setPVSystem(em, GC, v_minPVSlider);
+        CompanyPVSlider.setCompanyPV_kWp(em, v_minPVSlider, GC);
 
         // Battery capacity — sl_batteryCompany.setValue(v_minBatSlider, true); v_minBatSlider = roundToInt(
         // currentBatteryCapacity_kWh). 0 for BP -> no-op.
         int v_minBatSlider = roundToInt(s.getCurrentBatteryCapacity_kWh());
-        CompanyBatterySlider.setBattery(em, GC, v_minBatSlider);
+        CompanyBatterySlider.setBattery_kWh(em, v_minBatSlider, GC);
 
         // Curtailment — cb_curtailmentCompany.setSelected(false, false): notify=FALSE, does NOT fire removal
         // (quirk 6 asymmetry). No-op here (no curtailment loads).
@@ -132,7 +134,7 @@ public final class CompanyScenarioEffects {
 
         // Heating type — source maps plannedHeatingType->radio index->(disabled radio action). Folded to the
         // direct effect call; plannedHeatingType == currentHeatingType (loader) so f_setHeatingType early-returns.
-        CompanyEffects.setHeatingType(em, GC, s.getPlannedHeatingType());
+        CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, GC, s.getPlannedHeatingType());
 
         // Electricity savings — sl_electricityDemandCompanyReduction.setValue(0, true) -> no-op (quirk 3).
 
@@ -141,14 +143,14 @@ public final class CompanyScenarioEffects {
         double requestedContractFeedinCapacity_kW = s.getRequestedContractFeedinCapacity_kW();
         double requestedPhysicalConnectionCapacity_kW = s.getRequestedPhysicalConnectionCapacity_kW();
         GC.v_liveConnectionMetaData.setCapacities_kW(requestedContractDeliveryCapacity_kW, requestedContractFeedinCapacity_kW, requestedPhysicalConnectionCapacity_kW);
-        CapacitySliders.setGCCapacity(GC, requestedContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
-        CapacitySliders.setGCCapacity(GC, requestedContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
+        CapacitySliders.setGCCapacity_kW(GC, requestedContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
+        CapacitySliders.setGCCapacity_kW(GC, requestedContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
 
         // Solar panel power — sl_rooftopPVCompany.setValue(plannedPV_kW, true). The REAL delta (7 survey GCs).
-        CompanyEffects.setPVSystem(em, GC, s.getPlannedPV_kW());
+        CompanyPVSlider.setCompanyPV_kWp(em, s.getPlannedPV_kW(), GC);
 
         // Battery capacity — sl_batteryCompany.setValue(plannedBatteryCapacity_kWh, true). ==current for BP.
-        CompanyBatterySlider.setBattery(em, GC, s.getPlannedBatteryCapacity_kWh());
+        CompanyBatterySlider.setBattery_kWh(em, s.getPlannedBatteryCapacity_kWh(), GC);
 
         // Curtailment — cb_curtailmentCompany.setSelected(plannedCurtailment, true). plannedCurtailment always
         // false (quirk 3); notify=TRUE here vs FALSE in applyCurrentToCompany (quirk 6 asymmetry). No curtailment

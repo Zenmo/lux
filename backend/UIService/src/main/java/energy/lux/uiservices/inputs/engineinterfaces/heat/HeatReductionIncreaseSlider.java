@@ -9,7 +9,6 @@ import java.util.List;
 
 public class HeatReductionIncreaseSlider {
     // Reader
-    /// Heat
     public static double heatDemandReduction_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
         for (GridConnection gc : gcs) {
@@ -28,12 +27,6 @@ public class HeatReductionIncreaseSlider {
     }
 
     // Effect
-    /**
-     * Bedrijfs-besparing WARMTE (UI_company Level.level.xml:635 / tabHeating sl_companiesHeatDemandReduction) —
-     * VERBATIM. Schaalt elk HEAT-carrier VERBRUIKS-profiel (géén productie) met {@code (1 - pct/100)}. Onderscheidt
-     * zich van {@link #setDemandReduction} (die alleen {@code fixedConsumptionElectric_kW} schaalt) door de
-     * HEAT-carrier + niet-productie-filter. Positieve pct = besparing.
-     */
     public static void setHeatDemandReduction_pct(
             EnergyModel em,
             double demandReduction_pct,
@@ -47,6 +40,5 @@ public class HeatReductionIncreaseSlider {
                 }
             }
         }
-        // (stripped: f_setScenarioToCustom + f_resetSettings)
     }
 }

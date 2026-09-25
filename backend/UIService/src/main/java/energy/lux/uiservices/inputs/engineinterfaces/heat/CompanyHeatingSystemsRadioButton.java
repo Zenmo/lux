@@ -8,18 +8,46 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.anylogic.engine.UtilitiesCollection.findAll;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 public class CompanyHeatingSystemsRadioButton {
+    public static final List<String> HEATING_LABELS =
+            List.of("HR ketel aardgas", "Hybride warmtepomp", "Elek. warmtepomp", "Warmtenet", "Custom");
+
+    private static final Map<OL_GridConnectionHeatingType, String> HEATING_LABELS_MAP = buildHeatingLabelsMap();
+
     // Reader
-    public static OL_GridConnectionHeatingType companyHeatingType(GridConnection gc) {
-        return gc.f_getCurrentHeatingType();
+    public static double companyHeatingTypeLabel(GridConnection gc) {
+        OL_GridConnectionHeatingType heatingType = gc.f_getCurrentHeatingType();
+        return HEATING_LABELS.indexOf(HEATING_LABELS_MAP.get(heatingType));
     }
 
     // Effect
+    public static void setCompanyHeatingTypeFromLabelIndex(EnergyModel em, double v, GridConnection gc) {
+        if ((v % 1) != 0) {
+            throw new IllegalArgumentException("value for setCompanyHeatingType should be an integer");
+        }
+        if (v > HEATING_LABELS.size()) {
+            throw new IllegalArgumentException("value for setCompanyHeatingType can be at most " + HEATING_LABELS.size());
+        }
+        String heatingLabel = HEATING_LABELS.get((int)v);
+
+        // Find the first GC HeatingType for the given heating label
+        OL_GridConnectionHeatingType selectedHeatingType = HEATING_LABELS_MAP.entrySet().stream()
+                .filter(e -> e.getValue().equals(heatingLabel))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow();
+
+        setCompanyHeatingType(em, gc, selectedHeatingType);
+    }
+
     public static void setCompanyHeatingType(EnergyModel em, GridConnection gc, OL_GridConnectionHeatingType selectedHeatingType) {
         // Check if selected is not the same as previous, if not: continue with the setting of new heating type
         if (gc.f_getCurrentHeatingType() == selectedHeatingType) {
@@ -152,5 +180,19 @@ public class CompanyHeatingSystemsRadioButton {
                 new J_EAConversionGasCHP(gc, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
         }
+    }
+
+    // Helper Functions
+    private static Map<OL_GridConnectionHeatingType, String> buildHeatingLabelsMap() {
+        Map<OL_GridConnectionHeatingType, String> map = new LinkedHashMap<>();
+        map.put(OL_GridConnectionHeatingType.GAS_BURNER, HEATING_LABELS.get(0));
+        map.put(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, HEATING_LABELS.get(1));
+        map.put(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, HEATING_LABELS.get(2));
+        map.put(OL_GridConnectionHeatingType.DISTRICTHEAT, HEATING_LABELS.get(3));
+        map.put(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, HEATING_LABELS.get(3)); // Should this be custom as well?
+        map.put(OL_GridConnectionHeatingType.GAS_CHP, HEATING_LABELS.get(4));
+        map.put(OL_GridConnectionHeatingType.HYDROGENBURNER, HEATING_LABELS.get(4));
+        map.put(OL_GridConnectionHeatingType.CUSTOM, HEATING_LABELS.get(4));
+        return Collections.unmodifiableMap(map);
     }
 }
