@@ -12,6 +12,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.J_FlexProfileManagementDefault;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.DoubleCompare;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
@@ -119,6 +120,9 @@ public class GCNeighbourhoodBuilder {
 
 	protected void createVehicles(GCNeighborhood GC_NBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 
+		//Personenauto's staan gesplitst op de data; het model telt ze voorlopig per brandstoftype bij elkaar op.
+		VehicleFleetData companyCars = nbhData.companyCars(), personalCars = nbhData.personalCars();
+
 		//Time classes
 		J_TimeParameters timeParameters = energyModel.p_timeParameters;
 		J_TimeVariables timeVariables = energyModel.p_timeVariables;
@@ -196,9 +200,9 @@ public class GCNeighbourhoodBuilder {
 					//E car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesEV;
-					vehicleScaling = orZero(nbhData.nbOfElectricCars())/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfElectric()) + orZero(personalCars.nbOfElectric()))/5.0;
 					if (vehicleScaling < 0) {
-						System.out.println("(GZ_NBH.getNbOfElectricCars())/5 gives negative value! " + vehicleScaling);
+						System.out.println("companyCars+personalCars nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
 					}
 
@@ -211,9 +215,9 @@ public class GCNeighbourhoodBuilder {
 					//E van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansEV;
-					vehicleScaling = orZero(nbhData.nbOfElectricVans())/5.0;
+					vehicleScaling = orZero(nbhData.vans().nbOfElectric())/5.0;
 					if (vehicleScaling < 0) {
-						System.out.println("(GZ_NBH.getNbOfElectricVans())/5 gives negative value! " + vehicleScaling);
+						System.out.println("vans().nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
 					}
 
@@ -226,9 +230,9 @@ public class GCNeighbourhoodBuilder {
 					//E truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksEV;
-					vehicleScaling = orZero(nbhData.nbOfElectricTrucks())/5.0;
+					vehicleScaling = orZero(nbhData.trucks().nbOfElectric())/5.0;
 					if (vehicleScaling < 0) {
-						System.out.println("(GZ_NBH.getNbOfElectricTrucks())/5 gives negative value! " + vehicleScaling);
+						System.out.println("trucks().nbOfElectric()/5 gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
 					}
 
@@ -258,7 +262,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 car settings
 					vehicleType = OL_VehicleType.CAR;
 					//tripTrackers = tripTrackersVehiclesHydrogen;
-					vehicleScaling = ((double) nbhData.nbOfHydrogenCars())/5;
+					vehicleScaling = (orZero(companyCars.nbOfHydrogen()) + orZero(personalCars.nbOfHydrogen()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionCar_kWhpkm();
 					//break;
 					continue; // --> So no h2 cars in the model (not needed for now)
@@ -267,7 +271,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansHydrogen;
-					vehicleScaling = ((double) nbhData.nbOfHydrogenVans())/5;
+					vehicleScaling = orZero(nbhData.vans().nbOfHydrogen())/5.0;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionVan_kWhpkm();
 					break;
 
@@ -275,7 +279,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksHydrogen;
-					vehicleScaling = ((double) nbhData.nbOfHydrogenTrucks())/5;
+					vehicleScaling = orZero(nbhData.trucks().nbOfHydrogen())/5.0;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionTruck_kWhpkm();
 					break;
 			}
@@ -297,7 +301,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesDiesel;
-					vehicleScaling = (nbhData.nbOfDieselCars() + orZero(nbhData.nbOfHybridCars()))/5.0;
+					vehicleScaling = (orZero(companyCars.nbOfDiesel()) + orZero(personalCars.nbOfDiesel()) + orZero(companyCars.nbOfGasoline()) + orZero(personalCars.nbOfGasoline()) + orZero(companyCars.nbOfHybrid()) + orZero(personalCars.nbOfHybrid()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionCar_kWhpkm();
 					break;
 
@@ -305,7 +309,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansDiesel;
-					vehicleScaling = ((double) nbhData.nbOfDieselVans() + nbhData.nbOfHybridVans())/5;
+					vehicleScaling = (orZero(nbhData.vans().nbOfDiesel()) + orZero(nbhData.vans().nbOfGasoline()) + orZero(nbhData.vans().nbOfHybrid()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionVan_kWhpkm();
 					break;
 
@@ -313,7 +317,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksDiesel;
-					vehicleScaling = ((double) nbhData.nbOfDieselTrucks() + nbhData.nbOfHybridTrucks())/5;
+					vehicleScaling = (orZero(nbhData.trucks().nbOfDiesel()) + orZero(nbhData.trucks().nbOfGasoline()) + orZero(nbhData.trucks().nbOfHybrid()))/5.0;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionTruck_kWhpkm();
 					break;
 			}
@@ -402,7 +406,50 @@ public class GCNeighbourhoodBuilder {
 			new J_EAConversionHydrogenBurner(GCNBH, capacityThermal_kW, avgcData.avgEfficiencyHydrogenBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHydrogenBurner_degC());
 			J_EAConversionHeatPump LTHeatPump = new J_EAConversionHeatPump(GCNBH, capacityThermal_kW/3, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureElectricHeatpump_degC(), energyModel.pp_ambientTemperature_degC.getCurrentValue(), 0, 1, OL_AmbientTempType.HEAT_GRID );
 			LTHeatPump.setCOP(avgcData.avgLowTempHeatGridHPCOP());
+
+			//After the capacity sizing, so the gas burner is still sized on the full heat demand
+			applyHeatingFractions(GCNBH, nbhData, heatingManagement);
 		}
+	}
+
+	protected void applyHeatingFractions(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, J_HeatingManagementNeighborhood heatingManagement) {
+		for (OL_Sectors sector : List.of(OL_Sectors.HOUSEHOLDS, OL_Sectors.SERVICES, OL_Sectors.INDUSTRY, OL_Sectors.AGRICULTURE)) {
+			Map<OL_GridConnectionHeatingType, Double> fractions = heatingFractions(nbhData, sector);
+			List<OL_GridConnectionHeatingType> supportedTypes = heatingManagement.getHeatAssetTypes(sector);
+
+			double total = 0;
+			for (Map.Entry<OL_GridConnectionHeatingType, Double> fraction : fractions.entrySet()) {
+				if (fraction.getValue() != 0 && !supportedTypes.contains(fraction.getKey())) throw new RuntimeException("Heating fraction " + fraction.getKey() + " is " + fraction.getValue() + " for sector " + sector + " in NBH ( " + GCNBH.p_gridConnectionID + " ), but the heating management has no such asset for that sector.");
+				total += fraction.getValue();
+			}
+			if (DoubleCompare.greaterThanZero(total - 1)) throw new RuntimeException("Heating fractions for sector " + sector + " in NBH ( " + GCNBH.p_gridConnectionID + " ) add up to " + total + ", which is more than 1.");
+
+			double remainder_fr = DoubleCompare.greaterThanZero(1 - total) ? 1 - total : 0;
+			Map<OL_GridConnectionHeatingType, Double> heatingMethodPct = new HashMap<>();
+			for (OL_GridConnectionHeatingType type : supportedTypes){
+				heatingMethodPct.put(type, orZero(fractions.get(type)) * 100);
+			}
+			heatingMethodPct.merge(OL_GridConnectionHeatingType.GAS_BURNER, remainder_fr * 100, Double::sum);
+			heatingManagement.setHeatingMethodPct(sector, heatingMethodPct);
+		}
+	}
+
+	protected Map<OL_GridConnectionHeatingType, Double> heatingFractions(GCNeighbourhoodData nbhData, OL_Sectors sector) {
+		if (sector == OL_Sectors.HOUSEHOLDS) return heatingFractionMap(nbhData.householdNaturalGasBurner_fr(), nbhData.householdHybridHeatPump_fr(), nbhData.householdElectricHeatPump_fr(), nbhData.householdDistrictHeating_fr(), nbhData.householdLowTempDistrictHeating_fr());
+		if (sector == OL_Sectors.SERVICES) return heatingFractionMap(nbhData.servicesNaturalGasBurner_fr(), nbhData.servicesHybridHeatPump_fr(), nbhData.servicesElectricHeatPump_fr(), nbhData.servicesDistrictHeating_fr(), nbhData.servicesLowTempDistrictHeating_fr());
+		if (sector == OL_Sectors.INDUSTRY) return heatingFractionMap(nbhData.industryNaturalGasBurner_fr(), nbhData.industryHybridHeatPump_fr(), nbhData.industryElectricHeatPump_fr(), nbhData.industryDistrictHeating_fr(), nbhData.industryLowTempDistrictHeating_fr());
+		if (sector == OL_Sectors.AGRICULTURE) return heatingFractionMap(nbhData.agricultureNaturalGasBurner_fr(), nbhData.agricultureHybridHeatPump_fr(), nbhData.agricultureElectricHeatPump_fr(), nbhData.agricultureDistrictHeating_fr(), nbhData.agricultureLowTempDistrictHeating_fr());
+		throw new RuntimeException("No heating fractions known for sector: " + sector);
+	}
+
+	private static Map<OL_GridConnectionHeatingType, Double> heatingFractionMap(Double gasBurner_fr, Double hybridHeatPump_fr, Double electricHeatPump_fr, Double districtHeating_fr, Double lowTempDistrictHeating_fr) {
+		return new HashMap<>(Map.of(
+				OL_GridConnectionHeatingType.GAS_BURNER,        orZero(gasBurner_fr),
+				OL_GridConnectionHeatingType.HYBRID_HEATPUMP,   orZero(hybridHeatPump_fr),
+				OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, orZero(electricHeatPump_fr),
+				OL_GridConnectionHeatingType.DISTRICTHEAT,      orZero(districtHeating_fr),
+				OL_GridConnectionHeatingType.LT_DISTRICTHEAT,   orZero(lowTempDistrictHeating_fr)
+		));
 	}
 
 
@@ -413,12 +460,12 @@ public class GCNeighbourhoodBuilder {
 
 	protected void addRooftopPV(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Households
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacitySmallScale_kW()), avgcData.defaultPVOrientation(), energyModel);
-		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialSmallScale_kW();
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacityHouses_kW()), avgcData.defaultPVOrientation(), energyModel);
+		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialHouses_kW();
 
 		//Companies
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarInstalledCapacityLargeScale_kW(), avgcData.defaultPVOrientation(), energyModel);
-		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialLargeScale_kW();
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarInstalledCapacityCompanies_kW(), avgcData.defaultPVOrientation(), energyModel);
+		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialCompanies_kW();
 	}
 
 

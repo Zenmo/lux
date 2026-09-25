@@ -1,0 +1,5 @@
+neighbourhoodcode;gc_id;gc_name;owner_id;streetname;house_number;house_letter;house_addition;postalcode;city;gridnode_id;initially_active;capacity_electric_kw;connection_capacity_kw;contracted_delivery_capacity_kw;contracted_feed_in_capacity_kw;latitude;longitude;polygon
+BU05051919;WT_1;;;;;;;;;;true;2300;2300;;;51.759920249343686;4.630480723243738;
+BU05051919;WT_2;;;;;;;;;;true;2300;2300;;;51.75760153818946;4.631420171210133;
+BU05051919;WT_3;;;;;;;;;;true;2300;2300;;;51.75534012041962;4.632578911121494;
+BU05051919;WT_4;;;;;;;;;;true;2300;2300;;;51.75304895973907;4.633552181304642;

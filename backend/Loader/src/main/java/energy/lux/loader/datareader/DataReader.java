@@ -76,6 +76,9 @@ public class DataReader implements AutoCloseable {
     protected final String CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX = "Chargingstations_";
     protected final String ELECTROLYSERS_DATA_FILE_NAME_PREFIX = "Electrolysers_";
     protected final String GRIDNODES_DATA_FILE_NAME_PREFIX = "GridNodes_";
+
+    //Swap for a project-specific subclass instead of overriding this whole class.
+    protected GCNeighbourhoodDataReader gcNeighbourhoodDataReader = new GCNeighbourhoodDataReader();
     protected final String NEIGHBOURHOOD_DATA_FILE_NAME_PREFIX = "Neighbourhoods_";
     protected final String PARCELS_DATA_FILE_NAME_PREFIX = "Parcels_";
     protected final String PARKING_SPACES_DATA_FILE_NAME_PREFIX = "ParkingSpaces_";
@@ -121,6 +124,7 @@ public class DataReader implements AutoCloseable {
             setBuildingData(dataDir, project);
             setSolarfarm_data(dataDir, project);
             setWindfarm_data(dataDir, project);
+            setGCNeighbourhood_data(dataDir, project);       // must follow solar and wind: it claims the farms that belong to a buurt out of their lists
             setElectrolyser_data(dataDir, project);
             setBattery_data(dataDir, project);
             setChargingstation_data(dataDir, project);
@@ -301,7 +305,7 @@ public class DataReader implements AutoCloseable {
                 .energy_label(PBLUtil.getEnergyLabelOption(r.getString("energy_label")))
                 .pv_installed_kwp(r.getDoubleN("pv_installed_kwp"))
                 .pv_potential_kwp(r.getDoubleN("pv_potential_kwp"))
-                .pv_orientation(pvOrientationN(r.getString("pv_orientation")))
+                .pv_orientation(r.getEnum(OL_PVOrientation.class, "pv_orientation"))
                 .has_private_parking(r.getBooleanN("private_parking"))
 
                 //For PBL heating
@@ -317,10 +321,15 @@ public class DataReader implements AutoCloseable {
                 .build();
     }
 
+    protected void setGCNeighbourhood_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+        c_GCNeighbourhood_data.addAll(gcNeighbourhoodDataReader.read(dataDir, project, c_solarfarm_data, c_windfarm_data));
+    }
+
     protected void setSolarfarm_data(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, SOLARFARMS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_solarfarm_data.add(SolarfarmData.builder()
+                        .neighbourhoodcode(r.getString("neighbourhoodcode"))
                         .gc_id(r.getString("gc_id"))
                         .gc_name(r.getString("gc_name"))
                         .owner_id(r.getString("owner_id"))
@@ -332,6 +341,8 @@ public class DataReader implements AutoCloseable {
                         .city(r.getString("city"))
                         .gridnode_id(r.getString("gridnode_id"))
                         .initially_active(r.getBoolean("initially_active"))
+                        //Null when the column is absent, which every project file still is; both builders then fall back to avgc_data.defaultPVOrientation().
+                        .orientation(r.getEnum(OL_PVOrientation.class, "orientation"))
                         .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
                         .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
                         .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
@@ -348,6 +359,7 @@ public class DataReader implements AutoCloseable {
         try (RowReader r = openRowFile(dataDir, WINDFARMS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_windfarm_data.add(WindfarmData.builder()
+                        .neighbourhoodcode(r.getString("neighbourhoodcode"))
                         .gc_id(r.getString("gc_id"))
                         .gc_name(r.getString("gc_name"))
                         .owner_id(r.getString("owner_id"))
@@ -573,16 +585,6 @@ public class DataReader implements AutoCloseable {
     /** Strips the "panduid." prefix that historic BAG exports prepend to building IDs. */
     protected static String stripPanduid(String id) {
         return (id != null) ? id.replace("panduid.", "") : null;
-    }
-
-    /**
-     * Tolerant OL_PVOrientation parse: "SOUTH" and "EASTWEST" are valid; unknown/null -> null.
-     * Null causes the caller to fall back to the project default PV orientation.
-     */
-    protected static OL_PVOrientation pvOrientationN(String name) {
-        if (name == null) return null;
-        for (OL_PVOrientation o : OL_PVOrientation.values()) if (o.name().equals(name)) return o;
-        return null;
     }
 
     // ---------------------------------------------------------------- NBH access

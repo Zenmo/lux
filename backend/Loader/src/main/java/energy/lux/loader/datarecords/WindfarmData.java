@@ -7,6 +7,8 @@ package energy.lux.loader.datarecords;
 @lombok.Value
 @lombok.experimental.Accessors(fluent = true)
 public class WindfarmData {
+		//Set when this farm is an asset of a neighbourhood instead of a grid connection of its own; null for a project's own farms.
+		String neighbourhoodcode;
 		String gc_id;
 		String gc_name;
 		String owner_id;

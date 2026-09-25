@@ -27,6 +27,7 @@ java {
 dependencies {
     implementation("energy.lux:Engine:local")
     implementation("energy.lux:Loader:local")
+    implementation("energy.lux:DataAssembler:local")
     implementation("energy.lux:UIService:local")
 
     // ZormCompanyBuilderBusinesspark overrides getSurveys, which returns com.zenmo.zummon.companysurvey.Survey.
