@@ -1378,8 +1378,14 @@
         }
         ehubState.members = members
         ehubState.phase = "ACTIVE"
+        // The filter panel closes but its state is kept for as long as the hub stands, so reconfiguring the
+        // hub reopens on the filters that built it. They are cleared when the hub is closed, in
+        // `exitEnergyHub`.
+        //
+        // Clearing them here would also take the hub's coop down. There is one custom coop at a time, and
+        // clearing the filters posts a clear that removes whichever one the model carries -- which, by this
+        // point, is the hub's.
         filterOpen = false
-        clearAllFilters()
         setUiMode("EHUB")
         selectedGcId = null
         // The results column is pointed at the COOP, not at the selection. The engine then aggregates the
