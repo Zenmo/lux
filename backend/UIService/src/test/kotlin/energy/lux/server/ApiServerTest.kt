@@ -736,9 +736,10 @@ class ApiServerTest {
         val response = handler(Request(GET, "/energy-hub?dataset=businesspark"))
 
         assertEquals(OK, response.status)
+        // No hub means no coop id. That is the whole answer: a hub IS its coop, so there is nothing else to
+        // say about one that does not exist.
         val body = response.bodyString()
-        assertTrue(body.contains("\"configured\":false"), body)
-        assertTrue(body.contains("\"memberIds\":[]"), body)
+        assertTrue(body.contains("\"coopId\":null") || !body.contains("coopId"), body)
     }
 
     @Test

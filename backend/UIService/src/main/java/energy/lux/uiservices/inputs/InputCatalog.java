@@ -122,7 +122,7 @@ public final class InputCatalog {
         if (coopId == null) {
             return em.f_getAllGridConnections();
         }
-        EnergyCoop coop = findFirst(em.pop_energyCoops, c -> c.p_uid.equals(coopId));
+        EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
         if (coop == null) {
             throw new IllegalArgumentException("unknown coop: " + coopId);
         }

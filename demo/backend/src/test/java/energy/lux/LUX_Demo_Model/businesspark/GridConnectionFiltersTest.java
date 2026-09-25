@@ -108,8 +108,9 @@ public class GridConnectionFiltersTest {
     @Test
     void theAreaDrivesTheMainConnectionsAndAHubItsOwn() {
         List<GridConnection> area = em.f_getAllGridConnections();
-        List<GridConnection> hub = EnergyHubInputs.configure(em, hubMembers)
-                .coopOn(em)
+        EnergyHubInputs energyHub = new EnergyHubInputs();
+        String coopId = energyHub.configure(em, hubMembers);
+        List<GridConnection> hub = EnergyHubInputs.getCoopByUid(em, coopId)
                 .f_getMemberGridConnectionsCollectionPointer();
 
         assertEquals(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID,

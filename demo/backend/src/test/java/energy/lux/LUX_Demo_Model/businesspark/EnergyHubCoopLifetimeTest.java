@@ -59,20 +59,22 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * Configuring a hub puts exactly one coop on the model, and the hub answers to its {@code p_uid}. The
-     * hub holds that ID and looks the coop up — a stored reference could go stale without saying so.
+     * Configuring a hub puts exactly one coop on the model, and hands back the id that names it.
+     *
+     * <p>The id is the whole answer. The hub object keeps nothing, so a caller that wants the coop looks it
+     * up with that id on whichever model it is holding.
      */
     @Test
     void configuringAHubPutsOneCoopOnTheModel() {
         int before = em.pop_energyCoops.size();
 
-        EnergyHubInputs hub = EnergyHubInputs.configure(em, pick);
+        String coopId = session().configureEnergyHub(pick).getCoopId();
 
         assertEquals(before + 1, em.pop_energyCoops.size());
-        assertNotNull(hub.coopId());
-        EnergyCoop coop = hub.coopOn(em);
+        assertNotNull(coopId);
+        EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
         assertNotNull(coop, "and the lookup finds it");
-        assertEquals(hub.coopId(), coop.p_uid);
+        assertEquals(coopId, coop.p_uid);
         assertTrue(coop.f_getMemberGridConnectionsCollectionPointer().size() >= pick.size(),
                 "its members, plus whatever collective assets came with them");
     }
@@ -84,16 +86,17 @@ public class EnergyHubCoopLifetimeTest {
      */
     @Test
     void closingAHubLeavesNothingBehind() {
+        SimulationSession session = session();
         int before = em.pop_energyCoops.size();
-        EnergyHubInputs hub = EnergyHubInputs.configure(em, pick);
-        EnergyCoop coop = hub.coopOn(em);
+        String coopId = session.configureEnergyHub(pick).getCoopId();
+        EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
 
-        hub.removeFrom(em);
+        session.clearEnergyHub();
 
         assertEquals(before, em.pop_energyCoops.size(), "off the population");
         assertTrue(em.c_actors.stream().noneMatch(a -> a == coop), "and off c_actors");
-        assertNull(hub.coopId(), "with nothing left to name it by");
-        hub.removeFrom(em);
+        assertNull(EnergyHubInputs.getCoopByUid(em, coopId), "and the id finds nothing any more");
+        session.clearEnergyHub();
         assertEquals(before, em.pop_energyCoops.size());
     }
 
@@ -104,13 +107,14 @@ public class EnergyHubCoopLifetimeTest {
      */
     @Test
     void closingAHubDoesNotUndoWhatItsSlidersDid() {
-        EnergyHubInputs hub = EnergyHubInputs.configure(em, pick);
+        SimulationSession session = session();
+        session.configureEnergyHub(pick);
         GCUtility member = (GCUtility) UtilitiesCollection.findFirst(
                 em.c_gridConnections, gc -> gc.p_gridConnectionID.equals(pick.get(0)));
         assertNotNull(member);
         boolean wasActive = member.v_isActive;
 
-        hub.removeFrom(em);
+        session.clearEnergyHub();
 
         assertTrue(member.c_parentCoops.isEmpty(), "the member is unbound from the coop that is gone");
         assertEquals(wasActive, member.v_isActive, "and is otherwise untouched");
@@ -118,60 +122,49 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * A hub and a committed map filter stand at the same time, and ending one does not end the other — the
-     * arrangement the two are for, since a hub narrows the sliders AND the results and a filter only the
-     * results. The engine allows it: every loop walks {@code pop_energyCoops}.
+     * There is only ever ONE custom coop. Committing a map filter while a hub stands replaces it.
+     *
+     * <p>A hub and a filter are both a selection a user made, and the engine holds one of those at a time.
+     * Every path that makes one takes the previous one off first, so the count never goes above one.
      */
     @Test
-    void aHubAndAFilterStandTogetherAndEndSeparately() {
+    void makingASecondSelectionReplacesTheFirst() {
         SimulationSession session = session();
-        EnergyHubInputs hub = EnergyHubInputs.configure(em, pick);
+        int before = em.pop_energyCoops.size();
+
+        String hubCoopId = session.configureEnergyHub(pick).getCoopId();
+        assertEquals(before + 1, em.pop_energyCoops.size());
+
         String filterCoopId = session.configureFilterCoop(pick);
 
-        assertNotEquals(hub.coopId(), filterCoopId, "two selections, two coops");
-        assertNotNull(coopById(hub.coopId()));
-        assertNotNull(coopById(filterCoopId));
-
-        hub.removeFrom(em);
-
-        assertNull(coopById(hub.coopId()), "the hub's is gone");
-        assertNotNull(coopById(filterCoopId), "the filter's is not");
+        assertNotEquals(hubCoopId, filterCoopId, "a new selection is a new coop");
+        assertEquals(before + 1, em.pop_energyCoops.size(), "and still only one of them");
+        assertNull(EnergyHubInputs.getCoopByUid(em, hubCoopId), "the hub's coop is gone");
+        assertNotNull(EnergyHubInputs.getCoopByUid(em, filterCoopId), "the filter's took its place");
 
         session.clearFilterCoop();
-        assertNull(coopById(filterCoopId));
+        assertEquals(before, em.pop_energyCoops.size());
     }
 
     /**
-     * A hub survives the model being replaced, which is what would let a scenario press leave it standing.
+     * A hub survives the model being replaced. This is what would let a scenario press leave one standing.
      *
-     * <p>DISABLED: the coop is not rebuilt on the new model yet, so {@code coopOn} answers null after a swap.
+     * <p>The id is the caller's, so it does not change on its own. What has to become true is that the same
+     * id finds the hub's coop again on the model the press deserialized. Until then the hub has to be
+     * configured a second time.
+     *
+     * <p>DISABLED: the coop is not put back on the new model yet, so the lookup answers null after a swap.
      */
     @Test
     @Disabled("a hub's coop is not yet rebuilt on the model a scenario press deserializes")
     void aHubKeepsWorkingAfterTheModelIsReplaced() {
-        EnergyHubInputs hub = EnergyHubInputs.configure(em, pick);
-        assertNotNull(hub.coopOn(em));
+        String coopId = session().configureEnergyHub(pick).getCoopId();
+        assertNotNull(EnergyHubInputs.getCoopByUid(em, coopId), "the coop is on the model it was made for");
 
-        assertNotNull(hub.coopOn(businesspark()),
-                "the hub puts its coop back on whatever model it is handed");
-    }
+        EnergyModel afterTheScenarioPress = businesspark();
 
-    /**
-     * And it keeps the SAME id across that rebuild — the sharper of the two, because the request that
-     * presses a scenario is CARRYING the id from before the press. An id that changed mid-request would 404
-     * the slider writes and results read in that same request.
-     *
-     * <p>DISABLED alongside the one above.
-     */
-    @Test
-    @Disabled("a hub's coop id does not yet survive the model being replaced")
-    void theHubKeepsOneIdAcrossThatRebuild() {
-        EnergyHubInputs hub = EnergyHubInputs.configure(em, pick);
-        String idBefore = hub.coopId();
-
-        hub.coopOn(businesspark());
-
-        assertEquals(idBefore, hub.coopId(), "the id the interface is holding still names the hub");
+        assertNotNull(EnergyHubInputs.getCoopByUid(afterTheScenarioPress, coopId),
+                "and the same id finds it again on the model that replaced it");
     }
 
     // ------------------------------------------------------------------ helpers
@@ -191,9 +184,5 @@ public class EnergyHubCoopLifetimeTest {
         ProjectSettings project = ProjectSettingsBuilder.getProjectSettings();
         return new SimulationSession(
                 em, InputCatalog.forProject(em, project, null), "businesspark", false, "Bedrijventerrein");
-    }
-
-    private EnergyCoop coopById(String uid) {
-        return UtilitiesCollection.findFirst(em.pop_energyCoops, c -> c.p_uid.equals(uid));
     }
 }

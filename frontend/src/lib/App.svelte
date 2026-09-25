@@ -39,7 +39,6 @@
         removeCustomGc,
         removeAllCustomGcs,
         applyCustomGcValues,
-        getEnergyHub,
         configureEnergyHub,
         clearEnergyHub,
         configureFilterCoop,
@@ -1271,24 +1270,6 @@
     // are still on screen, and a value written then is still the hub's.
     let coopId = $state(null)
 
-    function applyEnergyHubState(state) {
-        ehubState.coopIds = state?.configured ? (state.coopIds ?? []) : []
-    }
-
-    /** Build the hub on the server, then read the rail back over its members. */
-    async function configureEnergyHubMembers() {
-        if (!live || ehubState.members.length < 2) {
-            return
-        }
-        try {
-            const hub = await configureEnergyHub(dataset, ehubState.members)
-            applyEnergyHubState(hub)
-            await readCatalogForScope(hub?.coopId ?? null)
-        } catch (err) {
-            ehubState.error = { key: "ehub.error.request", detail: err.message }
-        }
-    }
-
     /**
      * Re-read the rail for a scope, and drop whatever was staged for the previous one.
      *
@@ -1307,62 +1288,6 @@
         coopId = coop
         sliderValues = initSliderValues(fresh)
         stagedValues = {}
-    }
-
-    /**
-     * Re-READ the hub after a recompute — it does not need rebuilding.
-     *
-     * The engine's hub holds member ids and resolves them against whatever model it is handed, so a scenario
-     * press (which deserializes a new one) leaves it standing, exactly as it leaves the project's own
-     * catalogue standing. What does move is which connections the hub's coop covers, since a collective
-     * slider can activate one — the sliders' own standings come back with the rail's catalogue read.
-     *
-     * `widenScope` is only ever true straight after a completed year run — see `syncHubResultsScope`.
-     */
-    async function refreshEnergyHub(widenScope = false) {
-        if (!live || ehubState.phase !== "ACTIVE") {
-            return
-        }
-        try {
-            applyEnergyHubState(await getEnergyHub(dataset))
-            if (widenScope) {
-                syncHubResultsScope()
-            }
-        } catch (err) {
-            ehubState.error = { key: "ehub.error.request", detail: err.message }
-        }
-    }
-
-    /**
-     * Keep the results column pointed at the hub's CURRENT coop. It grows when a collective slider builds
-     * something: a hub's solar connection is paused at 0 capacity until then, and a paused connection is not
-     * a thing a coop read can look up.
-     *
-     * ONLY AFTER A RUN. A connection a slider just switched on has no rapid-run data of its own yet, and a
-     * coop read over it fails outright — so the column keeps aggregating over what the last run covered,
-     * which is what it is showing anyway (#213: the charts say they are older than the settings on the left).
-     * Every caller is therefore a post-recompute one.
-     *
-     * Only refreshes a scope that is already the hub's — a connection the user clicked on afterwards is theirs.
-     */
-    function syncHubResultsScope() {
-        if (!live || ehubState.phase !== "ACTIVE" || scopeSel?.kind !== "hub") {
-            return
-        }
-        const ids =
-            ehubState.coopIds.length >= 2
-                ? ehubState.coopIds
-                : ehubState.members
-        if (ids.length < 2 || sameIds(scopeSel.ids ?? [], ids)) {
-            return
-        }
-        scopeSel = {
-            type: "coop",
-            id: "ehub",
-            coopId,
-            ids: [...ids],
-            kind: "hub",
-        }
     }
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
@@ -1452,27 +1377,25 @@
             }
         }
         ehubState.members = members
-        ehubState.coopIds = [...members]
         ehubState.phase = "ACTIVE"
         filterOpen = false
         clearAllFilters()
         setUiMode("EHUB")
         selectedGcId = null
-        scopeSel = live
+        // The results column is pointed at the COOP, not at the selection. The engine then aggregates the
+        // hub's real membership, which also holds the collective connections the map does not draw. Setting
+        // it here means it is right from the first read, so there is nothing to widen afterwards.
+        scopeSel = hub
             ? {
                   type: "coop",
                   id: "ehub",
-                  ids: [...members],
+                  coopId: hub.coopId,
                   kind: "hub",
               }
             : null
-        // The hub's own tabs, and the collective connections its results have to count, both come back from
-        // the engine; `syncHubResultsScope` widens the scope once they land.
         if (hub) {
-            applyEnergyHubState(hub)
             await readCatalogForScope(hub.coopId ?? null)
         }
-        syncHubResultsScope()
     }
     // Back to selection, with the current members put back into the filter as a manual selection so the
     // screen reopens on what the hub already holds instead of on nothing.
@@ -1492,7 +1415,6 @@
     function exitEnergyHub() {
         ehubState.phase = "IDLE"
         ehubState.members = []
-        ehubState.coopIds = []
         ehubState.tab = "HUB"
         // Back to the area: the same rail, asked about every connection again.
         if (live) {
@@ -2042,7 +1964,6 @@
         // they're re-fetched after the load rather than discarded.
         ehubState.phase = "IDLE"
         ehubState.members = []
-        ehubState.coopIds = []
         ehubState.tab = "HUB"
         // The server keeps one session per dataset, so a hub can outlive this page. The screen has none, so the
         // session may not either: a hub the interface cannot see is one whose sliders it cannot take back.
@@ -2468,10 +2389,6 @@
             if (freshGeo) {
                 geo = freshGeo
             }
-            // The hub reads back the coop its results cover, which grows the moment a collective slider activates
-            // a connection. A scenario press replaces the model without disturbing the hub itself, so there is
-            // nothing to rebuild here.
-            await refreshEnergyHub(true)
             stagedValues = {}
             stagedScenario = null
             // The picture on screen has now been through a year run with every edit made so far, so the button

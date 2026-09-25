@@ -1301,10 +1301,19 @@ public class EnergyModel extends Agent {
         return gc;
     }
 
-    public EnergyCoop f_addEnergyCoop(ArrayList<GridConnection> gcList, J_TimeParameters timeParameters) {
+    /**
+     * Add a coop over the grid connections handed in.
+     *
+     * <p>The caller says what the coop is called. The name has to be set, because a contract lookup walks
+     * {@code pop_energyCoops} and compares {@code p_actorID}, and it may not be null there.
+     *
+     * @param actorId the name for the new coop
+     */
+    public EnergyCoop f_addEnergyCoop(
+            ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
         // Add energyCoop
         EnergyCoop energyCoop = add_pop_energyCoops();
-        energyCoop.p_actorID = "Custom Coop for filtered GC list";
+        energyCoop.p_actorID = actorId;
         // Connect GCs, connectionOwners and energyCoop and gather data
         /*for(GridConnection gc : gcList) {
     	if(gc.p_owner == null) {

@@ -1,5 +1,6 @@
 package energy.lux.uiservices.inputs;
 
+import energy.lux.uiservices.CustomCoop;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GCHouse;
@@ -9,59 +10,51 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 
 /**
- * An energy hub: the connections a user picked, the collective assets that come with them, and the
- * {@link EnergyCoop} the engine holds them in.
+ * The energy hub: how one is built, and what can be read back from it.
  *
- * <p>A hub serves no sliders of its own — it is a narrower set of connections for the ones the dashboard
- * already has, which is what the source does: {@code UI_EnergyHub} embeds a {@code UI_Tabs} and hands it
- * the hub's coop where the main screen hands it the model.
+ * <p>A hub serves no sliders of its own. It is a narrower set of connections for the sliders the main
+ * screen already has. The source does the same thing: {@code UI_EnergyHub} embeds a {@code UI_Tabs} and
+ * hands it the hub's coop where the main screen hands it the model.
  *
- * <p>The coop's members are the picked connections PLUS the loader's {@code EnergyHub *} solar, wind and
- * battery connections ({@code f_addSliderEAGridConnections} ends with {@code f_addMemberGCs}). Without
- * them, a solar farm the hub's own slider just built would produce outside the picture the hub is showing.
+ * <p>A hub's coop holds the connections the user picked plus the loader's {@code EnergyHub *} solar, wind
+ * and battery connections ({@code f_addSliderEAGridConnections} ends with {@code f_addMemberGCs}). Without
+ * those, a solar farm the hub's own slider just built would produce outside the picture the hub shows.
  *
- * <p><b>This class holds an ID, never the coop itself.</b> A coop lives on one {@link EnergyModel}
- * instance, so a reference to one can go stale without saying so. {@link #coopOn} looks it up by
- * {@code p_uid} on whatever model it is handed.
+ * <p><b>This class holds nothing.</b> It is made once, when the model is loaded, and is never made again.
+ * Every method is told which model to work on and which coop to work with. The coop id lives on the
+ * session, next to the one for a committed map filter, because that is the thing that comes and goes as a
+ * user builds and closes hubs.
  *
- * <p><b>KNOWN GAP:</b> a scenario press deserializes a new model and the coop does not come with it, so
- * {@link #coopOn} answers null afterwards and the hub's id stops resolving until it is configured again.
- * Being fixed separately; {@code EnergyHubCoopLifetimeTest} holds the disabled tests that specify it.
+ * <p>Nothing here keeps a copy of the membership. The coop is where the membership really lives, so a
+ * second copy could only ever disagree with it. Anything that wants to know which connections a hub covers
+ * asks the coop.
+ *
+ * <p>A scenario press replaces the model, and the coop has to be put back on the new one. That work is
+ * being done separately. {@code EnergyHubCoopLifetimeTest} holds the disabled tests for it.
  */
 public final class EnergyHubInputs {
 
-    private final List<String> memberIds;
-    private final List<String> collectiveAssetIds;
-    /** The {@code p_uid} of this hub's coop — an id to look up with, not a reference that can go stale. */
-    private String coopId;
-
-    private EnergyHubInputs(List<String> memberIds, List<String> collectiveAssetIds) {
-        this.memberIds = memberIds;
-        this.collectiveAssetIds = collectiveAssetIds;
-    }
-
     /**
-     * Build a hub from the ids a user picked on the map, and put its coop on the model.
+     * Build a hub's coop from the ids a user picked on the map, and put it on the model.
      *
      * <p>A hub is about businesses. It may hold any kind of connection except a house, it needs at least
      * two of them, and at least one of those must be a company. The interface already applies these rules
      * while the user is selecting. They are applied again here because a request can arrive without the
      * interface, and this is the only place every path goes through.
      *
+     * @return the {@code p_uid} of the new coop, which is how everything else names this hub
      * @throws IllegalArgumentException if an id is not a connection of this model, if any id is a house,
      *     if fewer than two connections are left, or if none of them is a company
      */
-    public static EnergyHubInputs configure(EnergyModel em, Collection<String> requestedIds) {
-        List<GridConnection> all = em.f_getAllGridConnections();
+    public String configure(EnergyModel em, Collection<String> requestedIds) {
         Map<String, GridConnection> byId = new LinkedHashMap<>();
-        for (GridConnection gc : all) {
+        for (GridConnection gc : em.f_getAllGridConnections()) {
             byId.put(gc.p_gridConnectionID, gc);
         }
         List<String> members = new ArrayList<>();
@@ -93,120 +86,42 @@ public final class EnergyHubInputs {
         addAsset(assets, byId.keySet(), EHUB_WIND_SLIDER_GC_ID, members);
         addAsset(assets, byId.keySet(), EHUB_BATTERY_SLIDER_GC_ID, members);
 
-        EnergyHubInputs hub = new EnergyHubInputs(List.copyOf(members), List.copyOf(assets));
-        hub.addCoopTo(em);
-        return hub;
-    }
-
-    /**
-     * The id the interface holds this hub by, and sends back on {@code GET /catalog?coop=…} and
-     * {@code POST /values}. Null once the hub has been taken down.
-     */
-    public String coopId() {
-        return this.coopId;
-    }
-
-    /**
-     * The connections the user picked, by {@code p_gridConnectionID} — what the map highlights.
-     */
-    public List<String> memberIds() {
-        return this.memberIds;
-    }
-
-    /**
-     * The hub's collective solar/wind/battery connections — the ones the {@code el_collective} sliders
-     * drive. Empty when the dataset carries none, and without a role a MEMBER is already filling.
-     */
-    public List<String> collectiveAssetIds() {
-        return this.collectiveAssetIds;
-    }
-
-    /**
-     * This hub's coop on the model handed in, or {@code null} if that model does not carry it. A LOOKUP,
-     * not a stored reference, so nothing here can point at a coop belonging to a replaced model.
-     */
-    public EnergyCoop coopOn(EnergyModel em) {
-        if (this.coopId == null) {
-            return null;
-        }
-        return findFirst(em.pop_energyCoops, c -> this.coopId.equals(c.p_uid));
-    }
-
-    /**
-     * Take this hub's coop off the model — what closing the hub's tab ends up calling. A coop left standing
-     * is one every later {@code f_updateActiveAssetsMetaData} keeps refreshing.
-     *
-     * <p><b>What the hub's sliders DID to the model stays.</b> A coop is a scope, not a container: the
-     * effects wrote to the member connections themselves, so unbinding them ({@code c_parentCoops}) leaves
-     * their assets alone. Raise rooftop PV inside a hub, close it, and that PV is still in the area totals.
-     *
-     * <p>Quiet when there is nothing to remove, since a clear can arrive after a dataset switch.
-     */
-    public void removeFrom(EnergyModel em) {
-        EnergyCoop coop = coopOn(em);
-        if (coop == null) {
-            this.coopId = null;
-            return;
-        }
-        em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables);
-        em.c_actors.remove(coop);
-        this.coopId = null;
-    }
-
-    /**
-     * Put this hub's coop on the model.
-     *
-     * <p>The coop is made from the connections the user selected. The hub's own solar, wind and battery
-     * connections are added afterwards, in a second step. The source does it in that order as well:
-     * {@code f_addSliderEAGridConnections} ends with {@code v_energyHubCoop.f_addMemberGCs(c_sliderEAGCs)},
-     * so the coop already exists by the time those connections join it.
-     */
-    private void addCoopTo(EnergyModel em) {
+        // The coop is made from the connections the user selected. The hub's own solar, wind and battery
+        // connections are added afterwards, in a second step. The source does it in that order as well:
+        // f_addSliderEAGridConnections ends with v_energyHubCoop.f_addMemberGCs(c_sliderEAGCs), so the coop
+        // already exists by the time those connections join it.
         ArrayList<GridConnection> selected = new ArrayList<>();
-        ArrayList<GridConnection> sliderConnections = new ArrayList<>();
-        for (GridConnection gc : em.f_getAllGridConnections()) {
-            if (this.memberIds.contains(gc.p_gridConnectionID)) {
-                selected.add(gc);
-            } else if (this.collectiveAssetIds.contains(gc.p_gridConnectionID)) {
-                sliderConnections.add(gc);
-            }
+        for (String id : members) {
+            selected.add(byId.get(id));
         }
-        EnergyCoop coop = em.f_addEnergyCoop(selected, em.p_timeParameters);
+        ArrayList<GridConnection> sliderConnections = new ArrayList<>();
+        for (String id : assets) {
+            sliderConnections.add(byId.get(id));
+        }
+        EnergyCoop coop = em.f_addEnergyCoop(selected, em.p_timeParameters, CustomCoop.ACTOR_ID);
         if (!sliderConnections.isEmpty()) {
             coop.f_addMemberGCs(sliderConnections, em.p_timeParameters);
         }
-        this.coopId = coop.p_uid;
+        return coop.p_uid;
     }
 
     /**
-     * Members PLUS collective assets, by {@code p_gridConnectionID}: what the hub's RESULTS aggregate over.
+     * The coop this id names on the model handed in, or {@code null} if that model does not carry it.
      *
-     * <p>ACTIVE only, which is why this takes the model. A collective connection sits PAUSED until its
-     * slider is moved above zero, and a coop read looks members up among the active ones — listing a
-     * paused one would answer the whole hub with "unknown gridConnection" instead of results.
+     * <p>A lookup, not a stored reference, so nothing can point at a coop belonging to a model that has been
+     * replaced. This is the one place a coop is found by its id. Static, because the callers that need it do
+     * not all hold a hub.
      */
-    public List<String> coopIds(EnergyModel em) {
-        Set<String> live = new LinkedHashSet<>();
-        for (GridConnection gc : getActive(em.f_getAllGridConnections())) {
-            live.add(gc.p_gridConnectionID);
+    public static EnergyCoop getCoopByUid(EnergyModel em, String coopId) {
+        if (coopId == null) {
+            return null;
         }
-        List<String> out = new ArrayList<>();
-        for (String id : this.memberIds) {
-            if (live.contains(id)) {
-                out.add(id);
-            }
-        }
-        for (String id : this.collectiveAssetIds) {
-            if (live.contains(id)) {
-                out.add(id);
-            }
-        }
-        return out;
+        return findFirst(em.pop_energyCoops, c -> coopId.equals(c.p_uid));
     }
 
     /**
-     * The loader's named asset, if this model carries it and it is not already a member — a member is in
-     * the coop anyway, so adding it again would only duplicate it.
+     * The loader's named asset, if this model carries it and it is not already a member. A member is in the
+     * coop anyway, so adding it again would only duplicate it.
      */
     private static void addAsset(
             List<String> assets,

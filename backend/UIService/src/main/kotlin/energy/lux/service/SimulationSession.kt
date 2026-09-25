@@ -15,10 +15,12 @@ import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
+import energy.lux.uiservices.CustomCoop
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.EnergyHubInputs
+import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
@@ -203,7 +205,7 @@ constructor(
             require(members.size >= 2) {
                 "energy coop needs at least 2 grid connections, got ${members.size}"
             }
-            val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters)
+            val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID)
             try {
                 resultsOfCoop(coop, members)
             } finally {
@@ -229,7 +231,7 @@ constructor(
      */
     private fun namedCoopResults(coopId: String): ResultsData {
         val (results, memberSlicesArray, memberIds) = synchronized(this) {
-            val coop = coopById(coopId)
+            val coop = EnergyHubInputs.getCoopByUid(em, coopId)
                 ?: throw IllegalArgumentException("unknown coop: $coopId")
             val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
             require(members.size >= 2) {
@@ -626,31 +628,66 @@ constructor(
     open fun getCatalog(coopId: String? = null): CatalogResponse = synchronized(this) {
         // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
         // way of looking at the model, so it keeps every page.
-        val isEnergyHub = coopId != null && coopId == energyHub?.coopId()
+        val coop = customCoop()
+        val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && isEnergyHubCoop(coop)
         CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, residential, isEnergyHub)
     }
 
     // ------------------------------------------------------------------ the energy hub
     /**
-     * The hub this session holds, or null.
+     * How a hub is built and read.
      *
-     * It lives here rather than in [catalog] because it is not a category of inputs — it serves no
-     * sliders of its own, only a narrower set of connections for the ones the mainInterface already has. It
-     * survives [em] being replaced for the same reason the catalogue does: it holds member IDS and
-     * resolves them against whatever model it is handed, so a scenario press leaves a configured hub
-     * standing, pointing at the same connections in the new instance.
+     * Made once, with the model, and never made again. It holds nothing of its own, so there is nothing in
+     * it that a scenario press could make stale. It lives here rather than in [catalog] because a hub is
+     * not a category of inputs: it serves no sliders, only a narrower set of connections for the ones the
+     * main screen already has.
      */
-    @JvmField var energyHub: EnergyHubInputs? = null
+    @JvmField val energyHub: EnergyHubInputs = EnergyHubInputs()
 
     /**
-     * The `p_uid` of the coop behind a COMMITTED MAP FILTER, or null. An id rather than the coop itself,
-     * since a coop lives on one [EnergyModel] instance and a held reference can go stale silently.
+     * The one CUSTOM coop the model carries, or null when it carries none.
      *
-     * A filter narrows only the RESULTS — the rail keeps reading the whole area, because a filter is a way
-     * of looking at the model, not of editing part of it. Which is why nothing here reaches [InputCatalog];
-     * it is only ever a [ResultsScopeRequest.NamedCoop].
+     * Nothing about it is stored here. The engine is asked every time.
+     *
+     * A model can hold several coops. The ones from the dataset describe real cooperatives and are left
+     * alone. A custom coop is one built for a selection a user made, and it carries the name
+     * `CustomCoop.ACTOR_ID`. There is at most one, because every path that makes one takes the
+     * previous one off first.
      */
-    @JvmField var filterCoopId: String? = null
+    private fun customCoop(): EnergyCoop? =
+        em.pop_energyCoops.firstOrNull { it.p_actorID == CustomCoop.ACTOR_ID }
+
+    /**
+     * Take the custom coop off the model, if there is one.
+     *
+     * Called before every path that makes a new one, so two can never stand at the same time. A coop left
+     * standing is also one that every later `f_updateActiveAssetsMetaData` keeps refreshing.
+     *
+     * What the sliders already did to the model stays. A coop is a scope, not a container, so unbinding its
+     * members leaves their assets alone.
+     */
+    private fun removeCustomCoop() {
+        val coop = customCoop() ?: return
+        em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
+        em.c_actors.remove(coop)
+    }
+
+    /**
+     * Is the custom coop an energy hub's, rather than a committed map filter's?
+     *
+     * A hub takes the loader's `EnergyHub *` solar, wind and battery connections into its coop. A filter
+     * holds only what the user selected, so it never has them. That is the difference, and it is read off
+     * the coop rather than remembered.
+     *
+     * It matters because only a hub shortens the slider rail. A filter is a way of looking at the model, so
+     * it keeps every page.
+     */
+    private fun isEnergyHubCoop(coop: EnergyCoop): Boolean =
+        coop.f_getMemberGridConnectionsCollectionPointer().any {
+            it.p_gridConnectionID == GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID
+                || it.p_gridConnectionID == GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID
+                || it.p_gridConnectionID == GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID
+        }
 
     /**
      * Commit a selection: the previous filter coop comes off and a new one goes on, because a filter whose
@@ -671,10 +708,9 @@ constructor(
         require(members.size >= 2) {
             "a coop needs at least 2 grid connections, got ${members.size}"
         }
-        clearFilterCoop()
-        val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters)
-        filterCoopId = coop.p_uid
-        coop.p_uid
+        // The old coop comes off first, so the model never carries two.
+        removeCustomCoop()
+        em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID).p_uid
     }
 
     /**
@@ -683,17 +719,8 @@ constructor(
      * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
      */
     open fun clearFilterCoop(): Unit = synchronized(this) {
-        val coop = coopById(filterCoopId)
-        if (coop != null) {
-            em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
-            em.c_actors.remove(coop)
-        }
-        filterCoopId = null
+        removeCustomCoop()
     }
-
-    /** The coop this model carries under that `p_uid`, or null. The one way a coop is ever looked up here. */
-    private fun coopById(coopId: String?): EnergyCoop? =
-        coopId?.let { id -> em.pop_energyCoops.firstOrNull { it.p_uid == id } }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
     open fun getEnergyHub(): EnergyHubState = synchronized(this) { energyHubState() }
@@ -705,8 +732,10 @@ constructor(
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
-        energyHub?.removeFrom(em)
-        energyHub = EnergyHubInputs.configure(em, ids)
+        // The old coop comes off first, so the model never carries two. That does mean a refused hub takes
+        // the previous one down with it, which is the price of the one-coop rule.
+        removeCustomCoop()
+        energyHub.configure(em, ids)
         energyHubState()
     }
 
@@ -723,20 +752,16 @@ constructor(
      * Only ever because the interface asked; a model swap no longer needs it.
      */
     open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
-        energyHub?.removeFrom(em)
-        energyHub = null
+        removeCustomCoop()
         energyHubState()
     }
 
     private fun energyHubState(): EnergyHubState {
-        val hub = energyHub ?: return EnergyHubState()
-        return EnergyHubState(
-            configured = true,
-            coopId = hub.coopId(),
-            memberIds = hub.memberIds(),
-            collectiveAssetIds = hub.collectiveAssetIds(),
-            coopIds = hub.coopIds(em),
-        )
+        val coop = customCoop() ?: return EnergyHubState()
+        if (!isEnergyHubCoop(coop)) {
+            return EnergyHubState()   // the custom coop belongs to a map filter, not to a hub
+        }
+        return EnergyHubState(coopId = coop.p_uid)
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */

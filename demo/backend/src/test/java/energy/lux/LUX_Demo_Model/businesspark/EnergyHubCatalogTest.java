@@ -155,24 +155,28 @@ public class EnergyHubCatalogTest {
 
     @Test
     void theCollectiveSlidersDriveTheHubsOwnAssetsNotTheAreas() {
-        EnergyHubState state = session().configureEnergyHub(hubMembers);
+        SimulationSession session = session();
+        String coopId = session.configureEnergyHub(hubMembers).getCoopId();
 
         // The loader creates the hub's three assets for a project with more than one company building, which
         // businesspark is. If that ever stops being true the assertion below says so instead of a page
         // silently going missing.
-        assertTrue(state.getCollectiveAssetIds().contains(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
+        List<String> inTheCoop = memberIdsOf(coopId);
+        assertTrue(inTheCoop.contains(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
                 "businesspark carries the hub's own solar connection");
-        assertFalse(state.getCollectiveAssetIds().contains(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID),
+        assertFalse(inTheCoop.contains(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID),
                 "the main screen's collective connection is not the hub's to move");
 
         // The hub's results aggregate over its members AND its collective assets
         // (f_addSliderEAGridConnections' f_addMemberGCs) — but only over connections the model has ACTIVE,
         // since that is where a coop read looks its members up. Untouched, the three collective connections
         // are paused at 0 capacity, so the coop starts as the members alone.
-        assertEquals(state.getMemberIds(), state.getCoopIds(),
+        assertTrue(inTheCoop.containsAll(hubMembers), "the picked connections are in the coop");
+        assertFalse(GridConnectionFilters.getActive(coopMembersOf(coopId)).stream()
+                        .anyMatch(gc -> gc.p_gridConnectionID
+                                .equals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID)),
                 "a collective connection nothing has built on yet is paused, and a paused connection would "
                         + "answer the whole hub with \"unknown gridConnection\"");
-        assertTrue(state.getCoopIds().containsAll(state.getMemberIds()));
     }
 
     @Test
@@ -186,12 +190,14 @@ public class EnergyHubCatalogTest {
         double areaSolarBefore = installedPv_kW(areaSolar);
 
         applyToHub(session, Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 5.0));
-        EnergyHubState after = session.getEnergyHub();
+        String coopId = session.getEnergyHub().getCoopId();
 
         assertTrue(installedPv_kW(hubSolar) > 0, "the hub's own solar connection is what got built on");
         assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9,
                 "the area's collective connection is not the hub's to move");
-        assertTrue(after.getCoopIds().contains(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID),
+        assertTrue(GridConnectionFilters.getActive(coopMembersOf(coopId)).stream()
+                        .anyMatch(gc -> gc.p_gridConnectionID
+                                .equals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID)),
                 "and now that it produces, the hub's results have to count it");
 
         applyToHub(session, Map.of(ElectricitySliderIds.LARGE_SCALE_PV_HA, 0.0));
@@ -230,8 +236,7 @@ public class EnergyHubCatalogTest {
     @Test
     void oneInputAnswersBothScopesWithoutLeaking() {
         SimulationSession session = session();
-        EnergyHubInputs configured = EnergyHubInputs.configure(em, hubMembers);
-        session.configureEnergyHub(hubMembers);
+        String coopId = session.configureEnergyHub(hubMembers).getCoopId();
 
         InputDef companyPv = null;
         for (InputDef d : modelCatalog.getInputObjects()) {
@@ -241,7 +246,8 @@ public class EnergyHubCatalogTest {
         }
         assertNotNull(companyPv, "the catalogue serves the company rooftop-PV slider");
 
-        List<GridConnection> hub = configured.coopOn(em).f_getMemberGridConnectionsCollectionPointer();
+        List<GridConnection> hub = EnergyHubInputs.getCoopByUid(em, coopId)
+                .f_getMemberGridConnectionsCollectionPointer();
         List<GridConnection> area = em.f_getAllGridConnections();
         assertEquals(hubMembers.size(), GridConnectionFilters.getActiveCompanies(hub).size(),
                 "the hub's connections are the three members");
@@ -292,10 +298,10 @@ public class EnergyHubCatalogTest {
         assertNotSame(em, replacement, "the current scenario is a hard reset — it deserializes a new model");
         session.em = replacement;
 
-        EnergyHubState after = session.getEnergyHub();
-        assertTrue(after.getConfigured(), "the hub is still configured");
-        assertEquals(hubMembers, after.getMemberIds(), "and still names the same connections");
-        assertEquals(groupsBefore, groupIds(session.getCatalog(hubCoopId(session))),
+        String coopId = session.getEnergyHub().getCoopId();
+        assertNotNull(coopId, "the hub is still configured");
+        assertTrue(memberIdsOf(coopId).containsAll(hubMembers), "and still names the same connections");
+        assertEquals(groupsBefore, groupIds(session.getCatalog(coopId)),
                 "its tabs serve the same groups, read out of the connections of the NEW model");
         assertTrue(hubSliderValue(session, ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT) >= 0,
                 "and its sliders read a real number off it");
@@ -327,8 +333,6 @@ public class EnergyHubCatalogTest {
         assertNotNull(staleCoopId);
 
         EnergyHubState cleared = session.clearEnergyHub();
-        assertFalse(cleared.getConfigured());
-        assertTrue(cleared.getMemberIds().isEmpty());
         assertNull(cleared.getCoopId(), "and nothing to name it by any more");
 
         assertThrows(IllegalArgumentException.class, () -> session.getCatalog(staleCoopId),
@@ -346,6 +350,20 @@ public class EnergyHubCatalogTest {
     /** The id of the coop this session's hub lives in — what the interface scopes its sliders by. */
     private static String hubCoopId(SimulationSession session) {
         return session.getEnergyHub().getCoopId();
+    }
+
+    /** The coop's members, read where they actually live. */
+    private static List<GridConnection> coopMembersOf(String coopId) {
+        return new ArrayList<>(EnergyHubInputs.getCoopByUid(em, coopId)
+                .f_getMemberGridConnectionsCollectionPointer());
+    }
+
+    private static List<String> memberIdsOf(String coopId) {
+        List<String> out = new ArrayList<>();
+        for (GridConnection gc : coopMembersOf(coopId)) {
+            out.add(gc.p_gridConnectionID);
+        }
+        return out;
     }
 
     private static SimulationSession session() {
