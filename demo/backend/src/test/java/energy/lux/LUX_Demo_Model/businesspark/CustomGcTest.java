@@ -536,7 +536,8 @@ public class CustomGcTest {
     }
 
     private static CatalogSlider collectiveSlider(InputCatalog catalog, String sliderId) {
-        CatalogResponse document = CatalogMapper.INSTANCE.toResponse(catalog, energyModel, null, false);
+        CatalogResponse document = CatalogMapper.INSTANCE.toResponse(
+                catalog, energyModel, null, null, false, false);
         for (CatalogTab tab : document.getTabs()) {
             for (CatalogGroup group : tab.getGroups()) {
                 for (CatalogSlider slider : group.getSliders()) {
