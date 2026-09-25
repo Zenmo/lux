@@ -30,13 +30,9 @@ public class ElectricityInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // WHICH inputs a project serves is settled here, once, against the loaded model — narrowing the
-        // connections to an energy hub later changes what they read, never how many of them there are.
         List<GridConnection> all = em.f_getAllGridConnections();
 
         inputObjects.addAll(createGCProductionAndGridBatteryInputObjects());
-        // f_initializeElectricityPages' hasHouses / hasCompanies: a project without houses has nothing for
-        // the household inputs to read or change, and their ordered collections were never built.
         if (!getHouses(all).isEmpty()) {
             inputObjects.addAll(createHouseholdInputObjects(em));
         }
@@ -49,9 +45,6 @@ public class ElectricityInputs {
 
     /// InputDef Constructors
     private List<InputDef> createGCProductionAndGridBatteryInputObjects() {
-        // Not gated. Every project the loader builds carries a slider connection for each of these — the
-        // Main set unless the dataset brought its own — and GridConnectionFilters says so out loud by
-        // throwing rather than answering "none". Which one a given screen drives is a read-time question.
         List<InputDef> inputObjects = new ArrayList<>();
         inputObjects.add(createDefaultSolarFieldSlider());
         inputObjects.add(createDefaultWindParkSlider());

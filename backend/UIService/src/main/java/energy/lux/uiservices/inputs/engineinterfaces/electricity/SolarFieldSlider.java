@@ -8,11 +8,6 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import java.util.List;
 
 public class SolarFieldSlider {
-    /**
-     * Capacity standing on the slider's own connection. {@code null} — the set of connections handed
-     * in carries no such connection — reads as nothing standing, which is what lets one slider serve
-     * a screen whose connections have no synthetic one to drive.
-     */
     public static double capacity_ha(EnergyModel em, GCEnergyProduction gc) {
         if (gc == null) {
             return 0;
@@ -32,15 +27,6 @@ public class SolarFieldSlider {
         return new double[] {min, min + 50};
     }
 
-    /**
-     * Solar already standing on every production site the slider ADDRESSES, its own synthetic connection
-     * excluded — the floor this slider adds on top of.
-     *
-     * <p>{@code productionSites} is {@code f_getAllSliderGridConnections_production()}: the model's sites for
-     * the main screen, an energy hub's own for the hub dashboard. Counting the model's here for a hub would
-     * put the area's solar farms in the hub's floor, and the first tens of hectares of the hub's slider would
-     * then move nothing at all.
-     */
     public static double nonSliderSolarFields_ha(
             EnergyModel em,
             GCEnergyProduction sliderGC,

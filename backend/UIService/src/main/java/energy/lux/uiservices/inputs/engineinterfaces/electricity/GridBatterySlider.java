@@ -6,11 +6,6 @@ import energy.lux.engine.gridconnections.GCGridBattery;
 import java.util.List;
 
 public class GridBatterySlider {
-    /**
-     * Capacity standing on the slider's own connection. {@code null} — the set of connections handed
-     * in carries no such connection — reads as nothing standing, which is what lets one slider serve
-     * a screen whose connections have no synthetic one to drive.
-     */
     public static double capacity_MWh(GCGridBattery gc) {
         if (gc == null || gc.p_batteryAsset == null) {
             return 0.0;
@@ -24,10 +19,6 @@ public class GridBatterySlider {
         return new double[] {min, min + 20};
     }
 
-    /**
-     * Storage already standing on every grid battery the slider ADDRESSES, its own synthetic connection
-     * excluded. See {@code SolarFieldSlider.nonSliderSolarFields_ha} for why the list is a parameter.
-     */
     public static double nonSliderGridBatteries_MWh(
             GCGridBattery sliderGC,
             List<GCGridBattery> gridBatteries

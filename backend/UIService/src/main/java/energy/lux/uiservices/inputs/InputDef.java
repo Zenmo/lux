@@ -5,25 +5,6 @@ import energy.lux.engine.gridconnections.GridConnection;
 
 import java.util.List;
 
-/**
- * The metadata the frontend needs to render the input field, plus the engine-side function references
- * - a {@link Reader} that reports the input's CURRENT value from live model state,
- * - an {@link Effect} that applies a new value by calling the faithful engine-interface mutation.
- *
- * <p><b>Both take a list of grid connections as well as the model.</b> The model says WHICH instance to
- * read; the list says WHICH OF ITS CONNECTIONS this input is about — every connection in it, or the
- * members of one energy hub. Neither is captured: an {@link InputCatalog} is built once per session and
- * answers for whatever model and connections it is handed, which is what lets the main dashboard's sliders
- * and the hub's be the same objects rather than two parallel sets. The list is
- * {@link InputCatalog}'s business to hand out and {@link GridConnectionFilters}' to narrow.
- *
- * <p><b>The list changes what an input READS, never whether it exists.</b> WHICH inputs a project serves
- * is settled once, when the catalog is built from the loaded model, so configuring an energy hub cannot
- * add or remove a row — the same rail is shown either way and only its values and ranges narrow.
- *
- * <p>The typed {@code GET /catalog} mapper ({@code energy.lux.mapper.CatalogMapper}) reads the record
- * components directly, so the endpoint call tree stays strongly typed.
- */
 public record InputDef(
     String id,
     String label,

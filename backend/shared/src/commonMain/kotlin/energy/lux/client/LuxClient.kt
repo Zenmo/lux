@@ -70,12 +70,6 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(DatasetList.serializer(), response.bodyAsText())
     }
 
-    /**
-     * The tab -> group -> slider document. See [energy.lux.endpoints.CatalogEndpoint].
-     *
-     * [coopId] asks for the version an energy hub's tabs serve: the same sliders, read over that coop's
-     * members. Null is the whole area.
-     */
     suspend fun fetchCatalog(dataset: String, coopId: String? = null): CatalogResponse {
         val response = http.request("$baseUrl/catalog") {
             parameter("dataset", dataset)
@@ -114,15 +108,6 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
     }
 
-    /**
-     * Apply slider values without recomputing the year, and return the engine's own slider standings
-     * (`scenarioUUID`, `values` and the model-derived `ranges`). See [energy.lux.endpoints.ValuesEndpoint].
-     *
-     * This is what a released knob calls. It carries no scenario — a scenario selection may replace
-     * the model and force a recompute, which answers [ResultsResponse] instead.
-     *
-     * [coopId] aims the same slider ids at one coop's members; see [fetchCatalog].
-     */
     suspend fun applyValues(
         dataset: String,
         controlIds: Array<String> = emptyArray(),
@@ -203,14 +188,6 @@ abstract class LuxClient<T : RapidRunResult>(
         parameter("ids", memberIds.joinToString(","))
     }
 
-    /**
-     * The same payload for a selection the server is HOLDING — an energy hub, or a committed map filter —
-     * named by its coop id instead of by its membership.
-     *
-     * The same answer [fetchCoopResultsData] gives, and the reason to prefer it whenever the selection
-     * stands: the results column re-reads after every recompute, and this sends one short id rather than a
-     * few hundred connection ids, over a coop the engine has been keeping current anyway.
-     */
     suspend fun fetchHeldCoopResultsData(dataset: String, coopId: String): ResultsData =
         fetchResultsData {
             parameter("dataset", dataset)
@@ -482,10 +459,6 @@ abstract class LuxClient<T : RapidRunResult>(
         )
     }
 
-    /**
-     * WHICH connections the energy hub this session holds is made of, and the id of the coop it lives in.
-     * Its sliders are [fetchCatalog] with that `coopId`. See [energy.lux.endpoints.EnergyHubGetEndpoint].
-     */
     suspend fun fetchEnergyHub(dataset: String): EnergyHubState {
         val response = http.request("$baseUrl/energy-hub") {
             parameter("dataset", dataset)
@@ -496,16 +469,9 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(EnergyHubState.serializer(), response.bodyAsText())
     }
 
-    /**
-     * Put a hub together from the connections a user picked, and get back the coop id its sliders are
-     * read and written by. See [energy.lux.endpoints.EnergyHubPostEndpoint].
-     *
-     * [memberIds] is an `Array`, not a `List`, for the same Kotlin/JS reason as [fetchCoopResultsData].
-     */
     suspend fun configureEnergyHub(dataset: String, memberIds: Array<String>): EnergyHubState =
         postEnergyHub(dataset, EnergyHubRequest(action = "configure", ids = memberIds.toList()))
 
-    /** Take the hub down. See [energy.lux.endpoints.EnergyHubPostEndpoint]. */
     suspend fun clearEnergyHub(dataset: String): EnergyHubState =
         postEnergyHub(dataset, EnergyHubRequest(action = "clear"))
 
@@ -522,18 +488,9 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(EnergyHubState.serializer(), response.bodyAsText())
     }
 
-    /**
-     * Make the current map selection STAND, and get back the coop id the results column then names it by.
-     * See [energy.lux.endpoints.FilterCoopPostEndpoint].
-     *
-     * Unlike a hub, this does NOT scope the sliders: a filter is a way of looking at the model, so the rail
-     * keeps reading the whole area. [memberIds] is an `Array` for the same Kotlin/JS reason as
-     * [fetchCoopResultsData].
-     */
     suspend fun configureFilterCoop(dataset: String, memberIds: Array<String>): FilterCoopState =
         postFilterCoop(dataset, FilterCoopRequest(action = "configure", ids = memberIds.toList()))
 
-    /** Drop the committed selection, and its coop with it. See [energy.lux.endpoints.FilterCoopPostEndpoint]. */
     suspend fun clearFilterCoop(dataset: String): FilterCoopState =
         postFilterCoop(dataset, FilterCoopRequest(action = "clear"))
 

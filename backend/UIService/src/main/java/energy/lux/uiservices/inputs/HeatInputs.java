@@ -31,7 +31,6 @@ public class HeatInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // The page gate, asked once of the loaded model — see ElectricityInputs.
         List<GridConnection> all = em.f_getAllGridConnections();
         if (!getHouses(all).isEmpty()) {
             inputObjects.addAll(createHouseholdInputObjects(em));

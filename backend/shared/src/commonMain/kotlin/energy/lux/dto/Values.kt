@@ -19,10 +19,6 @@ data class ValuesRequest(
     val scenarioUUID: String? = null,
     /** `inputId -> value`. Ids the catalog does not serve are ignored. */
     val values: Map<String, Double> = emptyMap(),
-    /**
-     * WHICH connections these values are about: one coop's members, or — absent — every connection the
-     * model holds. The energy hub's screen sends the id it got back from `POST /energy-hub`.
-     */
     val coopId: String? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())

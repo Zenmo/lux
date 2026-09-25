@@ -8,11 +8,6 @@ import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 
 public class WindFarmSlider {
-    /**
-     * Capacity standing on the slider's own connection. {@code null} — the set of connections handed
-     * in carries no such connection — reads as nothing standing, which is what lets one slider serve
-     * a screen whose connections have no synthetic one to drive.
-     */
     public static double capacity_MW(GCEnergyProduction gc) {
         if (gc == null) {
             return 0;
@@ -32,10 +27,6 @@ public class WindFarmSlider {
         return new double[] {min, min + 20};
     }
 
-    /**
-     * Wind already standing on every production site the slider ADDRESSES, its own synthetic connection
-     * excluded. See {@link SolarFieldSlider#nonSliderSolarFields_ha} for why the list is a parameter.
-     */
     public static double nonSliderWindFarms_MW(
             GCEnergyProduction sliderGC,
             List<GCEnergyProduction> productionSites
