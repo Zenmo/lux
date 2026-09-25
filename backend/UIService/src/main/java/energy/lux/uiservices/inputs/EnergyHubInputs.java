@@ -2,10 +2,14 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
+import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
@@ -46,19 +50,32 @@ public final class EnergyHubInputs {
     /**
      * Build a hub from the ids a user picked on the map, and put its coop on the model.
      *
-     * @throws IllegalArgumentException if an id is not a connection of this model, or fewer than two are
-     *     left — the floor the engine's aggregation has, and the one the selection screen already applies
+     * <p>A hub is about businesses. It may hold any kind of connection except a house, it needs at least
+     * two of them, and at least one of those must be a company. The interface already applies these rules
+     * while the user is selecting. They are applied again here because a request can arrive without the
+     * interface, and this is the only place every path goes through.
+     *
+     * @throws IllegalArgumentException if an id is not a connection of this model, if any id is a house,
+     *     if fewer than two connections are left, or if none of them is a company
      */
     public static EnergyHubInputs configure(EnergyModel em, Collection<String> requestedIds) {
         List<GridConnection> all = em.f_getAllGridConnections();
-        Set<String> known = new LinkedHashSet<>();
+        Map<String, GridConnection> byId = new LinkedHashMap<>();
         for (GridConnection gc : all) {
-            known.add(gc.p_gridConnectionID);
+            byId.put(gc.p_gridConnectionID, gc);
         }
         List<String> members = new ArrayList<>();
+        int companies = 0;
         for (String id : new LinkedHashSet<>(requestedIds)) {
-            if (!known.contains(id)) {
+            GridConnection gc = byId.get(id);
+            if (gc == null) {
                 throw new IllegalArgumentException("unknown gridConnection: " + id);
+            }
+            if (gc instanceof GCHouse) {
+                throw new IllegalArgumentException("a house cannot be part of an energy hub: " + id);
+            }
+            if (gc instanceof GCUtility) {
+                companies++;
             }
             members.add(id);
         }
@@ -66,12 +83,15 @@ public final class EnergyHubInputs {
             throw new IllegalArgumentException("an energy hub needs at least 2 grid connections, got "
                     + members.size());
         }
+        if (companies == 0) {
+            throw new IllegalArgumentException("an energy hub needs at least 1 company");
+        }
         // f_addSliderEAGridConnections: the hub takes in the loader's named collective connections, so its
-        // own solar/wind/battery slider has something to build on inside its own picture.
+        // own solar, wind and battery slider each have something to build on inside the hub's own picture.
         List<String> assets = new ArrayList<>();
-        addAsset(assets, known, EHUB_SOLAR_SLIDER_GC_ID, members);
-        addAsset(assets, known, EHUB_WIND_SLIDER_GC_ID, members);
-        addAsset(assets, known, EHUB_BATTERY_SLIDER_GC_ID, members);
+        addAsset(assets, byId.keySet(), EHUB_SOLAR_SLIDER_GC_ID, members);
+        addAsset(assets, byId.keySet(), EHUB_WIND_SLIDER_GC_ID, members);
+        addAsset(assets, byId.keySet(), EHUB_BATTERY_SLIDER_GC_ID, members);
 
         EnergyHubInputs hub = new EnergyHubInputs(List.copyOf(members), List.copyOf(assets));
         hub.addCoopTo(em);
@@ -133,16 +153,29 @@ public final class EnergyHubInputs {
         this.coopId = null;
     }
 
-    /** Put this hub's coop on the model: its members PLUS its collective assets. */
+    /**
+     * Put this hub's coop on the model.
+     *
+     * <p>The coop is made from the connections the user selected. The hub's own solar, wind and battery
+     * connections are added afterwards, in a second step. The source does it in that order as well:
+     * {@code f_addSliderEAGridConnections} ends with {@code v_energyHubCoop.f_addMemberGCs(c_sliderEAGCs)},
+     * so the coop already exists by the time those connections join it.
+     */
     private void addCoopTo(EnergyModel em) {
-        ArrayList<GridConnection> members = new ArrayList<>();
+        ArrayList<GridConnection> selected = new ArrayList<>();
+        ArrayList<GridConnection> sliderConnections = new ArrayList<>();
         for (GridConnection gc : em.f_getAllGridConnections()) {
-            if (this.memberIds.contains(gc.p_gridConnectionID)
-                    || this.collectiveAssetIds.contains(gc.p_gridConnectionID)) {
-                members.add(gc);
+            if (this.memberIds.contains(gc.p_gridConnectionID)) {
+                selected.add(gc);
+            } else if (this.collectiveAssetIds.contains(gc.p_gridConnectionID)) {
+                sliderConnections.add(gc);
             }
         }
-        this.coopId = em.f_addEnergyCoop(members, em.p_timeParameters).p_uid;
+        EnergyCoop coop = em.f_addEnergyCoop(selected, em.p_timeParameters);
+        if (!sliderConnections.isEmpty()) {
+            coop.f_addMemberGCs(sliderConnections, em.p_timeParameters);
+        }
+        this.coopId = coop.p_uid;
     }
 
     /**
@@ -177,7 +210,7 @@ public final class EnergyHubInputs {
      */
     private static void addAsset(
             List<String> assets,
-            Set<String> known,
+            Collection<String> known,
             String loaderAssetId,
             List<String> memberIds
     ) {

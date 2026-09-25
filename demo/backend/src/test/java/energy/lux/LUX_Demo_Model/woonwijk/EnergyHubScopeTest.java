@@ -1,45 +1,48 @@
 package energy.lux.LUX_Demo_Model.woonwijk;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.CatalogGroup;
 import energy.lux.dto.CatalogResponse;
-import energy.lux.dto.CatalogSlider;
 import energy.lux.dto.CatalogTab;
-import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
-import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.engine.gridconnections.GCUtility;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.Loader;
+import energy.lux.mapper.CatalogMapper;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * An energy hub is a SCOPE, not a different screen: it is shown the same rail as the whole area, and only
- * the values and ranges those rows report narrow to its members.
+ * Who may join an energy hub, and which pages a hub then shows.
  *
- * <p>Which sliders a project serves is settled once, when the catalog is built from the loaded model —
- * {@code f_initializeElectricityPages}' {@code hasHouses} / {@code hasCompanies} and their siblings.
- * Configuring a hub afterwards cannot add or remove a row. The residential demo is where that can be shown
- * from both sides, because it has houses AND companies: a hub of houses still serves the company page, and
- * the company sliders on it simply have no company of their own to report on or move.
+ * <p>A hub is about businesses. A house can never join one. A hub needs at least two connections, and at
+ * least one of them must be a company. Any other kind of connection may join, as long as it is drawn on the
+ * map.
  *
- * <p>One model load for the class; the write test puts its value back.
+ * <p>The residential demo is the right place for these rules. It is full of houses, so it is where a hub
+ * can most easily be built wrongly, and it also has companies, so a correct hub can be built too.
+ *
+ * <p>One model load for the class. Nothing here recomputes, so the anchor values are untouched.
  */
 public class EnergyHubScopeTest {
 
     private static EnergyModel em;
     private static InputCatalog modelCatalog;
+
+    /** Two connections that may join a hub, at least one of them a company. */
+    private static List<String> hubMembers;
+    /** Two houses, which may not. */
     private static List<String> houseMembers;
 
     @BeforeAll
@@ -52,147 +55,144 @@ public class EnergyHubScopeTest {
                 .loadAndBuild();
         modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
 
-        List<String> members = new ArrayList<>();
+        List<String> houses = new ArrayList<>();
         for (GCHouse house : em.Houses) {
-            if (house.f_isActive()) {
-                members.add(house.p_gridConnectionID);
+            if (house.f_isActive() && houses.size() < 2) {
+                houses.add(house.p_gridConnectionID);
             }
-            if (members.size() == 4) {
+        }
+        assertEquals(2, houses.size(), "the residential demo needs two active houses");
+        houseMembers = List.copyOf(houses);
+
+        // A company first, because a hub needs one, then any second connection that is not a house.
+        List<String> members = new ArrayList<>();
+        for (GCUtility company : em.UtilityConnections) {
+            if (company.v_isActive) {
+                members.add(company.p_gridConnectionID);
                 break;
             }
         }
-        assertTrue(members.size() >= 2, "the residential demo needs at least two active houses");
-        houseMembers = List.copyOf(members);
+        assertEquals(1, members.size(), "the residential demo needs an active company");
+        for (GridConnection gc : em.f_getAllGridConnections()) {
+            if (!(gc instanceof GCHouse) && !members.contains(gc.p_gridConnectionID)) {
+                members.add(gc.p_gridConnectionID);
+                break;
+            }
+        }
+        assertEquals(2, members.size(), "the residential demo needs a second connection that is not a house");
+        hubMembers = List.copyOf(members);
     }
 
     /**
-     * The same rail, row for row. This is the claim the whole design rests on: the interface renders one
-     * document with one component, and entering a hub does not reshuffle it under the user.
-     */
-    @Test
-    void aHubIsShownTheSameRailAsTheWholeArea() {
-        SimulationSession session = session();
-        CatalogResponse area = session.getCatalog(null);
-        session.configureEnergyHub(houseMembers);
-        CatalogResponse hub = session.getCatalog(hubCoopId(session));
-        assertNotNull(hub);
-
-        assertEquals(groupIds(area), groupIds(hub), "same tabs and groups, in the same order");
-        assertEquals(sliderIds(area), sliderIds(hub), "and the same sliders in each of them");
-        assertTrue(groupIds(hub).contains("el_households"), "the residential demo serves the household page");
-        assertTrue(groupIds(hub).contains("el_companies"),
-                "...and the company page too, even for a hub with no company in it — which sliders exist "
-                        + "is a property of the project, not of the hub");
-    }
-
-    /** What DOES narrow is the reading: the hub's household slider counts its four houses, not all of them. */
-    @Test
-    void theHouseholdSliderReadsTheHubsOwnHouses() {
-        SimulationSession session = session();
-        session.configureEnergyHub(houseMembers);
-
-        String pv = ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT;
-        double areaBefore = sliderValue(session.getCatalog(null), pv);
-        double hubBefore = sliderValue(session.getCatalog(hubCoopId(session)), pv);
-
-        session.updateValues(
-                new ValuesRequest(null, Map.of(pv, 100.0), hubCoopId(session)), false, hubCoopId(session));
-
-        assertEquals(100.0, sliderValue(session.getCatalog(hubCoopId(session)), pv), 0.5,
-                "every house in the hub now has PV");
-        double areaAfter = sliderValue(session.getCatalog(null), pv);
-        assertTrue(areaAfter >= areaBefore,
-                "the area counts the hub's houses too — it is one model (equal when they already had PV)");
-        assertTrue(areaAfter < 100.0,
-                "but only the hub's houses moved, so the area is nowhere near 100 % — this is the "
-                        + "assertion that would fail if the write had escaped the hub");
-
-        session.updateValues(
-                new ValuesRequest(null, Map.of(pv, hubBefore), hubCoopId(session)), false, hubCoopId(session));
-        assertEquals(areaBefore, sliderValue(session.getCatalog(null), pv), 0.5,
-                "and putting the hub's reading back puts the area's back");
-    }
-
-    /**
-     * A company slider IS served to a hub of houses — and moving it changes nothing, because the hub has no
-     * company among its connections for the effect to walk.
+     * A house cannot join a hub, and the message says which id was the problem.
      *
-     * <p>That is the guarantee, and it is a stronger one than hiding the row: it holds for any request,
-     * including a stale or hand-made body carrying the hub's coop id. What an input may reach is bounded by
-     * the connections it is handed, never by what the screen happened to draw.
+     * <p>This is checked on the server and not only in the interface, because a request can arrive without
+     * the interface.
      */
     @Test
-    void aCompanySliderOnAHubOfHousesMovesNoCompany() {
+    void aHouseCannotJoinAHub() {
         SimulationSession session = session();
-        session.configureEnergyHub(houseMembers);
 
-        String companyPv = ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT;
-        assertTrue(groupIds(session.getCatalog(hubCoopId(session))).contains("el_companies"),
-                "precondition: the hub IS served the company page");
-        double areaBefore = sliderValue(session.getCatalog(null), companyPv);
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> session.configureEnergyHub(houseMembers));
 
-        session.updateValues(
-                new ValuesRequest(null, Map.of(companyPv, 100.0), hubCoopId(session)), false, hubCoopId(session));
-
-        assertEquals(areaBefore, sliderValue(session.getCatalog(null), companyPv), 1e-9,
-                "a hub of houses cannot put PV on every company in the area");
+        assertTrue(thrown.getMessage().contains("house"), thrown.getMessage());
+        assertTrue(thrown.getMessage().contains(houseMembers.get(0)), thrown.getMessage());
     }
 
-    /** A hub of houses reads its own connections, so its company slider need not agree with the area's. */
+    /** One connection is not a hub, whatever kind it is. */
     @Test
-    void theHubAndTheAreaAnswerSeparately() {
+    void aHubNeedsTwoConnections() {
         SimulationSession session = session();
-        session.configureEnergyHub(houseMembers);
 
-        String pv = ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT;
-        session.updateValues(
-                new ValuesRequest(null, Map.of(pv, 100.0), hubCoopId(session)), false, hubCoopId(session));
-        assertNotEquals(
-                sliderValue(session.getCatalog(hubCoopId(session)), pv),
-                sliderValue(session.getCatalog(null), pv),
-                "one slider, two readings — the whole point of scoping by connections");
+        assertThrows(IllegalArgumentException.class,
+                () -> session.configureEnergyHub(List.of(hubMembers.get(0))));
     }
 
-    /** The id of the coop this session's hub lives in — what the interface scopes its sliders by. */
-    private static String hubCoopId(SimulationSession session) {
-        return session.getEnergyHub().getCoopId();
+    /** Two connections are not enough on their own. One of them has to be a company. */
+    @Test
+    void aHubNeedsACompany() {
+        SimulationSession session = session();
+        List<String> withoutACompany = new ArrayList<>();
+        for (GridConnection gc : em.f_getAllGridConnections()) {
+            if (!(gc instanceof GCHouse) && !(gc instanceof GCUtility) && withoutACompany.size() < 2) {
+                withoutACompany.add(gc.p_gridConnectionID);
+            }
+        }
+        if (withoutACompany.size() < 2) {
+            return;   // this dataset has no two non-house, non-company connections to try it with
+        }
+
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> session.configureEnergyHub(withoutACompany));
+
+        assertTrue(thrown.getMessage().contains("company"), thrown.getMessage());
     }
+
+    /**
+     * A hub shows the company pages and the collective page. It does not show the household pages.
+     *
+     * <p>A hub is about businesses, so the household rows have nothing to say on it. The whole area still
+     * shows them, which is the other half of the claim: the rail is shortened for the hub only, and the
+     * main screen is untouched.
+     */
+    @Test
+    void aHubShowsCompanyAndCollectivePagesOnly() {
+        SimulationSession session = session();
+        String coopId = session.configureEnergyHub(hubMembers).getCoopId();
+
+        Set<String> hubGroups = groupIds(session.getCatalog(coopId));
+        Set<String> areaGroups = groupIds(session.getCatalog(null));
+
+        assertTrue(hubGroups.contains("el_companies"), hubGroups.toString());
+        assertTrue(hubGroups.contains("el_collective"), hubGroups.toString());
+        for (String household : List.of("el_households", "wm_households", "mob_households1",
+                "mob_households2")) {
+            assertFalse(hubGroups.contains(household), household + " should not be on a hub: " + hubGroups);
+        }
+
+        assertTrue(areaGroups.contains("el_households"), "the whole area still shows its household pages");
+        assertTrue(areaGroups.size() > hubGroups.size(), areaGroups + " vs " + hubGroups);
+    }
+
+    /**
+     * Naming a coop is not on its own a reason to shorten the rail. Only the HUB shortens it.
+     *
+     * <p>A committed map filter has a coop too. A filter is a way of looking at the model, not a way of
+     * editing part of it, so it keeps every page. Told apart by "is a coop named at all", every filter would
+     * quietly lose the household pages.
+     *
+     * <p>Asked of the mapper rather than of the session, because the same coop can be read both ways here.
+     * A filter coop cannot serve a catalogue at all: it holds only the connections the user selected, and
+     * the collective sliders need a slider connection in scope. A hub's coop has them because the hub adds
+     * them; a filter's never will.
+     */
+    @Test
+    void onlyTheHubShortensTheRail() {
+        SimulationSession session = session();
+        String coopId = session.configureEnergyHub(hubMembers).getCoopId();
+
+        Set<String> asHub = groupIds(
+                CatalogMapper.INSTANCE.toResponse(modelCatalog, em, coopId, null, true, true));
+        Set<String> asAnyCoop = groupIds(
+                CatalogMapper.INSTANCE.toResponse(modelCatalog, em, coopId, null, true, false));
+
+        assertTrue(asAnyCoop.contains("el_households"), asAnyCoop.toString());
+        assertFalse(asHub.contains("el_households"), asHub.toString());
+        assertEquals(groupIds(session.getCatalog(null)), asAnyCoop, "the same rail as the whole area");
+    }
+
+    // ------------------------------------------------------------------ helpers
 
     private static SimulationSession session() {
         return new SimulationSession(em, modelCatalog, "woonwijk", true, "Woonwijk");
     }
 
-    /** The value the document reports for one slider. Fails loudly if it does not serve it. */
-    private static double sliderValue(CatalogResponse catalog, String sliderId) {
-        for (CatalogTab tab : catalog.getTabs()) {
-            for (CatalogGroup group : tab.getGroups()) {
-                for (CatalogSlider slider : group.getSliders()) {
-                    if (sliderId.equals(slider.getId())) {
-                        return slider.getValue();
-                    }
-                }
-            }
-        }
-        throw new AssertionError("catalogue does not serve " + sliderId);
-    }
-
-    private static List<String> groupIds(CatalogResponse catalog) {
-        List<String> out = new ArrayList<>();
-        for (CatalogTab tab : catalog.getTabs()) {
-            for (CatalogGroup group : tab.getGroups()) {
-                out.add(group.getId());
-            }
-        }
-        return out;
-    }
-
-    private static Set<String> sliderIds(CatalogResponse catalog) {
+    private static Set<String> groupIds(CatalogResponse catalog) {
         Set<String> out = new LinkedHashSet<>();
         for (CatalogTab tab : catalog.getTabs()) {
             for (CatalogGroup group : tab.getGroups()) {
-                for (CatalogSlider slider : group.getSliders()) {
-                    out.add(slider.getId());
-                }
+                out.add(group.getId());
             }
         }
         return out;

@@ -73,6 +73,7 @@
         applyFilters,
         buildFacts,
         filterDef,
+        canJoinEnergyHub,
         filterMenu,
         presenceOf,
     } from "./filters"
@@ -810,7 +811,13 @@
     )
     const gridLoopIds = $derived(new Set(ringNodeIds.map(String)))
     const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
-    const filterMenuRows = $derived(filterMenu(presence))
+    /** True while the user is choosing the buildings for a hub (`OL_UIMode.EHUBSELECTION`). */
+    const hubSelectionMode = $derived(ehubState.phase === "SELECTING")
+    const filterMenuRows = $derived(filterMenu(presence, hubSelectionMode))
+    /** The connections a hub may hold, by id — used to narrow whatever the filter selects. */
+    const hubEligibleIds = $derived(
+        new Set(gcFacts.filter(canJoinEnergyHub).map((fact) => fact.id)),
+    )
     const pickers = $derived({
         loops: filterLoops,
         manualSelected,
@@ -818,7 +825,18 @@
         regions: filterRegions,
     })
     const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
-    const selectionIds = $derived(filterResult.ids)
+    /**
+     * Who the filter currently selects.
+     *
+     * While a hub is being put together this is narrowed to the connections a hub may hold. The narrowing is
+     * silent on purpose: the filters themselves still work as they always do, so a user can pick a
+     * neighbourhood or a grid loop and simply gets the part of it that can join a hub.
+     */
+    const selectionIds = $derived(
+        hubSelectionMode
+            ? filterResult.ids.filter((id) => hubEligibleIds.has(id))
+            : filterResult.ids,
+    )
     const filterPrompt = $derived(
         filterResult.promptKey ? t(filterResult.promptKey) : null,
     )
@@ -1074,7 +1092,12 @@
     // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
     function onFilterMapClick(click) {
         if (manualMode) {
-            const ids = clickedConnIds(click)
+            let ids = clickedConnIds(click)
+            // While a hub is being put together, clicking a house does nothing. The click is dropped here
+            // rather than filtered later, so the building never lights up as selected.
+            if (hubSelectionMode) {
+                ids = ids.filter((id) => hubEligibleIds.has(id))
+            }
             if (ids.length) {
                 toggleManualIds(ids)
             }

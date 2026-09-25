@@ -624,7 +624,10 @@ constructor(
      */
     @JvmOverloads
     open fun getCatalog(coopId: String? = null): CatalogResponse = synchronized(this) {
-        CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, residential)
+        // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
+        // way of looking at the model, so it keeps every page.
+        val isEnergyHub = coopId != null && coopId == energyHub?.coopId()
+        CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, residential, isEnergyHub)
     }
 
     // ------------------------------------------------------------------ the energy hub

@@ -293,6 +293,21 @@ export interface ResultsGcRow {
 }
 
 /** The engine grid-connection class names this frontend distinguishes. */
+/**
+ * Can this connection be part of an energy hub?
+ *
+ * A hub is about businesses, so a house can never join one. Everything else can, as long as it is drawn on
+ * the map. The map check keeps out the area's own slider connections: the loader builds them at latitude
+ * and longitude 0, so they have no GIS object and a user can never point at them.
+ *
+ * A hub also needs at least two of these and at least one company, but that is a rule about the whole
+ * selection rather than about one connection. The server checks it as well, because a request can arrive
+ * without the interface.
+ */
+export function canJoinEnergyHub(fact: GcFacts): boolean {
+    return fact.type !== GC_TYPE_HOUSE && fact.hasGisObject
+}
+
 export const GC_TYPE_HOUSE = "GCHouse"
 export const GC_TYPE_UTILITY = "GCUtility"
 
@@ -394,7 +409,18 @@ export interface FilterMenuRow {
  * here: it's the panel's own button, not a dropdown row. `GRIDTOPOLOGY_SELECTEDLOOP` is the one row that
  * is left out altogether when its gate fails.
  */
-export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
+/**
+ * Build the filter menu.
+ *
+ * [energyHubSelection] is true while the user is choosing the buildings for an energy hub. A hub cannot
+ * hold houses, so the menu then leaves out the rows that only select houses. The other rows stay, because a
+ * neighbourhood or a grid loop is still a useful way to pick companies. What those rows select is narrowed
+ * afterwards, by [canJoinEnergyHub].
+ */
+export function filterMenu(
+    presence: PresenceFacts,
+    energyHubSelection = false,
+): readonly FilterMenuRow[] {
     const row = (id: FilterId, gate: boolean): FilterMenuRow => {
         const def = filterDef(id)
         if (def.dataSource === "blocked") {
@@ -422,7 +448,8 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
             count,
         }))
     return [
-        row("HOUSES", presence.houses > 0),
+        // A hub cannot hold houses, so the houses row is gone while one is being put together.
+        ...(energyHubSelection ? [] : [row("HOUSES", presence.houses > 0)]),
         row("COMPANIES", presence.companies > 0),
         row("DETAILED", presence.detailed > 0),
         row("SELECTED_NEIGHBORHOOD", presence.regions > 0),
