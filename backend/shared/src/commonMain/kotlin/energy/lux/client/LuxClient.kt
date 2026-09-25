@@ -3,6 +3,8 @@ package energy.lux.client
 import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
+import energy.lux.dto.FilterCoopRequest
+import energy.lux.dto.FilterCoopState
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.CapacitySharingMutation
@@ -15,6 +17,8 @@ import energy.lux.dto.CoopResponse
 import energy.lux.dto.CustomGcRequest
 import energy.lux.dto.CustomGcResponse
 import energy.lux.dto.DatasetList
+import energy.lux.dto.EnergyHubRequest
+import energy.lux.dto.EnergyHubState
 import energy.lux.dto.GeoResponse
 import energy.lux.dto.TripConfigRequest
 import energy.lux.dto.RapidRunResult
@@ -66,10 +70,10 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(DatasetList.serializer(), response.bodyAsText())
     }
 
-    /** See [energy.lux.endpoints.CatalogEndpoint]. */
-    suspend fun fetchCatalog(dataset: String): CatalogResponse {
+    suspend fun fetchCatalog(dataset: String, coopId: String? = null): CatalogResponse {
         val response = http.request("$baseUrl/catalog") {
             parameter("dataset", dataset)
+            if (coopId != null) parameter("coop", coopId)
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
@@ -89,8 +93,9 @@ abstract class LuxClient<T : RapidRunResult>(
         scenarioUUID: String? = null,
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
+        coopId: String? = null,
     ): ResultsResponse {
-        val payload = ValuesRequest(scenarioUUID, valuesMap(controlIds, values)).toJsonString()
+        val payload = ValuesRequest(scenarioUUID, valuesMap(controlIds, values), coopId).toJsonString()
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
@@ -103,19 +108,13 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
     }
 
-    /**
-     * Apply slider values without recomputing the year, and return the engine's own slider standings
-     * (`scenarioUUID`, `values` and the model-derived `ranges`). See [energy.lux.endpoints.ValuesEndpoint].
-     *
-     * This is what a released knob calls. It carries no scenario; [applyScenario] is the same route
-     * for a scenario pick.
-     */
     suspend fun applyValues(
         dataset: String,
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
+        coopId: String? = null,
     ): ValuesAppliedResponse =
-        postWithoutRecompute(dataset, ValuesRequest(values = valuesMap(controlIds, values)))
+        postWithoutRecompute(dataset, ValuesRequest(values = valuesMap(controlIds, values), coopId = coopId))
 
     /**
      * Apply a scenario without recomputing the year, and return the slider standings it left behind.
@@ -199,6 +198,13 @@ abstract class LuxClient<T : RapidRunResult>(
         parameter("id", buildingId)
         parameter("ids", memberIds.joinToString(","))
     }
+
+    suspend fun fetchHeldCoopResultsData(dataset: String, coopId: String): ResultsData =
+        fetchResultsData {
+            parameter("dataset", dataset)
+            parameter("scope", "coop")
+            parameter("coop", coopId)
+        }
 
     /**
      * The same payload for ONE TRANSFORMER/STATION. Same shape, same column — but a grid node has no
@@ -462,6 +468,54 @@ abstract class LuxClient<T : RapidRunResult>(
             kind = refusal?.kind ?: "unknown",
             error = refusal?.error ?: "HTTP error! status: ${response.status}",
         )
+    }
+
+    suspend fun fetchEnergyHub(dataset: String): EnergyHubState {
+        val response = http.request("$baseUrl/energy-hub") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(EnergyHubState.serializer(), response.bodyAsText())
+    }
+
+    suspend fun configureEnergyHub(dataset: String, memberIds: Array<String>): EnergyHubState =
+        postEnergyHub(dataset, EnergyHubRequest(action = "configure", ids = memberIds.toList()))
+
+    suspend fun clearEnergyHub(dataset: String): EnergyHubState =
+        postEnergyHub(dataset, EnergyHubRequest(action = "clear"))
+
+    private suspend fun postEnergyHub(dataset: String, body: EnergyHubRequest): EnergyHubState {
+        val response = http.request("$baseUrl/energy-hub") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(body.toJsonString())
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(EnergyHubState.serializer(), response.bodyAsText())
+    }
+
+    suspend fun configureFilterCoop(dataset: String, memberIds: Array<String>): FilterCoopState =
+        postFilterCoop(dataset, FilterCoopRequest(action = "configure", ids = memberIds.toList()))
+
+    suspend fun clearFilterCoop(dataset: String): FilterCoopState =
+        postFilterCoop(dataset, FilterCoopRequest(action = "clear"))
+
+    private suspend fun postFilterCoop(dataset: String, body: FilterCoopRequest): FilterCoopState {
+        val response = http.request("$baseUrl/filter-coop") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(body.toJsonString())
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(FilterCoopState.serializer(), response.bodyAsText())
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */

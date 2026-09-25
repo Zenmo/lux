@@ -7,6 +7,7 @@ import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
+import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.catalog.InfoTexts
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
@@ -21,6 +22,24 @@ import energy.lux.uiservices.inputs.InputType
 object CatalogMapper {
 
     private data class GroupDef(val id: String, val tab: String, val tabLabel: String, val groupLabel: String)
+
+    /**
+     * The groups an energy hub shows. A hub is about businesses, so it shows the company pages and the
+     * collective page. The household pages are left out, including "Publieke laadpalen", which is a
+     * household page even though it is about public chargers.
+     *
+     * This is a fixed list. It is not measured against the hub's connections, so it does not bring back the
+     * per-request presence check that once forced a second catalogue. Which sliders EXIST is still settled
+     * once, when the model is loaded.
+     */
+    private val ENERGY_HUB_GROUPS = setOf(
+        "el_companies",
+        "el_collective",
+        "wm_companies",
+        "mob_companies1",
+        "mob_companies2",
+        "mob_companies3",
+    )
 
     private val GROUP_ORDER = listOf(
         // Electricity — order = the ADD-ORDER of f_initializeElectricityPages: households -> companies ->
@@ -42,22 +61,41 @@ object CatalogMapper {
         GroupDef("mob_companies3", "mobility", "Mobiliteit", "Bedrijven - voertuigmix"),
     )
 
+    /**
+     * Build the catalogue document.
+     *
+     * [coopId] says which connections the values and ranges are read over. Null means the whole area.
+     *
+     * [energyHub] says whether that coop is the energy hub. Only a hub shows a shorter rail. A committed map
+     * filter also has a coop, but a filter only narrows the results, so its rail stays whole.
+     */
     fun toResponse(
         catalog: InputCatalog,
         em: EnergyModel,
+        coopId: String?,
         scenarioUUID: String?,
         residential: Boolean,
+        energyHub: Boolean = false,
     ): CatalogResponse {
-        // Bucket the inputs by their group id, preserving first-seen order within a group.
+        // The scope is one coop id — null for the whole area — and becomes connections once, here.
+        val gcs = catalog.connectionsOf(em, coopId)
+        val groupOrder = if (energyHub) GROUP_ORDER.filter { it.id in ENERGY_HUB_GROUPS } else GROUP_ORDER
+        // Bucket the inputs by their group id, preserving first-seen order within a group. Which inputs
+        // there ARE was settled when the catalogue was built (f_initializeElectricityPages' "no houses, no
+        // household page"), so this document has the same rows whatever [gridConnectionIds] narrows to —
+        // only the values and ranges differ.
         val byGroup = LinkedHashMap<String, MutableList<CatalogSlider>>()
         for (d in catalog.inputObjects) {
-            byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, residential))
+            if (energyHub && d.group() !in ENERGY_HUB_GROUPS) {
+                continue
+            }
+            byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs, residential))
         }
         // Two groups on the SAME tab with the SAME name are two pages of one thing and get "(i/n)"
         // appended; if only one of them is filled the name stays bare. Only groups that actually
         // received inputs count, so the numbering follows the presence-gating on its own.
         val sameNameTotal = LinkedHashMap<String, MutableMap<String, Int>>()
-        for (g in GROUP_ORDER) {
+        for (g in groupOrder) {
             if (!byGroup[g.id].isNullOrEmpty()) {
                 sameNameTotal.getOrPut(g.tab) { LinkedHashMap() }.merge(g.groupLabel, 1, Int::plus)
             }
@@ -67,7 +105,7 @@ object CatalogMapper {
         val tabs = ArrayList<CatalogTab>()
         val tabsById = LinkedHashMap<String, MutableList<CatalogGroup>>()
         val tabLabels = LinkedHashMap<String, String>()
-        for (g in GROUP_ORDER) {
+        for (g in groupOrder) {
             val groupInputs = byGroup[g.id]
             if (groupInputs.isNullOrEmpty()) continue
             tabsById.getOrPut(g.tab) { ArrayList() }
@@ -91,13 +129,18 @@ object CatalogMapper {
         )
     }
 
-    private fun toSlider(d: InputDef, em: EnergyModel, residential: Boolean): CatalogSlider {
+    private fun toSlider(
+        d: InputDef,
+        em: EnergyModel,
+        gcs: List<GridConnection>,
+        residential: Boolean,
+    ): CatalogSlider {
         // The BOUNDS come from the live range when there is one — a live range moves with the model —
         // and the declared min/max are only the fallback. A reader that cannot produce a finite number
         // falls back to the default value, so the served value is always a number the frontend can
-        // render; `InputCatalog.currentValues` makes the same substitution, so both paths agree.
-        val liveRange = d.range()?.read(em)
-        val raw = d.reader()?.read(em) ?: Double.NaN
+        // render; `MainInterfaceInputs.currentValues` makes the same substitution, so both paths agree.
+        val liveRange = d.range()?.read(em, gcs)
+        val raw = d.reader()?.read(em, gcs) ?: Double.NaN
         return CatalogSlider(
             id = d.id(),
             label = d.label(),

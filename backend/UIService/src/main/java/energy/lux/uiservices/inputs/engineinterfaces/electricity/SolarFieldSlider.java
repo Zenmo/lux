@@ -8,8 +8,10 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import java.util.List;
 
 public class SolarFieldSlider {
-    // Reader
     public static double capacity_ha(EnergyModel em, GCEnergyProduction gc) {
+        if (gc == null) {
+            return 0;
+        }
         double capacity_kWp = 0;
         for (J_EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
@@ -20,15 +22,19 @@ public class SolarFieldSlider {
     }
 
     // Range Reader
-    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc) {
-        double min = nonSliderSolarFields_ha(em, gc.p_gridConnectionID);
+    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc, List<GCEnergyProduction> productionSites) {
+        double min = nonSliderSolarFields_ha(em, gc, productionSites);
         return new double[] {min, min + 50};
     }
 
-    public static double nonSliderSolarFields_ha(EnergyModel em, String mainSliderGCId) {
+    public static double nonSliderSolarFields_ha(
+            EnergyModel em,
+            GCEnergyProduction sliderGC,
+            List<GCEnergyProduction> productionSites
+    ) {
         double total_ha = 0;
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+        for (GCEnergyProduction gc : productionSites) {
+            if (gc != sliderGC && gc.f_isActive()) {
                 total_ha += capacity_ha(em, gc);
             }
         }

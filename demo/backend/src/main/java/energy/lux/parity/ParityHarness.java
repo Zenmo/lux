@@ -306,7 +306,7 @@ public final class ParityHarness {
      */
     private static EnergyModel applyNamedScenario(EnergyModel em, ProjectSettings projectData, String scenario) {
         InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
-        ScenarioManager scenarioManager = catalog.getScenarioManager();
+        ScenarioManager scenarioManager = catalog.scenarios();
         I_Scenario picked = null;
         for (I_Scenario candidate : scenarioManager.getScenarios()) {
             if (candidate.getScenarioNameDutch().equals(scenario)) {

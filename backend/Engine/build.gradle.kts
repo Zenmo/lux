@@ -4,6 +4,8 @@ plugins {
 
 dependencies {
     api(project(":anylogicstub"))
+    // api, not implementation: this is what puts the inspector on every module's compile classpath.
+    api(project(":InspectorGadget"))
     api("org.apache.commons:commons-lang3:3.12.0")
 
     api("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")

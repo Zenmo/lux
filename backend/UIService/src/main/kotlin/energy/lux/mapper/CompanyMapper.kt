@@ -14,7 +14,7 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement
 import energy.lux.engine.optionlists.OL_Days
 import energy.lux.engine.optionlists.OL_VehicleType
-import energy.lux.uiservices.catalog.CompanyCatalog
+import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.catalog.CompanyEffects
 import energy.lux.uiservices.scenarios.TripConfiguration
 import energy.lux.uiservices.scenarios.VehicleScenario
@@ -22,7 +22,7 @@ import energy.lux.uiservices.scenarios.VehicleScenario
 /**
  * Typed builder for the per-company catalogue (`GET /company`).
  *
- * Same document as [CompanyCatalog.toMap] — same groups, same 43 controls, same field names — but
+ * Same document as [CompanyInputs.toMap] — same groups, same 43 controls, same field names — but
  * built directly as [CompanyResponse] instead of `Map<String, Object>`, so the endpoint call tree
  * stays strongly typed. The physics readers ([CompanyEffects], [VehicleScenario], [TripConfiguration])
  * are shared with the legacy path, so the numbers cannot drift from it.
@@ -31,7 +31,13 @@ object CompanyMapper {
 
     private const val NO_PRESET_SELECTED = -1
 
+    /**
+     * [company] is the catalogue's company category — the screen this document belongs to. Taken as a
+     * parameter rather than reached statically for the same reason [CatalogMapper] takes the whole
+     * catalogue: when the category's 43 controls become `InputDef`s, this is the seam that changes.
+     */
     fun toResponse(
+        company: CompanyInputs,
         em: EnergyModel,
         gc: GridConnection,
     ): CompanyResponse {
@@ -59,7 +65,7 @@ object CompanyMapper {
             ownedConnections = ownedConnections(gc),
             groups = groups,
             coverage = CompanyControlCoverage(
-                total = CompanyCatalog.TOTAL_CONTROLS,
+                total = company.totalControls(),
                 emitted = emitted,
                 live = live,
                 blocked = emitted - live,

@@ -15,6 +15,7 @@
 
     let {
         count = 0,
+        hasCompany = false,
         manualMode = false,
         floating = true,
         onfinalize,
@@ -23,6 +24,8 @@
     }: {
         /** how many connections the filter currently selects — what "voltooien" would make members */
         count?: number
+        /** does that selection hold a company? A hub needs at least one, on top of needing two connections */
+        hasCompany?: boolean
         /** the filter's manual-selection mode; until it is on, a map click picks nothing */
         manualMode?: boolean
         /** `false` when a FloatingStack places this box instead of the box placing itself */
@@ -104,6 +107,8 @@
             </p>
             {#if count < 2}
                 <p class="ehb__hint">{t("ehub.selection.needTwo")}</p>
+            {:else if !hasCompany}
+                <p class="ehb__hint">{t("ehub.selection.needCompany")}</p>
             {/if}
         </div>
         <div class="ehb__act">
@@ -111,7 +116,7 @@
                 type="button"
                 class="ehb__btn ehb__btn--go"
                 data-testid="ehub-finalize"
-                disabled={count < 2}
+                disabled={count < 2 || !hasCompany}
                 onclick={() => onfinalize?.()}
             >
                 {t("ehub.selection.finalize")}

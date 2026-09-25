@@ -663,7 +663,6 @@ class ResultsBuilder {
             scope = gridConnection.scope.toString(),
             active = gridConnection.v_isActive,
             type = gridConnection.javaClass.simpleName,
-            isSliderGC = gridConnection.p_isSliderGC,
             energyLabel = gridConnection.p_energyLabel?.toString(),
             eigenOprit = (gridConnection as? GCHouse)?.p_eigenOprit,
             buildYear = if (gridConnection.p_buildYear > 0) gridConnection.p_buildYear else null,

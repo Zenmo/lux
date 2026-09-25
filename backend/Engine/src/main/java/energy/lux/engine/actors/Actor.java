@@ -11,6 +11,7 @@ import java.lang.reflect.*;
 
 public class Actor extends Agent {
     public ZLink connections = new ZLink();
+    public final String p_uid = java.util.UUID.randomUUID().toString();
     public String p_actorID;
     public OL_ActorType p_actorType;
     public String p_actorGroup;

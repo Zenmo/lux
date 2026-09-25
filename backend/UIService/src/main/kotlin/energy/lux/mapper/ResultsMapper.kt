@@ -3,6 +3,7 @@ package energy.lux.mapper
 import energy.lux.dto.CoopResponse
 import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ScopeResponse
+import energy.lux.uiservices.CustomCoop
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
@@ -55,7 +56,6 @@ class ResultsMapper(
                 scope = gridConnection.scope?.toString(),
                 active = gridConnection.v_isActive,
                 type = gridConnection.javaClass.simpleName,
-                isSliderGC = gridConnection.p_isSliderGC,
                 energyLabel = gridConnection.p_energyLabel?.toString(),
                 eigenOprit = (gridConnection as? GCHouse)?.let { it.p_eigenOprit },
                 buildYear = if (gridConnection.p_buildYear > 0) gridConnection.p_buildYear else null,
@@ -72,7 +72,6 @@ class ResultsMapper(
             scope = gridConnection.scope?.toString(),
             active = gridConnection.v_isActive,
             type = gridConnection.javaClass.simpleName,
-            isSliderGC = gridConnection.p_isSliderGC,
             energyLabel = gridConnection.p_energyLabel?.toString(),
             eigenOprit = (gridConnection as? GCHouse)?.let { it.p_eigenOprit },
             buildYear = if (gridConnection.p_buildYear > 0) gridConnection.p_buildYear else null,
@@ -126,7 +125,7 @@ class ResultsMapper(
         if (members.size < 2) {
             throw IllegalArgumentException("energy coop needs at least 2 grid connections, got ${members.size}")
         }
-        val coop = energyModel.f_addEnergyCoop(members, energyModel.p_timeParameters)
+        val coop = energyModel.f_addEnergyCoop(members, energyModel.p_timeParameters, CustomCoop.ACTOR_ID)
         try {
             val rapidRunData = coop.v_rapidRunData
             val timeParameters = energyModel.p_timeParameters

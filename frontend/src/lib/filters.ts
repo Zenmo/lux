@@ -253,8 +253,6 @@ export interface GcFacts {
     readonly active: boolean
     /** the grid-connection class the engine reports: `GCHouse`, `GCUtility`, `GridConnection`, … */
     readonly type: string
-    /** area-level slider connection (solar/wind farm, battery) rather than an individual building */
-    readonly isSliderGC: boolean
     readonly produced_MWh: number
     readonly consumed_MWh: number
     readonly import_MWh: number
@@ -281,7 +279,6 @@ export interface ResultsGcRow {
     id: string
     active?: boolean
     type?: string | null
-    isSliderGC?: boolean
     produced_MWh?: number | null
     consumed_MWh?: number | null
     import_MWh?: number | null
@@ -296,6 +293,21 @@ export interface ResultsGcRow {
 }
 
 /** The engine grid-connection class names this frontend distinguishes. */
+/**
+ * Can this connection be part of an energy hub?
+ *
+ * A hub is about businesses, so a house can never join one. Everything else can, as long as it is drawn on
+ * the map. The map check keeps out the area's own slider connections: the loader builds them at latitude
+ * and longitude 0, so they have no GIS object and a user can never point at them.
+ *
+ * A hub also needs at least two of these and at least one company, but that is a rule about the whole
+ * selection rather than about one connection. The server checks it as well, because a request can arrive
+ * without the interface.
+ */
+export function canJoinEnergyHub(fact: GcFacts): boolean {
+    return fact.type !== GC_TYPE_HOUSE && fact.hasGisObject
+}
+
 export const GC_TYPE_HOUSE = "GCHouse"
 export const GC_TYPE_UTILITY = "GCUtility"
 
@@ -320,7 +332,6 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
             id: row.id,
             active: row.active !== false,
             type: row.type ?? "",
-            isSliderGC: row.isSliderGC === true,
             produced_MWh: toNumber(row.produced_MWh),
             consumed_MWh: toNumber(row.consumed_MWh),
             import_MWh: toNumber(row.import_MWh),
@@ -398,7 +409,18 @@ export interface FilterMenuRow {
  * here: it's the panel's own button, not a dropdown row. `GRIDTOPOLOGY_SELECTEDLOOP` is the one row that
  * is left out altogether when its gate fails.
  */
-export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
+/**
+ * Build the filter menu.
+ *
+ * [energyHubSelection] is true while the user is choosing the buildings for an energy hub. A hub cannot
+ * hold houses, so the menu then leaves out the rows that only select houses. The other rows stay, because a
+ * neighbourhood or a grid loop is still a useful way to pick companies. What those rows select is narrowed
+ * afterwards, by [canJoinEnergyHub].
+ */
+export function filterMenu(
+    presence: PresenceFacts,
+    energyHubSelection = false,
+): readonly FilterMenuRow[] {
     const row = (id: FilterId, gate: boolean): FilterMenuRow => {
         const def = filterDef(id)
         if (def.dataSource === "blocked") {
@@ -426,7 +448,8 @@ export function filterMenu(presence: PresenceFacts): readonly FilterMenuRow[] {
             count,
         }))
     return [
-        row("HOUSES", presence.houses > 0),
+        // A hub cannot hold houses, so the houses row is gone while one is being put together.
+        ...(energyHubSelection ? [] : [row("HOUSES", presence.houses > 0)]),
         row("COMPANIES", presence.companies > 0),
         row("DETAILED", presence.detailed > 0),
         row("SELECTED_NEIGHBORHOOD", presence.regions > 0),
@@ -492,12 +515,15 @@ function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
             return fact.type === GC_TYPE_HOUSE
         case "COMPANIES":
             return fact.type === GC_TYPE_UTILITY
-        // An active PV asset AND a real GIS object, excluding slider-driven PV farms. The GIS-object and
-        // slider checks are exact; yearly production is a stated proxy for "has an active PV asset flow".
+        // An active PV asset AND a real GIS object. Yearly production is a stated proxy for "has an active
+        // PV asset flow"; the GIS-object check is exact.
+        //
+        // That check is also what keeps the area's slider solar farms out: the loader builds them at
+        // latitude/longitude 0, `/geo` skips anything at 0,0, and they sit in no building — so they never
+        // have a GIS object. There used to be an explicit `!isSliderGC` here as well; it excluded exactly
+        // the same connections, and the flag behind it is being taken out of the loader and the engine.
         case "HAS_PV":
-            return (
-                fact.produced_MWh > 0 && fact.hasGisObject && !fact.isSliderGC
-            )
+            return fact.produced_MWh > 0 && fact.hasGisObject
         case "DETAILED":
             return fact.detailed === true
         case "NONDETAILED":

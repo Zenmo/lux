@@ -116,6 +116,59 @@ class ApiServerTest {
     }
 
     /**
+     * The same route, for a selection the session is HOLDING — an energy hub or a committed map filter,
+     * named by its coop id instead of by its membership.
+     *
+     * Same `scope=coop`, because the answer is identical; what differs is who owns the coop's lifetime. The
+     * results column re-reads after every recompute, so sending one short id rather than a few hundred
+     * connection ids is the whole reason a committed selection gets a coop that stands.
+     */
+    @Test
+    fun theSameRouteAnswersAHeldSelectionByItsCoopId() {
+        val held = ResultsData(
+            scope = ResultsScope.CoopScope(id = "coop-1", memberIds = arrayOf("A", "B")),
+        )
+        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:coop-1" to held))))
+
+        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&coop=coop-1"))
+
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
+        // `coop` wins over `ids`: naming a held selection is the more specific of the two.
+        val both = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&coop=coop-1&ids=X,Y"))
+        assertEquals(OK, both.status)
+    }
+
+    /**
+     * Committing a selection is a write, so an id the model does not carry is refused before anything is
+     * held — and a bare model carries none.
+     */
+    @Test
+    fun aFilterCoopOverUnknownConnectionsIsRejected() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/filter-coop?dataset=businesspark")
+                .body("""{"action":"configure","ids":["A","B"]}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown gridConnection"), response.bodyString())
+    }
+
+    /** Clearing is quiet whether or not a selection stood, so the interface can send it unconditionally. */
+    @Test
+    fun clearingAFilterCoopThatIsNotThereIsFine() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear"}""")
+        )
+
+        assertEquals(OK, response.status)
+    }
+
+    /**
      * The node scope, and the two fields only it puts on the wire: the node's type and its carrier. The
      * results column locks its carrier cell to the second, so it has to survive the round trip.
      */
@@ -364,7 +417,7 @@ class ApiServerTest {
             ),
             "businesspark", false, "test",
         ) {
-            override fun getCatalog(): energy.lux.dto.CatalogResponse = catalog
+            override fun getCatalog(coopId: String?): energy.lux.dto.CatalogResponse = catalog
         }
         val handler = createHandler(
             energy.lux.service.SessionRegistry(initialSessions = mapOf("businesspark" to session))
@@ -442,7 +495,11 @@ class ApiServerTest {
     private fun valuesSession(result: ValuesResult): SimulationSession {
         val base = testSession(EnergyModel())
         return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
-            override fun updateValues(request: ValuesRequest, recompute: Boolean): ValuesResult = result
+            override fun updateValues(
+                request: ValuesRequest,
+                recompute: Boolean,
+                coopId: String?,
+            ): ValuesResult = result
         }
     }
 
@@ -670,6 +727,84 @@ class ApiServerTest {
         val body = response.bodyString()
         assertTrue(body.contains("\"receivingId\":\"A\""), body)
         assertTrue(body.contains("\"contracts\""), body)
+    }
+
+    @Test
+    fun getEnergyHubAnswersNotConfiguredWithoutOne() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(Request(GET, "/energy-hub?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        // No hub means no coop id. That is the whole answer: a hub IS its coop, so there is nothing else to
+        // say about one that does not exist.
+        val body = response.bodyString()
+        assertTrue(body.contains("\"coopId\":null") || !body.contains("coopId"), body)
+    }
+
+    @Test
+    fun postEnergyHubUnknownActionIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"explode"}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown action"), response.bodyString())
+    }
+
+    @Test
+    fun postEnergyHubConfigureWithoutTwoConnectionsIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"configure","ids":[]}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("at least 2"), response.bodyString())
+    }
+
+    /** An id the model does not carry is refused rather than quietly dropped from the hub. */
+    @Test
+    fun postEnergyHubConfigureWithAnUnknownConnectionIsBadRequest() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/energy-hub?dataset=businesspark")
+                .body("""{"action":"configure","ids":["A","B"]}""")
+        )
+
+        assertEquals(BAD_REQUEST, response.status)
+        assertTrue(response.bodyString().contains("unknown gridConnection"), response.bodyString())
+    }
+
+    /**
+     * A coop id this session does not hold is a 404 on both routes.
+     *
+     * The scope is NAMED by the caller rather than inferred by the server, so a stale id — a hub the
+     * interface still believes in after a clear or a scenario press — is the two states having drifted
+     * apart, and it is refused before anything is read or written. Falling through to the whole model
+     * would be the dangerous answer: one set of sliders serves both screens, so a write meant for three
+     * connections would land on all 225.
+     */
+    @Test
+    fun anUnknownCoopIdIsNotFound() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val read = handler(Request(GET, "/catalog?dataset=businesspark&coop=no-such-coop"))
+        assertEquals(NOT_FOUND, read.status)
+        assertTrue(read.bodyString().contains("unknown coop"), read.bodyString())
+
+        val write = handler(
+            Request(POST, "/values?dataset=businesspark")
+                .body("""{"coopId":"no-such-coop","values":{"large_scale_pv_ha":10.0}}""")
+        )
+        assertEquals(NOT_FOUND, write.status)
+        assertTrue(write.bodyString().contains("unknown coop"), write.bodyString())
     }
 
     /**

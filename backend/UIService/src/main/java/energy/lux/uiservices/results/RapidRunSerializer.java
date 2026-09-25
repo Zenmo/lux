@@ -122,7 +122,6 @@ public final class RapidRunSerializer {
             // G3-U6: the GC-TYPE, so screen 3 can filter and group. APPENDED after the existing keys; no
             // existing key moves. See gcType() for why this is the class name and not an enum.
             g.put("type", gcType(gc));
-            g.put("isSliderGC", gc.p_isSliderGC);
             gcAttributes(g, gc); // G5-B1, appended: the five attribute keys the map/filter screens read
             if (gr != null) {
                 putD(g, "produced_MWh", gr.getTotalElectricityProduced_MWh());
@@ -203,9 +202,10 @@ public final class RapidRunSerializer {
      * {@code GCEnergyConversion} — rather than an invented enum that would have to be kept
      * in sync with the class hierarchy by hand.
      *
-     * <p>Emitted next to it: {@code isSliderGC}. The loader prepends six synthetic 0-capacity slider connections
-     * ("Main solarfarm slider" and friends, {@code p_isSliderGC = true}); they are real GCs in the payload but
-     * are model controls, not places, so a filter that groups by type must be able to leave them out.
+     * <p>The loader's synthetic 0-capacity slider connections ("Main solarfarm slider" and friends) are
+     * model controls rather than places, and a filter that groups by type has to leave them out. It does so
+     * on GIS presence: they are built at latitude/longitude 0 and sit in no building, so they carry no GIS
+     * object. No flag is emitted for them.
      *
      * <p>Moves to the middle layer when the design lands (Track K, standing G3 constraint).
      */

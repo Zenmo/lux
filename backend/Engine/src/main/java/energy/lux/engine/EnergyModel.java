@@ -1301,10 +1301,11 @@ public class EnergyModel extends Agent {
         return gc;
     }
 
-    public EnergyCoop f_addEnergyCoop(ArrayList<GridConnection> gcList, J_TimeParameters timeParameters) {
+    public EnergyCoop f_addEnergyCoop(
+            ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
         // Add energyCoop
         EnergyCoop energyCoop = add_pop_energyCoops();
-        energyCoop.p_actorID = "Custom Coop for filtered GC list";
+        energyCoop.p_actorID = actorId;
         // Connect GCs, connectionOwners and energyCoop and gather data
         /*for(GridConnection gc : gcList) {
     	if(gc.p_owner == null) {

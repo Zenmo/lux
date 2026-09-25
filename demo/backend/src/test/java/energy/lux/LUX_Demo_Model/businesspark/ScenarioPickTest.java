@@ -36,26 +36,26 @@ public class ScenarioPickTest {
         SimulationSession session = loadedSession();
         EnergyModel before = session.em;
         J_RapidRunData runBefore = before.v_rapidRunData;
-        Map<String, Double> slidersBefore = session.catalog.currentValues(before);
+        Map<String, Double> slidersBefore = session.catalog.currentValues(before, null);
         String battery = scenarioUUID(session, "Neighbourhood battery");
 
-        ValuesResult picked = session.updateValues(new ValuesRequest(battery, Map.of()), false);
+        ValuesResult picked = session.updateValues(new ValuesRequest(battery, Map.of(), null), false);
 
         ValuesAppliedResponse standings = assertInstanceOf(ValuesResult.Applied.class, picked).getResponse();
         assertEquals(battery, standings.getScenarioUUID());
         assertNotSame(before, session.em, "a scenario replaces the model");
         assertSame(runBefore, session.em.v_rapidRunData,
                 "no year was run: the new model still holds the run it took over from the old one");
-        assertEquals(session.catalog.currentValues(session.em), standings.getValues(),
+        assertEquals(session.catalog.currentValues(session.em, null), standings.getValues(),
                 "the standings are the new model's");
         assertNotEquals(slidersBefore, standings.getValues(), "the scenario's presets moved the sliders");
 
-        ValuesResult run = session.updateValues(new ValuesRequest(null, Map.of()), true);
+        ValuesResult run = session.updateValues(new ValuesRequest(null, Map.of(), null), true);
 
         assertEquals(battery, assertInstanceOf(ValuesResult.Recomputed.class, run).getResults().getScenarioUUID(),
                 "an empty run keeps the scenario");
         assertNotSame(runBefore, session.em.v_rapidRunData, "the run happened");
-        assertEquals(standings.getValues(), session.catalog.currentValues(session.em),
+        assertEquals(standings.getValues(), session.catalog.currentValues(session.em, null),
                 "the run leaves every slider where the pick put it, so none moves after the run");
     }
 
@@ -75,7 +75,7 @@ public class ScenarioPickTest {
     }
 
     private static String scenarioUUID(SimulationSession session, String englishName) {
-        for (I_Scenario scenario : session.catalog.getScenarioManager().getScenarios()) {
+        for (I_Scenario scenario : session.catalog.scenarios().getScenarios()) {
             if (englishName.equals(scenario.getScenarioNameEnglish())) {
                 return scenario.getScenarioUUID().toString();
             }
