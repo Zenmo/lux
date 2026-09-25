@@ -24,13 +24,13 @@ public class CompanyPVSlider {
      The company PV percentage slider differs from the household PV slider. Different companies have different 'weights'
      The slider is the amount of installed kWp as a percentage of the 'potential'.
      */
-    public static double companiesPV_pct(EnergyModel em, List<GridConnection> companies) {
+    public static double companiesPV_pct(EnergyModel em, List<? extends GridConnection> companies) {
         PVCapacity pvCapacity = getCompanyPVCapacity(em, companies);
         return pvCapacity.PVPotential_kWp > 0 ? 100.0 * pvCapacity.installedPV_kWp / pvCapacity.PVPotential_kWp : 0;
     }
 
     // RangeReader
-    public static double[] companiesPVRange_pct(EnergyModel em, List<GridConnection> companies) {
+    public static double[] companiesPVRange_pct(EnergyModel em, List<? extends GridConnection> companies) {
         double initialInstalledPv_kWp = 0;
         for (GridConnection company : companies) {
             if (em.c_scenarioMap_Current.get(company.p_uid) != null) {
@@ -50,9 +50,9 @@ public class CompanyPVSlider {
     public static void setCompaniesPV_pct(
             EnergyModel em,
             double target_pct,
-            List<GridConnection> gcList
+            List<? extends GridConnection> gcList
     ) {
-        List<GCUtility> activeGCs = new ArrayList<>(em.UtilityConnections
+        List<GCUtility> activeGCs = new ArrayList<>(getOrderedCollection(em)
             .stream()
             .filter(x -> x.v_isActive)
             .filter(gcList::contains)
@@ -145,8 +145,11 @@ public class CompanyPVSlider {
     }
 
     // Helper methods
+    private static List<GCUtility> getOrderedCollection(EnergyModel em) {
+        return em.orderedCollections.orderedPVCompanies;
+    }
     private static void updateOrdering(EnergyModel em, GridConnection gc) {
-        List<GridConnection> orderedPVSystemsCompanies; // get from EnergyModel
+        List<GCUtility> orderedPVSystemsCompanies = getOrderedCollection(em);
         orderedPVSystemsCompanies.remove(gc);
         orderedPVSystemsCompanies.add(0, (GCUtility) gc);
     }
@@ -189,7 +192,7 @@ public class CompanyPVSlider {
     /**
      * This helper method calculates the installed PV and the PV potential in kWp.
      */
-    private static PVCapacity getCompanyPVCapacity(EnergyModel em, List<GridConnection> gcList) {
+    private static PVCapacity getCompanyPVCapacity(EnergyModel em, List<? extends GridConnection> gcList) {
         double installedPV_kWp = 0.0;
         double PVPotential_kWp = 0.0;
         double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();

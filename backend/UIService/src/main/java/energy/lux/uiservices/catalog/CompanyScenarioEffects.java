@@ -4,6 +4,8 @@ import static com.anylogic.engine.Utilities.roundToInt;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyBatterySlider;
+import energy.lux.uiservices.inputs.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.scenarios.VehicleScenario;
 
 /**
@@ -78,8 +80,8 @@ public final class CompanyScenarioEffects {
         double currentContractFeedinCapacity_kW = s.getCurrentContractFeedinCapacity_kW();
         double currentPhysicalConnectionCapacity_kW = s.getCurrentPhysicalConnectionCapacity_kW();
         GC.v_liveConnectionMetaData.setCapacities_kW(currentContractDeliveryCapacity_kW, currentContractFeedinCapacity_kW, currentPhysicalConnectionCapacity_kW);
-        CompanyEffects.setGCCapacity(GC, currentContractDeliveryCapacity_kW, CompanyEffects.DELIVERY);
-        CompanyEffects.setGCCapacity(GC, currentContractFeedinCapacity_kW, CompanyEffects.FEEDIN);
+        CapacitySliders.setGCCapacity(GC, currentContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
+        CapacitySliders.setGCCapacity(GC, currentContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
 
         // Solar panel power — sl_rooftopPVCompany.setValue(v_minPVSlider, true); v_minPVSlider = roundToInt(
         // currentPV_kW). currentPV_kW equals the loaded PV asset's capacity -> setCapacityElectric_kW difference 0.
@@ -89,7 +91,7 @@ public final class CompanyScenarioEffects {
         // Battery capacity — sl_batteryCompany.setValue(v_minBatSlider, true); v_minBatSlider = roundToInt(
         // currentBatteryCapacity_kWh). 0 for BP -> no-op.
         int v_minBatSlider = roundToInt(s.getCurrentBatteryCapacity_kWh());
-        CompanyEffects.setBattery(em, GC, v_minBatSlider);
+        CompanyBatterySlider.setBattery(em, GC, v_minBatSlider);
 
         // Curtailment — cb_curtailmentCompany.setSelected(false, false): notify=FALSE, does NOT fire removal
         // (quirk 6 asymmetry). No-op here (no curtailment loads).
@@ -139,14 +141,14 @@ public final class CompanyScenarioEffects {
         double requestedContractFeedinCapacity_kW = s.getRequestedContractFeedinCapacity_kW();
         double requestedPhysicalConnectionCapacity_kW = s.getRequestedPhysicalConnectionCapacity_kW();
         GC.v_liveConnectionMetaData.setCapacities_kW(requestedContractDeliveryCapacity_kW, requestedContractFeedinCapacity_kW, requestedPhysicalConnectionCapacity_kW);
-        CompanyEffects.setGCCapacity(GC, requestedContractDeliveryCapacity_kW, CompanyEffects.DELIVERY);
-        CompanyEffects.setGCCapacity(GC, requestedContractFeedinCapacity_kW, CompanyEffects.FEEDIN);
+        CapacitySliders.setGCCapacity(GC, requestedContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
+        CapacitySliders.setGCCapacity(GC, requestedContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
 
         // Solar panel power — sl_rooftopPVCompany.setValue(plannedPV_kW, true). The REAL delta (7 survey GCs).
         CompanyEffects.setPVSystem(em, GC, s.getPlannedPV_kW());
 
         // Battery capacity — sl_batteryCompany.setValue(plannedBatteryCapacity_kWh, true). ==current for BP.
-        CompanyEffects.setBattery(em, GC, s.getPlannedBatteryCapacity_kWh());
+        CompanyBatterySlider.setBattery(em, GC, s.getPlannedBatteryCapacity_kWh());
 
         // Curtailment — cb_curtailmentCompany.setSelected(plannedCurtailment, true). plannedCurtailment always
         // false (quirk 3); notify=TRUE here vs FALSE in applyCurrentToCompany (quirk 6 asymmetry). No curtailment

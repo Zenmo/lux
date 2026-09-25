@@ -17,7 +17,7 @@ import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.catalog.CapacitySharingCatalog
 import energy.lux.uiservices.catalog.CapacitySharingEffects
-import energy.lux.uiservices.catalog.CompanyCatalog
+import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
@@ -48,6 +48,10 @@ constructor(
     fun markCustom() {
         scenarioUUID = null
     }
+
+    /** Null once the session is Custom, which is the radio index the company screen falls back to. */
+    private fun scenarioName(): String? =
+        scenarioUUID?.let { catalog.getScenarioManager().getScenarioByUUID(UUID.fromString(it))?.scenarioNameDutch }
 
     /**
      * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
@@ -478,7 +482,7 @@ constructor(
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        CompanyMapper.toResponse(em, gridConnection)
+        CompanyMapper.toResponse(em, gridConnection, CompanyInputs.forConnection(em, gridConnection), scenarioName())
     }
 
     /**
@@ -502,15 +506,19 @@ constructor(
             tripResult = applyTripConfig(gridConnection, tripConfig)
         }
 
+        // ONE instance for both halves of this request: it applies the batch and then reports the state
+        // that batch produced.
+        val inputs = CompanyInputs.forConnection(em, gridConnection)
+
         var applied: List<String> = emptyList()
         if (request.values.isNotEmpty()) {
-            applied = CompanyCatalog.applyValues(em, gridConnection, request.values)
+            applied = inputs.applyValues(em, request.values)
             if (applied.isNotEmpty()) markCustom()
         }
 
         em.f_runRapidSimulation()
         val results = resultsMapper.toResults(em, scenarioUUID)
-        val company = CompanyMapper.toResponse(em, gridConnection)
+        val company = CompanyMapper.toResponse(em, gridConnection, inputs, scenarioName())
         CompanyUpdateResponse(
             results = results,
             company = company,

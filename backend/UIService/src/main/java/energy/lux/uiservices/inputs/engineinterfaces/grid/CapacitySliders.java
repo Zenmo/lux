@@ -4,6 +4,11 @@ import energy.lux.engine.gridconnections.GridConnection;
 
 public class CapacitySliders {
 
+    public static final String DELIVERY = "DELIVERY";
+    public static final String FEEDIN = "FEEDIN";
+    /** No company control sends it; kept because the switch below accepts it. */
+    public static final String PHYSICAL = "PHYSICAL";
+
     /**
      * {@code f_setGCCapacity(GridConnection, double, String)} (UI_company/Functions.java, ALCODESTART
      * ::1713537591117) — VERBATIM. Reads the three live capacities, replaces the one the {@code type} names and

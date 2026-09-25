@@ -8,13 +8,16 @@ import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.uiservices.catalog.CompanyEffects;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyBatterySlider;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyPVSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.CurtailmentCheckbox;
 import energy.lux.uiservices.inputs.engineinterfaces.electricity.ElectricityReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.heat.HeatReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
 import energy.lux.uiservices.scenarios.VehicleScenario;
-import energy.lux.uiservices.scenarios.temporary.CompanyScenario;
+import energy.lux.uiservices.catalog.CompanyScenarioEffects;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,7 +68,7 @@ public final class CompanyInputs {
      * Application order, inherited byte-identical from {@code CompanyCatalog.applyValues} (its two loops —
      * twelve ids, then the nine vehicle sliders — flattened into one list).
      *
-     * <p>The scenario radio must run first: {@code CompanyScenario.applyCurrent}/{@code applyFuture} write the
+     * <p>The scenario radio must run first: {@code CompanyScenarioEffects.applyCurrentToCompany}/{@code applyFutureToCompany} write the
      * heating type, all three capacities, PV, battery, curtailment, the savings sliders and the whole fleet, so
      * a slider in the same batch has to land after it or be silently overwritten. The pause toggle is last of
      * the twelve but BEFORE the vehicles, unlike {@code applyCurrent} which runs {@code f_setActive} after
@@ -159,7 +162,7 @@ public final class CompanyInputs {
                         "kW",
                         InputType.SLIDER,
                         m -> gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
-                        (m, v) -> CompanyEffects.setGCCapacity(gc, v, CompanyEffects.DELIVERY),
+                        (m, v) -> CapacitySliders.setGCCapacity(gc, v, CapacitySliders.DELIVERY),
                         null
                 ),
                 new InputDef(
@@ -173,7 +176,7 @@ public final class CompanyInputs {
                         "kW",
                         InputType.SLIDER,
                         m -> gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(),
-                        (m, v) -> CompanyEffects.setGCCapacity(gc, v, CompanyEffects.FEEDIN),
+                        (m, v) -> CapacitySliders.setGCCapacity(gc, v, CapacitySliders.FEEDIN),
                         null
                 ),
                 new InputDef("cb_curtailmentCompany", "Curtailment opwek", "grid", 0, InputType.CHECKBOX, m -> gc.f_isAssetManagementActive(
@@ -186,11 +189,9 @@ public final class CompanyInputs {
 
     private List<InputDef> electricityInputs(EnergyModel em) {
         List<GridConnection> one = List.of(gc);
-        double pvMin = Math.round(baseline.pv_kW());
-        double pvMax = Math.round(CompanyEffects.roofPVPotential_kW(em, gc));
-        if (pvMax <= pvMin) {
-            pvMax = pvMin + 1000;
-        }
+        double[] pvRange = CompanyPVSlider.companyPVRange_kWp(em, gc);
+        double pvMin = Math.round(pvRange[0]);
+        double pvMax = Math.round(pvRange[1]);
         double batMin = Math.round(baseline.battery_kWh());
         double batMax = Math.max(batMin * 2, 1000 + 1000 * Math.ceil(baseline.pv_kW() / 1000.0));
         return List.of(
@@ -204,9 +205,9 @@ public final class CompanyInputs {
                         CompanyEffects.installedPV_kW(gc),
                         "kW",
                         InputType.SLIDER,
-                        m -> CompanyEffects.installedPV_kW(gc),
-                        (m, v) -> CompanyEffects.setPVSystem(m, gc, v),
-                        null
+                        m -> CompanyPVSlider.companyPV_kWp(gc),
+                        (m, v) -> CompanyPVSlider.setCompanyPV_kWp(m, v, gc),
+                        m -> CompanyPVSlider.companyPVRange_kWp(gc)
                 ),
                 new InputDef(
                         "sl_batteryCompany",
@@ -219,7 +220,7 @@ public final class CompanyInputs {
                         "kWh",
                         InputType.SLIDER,
                         m -> CompanyEffects.installedBattery_kWh(gc),
-                        (m, v) -> CompanyEffects.setBattery(m, gc, v),
+                        (m, v) -> CompanyBatterySlider.setBattery(m, gc, v),
                         null
                 ),
                 new InputDef(
@@ -249,7 +250,7 @@ public final class CompanyInputs {
                         heatingRadioIndex(gc),
                         InputType.ENUM,
                         m -> heatingRadioIndex(gc),
-                        (m, v) -> CompanyScenario.f_setHeatingType(m, gc, HEATING_OPTIONS.get((int) Math.round(v))),
+                        (m, v) -> CompanyEffects.setHeatingType(m, gc, HEATING_OPTIONS.get((int) Math.round(v))),
                         HEATING_LABELS,
                         List.of(4),
                         WHY_HEATING_CUSTOM
@@ -395,9 +396,9 @@ public final class CompanyInputs {
     private void applyScenarioRadio(EnergyModel em, double value) {
         int choice = (int) Math.round(value);
         if (choice == 0) {
-            CompanyScenario.applyCurrent(em, gc);
+            CompanyScenarioEffects.applyCurrentToCompany(em, gc);
         } else if (choice == 1) {
-            CompanyScenario.applyFuture(em, gc);
+            CompanyScenarioEffects.applyFutureToCompany(em, gc);
         }
     }
 
