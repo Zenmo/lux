@@ -4,6 +4,7 @@ import energy.lux.uiservices.inputs.engineinterfaces.electricity.*;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
@@ -16,10 +17,15 @@ public class ElectricityInputs {
     // Dedicated seeded RNG for the electric-cooking slider and airco slider
     private static final long COOKING_RNG_SEED = 20240701L;
     private LoaderRandom cookingRng;
+    private static final long REGION_RNG_SEED = 20240701L;
+    private LoaderRandom regionRng;
 
     ElectricityInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.cookingRng = new LoaderRandom.Seeded(COOKING_RNG_SEED);
+        }
+        if (!em.Neighborhoods.isEmpty()) {
+            this.regionRng = new LoaderRandom.Seeded(REGION_RNG_SEED);
         }
         this.inputObjects = createDefaultInputObjects(em);
     }
@@ -38,6 +44,9 @@ public class ElectricityInputs {
         }
         if (!getCompanies(all).isEmpty()) {
             inputObjects.addAll(createCompanyInputObjects(em));
+        }
+        if (!getNeighborhoods(all).isEmpty()) {
+            inputObjects.addAll(createRegionInputObjects());
         }
 
         return inputObjects;
@@ -268,5 +277,41 @@ public class ElectricityInputs {
 
     public InputDef createCompanyCurtailmentCheckbox() {
         return new InputDef(ElectricitySliderIds.COMPANY_CURTAILMENT, "Curtailment opwek", "el_companies", 0, InputType.CHECKBOX, (m, gcs) -> CurtailmentCheckbox.curtailmentActive(getActiveCompanies(gcs)), (m, v, gcs) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveCompanies(gcs)));
+    }
+
+    //Region
+    private List<InputDef> createRegionInputObjects() {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT, "Huishoudens", OL_Sectors.HOUSEHOLDS));
+        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_COMPANY_ELECTRICITY_SAVINGS_PCT, "Bedrijven en instanties", OL_Sectors.SERVICES));
+        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_INDUSTRY_ELECTRICITY_SAVINGS_PCT, "Industrie", OL_Sectors.INDUSTRY));
+        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_AGRICULTURE_ELECTRICITY_SAVINGS_PCT, "Agricultuur", OL_Sectors.AGRICULTURE));
+        inputObjects.add(createRegionHouseholdRooftopPVSlider());
+        inputObjects.add(createRegionCompanyRooftopPVSlider());
+        inputObjects.add(createRegionSolarfarmSlider());
+        inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_SMALL_NB, "Klein (15m, 5kW)", 1000, RegionWindfarmSlider.SMALL_SCALE_WIND_POWER_KW));
+        inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_MEDIUM_NB, "Middel (45m, 500kW)", 200, RegionWindfarmSlider.MEDIUM_SCALE_WIND_POWER_KW));
+        inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_LARGE_NB, "Groot (90m, 3.6MW)", 100, RegionWindfarmSlider.LARGE_SCALE_WIND_POWER_KW));
+        return inputObjects;
+    }
+
+    public InputDef createRegionHouseholdRooftopPVSlider() {
+        return new InputDef(ElectricitySliderIds.REGION_HOUSEHOLD_ROOFTOP_PV_PCT, "Zon op dak huishoudens", "el_region_production", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionRooftopPVSlider.householdRooftopPV_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionRooftopPVSlider.setHouseholdRooftopPV_pct(m, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    public InputDef createRegionCompanyRooftopPVSlider() {
+        return new InputDef(ElectricitySliderIds.REGION_COMPANY_ROOFTOP_PV_PCT, "Zon op dak bedrijven", "el_region_production", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionRooftopPVSlider.companyRooftopPV_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionRooftopPVSlider.setCompanyRooftopPV_pct(m, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    public InputDef createRegionElectricitySavingsSlider(String id, String label, OL_Sectors sector) {
+        return new InputDef(id, label, "el_region_savings", 0, 50, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionElectricitySavingsSlider.electricitySavings_pct(sector, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionElectricitySavingsSlider.setElectricitySavings_pct(m, sector, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    public InputDef createRegionSolarfarmSlider() {
+        return new InputDef(ElectricitySliderIds.REGION_SOLARFIELDS_HA, "Zon op land", "el_region_production", 0, 500, 1, 0, "ha", InputType.SLIDER, (m, gcs) -> RegionSolarfarmSlider.additionalSolarfields_ha(m, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionSolarfarmSlider.setAdditionalSolarfields_ha(m, v, getActiveNeighborhoods(gcs), this.regionRng), null);
+    }
+
+    public InputDef createRegionWindfarmSlider(String id, String label, double max, double ratedPower_kW) {
+        return new InputDef(id, label, "el_region_production", 0, max, 1, 0, "", InputType.SLIDER, (m, gcs) -> RegionWindfarmSlider.nbWindturbines(ratedPower_kW, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionWindfarmSlider.setWindturbines(m, v, ratedPower_kW, getActiveNeighborhoods(gcs), this.regionRng), null);
     }
 }

@@ -178,6 +178,26 @@
     }
     const LOCAL_SECTION_PAGE = "el_collective"
 
+    const SLIDER_SECTION_KEY = {
+        region_household_electricity_savings_pct: "controls.section.savings",
+        region_household_rooftop_pv_pct: "controls.section.solar",
+        region_wind_small_nb: "controls.section.wind",
+        region_household_heat_savings_pct: "controls.section.savings",
+        region_company_heat_savings_pct: "controls.section.savings",
+        region_industry_heat_savings_pct: "controls.section.savings",
+        region_agriculture_heat_savings_pct: "controls.section.savings",
+        region_household_gas_burner_pct: "controls.section.heatSupply",
+        region_company_gas_burner_pct: "controls.section.heatSupply",
+        region_industry_hydrogen_pct: "controls.section.heatSupply",
+        region_agriculture_gas_burner_pct: "controls.section.heatSupply",
+        region_household_mobility_savings_pct: "controls.section.savings",
+        region_household_cars_electric_pct: "controls.section.personalCars",
+        region_company_mobility_savings_pct: "controls.section.savings",
+        region_company_vehicles_electric_pct:
+            "controls.section.companyVehicles",
+    }
+    const isRegionGroup = (id) => id.includes("_region_")
+
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
@@ -260,7 +280,7 @@
     const defaultPages = $derived.by(() => {
         const real = current?.groups ?? []
         const extra =
-            real.length === 0
+            !real.some((g) => !isRegionGroup(g.id))
                 ? []
                 : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
                       (p) => !real.some((g) => g.id === p.id),
@@ -691,6 +711,11 @@
                     </p>
                 {/if}
                 {#each page.sliders ?? [] as def (def.id)}
+                    {#if SLIDER_SECTION_KEY[def.id]}
+                        <p class="z1-section" data-testid="z1-section">
+                            {t(SLIDER_SECTION_KEY[def.id])}
+                        </p>
+                    {/if}
                     <div class="z1-ctl">
                         {#if def.kind === "CHECKBOX"}
                             <div class="z1-ctl-main">

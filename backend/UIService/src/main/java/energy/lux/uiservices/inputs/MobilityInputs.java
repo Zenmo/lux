@@ -14,6 +14,9 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.HouseholdPrivateEVSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.PublicChargerSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.RegionCompanyVehiclesSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.RegionMobilitySavingsSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.RegionPersonalCarsSlider;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.V2GInputs;
 import energy.lux.uiservices.inputs.engineinterfaces.mobility.VehicleMixSliders;
@@ -55,8 +58,40 @@ public class MobilityInputs {
         if (!getCompanies(all).isEmpty()) {
             inputObjects.addAll(createCompanyInputObjects(em));
         }
+        if (!getNeighborhoods(all).isEmpty()) {
+            inputObjects.addAll(createRegionInputObjects());
+        }
 
         return inputObjects;
+    }
+
+    //Region
+    private List<InputDef> createRegionInputObjects() {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.add(createRegionHouseholdMobilitySavingsSlider());
+        inputObjects.add(createRegionPersonalCarsSlider("region_household_cars_electric_pct", "Elektrisch", RegionPersonalCarsSlider.ELECTRIC_SLIDER_INDEX));
+        inputObjects.add(createRegionPersonalCarsSlider("region_household_cars_fossil_pct", "Fossiele brandstof", RegionPersonalCarsSlider.FOSSIL_FUEL_SLIDER_INDEX));
+        inputObjects.add(createRegionCompanyMobilitySavingsSlider());
+        inputObjects.add(createRegionCompanyVehiclesSlider("region_company_vehicles_electric_pct", "Elektrisch", OL_EnergyCarriers.ELECTRICITY, RegionCompanyVehiclesSlider.ELECTRIC_SLIDER_INDEX));
+        inputObjects.add(createRegionCompanyVehiclesSlider("region_company_vehicles_hydrogen_pct", "Waterstof", OL_EnergyCarriers.HYDROGEN, RegionCompanyVehiclesSlider.HYDROGEN_SLIDER_INDEX));
+        inputObjects.add(createRegionCompanyVehiclesSlider("region_company_vehicles_fossil_pct", "Fossiele brandstof", OL_EnergyCarriers.PETROLEUM_FUEL, RegionCompanyVehiclesSlider.FOSSIL_FUEL_SLIDER_INDEX));
+        return inputObjects;
+    }
+
+    private InputDef createRegionHouseholdMobilitySavingsSlider() {
+        return new InputDef("region_household_mobility_savings_pct", "Mobiliteitskilometers", "mob_region_households", 0, 50, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionMobilitySavingsSlider.householdMobilitySavings_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionMobilitySavingsSlider.setHouseholdMobilitySavings_pct(m, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    private InputDef createRegionPersonalCarsSlider(String id, String label, int sliderIndex) {
+        return new InputDef(id, label, "mob_region_households", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> sliderIndex == RegionPersonalCarsSlider.ELECTRIC_SLIDER_INDEX ? RegionPersonalCarsSlider.electricCars_pct(getActiveNeighborhoods(gcs)) : RegionPersonalCarsSlider.fossilFuelCars_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionPersonalCarsSlider.setVehiclesPersonalCars(m, sliderIndex, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    private InputDef createRegionCompanyMobilitySavingsSlider() {
+        return new InputDef("region_company_mobility_savings_pct", "Transportkilometers", "mob_region_companies", 0, 50, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionMobilitySavingsSlider.companyMobilitySavings_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionMobilitySavingsSlider.setCompanyMobilitySavings_pct(m, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    private InputDef createRegionCompanyVehiclesSlider(String id, String label, OL_EnergyCarriers fuelType, int sliderIndex) {
+        return new InputDef(id, label, "mob_region_companies", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionCompanyVehiclesSlider.companyVehicles_pct(fuelType, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionCompanyVehiclesSlider.setVehiclesCompanies(m, sliderIndex, v, getActiveNeighborhoods(gcs)), null);
     }
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {

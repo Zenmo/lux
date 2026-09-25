@@ -6,6 +6,7 @@ import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.inputs.engineinterfaces.heat.*;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
@@ -37,6 +38,9 @@ public class HeatInputs {
         }
         if (!getCompanies(all).isEmpty()) {
             inputObjects.addAll(createCompanyInputObjects(em));
+        }
+        if (!getNeighborhoods(all).isEmpty()) {
+            inputObjects.addAll(createRegionInputObjects());
         }
 
         return inputObjects;
@@ -364,5 +368,61 @@ public class HeatInputs {
                 (m, v, gcs) -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(m, v, getActiveCompanies(gcs)),
                 null
         );
+    }
+
+    //Region
+    private List<InputDef> createRegionInputObjects() {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.addAll(createRegionSectorInputObjects("household", "wm_region_households", OL_Sectors.HOUSEHOLDS));
+        inputObjects.addAll(createRegionSectorInputObjects("company", "wm_region_companies", OL_Sectors.SERVICES));
+        inputObjects.addAll(createRegionSectorInputObjects("industry", "wm_region_industry", OL_Sectors.INDUSTRY));
+        inputObjects.addAll(createRegionSectorInputObjects("agriculture", "wm_region_agriculture", OL_Sectors.AGRICULTURE));
+        return inputObjects;
+    }
+
+    private List<InputDef> createRegionSectorInputObjects(String idPrefix, String group, OL_Sectors sector) {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.add(createRegionHeatSavingsSlider("region_" + idPrefix + "_heat_savings_pct", group, sector));
+        if (sector == OL_Sectors.INDUSTRY) {
+            inputObjects.add(createRegionIndustryHydrogenSlider(group));
+        }
+        for (OL_GridConnectionHeatingType heatingType : RegionHeatingTypeSlider.heatingTypes(sector)) {
+            inputObjects.add(createRegionHeatingTypeSlider(idPrefix, group, sector, heatingType));
+        }
+        return inputObjects;
+    }
+
+    public InputDef createRegionHeatSavingsSlider(String id, String group, OL_Sectors sector) {
+        return new InputDef(id, "Warmtevraag", group, 0, 50, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionHeatSavingsSlider.heatSavings_pct(sector, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionHeatSavingsSlider.setHeatSavings_pct(m, sector, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    public InputDef createRegionIndustryHydrogenSlider(String group) {
+        return new InputDef("region_industry_hydrogen_pct", "Aardgas vervangen door H2", group, 0, 90, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionIndustryHydrogenSlider.hydrogenReplacement_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionIndustryHydrogenSlider.setHydrogenReplacement_pct(m, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    public InputDef createRegionHeatingTypeSlider(String idPrefix, String group, OL_Sectors sector, OL_GridConnectionHeatingType heatingType) {
+        return new InputDef("region_" + idPrefix + "_" + regionHeatingTypeIdPart(heatingType) + "_pct", regionHeatingTypeLabel(heatingType), group, 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionHeatingTypeSlider.heatingType_pct(sector, heatingType, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionHeatingTypeSlider.setHeatingType_pct(m, sector, heatingType, v, getActiveNeighborhoods(gcs)), null);
+    }
+
+    private static String regionHeatingTypeIdPart(OL_GridConnectionHeatingType heatingType) {
+        return switch (heatingType) {
+            case GAS_BURNER -> "gas_burner";
+            case ELECTRIC_HEATPUMP -> "heat_pump";
+            case HYBRID_HEATPUMP -> "hybrid_heatpump";
+            case DISTRICTHEAT -> "district_heating";
+            case LT_DISTRICTHEAT -> "lt_district_heating";
+            default -> throw new IllegalArgumentException("No region heating slider for heating type: " + heatingType);
+        };
+    }
+
+    private static String regionHeatingTypeLabel(OL_GridConnectionHeatingType heatingType) {
+        return switch (heatingType) {
+            case GAS_BURNER -> "HR ketel aardgas";
+            case ELECTRIC_HEATPUMP -> "Elek. warmtepomp";
+            case HYBRID_HEATPUMP -> "Hybride warmtepomp";
+            case DISTRICTHEAT -> "Warmtenet";
+            case LT_DISTRICTHEAT -> "L.T. bronnet warmtepomp";
+            default -> throw new IllegalArgumentException("No region heating slider for heating type: " + heatingType);
+        };
     }
 }
