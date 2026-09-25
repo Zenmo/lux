@@ -17,8 +17,8 @@ public class CompanyBatterySlider {
 
     // RangeReader
     public static double[] batteryRange_kWh(GridConnection gc) {
-        double min = Math.round(gc.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh * 1000);
-        double max = Math.max(min * 2, 1000 + 1000 * Math.ceil(gc.v_liveAssetsMetaData.totalInstalledPVPower_kW / 1000.0));
+        double min = 0;
+        double max = 1000;
         return new double[]{min, max};
     }
 

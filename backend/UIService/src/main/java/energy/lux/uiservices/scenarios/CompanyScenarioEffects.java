@@ -17,11 +17,6 @@ import energy.lux.uiservices.engineinterfaces.heat.CompanyHeatingSystemsRadioBut
  * {@code setValue}/{@code setSelected} calls folded into the effect functions their action bodies invoke —
  * confirmed against {@code UI_company/Levels/Level.level.xml}).
  *
- * <p>The per-company EFFECT functions these two assemble ({@link CompanyEffects#setGCCapacity},
- * {@link CompanyEffects#setBattery}, {@link CompanyEffects#setPVSystem}, {@link CompanyEffects#setHeatingType})
- * live in {@link CompanyEffects}, which is where the company screen's own controls already drove them from — one
- * definition per effect rather than a scenario copy and a catalogue copy.
- *
  * <p><b>MILESTONE A scope.</b> Only the NON-vehicle effects are live. The vehicle-conversion layer
  * (H2/EV/petroleum sliders + {@code f_createVehicle} + trip-tracker reset) is STUBBED as a clearly-marked
  * {@code TODO(Milestone B)} no-op — the parity target for this milestone is Buurtbatterij, whose only

@@ -64,14 +64,9 @@ public final class CompanyInputs {
      * or multiple vehicle fuel changes of the same vehicle type.
      */
     /**
-     * Application order, inherited byte-identical from {@code CompanyCatalog.applyValues} (its two loops —
-     * twelve ids, then the nine vehicle sliders — flattened into one list).
-     *
-     * <p>The scenario radio must run first: {@code CompanyScenarioEffects.applyCurrentToCompany}/{@code applyFutureToCompany} write the
+     * The scenario radio must run first: {@code CompanyScenarioEffects.applyCurrentToCompany}/{@code applyFutureToCompany} write the
      * heating type, all three capacities, PV, battery, curtailment, the savings sliders and the whole fleet, so
-     * a slider in the same batch has to land after it or be silently overwritten. The pause toggle is last of
-     * the twelve but BEFORE the vehicles, unlike {@code applyCurrent} which runs {@code f_setActive} after
-     * them; {@code f_updateActiveAssetsMetaData} runs after every effect anyway. The middle ten are the
+     * a slider in the same batch has to land after it or be silently overwritten. The other ten are the
      * screen's group order — reproducibility, not a verified dependency.
      *
      * <p>The nine vehicle sliders run last in ALPHABETICAL id order, which matches neither the screen
@@ -353,14 +348,12 @@ public final class CompanyInputs {
      * <p><b>Deliberately NOT {@link InputCatalog#applyValues}.</b> That one ignores unknowns, applies in
      * definition order and returns void. This one pre-validates and rejects the WHOLE batch before touching
      * the model ({@link #rejectImpossibleCapacities}, {@link #rejectUndefinedChoices}), applies in a fixed
-     * order ({@link #APPLY_ORDER}) and echoes what it applied. The two endpoints are not even served by the
-     * same server, so there is nothing to converge on yet.
+     * order ({@link #APPLY_ORDER}) and echoes what it applied.
      *
-     * <p><b>The scenario radio is handled here but not defined here.</b> Reworking per-company scenarios is
-     * out of scope for this refactor, so its branch is the verbatim one from {@code CompanyCatalog}: it must
-     * still run first, and it is still the one control whose "applied" echo can overstate what happened — for
-     * a connection with no scenario record, {@code applyCurrent}/{@code applyFuture} early-return and this
-     * still reports the id as applied. Known, unchanged, documented.
+     * <p><b>The scenario radio is handled here but not defined here</b>, because per-company scenarios have not
+     * been reworked yet. It must run first, and it is the one control whose "applied" echo can overstate what
+     * happened: for a connection with no scenario record, {@code applyCurrentToCompany}/{@code applyFutureToCompany}
+     * return early and this still reports the id as applied.
      *
      * @return the ids that were actually applied, in application order
      */
@@ -389,8 +382,8 @@ public final class CompanyInputs {
     }
 
     /**
-     * The per-company scenario radio, verbatim from {@code CompanyCatalog.applyValues}. Choice 2 ("Custom")
-     * applies nothing, which is what the source's own radio does — its ActionCode has no Custom branch.
+     * The per-company scenario radio. Choice 2 ("Custom") applies nothing, which is what the source's own
+     * radio does — its ActionCode has no Custom branch.
      */
     private void applyScenarioRadio(EnergyModel em, double value) {
         int choice = (int) Math.round(value);

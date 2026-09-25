@@ -115,7 +115,7 @@ data class CapacitySharingRequest(
     val action: String = "create",
     val receivingId: String? = null,
     val sendingId: String? = null,
-    /** Constant is defined in [energy.lux.uiservices.catalog.CapacitySharingEffects] */
+    /** Constant is defined in [energy.lux.uiservices.capacitysharing.CapacitySharingEffects] */
     val deliveryOrFeedin: Int = 2,
     val weekendDistinction: Boolean = false,
     val weekStart_h: Int = 8,

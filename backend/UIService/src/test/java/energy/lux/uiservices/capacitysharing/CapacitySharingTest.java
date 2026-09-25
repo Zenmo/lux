@@ -1,4 +1,4 @@
-package energy.lux.uiservices.catalog;
+package energy.lux.uiservices.capacitysharing;
 
 import static energy.lux.uiservices.capacitysharing.CapacitySharingEffects.BOTH;
 import static energy.lux.uiservices.capacitysharing.CapacitySharingEffects.DELIVERY;
@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 
-import energy.lux.uiservices.capacitysharing.CapacitySharingEffects;
 import org.junit.jupiter.api.Test;
 
 /**

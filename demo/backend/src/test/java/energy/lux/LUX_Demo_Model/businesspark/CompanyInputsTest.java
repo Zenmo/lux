@@ -5,7 +5,7 @@ import energy.lux.dto.CompanyControlCoverage;
 import energy.lux.dto.CompanyControlGroup;
 import energy.lux.dto.CompanyResponse;
 import energy.lux.mapper.CompanyMapper;
-import energy.lux.uiservices.catalog.CompanyEffects;
+import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVSlider;
 import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.loader.Loader;
@@ -41,11 +41,9 @@ import org.junit.jupiter.api.*;
  *       request cannot reach unported physics.</li>
  * </ul>
  *
- * <p><b>Which path this exercises.</b> Both halves of the live {@code /company} endpoint, and only those:
- * the document assertions read {@link CompanyMapper#toResponse} and the mutation assertions drive
- * {@link CompanyInputs#applyValues}. The Java {@code CompanyCatalog} that used to own both — a second copy of
- * every control definition, which production stopped calling when the endpoint moved to http4k — is gone, and
- * these tests were repointed at the live path BEFORE it went, so its removal was measured rather than assumed.
+ * <p><b>Which path this exercises.</b> Both halves of the live {@code /company} endpoint: the document
+ * assertions read {@link CompanyMapper#toResponse} and the mutation assertions drive
+ * {@link CompanyInputs#applyValues}.
  *
  * <p>A fresh {@link CompanyInputs} per call, through {@link #inputs()}, because that is what the server does:
  * the definitions are per connection and per model, and nothing caches them.
@@ -159,14 +157,14 @@ public class CompanyInputsTest {
         double feedin0 = company.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
         double physical0 = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
 
-        CapacitySliders.setGCCapacity(company, delivery0 - 17, CapacitySliders.DELIVERY);
+        CapacitySliders.setGCCapacity_kW(company, delivery0 - 17, CapacitySliders.DELIVERY);
         assertEquals(delivery0 - 17, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
         assertEquals(feedin0, company.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9,
                 "FEEDIN must not move when DELIVERY is set");
         assertEquals(physical0, company.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9,
                 "PHYSICAL must not move when DELIVERY is set");
 
-        CapacitySliders.setGCCapacity(company, delivery0, CapacitySliders.DELIVERY); // restore
+        CapacitySliders.setGCCapacity_kW(company, delivery0, CapacitySliders.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
     }
 
@@ -179,7 +177,7 @@ public class CompanyInputsTest {
         double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
 
         RuntimeException boom = assertThrows(RuntimeException.class,
-                () -> CapacitySliders.setGCCapacity(company, physical + 1, CapacitySliders.DELIVERY));
+                () -> CapacitySliders.setGCCapacity_kW(company, physical + 1, CapacitySliders.DELIVERY));
         assertTrue(boom.getMessage().contains("never be higher than physical"), boom.getMessage());
 
         // ENGINE WART, pinned rather than fixed: the setter writes its fields BEFORE it validates them, so the
@@ -187,7 +185,7 @@ public class CompanyInputsTest {
         // Verbatim-ported code stays verbatim; the catalogue layer is what makes sure this is never reached.
         assertEquals(physical + 1, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9,
                 "documents the write-then-check order of J_ConnectionMetaData.setCapacities_kW");
-        CapacitySliders.setGCCapacity(company, delivery0, CapacitySliders.DELIVERY); // restore
+        CapacitySliders.setGCCapacity_kW(company, delivery0, CapacitySliders.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
 
         for (CompanyControl c : flatten(document())) {
@@ -204,25 +202,25 @@ public class CompanyInputsTest {
         // either — all-or-nothing, which is what keeps the engine's write-then-check wart unreachable.
         double physical = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
         double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-        double pv0 = CompanyEffects.installedPV_kW(company);
+        double pv0 = CompanyPVSlider.companyPV_kWp(company);
 
         assertThrows(IllegalArgumentException.class, () -> inputs().applyValues(em, Map.of(
                 "sl_GCCapacityCompany", physical + 1,
                 "sl_rooftopPVCompany", pv0 + 250)));
 
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
-        assertEquals(pv0, CompanyEffects.installedPV_kW(company), 1e-9,
+        assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9,
                 "the valid half of a refused batch must not slip through");
     }
 
     @Test
     void aCompanyPVChangeMovesThatConnectionsProduction() {
-        double pv0 = CompanyEffects.installedPV_kW(company);
+        double pv0 = CompanyPVSlider.companyPV_kWp(company);
         double produced0 = company.getRapidRunData().getTotalElectricityProduced_MWh();
 
         List<String> applied = inputs().applyValues(em, Map.of("sl_rooftopPVCompany", pv0 + 500));
         assertEquals(List.of("sl_rooftopPVCompany"), applied);
-        assertEquals(pv0 + 500, CompanyEffects.installedPV_kW(company), 1e-9, "the asset must carry the new kWp");
+        assertEquals(pv0 + 500, CompanyPVSlider.companyPV_kWp(company), 1e-9, "the asset must carry the new kWp");
 
         em.f_runRapidSimulation();
         double produced1 = company.getRapidRunData().getTotalElectricityProduced_MWh();
@@ -234,7 +232,7 @@ public class CompanyInputsTest {
         // restore, so the shared model is left as found for any later assertion
         inputs().applyValues(em, Map.of("sl_rooftopPVCompany", pv0));
         em.f_runRapidSimulation();
-        assertEquals(pv0, CompanyEffects.installedPV_kW(company), 1e-9);
+        assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9);
     }
 
     @Test
@@ -259,11 +257,11 @@ public class CompanyInputsTest {
         assertEquals(List.of(4), radio.getDisabledOptions());
         assertNotNull(radio.getOptionReason(), "the refused option must say why on screen");
 
-        double pv0 = CompanyEffects.installedPV_kW(company);
+        double pv0 = CompanyPVSlider.companyPV_kWp(company);
         assertThrows(IllegalArgumentException.class, () -> inputs().applyValues(em, Map.of(
                 "rb_heatingTypePrivateUI", 4.0,
                 "sl_rooftopPVCompany", pv0 + 100)));
-        assertEquals(pv0, CompanyEffects.installedPV_kW(company), 1e-9,
+        assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9,
                 "the valid half of a refused batch must not slip through");
     }
 
