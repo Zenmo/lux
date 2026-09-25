@@ -75,6 +75,7 @@
         filterDef,
         canJoinEnergyHub,
         filterMenu,
+        GC_TYPE_UTILITY,
         presenceOf,
     } from "./filters"
     import { isCompanyGc } from "./company"
@@ -818,6 +819,14 @@
     const hubEligibleIds = $derived(
         new Set(gcFacts.filter(canJoinEnergyHub).map((fact) => fact.id)),
     )
+    /** Companies by id. A hub needs at least one of them, on top of needing two connections. */
+    const companyIds = $derived(
+        new Set(
+            gcFacts
+                .filter((fact) => fact.type === GC_TYPE_UTILITY)
+                .map((fact) => fact.id),
+        ),
+    )
     const pickers = $derived({
         loops: filterLoops,
         manualSelected,
@@ -836,6 +845,10 @@
         hubSelectionMode
             ? filterResult.ids.filter((id) => hubEligibleIds.has(id))
             : filterResult.ids,
+    )
+    /** Does the current selection hold a company? The server refuses a hub without one. */
+    const selectionHasCompany = $derived(
+        selectionIds.some((id) => companyIds.has(id)),
     )
     const filterPrompt = $derived(
         filterResult.promptKey ? t(filterResult.promptKey) : null,
@@ -1418,8 +1431,28 @@
             ehubState.error = { key: "ehub.selection.needTwo" }
             return
         }
-        ehubState.members = [...selectionIds]
-        ehubState.coopIds = [...ehubState.members]
+        if (!selectionHasCompany) {
+            ehubState.error = { key: "ehub.selection.needCompany" }
+            return
+        }
+        const members = [...selectionIds]
+        // Ask the server FIRST. It has rules the interface cannot check on its own, and it is the one that
+        // decides. Opening the hub before it answers would leave the user on a dashboard for a hub that was
+        // refused.
+        let hub = null
+        if (live) {
+            try {
+                hub = await configureEnergyHub(dataset, members)
+            } catch (err) {
+                ehubState.error = {
+                    key: "ehub.error.request",
+                    detail: err.message,
+                }
+                return
+            }
+        }
+        ehubState.members = members
+        ehubState.coopIds = [...members]
         ehubState.phase = "ACTIVE"
         filterOpen = false
         clearAllFilters()
@@ -1429,13 +1462,16 @@
             ? {
                   type: "coop",
                   id: "ehub",
-                  ids: [...ehubState.members],
+                  ids: [...members],
                   kind: "hub",
               }
             : null
         // The hub's own tabs, and the collective connections its results have to count, both come back from
         // the engine; `syncHubResultsScope` widens the scope once they land.
-        await configureEnergyHubMembers()
+        if (hub) {
+            applyEnergyHubState(hub)
+            await readCatalogForScope(hub.coopId ?? null)
+        }
         syncHubResultsScope()
     }
     // Back to selection, with the current members put back into the filter as a manual selection so the
@@ -2805,6 +2841,7 @@
             count={selectionIds.length}
             {manualMode}
             floating={false}
+            hasCompany={selectionHasCompany}
             onfinalize={finalizeEnergyHubConfiguration}
             oncancelselection={exitEnergyHub}
             ondismisserror={() => (ehubState.error = null)}
@@ -2842,6 +2879,7 @@
             exitEnergyHub()
             setEHubOpen(false)
         }}
+        hasCompany={selectionHasCompany}
         onfinalize={finalizeEnergyHubConfiguration}
         onaddnfato={openNfatoSettings}
         onremoveall={removeAllCapacitySharing}
