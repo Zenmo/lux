@@ -1,0 +1,136 @@
+package energy.lux.loader.datareader;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+import energy.lux.engine.dataclasses.RegionScenarioData;
+import energy.lux.engine.dataclasses.VehicleFleetData;
+import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.LoaderProjectSettings;
+
+/**
+ * Reads GCNeighbourhoodScenarios_{project} into one RegionScenarioData per buurt, keyed by nbhcode.
+ *
+ * Read whole and indexed up front rather than scanned per buurt: GCNeighbourhoodDataReader needs one lookup per
+ * neighbourhood, so a scan would be O(buurten x rows) where a map is O(rows) once and O(1) each.
+ *
+ * Every field of the record is nullable and every cell is read with the nullable getters, so an empty cell
+ * arrives as null and stays that way. Whole groups are empty today -- district heating, WEQ/RES planning and
+ * the heat strategy have no source in the buurten CSV -- and null is how that is said.
+ */
+public class GCNeighbourhoodScenarioDataReader {
+
+	protected static final String GCNEIGHBOURHOODSCENARIOS_DATA_FILE_NAME_PREFIX = "GCNeighbourhoodScenarios_";
+
+	private static final String[] EV_PROJECTION_SCENARIOS = {"LOW", "MIDDLE", "HIGH"};
+	private static final int[] EV_PROJECTION_YEARS = {2025, 2030, 2040, 2050};
+
+	/** nbhcode -> its scenario data. Absent from the map when the file has no row for that buurt. */
+	public Map<String, RegionScenarioData> read(Path dataDir, LoaderProjectSettings project) throws IOException {
+		Map<String, RegionScenarioData> byNeighbourhood = new HashMap<>();
+		try (RowReader r = DataReader.openRowFile(dataDir, GCNEIGHBOURHOODSCENARIOS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+			while (r.next()) {
+				String code = r.getString("nbhcode");
+				if (code == null || code.isEmpty()) continue;
+				byNeighbourhood.put(code, parseRow(r));
+			}
+		}
+		return byNeighbourhood;
+	}
+
+	protected RegionScenarioData parseRow(RowReader r) {
+		return RegionScenarioData.builder()
+				.vehicleFleetProjection(fleetProjection(r))
+
+				.percentageSingleFamilyHomes_pct(r.getDoubleN("percentagesinglefamilyhomes_pct"))
+				.percentageRowHomes_pct(r.getDoubleN("percentagerowhomes_pct"))
+				.percentageCornerHomes_pct(r.getDoubleN("percentagecornerhomes_pct"))
+				.percentageSemiDetachedHomes_pct(r.getDoubleN("percentagesemidetachedhomes_pct"))
+				.percentageDetachedHomes_pct(r.getDoubleN("percentagedetachedhomes_pct"))
+				.percentageMultiFamilyHomes_pct(r.getDoubleN("percentagemultifamilyhomes_pct"))
+				.percentageOwnerOccupied_pct(r.getDoubleN("percentageowneroccupied_pct"))
+				.percentageRental_pct(r.getDoubleN("percentagerental_pct"))
+				.percentageOwnedByHousingCorporation_pct(r.getDoubleN("percentageownedbyhousingcorporation_pct"))
+				.percentageOwnedByOtherLandlords_pct(r.getDoubleN("percentageownedbyotherlandlords_pct"))
+				.percentageOwnershipUnknown_pct(r.getDoubleN("percentageownershipunknown_pct"))
+				.percentageBuiltBefore2000_pct(r.getDoubleN("percentagebuiltbefore2000_pct"))
+				.percentageBuiltFrom2000_pct(r.getDoubleN("percentagebuiltfrom2000_pct"))
+				.percentageDistrictHeatingCBS_pct(r.getDoubleN("percentagedistrictheatingcbs_pct"))
+
+				.mostCommonPostcode(r.getString("mostcommonpostcode"))
+				.coveragePercentageOfMostCommonPostcode(r.getDoubleN("coveragepercentageofmostcommonpostcode"))
+				.addressDensity(r.getDoubleN("addressdensity"))
+				.urbanityDegree(r.getIntN("urbanitydegree"))
+
+				.avgElectricitFeedInHouseholds_kWhpHousehold(r.getDoubleN("avgelectricitfeedinhouseholds_kwhphousehold"))
+
+				.rooftopSolarRemainingPotentialCompanies_kW(r.getDoubleN("rooftopsolarremainingpotentialcompanies_kw"))
+				.rooftopSolarRemainingPotentialHouses_kW(r.getDoubleN("rooftopsolarremainingpotentialhouses_kw"))
+				.nbOfSolarInstallations(r.getIntN("nbofsolarinstallations"))
+
+				.districtHeatingPrivate_h35(r.getDoubleN("districtheatingprivate_h35"))
+				.districtHeatingSocialHousing_h35(r.getDoubleN("districtheatingsocialhousing_h35"))
+				.districtHeatingVve_h35(r.getDoubleN("districtheatingvve_h35"))
+				.districtHeatingUtility_h35(r.getDoubleN("districtheatingutility_h35"))
+				.districtHeatingTotal_h35(r.getDoubleN("districtheatingtotal_h35"))
+				.districtHeatingPrivate_h50(r.getDoubleN("districtheatingprivate_h50"))
+				.districtHeatingSocialHousing_h50(r.getDoubleN("districtheatingsocialhousing_h50"))
+				.districtHeatingVve_h50(r.getDoubleN("districtheatingvve_h50"))
+				.districtHeatingUtility_h50(r.getDoubleN("districtheatingutility_h50"))
+				.districtHeatingTotal_h50(r.getDoubleN("districtheatingtotal_h50"))
+				.districtHeatingPrivate_totWEQ(r.getDoubleN("districtheatingprivate_totweq"))
+				.districtHeatingSocialHousing_totWEQ(r.getDoubleN("districtheatingsocialhousing_totweq"))
+				.districtHeatingVve_totWEQ(r.getDoubleN("districtheatingvve_totweq"))
+				.districtHeatingUtility_totWEQ(r.getDoubleN("districtheatingutility_totweq"))
+				.districtHeatingTotal_totWEQ(r.getDoubleN("districtheatingtotal_totweq"))
+
+				.wtpActiedoelen(r.getString("wtpactiedoelen"))
+				.wtpEnergiedragers(r.getString("wtpenergiedragers"))
+				.wtpEnergiebronnenZOmz(r.getString("wtpenergiebronnenzomz"))
+				.wtpWngCheck(r.getString("wtpwngcheck"))
+				.wtpWngTypeWnet(r.getString("wtpwngtypewnet"))
+				.wtpUtilCheck(r.getString("wtputilcheck"))
+
+				.heatStrategy(r.getString("heatstrategy"))
+				.heatStrategyChangeHistory(r.getString("heatstrategychangehistory"))
+				.heatStrategyRealized(r.getBooleanN("heatstrategyrealized"))
+
+				.districtHeatingPlanned_utility_WEQ(r.getDoubleN("districtheatingplanned_utility_weq"))
+				.districtHeatingPlanned_households_WEQ(r.getDoubleN("districtheatingplanned_households_weq"))
+				.total_utility_WEQ(r.getDoubleN("total_utility_weq"))
+				.total_households_WEQ(r.getDoubleN("total_households_weq"))
+				.RESPVPlanned_kW(r.getDoubleN("respvplanned_kw"))
+				.RESWindPlanned_kW(r.getDoubleN("reswindplanned_kw"))
+				.build();
+	}
+
+	protected Map<String, Map<Integer, Map<OL_VehicleType, VehicleFleetData>>> fleetProjection(RowReader r) {
+		Map<String, Map<Integer, Map<OL_VehicleType, VehicleFleetData>>> projection = new LinkedHashMap<>();
+		for (String scenario : EV_PROJECTION_SCENARIOS) {
+			Map<Integer, Map<OL_VehicleType, VehicleFleetData>> perYear = new LinkedHashMap<>();
+			for (int year : EV_PROJECTION_YEARS) {
+				Map<OL_VehicleType, VehicleFleetData> perVehicleType = new EnumMap<>(OL_VehicleType.class);
+				for (OL_VehicleType vehicleType : new OL_VehicleType[]{OL_VehicleType.CAR, OL_VehicleType.VAN, OL_VehicleType.TRUCK}) perVehicleType.put(vehicleType, fleet(r, scenario, year, vehicleType));
+				perYear.put(year, perVehicleType);
+			}
+			projection.put(scenario, perYear);
+		}
+		return projection;
+	}
+
+	protected static VehicleFleetData fleet(RowReader r, String scenario, int year, OL_VehicleType vehicleType) {
+		String prefix = "vehiclefleetprojection_" + scenario.toLowerCase(Locale.ROOT) + "_" + year + "_" + vehicleType.name().toLowerCase(Locale.ROOT) + "_";
+		return VehicleFleetData.builder()
+				.nbOfElectric(r.getIntN(prefix + "nbofelectric"))
+				.nbOfHydrogen(r.getIntN(prefix + "nbofhydrogen"))
+				.nbOfGasoline(r.getIntN(prefix + "nbofgasoline"))
+				.nbOfDiesel(r.getIntN(prefix + "nbofdiesel"))
+				.nbOfHybrid(r.getIntN(prefix + "nbofhybrid"))
+				.build();
+	}
+}

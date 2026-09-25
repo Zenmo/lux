@@ -3,6 +3,7 @@ package energy.lux.LUX_Demo_Model.woonwijk;
 import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioGridBattery;
 import energy.lux.LUX_Demo_Model.businesspark.scenarios.ScenarioHydrogen;
 import energy.lux.engine.optionlists.OL_GridOperator;
+import energy.lux.dataassembler.SelectedRegions;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.LUX_Demo_Model.woonwijk.scenarios.Scenario2030GridCongestion;
@@ -15,6 +16,10 @@ import java.util.List;
 public final class ProjectSettingsBuilder {
 
     private ProjectSettingsBuilder() {}
+
+    public static SelectedRegions getSelectedRegions() {
+        return SelectedRegions.none();
+    }
 
     public static ProjectSettings getProjectSettings() {
         return ProjectSettings.builder()

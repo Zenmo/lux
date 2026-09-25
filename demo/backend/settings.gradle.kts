@@ -10,6 +10,12 @@ includeBuild("../../backend") {
     }
 }
 
+includeBuild("../../DataAssembler") {
+    dependencySubstitution {
+        substitute(module("energy.lux:DataAssembler")).using(project(":"))
+    }
+}
+
 pluginManagement {
     repositories {
         google {

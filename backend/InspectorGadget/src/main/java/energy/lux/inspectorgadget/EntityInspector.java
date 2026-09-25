@@ -1,4 +1,4 @@
-package energy.lux.loader.datareader.regionmodeldatareader.inspectors;
+package energy.lux.inspectorgadget;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -18,7 +18,13 @@ import java.util.Map;
  * List/Map fields (e.g. GCNeighbourhoodData.windfarms/solarfarms) print a
  * size instead of their contents — both to avoid a huge dump and because this
  * never recurses into a field's own fields, so no cycle is possible.
-
+ *
+ * Inherited fields count. getDeclaredFields() only returns what a class declares
+ * itself, so on GCNeighbourhoodData it would show 70 fields and silently drop the
+ * 15 it gets from NeighbourhoodData -- neighbourhoodcode among them, the one field
+ * that says which buurt you are looking at. The walk below climbs to Object, and
+ * prints each class's own fields under its name so it stays obvious where a field
+ * comes from.
  */
 public final class EntityInspector {
 
@@ -36,25 +42,27 @@ public final class EntityInspector {
     public static String describe(Object obj) {
         if (obj == null) return "null";
         StringBuilder sb = new StringBuilder(obj.getClass().getSimpleName()).append(":\n");
-        for (Field f : obj.getClass().getDeclaredFields()) {
-            if (Modifier.isStatic(f.getModifiers())) continue;
-            f.setAccessible(true);
-            String value;
-            try {
-                Object v = f.get(obj);
-                if (v instanceof Collection<?>) {
-                    value = "(" + ((Collection<?>) v).size() + " items)";
-                } else if (v instanceof Map<?, ?>) {
-                    value = "(" + ((Map<?, ?>) v).size() + " entries)";
-                } else {
-                    value = String.valueOf(v);
-                }
-            } catch (Exception e) {
-                value = "<error reading field: " + e.getClass().getSimpleName() + ": " + e.getMessage() + ">";
+        for (Class<?> type = obj.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            //Only say whose fields these are once there is more than one class in play.
+            if (type != obj.getClass()) sb.append("  -- from ").append(type.getSimpleName()).append(" --\n");
+            for (Field f : type.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
+                sb.append("  ").append(f.getName()).append(" = ").append(valueOf(f, obj)).append("\n");
             }
-            sb.append("  ").append(f.getName()).append(" = ").append(value).append("\n");
         }
         return sb.toString();
+    }
+
+    private static String valueOf(Field f, Object obj) {
+        try {
+            f.setAccessible(true);
+            Object v = f.get(obj);
+            if (v instanceof Collection<?>) return "(" + ((Collection<?>) v).size() + " items)";
+            if (v instanceof Map<?, ?>) return "(" + ((Map<?, ?>) v).size() + " entries)";
+            return String.valueOf(v);
+        } catch (Exception e) {
+            return "<error reading field: " + e.getClass().getSimpleName() + ": " + e.getMessage() + ">";
+        }
     }
 
     /**
