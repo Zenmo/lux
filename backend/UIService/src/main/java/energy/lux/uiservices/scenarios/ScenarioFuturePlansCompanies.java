@@ -1,9 +1,7 @@
 package energy.lux.uiservices.scenarios;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_scenario_Future;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.uiservices.catalog.CompanyScenarioEffects;
 
 import static com.anylogic.engine.Utilities.traceln;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;

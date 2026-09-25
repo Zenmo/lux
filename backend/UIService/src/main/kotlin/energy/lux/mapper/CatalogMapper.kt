@@ -7,7 +7,7 @@ import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
-import energy.lux.uiservices.catalog.InfoTexts
+import energy.lux.uiservices.inputs.InfoTexts
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType

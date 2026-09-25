@@ -3,23 +3,20 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GCHouse;
-import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.engine.gridconnections.GCUtility;
-import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.temporary.LoaderRandom;
 
 import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
-import energy.lux.uiservices.inputs.engineinterfaces.mobility.HouseholdPrivateEVSlider;
-import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
-import energy.lux.uiservices.inputs.engineinterfaces.mobility.PublicChargerSlider;
-import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
-import energy.lux.uiservices.inputs.engineinterfaces.mobility.V2GInputs;
-import energy.lux.uiservices.inputs.engineinterfaces.mobility.VehicleMixSliders;
+import energy.lux.uiservices.engineinterfaces.mobility.HouseholdPrivateEVSlider;
+import energy.lux.uiservices.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
+import energy.lux.uiservices.engineinterfaces.mobility.PublicChargerSlider;
+import energy.lux.uiservices.engineinterfaces.mobility.SmartChargingInput;
+import energy.lux.uiservices.engineinterfaces.mobility.V2GInputs;
+import energy.lux.uiservices.engineinterfaces.mobility.VehicleMixSliders;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 public class MobilityInputs {

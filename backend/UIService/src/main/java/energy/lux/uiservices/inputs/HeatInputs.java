@@ -1,13 +1,9 @@
 package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.gridconnections.GCHouse;
-import energy.lux.engine.gridconnections.GCUtility;
-import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.uiservices.inputs.engineinterfaces.heat.*;
+import energy.lux.uiservices.engineinterfaces.heat.*;
 
 import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
 import java.util.ArrayList;

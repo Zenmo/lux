@@ -5,7 +5,7 @@ import energy.lux.dto.CapacitySharingControl;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.mapper.CapacitySharingMapper;
-import energy.lux.uiservices.catalog.CapacitySharingEffects;
+import energy.lux.uiservices.capacitysharing.CapacitySharingEffects;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -14,8 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.*;
 import energy.lux.engine.gridconnections.*;
-import energy.lux.loader.*;
-import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
+
 import java.util.*;
 import org.junit.jupiter.api.*;
 

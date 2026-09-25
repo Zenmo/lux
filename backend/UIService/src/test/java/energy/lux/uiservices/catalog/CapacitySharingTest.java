@@ -1,18 +1,18 @@
 package energy.lux.uiservices.catalog;
 
-import static energy.lux.uiservices.catalog.CapacitySharingEffects.BOTH;
-import static energy.lux.uiservices.catalog.CapacitySharingEffects.DELIVERY;
-import static energy.lux.uiservices.catalog.CapacitySharingEffects.FEED_IN;
-import static energy.lux.uiservices.catalog.CapacitySharingEffects.constructCapacitySharingArrays;
+import static energy.lux.uiservices.capacitysharing.CapacitySharingEffects.BOTH;
+import static energy.lux.uiservices.capacitysharing.CapacitySharingEffects.DELIVERY;
+import static energy.lux.uiservices.capacitysharing.CapacitySharingEffects.FEED_IN;
+import static energy.lux.uiservices.capacitysharing.CapacitySharingEffects.constructCapacitySharingArrays;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
-import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract;
 import java.util.Arrays;
+
+import energy.lux.uiservices.capacitysharing.CapacitySharingEffects;
 import org.junit.jupiter.api.Test;
 
 /**

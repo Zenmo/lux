@@ -6,8 +6,7 @@ import energy.lux.dto.CompanyControlGroup;
 import energy.lux.dto.CompanyResponse;
 import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.catalog.CompanyEffects;
-import energy.lux.uiservices.inputs.engineinterfaces.electricity.CompanyBatterySlider;
-import energy.lux.uiservices.inputs.engineinterfaces.grid.CapacitySliders;
+import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
@@ -19,10 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.*;
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.gridconnections.*;
-import energy.lux.loader.*;
-import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
+
 import java.util.*;
 import org.junit.jupiter.api.*;
 

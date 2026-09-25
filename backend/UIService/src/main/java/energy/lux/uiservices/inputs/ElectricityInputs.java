@@ -1,9 +1,7 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.uiservices.inputs.engineinterfaces.electricity.*;
+import energy.lux.uiservices.engineinterfaces.electricity.*;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.gridconnections.*;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 
