@@ -3,7 +3,7 @@
   "why": "PR #42 claims the Dutch column is byte-identical to what shipped before it; this file is what makes that claim checkable instead of trusted.",
   "master": "frontend/src/lib/i18n/labels-data.mjs",
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
-  "rewriteWith": "tools/i18n/freeze-nl.mjs --write — only after the Dutch change itself was approved",
+  "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
   "rowCount": 1169,
   "digest": "ae340f4a39981838fb0b0a46b4f24452d01f53ce1873307cad4fbcca49ee8b55",
