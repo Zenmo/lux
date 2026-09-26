@@ -40,7 +40,7 @@ import { HORIZON_DEG } from "./solar.js"
 export const PHASE_BREAKS = { night: -6, horizon: HORIZON_DEG, golden: 6 }
 
 /** The phase in one Dutch word — the colour-free carrier of "what time of day is this". */
-export function phaseOf(elevation) {
+export function phaseOf(elevation: number) {
     // A-16 sweep: the phase is now the string-table ROW NAME, so the caller reads it with `t()` and the word
     // follows the NL/EN switch. The four rows are `sun.phase.night|twilight|golden|day`.
     if (elevation < PHASE_BREAKS.night) {
@@ -149,13 +149,14 @@ const NEUTRAL = {
     hue: 0,
 }
 
-const lerp = (start, end, ratio) => start + (end - start) * ratio
-const hex2rgb = (hex) => [
+const lerp = (start: number, end: number, ratio: number) =>
+    start + (end - start) * ratio
+const hex2rgb = (hex: string) => [
     parseInt(hex.slice(1, 3), 16),
     parseInt(hex.slice(3, 5), 16),
     parseInt(hex.slice(5, 7), 16),
 ]
-const rgb2hex = (rgb) =>
+const rgb2hex = (rgb: number[]) =>
     "#"
     + rgb
         .map((channel) =>
@@ -164,14 +165,14 @@ const rgb2hex = (rgb) =>
                 .padStart(2, "0"),
         )
         .join("")
-const mixHex = (hexA, hexB, ratio) =>
+const mixHex = (hexA: string, hexB: string, ratio: number) =>
     rgb2hex(
         hex2rgb(hexA).map((channel, index) =>
             lerp(channel, hex2rgb(hexB)[index], ratio),
         ),
     )
 
-function rampAt(elevation) {
+function rampAt(elevation: number) {
     const elevationDeg = Math.max(-90, Math.min(90, elevation))
     let index = 0
     while (index < RAMP.length - 2 && elevationDeg > RAMP[index + 1].el) {
@@ -196,17 +197,16 @@ function rampAt(elevation) {
 
 /**
  * The whole look for one sun height.
- * @param {number} elevation degrees above the horizon (negative = below)
- * @param {{neutral?: boolean, off?: boolean}} opts neutral = a data layer is active, so hold the
- *        shipped lighting; off = the shadows are not showing (defaults to the shared clock's state)
- * @returns {{phase:string, neutral:boolean, off:boolean,
- *            roof:{ambientHex:string, ambientIntensity:number, sunHex:string, sunIntensity:number},
- *            mapLight:{color:string, intensity:number},
- *            ground:{brightnessMax:number, saturation:number, hueRotate:number}}}
+ * @param elevation degrees above the horizon (negative = below)
+ * @param opts neutral = a data layer is active, so hold the shipped lighting; off = the shadows are
+ *        not showing (defaults to the shared clock's state)
  */
 export function sunLook(
-    elevation,
-    { neutral = false, off = !shadowsVisible() } = {},
+    elevation: number,
+    {
+        neutral = false,
+        off = !shadowsVisible(),
+    }: { neutral?: boolean; off?: boolean } = {},
 ) {
     const ramp = neutral || off ? NEUTRAL : rampAt(elevation)
     return {

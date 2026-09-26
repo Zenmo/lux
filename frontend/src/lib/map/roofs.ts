@@ -49,34 +49,60 @@ import { getBuildings3d } from "../api.js"
 /** Id of the roof layer. Exported so MapView can tell whether it is mounted (see raiseMarkers). */
 export const ROOF_LAYER_ID = "bag-roofs"
 const LAYER_ID = ROOF_LAYER_ID
-let curLayer = null
-let curDataset = null
-let THREE = null
+let curLayer: any = null
+let curDataset: string | null = null
+// Held as `any` on purpose, though @types/three does provide the real module type: typing it makes every
+// use after `await ensureThree()` a "possibly null" error (22 of them), and the lazy-load invariant — the
+// module is there once ensureThree() has resolved — is not something a nullable module variable can express.
+let THREE: any = null
 // The mounted layer's two lights, so the sun can be re-aimed on every tick without touching the layer;
 // and the last sun that was set, so 3D+ ALWAYS mounts at the clock's position (switch 3D+ on at 21:00
 // and the roofs come up under an evening sun, not a midday one).
-let curLights = null
-let lastSun = null
+let curLights: { ambient: any; directional: any } | null = null
+let lastSun: RoofSun | null = null
 // The mounted mesh plus the vertex -> building table, so a map-layer switch only has to overwrite the
 // colour attribute. `lastColorSpec` remembers the last colour assignment so 3D+ also comes up already
 // coloured for the active map layer after a re-mount, just like the sun above.
-let curPaint = null // { mesh, pandIds: string[], vertPand: Int32Array, colorAttr }
-let curAnchor = null // [lon, lat] of the mounted layer
-let lastColorSpec = null // { colors: Record<pandid, hex>|null, fallback: hex }
-let curHeights = null // { [pandid]: ridgeHeight_m } for the mounted area — see roofHeights()
+/** The three.js objects stay `any`; the data fields are checked. */
+type CurPaint = {
+    mesh: any
+    pandIds: string[]
+    vertPand: Int32Array
+    colorAttr: any
+}
+let curPaint: CurPaint | null = null
+let curAnchor: number[] | null = null // [lon, lat] of the mounted layer
+let lastColorSpec: RoofColorSpec | null = null // { colors: Record<pandid, hex>|null, fallback: hex }
+let curHeights: Record<string, number> | null = null // { [pandid]: ridgeHeight_m } for the mounted area — see roofHeights()
 // Sequence number of the current mount. showRoofs() is async (one API call), so two calls in quick
 // succession — switching area while 3D+ is on — can overlap. Only the LAST one may still act: an older
 // call that resolves later stops, and certainly never tears down the newer call's layer.
 let mountSeq = 0
 // Used only if nobody has ever set a sun (MapView does, on every map load): sun in the south at 45°,
 // a position that genuinely occurs at this latitude between March and September.
-const FALLBACK_SUN = {
+const FALLBACK_SUN: RoofSun = {
     azimuth: 180,
     elevation: 45,
     ambientHex: "#ffffff",
     ambientIntensity: 1.7,
     sunHex: "#fff6ea",
     sunIntensity: 1.3,
+}
+
+/** Per-building roof colours: pandid -> CSS colour, plus the colour for everything not in that table. */
+export type RoofColorSpec = {
+    colors: Record<string, string> | null
+    fallback: string
+}
+
+/** The sun aimed at the 3D+ roofs: two angles from solar.js plus the roof block from sunLight.js. */
+export type RoofSun = {
+    azimuth: number
+    elevation: number
+    ambientHex: string
+    ambientIntensity: number
+    sunHex: string
+    sunIntensity: number
 }
 
 async function ensureThree() {
@@ -102,7 +128,12 @@ async function ensureThree() {
  * could get stuck in exactly the wrong order, after which every later call received that dead promise
  * and 3D+ never came up again. Loading twice is waste; never loading again is a bug.
  */
-export async function showRoofs(map, dataset, color, force = false) {
+export async function showRoofs(
+    map: maplibregl.Map | null,
+    dataset: string,
+    color: string,
+    force = false,
+) {
     if (!map) {
         return false
     }
@@ -213,7 +244,7 @@ export async function showRoofs(map, dataset, color, force = false) {
 }
 
 /** Remove just the layer from the map, without cutting off an in-flight mount. */
-function dropLayer(map) {
+function dropLayer(map: maplibregl.Map | null) {
     if (curLayer && map && map.getLayer(LAYER_ID)) {
         try {
             map.removeLayer(LAYER_ID)
@@ -225,7 +256,7 @@ function dropLayer(map) {
     curDataset = null
 }
 
-export function hideRoofs(map) {
+export function hideRoofs(map: maplibregl.Map | null) {
     mountSeq++ // cut off an in-flight showRoofs(): it may not mount anything after this
     dropLayer(map)
     curLights = null // the lights belong to the removed layer; lastSun stays, for the next mount
@@ -265,7 +296,7 @@ export function roofHeights() {
  * Returns `false` if 3D+ isn't mounted (2D/3D, or the GLB is missing) — the assignment is still
  * remembered, so the next mount comes up correctly right away.
  */
-export function setRoofColors(map, spec) {
+export function setRoofColors(map: maplibregl.Map | null, spec: RoofColorSpec) {
     if (!spec) {
         return false
     }
@@ -278,7 +309,7 @@ export function setRoofColors(map, spec) {
 }
 
 /** Writes `spec` into the mounted mesh's colour attribute. false = nothing mounted. */
-function applyColorSpec(spec) {
+function applyColorSpec(spec: RoofColorSpec) {
     if (!curPaint || !THREE) {
         return false
     }
@@ -295,7 +326,7 @@ function applyColorSpec(spec) {
     // otherwise parse the same CSS string 50,000 times. `null` in the table = this building falls back.
     const fallback = new THREE.Color()
     fallback.set(spec.fallback || "#007e84")
-    const rgb = pandIds.map((pid) => {
+    const rgb = pandIds.map((pid: string) => {
         const hex = spec.colors ? spec.colors[pid] : null
         if (!hex) {
             return null
@@ -327,7 +358,7 @@ function applyColorSpec(spec) {
  * Returns `false` if 3D+ isn't mounted (2D/3D, or the GLB is missing) — there is nothing to light,
  * which is not an error.
  */
-export function setRoofSun(map, sun) {
+export function setRoofSun(map: maplibregl.Map | null, sun: RoofSun | null) {
     if (!sun) {
         return false
     }
@@ -342,7 +373,10 @@ export function setRoofSun(map, sun) {
     return true
 }
 
-function applySunToLights({ ambient, directional }, sun) {
+function applySunToLights(
+    { ambient, directional }: { ambient: any; directional: any },
+    sun: RoofSun,
+) {
     ambient.color.set(sun.ambientHex)
     ambient.intensity = sun.ambientIntensity
     directional.color.set(sun.sunHex)
@@ -385,7 +419,7 @@ const MIN_SURFACE_M2 = 0.01
  * Returns `{ group, mesh, pandIds, vertPand, anchor }`, or `null` if this area has no 3D — 3D+ then falls
  * back cleanly to the MapLibre extrusion, exactly as it did for a missing GLB.
  */
-function buildGeometry(payload) {
+function buildGeometry(payload: any) {
     const buildings = payload?.buildings ?? []
     if (!buildings.length) {
         return null
@@ -400,12 +434,12 @@ function buildGeometry(payload) {
     // RIDGE HEIGHT PER BUILDING, picked up while we walk every vertex anyway. Not for this layer — that
     // draws the real surfaces — but for MapLibre's `houses-ext`, which in 3D+ sits under the roofs as the
     // invisible CLICK TARGET. See `roofHeights()` below.
-    const heights = {}
+    const heights: Record<string, number> = {}
 
     // One ring to local metres. The closing last vertex (equal to the first) is dropped: it has no place in
     // a triangle, and the ear clipper below would strip it itself — after which the indices it returns would
     // no longer line up with our vertex list.
-    const toLocal = (ring) => {
+    const toLocal = (ring: number[][]) => {
         const closed =
             ring.length > 3 && samePoint(ring[0], ring[ring.length - 1])
         return (closed ? ring.slice(0, -1) : ring).map((point) => [
@@ -458,7 +492,7 @@ function buildGeometry(payload) {
             // clipper returns its indices in.
             const holes = (surface.holes ?? [])
                 .map(toLocal)
-                .filter((hole) => hole.length >= 3)
+                .filter((hole: number[][]) => hole.length >= 3)
             const pts = holes.length ? [...outer, ...holes.flat()] : outer
             const triangles = triangulate(outer, holes)
             if (!triangles) {
@@ -524,7 +558,7 @@ function buildGeometry(payload) {
  * near-planar rings), then drop the largest component of that normal. That is the projection which
  * squashes the surface least — along the other two axes the shape, and so the concavity, is preserved.
  */
-function triangulate(pts, holes = []) {
+function triangulate(pts: number[][], holes: number[][][] = []) {
     const count = pts.length
     if (count === 3 && !holes.length) {
         return [[0, 1, 2]]
@@ -550,10 +584,10 @@ function triangulate(pts, holes = []) {
     // go through the SAME projection, or they no longer lie in the same flat plane.
     const project =
         az >= ax && az >= ay
-            ? (point) => new THREE.Vector2(point[0], point[1])
+            ? (point: number[]) => new THREE.Vector2(point[0], point[1])
             : ax >= ay
-              ? (point) => new THREE.Vector2(point[1], point[2])
-              : (point) => new THREE.Vector2(point[2], point[0])
+              ? (point: number[]) => new THREE.Vector2(point[1], point[2])
+              : (point: number[]) => new THREE.Vector2(point[2], point[0])
     try {
         // The indices this returns run over the outline FOLLOWED BY each hole, in this order — the caller
         // builds its vertex list exactly that way.
@@ -568,7 +602,7 @@ function triangulate(pts, holes = []) {
 }
 
 /** Area of a ring in 3D (Newell). Zero for vertices that are all collinear. */
-function area3d(pts) {
+function area3d(pts: number[][]) {
     let nx = 0,
         ny = 0,
         nz = 0
@@ -583,7 +617,7 @@ function area3d(pts) {
 }
 
 /** Fallback when triangulation fails. Rough on a concave ring, but better than a missing surface. */
-function fan(pts) {
+function fan(pts: number[][]) {
     const out = []
     for (let index = 1; index + 1 < pts.length; index++) {
         out.push([0, index, index + 1])
@@ -591,12 +625,15 @@ function fan(pts) {
     return out
 }
 
-const samePoint = (point1, point2) =>
+const samePoint = (point1: number[], point2: number[]) =>
     Math.abs(point1[0] - point2[0]) < 1e-9
     && Math.abs(point1[1] - point2[1]) < 1e-9
     && Math.abs(point1[2] - point2[2]) < 1e-6
 
-function makeLayer(anchorLngLat, group) {
+// The layer object is `any` by design: MapLibre calls `onAdd`/`render` with ITS OWN `this` shape
+// (camera, scene, renderer hung off the layer), which no local type can describe without fighting the
+// library's own CustomLayerInterface.
+function makeLayer(anchorLngLat: number[], group: any): any {
     const mercatorCoord = maplibregl.MercatorCoordinate.fromLngLat(
         { lng: anchorLngLat[0], lat: anchorLngLat[1] },
         0,
@@ -606,7 +643,7 @@ function makeLayer(anchorLngLat, group) {
         id: LAYER_ID,
         type: "custom",
         renderingMode: "3d",
-        onAdd(map, gl) {
+        onAdd(map: any, gl: any) {
             this.camera = new THREE.Camera()
             this.scene = new THREE.Scene()
             // The two lights are CREATED here but no longer AIMED here: their colour, strength and direction
@@ -627,7 +664,7 @@ function makeLayer(anchorLngLat, group) {
             this.renderer.autoClear = false
             this.map = map
         },
-        render(gl, args) {
+        render(gl: any, args: any) {
             // model: anchor in mercator + metres->mercator scale; (east, north, up) -> (+x, -y, +z)
             const model = new THREE.Matrix4()
                 .makeTranslation(
