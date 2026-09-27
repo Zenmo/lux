@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
     // Renders legend rows for whichever `groups` MapView hands it — the legend window on the map
     // (components/map/MapLegendWindow.svelte) renders this component, so there's one definition of a legend
     // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
@@ -10,8 +10,9 @@
     // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
     // number.
     import { t } from "../i18n/labels"
+    import type { LegendGroup } from "./mapChrome.svelte.js"
 
-    let { groups = [] } = $props()
+    let { groups = [] }: { groups?: LegendGroup[] } = $props()
 
     const shown = $derived(
         (groups ?? []).filter(
