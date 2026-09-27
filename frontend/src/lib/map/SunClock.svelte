@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
     // SunClock — the "Speel het jaar" control: play/pause, the playback speed and the time/date read-out,
     // always in the header.
     //
@@ -20,13 +20,21 @@
         formatSpeed,
         shadowsVisible,
     } from "./sunClock.svelte.js"
-    import { publishSun, mapChrome } from "./mapChrome.svelte.js"
+    import { publishSun, mapChrome, type SunInfo } from "./mapChrome.svelte.js"
     import { formatMoment, momentOf, HOURS_IN_YEAR } from "./solar.js"
     import { t, tf } from "../i18n/labels"
 
     // `sun` is sunAtHour()'s result: the moment (hour/step/calendar) plus elevation/azimuth.
     // `phase` is sunLight.js's phase word. Both are only set by the map (variant="map").
-    let { sun = null, phase = "", variant = "map" } = $props()
+    let {
+        sun = null,
+        phase = "",
+        variant = "map",
+    }: {
+        sun?: SunInfo | null
+        phase?: string
+        variant?: "map" | "bar"
+    } = $props()
 
     // variant="map": pass-through into the shared state, nothing else.
     $effect(() => {
