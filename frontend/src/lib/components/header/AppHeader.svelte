@@ -32,7 +32,6 @@
         showLogos: boolean[]
         showZenmo: boolean
         headerWrap: boolean
-        live: boolean
         datasets: SegOption[]
         dims: SegOption[]
         basemaps: SegOption[]
