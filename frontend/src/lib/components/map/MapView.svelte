@@ -237,13 +237,11 @@
         "nbh-sel-fill",
         "nbh-line",
         "parking-fill",
-        "parking-hatch",
         "parking-line",
         "congestie-fill",
         "storingen-fill",
         "feeders-fill",
         "houses-fill",
-        "houses-ovl-hatch",
         "houses-sel-fill",
         "houses-line",
         "houses-sel",
@@ -355,10 +353,8 @@
     // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
     // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
     // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
-    // rank means 'unknown' (never silently rank 1). Every rank carries THREE cues — colour, a hatch pattern,
-    // and outline width — the colourblind rule: meaning never rides on colour alone.
-    const HATCH_KINDS = ["solid", "vertical", "horizontal", "diagonal", "cross"]
-    const hatchOf = (rank) => HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
+    // rank means 'unknown' (never silently rank 1). Every rank carries a colour and an outline width, so
+    // meaning never rides on colour alone.
     const overlayActive = () =>
         !!overlayPaint && overlayPaint.id && overlayPaint.id !== "DEFAULT"
 
@@ -373,7 +369,7 @@
             (building) => (building.polygon?.length ?? 0) > 2,
         )
 
-    // Adds rank + hatch as a feature property; MapLibre can't use feature-state in layout props, so the
+    // Adds the rank as a feature property; MapLibre can't use feature-state in layout props, so the
     // property travels with the data (162 and 658 features respectively — negligible).
     //
     // `pandid` AND `conn_ids` STILL CARRY THOSE NAMES, but now come from `/geo`: `b.id` is the same BAG
@@ -402,7 +398,6 @@
                 const rank = ranks?.[String(building.id)]
                 if (rank) {
                     props.ovl = rank
-                    props.hatch = hatchOf(rank)
                 }
                 const buildingType = buildingTypes[String(building.id)]
                 if (buildingType) {
@@ -426,61 +421,6 @@
         }
     }
 
-    // Hatch tiles (8x8) as map images; MapLibre tiles them over the fill itself.
-    // NB: addImage rejects a canvas element ("mismatched image size") — it needs ImageData.
-    function hatchImage(kind) {
-        const size = 8
-        const canvas = document.createElement("canvas")
-        canvas.width = size
-        canvas.height = size
-        const ctx = canvas.getContext("2d")
-        ctx.clearRect(0, 0, size, size)
-        ctx.strokeStyle = dv("--dv-scrim-hatch")
-        ctx.lineWidth = 1.4
-        ctx.beginPath()
-        if (kind === "vertical") {
-            ctx.moveTo(2, -1)
-            ctx.lineTo(2, size + 1)
-            ctx.moveTo(6, -1)
-            ctx.lineTo(6, size + 1)
-        } else if (kind === "horizontal") {
-            ctx.moveTo(-1, 2)
-            ctx.lineTo(size + 1, 2)
-            ctx.moveTo(-1, 6)
-            ctx.lineTo(size + 1, 6)
-        } else if (kind === "diagonal") {
-            ctx.moveTo(-2, size + 2)
-            ctx.lineTo(size + 2, -2)
-            ctx.moveTo(-2, 2)
-            ctx.lineTo(2, -2)
-            ctx.moveTo(size - 2, size + 2)
-            ctx.lineTo(size + 2, size - 2)
-        } else if (kind === "cross") {
-            ctx.moveTo(2, -1)
-            ctx.lineTo(2, size + 1)
-            ctx.moveTo(6, -1)
-            ctx.lineTo(6, size + 1)
-            ctx.moveTo(-1, 2)
-            ctx.lineTo(size + 1, 2)
-            ctx.moveTo(-1, 6)
-            ctx.lineTo(size + 1, 6)
-        }
-        ctx.stroke()
-        return ctx.getImageData(0, 0, size, size)
-    }
-    function addHatchImages() {
-        for (const kind of HATCH_KINDS) {
-            const id = `lux-hatch-${kind}`
-            if (kind === "solid" || map.hasImage(id)) {
-                continue
-            }
-            try {
-                map.addImage(id, hatchImage(kind), { pixelRatio: 1 })
-            } catch (error) {
-                console.warn("hatch image failed", kind, error)
-            }
-        }
-    }
     // ['match', ['get','ovl'], 1, colour1, ...] with an explicit 'unknown' colour as fallback.
     // One token for "no value for this object" (dataviz palette 8).
     const overlayUnknown = () => dv(OVERLAY_UNKNOWN_TOKEN)
@@ -648,14 +588,6 @@
                 "houses-ext",
                 "fill-extrusion-color",
                 withSel(isSelPand(), selColor(), extBase),
-            )
-        }
-        const is3d = viewDim === "3d" || viewDim === "3dplus"
-        if (map.getLayer("houses-ovl-hatch")) {
-            map.setLayoutProperty(
-                "houses-ovl-hatch",
-                "visibility",
-                overlayIsActive && !is3d ? "visible" : "none",
             )
         }
         // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
@@ -1671,9 +1603,8 @@
     // Only visible under this map layer — without it there are no shapes, no legend, no colour without an
     // explanation.
     //
-    // Three cues, one of them colour: the fill, the same hatch pattern per rank that buildings carry, and
-    // an outline that grows with the rank. A shape without a type gets the unknown colour, never class 1 —
-    // same rule as every other categorical layer.
+    // Two cues, one of them colour: the fill, and an outline that grows with the rank. A shape without a type
+    // gets the unknown colour, never class 1 — same rule as every other categorical layer.
     const PARKING_OVERLAY = "PARKING_TYPE"
     const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
     const parkingBuckets = () => bucketsFor(PARKING_OVERLAY)
@@ -1698,7 +1629,7 @@
                         id: space.id,
                         type: space.type ?? null,
                         annotation: space.annotation ?? null,
-                        ...(rank ? { ovl: rank, hatch: hatchOf(rank) } : {}),
+                        ...(rank ? { ovl: rank } : {}),
                     },
                 }
             }),
@@ -1725,7 +1656,6 @@
             return
         }
         map.addSource("parking", { type: "geojson", data: parkingFC(geo) })
-        addHatchImages()
         map.addLayer({
             id: "parking-fill",
             type: "fill",
@@ -1747,41 +1677,6 @@
             },
         })
         map.addLayer({
-            id: "parking-hatch",
-            type: "fill",
-            source: "parking",
-            filter: [
-                "all",
-                ["has", "hatch"],
-                ["!=", ["get", "hatch"], "solid"],
-            ],
-            layout: { visibility: "none" },
-            paint: {
-                "fill-pattern": [
-                    "match",
-                    ["get", "hatch"],
-                    "vertical",
-                    "lux-hatch-vertical",
-                    "horizontal",
-                    "lux-hatch-horizontal",
-                    "diagonal",
-                    "lux-hatch-diagonal",
-                    "cross",
-                    "lux-hatch-cross",
-                    "lux-hatch-vertical",
-                ],
-                "fill-opacity": [
-                    "interpolate",
-                    ["linear"],
-                    ["zoom"],
-                    13,
-                    0.55,
-                    17,
-                    0.85,
-                ],
-            },
-        })
-        map.addLayer({
             id: "parking-line",
             type: "line",
             source: "parking",
@@ -1794,13 +1689,13 @@
         })
     }
 
-    /** Visible only while PARKING_TYPE is the chosen layer; otherwise all three layers stay off. */
+    /** Visible only while PARKING_TYPE is the chosen layer; otherwise both layers stay off. */
     function applyParking() {
         if (!map || !loaded || !map.getLayer("parking-fill")) {
             return
         }
         const parkingIsOn = parkingOn()
-        for (const id of ["parking-fill", "parking-hatch", "parking-line"]) {
+        for (const id of ["parking-fill", "parking-line"]) {
             if (map.getLayer(id)) {
                 map.setLayoutProperty(
                     id,
@@ -1951,44 +1846,7 @@
                 "fill-opacity": BUILDING_FILL_OPACITY,
             },
         })
-        // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
-        addHatchImages()
-        map.addLayer({
-            id: "houses-ovl-hatch",
-            type: "fill",
-            source: "houses",
-            filter: [
-                "all",
-                ["has", "hatch"],
-                ["!=", ["get", "hatch"], "solid"],
-            ],
-            layout: { visibility: "none" },
-            paint: {
-                "fill-pattern": [
-                    "match",
-                    ["get", "hatch"],
-                    "vertical",
-                    "lux-hatch-vertical",
-                    "horizontal",
-                    "lux-hatch-horizontal",
-                    "diagonal",
-                    "lux-hatch-diagonal",
-                    "cross",
-                    "lux-hatch-cross",
-                    "lux-hatch-vertical",
-                ],
-                "fill-opacity": [
-                    "interpolate",
-                    ["linear"],
-                    ["zoom"],
-                    13,
-                    0.55,
-                    17,
-                    0.85,
-                ],
-            },
-        })
-        // The selection fill — above the map-layer fill and the hatch, so a selected building is visible even
+        // The selection fill — above the map-layer fill, so a selected building is visible even
         // with a map layer active. Only the filter moves (applySelection); colour and opacity are fixed,
         // since this is one class: selected or not.
         map.addLayer({
@@ -2348,14 +2206,6 @@
                 "houses-line",
                 "visibility",
                 is3d ? "none" : "visible",
-            )
-        }
-        // The hatch layer belongs to the 2D fill; in 3D the extrusion carries the map-layer colour.
-        if (map.getLayer("houses-ovl-hatch")) {
-            map.setLayoutProperty(
-                "houses-ovl-hatch",
-                "visibility",
-                !is3d && overlayActive() ? "visible" : "none",
             )
         }
         // The two selection layers are 2D fills; in 3D(+) the extrusion/roof carries the selection colour instead.

@@ -351,12 +351,6 @@
      panden erbovenop leesbaar blijven, en de omtrek draagt de vorm. */
     --dv-gis-neighbourhood: #2fa4a9; /* buurt — teal, de standaardkleur */
     --dv-gis-neighbourhood-line: #0b5f63;
-    --dv-scrim-hatch: rgba(
-        12,
-        16,
-        22,
-        0.62
-    ); /* hatch fill behind pattern-filled polygons */
     --dv-scrim-station-ring: rgba(
         6,
         10,
