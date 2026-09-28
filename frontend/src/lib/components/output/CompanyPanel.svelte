@@ -83,7 +83,7 @@
         /**
          * THE CHARTS OF THIS CONNECTION, and no second read to get them: the portal only opens for a connection
          * the map has selected, so App's `resultsScope` is already `{kind:'gc', id}` for exactly this one and
-         * `results` is its `ResultsData`. Null in the static snapshot, where there is no portal anyway.
+         * `results` is its `ResultsData`.
          */
         results?: UiData | null
         busy?: boolean
@@ -1006,7 +1006,7 @@
 
            De grafieken zelf komen uit `results`: dat is de ResultsData van DEZE aansluiting, die App al leest
            zodra je er een aanklikt (`resultsScope`), dus het bord haalt niets extra's op. Zolang die er niet
-           is (statische momentopname, of de eerste lezing is nog onderweg) blijft het bord weg in plaats van
+           is (de eerste lezing is nog onderweg) blijft het bord weg in plaats van
            een leeg raster te tekenen. -->
             {#if results}
                 <ChartBoard data={results} busy={working} />

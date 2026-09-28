@@ -102,8 +102,8 @@ function timeStepOf(data: UiData): number {
 }
 
 /**
- * Every carrier with a year series. ELECTRICITY falls back to `yearBalance_kW`, because `carrierBalances` is
- * newer than the offline snapshots and without it they would export nothing.
+ * Every carrier with a year series. ELECTRICITY falls back to `yearBalance_kW`, because a transformer's results
+ * carry no `carrierBalances`.
  */
 function carrierSeries(data: UiData): Map<string, ExportSeries> {
     const found = new Map<string, ExportSeries>()

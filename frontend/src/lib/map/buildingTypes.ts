@@ -62,8 +62,7 @@ function connectionType(
  * A building's type, from the rows of the connections inside it. `detailed` is the owner's
  * `p_detailedCompany`: the company filled in the survey. A building with at least one house and at least one
  * company of either kind is MIXED; one with companies only is a detailed company as soon as one of them is.
- * Returns null when no row is a house or a company, which is also the answer for a payload without `type`,
- * such as the static snapshot.
+ * Returns null when no row is a house or a company, which is also the answer for a payload without `type`.
  */
 export function buildingTypeOf(
     rows: readonly (BuildingConnectionRow | undefined)[],

@@ -9,11 +9,6 @@
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
     // and (3) the count in digits where known. A map-layer class adds two more: its `rank`, the number
     // drawn on the building, and a bar as thick as that building's outline (`lineWidth`).
-    //
-    // A group may carry a `demoId`; if that id is registered (lib/demoData.ts), the group shows the same
-    // DEMO DATA badge as the layers panel. DemoBadge itself refuses to draw for an unregistered id, so
-    // this can't stay on by accident, and it may never be removed while the id is still registered.
-    import DemoBadge from "../components/map/DemoBadge.svelte"
     import { t } from "../i18n/labels"
 
     let { groups = [] } = $props()
@@ -32,9 +27,6 @@
                     {group.note}
                 </span>{/if}
         </p>
-        {#if group.demoId}<p class="mlg__gdemo">
-                <DemoBadge id={group.demoId} compact />
-            </p>{/if}
         {#each group.rows as row (row.label)}
             <span
                 class="mlg__row"
@@ -105,9 +97,6 @@
         font-weight: 400;
         letter-spacing: 0;
         color: var(--lux-text-faint);
-    }
-    .mlg__gdemo {
-        margin-top: 2px;
     }
 
     .mlg__row {

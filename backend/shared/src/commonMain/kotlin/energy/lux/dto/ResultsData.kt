@@ -12,17 +12,15 @@ import kotlinx.serialization.Serializable
  * server and the JS frontend agree on the shape by construction; the legacy `GET /results` payload
  * (hand-built LinkedHashMaps in `RapidRunSerializer.toUiMap`) had no such guard.
  *
- * The field NAMES are deliberately identical to that legacy payload. Two reasons: the mapper that feeds this
- * reads `toUiMap`, so the physics extraction keeps ONE source of truth; and the app's offline mode — the
- * static `public/data/<dataset>.json` snapshots, read when no engine is running — stays readable by the same
- * component without a second shape.
+ * The field NAMES are deliberately identical to that legacy payload: the mapper that feeds this reads
+ * `toUiMap`, so the physics extraction keeps ONE source of truth.
  *
  * Series are `Array<Double>`, NOT `DoubleArray`: Kotlin/JS compiles `DoubleArray` to a `Float64Array`, whose
  * `.map()` coerces its result back to a float — and the chart builders map series to `[x, y]` pairs, which
  * would come out as NaN. `Array<Double>` is a plain JS array of numbers, which is what the builders expect.
  *
- * Every optional field has a default, so a payload from an engine that does not serialize a block yet (or a
- * snapshot predating one) decodes instead of throwing.
+ * Every optional field has a default, so a payload from an engine that does not serialize a block yet decodes
+ * instead of throwing.
  */
 @JsExport
 @Serializable
