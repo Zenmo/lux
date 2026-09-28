@@ -53,8 +53,10 @@ abstract class LuxClient<T : RapidRunResult>(
     private val http = createHttpClient()
     private val json = dtoJson
 
-    suspend fun fetchSimulationResult(): T {
-        val response = http.request("$baseUrl/simulation-result")
+    suspend fun fetchSimulationResult(dataset: String): T {
+        val response = http.request("$baseUrl/simulation-result") {
+            parameter("dataset", dataset)
+        }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }

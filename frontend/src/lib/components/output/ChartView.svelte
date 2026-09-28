@@ -142,7 +142,6 @@
         previewing = false,
         scenarioName = null,
         dataset = "",
-        live = false,
         fit = "dock",
         outerEl = undefined,
         reflow = 0,
@@ -159,8 +158,6 @@
         scenarioName?: string | null
         /** Which dataset the export reads a group's members from. */
         dataset?: string
-        /** Is an engine answering? The export's per-connection option reads each member live. */
-        live?: boolean
         fit?: "dock" | "width"
         /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
         outerEl?: HTMLElement | undefined
@@ -2610,7 +2607,6 @@
             open={exportOpen}
             {data}
             {dataset}
-            {live}
             onclose={() => (exportOpen = false)}
         />
     {/if}

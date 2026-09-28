@@ -1,6 +1,5 @@
-// Client for the headless engine's slider-catalog JSON API. When the engine server is reachable the app
-// is LIVE: sliders drive POST /values -> recompute -> updated KPIs/charts. When it isn't, App.svelte falls
-// back to the static frontend/public/data/*.json snapshots (read-only, no sliders).
+// Client for the headless engine's slider-catalog JSON API: sliders drive POST /values -> recompute ->
+// updated KPIs/charts.
 
 import { DefaultLuxClient, capacitySharingRequestFromJs } from "lux-shared"
 
@@ -55,6 +54,11 @@ export function getResultsData(dataset, scope) {
         return client.fetchNodeResultsData(dataset, scope.id)
     }
     return client.fetchResultsData(dataset)
+}
+
+/** The datasets the server serves, in its own order (`GET /datasets`). */
+export async function getDatasets() {
+    return JSON.parse((await client.fetchDatasets()).toJsonString()).datasets
 }
 
 /**
@@ -324,16 +328,6 @@ export async function applyCustomGcValues(dataset, id, values) {
         ids.map((k) => values[k]),
     )
     return JSON.parse(res.toJsonString())
-}
-
-/** Probe whether the engine server is up (used to decide live vs. static-fallback mode). */
-export async function isLive() {
-    try {
-        await client.fetchDatasets()
-        return true
-    } catch {
-        return false
-    }
 }
 
 export { API_BASE }

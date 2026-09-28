@@ -43,7 +43,6 @@ public final class ProjectSettingsBuilder {
             .run_end_time_h(8760.0)
             .summer_week_number(18)
             .winter_week_number(49)
-            .residential(false)
             .active_map_overlay_types(List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION"))
             .projectScenarios(getProjectScenarios())
             .build();

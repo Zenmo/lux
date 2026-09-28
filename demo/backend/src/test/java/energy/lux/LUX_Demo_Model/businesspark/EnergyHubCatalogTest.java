@@ -367,7 +367,7 @@ public class EnergyHubCatalogTest {
     }
 
     private static SimulationSession session() {
-        return new SimulationSession(em, modelCatalog, "businesspark", false, "Bedrijventerrein");
+        return new SimulationSession(em, modelCatalog, "businesspark", "Bedrijventerrein");
     }
 
     private static CatalogResponse modelCatalog() {
