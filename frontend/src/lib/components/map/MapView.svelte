@@ -3008,8 +3008,9 @@
         }
         const def = overlayDef(overlayId)
         return {
-            title: "KAARTLAAG",
-            note: `(${t(def.labelKey)}) ${t("map.overlay.rankHint")}`,
+            // For example "GEBOUWLAAG - PV OPWEK": the kind of layer, then its name. It is in capitals, like the
+            // other legend headings.
+            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey).toLocaleUpperCase()}`,
             // The demo-data marker travels with the layer: if it's registered (lib/demoData.ts), this legend
             // carries the badge too — an honesty marker belongs everywhere the classes are read, not only in
             // the panel that chooses the layer.
@@ -3053,15 +3054,9 @@
                 note: t("map.legend.selectionRingNote"),
             })
         }
-        // With a map layer active, `houses-fill` paints the layer's class colour instead of the building-type
-        // shades, so this row says that too — a teal swatch here would promise a colour the map isn't drawing.
-        if (overlayOn) {
-            base.push({
-                label: t("map.legend.buildingOverlay"),
-                shape: "square",
-                count: legendBuildingCount,
-            })
-        } else {
+        // The building-type rows only apply when no building layer is on. With a layer on, the buildings take
+        // the layer's class colours, and the block above already lists those.
+        if (!overlayOn) {
             for (const type of BUILDING_TYPES) {
                 const count = legendBuildingTypeCounts.get(type)
                 if (!count) {

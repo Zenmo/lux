@@ -308,10 +308,6 @@ export const LABELS = {
         nl: "Lus ",
         en: "Loop ",
     },
-    "map.overlay.rankHint": {
-        nl: "Nummer op het pand = klasse uit deze legenda (niet alleen kleur).",
-        en: "The number on the building = the class from this legend (not colour alone).",
-    },
     /** remake — rb_mapOverlayLegend_congestion header + its three options, verbatim */
     "map.overlay.congestion.direction": {
         nl: "Type belasting:",
@@ -3310,10 +3306,6 @@ export const LABELS = {
         nl: "Een ring per adres, boven de kleur. De dikke, grote ring is het adres dat het paneel rechts toont.",
         en: "One ring per address, on top of the colour. The thick, larger ring is the address shown in the panel on the right.",
     },
-    "map.legend.buildingOverlay": {
-        nl: "Gebouw - kleur komt van de kaartlaag hierboven",
-        en: "Building - the colour comes from the map layer above",
-    },
     "map.legend.detailedCompany": {
         nl: "Gedetailleerd bedrijf",
         en: "Detailed company",
@@ -3345,6 +3337,11 @@ export const LABELS = {
     "map.legend.buildingsTitle": {
         nl: "GEBOUWEN & AANSLUITINGEN",
         en: "BUILDINGS & GRID CONNECTIONS",
+    },
+    /** The legend heading of the active building layer. The layer's own name follows it. */
+    "map.legend.overlayTitle": {
+        nl: "GEBOUWLAAG",
+        en: "BUILDING LAYER",
     },
     "map.legend.netTitle": {
         nl: "ELEKTRICITEITSNET",
@@ -3690,8 +3687,8 @@ export const LABELS = {
         en: "Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.",
     },
     "app.layers.overlayHeading": {
-        nl: "Kaartlaag (kleuring)",
-        en: "Map layer (colouring)",
+        nl: "Gebouwlaag (kleuring)",
+        en: "Building layer (colouring)",
     },
     "app.readout.peakFeedinShort": {
         nl: "Piek teruglev.",

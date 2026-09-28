@@ -146,6 +146,9 @@
         width: 13px;
         height: 10px;
         border-radius: 2px;
+        /* A thin edge, like the grey outline of the AnyLogic legend squares. It keeps a white class visible on
+         a white legend, such as the "geen opwek" class of the PV layer. */
+        box-shadow: inset 0 0 0 1px var(--lux-border-strong);
     }
     .mlg__sw--dot {
         width: 10px;
