@@ -2710,10 +2710,10 @@
         onselect={selectOverlay}
         ondirection={(d) => (congestionDirection = d)}
     />
-    <!-- Gone while an energy hub is being put together: the panel this button opens is that screen's own
-       member picker, standing in the stack below with no ✕, and is not this button's to close (#155). It
-       comes back when the hub is finished or cancelled. -->
-    {#if ehubState.phase !== "SELECTING"}
+    <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
+       member picker, and this button must not close it (#155). Once the hub stands, the map belongs to
+       the hub. The button comes back when the hub is closed. -->
+    {#if ehubState.phase === "IDLE"}
         <MapFilterButton
             open={filterOpen}
             count={selectionIds.length}
