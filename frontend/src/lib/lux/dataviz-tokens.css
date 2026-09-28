@@ -187,9 +187,9 @@
     --dv-pv-overlay-4: #fda63a;
     --dv-pv-overlay-5: #f4701f;
     --dv-pv-overlay-6: #dc2f1e;
-    /* The outline of the white "no generation" class: white fill with a black edge. The other PV classes
-     draw their outline in their own fill colour. */
-    --dv-pv-overlay-1-line: #000000;
+    /* The outline of the white "no generation" class: light grey, as in the AnyLogic model. The other PV
+     classes draw their outline in their own fill colour. */
+    --dv-pv-overlay-1-line: #d3d3d3;
     /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
     --dv-qual-1: #e69f00;
     --dv-qual-2: #56b4e9;

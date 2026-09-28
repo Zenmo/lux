@@ -497,7 +497,7 @@
         return out
     }
     // The building outlines. Mostly the same colours as above, but a class may have an outline of its own, like
-    // the black edge around PV's white "geen opwek" buildings.
+    // the light grey edge around PV's white "geen opwek" buildings.
     const ovlLineColors = () => {
         const out = {}
         for (const rank of overlayPaint?.rankList ?? []) {

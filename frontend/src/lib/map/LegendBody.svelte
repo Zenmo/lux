@@ -151,7 +151,7 @@
         border-radius: 2px;
         /* A thin edge, like the grey outline of the AnyLogic legend squares. It keeps a white class visible on
          a white legend. A row with its own `edge` shows that colour instead, the same outline the map draws:
-         PV's white "geen opwek" class has a black one. */
+         PV's white "geen opwek" class has a light grey one. */
         box-shadow: inset 0 0 0 1px var(--sw-edge, var(--lux-border-strong));
     }
     .mlg__sw--dot {
