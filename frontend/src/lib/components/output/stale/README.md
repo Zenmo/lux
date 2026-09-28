@@ -65,8 +65,7 @@ from the results column and now floats free, while this decorates that column â€
 
 ## Seeing it
 
-The engine has to be running (`.\start-lux.ps1`); without it the app falls back to the static
-snapshot, where nothing can go stale. Then **move a slider and let go without simulating**: the
+The engine has to be running (`.\start-lux.ps1`). Then **move a slider and let go without simulating**: the
 column dims and desaturates. Move the pointer over it, or tab into it, and it goes sharp with the
 badge on the edge. Press _Jaar simuleren_ and both are gone the moment the run completes â€” only a
 completed run clears `unrunIds`.

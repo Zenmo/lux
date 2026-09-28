@@ -4,9 +4,7 @@
 // recompute) and hands the payload down.
 //
 // These interfaces are deliberately STRUCTURAL rather than `import type { ResultsData }`, and describe only
-// the fields the results components touch. Two things have to satisfy them: that Kotlin class, and the plain
-// `public/data/<dataset>.json` snapshot the app falls back to when no engine is running — same field names,
-// no second shape. A nominal import would reject the snapshot and take offline mode with it.
+// the fields the results components touch.
 //
 // They live here rather than inside ResultsPanel.svelte because there are two readers now: the results
 // column and the Bedrijfsportaal's chart board, which draw the same charts from the same payload through
@@ -72,7 +70,6 @@ export interface ScopeBlock {
 }
 
 export interface UiData {
-    /** Absent on the static snapshot, which is always the whole area — hence the `?? 'model'` reads. */
     scope?: ScopeBlock
     scenario: string
     kpis: KpiRows
@@ -91,7 +88,7 @@ export interface UiData {
     gridConnections: GridRow[]
     /**
      * COOP scope only: each selected connection's own week slices, so the profile charts can be split per
-     * connection. Absent at every other scope AND on the static snapshot, which is why the split toggle is
+     * connection. Absent at every other scope, which is why the split toggle is
      * gated on the array's length rather than on the scope kind — no members, nothing to split.
      */
     members?: MemberRow[]
