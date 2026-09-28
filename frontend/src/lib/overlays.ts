@@ -24,9 +24,6 @@
 // reason on the button, instead of being hidden or filled with plausible-looking numbers. Today no overlay is
 // in that state; the moment a project lists one whose data has not landed, it is visible and explained.
 //
-// COLORBLIND RULE (the lead developer is colorblind, DESIGN.md): the legend never names a class by color alone.
-// Every bucket has a RANK and a legend row that spells out the numeric range.
-//
 // THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
 // OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
 // lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte and the layers panel both look the
@@ -284,11 +281,6 @@ export interface OverlayBucket {
     readonly label: string
 }
 
-/**
- * Makes one class per range between the cut points. The last class has no upper bound.
- * `from` is where the first class starts. `firstRank` is the rank of the first class, so a ramp can follow
- * a class of its own, like PV's "no generation".
- */
 function ramp(
     cuts: readonly number[],
     unit: string,
@@ -313,11 +305,8 @@ function ramp(
     return out
 }
 
-/** The consumption classes of the AnyLogic legend, in MWh per year. */
 const CONSUMPTION_CUTS_MWH = [1.5, 3, 5, 10, 50, 150, 500] as const
-/** The PV classes of the AnyLogic legend, in MWh per year. They follow the "no generation" class. */
 const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
-/** Below this yearly PV output (half a kWh), a building counts as having no generation. */
 const NO_PV_MWH = 0.0005
 
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {

@@ -1423,8 +1423,6 @@
             SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].short
         const word = (id: string | null, label: string): string =>
             short && id && SHORT_KEY[id] ? t(SHORT_KEY[id]) : label
-        // Soort and Grafiek are not on this line. The chart's name is already the title above it, and the bar
-        // shows both choices. So the line starts with the view. The first token draws no separator in front.
         const toks: SentTok[] = []
         // The line names the View button the reader pressed, both halves of it, joined the same way the
         // button itself does: "… · Full Simulation - Import/Export, electricity, year". Since one button now
@@ -2110,8 +2108,6 @@
                                     <p class="rc-panel__h">
                                         {t("common.production")}
                                     </p>
-                                    <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both.
-                   This panel is taller by the room of that bar, so its graph is exactly as tall as the one above. -->
                                     <ChartPanel
                                         build={() => profPair?.sol}
                                         height={chartH("sol")

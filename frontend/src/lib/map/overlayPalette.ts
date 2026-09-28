@@ -26,9 +26,6 @@
 // #fee08b / #e08214 measures 168.2, and is a pale yellow against a dark orange, so the two classes also
 // separate on LIGHTNESS alone.
 //
-// COLOUR IS NEVER THE ONLY CARRIER in the legend (standing rule — Auke is colourblind): every class row
-// also shows its number, its name in words and its count.
-//
 // NEVER REINTRODUCE, the two pairs lux-tokens.css marks HUE-CLASH: --lux-map-detailed #000080 against
 // --lux-map-standard #008080, and --lux-cost-contract #ff0000 against --lux-cost-peak #008000. Neither is
 // reachable from this table, and no layer here may be re-pointed at them.

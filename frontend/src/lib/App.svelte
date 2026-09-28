@@ -3197,8 +3197,6 @@
         position: relative;
         min-height: 100%;
     }
-    /* From lg up, this box takes the rail's full height. ControlPanel then fits inside it and scrolls only the
-     tab page, so the whole rail does not have to scroll. */
     @media (min-width: 1024px) {
         .rail-content {
             height: 100%;

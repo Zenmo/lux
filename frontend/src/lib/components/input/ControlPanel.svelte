@@ -910,11 +910,6 @@
         gap: var(--lux-space-2);
     }
 
-    /* THE SLIDERS SCROLL, NOT THE COLUMN. The rail was the only scroller here, so reaching the last
-     slider scrolled Scenario and the type buttons off the top — with the rail's scrollbar hidden (see
-     App.svelte), nothing said so. The column is the rail's height now. The card is as tall as its
-     content, up to what is left, and past that its body scrolls inside (TypeCard's `scroll`). Only from
-     `lg`: below that the app stacks and the page scrolls, which is right on a narrow screen. */
     @media (min-width: 1024px) {
         .z1 {
             height: 100%;

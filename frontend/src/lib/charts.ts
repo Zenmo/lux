@@ -859,23 +859,14 @@ function netAt(
     )
 }
 
-// THE TIME BAR is the slider under a year chart. You drag it to pick a stretch of the year. Both year charts
-// use this one size, so the bar looks the same everywhere. It is taller than the ECharts default, so it is
-// easy to see and to grab.
 const TIME_BAR_HEIGHT = 24
 const TIME_BAR_BOTTOM = 6
-/** The space under the plot for the x-axis labels. */
 const AXIS_LABEL_ROOM = 26
-/** The plot's bottom margin: room for the x-axis labels, plus the time bar when the chart has one. */
 const plotBottom = (hasTimeBar: boolean): number =>
     hasTimeBar
         ? AXIS_LABEL_ROOM + TIME_BAR_BOTTOM + TIME_BAR_HEIGHT
         : AXIS_LABEL_ROOM
 
-/**
- * The room a chart's time bar takes under its plot, or 0 when it has no time bar. A chart that is drawn this much
- * taller than its sibling ends up with a plot of the same height.
- */
 export function timeBarRoom(
     option: { dataZoom?: unknown } | null | undefined,
 ): number {

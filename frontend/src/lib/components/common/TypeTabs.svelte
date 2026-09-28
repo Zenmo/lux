@@ -111,7 +111,6 @@
         border-radius: 7px;
         background: transparent;
         color: var(--lux-text);
-        /* The heading font (HOLONline), the same font as the scenario options above the tabs. */
         font: 600 var(--lux-text-xs)/1.15 var(--lux-font-heading);
         cursor: pointer;
         transition: background var(--lux-transition);
