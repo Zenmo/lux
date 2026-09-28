@@ -9,8 +9,8 @@ import energy.lux.dto.CapacitySharingState
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract
 import energy.lux.engine.gridconnections.GridConnection
-import energy.lux.uiservices.catalog.CapacitySharingCatalog
-import energy.lux.uiservices.catalog.CapacitySharingEffects
+import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
+import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 
 /**
  * Typed builder for the energy hub configurator's state (`GET /capacity-sharing`).

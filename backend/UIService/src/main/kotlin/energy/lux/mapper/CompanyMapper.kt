@@ -9,47 +9,72 @@ import energy.lux.dto.StoredTripConfig
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingManagement
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementMaxAvailablePower
-import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement
 import energy.lux.engine.optionlists.OL_Days
 import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.inputs.CompanyInputs
-import energy.lux.uiservices.catalog.CompanyEffects
+import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputType
 import energy.lux.uiservices.scenarios.TripConfiguration
 import energy.lux.uiservices.scenarios.VehicleScenario
 
 /**
- * Typed builder for the per-company catalogue (`GET /company`).
+ * Builds the per-company catalogue document (`GET /company`) for one [CompanyInputs] and its connection.
  *
- * Same document as [CompanyInputs.toMap] — same groups, same 43 controls, same field names — but
- * built directly as [CompanyResponse] instead of `Map<String, Object>`, so the endpoint call tree
- * stays strongly typed. The physics readers ([CompanyEffects], [VehicleScenario], [TripConfiguration])
- * are shared with the legacy path, so the numbers cannot drift from it.
+ * Layout and presentation only, mirroring what [CatalogMapper] does for the main interface. The 20 WRITABLE
+ * controls come from [CompanyInputs] — their labels, bounds, values, options and refused options travel with
+ * the effect that drives them, so a control's metadata cannot drift from its physics. The other 22 rows are
+ * this file's own: the owner picker, the dev-navigation buttons, the scenario radio, the three
+ * "open the configurator" buttons, the twelve trip-configurator rows and the two run composites. They write
+ * nothing (the dialog writes through the separate `tripConfig` key of `POST /company`), so they are layout by
+ * definition.
+ *
+ * ### Which widget a control is drawn with is decided HERE
+ *
+ * [InputType] describes the VALUE domain — continuous, boolean, or a discrete index into `options`. The
+ * company screen's `kind` names a WIDGET, and the two are not the same axis: the main interface draws an
+ * `ENUM` as a dropdown and this screen draws the same shape as a radio group. So the definition says what a
+ * control IS and this file says how it is rendered — which is exactly the split [CatalogMapper] already
+ * keeps with `GROUP_ORDER`.
  */
 object CompanyMapper {
 
+    /** Every control of the screen, live or not — the denominator of the coverage statement. */
+    const val TOTAL_CONTROLS = 42
+
     private const val NO_PRESET_SELECTED = -1
 
+    /** [InputType] (what the value IS) to this screen's `kind` (how it is DRAWN). See the class comment. */
+    private fun widgetFor(d: InputDef): String = when (d.kind()) {
+        InputType.SLIDER -> "slider"
+        InputType.CHECKBOX -> "checkbox"
+        InputType.ENUM -> "radio"
+        else -> throw IllegalArgumentException("unknown input kind for ${d.id()}")
+    }
+
     /**
-     * [company] is the catalogue's company category — the screen this document belongs to. Taken as a
-     * parameter rather than reached statically for the same reason [CatalogMapper] takes the whole
-     * catalogue: when the category's 43 controls become `InputDef`s, this is the seam that changes.
+     * [company] is the catalogue's company category — the screen this document belongs to. Its definitions
+     * hold no connection: every reader and range reader is handed [gc], the connection whose screen is open.
      */
     fun toResponse(
         company: CompanyInputs,
         em: EnergyModel,
         gc: GridConnection,
     ): CompanyResponse {
+        val gcs = listOf(gc)
+        val vehicleBoundsSource = VehicleScenario.companySliderBoundsSource(em, gc)
+        val byGroup = company.inputObjects.groupBy { it.group() }
+        fun defsOf(group: String): List<CompanyControl> =
+            (byGroup[group] ?: emptyList()).map { fromDef(it, em, gcs, vehicleBoundsSource) }
+
         val groups = listOf(
-            CompanyControlGroup("identity", "Geselecteerde Aansluiting", identityControls(gc)),
+            CompanyControlGroup("identity", "Geselecteerde Aansluiting", identityControls()),
             CompanyControlGroup("scenario", "Scenario", scenarioControls(em, gc)),
-            CompanyControlGroup("grid", "Aansluiting", gridControls(gc)),
-            CompanyControlGroup("electricity", "Elektriciteit", electricityControls(em, gc)),
-            CompanyControlGroup("heat", "Warmte", heatControls(gc)),
-            CompanyControlGroup("mobility", "Transport", mobilityControls(em, gc)),
+            CompanyControlGroup("grid", "Aansluiting", defsOf("grid")),
+            CompanyControlGroup("electricity", "Elektriciteit", defsOf("electricity")),
+            CompanyControlGroup("heat", "Warmte", defsOf("heat")),
+            CompanyControlGroup("mobility", "Transport", defsOf("mobility") + tripMenuButtons(em, gc)),
             CompanyControlGroup("tripconfig", "Rijtijden configureren", tripConfigControls(em, gc)),
-            CompanyControlGroup("run", "Doorrekenen", runControls(gc)),
+            CompanyControlGroup("run", "Doorrekenen", runControls()),
         )
         val emitted = groups.sumOf { it.controls.size }
         val live = groups.sumOf { g -> g.controls.count { it.served } }
@@ -65,11 +90,48 @@ object CompanyMapper {
             ownedConnections = ownedConnections(gc),
             groups = groups,
             coverage = CompanyControlCoverage(
-                total = company.totalControls(),
+                total = TOTAL_CONTROLS,
                 emitted = emitted,
                 live = live,
                 blocked = emitted - live,
             ),
+        )
+    }
+
+    /**
+     * One writable control, off its definition — this screen's counterpart of `CatalogMapper.toSlider`.
+     *
+     * The bounds-carrying fields are emitted for sliders only, as the document has always done: a checkbox
+     * has a `min`/`max`/`step` on the definition (0..1) because every [InputDef] does, but sending them would
+     * be noise the screen has never read. As in [CatalogMapper], the bounds come from the range reader when
+     * there is one, and a reader that cannot produce a finite number falls back to the declared default.
+     */
+    private fun fromDef(
+        d: InputDef,
+        em: EnergyModel,
+        gcs: List<GridConnection>,
+        vehicleBoundsSource: String,
+    ): CompanyControl {
+        val slider = d.kind() == InputType.SLIDER
+        val liveRange = if (slider) d.range()?.read(em, gcs) else null
+        val raw = d.reader()?.read(em, gcs) ?: Double.NaN
+        return CompanyControl(
+            id = d.id(),
+            kind = widgetFor(d),
+            label = d.label(),
+            served = true,
+            reason = null,
+            unit = if (slider) d.unit() else null,
+            min = if (slider) liveRange?.get(0) ?: d.min() else null,
+            max = if (slider) liveRange?.get(1) ?: d.max() else null,
+            step = if (slider) d.step() else null,
+            value = if (raw.isFinite()) raw else d.defaultValue(),
+            options = d.options() ?: emptyList(),
+            disabledOptions = d.disabledOptions(),
+            optionReason = d.optionReason(),
+            // The one row annotation InputDef has no slot for, and the only one the nine vehicle sliders
+            // share: whether their bounds came from the project's scenario record or from the live fleet.
+            boundsSource = if (d.id() in CompanyInputs.vehicleSliderIds()) vehicleBoundsSource else null,
         )
     }
 
@@ -92,31 +154,32 @@ object CompanyMapper {
         return out
     }
 
-    private fun identityControls(gc: GridConnection): List<CompanyControl> = listOf(
-        combo("cb_selectGC", "Geselecteerde Aansluiting:", true, null, "f_selectDifferentOwnedGC(index)"),
-        button("button_returnToMainUI", "Terug naar hoofdscherm", true, null, "zero_Interface.va_Interface.navigateTo()"),
-        button("button1", "Go to GC in engine", false, WHY_DEV_NAV, "p_gridConnection.va_gridConnection.navigateTo()"),
-        button("button2", "Go to Building in engine", false, WHY_DEV_NAV, "GIS_Building.va_building.navigateTo()"),
-        button("button3", "Go to Owner in engine", false, WHY_DEV_NAV, "p_owner.va_ConnectionOwner.navigateTo()"),
+    private fun identityControls(): List<CompanyControl> = listOf(
+        combo("cb_selectGC", "Geselecteerde Aansluiting:", true, null),
+        button("button_returnToMainUI", "Terug naar hoofdscherm", true, null),
+        button("button1", "Go to GC in engine", false, WHY_DEV_NAV),
+        button("button2", "Go to Building in engine", false, WHY_DEV_NAV),
+        button("button3", "Go to Owner in engine", false, WHY_DEV_NAV),
     )
 
     /**
      * The per-company scenario radio, which is a PRESET button and not a state: pressing "Toekomstplannen"
-     * applies this connection's own future record ({@code CompanyScenarioEffects.applyFutureToCompany}, a
-     * verbatim port of {@code f_setScenarioFuture}), and nothing about the area scenario decides which position
+     * applies this connection's own future record, and nothing about the area scenario decides which position
      * it shows. It is served with no option selected, because none of them describes where the connection is.
+     * [CompanyInputs.applyValues] applies it by id; it is built here rather than from a definition because
+     * per-company scenarios have not been reworked yet.
      *
-     * <p>A connection the loader gave no scenario record ({@code scenarioTracked: false}) has nothing either
-     * preset could apply, and the row says so instead of pretending the choice does something.
+     * A connection the loader gave no scenario record (`scenarioTracked: false`) has nothing either preset
+     * could apply, and the row says so instead of pretending the choice does something.
      */
     private fun scenarioControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) ||
             em.c_scenarioMap_Future.containsKey(gc.p_uid)
         val control = radio(
-            "rb_scenariosPrivateUI", "Selecteer een scenario",
+            CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario",
             listOf("Huidige situatie", "Toekomstplannen"),
             NO_PRESET_SELECTED,
-            true, null, "f_setScenario(rb_scenariosPrivateUI.getValue())",
+            true, null,
         ).copy(
             scenarioTracked = tracked,
             disabledOptions = if (!tracked) listOf(0, 1) else emptyList(),
@@ -129,121 +192,39 @@ object CompanyMapper {
         return listOf(control)
     }
 
-    private fun gridControls(gc: GridConnection): List<CompanyControl> = listOf(
-        slider(
-            "sl_GCCapacityCompany", "Contr. capaciteit (af.)", "kW",
-            0.0, gc.v_liveConnectionMetaData.physicalCapacity_kW, 1.0,
-            gc.v_liveConnectionMetaData.contractedDeliveryCapacity_kW,
-            true, null, "f_setGCCapacity(GC, v, \"DELIVERY\")",
-        ),
-        slider(
-            "sl_GCCapacityCompany_Feedin", "Contr. capaciteit (te.)", "kW",
-            0.0, gc.v_liveConnectionMetaData.physicalCapacity_kW, 1.0,
-            gc.v_liveConnectionMetaData.contractedFeedinCapacity_kW,
-            true, null, "f_setGCCapacity(GC, v, \"FEEDIN\")",
-        ),
-        checkbox(
-            "cb_curtailmentCompany", "Curtailment opwek",
-            gc.f_isAssetManagementActive(I_CurtailManagement::class.java),
-            true, null, "f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(...))",
-        ),
-    )
-
-    private fun electricityControls(
-        em: EnergyModel,
-        gc: GridConnection,
-    ): List<CompanyControl> {
-        val initialPV_kW = gc.v_liveAssetsMetaData.initialPV_kW ?: 0.0
-        val initialBattery_kWh = (gc.v_liveAssetsMetaData.initialBatteryStorageCapacity_MWh ?: 0.0) * 1000.0
-        var pvMin = Math.round(initialPV_kW).toDouble()
-        var pvMax = Math.round(CompanyEffects.roofPVPotential_kW(em, gc)).toDouble()
-        if (pvMax <= pvMin) pvMax = pvMin + 1000
-        val batMin = Math.round(initialBattery_kWh).toDouble()
-        val batMax = maxOf(batMin * 2, 1000 + 1000 * Math.ceil(initialPV_kW / 1000.0))
-        return listOf(
-            slider(
-                "sl_rooftopPVCompany", "PV vermogen", "kW", pvMin, pvMax, 1.0,
-                CompanyEffects.installedPV_kW(gc), true, null, "f_setPVSystem(GC, v)",
-            ),
-            slider(
-                "sl_batteryCompany", "Batterij capaciteit", "kWh", batMin, batMax, 1.0,
-                CompanyEffects.installedBattery_kWh(gc), true, null, "f_setBattery(GC, v)",
-            ),
-            slider(
-                "sl_electricityDemandCompanyReduction", "Besparing elektriciteit", "%",
-                SAVINGS_MIN, SAVINGS_MAX, 1.0, CompanyEffects.electricitySavingsPct(gc),
-                true, null, "SliderEffects.setDemandReduction(em, v, [GC])",
-            ),
-        )
-    }
-
-    private fun heatControls(gc: GridConnection): List<CompanyControl> {
-        val heat = radio(
-            "rb_heatingTypePrivateUI", "Warmte",
-            listOf("HR ketel aardgas", "Hybride warmtepomp", "Elek. warmtepomp", "Warmtenet", "Custom"),
-            heatingRadioIndex(gc), true, null, "f_setHeatingType(GC, type)",
-        ).copy(
-            disabledOptions = listOf(4),
-            optionReason = WHY_HEATING_CUSTOM,
-        )
-        return listOf(
-            heat,
-            slider(
-                "sl_heatDemandCompanyReduction", "Besparing warmte", "%",
-                SAVINGS_MIN, SAVINGS_MAX, 1.0, CompanyEffects.heatSavingsPct(gc),
-                true, null, "SliderEffects.setHeatDemandReduction(em, v, [GC])",
-            ),
-        )
-    }
-
-    private fun mobilityControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
-        val out = ArrayList<CompanyControl>()
-        out.add(
-            slider(
-                "sl_mobilityDemandCompanyReduction", "Besparing transport", "%",
-                SAVINGS_MIN, SAVINGS_MAX, 1.0, CompanyEffects.transportSavingsPct(gc),
-                true, null, "SliderEffects.setMobilityDemandReduction(em, v, [GC])",
-            )
-        )
-        out.add(
-            checkbox(
-                "cb_smartChargingCompany", "Slim laden", smartChargingOn(gc),
-                true, null, "f_addChargingManagement(MAX_POWER | SIMPLE)",
-            )
-        )
-        for (v in VehicleScenario.companySliders(em, gc)) {
-            out.add(
-                slider(
-                    v.id(), VEHICLE_LABELS.getValue(v.id()), "voertuigen",
-                    v.min().toDouble(), v.max().toDouble(), 1.0, v.value().toDouble(),
-                    true, null, "f_set" + fuelName(v.fuel()) + "VehicleSliders(GC, " + v.type() + ", n)",
-                ).copy(boundsSource = v.boundsSource())
+    /**
+     * The three "open the configurator" buttons. Each carries the stored week grid for its vehicle class (null
+     * when none was set), so reopening the dialog shows what was configured — the port of
+     * `f_initializeVehicleTripsConfigurationMenuButtons`.
+     */
+    private fun tripMenuButtons(em: EnergyModel, gc: GridConnection): List<CompanyControl> =
+        listOf(OL_VehicleType.CAR, OL_VehicleType.VAN, OL_VehicleType.TRUCK).map { t ->
+            button(
+                "button_openVehicleTripsConfigurationMenu_" + t.toString().lowercase(),
+                "Configureer rijtijden (" + TRIP_MENU_LABELS.getValue(t) + ")",
+                true, null,
+            ).copy(
+                vehicleType = t.toString(),
+                vehicleCount = vehiclesOfType(gc, t),
+                stored = storedTripConfig(em, gc, t),
             )
         }
-        for (t in listOf(OL_VehicleType.CAR, OL_VehicleType.VAN, OL_VehicleType.TRUCK)) {
-            out.add(
-                button(
-                    "button_openVehicleTripsConfigurationMenu_" + t.toString().lowercase(),
-                    "Configureer rijtijden (" + TRIP_MENU_LABELS.getValue(t) + ")",
-                    true, null, "f_openVehicleTripsConfigurationMenu($t)",
-                ).copy(
-                    vehicleType = t.toString(),
-                    vehicleCount = vehiclesOfType(gc, t),
-                    stored = storedTripConfig(em, gc, t),
-                )
-            )
-        }
-        return out
-    }
 
+    /**
+     * The twelve trip-configurator controls. The confirm, cancel and reset buttons and the weekly-distance box
+     * are the dialog's own; the engine work behind them is reached through the `tripConfig` key of
+     * `POST /company`, never through `values` — which is why none of them is an [InputDef].
+     */
     private fun tripConfigControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val out = ArrayList<CompanyControl>()
+        // The dialog is per vehicle class; the checkbox row shows the CAR configuration when one exists, which
+        // is the class the source's menu opens on first. Every class's own grid rides on its open-button above.
         val stored = TripConfiguration.stored(em, gc, OL_VehicleType.CAR)
         out.add(
             checkbox(
                 "cb_configureVehicleTrips_dailyDistinction", "Verschil per dag",
                 stored != null && stored.dailyDistinctionEnabled(),
-                true, null, "f_activateDailyDifferenceButtons(b)",
+                true, null,
             )
         )
         val days = listOf(
@@ -256,26 +237,17 @@ object CompanyMapper {
             Triple("cb_configureVehicleTripsSunday", "Zondag", OL_Days.SUNDAY),
         )
         for ((id, label, day) in days) {
+            // No stored configuration = every day active, which is the source's default grid — not a guess.
             val on = stored == null || stored.activeDays().isEmpty() || stored.activeDays().contains(day)
-            out.add(checkbox(id, label, on, true, null, "f_enableSingleDay(b, $day)"))
+            out.add(checkbox(id, label, on, true, null))
         }
+        out.add(button("button_confirm_configureVehicleTrips", "Voltooi voertuig rijtijden configuratie", true, null))
+        // "Annuleren" is deliberately the one row with no engine call: closing the dialog changes nothing,
+        // which is exactly what f_closeVehicleTripsConfigurationMenu does.
+        out.add(button("button_cancel_configureVehicleTrips", "Annuleren", true, null))
         out.add(
-            button(
-                "button_confirm_configureVehicleTrips", "Voltooi voertuig rijtijden configuratie",
-                true, null, "f_confirmVehicleTripsConfiguration(type)",
-            )
-        )
-        out.add(
-            button(
-                "button_cancel_configureVehicleTrips", "Annuleren",
-                true, null, "f_closeVehicleTripsConfigurationMenu()",
-            )
-        )
-        out.add(
-            button(
-                "button_configureVehicleTrips_reset", "reset values",
-                true, null, "f_resetAllVehiclesToOriginalTripTracker()",
-            ).copy(value = if (TripConfiguration.hasCustom(em, gc)) 1.0 else 0.0)
+            button("button_configureVehicleTrips_reset", "reset values", true, null)
+                .copy(value = if (TripConfiguration.hasCustom(em, gc)) 1.0 else 0.0) // nothing stored = nothing to reset
         )
         out.add(
             CompanyControl(
@@ -284,7 +256,6 @@ object CompanyMapper {
                 label = "Weekafstand",
                 served = true,
                 reason = null,
-                source = "eb_configureVehicleTrips_weeklyDistance_km.getDoubleValue()",
                 unit = "km",
                 value = stored?.weeklyTravelDistance_km(),
             )
@@ -292,17 +263,10 @@ object CompanyMapper {
         return out
     }
 
-    private fun runControls(gc: GridConnection): List<CompanyControl> = listOf(
-        composite(
-            "gr_simulateYearToCalculateKPIs", "Simuleer jaar voor KPI's",
-            true, null, "f_rapidRunFromCompanyUI()",
-        ),
-        composite("button_errorOK", "OK", true, null, "gr_errorScreen.setVisible(false)"),
-        composite(
-            "gr_GCisPausedScreenText",
-            if (gc.v_isActive) "Aansluiting pauzeren" else "Aansluiting activeren",
-            true, null, "f_setActive(b, timeParameters, timeVariables)",
-        ).copy(value = if (gc.v_isActive) 1.0 else 0.0),
+    /** The two run composites. Neither writes anything. */
+    private fun runControls(): List<CompanyControl> = listOf(
+        composite("gr_simulateYearToCalculateKPIs", "Simuleer jaar voor KPI's", true, null),
+        composite("button_errorOK", "OK", true, null),
     )
 
     private fun storedTripConfig(em: EnergyModel, gc: GridConnection, type: OL_VehicleType): StoredTripConfig? {
@@ -318,103 +282,27 @@ object CompanyMapper {
     private fun vehiclesOfType(gc: GridConnection, type: OL_VehicleType): Int =
         gc.c_vehicleAssets.count { it.vehicleType == type }
 
-    private fun heatingRadioIndex(gc: GridConnection): Int = when (gc.f_getCurrentHeatingType()) {
-        energy.lux.engine.optionlists.OL_GridConnectionHeatingType.GAS_BURNER -> 0
-        energy.lux.engine.optionlists.OL_GridConnectionHeatingType.HYBRID_HEATPUMP -> 1
-        energy.lux.engine.optionlists.OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP -> 2
-        energy.lux.engine.optionlists.OL_GridConnectionHeatingType.DISTRICTHEAT,
-        energy.lux.engine.optionlists.OL_GridConnectionHeatingType.LT_DISTRICTHEAT -> 3
-        else -> 4
-    }
+    private fun base(id: String, kind: String, label: String, served: Boolean, reason: String?) =
+        CompanyControl(id = id, kind = kind, label = label, served = served, reason = reason)
 
-    private fun smartChargingOn(gc: GridConnection): Boolean {
-        if (!gc.f_isAssetManagementActive(I_ChargingManagement::class.java)) return false
-        val management = gc.f_getExternalAssetManagement(I_ChargingManagement::class.java)
-        return management is J_ChargingManagementMaxAvailablePower
-    }
+    private fun checkbox(id: String, label: String, value: Boolean, served: Boolean, reason: String?) =
+        base(id, "checkbox", label, served, reason).copy(value = if (value) 1.0 else 0.0)
 
-    private fun fuelName(fuel: energy.lux.engine.optionlists.OL_EnergyCarriers): String = when (fuel) {
-        energy.lux.engine.optionlists.OL_EnergyCarriers.ELECTRICITY -> "Electric"
-        energy.lux.engine.optionlists.OL_EnergyCarriers.HYDROGEN -> "Hydrogen"
-        else -> "PetroleumFuel"
-    }
+    private fun radio(id: String, label: String, options: List<String>, value: Int, served: Boolean, reason: String?) =
+        base(id, "radio", label, served, reason).copy(options = options, value = value.toDouble())
 
-    private fun base(
-        id: String,
-        kind: String,
-        label: String,
-        served: Boolean,
-        reason: String?,
-        source: String,
-    ) = CompanyControl(id = id, kind = kind, label = label, served = served, reason = reason, source = source)
+    private fun combo(id: String, label: String, served: Boolean, reason: String?) =
+        base(id, "combo", label, served, reason)
 
-    private fun slider(
-        id: String,
-        label: String,
-        unit: String,
-        min: Double,
-        max: Double,
-        step: Double,
-        value: Double,
-        served: Boolean,
-        reason: String?,
-        source: String,
-    ) = base(id, "slider", label, served, reason, source).copy(
-        unit = unit, min = min, max = max, step = step,
-        value = if (value.isNaN()) null else value,
-    )
+    private fun button(id: String, label: String, served: Boolean, reason: String?) =
+        base(id, "button", label, served, reason)
 
-    private fun checkbox(
-        id: String,
-        label: String,
-        value: Boolean,
-        served: Boolean,
-        reason: String?,
-        source: String,
-    ) = base(id, "checkbox", label, served, reason, source).copy(value = if (value) 1.0 else 0.0)
-
-    private fun radio(
-        id: String,
-        label: String,
-        options: List<String>,
-        value: Int,
-        served: Boolean,
-        reason: String?,
-        source: String,
-    ) = base(id, "radio", label, served, reason, source).copy(options = options, value = value.toDouble())
-
-    private fun combo(id: String, label: String, served: Boolean, reason: String?, source: String) =
-        base(id, "combo", label, served, reason, source)
-
-    private fun button(id: String, label: String, served: Boolean, reason: String?, source: String) =
-        base(id, "button", label, served, reason, source)
-
-    private fun composite(id: String, label: String, served: Boolean, reason: String?, source: String) =
-        base(id, "composite", label, served, reason, source)
-
-    private const val SAVINGS_MIN = -50.0
-    private const val SAVINGS_MAX = 50.0
+    private fun composite(id: String, label: String, served: Boolean, reason: String?) =
+        base(id, "composite", label, served, reason)
 
     private const val WHY_DEV_NAV =
-            "AnyLogic-only: springt naar het agent-venster van de aansluiting/het pand/de eigenaar in de " +
-                "AnyLogic-ontwikkelomgeving. Heeft in een webinterface geen equivalent."
-
-    private const val WHY_HEATING_CUSTOM =
-        "\"Custom\" is in de bron geen warmtetype dat gebouwd kan worden: f_setHeatingType heeft er geen " +
-            "case voor, dus kiezen zou de warmte-installatie verwijderen zonder er een terug te zetten. " +
-            "De vier echte types (HR-ketel, hybride WP, elektrische WP, warmtenet) werken wel."
-
-    private val VEHICLE_LABELS = mapOf(
-            "sl_electricCarsCompany" to "Auto's — Elektrisch",
-            "sl_hydrogenCarsCompany" to "Auto's — Waterstof",
-            "sl_petroleumFuelCarsCompany" to "Auto's — Fossiele brandstof",
-            "sl_electricVansCompany" to "Busjes — Elektrisch",
-            "sl_hydrogenVansCompany" to "Busjes — Waterstof",
-            "sl_petroleumFuelVansCompany" to "Busjes — Fossiele brandstof",
-            "sl_electricTrucksCompany" to "Trucks — Elektrisch",
-            "sl_hydrogenTrucksCompany" to "Trucks — Waterstof",
-            "sl_petroleumFuelTrucksCompany" to "Trucks — Fossiele brandstof",
-        )
+        "AnyLogic-only: springt naar het agent-venster van de aansluiting/het pand/de eigenaar in de " +
+            "AnyLogic-ontwikkelomgeving. Heeft in een webinterface geen equivalent."
 
     private val TRIP_MENU_LABELS = mapOf(
         OL_VehicleType.CAR to "auto's",
