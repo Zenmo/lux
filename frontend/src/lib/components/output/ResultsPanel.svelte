@@ -37,6 +37,7 @@
         dataset = "",
         live = false,
         unrun = 0,
+        hubCoopId = null,
         onportal = undefined,
     }: {
         data: UiData
@@ -47,6 +48,11 @@
         live?: boolean
         /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
          *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
+        /**
+         * The energy hub's own coop id while a hub stands, else null. When the column shows that coop, the band
+         * names the hub instead of counting its connections.
+         */
+        hubCoopId?: string | null
         /**
          * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
          * company connection, so the band shows it exactly when there is a portal to go to.
@@ -68,20 +74,27 @@
     const scopeDead = $derived<ReadonlySet<string>>(
         chartsNotApplicable(data.scope?.notApplicable ?? []),
     )
+    // The hub's total is named after the hub, without a count. A count would also include the hub's own solar,
+    // wind and battery connections, which are not buildings the user picked.
+    const isHubScope = $derived(
+        scopeKind === "coop" && hubCoopId != null && scopeId === hubCoopId,
+    )
     const scopeTitle = $derived<string>(
         scopeKind === "gc"
             ? tf("rc.scope.connection", { id: scopeId })
-            : scopeKind === "coop"
-              ? tf("rc.scope.building", { count: String(scopeMembers) })
-              : // A transformer is named by its kind and its id ("MS/LS-transformator SF-TR1"). The id on its own is
-                // a code off the grid data, and which layer of the grid you are standing on is the first thing the
-                // numbers below depend on (issue #149).
-                scopeKind === "node"
-                ? tf("rc.scope.node", {
-                      type: nodeTypeName(data.scope?.nodeType ?? ""),
-                      id: scopeId,
-                  })
-                : "",
+            : isHubScope
+              ? t("rc.scope.ehub")
+              : scopeKind === "coop"
+                ? tf("rc.scope.building", { count: String(scopeMembers) })
+                : // A transformer is named by its kind and its id ("MS/LS-transformator SF-TR1"). The id on its own
+                  // is a code off the grid data, and which layer of the grid you are standing on is the first thing
+                  // the numbers below depend on (issue #149).
+                  scopeKind === "node"
+                  ? tf("rc.scope.node", {
+                        type: nodeTypeName(data.scope?.nodeType ?? ""),
+                        id: scopeId,
+                    })
+                  : "",
     )
     const isFullYear = $derived(
         (data.timeParameters?.steps ?? 0)

@@ -4678,6 +4678,11 @@ export const LABELS = {
         nl: "Pandtotaal over {count} aansluitingen",
         en: "Building total over {count} connections",
     },
+    /** The results band while it shows the energy hub's own total. */
+    "rc.scope.ehub": {
+        nl: "Totaal van energiehub",
+        en: "Energy hub total",
+    },
     "rc.scope.node": {
         nl: "{type} {id}",
         en: "{type} {id}",

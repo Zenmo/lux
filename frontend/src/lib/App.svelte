@@ -3177,6 +3177,7 @@
                     {live}
                     highlightId={selectedGcId}
                     {unrun}
+                    hubCoopId={coopId}
                     scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
                     onportal={companyAvailable
                         ? () => (rightView = "company")

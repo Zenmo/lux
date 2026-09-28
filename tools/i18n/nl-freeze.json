@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1167,
-  "digest": "a5dbcd6dbaa43f69a214e2717f655f074a3a15616134b6139d7e90080be606dc",
+  "rowCount": 1168,
+  "digest": "834ca5f6746e402ff98a8561a208574c3959bed7990e6dbba214f4a6cd83138d",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -1103,6 +1103,7 @@
     "rc.opt.notAvailable": "ffbdc144b1349ebccf34c0ddec821dfc8012bbf3bed1d5a76e099ea302ba5f5f",
     "rc.scope.connection": "67e7c2aef1c9940d3b737134a63ccafb5278d455b4d978415261671ccff1aa86",
     "rc.scope.building": "450b43b2479ac1c369e86bd978164ece12c59e2f7884a15bd44668eac566898e",
+    "rc.scope.ehub": "f5147191e243d1dbb5e756c2077fa1833a5b16aae4d1cc51b291011b619f1137",
     "rc.scope.node": "15bfc088c94abde2fa1594cd4035c2749319de681832661bde407b8058082a06",
     "rc.scope.toPortal": "cbf1b37607cb1bc571db64085826e82e9abec2ebc28b0c8fd70ce99b0ff81629",
     "rc.scope.notHere": "00108ea0e7d9b496b635675d5be3eed4be94b1fc7a2775120d32e6341d741892",
