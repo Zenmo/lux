@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1169,
-  "digest": "ae340f4a39981838fb0b0a46b4f24452d01f53ce1873307cad4fbcca49ee8b55",
+  "rowCount": 1168,
+  "digest": "8e2769fb35edd890cd4993f5594695b0c3480a708bd64f89aa233b2eabb7fd1b",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -183,7 +183,6 @@
     "ehub.dashboard.others": "48561bef328410473ca3ed333f682c83749ea050d86a281ce17a42c41fc68513",
     "ehub.dashboard.reconfigure": "047caf029eeec3b49b052f64872c256aa12e0277f1db608740d2943283d2e9e3",
     "ehub.dashboard.exit": "bbe66262ece140f844997c6561427a5b8aeb70ec6aeec9088fb735fa263854ee",
-    "ehub.dashboard.collective": "604e6ad2cca90e2d4852fad9250b50c6320219a6879099ede0912dd5744c2143",
     "ehub.dashboard.saveLoad": "a6874fb475dc38ba564f016c8f766788279f5c3cd19a5a93a4d4fc1398db1e4b",
     "ehub.dashboard.saveLoad.note": "603b8afa8c4b745e31e2fcf550f607ffbbcfdb68aff216e9339e60e783c2e3b4",
     "ehub.nfato.title": "fdd626543478270d14b3c6c142a30d2eb444c84995eeaf6e3ac415d491fc93f7",

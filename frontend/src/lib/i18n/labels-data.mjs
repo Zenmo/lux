@@ -860,10 +860,6 @@ export const LABELS = {
         nl: "Terug naar Hoofdscherm",
         en: "Back to Main Screen",
     },
-    "ehub.dashboard.collective": {
-        nl: "De resultaten rechts zijn de COLLECTIEVE waarden van de engine over deze deelnemers, niet de som van de losse pieken.",
-        en: "The results on the right are the COLLECTIVE values of the engine over these participants, not the sum of the individual peaks.",
-    },
     /** remake — gr_saveAndLoadScenarios (save/load panel) */
     "ehub.dashboard.saveLoad": {
         nl: "Bewaar een scenario",
