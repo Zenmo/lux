@@ -2778,8 +2778,7 @@
                 ? (geo?.parkingSpaces ?? []).length
                 : 0),
     )
-    // Each class row also carries its rank, the number drawn on the building, a cue that does not depend on
-    // colour.
+    // Each class row also carries its rank, the class number, a cue that does not depend on colour.
     const overlayLegendGroup = $derived.by(() => {
         if (!overlayOn) {
             return null

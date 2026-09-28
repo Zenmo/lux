@@ -7,8 +7,8 @@
     //
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
-    // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the number
-    // drawn on the building.
+    // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
+    // number.
     //
     // A group may carry a `demoId`; if that id is registered (lib/demoData.ts), the group shows the same
     // DEMO DATA badge as the layers panel. DemoBadge itself refuses to draw for an unregistered id, so
