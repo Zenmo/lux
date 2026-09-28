@@ -59,10 +59,10 @@ class ClientRoundTripTest {
 
     @Test
     fun ktorClientFetchesDatasets() {
-        val settings = ProjectSettings.builder().project_name("Bedrijventerrein").build()
+        val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
-            datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, null) { error("unused") },
+            datasets = listOf(
+                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
             ),
         )
         val server = createServer(sessions, 0).start()
@@ -71,7 +71,7 @@ class ClientRoundTripTest {
             val result = await { client.fetchDatasets() }
             assertEquals(1, result.datasets.size)
             assertEquals("businesspark", result.datasets[0].id)
-            assertEquals("Bedrijventerrein", result.datasets[0].label)
+            assertEquals("businesspark", result.datasets[0].label)
         } finally {
             client.close()
             server.stop()

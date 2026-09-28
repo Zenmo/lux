@@ -8,7 +8,8 @@ import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.UserSavedScenarioUtil;
 import energy.lux.uplux.UserScenarioRepository;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Starts the http4k API, serving the built frontend as static files from the classpath
@@ -53,21 +54,21 @@ public final class RunCatalogServer {
         UserScenarioRepository woonwijkScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(woonwijkUser, woonwijk);
         UserScenarioRepository regionScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(regionUser, region);
 
-        LinkedHashMap<String, SessionRegistry.DatasetSpec> datasets = new LinkedHashMap<>();
-        datasets.put(businesspark.project_name(), new SessionRegistry.DatasetSpec(businesspark, businessparkScenarios, () ->
+        List<SessionRegistry.DatasetSpec> datasets = new ArrayList<>();
+        datasets.add(new SessionRegistry.DatasetSpec(businesspark, businessparkScenarios, () ->
                 Loader.builder()
                         .project(businesspark)
                         .user(businessparkUser)
                         .db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark())
                         .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark()).build()
         ));
-        datasets.put(woonwijk.project_name(), new SessionRegistry.DatasetSpec(woonwijk, woonwijkScenarios, () ->
+        datasets.add(new SessionRegistry.DatasetSpec(woonwijk, woonwijkScenarios, () ->
                 Loader.builder()
                         .project(woonwijk)
                         .user(woonwijkUser)
                         .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk()).build()
         ));
-        datasets.put(region.project_name(), new SessionRegistry.DatasetSpec(region, regionScenarios, () ->
+        datasets.add(new SessionRegistry.DatasetSpec(region, regionScenarios, () ->
                 Loader.builder()
                         .project(region)
                         .user(regionUser)

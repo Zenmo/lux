@@ -11,7 +11,7 @@ import java.util.function.Supplier
 class SessionRegistry
 @JvmOverloads
 constructor(
-    private val datasets: Map<String, DatasetSpec> = emptyMap(),
+    datasets: List<DatasetSpec> = emptyList(),
     /**
      * Sessions used to initialize the service.
      *
@@ -20,6 +20,13 @@ constructor(
      */
     initialSessions: Map<String, SimulationSession> = emptyMap(),
 ) {
+    private val datasetsById = LinkedHashMap<String, DatasetSpec>().also { byId ->
+        for (spec in datasets) {
+            val id = spec.config.project_name()
+            require(byId.putIfAbsent(id, spec) == null) { "Duplicate dataset $id" }
+        }
+    }
+
     private val sessions = ConcurrentHashMap<String, SimulationSession>(initialSessions)
 
     fun getSession(dataset: String): SimulationSession =
@@ -29,16 +36,16 @@ constructor(
         getSession(dataset)
     }
 
-    fun listDatasets(): List<DatasetRef> = datasets.map { (id, spec) ->
+    fun listDatasets(): List<DatasetRef> = datasetsById.map { (id, spec) ->
         DatasetRef(id, spec.config.project_name())
     }
 
     fun createEnergyModel(dataset: String): EnergyModel {
-        return datasets[dataset]!!.loader.get().loadAndBuild()
+        return datasetsById[dataset]!!.loader.get().loadAndBuild()
     }
 
     fun getDatasetSpec(datasetName: String): DatasetSpec {
-        return datasets[datasetName] ?: throw Exception("Unknown dataset $datasetName")
+        return datasetsById[datasetName] ?: throw Exception("Unknown dataset $datasetName")
     }
 
     private fun loadSession(dataset: String): SimulationSession {

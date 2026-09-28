@@ -49,10 +49,10 @@ class ApiServerTest {
 
     @Test
     fun getDatasetsReturnsJson() {
-        val settings = ProjectSettings.builder().project_name("Bedrijventerrein").build()
+        val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
-            datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, null) { error("unused") },
+            datasets = listOf(
+                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )
@@ -62,7 +62,6 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("businesspark"))
-        assertTrue(response.bodyString().contains("Bedrijventerrein"))
     }
 
     @Test
