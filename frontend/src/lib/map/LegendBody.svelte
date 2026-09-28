@@ -3,7 +3,8 @@
     // (components/map/MapLegendWindow.svelte) renders this component, so there's one definition of a legend
     // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
     // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
-    // never as a hex literal here, with an `opacity` when the map paints that colour translucent.
+    // never as a hex literal here, with an `opacity` when the map paints that colour translucent, and an
+    // `edge` when the map draws the outline in another colour than the fill.
     //
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
@@ -61,15 +62,17 @@
                     class:mlg__sw--line={row.shape === "line"}
                     class:mlg__sw--dashed={row.dashed}
                     style="--sw:{row.color || 'var(--lux-text-muted)'}"
+                    style:--sw-edge={row.edge}
                     style:opacity={row.opacity}
                 ></span>
                 {#if row.lineWidth !== undefined}
+                    <!-- The outline on the map has the edge colour when the row has one, so this bar has it too. -->
                     <span
                         class="mlg__width"
                         class:mlg__width--none={row.lineWidth == null}
                         style={row.lineWidth == null
                             ? undefined
-                            : `height:${row.lineWidth}px;background:${row.color}`}
+                            : `height:${row.lineWidth}px;background:${row.edge || row.color}`}
                     ></span>
                 {/if}
                 <span class="mlg__label">{row.label}</span>
@@ -147,8 +150,9 @@
         height: 10px;
         border-radius: 2px;
         /* A thin edge, like the grey outline of the AnyLogic legend squares. It keeps a white class visible on
-         a white legend, such as the "geen opwek" class of the PV layer. */
-        box-shadow: inset 0 0 0 1px var(--lux-border-strong);
+         a white legend. A row with its own `edge` shows that colour instead, the same outline the map draws:
+         PV's white "geen opwek" class has a black one. */
+        box-shadow: inset 0 0 0 1px var(--sw-edge, var(--lux-border-strong));
     }
     .mlg__sw--dot {
         width: 10px;

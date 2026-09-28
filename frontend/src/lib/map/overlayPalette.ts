@@ -48,6 +48,7 @@ export type DvToken = `--dv-${string}`
  *    lightness, so the ordering survives complete colour loss.
  *  • PV_PRODUCTION — SEQUENTIAL. The six colours of the AnyLogic legend: white for no generation, then
  *    yellow to red. The lightness also drops step by step, so this ordering survives colour loss too.
+ *    The white class has a black outline (OVERLAY_LINE_TOKENS below).
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.
@@ -115,6 +116,16 @@ const OVERLAY_TOKENS: Readonly<
     ],
 }
 
+/**
+ * Outlines that differ from the fill, per layer and rank. Every class that is not listed here draws its outline
+ * in its own fill colour. PV's "geen opwek" class is white, so it gets a black outline.
+ */
+const OVERLAY_LINE_TOKENS: Readonly<
+    Partial<Record<MapOverlay, Readonly<Record<number, DvToken>>>>
+> = {
+    PV_PRODUCTION: { 1: "--dv-pv-overlay-1-line" },
+}
+
 /** Okabe-Ito, fixed order, do not skip (dataviz-tokens.css palette 7). Cycled for GRID_NEIGHBOURS. */
 const QUAL_CYCLE: readonly DvToken[] = [
     "--dv-qual-1",
@@ -152,6 +163,30 @@ export function overlayVar(
     rank: number,
 ): string {
     return `var(${overlayToken(id, rank)})`
+}
+
+/** The outline token of one class. It is the class's own fill token, unless the layer lists another outline. */
+export function overlayLineToken(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): DvToken {
+    return ownLineToken(id, rank) ?? overlayToken(id, rank)
+}
+
+/** The outline as a CSS value, for a legend swatch. Null when the outline is just the fill colour. */
+export function overlayEdgeVar(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): string | null {
+    const own = ownLineToken(id, rank)
+    return own ? `var(${own})` : null
+}
+
+function ownLineToken(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): DvToken | undefined {
+    return id ? OVERLAY_LINE_TOKENS[id as MapOverlay]?.[rank] : undefined
 }
 
 /** How many classes this layer's token list declares; 0 = data-driven (GRID_NEIGHBOURS). */

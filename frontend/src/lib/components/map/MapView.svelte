@@ -44,6 +44,8 @@
     import {
         overlayToken,
         overlayVar,
+        overlayLineToken,
+        overlayEdgeVar,
         OVERLAY_UNKNOWN_TOKEN,
     } from "../../map/overlayPalette"
     import {
@@ -494,6 +496,15 @@
         }
         return out
     }
+    // The building outlines. Mostly the same colours as above, but a class may have an outline of its own, like
+    // the black edge around PV's white "geen opwek" buildings.
+    const ovlLineColors = () => {
+        const out = {}
+        for (const rank of overlayPaint?.rankList ?? []) {
+            out[rank] = dv(overlayLineToken(overlayPaint.id, Number(rank)))
+        }
+        return out
+    }
     // DEFAULT's building colours: one shade per building type, matched on the `buildingType` property.
     const buildingTypeColor = () => {
         const expr = ["match", ["get", "buildingType"]]
@@ -594,6 +605,7 @@
         }
         const overlayIsActive = overlayActive()
         const colors = overlayIsActive ? ovlColors() : null
+        const lineColors = overlayIsActive ? ovlLineColors() : null
         const widths = overlayIsActive ? overlayPaint.widths : null
         if (map.getLayer("houses-fill")) {
             map.setPaintProperty(
@@ -626,7 +638,7 @@
                 "houses-line",
                 "line-color",
                 overlayIsActive
-                    ? ovlMatch(colors, overlayUnknown())
+                    ? ovlMatch(lineColors, overlayUnknown())
                     : tok("--lux-accent-strong", "#6cc5c9"),
             )
             map.setPaintProperty(
@@ -2976,6 +2988,8 @@
                     label: b.label,
                     shape: "square",
                     color: overlayVar(overlayId, b.rank),
+                    // Only set when the map draws this class with an outline of another colour.
+                    edge: overlayEdgeVar(overlayId, b.rank),
                     count: counts.get(b.rank) ?? 0,
                     rank: b.rank,
                     lineWidth: b.lineWidth,
