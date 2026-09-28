@@ -575,8 +575,8 @@
         return ratio / cap
     }
 
-    // What the map should paint: rank per building (+ per transformer node), which ranks exist, and each
-    // rank's line width. Thresholds come from lib/overlays.ts; colours are decided separately by the
+    // What the map should paint: rank per building (+ per transformer node) and which ranks exist.
+    // Thresholds come from lib/overlays.ts; colours are decided separately by the
     // style-guide table lib/map/overlayPalette.ts (read by both the map and the legend) — this block only
     // produces the list of ranks in use.
     const overlayPaint = $derived.by(() => {
@@ -594,7 +594,6 @@
                 id,
                 ranks: {},
                 rankList: [],
-                widths: {},
                 nodeRanks: {},
                 buildingTypes,
             }
@@ -603,7 +602,6 @@
         // colour a connection without a building as a dot — removed in #157.)
         const ranks = {},
             ranksInUse = new Set(),
-            widths = {},
             nodeRanks = {}
 
         if (id === "GRID_NEIGHBOURS") {
@@ -618,7 +616,6 @@
             )
             for (const rank of rankByRing.values()) {
                 ranksInUse.add(rank)
-                widths[rank] = 1.6
             }
             // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
             // transformer that isn't part of a ring isn't a class.
@@ -645,7 +642,6 @@
                 id,
                 ranks,
                 rankList: [...ranksInUse],
-                widths,
                 nodeRanks,
                 ringByRank,
             }
@@ -654,7 +650,6 @@
         const buckets = bucketsFor(id)
         for (const bucket of buckets) {
             ranksInUse.add(bucket.rank)
-            widths[bucket.rank] = bucket.lineWidth
         }
 
         if (id === "CONGESTION") {
@@ -681,7 +676,7 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
@@ -700,7 +695,7 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // G5-F2 — the remaining CATEGORICAL layers. Per building the source's rule applies: the WORST
@@ -736,7 +731,7 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
@@ -759,7 +754,7 @@
                 ranks[pandid] = bucket.rank
             }
         }
-        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
     })
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;

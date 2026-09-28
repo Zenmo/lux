@@ -19,18 +19,15 @@
 //
 // SINCE 26 JUL THERE IS NO SECOND COPY LEFT: all 28 literals, the buckets' `color` field and `loopColor()`
 // are gone from overlays.ts, so this table is the only place a kaartlaag colour is decided. That file now
-// owns the thresholds, the ranks, the outline widths and the legend text — and no colour at all.
+// owns the thresholds, the ranks and the legend text — and no colour at all.
 //
 // What that costs, in E1's own measurement: #eab308 (60-80 %) against #f59e0b (80-100 %) sits at 11.6
 // deuteranopia distance — one colour, two classes, for a red-green colourblind viewer. The new pair
 // #fee08b / #e08214 measures 168.2, and is a pale yellow against a dark orange, so the two classes also
-// separate on LIGHTNESS alone. To be precise about the defect: colour was never the ONLY carrier here
-// (overlays.ts gives every bucket a rank number and a growing outline width, and both still ship), so this
-// is a palette that drifted back, not a colour-alone violation.
+// separate on LIGHTNESS alone.
 //
-// COLOUR IS NEVER THE ONLY CARRIER anyway (standing rule — Auke is colourblind). Every layer below keeps
-// the two non-colour cues it already had: the rank number drawn on the building and the outline width that
-// grows with the rank. The map legend adds the third: the class name in words plus its count.
+// COLOUR IS NEVER THE ONLY CARRIER in the legend (standing rule — Auke is colourblind): every class row
+// also shows its number, its name in words and its count.
 //
 // NEVER REINTRODUCE, the two pairs lux-tokens.css marks HUE-CLASH: --lux-map-detailed #000080 against
 // --lux-map-standard #008080, and --lux-cost-contract #ff0000 against --lux-cost-peak #008000. Neither is

@@ -106,6 +106,10 @@
     const DV_GUARD = "#6b7280"
     const dv = (name) => tok(name, DV_GUARD)
 
+    // The outline width of the buildings, the parking areas and the loose assets (charging area, solar farm,
+    // wind farm, battery). One width, so all these shapes have the same outline in every building layer.
+    const SHAPE_LINE_WIDTH = 1.5
+
     // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); grijs = PDOK BRT background map;
     // luchtfoto = PDOK ortho25.
     // The four `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party
@@ -351,10 +355,9 @@
             : { type: "FeatureCollection", features: [] }
 
     // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
-    // widths:{rank->lineWidth}, nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
+    // nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
     // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
-    // rank means 'unknown' (never silently rank 1). Every rank carries a colour and an outline width, so
-    // meaning never rides on colour alone.
+    // rank means 'unknown' (never silently rank 1). Every rank has its own colour, and the legend names it.
     const overlayActive = () =>
         !!overlayPaint && overlayPaint.id && overlayPaint.id !== "DEFAULT"
 
@@ -534,7 +537,6 @@
         }
         const overlayIsActive = overlayActive()
         const colors = overlayIsActive ? ovlColors() : null
-        const widths = overlayIsActive ? overlayPaint.widths : null
         if (map.getLayer("houses-fill")) {
             map.setPaintProperty(
                 "houses-fill",
@@ -568,11 +570,6 @@
                 overlayIsActive
                     ? ovlMatch(colors, overlayUnknown())
                     : tok("--lux-accent-strong", "#6cc5c9"),
-            )
-            map.setPaintProperty(
-                "houses-line",
-                "line-width",
-                overlayIsActive ? ovlMatch(widths, 0.6) : 0.6,
             )
             map.setPaintProperty(
                 "houses-line",
@@ -901,8 +898,7 @@
         dv(LOAD_TOKENS.onbekend),
     ]
     const congOpacity = (mode) => ["case", ["<", ["get", mode], 0], 0.1, 0.34] // unknown barely visible
-    // Companion cue: outline width steps with the class, so the choropleth still reads without colour —
-    // the same trick as overlays.ts' `lineWidth`.
+    // Companion cue: outline width steps with the class, so the choropleth still reads without colour.
     const congWidth = (mode) => [
         "match",
         ["get", mode],
@@ -1449,7 +1445,7 @@
             source: "gis-assets",
             paint: {
                 "line-color": byGisType("-line", "--dv-unknown"),
-                "line-width": 1.5,
+                "line-width": SHAPE_LINE_WIDTH,
             },
         })
         map.on("mouseenter", "gis-asset-fill", () => {
@@ -1603,8 +1599,8 @@
     // Only visible under this map layer — without it there are no shapes, no legend, no colour without an
     // explanation.
     //
-    // Two cues, one of them colour: the fill, and an outline that grows with the rank. A shape without a type
-    // gets the unknown colour, never class 1 — same rule as every other categorical layer.
+    // A shape without a type gets the unknown colour, never class 1 — same rule as every other categorical
+    // layer.
     const PARKING_OVERLAY = "PARKING_TYPE"
     const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
     const parkingBuckets = () => bucketsFor(PARKING_OVERLAY)
@@ -1643,13 +1639,6 @@
         }
         return out
     }
-    const parkingWidths = () => {
-        const out = {}
-        for (const b of parkingBuckets()) {
-            out[b.rank] = b.lineWidth
-        }
-        return out
-    }
 
     function addParkingLayers() {
         if (!map || map.getSource("parking")) {
@@ -1683,7 +1672,7 @@
             layout: { visibility: "none" },
             paint: {
                 "line-color": ovlMatch(parkingColors(), overlayUnknown()),
-                "line-width": ovlMatch(parkingWidths(), 0.6),
+                "line-width": SHAPE_LINE_WIDTH,
                 "line-opacity": 0.95,
             },
         })
@@ -1716,11 +1705,6 @@
             "parking-line",
             "line-color",
             ovlMatch(parkingColors(), overlayUnknown()),
-        )
-        map.setPaintProperty(
-            "parking-line",
-            "line-width",
-            ovlMatch(parkingWidths(), 0.6),
         )
     }
 
@@ -1875,7 +1859,7 @@
             source: "houses",
             paint: {
                 "line-color": tok("--lux-accent-strong", "#6cc5c9"),
-                "line-width": 0.6,
+                "line-width": SHAPE_LINE_WIDTH,
                 "line-opacity": 0.8,
             },
         })
@@ -2623,7 +2607,7 @@
             applyNetVisibility()
         }
     }) // eslint-disable-line no-unused-vars
-    // Map-layer choice: re-set colour + pattern + outline width in one go.
+    // Map-layer choice: re-set the colours in one go.
     $effect(() => {
         const overlayPaintDep = overlayPaint
         if (map && loaded) {

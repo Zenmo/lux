@@ -119,8 +119,7 @@
      deuteranope and had near-identical lightness too. The new middle steps are a pale yellow and
      a dark orange — far apart in lightness, so the order survives even total colour loss, while a
      trichromat still reads green -> yellow -> orange -> red.
-     COMPANION CUE, still owed by E3: an outline-weight step or a hatch per class, exactly the way
-     overlays.ts already carries `lineWidth` alongside its ramp.
+     COMPANION CUE, still owed by E3: an outline-weight step or a hatch per class.
      --------------------------------------------------------- */
     --dv-load-low: #1a9850; /* < 60 % — roomy    (was #22c55e) */
     --dv-load-mid: #fee08b; /* 60-80 %           (was #eab308) */
