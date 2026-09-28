@@ -154,14 +154,14 @@
         opacity: 0.6;
     }
 
-    /* The card takes what is left in its column and the BODY scrolls, so the title stays put. The 180px
-     floor stops it being squeezed to its own title when what sits above is tall; past that the
-     container scrolls again. */
+    /* The card takes what is left in its column and the BODY scrolls, so the title stays put. The 120px
+     floor keeps the title and about one control in view. Only when even that does not fit does the
+     container scroll again. */
     .card.is-scroll {
         display: flex;
         flex-direction: column;
         flex: 1 1 auto;
-        min-height: 180px;
+        min-height: 120px;
     }
     .card.is-scroll .card__title {
         flex: none;

@@ -3282,6 +3282,13 @@
         position: relative;
         min-height: 100%;
     }
+    /* From lg up, this box takes the rail's full height. ControlPanel then fits inside it and scrolls only the
+     tab page, so the whole rail does not have to scroll. */
+    @media (min-width: 1024px) {
+        .rail-content {
+            height: 100%;
+        }
+    }
 
     /* Click-blocker over the scenario/slider area during FILTER mode. `inset: 0` covers the whole rail
      CONTENT (not just the window), so scrolling down stays blocked and blurred. */
