@@ -2944,8 +2944,8 @@
                 ? (geo?.parkingSpaces ?? []).length
                 : 0),
     )
-    // Each class row also carries its rank (the number drawn on the building) and its outline width, the two
-    // cues that do not depend on colour.
+    // Each class row also carries its rank, the number drawn on the building, a cue that does not depend on
+    // colour.
     const overlayLegendGroup = $derived.by(() => {
         if (!overlayOn) {
             return null
@@ -2966,7 +2966,6 @@
                     color: overlayVar(overlayId, rank),
                     count: counts.get(rank) ?? 0,
                     rank,
-                    lineWidth: overlayPaint.widths?.[rank],
                 })
             }
         } else {
@@ -2978,7 +2977,6 @@
                     color: overlayVar(overlayId, b.rank),
                     count: counts.get(b.rank) ?? 0,
                     rank: b.rank,
-                    lineWidth: b.lineWidth,
                 })
             }
         }
@@ -3003,7 +3001,6 @@
                 count: unknown,
                 dashed: true,
                 rank: null,
-                lineWidth: null,
             })
         }
         const def = overlayDef(overlayId)
