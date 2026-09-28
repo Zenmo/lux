@@ -872,6 +872,20 @@ const plotBottom = (hasTimeBar: boolean): number =>
         ? AXIS_LABEL_ROOM + TIME_BAR_BOTTOM + TIME_BAR_HEIGHT
         : AXIS_LABEL_ROOM
 
+/**
+ * The room a chart's time bar takes under its plot, or 0 when it has no time bar. A chart that is drawn this much
+ * taller than its sibling ends up with a plot of the same height.
+ */
+export function timeBarRoom(
+    option: { dataZoom?: unknown } | null | undefined,
+): number {
+    const zooms = option?.dataZoom
+    const hasBar =
+        Array.isArray(zooms)
+        && zooms.some((zoom) => (zoom as { type?: string })?.type === "slider")
+    return hasBar ? TIME_BAR_BOTTOM + TIME_BAR_HEIGHT : 0
+}
+
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
 // axis + tooltip so it is not colour-only). 35040 pts → 3h buckets keyed on the largest |value| (below), which
 // is the only downsampling this chart does; see the note on netLineSeries for why lttb is not stacked on top.

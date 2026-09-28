@@ -83,6 +83,7 @@
         yearFlowSeries,
         hasYearFlows,
         yearFlowsZoomable,
+        timeBarRoom,
         assetFlowLabel,
         assetFlowColorVar,
         weekFlowsOption,
@@ -1532,7 +1533,8 @@
      *
      * Sibling panels that stack the SAME quantity on the SAME x axis are read against each other, so an
      * unequal frame misleads the eye: a bigger number drawn in a shorter box reads as the smaller one.
-     * Panels here therefore never get an independent height — equal frames, equal reading.
+     * Panels here therefore never get an independent height — equal frames, equal reading. The panel that also
+     * carries the time bar is drawn taller by the bar's room (`timeBarRoom`), so the graphs stay equal.
      *
      * The budget is kept per view (one number, not one per panel), so its panels can never drift apart
      * from each other again; only the split between siblings changes with how many panels are shown.
@@ -2090,7 +2092,8 @@
                    volger zet. Eén venster dus, of je nu boven of onder sleept. -->
                                     <ChartPanel
                                         build={() => profPair?.dem}
-                                        height={chartH("dem")}
+                                        height={chartH("dem")
+                                            + timeBarRoom(profPair?.dem)}
                                         label={`${t("common.consumption")} ${windowWord}`}
                                         {pointerMode}
                                         zoomable={hasPointerTools}
@@ -2110,10 +2113,12 @@
                                     <p class="rc-panel__h">
                                         {t("common.production")}
                                     </p>
-                                    <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
+                                    <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both.
+                   This panel is taller by the room of that bar, so its graph is exactly as tall as the one above. -->
                                     <ChartPanel
                                         build={() => profPair?.sol}
-                                        height={chartH("sol")}
+                                        height={chartH("sol")
+                                            + timeBarRoom(profPair?.sol)}
                                         label={`${t("common.production")} ${windowWord}`}
                                         {pointerMode}
                                         zoomable={hasPointerTools}
