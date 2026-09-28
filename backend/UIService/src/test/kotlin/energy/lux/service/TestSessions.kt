@@ -9,11 +9,10 @@ fun testSession(
     energyModel: EnergyModel,
     dataset: String = "businesspark",
     label: String = "test",
-    residential: Boolean = false,
 ): SimulationSession {
-    val settings = ProjectSettings.builder().residential(residential).build()
+    val settings = ProjectSettings.builder().build()
     val catalog = InputCatalog.forProject(energyModel, settings, null)
-    return SimulationSession(energyModel, catalog, dataset, residential, label)
+    return SimulationSession(energyModel, catalog, dataset, label)
 }
 
 fun testSessionService(
@@ -41,9 +40,8 @@ class FixtureSession(
     energyModel: EnergyModel = EnergyModel(),
 ) : SimulationSession(
     energyModel,
-    InputCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build(), null),
+    InputCatalog.forProject(energyModel, ProjectSettings.builder().build(), null),
     "businesspark",
-    false,
     "test",
 ) {
     override fun getResultsData(request: ResultsScopeRequest): ResultsData = when (request) {

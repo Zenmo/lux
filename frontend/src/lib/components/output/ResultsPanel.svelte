@@ -35,7 +35,6 @@
         highlightId = null,
         scenarioName = null,
         dataset = "",
-        live = false,
         unrun = 0,
         onportal = undefined,
     }: {
@@ -44,7 +43,6 @@
         highlightId?: string | null
         scenarioName?: string | null
         dataset?: string
-        live?: boolean
         /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
          *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
         /**
@@ -82,11 +80,6 @@
                       id: scopeId,
                   })
                 : "",
-    )
-    const isFullYear = $derived(
-        (data.timeParameters?.steps ?? 0)
-            * (data.timeParameters?.timeStep_h ?? 0)
-            >= 8760,
     )
     const ctx = $derived<DimCtx>(ctxOf(data))
 
@@ -194,35 +187,7 @@
        runs the engine now stands on its own, top centre of the screen under the header:
        components/calcbar/CalculateBar.svelte owns the button, its four states and the words for them.
        It is not a statement ABOUT these charts, it is what produces them. `staged` and `oncalculate`
-       went with it, straight from App.svelte, so nothing about running a year passes through here.
-       The two banners below stayed, and inherited the `live` guard the button used to give them by
-       standing in front of them: without an engine there is no button, and these are then the only
-       things that can say what the column is waiting for. -->
-    {#if !live}
-        {#if busy}
-            <div class="rc-band rc-band--busy" role="status" aria-live="polite">
-                <span class="rc-spinner" aria-hidden="true"></span>
-                <span>
-                    {tf("results.banner.simulating", {
-                        status: t("results.header.recomputing"),
-                    })}
-                </span>
-            </div>
-        {:else if !isFullYear}
-            <div class="rc-band">
-                <span class="rc-band__mark" aria-hidden="true">
-                    {@html icon("play", 18)}
-                </span>
-                <span>
-                    {t("results.banner.clickToRun")}
-                    <span class="rc-band__note">
-                        {t("results.banner.clickToRunNote")}
-                    </span>
-                </span>
-            </div>
-        {/if}
-    {/if}
-
+       went with it, straight from App.svelte, so nothing about running a year passes through here. -->
     <!-- ONE PICTURE, drawn by the component the Bedrijfsportaal's board also draws its cards with. `outerEl`
        is this whole column: in `dock` mode the graphs are fitted to the rail, and everything above them --
        the bar, the open panel, the bands -- is what they have to fit around.
@@ -241,7 +206,6 @@
             {previewing}
             {scenarioName}
             {dataset}
-            {live}
             {reflow}
             fit="dock"
             outerEl={rootEl}
@@ -284,15 +248,6 @@
         flex: none;
         display: inline-flex;
     }
-    .rc-band__note {
-        display: block;
-        margin-top: 2px;
-        font-size: var(--lux-text-xs);
-        opacity: 0.75;
-    }
-    .rc-band--busy {
-        justify-content: center;
-    }
     /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
      sits on the panel's own surface. The way into the portal is the only interactive thing in it. */
     .rc-band--scope {
@@ -323,24 +278,5 @@
     .rc-scope__portal:focus-visible {
         outline: 2px solid var(--lux-focus);
         outline-offset: 2px;
-    }
-    .rc-spinner {
-        flex: none;
-        width: 16px;
-        height: 16px;
-        border: 2px solid var(--lux-border-strong);
-        border-top-color: var(--lux-accent-fill);
-        border-radius: var(--lux-radius-full);
-        animation: rc-spin 900ms linear infinite;
-    }
-    @keyframes rc-spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .rc-spinner {
-            animation-duration: 0.01ms;
-        }
     }
 </style>

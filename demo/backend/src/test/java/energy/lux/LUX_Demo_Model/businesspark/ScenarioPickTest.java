@@ -71,7 +71,7 @@ public class ScenarioPickTest {
                 .loadAndBuild();
         InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null);
         energyModel.f_runRapidSimulation();
-        return new SimulationSession(energyModel, catalog, "businesspark", false, "Bedrijventerrein");
+        return new SimulationSession(energyModel, catalog, "businesspark", "Bedrijventerrein");
     }
 
     private static String scenarioUUID(SimulationSession session, String englishName) {

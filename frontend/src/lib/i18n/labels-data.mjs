@@ -49,10 +49,6 @@ export const LABELS = {
         nl: "Resultaten: welke grafiek",
         en: "Results: which chart",
     },
-    "results.header.recomputing": {
-        nl: "herrekenen…",
-        en: "recomputing…",
-    },
 
     // --- Mode buttons (remake: map_resultsUIModeToName) ------------------------------------------------------
     /** remake */
@@ -2146,18 +2142,6 @@ export const LABELS = {
         nl: "Nog niet gebouwd - {what}",
         en: "Not built yet - {what}",
     },
-    "results.banner.simulating": {
-        nl: "Jaar wordt gesimuleerd - {status}",
-        en: "Year is being simulated - {status}",
-    },
-    "results.banner.clickToRun": {
-        nl: "Klik hier om een jaar door te rekenen en meer resultaten te bekijken.",
-        en: "Click here to compute a year and see more results.",
-    },
-    "results.banner.clickToRunNote": {
-        nl: "Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen.",
-        en: "Pick a scenario on the left; the engine computes the year and then fills every tab.",
-    },
     "results.radioarea.empty": {
         nl: "Geen extra keuzes voor deze weergave.",
         en: "No extra choices for this view.",
@@ -2225,10 +2209,6 @@ export const LABELS = {
     "export.perMember": {
         nl: "Exporteer apart voor elke aansluiting in de groep",
         en: "Export separately for every connection in the group",
-    },
-    "export.perMember.needsEngine": {
-        nl: "Alleen met een draaiende engine: het jaarprofiel van elke aansluiting wordt bij het downloaden opgehaald.",
-        en: "Only with a running engine: each connection’s year profile is fetched when you download.",
     },
     "export.busyMember": {
         nl: "Blad {done} van {total} wordt opgehaald…",
@@ -3608,18 +3588,6 @@ export const LABELS = {
     },
 
     // --- App header, layers popover and the small map read-out -------------------------------
-    "app.dataset.businesspark": {
-        nl: "Bedrijventerrein",
-        en: "Business park",
-    },
-    "app.dataset.residential": {
-        nl: "Woonwijk",
-        en: "Residential area",
-    },
-    "app.dataset.region": {
-        nl: "Regio",
-        en: "Region",
-    },
     /** Deliberate deviation from the frozen Dutch: capitalised, to match the other headings. */
     "app.basemap.map": {
         nl: "Kaart",
@@ -3630,14 +3598,6 @@ export const LABELS = {
     "app.basemap.aerial": {
         nl: "Foto",
         en: "Photo",
-    },
-    "app.static.title": {
-        nl: "Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders",
-        en: "Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders",
-    },
-    "app.static.badge": {
-        nl: "Statisch",
-        en: "Static",
     },
     "app.aria.dataset": {
         nl: "Kies dataset",

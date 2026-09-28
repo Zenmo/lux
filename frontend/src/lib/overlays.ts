@@ -57,20 +57,6 @@ export type MapOverlay = (typeof MAP_OVERLAY_TYPES)[number]
 /** The strip has exactly this many physical slots, in every project. Hard rule from the remake (§0). */
 export const MAP_OVERLAY_SLOTS = 8
 
-/** `project_data.project_type()` — the two demo projects lux2 ships. */
-export type ProjectType = "BUSINESSPARK" | "RESIDENTIAL"
-
-/** Which project each dataset id is. Registry, so a third dataset is one row, not an if. */
-export const DATASET_PROJECT_TYPE: Readonly<Record<string, ProjectType>> = {
-    businesspark: "BUSINESSPARK",
-    woonwijk: "RESIDENTIAL",
-    region: "BUSINESSPARK",
-}
-
-export function projectTypeOf(dataset: string): ProjectType {
-    return DATASET_PROJECT_TYPE[dataset] ?? "BUSINESSPARK"
-}
-
 export interface OverlayDef {
     readonly id: MapOverlay
     /** Button text — always from the string table (remake: `map_mapOverlayTypeToName`). */
@@ -91,8 +77,7 @@ export interface OverlayDef {
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
     readonly requiresResults: boolean
-    /** In which project types the FALLBACK add-order includes it (§3.2 step 2). */
-    readonly inFallbackFor: readonly ProjectType[]
+    readonly inFallback: boolean
     /** Where the numbers come from — or, for an unserved overlay, what is missing. DEFAULT has none. */
     readonly sourceNoteKey: LabelKey | null
 }
@@ -109,7 +94,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "default",
         served: true,
         requiresResults: false,
-        inFallbackFor: ["BUSINESSPARK", "RESIDENTIAL"],
+        inFallback: true,
         sourceNoteKey: null,
     },
     {
@@ -119,7 +104,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "consumption",
         served: true,
         requiresResults: true,
-        inFallbackFor: ["BUSINESSPARK", "RESIDENTIAL"],
+        inFallback: true,
         sourceNoteKey: "map.overlay.electricityConsumption.note",
     },
     {
@@ -129,7 +114,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "pv",
         served: true,
         requiresResults: true,
-        inFallbackFor: ["BUSINESSPARK", "RESIDENTIAL"],
+        inFallback: true,
         sourceNoteKey: "map.overlay.pvProduction.note",
     },
     {
@@ -139,7 +124,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "neighbours",
         served: true,
         requiresResults: false,
-        inFallbackFor: ["BUSINESSPARK", "RESIDENTIAL"],
+        inFallback: true,
         sourceNoteKey: "map.overlay.gridNeighbours.note",
     },
     {
@@ -149,7 +134,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "congestion",
         served: true,
         requiresResults: true,
-        inFallbackFor: ["BUSINESSPARK", "RESIDENTIAL"],
+        inFallback: true,
         sourceNoteKey: "map.overlay.congestion.note",
     },
     // G5-F2: LIVE. `/results.gridConnections[].energyLabel` is GridConnection.p_energyLabel, the field the loader
@@ -161,13 +146,13 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "label",
         served: true,
         requiresResults: false,
-        inFallbackFor: ["RESIDENTIAL"],
+        inFallback: false,
         sourceNoteKey: "map.overlay.energyLabel.note2",
     },
     // G5-F2: LIVE. `/results.gridConnections[].eigenOprit` is GCHouse.p_eigenOprit - the same boolean the
     // private-parking EV slider has been load-bearing on since G3.
     //
-    // NOT A RESIDENTIAL-ONLY LAYER (issue #129). It used to be `inFallbackFor: ['RESIDENTIAL']`, mirroring the
+    // NOT A RESIDENTIAL-ONLY LAYER (issue #129). It used to be in the fallback for residential only, mirroring the
     // source's `project_type == RESIDENTIAL` rule in `f_initializeMapOverlayButtons`. That rule was written when
     // the layer only had the p_eigenOprit half, which is per HOUSE and therefore says nothing on a business
     // park. Since the layer also paints the parking-space polygons — and a company car park is a parking space
@@ -180,7 +165,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "parking",
         served: true,
         requiresResults: false,
-        inFallbackFor: ["BUSINESSPARK", "RESIDENTIAL"],
+        inFallback: true,
         sourceNoteKey: "map.overlay.parkingType.note2",
     },
     // G5-F2: LIVE as an EXAMPLE FILL, and badged as such (lib/demoData.ts, the single row of the register).
@@ -194,7 +179,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "custom",
         served: true,
         requiresResults: false,
-        inFallbackFor: [],
+        inFallback: false,
         sourceNoteKey: "map.overlay.custom.note2",
     },
 ] as const
@@ -215,9 +200,7 @@ export function overlayDef(id: MapOverlay): OverlayDef {
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
  *  1. a project settings list wins, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
  *  2. otherwise the fallback add-order DEFAULT, ELECTRICITY_CONSUMPTION, PV_PRODUCTION, GRID_NEIGHBOURS,
- *     CONGESTION, PARKING_TYPE (+ ENERGY_LABEL only for RESIDENTIAL projects);
- *     PARKING_TYPE carried the same RESIDENTIAL-only condition until issue #129 — see its registry row for
- *     why that condition was withdrawn;
+ *     CONGESTION, PARKING_TYPE;
  *  3. never more than the 8 physical slots;
  *  4. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
@@ -234,7 +217,6 @@ export interface OverlaySlot {
 }
 
 export function loadedOverlays(
-    projectType: ProjectType,
     activeMapOverlayTypes: readonly MapOverlay[] | null = null,
 ): readonly OverlaySlot[] {
     let ordered: MapOverlay[]
@@ -244,9 +226,9 @@ export function loadedOverlays(
             ordered.unshift("DEFAULT")
         }
     } else {
-        ordered = OVERLAY_REGISTRY.filter((def) =>
-            def.inFallbackFor.includes(projectType),
-        ).map((def) => def.id)
+        ordered = OVERLAY_REGISTRY.filter((def) => def.inFallback).map(
+            (def) => def.id,
+        )
         if (!ordered.includes("DEFAULT")) {
             ordered.unshift("DEFAULT")
         }
@@ -337,26 +319,20 @@ function ramp(
 
 /**
  * `f_setMapOverlay` per overlay (§3.4). Thresholds are the source's own:
- *  • ELECTRICITY_CONSUMPTION — RESIDENTIAL buckets the household profile at 0/1500/2500/4000/6000 kWh,
- *    other project types bucket the yearly total at 10/50/150/500 MWh.
- *  • PV_PRODUCTION — 3 buckets: none / below medium / at-or-above medium, medium = 100 kWp (5 kWp RESIDENTIAL).
+ *  • ELECTRICITY_CONSUMPTION — the yearly total at 10/50/150/500 MWh.
+ *  • PV_PRODUCTION — 3 buckets: none / below medium / at-or-above medium, medium = 100 kWp.
  *    DEVIATION, stated on the legend: `/results` serves produced_MWh per connection, not installed kWp, so the
- *    kWp threshold is converted with the Dutch rule of thumb 0.9 MWh per kWp per year → 90 MWh (4.5 MWh
- *    residential). Swap this for the real kWp the moment the catalog exposes it.
+ *    kWp threshold is converted with the Dutch rule of thumb 0.9 MWh per kWp per year → 90 MWh. Swap this for
+ *    the real kWp the moment the catalog exposes it.
  *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as the
  *    transformer-load (knelpunt) layer this app used to have.
  */
-export function bucketsFor(
-    overlay: MapOverlay,
-    projectType: ProjectType,
-): readonly OverlayBucket[] {
+export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
         case "ELECTRICITY_CONSUMPTION":
-            return projectType === "RESIDENTIAL"
-                ? ramp([1500, 2500, 4000, 6000], 5, "kWh")
-                : ramp([10, 50, 150, 500], 5, "MWh")
+            return ramp([10, 50, 150, 500], 5, "MWh")
         case "PV_PRODUCTION": {
-            const medium = projectType === "RESIDENTIAL" ? 4.5 : 90
+            const medium = 90
             return [
                 {
                     rank: 1,

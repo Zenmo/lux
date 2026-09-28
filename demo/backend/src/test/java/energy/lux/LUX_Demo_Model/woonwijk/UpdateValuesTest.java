@@ -58,7 +58,7 @@ public class UpdateValuesTest {
 
     @Test
     void rooftopPvLandsBeforeTheBatteriesThatCountIt() {
-        SimulationSession session = new SimulationSession(em, catalog, "woonwijk", true, "Woonwijk");
+        SimulationSession session = new SimulationSession(em, catalog, "woonwijk", "Woonwijk");
         int housesWithPvBefore = housesWith(OL_AssetFlowCategories.pvProductionElectric_kW);
         assertTrue(housesWithPvBefore < activeHouses(),
                 "precondition: not every house starts with PV, or the order could not show");
@@ -86,7 +86,7 @@ public class UpdateValuesTest {
      */
     @Test
     void valuesRideOnTopOfAScenarioInTheSameRequest() {
-        SimulationSession session = new SimulationSession(em, catalog, "woonwijk", true, "Woonwijk");
+        SimulationSession session = new SimulationSession(em, catalog, "woonwijk", "Woonwijk");
         List<ScenarioMetaData> scenarios = catalog.getScenariosMetaDataKotlin();
         assertFalse(scenarios.isEmpty(), "the residential demo serves scenarios");
         String scenarioUUID = scenarios.get(0).getScenarioUUID().toString();
