@@ -18,7 +18,7 @@
 // MapView to call `publishLegend(legendGroups)` / `publishSun(sunNow, phase)` directly and drop both
 // mounts; whoever owns MapView next can do that in three lines without touching anything here.
 
-/** @typedef {{ title: string, note?: string, demoId?: string, rows: ReadonlyArray<object> }} LegendGroup */
+/** @typedef {{ title: string, note?: string, rows: ReadonlyArray<object> }} LegendGroup */
 
 export const mapChrome = $state({
     /** The legend groups MapView computes — same array the floating panel used to render. */

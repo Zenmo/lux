@@ -1063,8 +1063,8 @@ export const LABELS = {
         en: "Close message",
     },
     "ehub.error.offline": {
-        nl: "De engine-server draait niet, dus capaciteitsdeling kan niet rekenen.",
-        en: "The engine server is not running, so capacity sharing cannot compute.",
+        nl: "Geen verbinding met de Engine; capaciteitsdeling kan niet rekenen.",
+        en: "No connection to the Engine; capacity sharing cannot compute.",
     },
     "ehub.error.request": {
         nl: "De engine gaf een fout terug.",
@@ -1128,16 +1128,6 @@ export const LABELS = {
         nl: "Bouwjaar (voorbeeldvulling)",
         en: "Year built (example fill)",
     },
-    /** lux2 — the DEMO-DATA badge text (decision A1). Text, never colour alone. */
-    "badge.demoData": {
-        nl: "DEMO DATA",
-        en: "DEMO DATA",
-    },
-    /** lux2 — what the badge means, shown as its tooltip/aside */
-    "badge.demoData.explain": {
-        nl: "Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. Waar de cijfers vandaan komen staat in de legenda.",
-        en: "This view does not rest on real engine output but on a declared example fill. Where the numbers come from is stated in the legend.",
-    },
 
     // --- Selection filters with backend support -----------------------------------------------------------------
     "filter.neighbourhood.pick": {
@@ -1162,8 +1152,8 @@ export const LABELS = {
         en: "One scale, two kinds of object. Buildings: from private_parking in the Buildings sheet (p_eigenOprit) — all homes with a driveway is private, one home without makes the building public parking, and a building with no homes stays unknown. Parking polygons: their own type from the ParkingSpaces sheet. A home with a driveway therefore gets the same colour as a private parking space, exactly as in the source.",
     },
     "map.overlay.custom.note2": {
-        nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA.',
-        en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label.',
+        nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten.',
+        en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it.',
     },
     "filter.option.detailed.note2": {
         nl: "Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).",
@@ -2333,8 +2323,8 @@ export const LABELS = {
         en: "No device breakdown for this scenario.",
     },
     "results.apparaten.emptyNote": {
-        nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen (of dit is een oudere engine-snapshot zonder apparaatgegevens).",
-        en: "There are no active electrical device flows to break down (or this is an older engine snapshot without device data).",
+        nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen.",
+        en: "There are no active electrical device flows to break down.",
     },
     "results.apparaten.caption1": {
         nl: "Jaartotaal per apparaat (MWh):",
@@ -2529,16 +2519,16 @@ export const LABELS = {
         en: "Monthly distribution",
     },
     "results.co2.noData": {
-        nl: "Geen CO2-gegevens in deze payload (oudere engine-snapshot).",
-        en: "No CO2 data in this payload (older engine snapshot).",
+        nl: "Geen CO2-gegevens in deze payload.",
+        en: "No CO2 data in this payload.",
     },
     "results.costs.noCarrierData": {
-        nl: "Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve dragers).",
-        en: "No cost data in this payload (older engine snapshot or no active carriers).",
+        nl: "Geen kosten-data in deze payload (geen actieve dragers).",
+        en: "No cost data in this payload (no active carriers).",
     },
     "results.costs.noAssetData": {
-        nl: "Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve assets).",
-        en: "No cost data in this payload (older engine snapshot or no active assets).",
+        nl: "Geen kosten-data in deze payload (geen actieve assets).",
+        en: "No cost data in this payload (no active assets).",
     },
     "results.costs.importCosts": {
         nl: "Importkosten",
@@ -2625,8 +2615,8 @@ export const LABELS = {
         en: "/year",
     },
     "results.gto.empty": {
-        nl: "Geen GTO-blok in deze payload (oudere engine-snapshot).",
-        en: "No GTO block in this payload (older engine snapshot).",
+        nl: "Geen GTO-blok in deze payload.",
+        en: "No GTO block in this payload.",
     },
     "results.gto.delivery": {
         nl: "GTO afname",
@@ -2649,8 +2639,8 @@ export const LABELS = {
         en: "{pct} % less than the sum of the individual peaks",
     },
     "results.gelijk.empty": {
-        nl: "Geen gelijktijdigheid-blok in deze payload (oudere engine-snapshot).",
-        en: "No coincidence block in this payload (older engine snapshot).",
+        nl: "Geen gelijktijdigheid-blok in deze payload.",
+        en: "No coincidence block in this payload.",
     },
     "results.gelijk.note": {
         nl: "Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.",
@@ -3169,8 +3159,8 @@ export const LABELS = {
         en: "{n} vehicles back on their original driving times.",
     },
     "company.loadErrorNote": {
-        nl: "Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.",
-        en: "Available in live mode only; “404” means the engine does not know this id.",
+        nl: "“404” betekent dat de engine dit id niet kent.",
+        en: "“404” means the engine does not know this id.",
     },
     "company.selectScenario": {
         nl: "Selecteer een scenario",
@@ -3587,6 +3577,10 @@ export const LABELS = {
     "app.basemap.aerial": {
         nl: "Foto",
         en: "Photo",
+    },
+    "app.error.engine": {
+        nl: "Geen verbinding met de Engine.",
+        en: "No connection to the Engine.",
     },
     "app.aria.dataset": {
         nl: "Kies dataset",

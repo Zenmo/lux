@@ -57,8 +57,8 @@
     --radius-full: var(--lux-radius-full);
     --radius-brand: var(--lux-radius-brand);
     /* The bare `rounded` utility is NOT one of the bridged steps — Tailwind v4 resolves it from its
-     own `--radius` default (0.25rem), never from a theme key. Without this line the 15 bare
-     `rounded` elements (11 in App.svelte, plus DemoBadge, InfoPopover, CustomButton, Skeleton)
+     own `--radius` default (0.25rem), never from a theme key. Without this line the bare
+     `rounded` elements (in App.svelte, plus InfoPopover, CustomButton, Skeleton)
      would keep all four corners and the shape would look half-applied. 4px is Tailwind's own
      default magnitude, kept as-is; only the corner is taken away.
      (`rounded-full` is unaffected: v4 hardcodes it to calc(infinity * 1px), not to a theme key —

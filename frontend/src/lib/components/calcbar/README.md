@@ -53,8 +53,7 @@ inputs, so that sentence may never be dropped outright, only moved.
 
 ## Seeing all four states
 
-The engine has to be running — without it the app falls back to the static snapshot and there is no
-button at all, exactly as before this change. Then:
+The engine has to be running. Then:
 
 - **press it** and watch `busy` → `flash` → `rest`. A run takes some tens of seconds, so there is
   plenty of time to look at `busy`, and `flash` holds for 1.6 s;

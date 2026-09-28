@@ -6,7 +6,7 @@
 // old overlay radio button was replaced by a strip of exactly 8 button slots
 // (`rect/txt/image_mapOverlayButton0..7`) plus one `Lagen` collapse toggle. Which overlay lands in which slot
 // is NOT hardcoded: `f_initializeMapOverlayButtons` takes `settings.activeMapOverlayTypes()` in settings order
-// (force-inserting DEFAULT at index 0), and only falls back to a fixed list when the project supplies none.
+// (force-inserting DEFAULT at index 0).
 // `loadedOverlays()` below is that function; the strip component just renders what it returns (issue #5).
 //
 // THE STRIP SHOWS THE PROJECT'S OWN LIST, AND NOTHING ELSE (21 aug). `loadedOverlays()` used to return the
@@ -73,7 +73,6 @@ export interface OverlayDef {
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
     readonly requiresResults: boolean
-    readonly inFallback: boolean
     /** Where the numbers come from — or, for an unserved overlay, what is missing. DEFAULT has none. */
     readonly sourceNoteKey: LabelKey | null
 }
@@ -90,7 +89,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "default",
         served: true,
         requiresResults: false,
-        inFallback: true,
         sourceNoteKey: null,
     },
     {
@@ -100,7 +98,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "consumption",
         served: true,
         requiresResults: true,
-        inFallback: true,
         sourceNoteKey: "map.overlay.electricityConsumption.note",
     },
     {
@@ -110,7 +107,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "pv",
         served: true,
         requiresResults: true,
-        inFallback: true,
         sourceNoteKey: "map.overlay.pvProduction.note",
     },
     {
@@ -120,7 +116,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "neighbours",
         served: true,
         requiresResults: false,
-        inFallback: true,
         sourceNoteKey: "map.overlay.gridNeighbours.note",
     },
     {
@@ -130,7 +125,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "congestion",
         served: true,
         requiresResults: true,
-        inFallback: true,
         sourceNoteKey: "map.overlay.congestion.note",
     },
     // G5-F2: LIVE. `/results.gridConnections[].energyLabel` is GridConnection.p_energyLabel, the field the loader
@@ -142,18 +136,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "label",
         served: true,
         requiresResults: false,
-        inFallback: false,
         sourceNoteKey: "map.overlay.energyLabel.note2",
     },
     // G5-F2: LIVE. `/results.gridConnections[].eigenOprit` is GCHouse.p_eigenOprit - the same boolean the
     // private-parking EV slider has been load-bearing on since G3.
-    //
-    // NOT A RESIDENTIAL-ONLY LAYER (issue #129). It used to be in the fallback for residential only, mirroring the
-    // source's `project_type == RESIDENTIAL` rule in `f_initializeMapOverlayButtons`. That rule was written when
-    // the layer only had the p_eigenOprit half, which is per HOUSE and therefore says nothing on a business
-    // park. Since the layer also paints the parking-space polygons — and a company car park is a parking space
-    // like any other — a business park has as much to show here as a neighbourhood. Withdrawn deliberately:
-    // this is a deviation from the source's add-order, not an oversight.
     {
         id: "PARKING_TYPE",
         labelKey: "map.overlay.parkingType",
@@ -161,13 +147,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "parking",
         served: true,
         requiresResults: false,
-        inFallback: true,
         sourceNoteKey: "map.overlay.parkingType.note2",
     },
-    // G5-F2: LIVE as an EXAMPLE FILL, and badged as such (lib/demoData.ts, the single row of the register).
     // CUSTOM is an override hook by design - its button text in the source is literally "OVERSCHRIJF DIT VELD"
-    // and it ships with no data. It is painted here from the building year the project's own geojson carries:
-    // real data, our choice of field, so it carries the DEMO DATA badge until a project supplies its own layer.
+    // and it ships with no data. It is painted here from the building year.
     {
         id: "CUSTOM",
         labelKey: "map.overlay.custom",
@@ -175,7 +158,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "custom",
         served: true,
         requiresResults: false,
-        inFallback: false,
         sourceNoteKey: "map.overlay.custom.note2",
     },
 ] as const
@@ -194,14 +176,9 @@ export function overlayDef(id: MapOverlay): OverlayDef {
 
 /**
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
- *  1. a project settings list wins, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
- *  2. otherwise the fallback add-order DEFAULT, ELECTRICITY_CONSUMPTION, PV_PRODUCTION, GRID_NEIGHBOURS,
- *     CONGESTION, PARKING_TYPE;
- *  3. never more than the 8 physical slots;
- *  4. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
- *
- * Rule 2 is the OFFLINE case and only that: `activeMapOverlayTypes` is null exactly when the app falls back to
- * the static snapshot, which carries no `settings` block. Live, the list always comes from the project.
+ *  1. the project settings list, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
+ *  2. never more than the 8 physical slots;
+ *  3. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
  * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
  * renders disabled with its reason, rather than vanishing from a list the project did write.
@@ -215,19 +192,9 @@ export interface OverlaySlot {
 export function loadedOverlays(
     activeMapOverlayTypes: readonly MapOverlay[] | null = null,
 ): readonly OverlaySlot[] {
-    let ordered: MapOverlay[]
-    if (activeMapOverlayTypes && activeMapOverlayTypes.length > 0) {
-        ordered = activeMapOverlayTypes.filter((id) => byId.has(id))
-        if (!ordered.includes("DEFAULT")) {
-            ordered.unshift("DEFAULT")
-        }
-    } else {
-        ordered = OVERLAY_REGISTRY.filter((def) => def.inFallback).map(
-            (def) => def.id,
-        )
-        if (!ordered.includes("DEFAULT")) {
-            ordered.unshift("DEFAULT")
-        }
+    let ordered = (activeMapOverlayTypes ?? []).filter((id) => byId.has(id))
+    if (!ordered.includes("DEFAULT")) {
+        ordered.unshift("DEFAULT")
     }
     if (ordered.length > MAP_OVERLAY_SLOTS) {
         ordered = ordered.slice(0, MAP_OVERLAY_SLOTS)
@@ -248,7 +215,7 @@ export function loadedOverlays(
  * for, and `loadedOverlays()` never has to reason about strings that are not overlays.
  *
  * Returns null when there is no usable list at all (block absent, not an array, or nothing recognisable) — the
- * signal `loadedOverlays()` reads as "no project list, use the fallback add-order".
+ * signal `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
 export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
     if (!Array.isArray(raw)) {
@@ -382,7 +349,7 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 label: t(PARKING_SPACE_LABEL_KEYS[type]),
             }))
         case "CUSTOM":
-            // The example fill: building year, five classes on the Dutch construction eras. Badged (see demoData.ts).
+            // Building year, five classes on the Dutch construction eras.
             // Oldest = darkest: overlayPalette.ts lists CUSTOM's viridis tokens REVERSED for that.
             return [
                 {

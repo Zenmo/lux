@@ -3,7 +3,7 @@
     // (dark/light/PDOK/aerial) with the model drawn on top as GeoJSON — transformer nodes as points, and the
     // MODELLED buildings as real BAG footprints (2D fill / 3D fill-extrusion at 3DBAG height / 3D+ real
     // LoD2.2 roofs). Colours come from the LUX tokens.
-    //   geo       = { gridNodes, connections, buildings }  (GET /geo or a static snapshot)
+    //   geo       = { gridNodes, connections, buildings }  (GET /geo)
     //               `buildings[]` HAS CARRIED THE FOOTPRINTS SINCE WP1. Until then they came from a static
     //               file alongside the app (`data/<ds>.buildings.geojson`); now `buildingsFC` builds them
     //               from `geo.buildings[].polygon`, the same ring `gisAreasFC` uses for the assets and with
@@ -2841,10 +2841,6 @@
             // For example "GEBOUWLAAG - PV OPWEK": the kind of layer, then its name. It is in capitals, like the
             // other legend headings.
             title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey).toLocaleUpperCase()}`,
-            // The demo-data marker travels with the layer: if it's registered (lib/demoData.ts), this legend
-            // carries the badge too — an honesty marker belongs everywhere the classes are read, not only in
-            // the panel that chooses the layer.
-            demoId: `map.overlay.${overlayId}`,
             rows,
         }
     })

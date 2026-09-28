@@ -708,9 +708,6 @@
         // just one of the two — one loop, one rule, and a building with several connections gets the same
         // worst-wins treatment as it does for the labels (for a build year that is the OLDEST, which the
         // builders already fold together per connection).
-        //
-        // The DEMO DATA badge stays (lib/demoData.ts): it is not there because the number was fake, but
-        // because the CHOICE of this field is ours and not the project's. That doesn't change here.
         if (isCategorical(id)) {
             const valueOf = (row) =>
                 id === "ENERGY_LABEL"
@@ -1846,10 +1843,10 @@
         return null
     })
     $effect(() => {
-        const snapshot = data
+        const payload = data
         const datasetId = dataset
         const scope = resultsScope
-        if (!snapshot) {
+        if (!payload) {
             results = null
             resultsPending = false
             return
@@ -2908,12 +2905,9 @@
 >
     {#if error}
         <div
-            class="pointer-events-auto mx-auto mt-4 w-[min(560px,92vw)] lux-panel p-4 text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2"
+            class="pointer-events-auto mx-auto mt-4 w-fit max-w-[92vw] lux-panel p-4 text-center text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2"
         >
-            Kon dataset <code>{dataset}</code>
-            niet laden ({error}). Start de engine-server met
-            <code>powershell spike/tools/run_server.ps1</code>
-            .
+            {t("app.error.engine")}
         </div>
     {:else if loading}
         <!-- Skeleton of the real layout, so the dataset looks like it's materializing rather than a blank "Loading…" -->
