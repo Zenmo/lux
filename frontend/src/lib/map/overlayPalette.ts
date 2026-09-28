@@ -46,8 +46,8 @@ export type DvToken = `--dv-${string}`
  *
  *  • ELECTRICITY_CONSUMPTION — SEQUENTIAL. viridis in 8 steps, light = low, dark = high; monotone in
  *    lightness, so the ordering survives complete colour loss.
- *  • PV_PRODUCTION — SEQUENTIAL. The colours of the AnyLogic legend: light grey for no generation, then
- *    yellow to red.
+ *  • PV_PRODUCTION — SEQUENTIAL. The colours of the AnyLogic legend: grey for no generation, then yellow
+ *    to red.
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.

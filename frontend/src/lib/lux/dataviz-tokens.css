@@ -179,8 +179,9 @@
     --dv-viridis8-7: #3b528b;
     --dv-viridis8-8: #472d7b;
     /* PV generation: the colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6), except
-     that no generation is light grey instead of white. Yellow to red means more and more generation. */
-    --dv-pv-overlay-1: #d3d3d3;
+     that no generation takes the grey of buildings without a value, as in Netburen. Yellow to red means
+     more and more generation. */
+    --dv-pv-overlay-1: var(--dv-unknown);
     --dv-pv-overlay-2: #ffff00;
     --dv-pv-overlay-3: #ffd700;
     --dv-pv-overlay-4: #fda63a;
