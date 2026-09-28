@@ -54,12 +54,7 @@
     } from "../../map/buildingTypes"
     // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
     // the classes the map paints.
-    import {
-        bucketsFor,
-        overlayDef,
-        projectTypeOf,
-        ordinalOf,
-    } from "../../overlays"
+    import { bucketsFor, overlayDef, ordinalOf } from "../../overlays"
     import { t, tf } from "../../i18n/labels"
 
     let {
@@ -1681,8 +1676,7 @@
     // same rule as every other categorical layer.
     const PARKING_OVERLAY = "PARKING_TYPE"
     const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
-    const parkingBuckets = () =>
-        bucketsFor(PARKING_OVERLAY, projectTypeOf(dataset))
+    const parkingBuckets = () => bucketsFor(PARKING_OVERLAY)
 
     const parkingFC = (geo) => ({
         type: "FeatureCollection",
@@ -2977,7 +2971,7 @@
             }
         } else {
             // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
-            for (const b of bucketsFor(overlayId, projectTypeOf(dataset))) {
+            for (const b of bucketsFor(overlayId)) {
                 rows.push({
                     label: b.label,
                     shape: "square",

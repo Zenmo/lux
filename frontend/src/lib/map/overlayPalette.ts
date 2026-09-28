@@ -44,8 +44,10 @@ export type DvToken = `--dv-${string}`
 /**
  * rank (1-based, as `bucketsFor()` numbers them) -> token, per layer.
  *
- *  • ELECTRICITY_CONSUMPTION / PV_PRODUCTION — SEQUENTIAL. viridis, light = low, dark = high; monotone in
- *    lightness, so the ordering survives complete colour loss. Same sampling as before, now by name.
+ *  • ELECTRICITY_CONSUMPTION — SEQUENTIAL. viridis in 8 steps, light = low, dark = high; monotone in
+ *    lightness, so the ordering survives complete colour loss.
+ *  • PV_PRODUCTION — SEQUENTIAL. The six colours of the AnyLogic legend: white for no generation, then
+ *    yellow to red. The lightness also drops step by step, so this ordering survives colour loss too.
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.
@@ -64,13 +66,23 @@ const OVERLAY_TOKENS: Readonly<
     Partial<Record<MapOverlay, readonly DvToken[]>>
 > = {
     ELECTRICITY_CONSUMPTION: [
-        "--dv-viridis5-1",
-        "--dv-viridis5-2",
-        "--dv-viridis5-3",
-        "--dv-viridis5-4",
-        "--dv-viridis5-5",
+        "--dv-viridis8-1",
+        "--dv-viridis8-2",
+        "--dv-viridis8-3",
+        "--dv-viridis8-4",
+        "--dv-viridis8-5",
+        "--dv-viridis8-6",
+        "--dv-viridis8-7",
+        "--dv-viridis8-8",
     ],
-    PV_PRODUCTION: ["--dv-viridis3-1", "--dv-viridis3-2", "--dv-viridis3-3"],
+    PV_PRODUCTION: [
+        "--dv-pv-overlay-1",
+        "--dv-pv-overlay-2",
+        "--dv-pv-overlay-3",
+        "--dv-pv-overlay-4",
+        "--dv-pv-overlay-5",
+        "--dv-pv-overlay-6",
+    ],
     CONGESTION: [
         "--dv-load-low",
         "--dv-load-mid",

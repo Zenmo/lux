@@ -308,79 +308,66 @@ export interface OverlayBucket {
 
 const widthFor = (rank: number): number => 0.6 + rank * 0.55
 
+/**
+ * Makes one class per range between the cut points. The last class has no upper bound.
+ * `from` is where the first class starts. `firstRank` is the rank of the first class, so a ramp can follow
+ * a class of its own, like PV's "no generation".
+ */
 function ramp(
-    bounds: readonly number[],
-    classes: number,
+    cuts: readonly number[],
     unit: string,
-    decimals = 0,
+    { from = 0, firstRank = 1 }: { from?: number; firstRank?: number } = {},
 ): OverlayBucket[] {
-    // bounds = the n-1 cut points; produces `classes` buckets.
+    // At most one decimal, so a cut at 1.5 reads "1,5" and a cut at 3 reads "3".
     const fmt = (value: number) =>
-        value.toLocaleString("nl-NL", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals,
-        })
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
     const out: OverlayBucket[] = []
-    for (let i = 0; i < classes; i++) {
-        const min = i === 0 ? 0 : bounds[i - 1]
-        const max = i < bounds.length ? bounds[i] : null
+    for (let i = 0; i <= cuts.length; i++) {
+        const rank = firstRank + i
+        const min = i === 0 ? from : cuts[i - 1]
+        const max = i < cuts.length ? cuts[i] : null
         const label =
             max == null
                 ? `≥ ${fmt(min)} ${unit}`
                 : i === 0
                   ? `< ${fmt(max)} ${unit}`
                   : `${fmt(min)}–${fmt(max)} ${unit}`
-        out.push({ rank: i + 1, min, max, lineWidth: widthFor(i + 1), label })
+        out.push({ rank, min, max, lineWidth: widthFor(rank), label })
     }
     return out
 }
 
+/** The consumption classes of the AnyLogic legend, in MWh per year. */
+const CONSUMPTION_CUTS_MWH = [1.5, 3, 5, 10, 50, 150, 500] as const
+/** The PV classes of the AnyLogic legend, in MWh per year. They follow the "no generation" class. */
+const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
+/** Below this yearly PV output (half a kWh), a building counts as having no generation. */
+const NO_PV_MWH = 0.0005
+
 /**
  * `f_setMapOverlay` per overlay (§3.4). Thresholds are the source's own:
- *  • ELECTRICITY_CONSUMPTION — RESIDENTIAL buckets the household profile at 0/1500/2500/4000/6000 kWh,
- *    other project types bucket the yearly total at 10/50/150/500 MWh.
- *  • PV_PRODUCTION — 3 buckets: none / below medium / at-or-above medium, medium = 100 kWp (5 kWp RESIDENTIAL).
- *    DEVIATION, stated on the legend: `/results` serves produced_MWh per connection, not installed kWp, so the
- *    kWp threshold is converted with the Dutch rule of thumb 0.9 MWh per kWp per year → 90 MWh (4.5 MWh
- *    residential). Swap this for the real kWp the moment the catalog exposes it.
+ *  • ELECTRICITY_CONSUMPTION and PV_PRODUCTION — the classes of the AnyLogic model
+ *    (`f_setColorsBasedOnElectricityConsumption` and `f_setColorsBasedOnProduction`). The value is a
+ *    building's yearly total in MWh. The classes are the same for every project type, as in the source.
+ *    PV_PRODUCTION reads the real output of the year run. The source estimated it from the installed kWp.
  *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as the
  *    transformer-load (knelpunt) layer this app used to have.
  */
-export function bucketsFor(
-    overlay: MapOverlay,
-    projectType: ProjectType,
-): readonly OverlayBucket[] {
+export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
         case "ELECTRICITY_CONSUMPTION":
-            return projectType === "RESIDENTIAL"
-                ? ramp([1500, 2500, 4000, 6000], 5, "kWh")
-                : ramp([10, 50, 150, 500], 5, "MWh")
-        case "PV_PRODUCTION": {
-            const medium = projectType === "RESIDENTIAL" ? 4.5 : 90
+            return ramp(CONSUMPTION_CUTS_MWH, "MWh")
+        case "PV_PRODUCTION":
             return [
                 {
                     rank: 1,
                     min: 0,
-                    max: 0.0005,
+                    max: NO_PV_MWH,
                     lineWidth: widthFor(1),
                     label: t("map.overlay.bucket.noPv"),
                 },
-                {
-                    rank: 2,
-                    min: 0.0005,
-                    max: medium,
-                    lineWidth: widthFor(2),
-                    label: `< ${medium} MWh`,
-                },
-                {
-                    rank: 3,
-                    min: medium,
-                    max: null,
-                    lineWidth: widthFor(3),
-                    label: `≥ ${medium} MWh`,
-                },
+                ...ramp(PV_CUTS_MWH, "MWh", { from: NO_PV_MWH, firstRank: 2 }),
             ]
-        }
         case "CONGESTION":
             return [
                 {

@@ -603,7 +603,6 @@
                 buildingTypes,
             }
         }
-        const projectType = projectTypeOf(dataset)
         // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
         // colour a connection without a building as a dot — removed in #157.)
         const ranks = {},
@@ -656,7 +655,7 @@
             }
         }
 
-        const buckets = bucketsFor(id, projectType)
+        const buckets = bucketsFor(id)
         for (const bucket of buckets) {
             ranksInUse.add(bucket.rank)
             widths[bucket.rank] = bucket.lineWidth
@@ -745,9 +744,8 @@
         }
 
         // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
+        // It is in MWh for every project type.
         const field = id === "PV_PRODUCTION" ? "produced_MWh" : "consumed_MWh"
-        const toKWh =
-            id === "ELECTRICITY_CONSUMPTION" && projectType === "RESIDENTIAL"
         for (const [pandid, ids] of pandConns) {
             let sum = null
             for (const gcId of ids) {
@@ -760,7 +758,7 @@
             if (sum == null) {
                 continue
             }
-            const bucket = bucketOf(toKWh ? sum * 1000 : sum, buckets)
+            const bucket = bucketOf(sum, buckets)
             if (bucket) {
                 ranks[pandid] = bucket.rank
             }

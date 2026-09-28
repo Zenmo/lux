@@ -247,8 +247,8 @@ export const LABELS = {
         en: "PV generation",
     },
     "map.overlay.pvProduction.note": {
-        nl: "Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar.",
-        en: "Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year.",
+        nl: "Jaaropwek per pand uit de doorrekening (som van zijn aansluitingen).",
+        en: "Annual generation per building from the model run (the sum of its grid connections).",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {

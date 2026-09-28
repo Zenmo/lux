@@ -6,7 +6,7 @@
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
   "rowCount": 1168,
-  "digest": "8e2769fb35edd890cd4993f5594695b0c3480a708bd64f89aa233b2eabb7fd1b",
+  "digest": "726d975165931f6375aab1bbb8b9115d81387d5fdebd77dbdc67f377b18a9461",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -53,7 +53,7 @@
     "map.overlay.electricityConsumption": "cfadd388c45c7d6e0835c23de63946f91310321f19a433622ce04ead4e22c5f5",
     "map.overlay.electricityConsumption.note": "7b0a6a87790b56d9ef1144f78648164e4323c793307c43438cbe7ecf51c4bd34",
     "map.overlay.pvProduction": "bf8511dbe4a2760e2e4c02c07bb8f68025eada928e9ba408d6b95df967b08dc6",
-    "map.overlay.pvProduction.note": "b669b963c3e6a4ae79354b28dc90573e5e1a4fafcd71a7f41d2b17f7b7066669",
+    "map.overlay.pvProduction.note": "80e0d24de8caaad0643e41919e92415d048ef0d1a5d073f66c2d5a0b72d64d71",
     "map.overlay.gridNeighbours": "3edb22a232ca74e852659d4daf4026054c30ff4ca15694d57bf1766aae22323e",
     "map.overlay.gridNeighbours.note": "de7b98ecc644ce1f6792a15d593dcf2c159e1e2b0bb91009c7cdde0ab518821c",
     "map.overlay.congestion": "30faf88178f32be593ad816a087ca0247fd275fed6e12beacb37c79e413df428",

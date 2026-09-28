@@ -155,18 +155,15 @@
     --dv-feeder-highlight: #f8fafc; /* the clicked LV->MS->HV chain, drawn on top at width 2.6 */
 
     /* ---------------------------------------------------------
-     7. BUILDING OVERLAYS — sequential (viridis) + qualitative (Okabe-Ito), from overlays.ts.
-     VALUES UNCHANGED, deliberately: the audit calls overlays.ts the best-behaved file in the set
-     ("move as-is; do not improve the ramps"). Viridis is perceptually uniform, CVD-safe and
-     monotone in lightness, so the ordering survives complete colour loss.
-     The 3-, 5- and 7-class sets are three different SAMPLINGS of viridis, not subsets of each
-     other, so all three are written out — E3 can wire them 1:1 with zero visual change.
+     7. BUILDING OVERLAYS — sequential (viridis), the AnyLogic PV colours, and qualitative
+     (Okabe-Ito). Which layer uses which set is decided in lib/map/overlayPalette.ts.
+     Viridis is perceptually uniform, CVD-safe and monotone in lightness, so the ordering survives
+     complete colour loss. The 5-, 7- and 8-class sets are different SAMPLINGS of viridis, not
+     subsets of each other, so each one is written out. The 5- and 8-class sets are the standard
+     viridis(6) and viridis(9) without their darkest colour.
      COMPANION CUE, already shipping: OverlayBucket carries `lineWidth` (0.6 + rank * 0.55) and a
-     numeric `rank`, and MapOverlayStrip prints rank + swatch + width bar + range label per row.
+     numeric `rank`, and the map legend prints rank + swatch + width bar + range label per row.
      --------------------------------------------------------- */
-    --dv-viridis3-1: #fde725;
-    --dv-viridis3-2: #22a884;
-    --dv-viridis3-3: #414487;
     --dv-viridis5-1: #fde725;
     --dv-viridis5-2: #7ad151;
     --dv-viridis5-3: #22a884;
@@ -179,6 +176,24 @@
     --dv-viridis7-5: #21918c;
     --dv-viridis7-6: #31688e;
     --dv-viridis7-7: #443983;
+    /* Electricity consumption: 8 classes. Light means low use, dark means high use. */
+    --dv-viridis8-1: #fde725;
+    --dv-viridis8-2: #aadc32;
+    --dv-viridis8-3: #5dc863;
+    --dv-viridis8-4: #27ad81;
+    --dv-viridis8-5: #21908c;
+    --dv-viridis8-6: #2c728e;
+    --dv-viridis8-7: #3b528b;
+    --dv-viridis8-8: #472d7b;
+    /* PV generation: the six colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6).
+     White means no generation. Yellow to red means more and more generation. The lightness drops
+     step by step, so the order still reads without colour. */
+    --dv-pv-overlay-1: #ffffff;
+    --dv-pv-overlay-2: #ffff00;
+    --dv-pv-overlay-3: #ffd700;
+    --dv-pv-overlay-4: #fda63a;
+    --dv-pv-overlay-5: #f4701f;
+    --dv-pv-overlay-6: #dc2f1e;
     /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
     --dv-qual-1: #e69f00;
     --dv-qual-2: #56b4e9;
