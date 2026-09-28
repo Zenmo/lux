@@ -14,9 +14,8 @@ import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
-import energy.lux.uiservices.inputs.CompanyInputs
-import energy.lux.uiservices.catalog.CompanyEffects
 import energy.lux.uiservices.scenarios.TripConfiguration
+import energy.lux.uiservices.scenarios.VehicleScenario
 
 /**
  * Builds the per-company catalogue document (`GET /company`) for one [CompanyInputs] and its connection.
@@ -36,15 +35,13 @@ import energy.lux.uiservices.scenarios.TripConfiguration
  * `ENUM` as a dropdown and this screen draws the same shape as a radio group. So the definition says what a
  * control IS and this file says how it is rendered — which is exactly the split [CatalogMapper] already
  * keeps with `GROUP_ORDER`.
- * Same document as [CompanyInputs.toMap] — same groups, same 43 controls, same field names — but
- * built directly as [CompanyResponse] instead of `Map<String, Object>`, so the endpoint call tree
- * stays strongly typed. The physics readers ([CompanyEffects], [VehicleScenario], [TripConfiguration])
- * are shared with the legacy path, so the numbers cannot drift from it.
  */
 object CompanyMapper {
 
     /** Every control of the screen, live or not — the denominator of the coverage statement. */
     const val TOTAL_CONTROLS = 42
+
+    private const val NO_PRESET_SELECTED = -1
 
     /** [InputType] (what the value IS) to this screen's `kind` (how it is DRAWN). See the class comment. */
     private fun widgetFor(d: InputDef): String = when (d.kind()) {
@@ -55,24 +52,23 @@ object CompanyMapper {
     }
 
     /**
-     * [company] is the catalogue's company category — the screen this document belongs to. Taken as a
-     * parameter rather than reached statically for the same reason [CatalogMapper] takes the whole
-     * catalogue: when the category's 43 controls become `InputDef`s, this is the seam that changes.
+     * [company] is the catalogue's company category — the screen this document belongs to. Its definitions
+     * hold no connection: every reader and range reader is handed [gc], the connection whose screen is open.
      */
     fun toResponse(
         company: CompanyInputs,
         em: EnergyModel,
         gc: GridConnection,
-        inputs: CompanyInputs,
-        areaScenario: String? = null,
     ): CompanyResponse {
-        val byGroup = inputs.inputObjects.groupBy { it.group() }
+        val gcs = listOf(gc)
+        val vehicleBoundsSource = VehicleScenario.companySliderBoundsSource(em, gc)
+        val byGroup = company.inputObjects.groupBy { it.group() }
         fun defsOf(group: String): List<CompanyControl> =
-            (byGroup[group] ?: emptyList()).map { fromDef(it, em, inputs) }
+            (byGroup[group] ?: emptyList()).map { fromDef(it, em, gcs, vehicleBoundsSource) }
 
         val groups = listOf(
             CompanyControlGroup("identity", "Geselecteerde Aansluiting", identityControls()),
-            CompanyControlGroup("scenario", "Scenario", scenarioControls(em, gc, areaScenario)),
+            CompanyControlGroup("scenario", "Scenario", scenarioControls(em, gc)),
             CompanyControlGroup("grid", "Aansluiting", defsOf("grid")),
             CompanyControlGroup("electricity", "Elektriciteit", defsOf("electricity")),
             CompanyControlGroup("heat", "Warmte", defsOf("heat")),
@@ -103,16 +99,22 @@ object CompanyMapper {
     }
 
     /**
-     * One writable control, off its definition.
+     * One writable control, off its definition — this screen's counterpart of `CatalogMapper.toSlider`.
      *
      * The bounds-carrying fields are emitted for sliders only, as the document has always done: a checkbox
      * has a `min`/`max`/`step` on the definition (0..1) because every [InputDef] does, but sending them would
-     * be noise the screen has never read. A reader that cannot produce a finite number falls back to the
-     * declared default, the same substitution [CatalogMapper] makes.
+     * be noise the screen has never read. As in [CatalogMapper], the bounds come from the range reader when
+     * there is one, and a reader that cannot produce a finite number falls back to the declared default.
      */
-    private fun fromDef(d: InputDef, em: EnergyModel, inputs: CompanyInputs): CompanyControl {
+    private fun fromDef(
+        d: InputDef,
+        em: EnergyModel,
+        gcs: List<GridConnection>,
+        vehicleBoundsSource: String,
+    ): CompanyControl {
         val slider = d.kind() == InputType.SLIDER
-        val raw = d.reader()?.read(em) ?: Double.NaN
+        val liveRange = if (slider) d.range()?.read(em, gcs) else null
+        val raw = d.reader()?.read(em, gcs) ?: Double.NaN
         return CompanyControl(
             id = d.id(),
             kind = widgetFor(d),
@@ -120,8 +122,8 @@ object CompanyMapper {
             served = true,
             reason = null,
             unit = if (slider) d.unit() else null,
-            min = if (slider) d.min() else null,
-            max = if (slider) d.max() else null,
+            min = if (slider) liveRange?.get(0) ?: d.min() else null,
+            max = if (slider) liveRange?.get(1) ?: d.max() else null,
             step = if (slider) d.step() else null,
             value = if (raw.isFinite()) raw else d.defaultValue(),
             options = d.options() ?: emptyList(),
@@ -129,7 +131,7 @@ object CompanyMapper {
             optionReason = d.optionReason(),
             // The one row annotation InputDef has no slot for, and the only one the nine vehicle sliders
             // share: whether their bounds came from the project's scenario record or from the live fleet.
-            boundsSource = if (d.id() in CompanyInputs.vehicleSliderIds()) inputs.vehicleBoundsSource else null,
+            boundsSource = if (d.id() in CompanyInputs.vehicleSliderIds()) vehicleBoundsSource else null,
         )
     }
 
@@ -161,17 +163,22 @@ object CompanyMapper {
     )
 
     /**
-     * The per-company scenario radio. Reworking per-company scenarios is out of scope for the CompanyInputs
-     * refactor, so this row is unchanged: it is still built here rather than from a definition, and
-     * [CompanyInputs.applyValues] still applies it by id.
+     * The per-company scenario radio, which is a PRESET button and not a state: pressing "Toekomstplannen"
+     * applies this connection's own future record, and nothing about the area scenario decides which position
+     * it shows. It is served with no option selected, because none of them describes where the connection is.
+     * [CompanyInputs.applyValues] applies it by id; it is built here rather than from a definition because
+     * per-company scenarios have not been reworked yet.
+     *
+     * A connection the loader gave no scenario record (`scenarioTracked: false`) has nothing either preset
+     * could apply, and the row says so instead of pretending the choice does something.
      */
-    private fun scenarioControls(em: EnergyModel, gc: GridConnection, areaScenario: String?): List<CompanyControl> {
+    private fun scenarioControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) ||
             em.c_scenarioMap_Future.containsKey(gc.p_uid)
         val control = radio(
             CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario",
-            listOf("Huidige situatie", "Toekomstplannen", "Custom"),
-            scenarioRadioIndex(areaScenario),
+            listOf("Huidige situatie", "Toekomstplannen"),
+            NO_PRESET_SELECTED,
             true, null,
         ).copy(
             scenarioTracked = tracked,
@@ -274,17 +281,6 @@ object CompanyMapper {
 
     private fun vehiclesOfType(gc: GridConnection, type: OL_VehicleType): Int =
         gc.c_vehicleAssets.count { it.vehicleType == type }
-
-    /**
-     * The radio index the source's own `f_setScenario` leaves behind: 0 for the current situation, 1 for the
-     * future plans, 2 (Custom) for anything else — including every named area scenario that is not one of
-     * those two, because for a single company those differ from "Huidig" only through manual state.
-     */
-    private fun scenarioRadioIndex(areaScenario: String?): Int = when (areaScenario) {
-        "Huidige situatie" -> 0
-        "Toekomstplannen" -> 1
-        else -> 2
-    }
 
     private fun base(id: String, kind: String, label: String, served: Boolean, reason: String?) =
         CompanyControl(id = id, kind = kind, label = label, served = served, reason = reason)

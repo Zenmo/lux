@@ -217,24 +217,59 @@ public final class VehicleScenario {
      * the row rather than hidden — nothing is invented, and the old hardcoded {@code 0..500} range is gone.
      */
     public static java.util.List<VehicleSlider> companySliders(EnergyModel em, GridConnection GC) {
-        J_scenario_Current cur = em.c_scenarioMap_Current.get(GC.p_uid);
-        Counters c = new Counters();
-        String boundsSource;
-        if (cur != null) {
-            f_setVehicleSliderPresets(c, cur);
-            boundsSource = "scenario-record";
-        } else {
-            presetsFromLiveFleet(c, GC);
-            boundsSource = "live-fleet";
-        }
+        Counters c = sliderPresets(em, GC);
+        String boundsSource = companySliderBoundsSource(em, GC);
         java.util.List<VehicleSlider> out = new ArrayList<>(SLIDER_IDS.length);
         for (String[] row : SLIDER_IDS) {
-            OL_VehicleType type = OL_VehicleType.valueOf(row[1]);
-            OL_EnergyCarriers fuel = OL_EnergyCarriers.valueOf(row[2]);
-            out.add(new VehicleSlider(row[0], type, fuel, sliderCount(c, GC, type, fuel),
-                    sliderMin(c, type, fuel), sliderMax(c, type, fuel), boundsSource));
+            out.add(slider(row, c, GC, boundsSource));
         }
         return out;
+    }
+
+    /** One row of {@link #companySliders}, for a caller that needs a single slider. */
+    public static VehicleSlider companySlider(EnergyModel em, GridConnection GC, String controlId) {
+        return slider(sliderRow(controlId), sliderPresets(em, GC), GC, companySliderBoundsSource(em, GC));
+    }
+
+    /** The nine slider ids, in the screen's own order. */
+    public static java.util.List<String> companySliderIds() {
+        java.util.List<String> ids = new ArrayList<>(SLIDER_IDS.length);
+        for (String[] row : SLIDER_IDS) {
+            ids.add(row[0]);
+        }
+        return ids;
+    }
+
+    /** Where this connection's slider bounds come from — see {@link #companySliders}. */
+    public static String companySliderBoundsSource(EnergyModel em, GridConnection GC) {
+        return em.c_scenarioMap_Current.get(GC.p_uid) != null ? "scenario-record" : "live-fleet";
+    }
+
+    private static Counters sliderPresets(EnergyModel em, GridConnection GC) {
+        J_scenario_Current cur = em.c_scenarioMap_Current.get(GC.p_uid);
+        Counters c = new Counters();
+        if (cur != null) {
+            f_setVehicleSliderPresets(c, cur);
+        } else {
+            presetsFromLiveFleet(c, GC);
+        }
+        return c;
+    }
+
+    private static VehicleSlider slider(String[] row, Counters c, GridConnection GC, String boundsSource) {
+        OL_VehicleType type = OL_VehicleType.valueOf(row[1]);
+        OL_EnergyCarriers fuel = OL_EnergyCarriers.valueOf(row[2]);
+        return new VehicleSlider(row[0], type, fuel, sliderCount(c, GC, type, fuel),
+                sliderMin(c, type, fuel), sliderMax(c, type, fuel), boundsSource);
+    }
+
+    private static String[] sliderRow(String controlId) {
+        for (String[] row : SLIDER_IDS) {
+            if (row[0].equals(controlId)) {
+                return row;
+            }
+        }
+        throw new IllegalArgumentException("unknown vehicle slider: " + controlId);
     }
 
     /**
@@ -249,9 +284,7 @@ public final class VehicleScenario {
      *         the same bound the source's slider widget enforces, applied before any mutation
      */
     public static boolean applyCompanySlider(EnergyModel em, GridConnection GC, String controlId, int target) {
-        String[] row = null;
-        for (String[] r : SLIDER_IDS) if (r[0].equals(controlId)) row = r;
-        if (row == null) throw new IllegalArgumentException("unknown vehicle slider: " + controlId);
+        String[] row = sliderRow(controlId);
         OL_VehicleType type = OL_VehicleType.valueOf(row[1]);
         OL_EnergyCarriers fuel = OL_EnergyCarriers.valueOf(row[2]);
 
@@ -297,25 +330,6 @@ public final class VehicleScenario {
     private static int sliderCount(Counters c, GridConnection GC, OL_VehicleType type, OL_EnergyCarriers fuel) {
         int n = liveCount(GC, type, fuel);
         if (fuel == OL_EnergyCarriers.ELECTRICITY && GC.v_hasQuarterHourlyValues) n += sliderMin(c, type, fuel);
-        return n;
-    }
-
-    /**
-     * The LIVE value of one company vehicle slider, for a caller that already holds that slider's bounds.
-     *
-     * <p>Identical arithmetic to {@link #sliderCount}, with the one counter it needs passed in instead of a
-     * whole {@link Counters}: the quarter-hourly EV clause adds the row's own MINIMUM, and for an EV row
-     * {@link #sliderMin} IS that minimum ({@code v_minEVSlider}), which is what
-     * {@link VehicleSlider#min()} already carries. Non-EV rows have a minimum of 0 and skip the clause, so
-     * the argument is ignored for them.
-     *
-     * <p>Exists so the nine per-company sliders can each own a live reader without nine callers rebuilding
-     * the counters: {@link #companySliders} computes the bounds ONCE, and this reads the fleet.
-     */
-    public static int companySliderValue(GridConnection GC, OL_VehicleType type, OL_EnergyCarriers fuel,
-                                         int sliderMinimum) {
-        int n = liveCount(GC, type, fuel);
-        if (fuel == OL_EnergyCarriers.ELECTRICITY && GC.v_hasQuarterHourlyValues) n += sliderMinimum;
         return n;
     }
 

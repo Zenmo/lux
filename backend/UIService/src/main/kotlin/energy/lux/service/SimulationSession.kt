@@ -17,7 +17,6 @@ import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
-import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.CustomCoop
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.EnergyHubInputs
@@ -539,7 +538,7 @@ constructor(
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
-        CompanyMapper.toResponse(em, gridConnection, CompanyInputs.forConnection(em, gridConnection), scenarioName())
+        CompanyMapper.toResponse(catalog.company(), em, gridConnection)
     }
 
     /**
@@ -563,19 +562,15 @@ constructor(
             tripResult = applyTripConfig(gridConnection, tripConfig)
         }
 
-        // ONE instance for both halves of this request: it applies the batch and then reports the state
-        // that batch produced.
-        val inputs = CompanyInputs.forConnection(em, gridConnection)
-
         var applied: List<String> = emptyList()
         if (request.values.isNotEmpty()) {
-            applied = inputs.applyValues(em, request.values)
+            applied = catalog.company().applyValues(em, gridConnection, request.values)
             if (applied.isNotEmpty()) markCustom()
         }
 
         em.f_runRapidSimulation()
         val results = resultsMapper.toResults(em, scenarioUUID)
-        val company = CompanyMapper.toResponse(em, gridConnection, inputs, scenarioName())
+        val company = CompanyMapper.toResponse(catalog.company(), em, gridConnection)
         CompanyUpdateResponse(
             results = results,
             company = company,

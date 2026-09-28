@@ -8,6 +8,7 @@ import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVSlider;
 import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.inputs.CompanyInputs;
+import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,8 +46,8 @@ import org.junit.jupiter.api.*;
  * assertions read {@link CompanyMapper#toResponse} and the mutation assertions drive
  * {@link CompanyInputs#applyValues}.
  *
- * <p>A fresh {@link CompanyInputs} per call, through {@link #inputs()}, because that is what the server does:
- * the definitions are per connection and per model, and nothing caches them.
+ * <p>One {@link CompanyInputs} for the whole class, as the server keeps one in its catalogue: the definitions
+ * hold no connection, every call passes the subject connection in.
  *
  * <p>One model load for the whole class (~10 s). The structural assertions do not depend on values, so the
  * mutating test can share it.
@@ -62,6 +63,8 @@ public class CompanyInputsTest {
     /** Blocked: only the three AnyLogic-IDE navigation buttons, which have no web equivalent. */
     private static final int EXPECT_LIVE = 39;
     private static final int EXPECT_BLOCKED = EXPECT_TOTAL - EXPECT_LIVE;
+
+    private static final CompanyInputs INPUTS = new CompanyInputs();
 
     private static EnergyModel em;
     private static GridConnection company;
@@ -147,7 +150,7 @@ public class CompanyInputsTest {
         // drive the replacement loops into territory the counters cannot support.
         int before = company.c_vehicleAssets.size();
         assertThrows(IllegalArgumentException.class,
-                () -> inputs().applyValues(em, Map.of("sl_electricCarsCompany", 100000.0)));
+                () -> INPUTS.applyValues(em, company,Map.of("sl_electricCarsCompany", 100000.0)));
         assertEquals(before, company.c_vehicleAssets.size(), "a refused vehicle target must change nothing");
     }
 
@@ -204,7 +207,7 @@ public class CompanyInputsTest {
         double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
         double pv0 = CompanyPVSlider.companyPV_kWp(company);
 
-        assertThrows(IllegalArgumentException.class, () -> inputs().applyValues(em, Map.of(
+        assertThrows(IllegalArgumentException.class, () -> INPUTS.applyValues(em, company,Map.of(
                 "sl_GCCapacityCompany", physical + 1,
                 "sl_rooftopPVCompany", pv0 + 250)));
 
@@ -218,7 +221,7 @@ public class CompanyInputsTest {
         double pv0 = CompanyPVSlider.companyPV_kWp(company);
         double produced0 = company.getRapidRunData().getTotalElectricityProduced_MWh();
 
-        List<String> applied = inputs().applyValues(em, Map.of("sl_rooftopPVCompany", pv0 + 500));
+        List<String> applied = INPUTS.applyValues(em, company,Map.of("sl_rooftopPVCompany", pv0 + 500));
         assertEquals(List.of("sl_rooftopPVCompany"), applied);
         assertEquals(pv0 + 500, CompanyPVSlider.companyPV_kWp(company), 1e-9, "the asset must carry the new kWp");
 
@@ -230,7 +233,7 @@ public class CompanyInputsTest {
                 pv0, pv0 + 500, produced0, produced1);
 
         // restore, so the shared model is left as found for any later assertion
-        inputs().applyValues(em, Map.of("sl_rooftopPVCompany", pv0));
+        INPUTS.applyValues(em, company,Map.of("sl_rooftopPVCompany", pv0));
         em.f_runRapidSimulation();
         assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9);
     }
@@ -239,7 +242,7 @@ public class CompanyInputsTest {
     void unknownAndDisplayOnlyIdsAreIgnoredByApplyValues() {
         // Not "throws" - ignored. A control with no engine door behind it (the three AnyLogic-IDE navigation
         // buttons, the dialog's own checkboxes) and an id that does not exist at all both change nothing.
-        List<String> applied = inputs().applyValues(em, Map.of(
+        List<String> applied = INPUTS.applyValues(em, company,Map.of(
                 "button1", 1.0,
                 "cb_configureVehicleTripsMonday", 1.0,
                 "not_a_control_at_all", 1.0));
@@ -258,28 +261,33 @@ public class CompanyInputsTest {
         assertNotNull(radio.getOptionReason(), "the refused option must say why on screen");
 
         double pv0 = CompanyPVSlider.companyPV_kWp(company);
-        assertThrows(IllegalArgumentException.class, () -> inputs().applyValues(em, Map.of(
+        assertThrows(IllegalArgumentException.class, () -> INPUTS.applyValues(em, company,Map.of(
                 "rb_heatingTypePrivateUI", 4.0,
                 "sl_rooftopPVCompany", pv0 + 100)));
         assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9,
                 "the valid half of a refused batch must not slip through");
     }
 
-    /**
-     * The live {@code GET /company} document for the subject connection.
-     *
-     * <p>{@code CompanyMapper} is a Kotlin {@code object}, so Java reaches it through {@code INSTANCE}; the
-     * {@code areaScenario} argument has a Kotlin default but no {@code @JvmOverloads}, so it is passed
-     * explicitly. {@code null} is what {@code SimulationSession} passes for a session that has not named a
-     * scenario, which is the state this fixture loads in.
-     */
-    private static CompanyResponse document() {
-        return CompanyMapper.INSTANCE.toResponse(em, company, inputs(), null);
+    @Test
+    void aCompanyControlActsOnExactlyOneConnection() {
+        InputDef pv = INPUTS.getInputObjects().stream()
+                .filter(d -> "sl_rooftopPVCompany".equals(d.id())).findFirst().orElseThrow();
+        assertThrows(IllegalArgumentException.class, () -> pv.reader().read(em, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> pv.reader().read(em, List.of(company, company)));
     }
 
-    /** The writable controls of the subject connection, built fresh — see the class comment. */
-    private static CompanyInputs inputs() {
-        return CompanyInputs.forConnection(em, company);
+    @Test
+    void theScenarioRadioOnlyAcceptsItsTwoPresets() {
+        assertThrows(IllegalArgumentException.class,
+                () -> INPUTS.applyValues(em, company, Map.of(CompanyInputs.SCENARIO_RADIO_ID, 2.0)));
+    }
+
+    /**
+     * The live {@code GET /company} document for the subject connection. {@code CompanyMapper} is a Kotlin
+     * {@code object}, so Java reaches it through {@code INSTANCE}.
+     */
+    private static CompanyResponse document() {
+        return CompanyMapper.INSTANCE.toResponse(INPUTS, em, company);
     }
 
     /** Every control row of the document, flattened out of its groups. */

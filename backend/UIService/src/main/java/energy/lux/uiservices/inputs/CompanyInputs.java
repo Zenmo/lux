@@ -27,6 +27,9 @@ import java.util.Set;
 /**
  * Every control (InputDef) of the company dashboard.
  * Analogue of ElectricityInputs, HeatInputs, MobilityInputs
+ *
+ * One instance serves every company connection: the definitions hold no connection, the caller passes the
+ * one whose screen is open.
  */
 public final class CompanyInputs {
     private static final double SAVINGS_MIN = -50;
@@ -42,6 +45,7 @@ public final class CompanyInputs {
             OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
             OL_GridConnectionHeatingType.DISTRICTHEAT
     );
+    private static final int HEATING_CUSTOM = 4;
     private static final String WHY_HEATING_CUSTOM =
             "\"Custom\" is geen optie die geselecteerd kan worden voor bedrijven. Deze optie is gereserveerd voor"
             + " bedrijven die ingeladen worden met verwarmingssystemen die niet onder bovenstaande opties vallen,"
@@ -94,22 +98,15 @@ public final class CompanyInputs {
         return List.copyOf(order);
     }
 
-    private final GridConnection gc;
-    private final String vehicleBoundsSource;
     private final List<InputDef> inputObjects;
     private final Map<String, InputDef> byId;
 
-    private CompanyInputs(EnergyModel em, GridConnection gc) {
-        this.gc = gc;
-
-        List<VehicleScenario.VehicleSlider> vehicles = VehicleScenario.companySliders(em, gc);
-        this.vehicleBoundsSource = vehicles.isEmpty() ? null : vehicles.get(0).boundsSource();
-
+    public CompanyInputs() {
         List<InputDef> all = new ArrayList<>();
-        all.addAll(gridInputs(em));
-        all.addAll(electricityInputs(em));
+        all.addAll(gridInputs());
+        all.addAll(electricityInputs());
         all.addAll(heatInputs());
-        all.addAll(mobilityInputs(vehicles));
+        all.addAll(mobilityInputs());
         this.inputObjects = List.copyOf(all);
 
         LinkedHashMap<String, InputDef> index = new LinkedHashMap<>();
@@ -119,16 +116,8 @@ public final class CompanyInputs {
         this.byId = Map.copyOf(index);
     }
 
-    public static CompanyInputs forConnection(EnergyModel em, GridConnection gc) {
-        return new CompanyInputs(em, gc);
-    }
-
     public List<InputDef> getInputObjects() {
         return this.inputObjects;
-    }
-
-    public String getVehicleBoundsSource() {
-        return this.vehicleBoundsSource;
     }
 
     public static Set<String> vehicleSliderIds() {
@@ -136,36 +125,35 @@ public final class CompanyInputs {
     }
 
     /// The InputDefinitions
-    private List<InputDef> gridInputs(EnergyModel em) {
-        List<GridConnection> one = List.of(gc);
+    private static List<InputDef> gridInputs() {
         return List.of(
                 new InputDef(
                         "sl_GCCapacityCompany",
                         "Contr. capaciteit (af.)",
                         "grid",
                         0,
-                        gc.v_liveConnectionMetaData.getPhysicalCapacity_kW(),
+                        0,
                         1,
-                        CapacitySliders.GCCapacity_kW(gc, CapacitySliders.DELIVERY),
+                        0,
                         "kW",
                         InputType.SLIDER,
-                        m -> CapacitySliders.GCCapacity_kW(gc, CapacitySliders.DELIVERY),
-                        (m, v) -> CapacitySliders.setGCCapacity_kW(gc, v, CapacitySliders.DELIVERY),
-                        m -> CapacitySliders.GCCapacityRange_kW(gc)
+                        (m, gcs) -> CapacitySliders.GCCapacity_kW(single(gcs), CapacitySliders.DELIVERY),
+                        (m, v, gcs) -> CapacitySliders.setGCCapacity_kW(single(gcs), v, CapacitySliders.DELIVERY),
+                        (m, gcs) -> CapacitySliders.GCCapacityRange_kW(single(gcs))
                 ),
                 new InputDef(
                         "sl_GCCapacityCompany_Feedin",
                         "Contr. capaciteit (te.)",
                         "grid",
                         0,
-                        gc.v_liveConnectionMetaData.getPhysicalCapacity_kW(),
+                        0,
                         1,
-                        CapacitySliders.GCCapacity_kW(gc, CapacitySliders.FEEDIN),
+                        0,
                         "kW",
                         InputType.SLIDER,
-                        m -> CapacitySliders.GCCapacity_kW(gc, CapacitySliders.FEEDIN),
-                        (m, v) -> CapacitySliders.setGCCapacity_kW(gc, v, CapacitySliders.FEEDIN),
-                        m -> CapacitySliders.GCCapacityRange_kW(gc)
+                        (m, gcs) -> CapacitySliders.GCCapacity_kW(single(gcs), CapacitySliders.FEEDIN),
+                        (m, v, gcs) -> CapacitySliders.setGCCapacity_kW(single(gcs), v, CapacitySliders.FEEDIN),
+                        (m, gcs) -> CapacitySliders.GCCapacityRange_kW(single(gcs))
                 ),
                 new InputDef(
                         "cb_curtailmentCompany",
@@ -173,48 +161,41 @@ public final class CompanyInputs {
                         "grid",
                         0,
                         InputType.CHECKBOX,
-                        m -> gc.f_isAssetManagementActive(I_CurtailManagement.class) ? 1: 0,
-                        (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, one)
+                        (m, gcs) -> single(gcs).f_isAssetManagementActive(I_CurtailManagement.class) ? 1 : 0,
+                        (m, v, gcs) -> CurtailmentCheckbox.setCurtailment(m, v != 0, List.of(single(gcs)))
                 )
         );
     }
 
-    private List<InputDef> electricityInputs(EnergyModel em) {
-        List<GridConnection> one = List.of(gc);
-        double[] pvRange = CompanyPVSlider.companyPVRange_kWp(em, gc);
-        double pvMin = Math.round(pvRange[0]);
-        double pvMax = Math.round(pvRange[1]);
-        double[] battRange = CompanyBatterySlider.batteryRange_kWh(gc);
-        double batMin = Math.round(battRange[0]);
-        double batMax = Math.round(battRange[1]);
+    private static List<InputDef> electricityInputs() {
         return List.of(
                 new InputDef(
                         "sl_rooftopPVCompany",
                         "PV vermogen",
                         "electricity",
-                        pvMin,
-                        pvMax,
+                        0,
+                        0,
                         1,
-                        CompanyPVSlider.companyPV_kWp(gc),
+                        0,
                         "kW",
                         InputType.SLIDER,
-                        m -> CompanyPVSlider.companyPV_kWp(gc),
-                        (m, v) -> CompanyPVSlider.setCompanyPV_kWp(m, v, gc),
-                        m -> CompanyPVSlider.companyPVRange_kWp(m, gc)
+                        (m, gcs) -> CompanyPVSlider.companyPV_kWp(single(gcs)),
+                        (m, v, gcs) -> CompanyPVSlider.setCompanyPV_kWp(m, v, single(gcs)),
+                        (m, gcs) -> rounded(CompanyPVSlider.companyPVRange_kWp(m, single(gcs)))
                 ),
                 new InputDef(
                         "sl_batteryCompany",
                         "Batterij capaciteit",
                         "electricity",
-                        batMin,
-                        batMax,
+                        0,
+                        0,
                         1,
-                        CompanyBatterySlider.installedBattery_kWh(gc),
+                        0,
                         "kWh",
                         InputType.SLIDER,
-                        m -> CompanyBatterySlider.installedBattery_kWh(gc),
-                        (m, v) -> CompanyBatterySlider.setBattery_kWh(m, v, gc),
-                        m -> CompanyBatterySlider.batteryRange_kWh(gc)
+                        (m, gcs) -> CompanyBatterySlider.installedBattery_kWh(single(gcs)),
+                        (m, v, gcs) -> CompanyBatterySlider.setBattery_kWh(m, v, single(gcs)),
+                        (m, gcs) -> rounded(CompanyBatterySlider.batteryRange_kWh(single(gcs)))
                 ),
                 new InputDef(
                         "sl_electricityDemandCompanyReduction",
@@ -223,29 +204,28 @@ public final class CompanyInputs {
                         SAVINGS_MIN,
                         SAVINGS_MAX,
                         1,
-                        ElectricityReductionIncreaseSlider.demandSavings_pct(one),
+                        0,
                         "%",
                         InputType.SLIDER,
-                        m -> ElectricityReductionIncreaseSlider.demandSavings_pct(one),
-                        (m, v) -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(m, v, one),
+                        (m, gcs) -> ElectricityReductionIncreaseSlider.demandSavings_pct(List.of(single(gcs))),
+                        (m, v, gcs) -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(m, v, List.of(single(gcs))),
                         null
                 )
         );
     }
 
-    private List<InputDef> heatInputs() {
-        List<GridConnection> one = List.of(gc);
+    private static List<InputDef> heatInputs() {
         return List.of(
                 new InputDef(
                         "rb_heatingTypePrivateUI",
                         "Warmte",
                         "heat",
-                        CompanyHeatingSystemsRadioButton.companyHeatingTypeLabel(gc),
+                        HEATING_CUSTOM,
                         InputType.ENUM,
-                        m -> CompanyHeatingSystemsRadioButton.companyHeatingTypeLabel(gc),
-                        (m, v) -> CompanyHeatingSystemsRadioButton.setCompanyHeatingTypeFromLabelIndex(m, v, gc),
+                        (m, gcs) -> CompanyHeatingSystemsRadioButton.companyHeatingTypeLabel(single(gcs)),
+                        (m, v, gcs) -> CompanyHeatingSystemsRadioButton.setCompanyHeatingTypeFromLabelIndex(m, v, single(gcs)),
                         CompanyHeatingSystemsRadioButton.HEATING_LABELS,
-                        List.of(4),
+                        List.of(HEATING_CUSTOM),
                         WHY_HEATING_CUSTOM
                 ),
                 new InputDef(
@@ -255,18 +235,17 @@ public final class CompanyInputs {
                         SAVINGS_MIN,
                         SAVINGS_MAX,
                         1,
-                        HeatReductionIncreaseSlider.heatDemandReduction_pct(one),
+                        0,
                         "%",
                         InputType.SLIDER,
-                        m -> HeatReductionIncreaseSlider.heatDemandReduction_pct(one),
-                        (m, v) -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(m, v, one),
+                        (m, gcs) -> HeatReductionIncreaseSlider.heatDemandReduction_pct(List.of(single(gcs))),
+                        (m, v, gcs) -> HeatReductionIncreaseSlider.setHeatDemandReduction_pct(m, v, List.of(single(gcs))),
                         null
                 )
         );
     }
 
-    private List<InputDef> mobilityInputs(List<VehicleScenario.VehicleSlider> vehicles) {
-        List<GridConnection> one = List.of(gc);
+    private static List<InputDef> mobilityInputs() {
         List<InputDef> out = new ArrayList<>();
         out.add(
                 new InputDef(
@@ -276,11 +255,11 @@ public final class CompanyInputs {
                         SAVINGS_MIN,
                         SAVINGS_MAX,
                         1,
-                        MobilityReductionIncreaseSlider.transportSavings_pct(one),
+                        0,
                         "%",
                         InputType.SLIDER,
-                        m -> MobilityReductionIncreaseSlider.transportSavings_pct(one),
-                        (m, v) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(m, v, one),
+                        (m, gcs) -> MobilityReductionIncreaseSlider.transportSavings_pct(List.of(single(gcs))),
+                        (m, v, gcs) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(m, v, List.of(single(gcs))),
                         null
                 )
         );
@@ -291,28 +270,32 @@ public final class CompanyInputs {
                         "mobility",
                         0,
                         InputType.CHECKBOX,
-                        m -> smartChargingOn(gc) ? 1: 0,
-                        (m, v) -> SmartChargingInput.setChargingAttitude(m, v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE, one)
+                        (m, gcs) -> smartChargingOn(single(gcs)) ? 1 : 0,
+                        (m, v, gcs) -> SmartChargingInput.setChargingAttitude(
+                                m,
+                                v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE,
+                                List.of(single(gcs))
+                        )
                 )
         );
-        for (VehicleScenario.VehicleSlider v : vehicles) {
-            // Bounds are the preset formulas over the connection's scenario record and do not move
-            // The min is passed to the reader because the quarter-hourly EV (ghost assets) clause adds it
-            final int sliderMin = v.min();
+        for (String id : VehicleScenario.companySliderIds()) {
             out.add(
                     new InputDef(
-                            v.id(),
-                            VEHICLE_LABELS.get(v.id()),
+                            id,
+                            VEHICLE_LABELS.get(id),
                             "mobility",
-                            v.min(),
-                            v.max(),
+                            0,
+                            0,
                             1,
-                            v.value(),
+                            0,
                             "voertuigen",
                             InputType.SLIDER,
-                            m -> VehicleScenario.companySliderValue(gc, v.type(), v.fuel(), sliderMin),
-                            (m, value) -> applyVehicleSlider(m, v.id(), value),
-                            null
+                            (m, gcs) -> VehicleScenario.companySlider(m, single(gcs), id).value(),
+                            (m, v, gcs) -> applyVehicleSlider(m, single(gcs), id, v),
+                            (m, gcs) -> {
+                                VehicleScenario.VehicleSlider slider = VehicleScenario.companySlider(m, single(gcs), id);
+                                return new double[] {slider.min(), slider.max()};
+                            }
                     )
             );
         }
@@ -326,7 +309,7 @@ public final class CompanyInputs {
      * returns false when its guard tripped, and a silent false would leave the connection half-converted while
      * the response claimed success.
      */
-    private void applyVehicleSlider(EnergyModel em, String id, double value) {
+    private static void applyVehicleSlider(EnergyModel em, GridConnection gc, String id, double value) {
         if (!VehicleScenario.applyCompanySlider(em, gc, id, (int) Math.round(value))) {
             throw new IllegalStateException(
                     id
@@ -339,16 +322,16 @@ public final class CompanyInputs {
 
     // ------------------------------------------------------------------ apply
     /**
-     * Apply a batch of company-control values to this connection.
+     * Apply a batch of company-control values to one connection.
      *
      * <p>Unknown ids and ids whose control is display-only are IGNORED — the frontend never sends them, and a
      * hand-crafted request cannot reach unported physics through this door. Does NOT recompute; the server
      * batches one {@code f_runRapidSimulation}.
      *
-     * <p><b>Deliberately NOT {@link InputCatalog#applyValues}.</b> That one ignores unknowns, applies in
-     * definition order and returns void. This one pre-validates and rejects the WHOLE batch before touching
-     * the model ({@link #rejectImpossibleCapacities}, {@link #rejectUndefinedChoices}), applies in a fixed
-     * order ({@link #APPLY_ORDER}) and echoes what it applied.
+     * <p><b>Deliberately NOT {@link InputCatalog#applyValue}.</b> That one applies a single value and returns void.
+     * This one pre-validates and rejects the WHOLE batch before touching the model
+     * ({@link #rejectImpossibleCapacities}, {@link #rejectUndefinedChoices}), applies in a fixed order
+     * ({@link #APPLY_ORDER}) and echoes what it applied.
      *
      * <p><b>The scenario radio is handled here but not defined here</b>, because per-company scenarios have not
      * been reworked yet. It must run first, and it is the one control whose "applied" echo can overstate what
@@ -357,9 +340,10 @@ public final class CompanyInputs {
      *
      * @return the ids that were actually applied, in application order
      */
-    public List<String> applyValues(EnergyModel em, Map<String, Double> values) {
-        rejectImpossibleCapacities(values);
+    public List<String> applyValues(EnergyModel em, GridConnection gc, Map<String, Double> values) {
+        rejectImpossibleCapacities(gc, values);
         rejectUndefinedChoices(values);
+        List<GridConnection> one = List.of(gc);
         List<String> applied = new ArrayList<>();
         for (String id : APPLY_ORDER) {
             Double v = values.get(id);
@@ -367,12 +351,12 @@ public final class CompanyInputs {
                 continue;
             }
             if (SCENARIO_RADIO_ID.equals(id)) {
-                applyScenarioRadio(em, v);
+                applyScenarioRadio(em, gc, v);
             } else {
                 // A throw from a vehicle slider's guard leaves the metadata refresh below unreached. That is the
                 // one place this differs from the pre-refactor loop, and it is on a path that aborts the whole
                 // response anyway — the connection is half-converted either way, which is what the message says.
-                byId.get(id).effect().apply(em, v);
+                byId.get(id).effect().apply(em, v, one);
             }
             // faithful: f_resetSettings refreshes activeAssetFlows per effect
             em.f_updateActiveAssetsMetaData();
@@ -382,14 +366,12 @@ public final class CompanyInputs {
     }
 
     /**
-     * The per-company scenario radio. Choice 2 ("Custom") applies nothing, which is what the source's own
-     * radio does — its ActionCode has no Custom branch.
+     * The per-company scenario radio: 0 applies the connection's current plan, 1 its future plan.
      */
-    private void applyScenarioRadio(EnergyModel em, double value) {
-        int choice = (int) Math.round(value);
-        if (choice == 0) {
+    private static void applyScenarioRadio(EnergyModel em, GridConnection gc, double value) {
+        if ((int) Math.round(value) == 0) {
             CompanyScenarioEffects.applyCurrentToCompany(em, gc);
-        } else if (choice == 1) {
+        } else {
             CompanyScenarioEffects.applyFutureToCompany(em, gc);
         }
     }
@@ -409,7 +391,7 @@ public final class CompanyInputs {
      * <p>Measured against the LIVE physical capacity rather than the baseline's, because that is the number
      * the engine's own check will use.
      */
-    private void rejectImpossibleCapacities(Map<String, Double> values) {
+    private static void rejectImpossibleCapacities(GridConnection gc, Map<String, Double> values) {
         double physical = gc.v_liveConnectionMetaData.getPhysicalCapacity_kW();
         for (String id : List.of("sl_GCCapacityCompany", "sl_GCCapacityCompany_Feedin")) {
             Double v = values.get(id);
@@ -451,14 +433,27 @@ public final class CompanyInputs {
         Double scenario = values.get(SCENARIO_RADIO_ID);
         if (scenario != null) {
             int i = (int) Math.round(scenario);
-            if (i < 0 || i > 2) {
-                throw new IllegalArgumentException(SCENARIO_RADIO_ID + " = " + i + " is outside [0, 2]");
+            if (i < 0 || i > 1) {
+                throw new IllegalArgumentException(SCENARIO_RADIO_ID + " = " + i + " is outside [0, 1]");
             }
         }
     }
 
-    // ------------------------------------------------------------------ readers shared with the mapper
+    // ------------------------------------------------------------------ helpers
 
+    /** A company control acts on exactly one connection: the one whose screen is open. */
+    private static GridConnection single(List<GridConnection> gcs) {
+        if (gcs.size() != 1) {
+            throw new IllegalArgumentException(
+                    "a company control acts on exactly one grid connection, not " + gcs.size()
+            );
+        }
+        return gcs.get(0);
+    }
+
+    private static double[] rounded(double[] range) {
+        return new double[] {Math.round(range[0]), Math.round(range[1])};
+    }
 
     /**
      * {@code f_setSelectedGCSliders} smart-charging reader (REMAKE_SPEC §4.3): the checkbox is on when the
