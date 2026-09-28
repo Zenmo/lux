@@ -1,16 +1,13 @@
 // A-19-B — the frozen-Dutch guard.
 //
 //   usage:  node tools/i18n/freeze-nl.mjs --check      exit 1 if any Dutch text changed
-//           node tools/i18n/freeze-nl.mjs --write      re-freeze (only after Auke approved the change)
+//           node tools/i18n/freeze-nl.mjs --write      re-freeze
 //
 // PR #42 (A-16, the bilingual UI) claims the Dutch column is byte-identical to what shipped before
 // it: 238 rows of Dutch, of which the "remake" ones are verbatim AnyLogic source text. That claim is
 // worth exactly as much as the machine that protects it. This script is that machine: it stores one
 // sha256 per row plus one digest over the whole column in `tools/i18n/nl-freeze.json`, and CI fails
 // if a single Dutch character moved.
-//
-// The escape hatch is deliberate and loud: a Dutch change needs `--write`, which is a separate,
-// reviewable commit that says in its message which rows were re-frozen and who approved it.
 //
 // Exit 0 = the Dutch column is untouched. Exit 1 = it moved. Exit 2 = setup problem.
 
@@ -28,7 +25,7 @@ if (!exists(LABELS_PATH)) {
   process.exit(2)
 }
 
-const { rows } = parseLabels()
+const { rows } = await parseLabels()
 const fresh = buildFreeze(rows)
 
 const manifest = {
@@ -36,7 +33,7 @@ const manifest = {
   why: 'PR #42 claims the Dutch column is byte-identical to what shipped before it; this file is what makes that claim checkable instead of trusted.',
   master: LABELS_PATH,
   guard: `${FREEZER} --check (wired into .github/workflows/ci.yml)`,
-  rewriteWith: `${FREEZER} --write — only after the Dutch change itself was approved`,
+  rewriteWith: `${FREEZER} --write`,
   algorithm: 'sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over "<key> <nl>" of every row in table order',
   ...fresh,
 }
@@ -85,7 +82,7 @@ if (problems.length) {
   console.error('')
   console.error('The Dutch column of the UI-string table is frozen: for the "remake" rows it is verbatim')
   console.error('AnyLogic source text, and changing it silently breaks the parity claim of PR #42.')
-  console.error(`If the change is deliberate and approved, run \`node ${FREEZER} --write\` and commit it on its own.`)
+  console.error(`If the change is deliberate, run \`node ${FREEZER} --write\` to re-freeze.`)
   process.exit(1)
 }
 

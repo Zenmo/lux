@@ -6,24 +6,26 @@ import energy.lux.engine.gridconnections.GCGridBattery;
 import java.util.List;
 
 public class GridBatterySlider {
-    // Reader
     public static double capacity_MWh(GCGridBattery gc) {
-        if (gc.p_batteryAsset == null) {
+        if (gc == null || gc.p_batteryAsset == null) {
             return 0.0;
         }
         return gc.p_batteryAsset.getStorageCapacity_kWh() / 1000.0;
     }
 
     // Range Reader
-    public static double[] range_MWh(EnergyModel em, GCGridBattery gc) {
-        double min = nonSliderGridBatteries_MWh(em, gc.p_gridConnectionID);
+    public static double[] range_MWh(EnergyModel em, GCGridBattery gc, List<GCGridBattery> gridBatteries) {
+        double min = nonSliderGridBatteries_MWh(gc, gridBatteries);
         return new double[] {min, min + 20};
     }
 
-    public static double nonSliderGridBatteries_MWh(EnergyModel em, String mainSliderGCId) {
+    public static double nonSliderGridBatteries_MWh(
+            GCGridBattery sliderGC,
+            List<GCGridBattery> gridBatteries
+    ) {
         double total_MWh = 0;
-        for (GCGridBattery gc : em.GridBatteries) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+        for (GCGridBattery gc : gridBatteries) {
+            if (gc != sliderGC && gc.f_isActive()) {
                 total_MWh += capacity_MWh(gc);
             }
         }

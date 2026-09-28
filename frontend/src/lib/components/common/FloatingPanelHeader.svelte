@@ -7,27 +7,32 @@
         onclose,
         closeLabel = "",
         closeTestid = "panel-close",
+        closable = true,
     }: {
         title: string
         onclose?: () => void
         /** aria-label / title text for the close button; falls back to a bare "×" tooltip if omitted */
         closeLabel?: string
         closeTestid?: string
+        /** `false` leaves the ✕ off — for a panel another screen opened and owns the way out of. */
+        closable?: boolean
     } = $props()
 </script>
 
 <div class="fph">
     <h2 class="fph__title">{title}</h2>
-    <button
-        type="button"
-        class="fph__x"
-        aria-label={closeLabel}
-        title={closeLabel}
-        data-testid={closeTestid}
-        onclick={() => onclose?.()}
-    >
-        ✕
-    </button>
+    {#if closable}
+        <button
+            type="button"
+            class="fph__x"
+            aria-label={closeLabel}
+            title={closeLabel}
+            data-testid={closeTestid}
+            onclick={() => onclose?.()}
+        >
+            ✕
+        </button>
+    {/if}
 </div>
 
 <style>

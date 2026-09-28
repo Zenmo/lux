@@ -94,11 +94,7 @@
          * adding a chart is the fifth thing you do with these four dimensions, not a separate control.
          */
         extra?: import("svelte").Snippet | undefined
-        /**
-         * Which Soort buttons are out of service on THIS screen. The area screen keeps Financieel and
-         * Duurzaamheid struck through (feedback batch 1); the Bedrijfsportaal has drawn this connection's cost
-         * charts since G4 and passes an empty set, so it does not lose them to a resemblance.
-         */
+        /** Which Soort buttons are out of service on THIS screen; `MODE_OFF` unless the screen decides otherwise. */
         modesOff?: ReadonlySet<ResultsMode>
     } = $props()
 
@@ -1226,7 +1222,7 @@
         /* HOLONline2 reserves more descent than its glyphs ever use, so centring the line box (what align-items
        does) still leaves the visible letterforms riding high of the icon beside them. Nudge the ink down to
        match. */
-        margin-top: 4px;
+        margin-top: 3px;
     }
     .rc-opt__check {
         display: inline-flex;

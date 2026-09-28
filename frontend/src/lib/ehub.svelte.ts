@@ -9,7 +9,7 @@
 //
 // THE SHAPE: exactly like `lib/overlays.ts` and `lib/filters.ts` — one registry row per control the remake has,
 // each row carrying `served` (does the stack behind it exist?) and a `noteKey` that says WHY when it does not.
-// Nothing branches on a control literal; the panel renders the registry. Every visible word is a labels.ts key.
+// Nothing branches on a control literal; the panel renders the registry. Every visible word is a labels-data.mjs key.
 
 import type { LabelKey } from "./i18n/labels"
 
@@ -216,6 +216,13 @@ export interface EHubState {
     tab: EHubTab
     open: boolean
     members: string[]
+    /**
+     * `members` PLUS the hub's own collective solar/wind/battery connections, as the engine reports them
+     * (`GET /energy-hub`.coopIds). This — not `members` — is what the results column aggregates over, because
+     * the source adds the same connections to the coop (`f_addSliderEAGridConnections`): a solar farm the hub's
+     * own slider just built has to produce inside the picture the hub is showing. The MAP still reads
+     * `members`: the collective connections are synthetic and carry no location.
+     */
     recievingGC: string | null
     sendingGC: string | null
     values: Record<string, number | boolean>

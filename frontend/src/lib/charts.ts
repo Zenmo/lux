@@ -1641,8 +1641,10 @@ const CO2_CARRIER_COLOR: Readonly<Record<string, string>> = {
     HYDROGEN: "--dv-cat-3",
     IRON_POWDER: "--dv-cat-6",
 }
-
-const CO2_MONTHS = monthsShort
+/** A carrier's token, shared by its bars, its pie slice and its legend swatch. */
+export function co2CarrierColorVar(carrier: string): string {
+    return CO2_CARRIER_COLOR[carrier] ?? "--dv-base"
+}
 
 /** Monthly series (kg) for the selection: one carrier, or 'Totaal' for the sum across all carriers. */
 export function co2MonthlyKg(
@@ -1674,52 +1676,76 @@ export function co2TotalKg(
     )
 }
 
-// Monthly CO2 emissions, in tonnes, fixed y-scale 0..max*1.2. One bar colour for all months and all carrier
-// selections.
+// Monthly CO2 emissions in tonnes, drawn like the Profielen panels: the axis picks its own round ticks, the unit
+// runs up its side, and the tooltip opens with the month's total. 'Totaal' stacks one series per carrier, so the
+// carrier mix shows month by month; a single carrier is one series in its own colour.
 export function co2MonthlyOption(
     co2: Co2Data | undefined | null,
     selected: Co2Selection,
 ) {
-    const ton = co2MonthlyKg(co2, selected).map((kg) => kg / 1000)
-    const maxTon = Math.max(...ton, 0) * 1.2 // fixed scale headroom
-    const bar = cssVar("--dv-cat-1")
+    const stacked = selected === "Totaal"
+    const carriers = (co2?.carriers || []).filter(
+        (carrier) => stacked || carrier.carrier === selected,
+    )
+    const months = MONTHS()
+    const tonText = (value: number) =>
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 2 })
+    const base = axisBase()
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 14, bottom: 26 },
+        grid: { left: withNameRoom(56), right: 16, top: 12, bottom: 26 },
+        legend: { show: false },
         tooltip: {
             ...tooltipBase(),
-            valueFormatter: (value: number) =>
-                `${value.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} ton`,
+            formatter: (
+                params: Array<{
+                    seriesName: string
+                    value: number
+                    dataIndex: number
+                }>,
+            ) => {
+                const rows = params.map((point) => ({
+                    label: point.seriesName,
+                    value: Number(point.value) || 0,
+                }))
+                const total = rows.reduce((sum, row) => sum + row.value, 0)
+                const head = `${months[params[0]?.dataIndex ?? 0]} - <b>${tonText(total)} ton</b>`
+                const shown = rows
+                    .filter((row) => row.value >= 0.005)
+                    .sort((a, b) => b.value - a.value)
+                return [
+                    head,
+                    ...shown.map(
+                        (row) => `${row.label}: ${tonText(row.value)} ton`,
+                    ),
+                ].join("<br/>")
+            },
         },
+        // Every month named, as on the Profielen year axis; a narrow card drops overlapping names instead.
         xAxis: {
             type: "category",
-            data: CO2_MONTHS(),
-            ...axisBase(),
+            data: months,
+            ...base,
             splitLine: { show: false },
+            axisLabel: { ...base.axisLabel, interval: 0, hideOverlap: true },
         },
-        yAxis: {
-            type: "value",
-            min: 0,
-            max: maxTon > 0 ? maxTon : 1,
-            ...yUnit("ton CO₂", 56),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 1 }),
-            },
-        },
-        series: [
-            {
-                name: "CO₂-uitstoot",
+        yAxis: { type: "value", ...yUnit("ton", 56), ...base },
+        series: carriers.map((carrier, index) => {
+            const color = cssVar(co2CarrierColorVar(carrier.carrier ?? ""))
+            return {
+                name: ecName(carrier.carrier ?? "?"),
                 type: "bar",
-                data: ton,
-                itemStyle: { color: bar },
+                stack: "co2",
+                data: Array.from(
+                    { length: 12 },
+                    (_, month) => (carrier.monthly_kg?.[month] ?? 0) / 1000,
+                ),
+                itemStyle: stacked ? { color, decal: decal(index) } : { color },
                 barMaxWidth: 26,
-            },
-        ],
+                emphasis: { focus: "series" },
+            }
+        }),
     }
 }
 
@@ -1731,9 +1757,7 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
         name: ecName(carrier.carrier ?? "?"),
         value: (carrier.total_kg ?? 0) / 1000,
         itemStyle: {
-            color: cssVar(
-                CO2_CARRIER_COLOR[carrier.carrier ?? ""] ?? "--dv-base",
-            ),
+            color: cssVar(co2CarrierColorVar(carrier.carrier ?? "")),
             decal: decal(i),
         },
     }))

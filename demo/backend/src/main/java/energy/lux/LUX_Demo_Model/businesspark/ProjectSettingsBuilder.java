@@ -2,6 +2,7 @@ package energy.lux.LUX_Demo_Model.businesspark;
 
 import energy.lux.LUX_Demo_Model.businesspark.scenarios.*;
 import energy.lux.engine.optionlists.OL_GridOperator;
+import energy.lux.dataassembler.SelectedRegions;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.uiservices.scenarios.*;
@@ -12,6 +13,10 @@ import java.util.List;
 public final class ProjectSettingsBuilder {
 
     private ProjectSettingsBuilder() {}
+
+    public static SelectedRegions getSelectedRegions() {
+        return SelectedRegions.none();
+    }
 
     public static ProjectSettings getProjectSettings() {
         // Company-electricity pool. The .alp DefaultValue is 10 GWh, but BUSINESSPARK_Huidige.json was captured

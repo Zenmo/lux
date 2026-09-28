@@ -1,5 +1,5 @@
 <script>
-    import { untrack } from "svelte"
+    import { tick, untrack } from "svelte"
     import "./app.css"
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
@@ -18,6 +18,7 @@
     import EHubSelectionBanner from "./components/input/EHubSelectionBanner.svelte"
     import CapacitySharingModal from "./components/input/CapacitySharingModal.svelte"
     import CustomGcBanner from "./components/input/CustomGcBanner.svelte"
+    import FloatingStack from "./components/common/FloatingStack.svelte"
     import Skeleton from "./components/common/Skeleton.svelte"
     import Onboarding from "./components/common/Onboarding.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
@@ -29,6 +30,7 @@
         getResults,
         postValues,
         applyValues,
+        applyScenario,
         getGeo,
         getCapacitySharing,
         postCapacitySharing,
@@ -38,6 +40,10 @@
         removeCustomGc,
         removeAllCustomGcs,
         applyCustomGcValues,
+        configureEnergyHub,
+        clearEnergyHub,
+        configureFilterCoop,
+        clearFilterCoop,
     } from "./api.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
@@ -67,7 +73,9 @@
         applyFilters,
         buildFacts,
         filterDef,
+        canJoinEnergyHub,
         filterMenu,
+        GC_TYPE_UTILITY,
         presenceOf,
     } from "./filters"
     import { isCompanyGc } from "./company"
@@ -146,19 +154,17 @@
         { value: "kaart", label: t("app.basemap.map") },
         { value: "luchtfoto", label: t("app.basemap.aerial") },
     ])
-    // Shareable URL: dataset + scenario + slider values live in the hash (#ds=..&sc=..&s=<json>). Read once
-    // at load (wins over localStorage); the scenario/slider state is applied once after the first live load.
+    // Shareable URL: dataset + scenario live in the hash (#ds=..&sc=..). Read once at load (wins over
+    // localStorage); the scenario is applied once after the first live load.
+    //
+    // SLIDER VALUES ARE DELIBERATELY NOT IN HERE. What a slider reads depends on which connections it is
+    // asked about, and since #155 that is either the whole area or one energy hub's members — so a link
+    // captured inside a hub would replay its percentages across the whole dataset on reload. A scenario has
+    // no such ambiguity: it is a named preset the engine resolves against its own catalogue.
     function parseHash() {
         try {
             const params = new URLSearchParams(location.hash.replace(/^#/, ""))
-            const slidersJson = params.get("s")
-            return {
-                dataset: params.get("ds"),
-                scenario: params.get("sc"),
-                sliders: slidersJson
-                    ? JSON.parse(decodeURIComponent(slidersJson))
-                    : null,
-            }
+            return { dataset: params.get("ds"), scenario: params.get("sc") }
         } catch {
             return {}
         }
@@ -203,11 +209,8 @@
                 : "dark"
             : basemap,
     )
-    // Shared state (scenario/sliders) from the URL, applied once after the first live load.
-    let pendingHashApply =
-        hash0.sliders || hash0.scenario
-            ? { scenario: hash0.scenario, sliders: hash0.sliders }
-            : null
+    // The shared scenario from the URL, applied once after the first live load.
+    let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
     let data = $state(null) // toUiJson payload (KPIs + series + per-GC)
     // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
     // re-reads after every recompute. Without a live engine there is no such API, so it falls back to the
@@ -809,7 +812,21 @@
     )
     const gridLoopIds = $derived(new Set(ringNodeIds.map(String)))
     const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
-    const filterMenuRows = $derived(filterMenu(presence))
+    /** True while the user is choosing the buildings for a hub (`OL_UIMode.EHUBSELECTION`). */
+    const hubSelectionMode = $derived(ehubState.phase === "SELECTING")
+    const filterMenuRows = $derived(filterMenu(presence, hubSelectionMode))
+    /** The connections a hub may hold, by id — used to narrow whatever the filter selects. */
+    const hubEligibleIds = $derived(
+        new Set(gcFacts.filter(canJoinEnergyHub).map((fact) => fact.id)),
+    )
+    /** Companies by id. A hub needs at least one of them, on top of needing two connections. */
+    const companyIds = $derived(
+        new Set(
+            gcFacts
+                .filter((fact) => fact.type === GC_TYPE_UTILITY)
+                .map((fact) => fact.id),
+        ),
+    )
     const pickers = $derived({
         loops: filterLoops,
         manualSelected,
@@ -817,7 +834,22 @@
         regions: filterRegions,
     })
     const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
-    const selectionIds = $derived(filterResult.ids)
+    /**
+     * Who the filter currently selects.
+     *
+     * While a hub is being put together this is narrowed to the connections a hub may hold. The narrowing is
+     * silent on purpose: the filters themselves still work as they always do, so a user can pick a
+     * neighbourhood or a grid loop and simply gets the part of it that can join a hub.
+     */
+    const selectionIds = $derived(
+        hubSelectionMode
+            ? filterResult.ids.filter((id) => hubEligibleIds.has(id))
+            : filterResult.ids,
+    )
+    /** Does the current selection hold a company? The server refuses a hub without one. */
+    const selectionHasCompany = $derived(
+        selectionIds.some((id) => companyIds.has(id)),
+    )
     const filterPrompt = $derived(
         filterResult.promptKey ? t(filterResult.promptKey) : null,
     )
@@ -957,6 +989,7 @@
             scopeSel = null
             selectedGcId = null
         }
+        dropFilterCoop()
     }
     function setThreshold(key, value) {
         commitFilters(
@@ -1064,11 +1097,20 @@
         filterLoops = [...loops]
     }
 
-    // Map click in FILTER mode (shared with EHUBSELECTION): the manual picker first, then the loop picker;
-    // every other filter is panel-only and a click does nothing.
-    registerMapClickHandler("FILTER", (click) => {
+    // Map click in FILTER mode: the manual picker first, then the loop picker; every other filter is
+    // panel-only and a click does nothing.
+    //
+    // EHUBSELECTION gets the SAME function, because in the source the two share one case label
+    // (`f_clickOnMap`: `case EHUBSELECTION: case FILTER:` fall through). Picking a hub's members IS the
+    // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
+    function onFilterMapClick(click) {
         if (manualMode) {
-            const ids = clickedConnIds(click)
+            let ids = clickedConnIds(click)
+            // While a hub is being put together, clicking a house does nothing. The click is dropped here
+            // rather than filtered later, so the building never lights up as selected.
+            if (hubSelectionMode) {
+                ids = ids.filter((id) => hubEligibleIds.has(id))
+            }
             if (ids.length) {
                 toggleManualIds(ids)
             }
@@ -1081,37 +1123,129 @@
         ) {
             toggleLoopOfClick(click)
         }
-    })
+    }
+    registerMapClickHandler("FILTER", onFilterMapClick)
+    registerMapClickHandler("EHUBSELECTION", onFilterMapClick)
 
-    // Opening shows the panel and switches to FILTER mode; closing clears filters and returns to DEFAULT.
+    /** Which mode the map is in when the filter panel is NOT the thing driving it. */
+    function mapModeWithoutFilter() {
+        if (ehubState.phase === "SELECTING") {
+            return "EHUBSELECTION"
+        }
+        if (ehubState.phase === "ACTIVE") {
+            return "EHUB"
+        }
+        return "DEFAULT"
+    }
+
+    // Opening shows the panel and switches to FILTER mode; closing clears filters and hands the map back
+    // to whatever owns it — DEFAULT normally, but the hub's own mode when a hub is up, so that opening
+    // and closing the filter does not throw a configured hub away.
+    //
+    // A CONFIGURED HUB KEEPS ITS SCOPE. `clearMapSelection` would drop `scopeSel`, and the hub IS `scopeSel`
+    // — looking something up on the map while a hub stands must not silently swap the results column back
+    // to the whole area (#155). The `$effect` below leaves it alone for the same reason.
     function toggleFilterPanel() {
         filterOpen = !filterOpen
         if (filterOpen) {
-            clearMapSelection()
+            if (ehubState.phase !== "ACTIVE") {
+                clearMapSelection()
+            }
             setUiMode("FILTER")
         } else {
-            setUiMode("DEFAULT")
+            setUiMode(mapModeWithoutFilter())
             clearAllFilters()
         }
     }
 
-    // >1 connection selected => an ad-hoc energy co-op over the selection (the engine's real collective
-    // aggregation via POST /coop, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
+    // The coop the SERVER is holding for the committed selection, and the membership it is over. Plain
+    // variables, not $state: the effect below writes them on every selection change and reads them to decide
+    // whether anything changed, which as reactive state would re-trigger that same effect.
+    let filterCoopId = null
+    let filterCoopIds = []
+
+    /**
+     * Make the selection stand on the server and point the results column at it.
+     *
+     * A coop that STANDS is one the engine keeps current across recomputes, so the column refreshes by
+     * naming one id instead of resending the membership. A failed commit is not fatal: the ad-hoc read
+     * takes the same membership and needs no server state, so the column still draws.
+     */
+    async function commitFilterCoop(ids, label) {
+        if (sameIds(filterCoopIds, ids)) {
+            // Same selection, different label (a threshold moved without changing who is in): the coop
+            // standing on the server is still the right one, so only the heading is re-pointed.
+            scopeSel = {
+                type: "coop",
+                id: label,
+                coopId: filterCoopId,
+                ids,
+                kind: "selection",
+            }
+            return
+        }
+        filterCoopIds = [...ids]
+        try {
+            const committed = await configureFilterCoop(dataset, ids)
+            // A newer selection may have overtaken this one while the request was in flight; that one owns
+            // the column now, and its own commit will set the scope.
+            if (!sameIds(filterCoopIds, ids)) {
+                return
+            }
+            filterCoopId = committed?.coopId ?? null
+            scopeSel = {
+                type: "coop",
+                id: label,
+                coopId: filterCoopId,
+                ids,
+                kind: "selection",
+            }
+        } catch (err) {
+            console.error("[filter-coop] commit failed", err)
+            filterCoopId = null
+            scopeSel = { type: "coop", id: label, ids, kind: "selection" }
+        }
+    }
+
+    /** Selection dropped: the coop goes with it, so a session does not accumulate held coops. */
+    async function dropFilterCoop() {
+        if (filterCoopId === null && filterCoopIds.length === 0) {
+            return
+        }
+        filterCoopId = null
+        filterCoopIds = []
+        try {
+            await clearFilterCoop(dataset)
+        } catch (err) {
+            console.error("[filter-coop] clear failed", err)
+        }
+    }
+
+    // >1 connection selected => an energy co-op over the selection that the server HOLDS (the engine's real
+    // collective aggregation, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
+    //
+    // A filter scopes the RESULTS only. The rail keeps reading the whole area, because a filter is a way of
+    // looking at the model rather than of editing part of it — unlike a hub, which narrows both.
+    //
+    // Skipped while a hub is ACTIVE: there the results column belongs to the hub, and opening the filter
+    // to look at something on the map must not quietly replace what it is showing (#155).
     $effect(() => {
-        if (!filterOpen || !live) {
+        if (!filterOpen || !live || ehubState.phase === "ACTIVE") {
             return
         }
         const ids = selectionIds
         const label = filterSummary
         if (ids.length > 1) {
             selectedGcId = null
-            scopeSel = { type: "coop", id: label, ids, kind: "selection" }
+            commitFilterCoop([...ids], label)
         } else if (ids.length === 1) {
             selectedGcId = ids[0]
             scopeSel = { type: "gc", id: ids[0] }
+            dropFilterCoop()
         } else if (scopeSel?.kind === "selection") {
             selectedGcId = null
             scopeSel = null
+            dropFilterCoop()
         }
     })
 
@@ -1125,6 +1259,37 @@
             type: conn.type,
         })),
     )
+
+    // ── Which connections the sliders address ─────────────────────────────────────────────────────────────
+    // There is ONE set of sliders (#155). While a hub stands, the same rail addresses its members instead of
+    // every connection in the dataset — which is what `UI_EnergyHub` does in the source by handing its
+    // dashboard the hub's coop where the main screen hands it the model. So this is not a second catalogue
+    // and not a second value buffer: it is a flag on the three calls that read and write them.
+    //
+    // It tracks the DOCUMENT the rail is holding rather than the hub's phase, because the two can differ for
+    // as long as one read is in flight — reconfiguring an active hub goes back to SELECTING while its tabs
+    // are still on screen, and a value written then is still the hub's.
+    let coopId = $state(null)
+
+    /**
+     * Re-read the rail for a scope, and drop whatever was staged for the previous one.
+     *
+     * Crossing between the area and a hub is the one moment the SAME slider id means a different set of
+     * connections, so an edit that has not reached the model yet cannot be carried across: it was aimed at
+     * the connections that were on screen when it was made. [coop] is the hub's coop id, or null for the
+     * whole area.
+     */
+    async function readCatalogForScope(coop) {
+        if (!live) {
+            return
+        }
+        const fresh = await getCatalog(dataset, coop)
+        catalog = fresh
+        catalogDataset = dataset
+        coopId = coop
+        sliderValues = initSliderValues(fresh)
+        stagedValues = {}
+    }
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
     async function refreshCapacitySharing(seedControls = false) {
@@ -1145,70 +1310,127 @@
         }
     }
 
-    // `ehubState.open` means the energy-hub type is selected (the hub content is a context card under the
-    // type buttons, not a floating panel). Opening it clears the filter and map selection and refreshes
-    // capacity sharing; closing it resets the hub back to DEFAULT.
+    // `ehubState.open` means the energy-hub type is the SELECTED TAB (the hub content is a context card
+    // under the type buttons, not a floating panel). It says nothing about whether a hub exists — that is
+    // `ehubState.phase`. Leaving the tab therefore leaves a configured hub standing, with its members
+    // coloured on the map and its results in the right-hand column (#155); only the card's own "Terug naar
+    // hoofdscherm" and a dataset switch take a hub down.
     function setEHubOpen(on) {
         if (ehubState.open === !!on) {
             return
         }
         ehubState.open = !!on
         if (ehubState.open) {
-            if (filterOpen) {
-                toggleFilterPanel()
-            } // filter and hub both live on the left; only one open at a time
             // A self-drawn asset survives the trip: its settings page is the reason it is selected, and picking
-            // the hub type should not throw that away. Any other selection still goes, as before.
-            if (!isCustomAsset(selectedGcId)) {
+            // the hub type should not throw that away. Any other selection still goes, as before — but not
+            // while a hub is up, whose members ARE the selection.
+            if (ehubState.phase === "IDLE" && !isCustomAsset(selectedGcId)) {
                 clearMapSelection()
             }
             refreshCapacitySharing(true)
-        } else {
-            exitEnergyHub()
         }
     }
-    /** Switches to the energy-hub type and back. */
-    function toggleEHubType() {
-        setEHubOpen(!ehubState.open)
-    }
 
-    // Begins building selection for the hub.
+    /**
+     * Begins building selection for the hub — the port of `f_startEnergyHubConfiguration`, which sets
+     * EHUBSELECTION and then OPENS THE FILTER PANEL (`gr_filterInterface.setVisible(true)`) right under the
+     * prompt box. The filter is the picker: members are its selection, so this starts from a clean slate.
+     */
     function startEnergyHubConfiguration() {
         ehubState.members = []
         ehubState.phase = "SELECTING"
         ehubState.error = null
-        setUiMode("EHUBSELECTION")
+        clearAllFilters()
+        if (!filterOpen) {
+            filterOpen = true
+            clearMapSelection()
+        }
+        setUiMode("EHUBSELECTION") // after opening: toggleFilterPanel would have said FILTER
     }
-    // Moves from selection to the active hub dashboard once at least two members are picked.
-    function finalizeEnergyHubConfiguration() {
-        if (ehubState.members.length < 2) {
+    /**
+     * Moves from selection to the active hub dashboard. The members are whatever the filter selects, which
+     * is the source's `v_customEnergyCoop = f_addEnergyCoop(c_selectedGridConnections, …)` handed to the
+     * dashboard by `f_finalizeEnergyHubConfiguration`.
+     */
+    async function finalizeEnergyHubConfiguration() {
+        if (selectionIds.length < 2) {
             ehubState.error = { key: "ehub.selection.needTwo" }
             return
         }
+        if (!selectionHasCompany) {
+            ehubState.error = { key: "ehub.selection.needCompany" }
+            return
+        }
+        const members = [...selectionIds]
+        // Ask the server FIRST. It has rules the interface cannot check on its own, and it is the one that
+        // decides. Opening the hub before it answers would leave the user on a dashboard for a hub that was
+        // refused.
+        let hub = null
+        if (live) {
+            try {
+                hub = await configureEnergyHub(dataset, members)
+            } catch (err) {
+                ehubState.error = {
+                    key: "ehub.error.request",
+                    detail: err.message,
+                }
+                return
+            }
+        }
+        ehubState.members = members
         ehubState.phase = "ACTIVE"
+        // The filter panel closes but its state is kept for as long as the hub stands, so reconfiguring the
+        // hub reopens on the filters that built it. They are cleared when the hub is closed, in
+        // `exitEnergyHub`.
+        //
+        // Clearing them here would also take the hub's coop down. There is one custom coop at a time, and
+        // clearing the filters posts a clear that removes whichever one the model carries -- which, by this
+        // point, is the hub's.
+        filterOpen = false
         setUiMode("EHUB")
         selectedGcId = null
-        scopeSel = live
+        // The results column is pointed at the COOP, not at the selection. The engine then aggregates the
+        // hub's real membership, which also holds the collective connections the map does not draw. Setting
+        // it here means it is right from the first read, so there is nothing to widen afterwards.
+        scopeSel = hub
             ? {
                   type: "coop",
                   id: "ehub",
-                  ids: [...ehubState.members],
+                  coopId: hub.coopId,
                   kind: "hub",
               }
             : null
+        if (hub) {
+            await readCatalogForScope(hub.coopId ?? null)
+        }
     }
-    // Back to selection, keeping the current members.
+    // Back to selection, with the current members put back into the filter as a manual selection so the
+    // screen reopens on what the hub already holds instead of on nothing.
     function reconfigureEnergyHub() {
-        ehubState.phase = "SELECTING"
-        setUiMode("EHUBSELECTION")
-        scopeSel = null
+        const members = [...ehubState.members]
+        startEnergyHubConfiguration()
+        if (members.length === 0) {
+            return
+        }
+        manualSelected = members
+        manualMode = true
+        manualPicksAtStart = { selected: [...members], deselected: [] }
+        commitFilters([{ id: "MANUAL_SELECTION" }], true)
     }
-    // Resets everything back to DEFAULT.
+    // Takes the hub down and hands the screen back — the port of `f_cancelEnergyHubConfiguration`, which
+    // clears the filters on the way out (`button_clearFilters.onClick`).
     function exitEnergyHub() {
         ehubState.phase = "IDLE"
         ehubState.members = []
         ehubState.tab = "HUB"
+        // Back to the area: the same rail, asked about every connection again.
+        if (live) {
+            clearEnergyHub(dataset).catch(() => {})
+            readCatalogForScope(null).catch(() => {})
+        }
         resetCapacitySharingSettings()
+        filterOpen = false
+        clearAllFilters()
         setUiMode("DEFAULT")
         if (scopeSel?.kind === "hub") {
             scopeSel = null
@@ -1337,23 +1559,8 @@
         }
     }
 
-    // EHUBSELECTION shares FILTER's click case: a click toggles all connections of the clicked object.
-    registerMapClickHandler("EHUBSELECTION", (click) => {
-        const ids = clickedConnIds(click)
-        if (!ids.length) {
-            return
-        }
-        const members = new Set(ehubState.members)
-        const alreadyMember = ids.some((id) => members.has(id))
-        for (const id of ids) {
-            if (alreadyMember) {
-                members.delete(id)
-            } else if (gcIds.has(id)) {
-                members.add(id)
-            }
-        }
-        ehubState.members = [...members]
-    })
+    // (EHUBSELECTION's map click is registered next to FILTER's — one function, one behaviour, as the
+    // source's shared case label has it.)
 
     // First click picks the receiver, second the sender; picking the sender returns the mode to DEFAULT.
     registerMapClickHandler("CAPACITY_SHARING_SELECTION", (click) => {
@@ -1416,7 +1623,7 @@
         markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
             getGeo(dataset).catch(() => null),
-            getCatalog(dataset).catch(() => null),
+            getCatalog(dataset, coopId).catch(() => null),
         ])
         if (freshGeo) {
             geo = freshGeo
@@ -1593,6 +1800,8 @@
     const selectedNodeId = $derived(
         scopeSel?.type === "node" ? scopeSel.id : null,
     )
+    // The hub branches read `phase`, not `open`: a configured hub keeps its members coloured while the
+    // rail shows another type's sliders (#155 — "the selection coloring should not disappear").
     const mapSelectionScope = $derived(
         ehubState.open && nfatoIds.length
             ? {
@@ -1601,7 +1810,7 @@
                   gcIds: nfatoIds,
                   activeGcId: ehubState.sendingGC ?? ehubState.recievingGC,
               }
-            : ehubState.open && ehubState.members.length
+            : ehubState.phase !== "IDLE" && ehubState.members.length
               ? {
                     pandid: null,
                     pandids: ehubPandIds,
@@ -1661,6 +1870,9 @@
         if (sel.type === "gc") {
             return { kind: "gc", id: sel.id }
         }
+        if (sel.type === "coop" && sel.coopId) {
+            return { kind: "coop", id: sel.id, coopId: sel.coopId }
+        }
         if (sel.type === "coop" && (sel.ids?.length ?? 0) >= 2) {
             return { kind: "coop", id: sel.id, ids: sel.ids }
         }
@@ -1709,19 +1921,15 @@
         }
     })
 
-    // Writes dataset + scenario + slider values to the URL hash so the current view is shareable. Reads
-    // state, writes only history (not state) — so no effect loop.
+    // Writes dataset + scenario to the URL hash so the current view is shareable. Reads state, writes only
+    // history (not state) — so no effect loop. See `parseHash` for why the slider standings stay out of it.
     $effect(() => {
         const datasetId = dataset
         const scenario = scenarioNameOf(catalog?.scenarioUUID)
-        const sliderState = sliderValues
         const params = new URLSearchParams()
         params.set("ds", datasetId)
         if (scenario) {
             params.set("sc", scenario)
-        }
-        if (sliderState && Object.keys(sliderState).length) {
-            params.set("s", encodeURIComponent(JSON.stringify(sliderState)))
         }
         const newHash = "#" + params.toString()
         if (location.hash !== newHash) {
@@ -1764,6 +1972,9 @@
         ehubState.phase = "IDLE"
         ehubState.members = []
         ehubState.tab = "HUB"
+        // The server keeps one session per dataset, so a hub can outlive this page. The screen has none, so the
+        // session may not either: a hub the interface cannot see is one whose sliders it cannot take back.
+        clearEnergyHub(datasetId).catch(() => {})
         ehubState.recievingGC = null
         ehubState.sendingGC = null
         ehubState.contracts = []
@@ -1829,12 +2040,14 @@
             if (cancelled()) {
                 return
             }
-            // The standings the engine currently holds — kept aside because the hash-apply step below diffs
-            // against them.
-            const engineValues = initSliderValues(catalogData)
             catalog = catalogData
             catalogDataset = datasetId
-            sliderValues = engineValues
+            coopId = null // a dataset load takes the session's hub down with it
+            // ...and its filter coop, which belongs to the session that just went away. Forgotten rather
+            // than cleared: there is no coop left on the new model to clear.
+            filterCoopId = null
+            filterCoopIds = []
+            sliderValues = initSliderValues(catalogData)
             data = initialResults
             live = true
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
@@ -1864,59 +2077,28 @@
                     ehubState.hasContracts = !!sharing.hasContracts
                 })
                 .catch(() => {})
-            // Apply the shared URL state once, but only the DIFFERENCE against what the engine already holds:
-            // the $effect further down continuously writes the current standings to the hash, so after an
+            // Apply the shared scenario once, and only when it differs from the one the engine already holds:
+            // the $effect further down continuously writes the current scenario to the hash, so after an
             // ordinary reload the hash already matches the engine — posting it back unchanged would cost a
             // full rapid run and, on the businesspark scenario branch, load a fresh model that drops the
             // session's capacity-sharing contracts and baselines. A real share link from someone else still
-            // differs and is applied as before; only refreshing your own session is now a no-op.
+            // differs and is applied as before; only refreshing your own session is a no-op.
             const hashState = pendingHashApply
             pendingHashApply = null
-            if (hashState) {
-                const body = {}
-                if (
-                    hashState.scenario
-                    && hashState.scenario
-                        !== scenarioNameOf(
-                            catalogData.scenarioUUID,
-                            catalogData,
-                        )
-                ) {
-                    // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
-                    // so it is resolved against the catalog that was just read rather than stored in the link.
-                    const picked = (catalogData.scenarios ?? []).find(
-                        (m) =>
-                            m.scenarioNameDutch === hashState.scenario
-                            || m.scenarioNameEnglish === hashState.scenario,
-                    )
-                    if (picked) {
-                        body.scenarioUUID = picked.scenarioUUID
-                    }
-                }
-                if (hashState.sliders) {
-                    const changedValues = {}
-                    for (const [id, value] of Object.entries(
-                        hashState.sliders,
-                    )) {
-                        // Skip ids this catalog no longer serves; standings that already match need no reapplying.
-                        if (
-                            id in engineValues
-                            && !Object.is(engineValues[id], value)
-                        ) {
-                            changedValues[id] = value
-                        }
-                    }
-                    // On a scenario switch ALL values go along: the scenario moves the sliders itself, so a difference
-                    // taken before that switch says nothing about what still needs adjusting after the presets land.
-                    if (body.scenarioUUID) {
-                        Object.assign(changedValues, hashState.sliders)
-                    }
-                    if (Object.keys(changedValues).length) {
-                        body.values = changedValues
-                    }
-                }
-                if (body.scenarioUUID || body.values) {
-                    postValues(datasetId, body)
+            if (
+                hashState?.scenario
+                && hashState.scenario
+                    !== scenarioNameOf(catalogData.scenarioUUID, catalogData)
+            ) {
+                // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
+                // so it is resolved against the catalog that was just read rather than stored in the link.
+                const picked = (catalogData.scenarios ?? []).find(
+                    (m) =>
+                        m.scenarioNameDutch === hashState.scenario
+                        || m.scenarioNameEnglish === hashState.scenario,
+                )
+                if (picked) {
+                    postValues(datasetId, { scenarioUUID: picked.scenarioUUID })
                         .then(async (recomputed) => {
                             if (cancelled()) {
                                 return
@@ -2065,12 +2247,15 @@
         return () => cancelAnimationFrame(frameId)
     })
 
-    // --- STAGED INPUTS. Touching a slider or picking a scenario no longer runs the engine: every edit is
-    // collected here and nothing reaches the model until the results column's Calculate band is pressed.
-    // That sends ONE POST /values {scenario?, values?} — the server applies the scenario's presets first and
-    // the manual values on top, then does a single batched rapid run (SimulationSession.updateValues).
+    // --- STAGED INPUTS. Touching a slider no longer runs the engine: every edit is collected here and nothing
+    // reaches the model until the results column's Calculate band is pressed. That sends ONE POST /values
+    // {scenario?, values?} — the server applies the scenario's presets first and the manual values on top,
+    // then does a single batched rapid run (SimulationSession.updateValues). A scenario pick runs the year
+    // itself, see `onScenarioPick`.
     let stagedValues = $state({}) // sliderId -> value, waiting for the Calculate band
-    let stagedScenario = $state(null) // scenario UUID (or the interface's Custom sentinel), waiting for the same press
+    // The interface's Custom sentinel, or a scenario UUID while `onScenarioPick` applies it. A scenario
+    // that could not be applied stays staged, so the Calculate band sends it along with the run.
+    let stagedScenario = $state(null)
     const staged = $derived(
         Object.keys(stagedValues).length + (stagedScenario ? 1 : 0),
     )
@@ -2138,31 +2323,11 @@
         markUnrun(id)
         const mine = ++commitSeq
         try {
-            const response = await applyValues(dataset, { [id]: value })
+            const response = await applyValues(dataset, { [id]: value }, coopId)
             if (mine !== commitSeq) {
                 return
             } // a later commit already landed; it wins
-            if (response?.values) {
-                sliderValues = { ...sliderValues, ...response.values }
-            }
-            // Ranges derived from model state move with whatever just happened: every business switched to a
-            // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
-            // this the slider could move past what the engine can actually reach.
-            if (response?.ranges && catalog) {
-                for (const tab of catalog.tabs) {
-                    for (const group of tab.groups) {
-                        for (const def of group.sliders) {
-                            const range = response.ranges[def.id]
-                            if (range) {
-                                def.min = range[0]
-                                def.max = range[1]
-                            }
-                        }
-                    }
-                }
-                catalog = { ...catalog }
-            }
-            applyScenarioState(response)
+            showStandings(response)
             // The value is already applied in the model — resending it with the recompute would apply it
             // again, and asking a fleet already at 80.4% for 80% moves it again.
             const rest = { ...stagedValues }
@@ -2184,6 +2349,32 @@
         }
     }
 
+    /** Show the engine's own slider standings (`POST /values?recompute=false`) on the rail: the values it
+      holds, the ranges that move with the model, and the scenario the session is on. */
+    function showStandings(response) {
+        if (response?.values) {
+            sliderValues = { ...sliderValues, ...response.values }
+        }
+        // Ranges derived from model state move with whatever just happened: every business switched to a
+        // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
+        // this the slider could move past what the engine can actually reach.
+        if (response?.ranges && catalog) {
+            for (const tab of catalog.tabs) {
+                for (const group of tab.groups) {
+                    for (const def of group.sliders) {
+                        const range = response.ranges[def.id]
+                        if (range) {
+                            def.min = range[0]
+                            def.max = range[1]
+                        }
+                    }
+                }
+            }
+            catalog = { ...catalog }
+        }
+        applyScenarioState(response)
+    }
+
     async function runCalculation() {
         if (!catalog || busy) {
             return
@@ -2198,33 +2389,38 @@
         busy = true
         try {
             // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
-            const response = await postValues(dataset, body)
-            data = response
-            // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
-            // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
-            // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
-            // vehicles). Reading the standings back is the only way to show what the engine actually holds,
-            // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
-            // after a manual edit), so no separate assignment is needed here.
-            const catalogData = await getCatalog(dataset)
-            catalog = catalogData
-            catalogDataset = dataset
-            sliderValues = initSliderValues(catalogData)
-            const freshGeo = await getGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
-            if (freshGeo) {
-                geo = freshGeo
-            }
-            stagedValues = {}
-            stagedScenario = null
-            // The picture on screen has now been through a year run with every edit made so far, so the button
-            // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: the
-            // catch below leaves it standing, which is right — a failed run has simulated nothing.
-            unrunIds = new Set()
+            await runYear(body)
         } catch (err) {
             error = err.message
         } finally {
             busy = false
         }
+    }
+
+    /** The one POST /values that runs the year, and the reads that follow it. The caller holds `busy`. */
+    async function runYear(body) {
+        const response = await postValues(dataset, body, coopId)
+        data = response
+        // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
+        // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
+        // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
+        // vehicles). Reading the standings back is the only way to show what the engine actually holds,
+        // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
+        // after a manual edit), so no separate assignment is needed here.
+        const catalogData = await getCatalog(dataset, coopId)
+        catalog = catalogData
+        catalogDataset = dataset
+        sliderValues = initSliderValues(catalogData)
+        const freshGeo = await getGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
+        if (freshGeo) {
+            geo = freshGeo
+        }
+        stagedValues = {}
+        stagedScenario = null
+        // The picture on screen has now been through a year run with every edit made so far, so the button
+        // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: when the
+        // run throws, the caller's catch leaves it standing, which is right — a failed run has simulated nothing.
+        unrunIds = new Set()
     }
 
     // Header height derives from LOGO_H, not fixed padding: the header uses py-0 so the tallest child
@@ -2410,13 +2606,41 @@
         stagedValues = {}
         stagedScenario = scenarioUUID
         markUnrun(SCENARIO_EDIT)
-        // Recomputes immediately rather than waiting for the Calculate button: a scenario switches assets
-        // on/off (e.g. a neighbourhood battery, or B1/B2/B3), and those go through the grid topology the map
-        // reads — waiting would show the map out of sync with the model. The cheap apply-and-report route
-        // can't be used here either: some scenarios build a fresh model with nothing computed yet (/results
-        // would 500), so this takes the same full path as the Calculate button, just triggered earlier — no
-        // extra cost, since that recompute was going to happen regardless.
-        await runCalculation()
+        // Two steps, in this order: the scenario reaches the model and the sliders move to its presets, and
+        // only then does the year run. It runs straight away rather than waiting for the Calculate button,
+        // because a scenario switches assets on/off (e.g. a neighbourhood battery) and the map should not
+        // stay out of sync with the model. `busy` is held across both steps, so no other run can start in
+        // between.
+        const datasetId = dataset
+        busy = true
+        try {
+            // 1. Apply WITHOUT running the year; the answer is where the presets left every slider.
+            const standings = await applyScenario(datasetId, scenarioUUID)
+            if (datasetId !== dataset) {
+                // The user switched projects meanwhile. That project's load owns the screen now, and this
+                // pick is not one of its scenarios, so nothing of it is shown and no year runs.
+                stagedScenario = null
+                return
+            }
+            showStandings(standings)
+            // The scenario is in the model now. Left staged, the run below would apply it a second time.
+            stagedScenario = null
+            getGeo(datasetId)
+                .then((geoData) => {
+                    if (geoData && datasetId === dataset) {
+                        geo = geoData
+                    }
+                })
+                .catch(() => {})
+            // 2. Once the rail shows those standings, the year runs, once. Nothing is staged any more, so the
+            // run applies nothing: it only recomputes what the model already holds.
+            await tick()
+            await runYear({})
+        } catch (err) {
+            error = err.message
+        } finally {
+            busy = false
+        }
     }
 </script>
 
@@ -2486,11 +2710,16 @@
         onselect={selectOverlay}
         ondirection={(d) => (congestionDirection = d)}
     />
-    <MapFilterButton
-        open={filterOpen}
-        count={selectionIds.length}
-        onclick={toggleFilterPanel}
-    />
+    <!-- Gone while an energy hub is being put together: the panel this button opens is that screen's own
+       member picker, standing in the stack below with no ✕, and is not this button's to close (#155). It
+       comes back when the hub is finished or cancelled. -->
+    {#if ehubState.phase !== "SELECTING"}
+        <MapFilterButton
+            open={filterOpen}
+            count={selectionIds.length}
+            onclick={toggleFilterPanel}
+        />
+    {/if}
     <MapLegendWindow />
 {/if}
 
@@ -2526,9 +2755,9 @@
     </div>
 {/if}
 
-{#if filterOpen && data}
-    <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this
-       is, and the banner sat in the middle of the map, over the buildings the mode asks you to click. -->
+<!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this is, and the
+     banner sat in the middle of the map, over the buildings the mode asks you to click. -->
+{#snippet filterPanel(floating, closable)}
     <FilterPanel
         menu={filterMenuRows}
         active={activeFilters}
@@ -2548,6 +2777,8 @@
         promptText={filterPrompt}
         awaitingLoop={awaitingGridLoop}
         {canClearManual}
+        {floating}
+        {closable}
         onpick={pickFilter}
         onremove={removeFilter}
         onclearall={clearAllFilters}
@@ -2563,26 +2794,37 @@
             }
         }}
     />
-{/if}
+{/snippet}
 
-<!-- The energy-hub configurator: the selection banner floats over the map (map stays visible, dimmed,
-     banner on top); the capacity-sharing modal sits alongside it, and only one of the two shows at a
-     time. -->
-{#if ehubState.open && data}
-    {#if ehubState.phase === "SELECTING"}
+<!-- Putting a hub together is ONE screen: the prompt box with the filter panel that picks its members
+     directly underneath, both starting below the top strip (#155). That is the source's own layout —
+     `f_startEnergyHubConfiguration` opens `gr_filterInterface` and moves it under the prompt box. The
+     picker carries no ✕ there, and the header's filter button is hidden for the same reason: the way out
+     is "Energiehub voltooien" or "Annuleer configuratie" on the box above it. -->
+{#if ehubState.phase === "SELECTING" && data}
+    <FloatingStack testid="ehub-selection-stack">
         <EHubSelectionBanner
+            count={selectionIds.length}
+            {manualMode}
+            floating={false}
+            hasCompany={selectionHasCompany}
             onfinalize={finalizeEnergyHubConfiguration}
             oncancelselection={exitEnergyHub}
             ondismisserror={() => (ehubState.error = null)}
         />
-    {/if}
-    {#if ehubState.tab === "NFATO"}
-        <CapacitySharingModal
-            {gcOptions}
-            onconfirm={confirmCapacitySharing}
-            oncancel={cancelNfato}
-        />
-    {/if}
+        {#if filterOpen}{@render filterPanel(false, false)}{/if}
+    </FloatingStack>
+{:else if filterOpen && data}
+    {@render filterPanel(true, true)}
+{/if}
+
+<!-- The capacity-sharing modal, which only the hub card can open. -->
+{#if ehubState.open && data && ehubState.tab === "NFATO"}
+    <CapacitySharingModal
+        {gcOptions}
+        onconfirm={confirmCapacitySharing}
+        oncancel={cancelNfato}
+    />
 {/if}
 
 {#if customGcState.mode}
@@ -2592,13 +2834,18 @@
 <!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
      receives it as a snippet and knows nothing about the hub itself. -->
 {#snippet ehubCard()}
-    <!-- "Back to main screen" also exits the hub type entirely (back to whatever type's sliders were last
-       shown); "Cancel configuration" on the selection banner only stops the selection and leaves the hub
-       card in place. -->
+    <!-- "Terug naar hoofdscherm" is the ONE way a finished hub comes down: it takes the hub apart and hands
+       the rail back to whatever type's sliders were last shown. Picking another type merely leaves the
+       tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
+       "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
     <EHubCard
         onstart={startEnergyHubConfiguration}
         onreconfigure={reconfigureEnergyHub}
-        onexit={() => setEHubOpen(false)}
+        onexit={() => {
+            exitEnergyHub()
+            setEHubOpen(false)
+        }}
+        hasCompany={selectionHasCompany}
         onfinalize={finalizeEnergyHubConfiguration}
         onaddnfato={openNfatoSettings}
         onremoveall={removeAllCapacitySharing}
@@ -2797,54 +3044,68 @@
         <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
         <div class="panel-dock panel-left pointer-events-auto relative w-full">
             <!-- In FILTER mode (and EHUBSELECTION, which shares this screen) a blocker intercepts clicks over
-           the slider area, with an explanation. -->
-            {#if filterOpen || ehubState.phase === "SELECTING"}
-                <div
-                    class="filter-blocker"
-                    data-testid="filter-blocker"
-                    aria-hidden="true"
-                >
-                    <p>{t("filter.overlay.blockExplanation")}</p>
-                </div>
-            {/if}
-            {#if live && catalog}
-                <ControlPanel
-                    {catalog}
-                    inputTabs={catalogDataset === dataset
-                        ? inputTabs?.[dataset]
-                        : undefined}
-                    bind:sliderValues
-                    oninput={onSliderInput}
-                    oncommit={onSliderCommit}
-                    onscenario={onScenarioPick}
-                    {busy}
-                    {stagedScenario}
-                    onehub={setEHubOpen}
-                    ehubOpen={ehubState.open}
-                    {ehubCard}
-                    ehubTitle={ehubState.phase === "ACTIVE"
-                        ? t("ehub.dashboard.title")
-                        : t("ehub.panel.title")}
-                    onaddcustomgc={startAddCustomGc}
-                    onremovecustomgc={startRemoveCustomGc}
-                    onremoveallcustomgc={removeAllCustomGc}
-                    customGcAssets={customGcState.assets}
-                    {customGcSettings}
-                    {customGcDrawing}
-                    oncustomgccommit={commitCustomGcValue}
-                />
-            {:else}
-                <Panel title="Interactieve sliders">
-                    <p class="text-sm text-muted">
-                        De engine-server draait niet, dus dit is een statische
-                        momentopname.
-                    </p>
-                    <p class="mt-3 text-xs text-faint">
-                        Start <code>powershell spike/tools/run_server.ps1</code>
-                        en herlaad om de sliders live het jaar te laten herrekenen.
-                    </p>
-                </Panel>
-            {/if}
+           the slider area, with an explanation.
+           The blocker sits in THIS wrapper, not in .panel-dock: an absolutely positioned child of a
+           scrolling box is laid out against the box's visible area, so `inset: 0` there covered one
+           screen height and scrolled away from the rest of the rail (#155). The wrapper is the rail's
+           full CONTENT, so `inset: 0` now spans everything there is to cover; the sentence is sticky so
+           it stays in view while the content behind it scrolls. -->
+            <div class="rail-content">
+                {#if filterOpen || ehubState.phase === "SELECTING"}
+                    <div
+                        class="filter-blocker"
+                        data-testid="filter-blocker"
+                        aria-hidden="true"
+                    >
+                        <p>{t("filter.overlay.blockExplanation")}</p>
+                    </div>
+                {/if}
+                {#if live && catalog}
+                    <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
+             same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
+             project's override of the AREA's Electricity page and names ids by hand, so it does not apply
+             to a hub whose document may not serve them. -->
+                    <ControlPanel
+                        {catalog}
+                        inputTabs={!coopId && catalogDataset === dataset
+                            ? inputTabs?.[dataset]
+                            : undefined}
+                        bind:sliderValues
+                        oninput={onSliderInput}
+                        oncommit={onSliderCommit}
+                        onscenario={onScenarioPick}
+                        {busy}
+                        {stagedScenario}
+                        onehub={setEHubOpen}
+                        ehubOpen={ehubState.open}
+                        ehubConfigured={ehubState.phase !== "IDLE"}
+                        {ehubCard}
+                        ehubTitle={ehubState.phase === "ACTIVE"
+                            ? t("ehub.dashboard.title")
+                            : t("ehub.panel.title")}
+                        onaddcustomgc={startAddCustomGc}
+                        onremovecustomgc={startRemoveCustomGc}
+                        onremoveallcustomgc={removeAllCustomGc}
+                        customGcAssets={customGcState.assets}
+                        {customGcSettings}
+                        {customGcDrawing}
+                        oncustomgccommit={commitCustomGcValue}
+                    />
+                {:else}
+                    <Panel title="Interactieve sliders">
+                        <p class="text-sm text-muted">
+                            De engine-server draait niet, dus dit is een
+                            statische momentopname.
+                        </p>
+                        <p class="mt-3 text-xs text-faint">
+                            Start <code>
+                                powershell spike/tools/run_server.ps1
+                            </code>
+                            en herlaad om de sliders live het jaar te laten herrekenen.
+                        </p>
+                    </Panel>
+                {/if}
+            </div>
         </div>
 
         <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
@@ -3016,19 +3277,33 @@
         display: none;
     }
 
-    /* Click-blocker over the scenario/slider area during FILTER mode. */
+    /* The rail's own content box — the positioning context the blocker below measures itself against.
+     It has to be this and not .panel-dock, which scrolls: see the note at its markup. `min-height` keeps
+     the blocker covering the whole rail even when the content is shorter than the window. */
+    .rail-content {
+        position: relative;
+        min-height: 100%;
+    }
+
+    /* Click-blocker over the scenario/slider area during FILTER mode. `inset: 0` covers the whole rail
+     CONTENT (not just the window), so scrolling down stays blocked and blurred. */
     .filter-blocker {
         position: absolute;
         inset: 0;
         z-index: 5;
         display: grid;
-        place-items: center;
+        place-items: start center;
         padding: var(--lux-space-4);
         border-radius: var(--lux-radius-md);
         background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
         backdrop-filter: blur(2px);
     }
+    /* Sticky, so the explanation stays on screen however far down the rail is scrolled. A sticky inset in
+     percent resolves against the SCROLLPORT, so 40% keeps it near the middle of the visible rail — where
+     the old `place-items: center` put it on a rail that fitted the window. */
     .filter-blocker p {
+        position: sticky;
+        top: 40%;
         max-width: 15rem;
         text-align: center;
         font-size: var(--lux-text-xs);

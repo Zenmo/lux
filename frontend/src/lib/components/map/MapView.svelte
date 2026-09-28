@@ -226,15 +226,27 @@
     const GN_RADIUS = ["match", ["get", "type"], "HVMV", 9, 6]
     const GN_RADIUS_SEL = ["match", ["get", "type"], "HVMV", 13, 10]
 
-    // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
-    // raster, never map.setStyle — that would wipe every GeoJSON layer).
-    const OVERLAY_ORDER = [
+    // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
+    // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
+    const NET_LAYERS = [
+        "net-line-solid",
+        "net-line-hv",
+        "net-line-ehv",
+        "net-line-attach",
+    ]
+    // Everything above the cables, bottom to top. The choropleth kaartlagen insert themselves before
+    // 'houses-fill' rather than being added here; their fills are listed so this still names the lowest
+    // shape whichever ground layers a project draws.
+    const GROUND_ORDER = [
         "nbh-fill",
         "nbh-sel-fill",
         "nbh-line",
         "parking-fill",
         "parking-hatch",
         "parking-line",
+        "congestie-fill",
+        "storingen-fill",
+        "feeders-fill",
         "houses-fill",
         "houses-ovl-hatch",
         "houses-sel-fill",
@@ -244,6 +256,10 @@
         "sel-gc",
         "grid-nodes",
     ]
+    // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
+    // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
+    // basemap swap re-inserts the raster under them, not over them.
+    const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
     const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
     // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
     // added after them and would otherwise cover them.
@@ -813,95 +829,105 @@
 
     // Grid layers: lines per voltage class (colour+width+dash). MapLibre can't drive dash from data, so
     // there's a separate line layer per voltage tier (LV/MV solid, HV/EHV dashed). No stations any more —
-    // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any.
-    const NET_LAYERS = [
-        "net-line-solid",
-        "net-line-hv",
-        "net-line-ehv",
-        "net-line-attach",
-    ]
+    // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any. `NET_LAYERS` is at the
+    // top of this file, with the stack order it belongs to.
     function addNetLayers() {
         if (!net || map.getSource("net")) {
             return
         }
         map.addSource("net", { type: "geojson", data: netFC(net) })
+        // The lowest ground layer that exists; with none, the cables are the bottom layer anyway. 'base' is
+        // not in GROUND_ORDER, so this can never put them under the basemap.
+        const before = GROUND_ORDER.find((id) => map.getLayer(id))
         const notAttach = ["!=", ["get", "kind"], "attach"]
         // LV/MV (< 50 kV): solid; colour+width encode voltage.
-        map.addLayer({
-            id: "net-line-solid",
-            type: "line",
-            source: "net",
-            filter: ["all", notAttach, ["<", ["get", "vc"], 50000]],
-            layout: {
-                "line-cap": "round",
-                "line-join": "round",
-                visibility: showNet ? "visible" : "none",
+        map.addLayer(
+            {
+                id: "net-line-solid",
+                type: "line",
+                source: "net",
+                filter: ["all", notAttach, ["<", ["get", "vc"], 50000]],
+                layout: {
+                    "line-cap": "round",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": vcColor(),
+                    "line-width": vcWidth,
+                    "line-opacity": 0.9,
+                },
             },
-            paint: {
-                "line-color": vcColor(),
-                "line-width": vcWidth,
-                "line-opacity": 0.9,
-            },
-        })
+            before,
+        )
         // HV (50-150 kV): thick dashed line.
-        map.addLayer({
-            id: "net-line-hv",
-            type: "line",
-            source: "net",
-            filter: [
-                "all",
-                notAttach,
-                [">=", ["get", "vc"], 50000],
-                ["<", ["get", "vc"], 220000],
-            ],
-            layout: {
-                "line-cap": "butt",
-                "line-join": "round",
-                visibility: showNet ? "visible" : "none",
+        map.addLayer(
+            {
+                id: "net-line-hv",
+                type: "line",
+                source: "net",
+                filter: [
+                    "all",
+                    notAttach,
+                    [">=", ["get", "vc"], 50000],
+                    ["<", ["get", "vc"], 220000],
+                ],
+                layout: {
+                    "line-cap": "butt",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": vcColor(),
+                    "line-width": vcWidth,
+                    "line-opacity": 0.95,
+                    "line-dasharray": [2.2, 1.4],
+                },
             },
-            paint: {
-                "line-color": vcColor(),
-                "line-width": vcWidth,
-                "line-opacity": 0.95,
-                "line-dasharray": [2.2, 1.4],
-            },
-        })
+            before,
+        )
         // EHV (>= 220 kV): thickest, long dashes.
-        map.addLayer({
-            id: "net-line-ehv",
-            type: "line",
-            source: "net",
-            filter: ["all", notAttach, [">=", ["get", "vc"], 220000]],
-            layout: {
-                "line-cap": "butt",
-                "line-join": "round",
-                visibility: showNet ? "visible" : "none",
+        map.addLayer(
+            {
+                id: "net-line-ehv",
+                type: "line",
+                source: "net",
+                filter: ["all", notAttach, [">=", ["get", "vc"], 220000]],
+                layout: {
+                    "line-cap": "butt",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": vcColor(),
+                    "line-width": vcWidth,
+                    "line-opacity": 0.95,
+                    "line-dasharray": [1.6, 1.0],
+                },
             },
-            paint: {
-                "line-color": vcColor(),
-                "line-width": vcWidth,
-                "line-opacity": 0.95,
-                "line-dasharray": [1.6, 1.0],
-            },
-        })
+            before,
+        )
         // Estimated attach bridges: thin dotted grey connection where the reconstruction bridges a gap.
-        map.addLayer({
-            id: "net-line-attach",
-            type: "line",
-            source: "net",
-            filter: ["==", ["get", "kind"], "attach"],
-            layout: {
-                "line-cap": "round",
-                "line-join": "round",
-                visibility: showNet ? "visible" : "none",
+        map.addLayer(
+            {
+                id: "net-line-attach",
+                type: "line",
+                source: "net",
+                filter: ["==", ["get", "kind"], "attach"],
+                layout: {
+                    "line-cap": "round",
+                    "line-join": "round",
+                    visibility: showNet ? "visible" : "none",
+                },
+                paint: {
+                    "line-color": dv("--dv-marker-attach"),
+                    "line-width": 1.2,
+                    "line-opacity": 0.7,
+                    "line-dasharray": [1, 2],
+                },
             },
-            paint: {
-                "line-color": dv("--dv-marker-attach"),
-                "line-width": 1.2,
-                "line-opacity": 0.7,
-                "line-dasharray": [1, 2],
-            },
-        })
+            before,
+        )
     }
     function refreshNet() {
         map.getSource("net")?.setData(netFC(net))

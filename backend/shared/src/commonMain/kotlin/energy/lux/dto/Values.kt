@@ -19,6 +19,7 @@ data class ValuesRequest(
     val scenarioUUID: String? = null,
     /** `inputId -> value`. Ids the catalog does not serve are ignored. */
     val values: Map<String, Double> = emptyMap(),
+    val coopId: String? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }

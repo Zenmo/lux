@@ -14,6 +14,8 @@ import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
+import energy.lux.uiservices.inputs.CompanyInputs
+import energy.lux.uiservices.catalog.CompanyEffects
 import energy.lux.uiservices.scenarios.TripConfiguration
 
 /**
@@ -34,6 +36,10 @@ import energy.lux.uiservices.scenarios.TripConfiguration
  * `ENUM` as a dropdown and this screen draws the same shape as a radio group. So the definition says what a
  * control IS and this file says how it is rendered — which is exactly the split [CatalogMapper] already
  * keeps with `GROUP_ORDER`.
+ * Same document as [CompanyInputs.toMap] — same groups, same 43 controls, same field names — but
+ * built directly as [CompanyResponse] instead of `Map<String, Object>`, so the endpoint call tree
+ * stays strongly typed. The physics readers ([CompanyEffects], [VehicleScenario], [TripConfiguration])
+ * are shared with the legacy path, so the numbers cannot drift from it.
  */
 object CompanyMapper {
 
@@ -48,7 +54,13 @@ object CompanyMapper {
         else -> throw IllegalArgumentException("unknown input kind for ${d.id()}")
     }
 
+    /**
+     * [company] is the catalogue's company category — the screen this document belongs to. Taken as a
+     * parameter rather than reached statically for the same reason [CatalogMapper] takes the whole
+     * catalogue: when the category's 43 controls become `InputDef`s, this is the seam that changes.
+     */
     fun toResponse(
+        company: CompanyInputs,
         em: EnergyModel,
         gc: GridConnection,
         inputs: CompanyInputs,

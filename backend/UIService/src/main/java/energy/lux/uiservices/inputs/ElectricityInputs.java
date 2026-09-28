@@ -1,11 +1,12 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.uiservices.engineinterfaces.electricity.*;
+import energy.lux.uiservices.inputs.engineinterfaces.electricity.*;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.gridconnections.*;
+import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
-
-import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,83 +30,90 @@ public class ElectricityInputs {
 
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
+        List<GridConnection> all = em.f_getAllGridConnections();
 
-        List<InputDef> GCProductionAndGridBatterySliders = createGCProductionAndGridBatteryInputObjects(em);
-        inputObjects.addAll(GCProductionAndGridBatterySliders);
-        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
-        // nothing for the household inputs to read or change, and their ordered collections were never built.
-        if (!em.Houses.isEmpty()) {
-            List<InputDef> householdInputs = createHouseholdInputObjects(em);
-            inputObjects.addAll(householdInputs);
+        inputObjects.addAll(createGCProductionAndGridBatteryInputObjects());
+        if (!getHouses(all).isEmpty()) {
+            inputObjects.addAll(createHouseholdInputObjects(em));
         }
-        if (!em.UtilityConnections.isEmpty()) {
-            List<InputDef> companyInputs = createCompanyInputObjects(em);
-            inputObjects.addAll(companyInputs);
+        if (!getCompanies(all).isEmpty()) {
+            inputObjects.addAll(createCompanyInputObjects(em));
         }
 
         return inputObjects;
     }
 
     /// InputDef Constructors
-    private List<InputDef> createGCProductionAndGridBatteryInputObjects(EnergyModel em) {
+    private List<InputDef> createGCProductionAndGridBatteryInputObjects() {
         List<InputDef> inputObjects = new ArrayList<>();
-        if (getSolarFarmSliderGC(em) != null) {
-            InputDef solarSlider = createDefaultSolarFieldSlider();
-            inputObjects.add(solarSlider);
-        }
-        if (getWindFarmSliderGC(em) != null) {
-            InputDef windSlider = createDefaultWindParkSlider();
-            inputObjects.add(windSlider);
-        }
-        if (getBatterySliderGC(em) != null) {
-            InputDef batterySlider = createDefaultNeighbourhoodBatterySlider();
-            inputObjects.add(batterySlider);
-        }
-        if (!getSolarAndWindFarmSliderGCs(em).isEmpty()) {
-            InputDef GCProductionCurtailmentCheckbox = createGCProductionCurtailmentCheckbox();
-            inputObjects.add(GCProductionCurtailmentCheckbox);
-        }
+        inputObjects.add(createDefaultSolarFieldSlider());
+        inputObjects.add(createDefaultWindParkSlider());
+        inputObjects.add(createDefaultNeighbourhoodBatterySlider());
+        inputObjects.add(createGCProductionCurtailmentCheckbox());
         return inputObjects;
     }
 
     public InputDef createDefaultSolarFieldSlider() {
-        return new InputDef(ElectricitySliderIds.LARGE_SCALE_PV_HA, "Zon op land", "el_collective", 0, 50, 0.1, 0, "ha", InputType.SLIDER, m -> SolarFieldSlider.capacity_ha(
+        return new InputDef(ElectricitySliderIds.LARGE_SCALE_PV_HA, "Zon op land", "el_collective", 0, 50, 0.1, 0, "ha", InputType.SLIDER, (m, gcs) -> SolarFieldSlider.capacity_ha(
                         m,
-                        getSolarFarmSliderGC(m)
+                        getSliderSolarFarm(gcs)
                 )
-                + SolarFieldSlider.nonSliderSolarFields_ha(m, MAIN_SOLAR_SLIDER_GC_ID), (m, v) -> SolarFieldSlider.setSolarField_ha(
+                + SolarFieldSlider.nonSliderSolarFields_ha(
                         m,
-                        Math.max(0, v - SolarFieldSlider.nonSliderSolarFields_ha(m, MAIN_SOLAR_SLIDER_GC_ID)),
-                        List.of(getSolarFarmSliderGC(m))
-        ), m -> SolarFieldSlider.range_MWh(m, getSolarFarmSliderGC(m)));
+                        getSliderSolarFarm(gcs),
+                        getEnergyProductionSites(gcs)
+                ), (m, v, gcs) -> SolarFieldSlider.setSolarField_ha(
+                m,
+                Math.max(
+                        0,
+                        v - SolarFieldSlider.nonSliderSolarFields_ha(
+                                m,
+                                getSliderSolarFarm(gcs),
+                                getEnergyProductionSites(gcs)
+                        )
+                ),
+                List.of(getSliderSolarFarm(gcs))
+        ), (m, gcs) -> SolarFieldSlider.range_MWh(m, getSliderSolarFarm(gcs), getEnergyProductionSites(gcs)));
     }
 
     public InputDef createDefaultWindParkSlider() {
-        return new InputDef(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "Wind op land", "el_collective", 0, 20, 0.1, 0, "MW", InputType.SLIDER, m -> WindFarmSlider.capacity_MW(
-                        getWindFarmSliderGC(m)
-                )
-                + WindFarmSlider.nonSliderWindFarms_MW(m, MAIN_WIND_SLIDER_GC_ID), (m, v) -> WindFarmSlider.setWindTurbines_MW(
-                        m,
-                        Math.max(0, v - WindFarmSlider.nonSliderWindFarms_MW(m, MAIN_WIND_SLIDER_GC_ID)),
-                        List.of(getWindFarmSliderGC(m))
-        ), m -> WindFarmSlider.range_MWh(m, getWindFarmSliderGC(m)));
+        return new InputDef(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "Wind op land", "el_collective", 0, 20, 0.1, 0, "MW", InputType.SLIDER, (m, gcs) -> WindFarmSlider.capacity_MW(getSliderWindFarm(gcs))
+                + WindFarmSlider.nonSliderWindFarms_MW(
+                        getSliderWindFarm(gcs),
+                        getEnergyProductionSites(gcs)
+                ), (m, v, gcs) -> WindFarmSlider.setWindTurbines_MW(
+                m,
+                Math.max(
+                        0,
+                        v - WindFarmSlider.nonSliderWindFarms_MW(
+                                getSliderWindFarm(gcs),
+                                getEnergyProductionSites(gcs)
+                        )
+                ),
+                List.of(getSliderWindFarm(gcs))
+        ), (m, gcs) -> WindFarmSlider.range_MWh(m, getSliderWindFarm(gcs), getEnergyProductionSites(gcs)));
     }
 
     public InputDef createDefaultNeighbourhoodBatterySlider() {
-        return new InputDef(ElectricitySliderIds.GRID_BATTERIES_MWH, "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, "MWh", InputType.SLIDER, m -> GridBatterySlider.capacity_MWh(
-                        getBatterySliderGC(m)
-                )
-                + GridBatterySlider.nonSliderGridBatteries_MWh(m, MAIN_BATTERY_SLIDER_GC_ID), (m, v) -> GridBatterySlider.setGridBatteries_kWh(
-                        m,
-                        Math.max(0, v - GridBatterySlider.nonSliderGridBatteries_MWh(m, MAIN_BATTERY_SLIDER_GC_ID)) * 1000.0,
-                        List.of(getBatterySliderGC(m))
-        ), m -> GridBatterySlider.range_MWh(m, getBatterySliderGC(m)));
+        return new InputDef(ElectricitySliderIds.GRID_BATTERIES_MWH, "Buurtbatterij capaciteit", "el_collective", 0, 1000, 0.1, 0, "MWh", InputType.SLIDER, (m, gcs) -> GridBatterySlider.capacity_MWh(getSliderBattery(gcs))
+                + GridBatterySlider.nonSliderGridBatteries_MWh(
+                        getSliderBattery(gcs),
+                        getGridBatteries(gcs)
+                ), (m, v, gcs) -> GridBatterySlider.setGridBatteries_kWh(
+                m,
+                Math.max(
+                        0,
+                        v - GridBatterySlider.nonSliderGridBatteries_MWh(
+                                getSliderBattery(gcs),
+                                getGridBatteries(gcs)
+                        )
+                ) * 1000.0,
+                List.of(getSliderBattery(gcs))
+        ), (m, gcs) -> GridBatterySlider.range_MWh(m, getSliderBattery(gcs), getGridBatteries(gcs)));
     }
 
     public InputDef createGCProductionCurtailmentCheckbox() {
-        return new InputDef(ElectricitySliderIds.GRID_CURTAILMENT, "Curtailment opwek", "el_collective", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
-                getSolarAndWindFarmSliderGCs(m)
-        ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getSolarAndWindFarmSliderGCs(m)));
+        return new InputDef(ElectricitySliderIds.GRID_CURTAILMENT, "Curtailment opwek", "el_collective", 0, InputType.CHECKBOX, (m, gcs) -> CurtailmentCheckbox.curtailmentActive(getSliderSolarAndWindFarms(gcs)), (m, v, gcs) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getSliderSolarAndWindFarms(gcs)));
     }
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
@@ -134,8 +142,13 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdPVSlider.housePV_pct(getActiveHouses(m)),
-                (m, v) -> HouseholdPVSlider.setPVSystemHouses(m, v, getActiveHouses(m), m.orderedCollections.orderedPVHouses),
+                (m, gcs) -> HouseholdPVSlider.housePV_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> HouseholdPVSlider.setPVSystemHouses(
+                        m,
+                        v,
+                        getActiveHouses(gcs),
+                        m.orderedCollections.orderedPVHouses
+                ),
                 null
         );
     }
@@ -151,8 +164,8 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdBatteriesSlider.houseBattery_pct(getActiveHouses(m)),
-                (m, v) -> HouseholdBatteriesSlider.setHouseholdBatteries(m, v, getActiveHouses(m)),
+                (m, gcs) -> HouseholdBatteriesSlider.houseBattery_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> HouseholdBatteriesSlider.setHouseholdBatteries(m, v, getActiveHouses(gcs)),
                 null
         );
     }
@@ -168,16 +181,14 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdCookingSlider.houseCooking_pct(getActiveHouses(m)),
-                (m, v) -> HouseholdCookingSlider.setElectricCooking(m, v, getActiveHouses(m), this.cookingRng),
+                (m, gcs) -> HouseholdCookingSlider.houseCooking_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> HouseholdCookingSlider.setElectricCooking(m, v, getActiveHouses(gcs), this.cookingRng),
                 null
         );
     }
 
     public InputDef createHouseholdCurtailmentCheckbox() {
-        return new InputDef(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT, "Curtailment opwek", "el_households", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
-                getActiveHouses(m)
-        ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveHouses(m)));
+        return new InputDef(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT, "Curtailment opwek", "el_households", 0, InputType.CHECKBOX, (m, gcs) -> CurtailmentCheckbox.curtailmentActive(getActiveHouses(gcs)), (m, v, gcs) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveHouses(gcs)));
     }
 
     public InputDef createHouseholdDemandIncreaseSlider() {
@@ -191,8 +202,12 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> ElectricityReductionIncreaseSlider.demandIncrease_pct(getActiveHouses(m)),
-                (m, v) -> ElectricityReductionIncreaseSlider.setElectricityDemandIncrease_pct(m, v, getActiveHouses(m)),
+                (m, gcs) -> ElectricityReductionIncreaseSlider.demandIncrease_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> ElectricityReductionIncreaseSlider.setElectricityDemandIncrease_pct(
+                        m,
+                        v,
+                        getActiveHouses(gcs)
+                ),
                 null
         );
     }
@@ -219,9 +234,14 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> CompanyPVSlider.companiesPV_pct(m, getActiveCompanies(m)),
-                (m, v) -> CompanyPVSlider.setCompaniesPV_pct(m, v, getActiveCompanies(m)),
-                m -> CompanyPVSlider.companiesPVRange_pct(m, getActiveCompanies(m))
+                (m, gcs) -> CompanyPVSlider.companyPV_pct(m, getActiveCompanies(gcs)),
+                (m, v, gcs) -> CompanyPVSlider.setPVSystemCompanies(
+                        m,
+                        v,
+                        getActiveCompanies(gcs),
+                        m.orderedCollections.orderedPVCompanies
+                ),
+                null
         );
     }
 
@@ -236,15 +256,17 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> ElectricityReductionIncreaseSlider.demandSavings_pct(getActiveCompanies(m)),
-                (m, v) -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(m, v, getActiveCompanies(m)),
+                (m, gcs) -> ElectricityReductionIncreaseSlider.demandSavings_pct(getActiveCompanies(gcs)),
+                (m, v, gcs) -> ElectricityReductionIncreaseSlider.setElectricityDemandReduction_pct(
+                        m,
+                        v,
+                        getActiveCompanies(gcs)
+                ),
                 null
         );
     }
 
     public InputDef createCompanyCurtailmentCheckbox() {
-        return new InputDef(ElectricitySliderIds.COMPANY_CURTAILMENT, "Curtailment opwek", "el_companies", 0, InputType.CHECKBOX, m -> CurtailmentCheckbox.curtailmentActive(
-                getActiveCompanies(m)
-        ), (m, v) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveCompanies(m)));
+        return new InputDef(ElectricitySliderIds.COMPANY_CURTAILMENT, "Curtailment opwek", "el_companies", 0, InputType.CHECKBOX, (m, gcs) -> CurtailmentCheckbox.curtailmentActive(getActiveCompanies(gcs)), (m, v, gcs) -> CurtailmentCheckbox.setCurtailment(m, v != 0, getActiveCompanies(gcs)));
     }
 }

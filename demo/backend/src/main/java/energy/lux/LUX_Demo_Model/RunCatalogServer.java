@@ -17,8 +17,19 @@ import java.util.Map;
  * <p>Args: [http4kPort] (default 8080).
  */
 public final class RunCatalogServer {
+
+    // Writes the region model's own CSVs from the NL-wide sources before the server starts. Off by default:
+    // it overwrites the generated files in the region project's data folder and nothing reads them yet.
+    private static final boolean CREATE_REGION_MODEL_DATA = false;
+
     public static void main(String[] args) {
         int publicPort = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
+
+        if (CREATE_REGION_MODEL_DATA) {
+            ProjectSettings region = energy.lux.LUX_Demo_Model.region.ProjectSettingsBuilder.getProjectSettings();
+            energy.lux.dataassembler.region.RegionDataAssembler.builder().build()
+                    .assembleData(region.start_year(), region.dataPath(), region.project_name(), energy.lux.LUX_Demo_Model.region.ProjectSettingsBuilder.getSelectedRegions());
+        }
 
         SessionRegistry sessions = createSessionService();
 
@@ -58,7 +69,6 @@ public final class RunCatalogServer {
                         .project(region)
                         .user(regionUser)
                         .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion())
-                        .regionModelDataReader(energy.lux.loader.datareader.regionmodeldatareader.RegionModelDataReader.builder().build())
                         .build()));
 
         SessionRegistry sessions = new SessionRegistry(datasets);

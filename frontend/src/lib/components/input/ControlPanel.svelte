@@ -39,6 +39,9 @@
         onehub = undefined,
         /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
         ehubOpen = false,
+        /** Does a hub EXIST right now? Marks the type button, so a configured hub stays findable from the
+        other three types — leaving the tab no longer takes the hub down (issue #155). */
+        ehubConfigured = false,
         /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
         oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
         ehubCard = undefined,
@@ -120,7 +123,15 @@
             label: "E-hub",
             disabled: !onehub,
             testid: "z1-type-ehub",
-            title: t(onehub ? "controls.ehub.show" : "controls.ehub.notWired"),
+            marked: ehubConfigured,
+            markLabel: t("controls.ehub.configured"),
+            title: t(
+                ehubConfigured
+                    ? "controls.ehub.configured"
+                    : onehub
+                      ? "controls.ehub.show"
+                      : "controls.ehub.notWired",
+            ),
         },
     ])
     const activeType = $derived(ehubSelected ? "ehub" : activeTab)
@@ -201,8 +212,13 @@
         return out
     })
 
-    // Replaces the catalog's grouped/paged Electricity sliders with one page from `sliderIds`, still
-    // followed by the custom-GC settings page when one applies (same as defaultPages below) so a
+    // The number of controls (sliders) to put on a page inside a tab.
+    // This only kicks in if the default control collection is overridden in the project.
+    const OVERRIDE_PAGE_SIZE = 5
+
+    // Replaces the catalog's grouped/paged Electricity sliders with `sliderIds` chunked into pages of
+    // OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them apart),
+    // still followed by the custom-GC settings page when one applies (same as defaultPages below) so a
     // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
     // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
     const overridePages = $derived.by(() => {
@@ -210,6 +226,7 @@
         if (!tab) {
             return null
         }
+
         const sliders = []
         for (const id of tab.sliderIds) {
             const def = sliderDefs[id]
@@ -221,15 +238,20 @@
             }
             sliders.push(def)
         }
+
         if (sliders.length === 0) {
             return null
         }
-        const page = {
-            id: `inputTabs:${ELECTRICITY_TAB_ID}`,
-            label: tab.label,
-            sliders,
+
+        const pages = []
+        for (let i = 0; i < sliders.length; i += OVERRIDE_PAGE_SIZE) {
+            pages.push({
+                id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
+                label: tab.label,
+                sliders: sliders.slice(i, i + OVERRIDE_PAGE_SIZE),
+            })
         }
-        return customGcPage ? [page, customGcPage] : [page]
+        return customGcPage ? [...pages, customGcPage] : pages
     })
 
     // The normal, catalog-driven pages for the active tab: one per group, plus any placeholder group not
@@ -575,6 +597,7 @@
             page="ehub"
             title={ehubTitle}
             testid="z1-card-ehub"
+            scroll
             {busy}
         >
             {@render ehubCard()}
@@ -587,6 +610,7 @@
             page={page.id}
             title={page.label}
             tight
+            scroll
             {busy}
         >
             {#if page.custom}
@@ -886,11 +910,25 @@
         gap: var(--lux-space-2);
     }
 
+    /* THE SLIDERS SCROLL, NOT THE COLUMN. The rail was the only scroller here, so reaching the last
+     slider scrolled Scenario and the type buttons off the top — with the rail's scrollbar hidden (see
+     App.svelte), nothing said so. The column is the rail's height now and the card takes what is left,
+     its body scrolling inside (TypeCard's `scroll`). Only from `lg`: below that the app stacks and the
+     page scrolls, which is right on a narrow screen. */
+    @media (min-width: 1024px) {
+        .z1 {
+            height: 100%;
+            min-height: 0;
+        }
+    }
+
     /* corner-audit: exempt — plain, uniform rounded corners for this panel, not the app's house-corner
-     cut (--lux-radius-lg is `14px 0 14px 14px`); redesign (issue #225 follow-up) direction. */
+     cut (--lux-radius-lg is `14px 0 14px 14px`); redesign (issue #225 follow-up) direction.
+     `flex: none`: neither block gives up height to the card below, which has a floor of its own. */
     .z1-scenario,
     .z1-typepanel {
         border-radius: 14px;
+        flex: none;
     }
 
     /* No card-level padding: the header has its own, and every row below carries its own too (full-bleed

@@ -29,6 +29,7 @@
     import InfoPopover from "../common/InfoPopover.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import CapexConfigModal from "../input/CapexConfigModal.svelte"
+    import ProfileExportDialog from "./ProfileExportDialog.svelte"
     import NetloadHeatmap from "../map/NetloadHeatmap.svelte"
     import { HEAT_SCALES, type HeatScaleId } from "../../netloadHeatmap.js"
     import {
@@ -60,6 +61,8 @@
         co2MonthlyOption,
         co2PieOption,
         co2TotalKg,
+        co2CarrierColorVar,
+        ecName,
         assetName,
         energyCostsOption,
         energyCostsTotals,
@@ -137,6 +140,8 @@
         busy = false,
         previewing = false,
         scenarioName = null,
+        dataset = "",
+        live = false,
         fit = "dock",
         outerEl = undefined,
         reflow = 0,
@@ -151,6 +156,10 @@
         previewing?: boolean
         /** Display name of the scenario on screen, for export filenames. Null on Custom and while unknown. */
         scenarioName?: string | null
+        /** Which dataset the export reads a group's members from. */
+        dataset?: string
+        /** Is an engine answering? The export's per-connection option reads each member live. */
+        live?: boolean
         fit?: "dock" | "width"
         /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
         outerEl?: HTMLElement | undefined
@@ -574,6 +583,11 @@
             ? sel.carrier
             : "ELECTRICITY",
     )
+    const co2CarrierLabel = $derived(
+        co2Effective === "Totaal"
+            ? t("common.allCarriers")
+            : ecName(co2Effective),
+    )
     const ecEffective = $derived<string>(
         sel.carrier
             && (sel.carrier === "Totaal" || ecCarriers.includes(sel.carrier))
@@ -858,10 +872,11 @@
             ]
         }
         if (c === "co2" && co2Carriers.length > 0) {
+            const kilograms = co2TotalKg(data.co2, co2Effective)
             return [
                 {
                     label: t("results.co2.kpiLabel"),
-                    value: fmt2f(co2TotalKg(data.co2, co2Effective) / 1000),
+                    value: fmt2f(kilograms / 1000),
                     unit: "ton",
                     featured: true,
                 },
@@ -1132,6 +1147,24 @@
             }))
             return g
         }
+        if (c === "co2" && co2Effective === "Totaal") {
+            const allCarriersKg = co2TotalKg(data.co2, "Totaal")
+            g.co2 = (data.co2?.carriers ?? []).map((carrier) => {
+                const name = ecName(carrier.carrier ?? "?")
+                const carrierKg = carrier.total_kg ?? 0
+                return {
+                    label: name,
+                    colorVar: co2CarrierColorVar(carrier.carrier ?? ""),
+                    toggle: name,
+                    value: `${fmt2f(carrierKg / 1000)} ton`,
+                    share:
+                        allCarriersKg > 0
+                            ? `${fmt1((carrierKg / allCarriersKg) * 100)} %`
+                            : "",
+                }
+            })
+            return g
+        }
         return g
     })
     /** Every row once, panels flattened away — the search index lists names, not places. */
@@ -1345,6 +1378,7 @@
         void sel.chart
         void sel.view
         void sel.page
+        void sel.carrier
         void splitOn
         hiddenSeries = []
     })
@@ -1785,12 +1819,33 @@
         }
     })
 
+    /**
+     * Profielen only, where the AnyLogic menu lived. Gated on there being something to write, not on the chart
+     * alone: a scope with no series at all would open a dialog whose every row is disabled.
+     */
+    const canExportProfiles = $derived(
+        sel.chart === "profielen"
+            && ((data.yearBalance_kW?.length ?? 0) > 0
+                || (data.carrierBalances?.length ?? 0) > 0
+                || (data.assetFlows?.length ?? 0) > 0),
+    )
+    let exportOpen = $state(false)
+    // Close on a new chart or scope — the dialog would otherwise describe the old reading. Keyed on those and
+    // not on `data`, which a recompute replaces without changing what the reader is looking at.
+    $effect(() => {
+        void sel.chart
+        void scopeKind
+        void scopeId
+        exportOpen = false
+    })
+
     const hasTools = $derived(
         hasPointerTools
             || canLockY
             || csvAction != null
             || chartInfo != null
-            || canShadows,
+            || canShadows
+            || canExportProfiles,
     )
 
     /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
@@ -1931,6 +1986,20 @@
                             onclick={csvAction.run}
                         >
                             {@html icon("export", 15)}
+                        </button>
+                    {/if}
+                    <!-- Beside the CSV button rather than replacing it: that one is a single series, this is the
+               workbook the AnyLogic menu wrote. The icons and tooltips tell them apart. -->
+                    {#if canExportProfiles}
+                        <button
+                            type="button"
+                            class="rc-tool"
+                            data-testid="prof-export-open"
+                            title={t("export.tool")}
+                            aria-label={t("export.tool")}
+                            onclick={() => (exportOpen = true)}
+                        >
+                            {@html icon("sheet", 15)}
                         </button>
                     {/if}
                     {#if chartInfo}<InfoPopover
@@ -2350,32 +2419,44 @@
                         </p>
                     {/if}
                 {:else if sel.chart === "co2"}
-                    {#if co2Carriers.length === 0}
+                    {#if !data.co2}
+                        <p class="rc-empty__note">{t("results.co2.noData")}</p>
+                    {:else if co2Carriers.length === 0}
                         <p class="rc-empty__note">
                             {t("results.co2.emptyTitle")}
                         </p>
-                    {:else if co2Effective === "Totaal" && sel.view === "verdeling"}
-                        <p class="rc-note">{t("results.co2.pieCaption")}</p>
-                        <ChartPanel
-                            build={() => co2PieOption(data.co2)}
-                            height={chartH("co2")}
-                            label={`${t("results.chartTitle.co2")} ${t("common.allCarriers")}`}
-                        />
+                    {:else if co2Effective === "Totaal" && (sel.view === "verdeling" || !isFullYear)}
+                        <!-- A run shorter than a year has no monthly picture, so Totaal falls back to the split across carriers. -->
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.pie")}</p>
+                            <ChartPanel
+                                build={() => co2PieOption(data.co2)}
+                                height={chartH("co2")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.co2")} ${t("common.allCarriers")}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.co2 ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {:else if isFullYear}
-                        <p class="rc-note">
-                            {tf("results.co2.monthlyCaption", {
-                                suffix:
-                                    co2Effective === "Totaal"
-                                        ? t("results.co2.allCarriersSuffix")
-                                        : "",
-                            })}
-                        </p>
-                        <ChartPanel
-                            build={() =>
-                                co2MonthlyOption(data.co2, co2Effective)}
-                            height={chartH("co2")}
-                            label={`${t("results.chartTitle.co2")} ${co2Effective}`}
-                        />
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
+                            <ChartPanel
+                                build={() =>
+                                    co2MonthlyOption(data.co2, co2Effective)}
+                                height={chartH("co2")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.co2")} ${co2CarrierLabel}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.co2 ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {/if}
                 {:else if sel.chart === "energyCosts"}
                     {#if !data.costs?.energy || ecCarriers.length === 0}
@@ -2519,6 +2600,15 @@
         </div>
         <!-- .rc-canvas — deliberately not re-indenting the body it wraps, so adding the frame stayed a
                     two-line change instead of a 300-line reflow of everything inside it. -->
+
+        <!-- Outside .rc-canvas: a modal over the page, not part of the picture. -->
+        <ProfileExportDialog
+            open={exportOpen}
+            {data}
+            {dataset}
+            {live}
+            onclose={() => (exportOpen = false)}
+        />
     {/if}
 </div>
 

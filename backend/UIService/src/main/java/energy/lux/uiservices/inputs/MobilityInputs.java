@@ -3,20 +3,22 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.engine.gridconnections.GCUtility;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.temporary.LoaderRandom;
-
-import static energy.lux.uiservices.inputs.GridConnectionGetters.*;
-import energy.lux.uiservices.engineinterfaces.mobility.HouseholdPrivateEVSlider;
-import energy.lux.uiservices.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
-import energy.lux.uiservices.engineinterfaces.mobility.PublicChargerSlider;
-import energy.lux.uiservices.engineinterfaces.mobility.SmartChargingInput;
-import energy.lux.uiservices.engineinterfaces.mobility.V2GInputs;
-import energy.lux.uiservices.engineinterfaces.mobility.VehicleMixSliders;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.HouseholdPrivateEVSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.PublicChargerSlider;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.SmartChargingInput;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.V2GInputs;
+import energy.lux.uiservices.inputs.engineinterfaces.mobility.VehicleMixSliders;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class MobilityInputs {
@@ -45,15 +47,13 @@ public class MobilityInputs {
     /// Input Def Constructors
     public List<InputDef> createDefaultInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        // Same gates as createOrderedCollections above, and for the same reason: a project without houses has
-        // nothing for the household inputs to read or change, and their ordered collections were never built.
-        if (!em.Houses.isEmpty()) {
-            List<InputDef> householdInputs = createHouseholdInputObjects(em);
-            inputObjects.addAll(householdInputs);
+        // The page gate, asked once of the loaded model — see ElectricityInputs.
+        List<GridConnection> all = em.f_getAllGridConnections();
+        if (!getHouses(all).isEmpty()) {
+            inputObjects.addAll(createHouseholdInputObjects(em));
         }
-        if (!em.UtilityConnections.isEmpty()) {
-            List<InputDef> companyInputs = createCompanyInputObjects(em);
-            inputObjects.addAll(companyInputs);
+        if (!getCompanies(all).isEmpty()) {
+            inputObjects.addAll(createCompanyInputObjects(em));
         }
 
         return inputObjects;
@@ -61,24 +61,20 @@ public class MobilityInputs {
 
     private List<InputDef> createHouseholdInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
+        List<GridConnection> all = em.f_getAllGridConnections();
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.
-        if (hasPrivateParkedCars(em)) {
-            InputDef privateEVSlider = createHouseholdPrivateEVSlider();
-            inputObjects.add(privateEVSlider);
-            InputDef privateEVChargingAttitude = createHouseholdPrivateEVChargingAttitude();
-            inputObjects.add(privateEVChargingAttitude);
-            InputDef privateEVV2GCapabilitySlider = createHouseholdPrivateEVV2GCapabilitySlider();
-            inputObjects.add(privateEVV2GCapabilitySlider);
-            InputDef privateEVV2GActivationCheckbox = createHouseholdPrivateEVV2GActivationCheckbox();
-            inputObjects.add(privateEVV2GActivationCheckbox);
+        if (hasPrivateParkedCars(getHouses(all))) {
+            inputObjects.add(createHouseholdPrivateEVSlider());
+            inputObjects.add(createHouseholdPrivateEVChargingAttitude());
+            inputObjects.add(createHouseholdPrivateEVV2GCapabilitySlider());
+            inputObjects.add(createHouseholdPrivateEVV2GActivationCheckbox());
         }
-        // Presence-gated like the vehicle-class sliders below: no chargers means no "Publieke laadpalen" page,
-        // rather than a page of controls that cannot move anything.
-        if (!em.PublicChargers.isEmpty()) {
-            List<InputDef> publicChargerInputs = createPublicChargerInputObjects(em);
-            inputObjects.addAll(publicChargerInputs);
+        // Gated like the vehicle-class sliders below: no chargers in the dataset means no "Publieke
+        // laadpalen" page, rather than a page of controls that cannot move anything.
+        if (!getPublicChargers(all).isEmpty()) {
+            inputObjects.addAll(createPublicChargerInputObjects(em));
         }
         return inputObjects;
     }
@@ -94,11 +90,11 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> HouseholdPrivateEVSlider.housePrivateEV_pct(getActiveHouses(m)),
-                (m, v) -> HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(
+                (m, gcs) -> HouseholdPrivateEVSlider.housePrivateEV_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(
                         m,
                         v,
-                        getActiveHouses(m),
+                        getActiveHouses(gcs),
                         m.orderedCollections.orderedVehiclesPrivateParking,
                         this.privateParkingSliderRng
                 ),
@@ -113,8 +109,15 @@ public class MobilityInputs {
                 "mob_households1",
                 0,
                 InputType.ENUM,
-                m -> SmartChargingInput.chargingStrategyIndexHouseholdPrivateParking(getActiveHouses(m), CHARGING_OPTIONS),
-                (m, v) -> SmartChargingInput.setChargingAttitude(m, attitudeForIndex((int) v, false), getActiveHouses(m)),
+                (m, gcs) -> SmartChargingInput.chargingStrategyIndexHouseholdPrivateParking(
+                        getActiveHouses(gcs),
+                        CHARGING_OPTIONS
+                ),
+                (m, v, gcs) -> SmartChargingInput.setChargingAttitude(
+                        m,
+                        attitudeForIndex((int) v, false),
+                        getActiveHouses(gcs)
+                ),
                 CHARGING_OPTIONS
         );
     }
@@ -130,16 +133,19 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> V2GInputs.evV2GCapable_pct(getActiveHouses(m)),
-                (m, v) -> V2GInputs.setV2GEVCapabilities_pct(m, v, getActiveHouses(m), m.orderedCollections.orderedVehiclesPrivateParking),
+                (m, gcs) -> V2GInputs.evV2GCapable_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> V2GInputs.setV2GEVCapabilities_pct(
+                        m,
+                        v,
+                        getActiveHouses(gcs),
+                        m.orderedCollections.orderedVehiclesPrivateParking
+                ),
                 null
         );
     }
 
     private InputDef createHouseholdPrivateEVV2GActivationCheckbox() {
-        return new InputDef("household_v2g_private_active", "Activeer V2G", "mob_households1", 0, InputType.CHECKBOX, m -> V2GInputs.v2gActivePrivateParking(
-                getActiveHouses(m)
-        ), (m, v) -> V2GInputs.activateV2G(m, v != 0, getActiveHouses(m)));
+        return new InputDef("household_v2g_private_active", "Activeer V2G", "mob_households1", 0, InputType.CHECKBOX, (m, gcs) -> V2GInputs.v2gActivePrivateParking(getActiveHouses(gcs)), (m, v, gcs) -> V2GInputs.activateV2G(m, v != 0, getActiveHouses(gcs)));
     }
 
     /// The "Publieke laadpalen" page (mob_households2). The whole charger pool is read, active and paused
@@ -171,8 +177,13 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> PublicChargerSlider.publicChargerActive_pct(getAllPublicChargers(m)),
-                (m, v) -> PublicChargerSlider.setPublicChargers_pct(m, v, getAllPublicChargers(m), m.orderedCollections.orderedPublicChargers),
+                (m, gcs) -> PublicChargerSlider.publicChargerActive_pct(getPublicChargers(gcs)),
+                (m, v, gcs) -> PublicChargerSlider.setPublicChargers_pct(
+                        m,
+                        v,
+                        getPublicChargers(gcs),
+                        m.orderedCollections.orderedPublicChargers
+                ),
                 null
         );
     }
@@ -184,13 +195,16 @@ public class MobilityInputs {
                 "mob_households2",
                 0,
                 InputType.ENUM,
-                m -> SmartChargingInput.chargingStrategyIndexPublicChargers(getAllPublicChargers(m), CHARGING_OPTIONS),
-                    (m, v) -> {
+                (m, gcs) -> SmartChargingInput.chargingStrategyIndexPublicChargers(
+                        getPublicChargers(gcs),
+                        CHARGING_OPTIONS
+                ),
+                    (m, v, gcs) -> {
                         // The reader reports the sentinel index for "Gevarieerd", a state you can read but not set;
                         // attitudeForIndex maps it to null and f_addChargingManagement would throw on it.
                         OL_ChargingAttitude attitude = attitudeForIndex((int) v, true);
                         if (attitude != null) {
-                            SmartChargingInput.setChargingAttitude(m, attitude, getAllPublicChargers(m));
+                            SmartChargingInput.setChargingAttitude(m, attitude, getPublicChargers(gcs));
                         }
                     },
                 CHARGING_OPTIONS
@@ -208,8 +222,13 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> V2GInputs.chargerV1GCapable_pct(getAllPublicChargers(m)),
-                (m, v) -> V2GInputs.setV1GChargerCapabilities_pct(m, v, getAllPublicChargers(m), m.orderedCollections.orderedV1GChargers),
+                (m, gcs) -> V2GInputs.chargerV1GCapable_pct(getPublicChargers(gcs)),
+                (m, v, gcs) -> V2GInputs.setV1GChargerCapabilities_pct(
+                        m,
+                        v,
+                        getPublicChargers(gcs),
+                        m.orderedCollections.orderedV1GChargers
+                ),
                 null
         );
     }
@@ -225,18 +244,21 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> V2GInputs.chargerV2GCapable_pct(getAllPublicChargers(m)),
-                (m, v) -> V2GInputs.setV2GChargerCapabilities_pct(m, v, getAllPublicChargers(m), m.orderedCollections.orderedV2GChargers),
+                (m, gcs) -> V2GInputs.chargerV2GCapable_pct(getPublicChargers(gcs)),
+                (m, v, gcs) -> V2GInputs.setV2GChargerCapabilities_pct(
+                        m,
+                        v,
+                        getPublicChargers(gcs),
+                        m.orderedCollections.orderedV2GChargers
+                ),
                 null
         );
     }
 
     private InputDef createPublicChargerV2GActivationCheckbox() {
-        return new InputDef("household_v2g_chargers_active", "Activeer V2G", "mob_households2", 0, InputType.CHECKBOX, m -> V2GInputs.v2gActiveChargers(
-                getAllPublicChargers(m)
-        ), // Over ALL chargers, not just the active ones: the source reads f_getAll... here where the two
+        return new InputDef("household_v2g_chargers_active", "Activeer V2G", "mob_households2", 0, InputType.CHECKBOX, (m, gcs) -> V2GInputs.v2gActiveChargers(getPublicChargers(gcs)), // Over ALL chargers, not just the active ones: the source reads f_getAll... here where the two
         // capability sliders above read f_getActive...
-        (m, v) -> V2GInputs.activateV2G(m, v != 0, getAllPublicChargers(m)));
+        (m, v, gcs) -> V2GInputs.activateV2G(m, v != 0, getPublicChargers(gcs)));
     }
 
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
@@ -247,18 +269,17 @@ public class MobilityInputs {
     }
 
     private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em) {
+        // One vehicle class, one condition: a project whose companies own no truck serves no truck sliders.
+        List<GCUtility> all = getCompanies(em.f_getAllGridConnections());
         List<InputDef> sliders = new ArrayList<>();
-        if (hasCompanyVehicles(em, OL_VehicleType.CAR)) {
-            List<InputDef> companyCarSliders = createCompanyCarSliders();
-            sliders.addAll(companyCarSliders);
+        if (hasCompanyVehicles(all, OL_VehicleType.CAR)) {
+            sliders.addAll(createCompanyCarSliders());
         }
-        if (hasCompanyVehicles(em, OL_VehicleType.VAN)) {
-            List<InputDef> companyVanSliders = createCompanyVanSliders();
-            sliders.addAll(companyVanSliders);
+        if (hasCompanyVehicles(all, OL_VehicleType.VAN)) {
+            sliders.addAll(createCompanyVanSliders());
         }
-        if (hasCompanyVehicles(em, OL_VehicleType.TRUCK)) {
-            List<InputDef> companyTruckSliders = createCompanyTruckSliders();
-            sliders.addAll(companyTruckSliders);
+        if (hasCompanyVehicles(all, OL_VehicleType.TRUCK)) {
+            sliders.addAll(createCompanyTruckSliders());
         }
         return sliders;
     }
@@ -285,16 +306,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
@@ -313,11 +334,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(m, getActiveCompanies(m), OL_VehicleType.CAR, OL_EnergyCarriers.ELECTRICITY),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
+                        m,
+                        getActiveCompanies(gcs),
+                        OL_VehicleType.CAR,
+                        OL_EnergyCarriers.ELECTRICITY
+                ),
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
@@ -336,11 +362,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(m, getActiveCompanies(m), OL_VehicleType.CAR, OL_EnergyCarriers.HYDROGEN),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
+                        m,
+                        getActiveCompanies(gcs),
+                        OL_VehicleType.CAR,
+                        OL_EnergyCarriers.HYDROGEN
+                ),
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.CAR,
                         OL_EnergyCarriers.HYDROGEN
                 ),
@@ -368,16 +399,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
@@ -396,11 +427,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(m, getActiveCompanies(m), OL_VehicleType.VAN, OL_EnergyCarriers.ELECTRICITY),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
+                        m,
+                        getActiveCompanies(gcs),
+                        OL_VehicleType.VAN,
+                        OL_EnergyCarriers.ELECTRICITY
+                ),
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.VAN,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
@@ -430,16 +466,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
                         m,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.PETROLEUM_FUEL
                 ),
@@ -458,11 +494,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(m, getActiveCompanies(m), OL_VehicleType.TRUCK, OL_EnergyCarriers.ELECTRICITY),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
+                        m,
+                        getActiveCompanies(gcs),
+                        OL_VehicleType.TRUCK,
+                        OL_EnergyCarriers.ELECTRICITY
+                ),
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.ELECTRICITY
                 ),
@@ -481,11 +522,16 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> VehicleMixSliders.vehicleMix_pct(m, getActiveCompanies(m), OL_VehicleType.TRUCK, OL_EnergyCarriers.HYDROGEN),
-                (m, v) -> VehicleMixSliders.setVehicleMix_pct(
+                (m, gcs) -> VehicleMixSliders.vehicleMix_pct(
+                        m,
+                        getActiveCompanies(gcs),
+                        OL_VehicleType.TRUCK,
+                        OL_EnergyCarriers.HYDROGEN
+                ),
+                (m, v, gcs) -> VehicleMixSliders.setVehicleMix_pct(
                         m,
                         v,
-                        getActiveCompanies(m),
+                        getActiveCompanies(gcs),
                         OL_VehicleType.TRUCK,
                         OL_EnergyCarriers.HYDROGEN
                 ),
@@ -494,12 +540,11 @@ public class MobilityInputs {
     }
 
     public InputDef createCompanySmartChargingCheckbox() {
-        return new InputDef("company_spread_charging", "Slim laden bedrijfs-EVs", "mob_companies1", 0, InputType.CHECKBOX, m -> SmartChargingInput.companySmartChargingOn(
-                getActiveCompanies(m)
-        ), (m, v) -> SmartChargingInput.setChargingAttitude(
+        return new InputDef("company_spread_charging", "Slim laden bedrijfs-EVs", "mob_companies1", 0, InputType.CHECKBOX, (m, gcs) -> SmartChargingInput.companySmartChargingOn(getActiveCompanies(gcs)), (m, v, gcs) -> SmartChargingInput.setChargingAttitude(
                 m,
                 v != 0 ? OL_ChargingAttitude.MAX_POWER : OL_ChargingAttitude.SIMPLE,
-                getActiveCompanies(m)));
+                getActiveCompanies(gcs)
+        ));
     }
 
     public InputDef createCompanyDemandReductionSlider() {
@@ -513,19 +558,22 @@ public class MobilityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                m -> MobilityReductionIncreaseSlider.transportSavings_pct(getActiveCompanies(m)),
-                (m, v) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(m, v, getActiveCompanies(m)),
+                (m, gcs) -> MobilityReductionIncreaseSlider.transportSavings_pct(getActiveCompanies(gcs)),
+                (m, v, gcs) -> MobilityReductionIncreaseSlider.setMobilityDemandReduction_pct(
+                        m,
+                        v,
+                        getActiveCompanies(gcs)
+                ),
                 null
         );
     }
 
     /// Helper Functions
-
     /**
      * True if any driveway ({@code p_eigenOprit}) house owns a vehicle — gates the private-parking page.
      */
-    private static boolean hasPrivateParkedCars(EnergyModel em) {
-        for (GCHouse h : em.Houses) {
+    private static boolean hasPrivateParkedCars(List<GCHouse> houses) {
+        for (GCHouse h : houses) {
             if (h.p_eigenOprit && !h.c_vehicleAssets.isEmpty()) {
                 return true;
             }
@@ -533,8 +581,8 @@ public class MobilityInputs {
         return false;
     }
 
-    private static boolean hasCompanyVehicles(EnergyModel em, OL_VehicleType type) {
-        for (GCUtility gc : em.UtilityConnections) {
+    private static boolean hasCompanyVehicles(List<GCUtility> companies, OL_VehicleType type) {
+        for (GCUtility gc : companies) {
             for (I_Vehicle v : gc.c_vehicleAssets) {
                 if (v.getVehicleType() == type) {
                     return true;

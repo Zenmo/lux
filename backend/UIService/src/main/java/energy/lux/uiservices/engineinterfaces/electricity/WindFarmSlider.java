@@ -8,8 +8,10 @@ import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 
 public class WindFarmSlider {
-    // Reader
     public static double capacity_MW(GCEnergyProduction gc) {
+        if (gc == null) {
+            return 0;
+        }
         double capacity_kW = 0;
         for (J_EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
@@ -20,15 +22,18 @@ public class WindFarmSlider {
     }
 
     // Range Reader
-    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc) {
-        double min = nonSliderWindFarms_MW(em, gc.p_gridConnectionID);
+    public static double[] range_MWh(EnergyModel em, GCEnergyProduction gc, List<GCEnergyProduction> productionSites) {
+        double min = nonSliderWindFarms_MW(gc, productionSites);
         return new double[] {min, min + 20};
     }
 
-    public static double nonSliderWindFarms_MW(EnergyModel em, String mainSliderGCId) {
+    public static double nonSliderWindFarms_MW(
+            GCEnergyProduction sliderGC,
+            List<GCEnergyProduction> productionSites
+    ) {
         double total_MW = 0;
-        for (GCEnergyProduction gc : em.EnergyProductionSites) {
-            if (!(mainSliderGCId.equals(gc.p_gridConnectionID)) && gc.f_isActive()) {
+        for (GCEnergyProduction gc : productionSites) {
+            if (gc != sliderGC && gc.f_isActive()) {
                 total_MW += capacity_MW(gc);
             }
         }

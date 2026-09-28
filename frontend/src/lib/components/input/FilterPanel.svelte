@@ -31,6 +31,8 @@
         promptText = null as string | null,
         awaitingLoop = false,
         canClearManual = false,
+        floating = true,
+        closable = true,
         onpick,
         onremove,
         onclearall,
@@ -64,6 +66,10 @@
         awaitingLoop?: boolean
         /** the open manual session has clicks to take back — false outside manual mode, and before a click */
         canClearManual?: boolean
+        /** `false` when a FloatingStack places this panel instead of the panel placing itself */
+        floating?: boolean
+        /** `false` drops the ✕ — the energy-hub selection screen owns the way out of its own picker */
+        closable?: boolean
         onpick?: (id: FilterId, arg?: string) => void
         onremove?: (key: string) => void
         onclearall?: () => void
@@ -128,6 +134,7 @@
 
 <aside
     class="fp pointer-events-auto"
+    class:fp--docked={!floating}
     data-testid="filter-panel"
     data-active-filters={active.map(activeKey).join(",")}
     data-selection-count={selectionIds.length}
@@ -137,6 +144,7 @@
         title={t("filter.panel.title")}
         closeLabel={t("filter.panel.close")}
         closeTestid="filter-close"
+        {closable}
         onclose={() => onclose?.()}
     />
 
@@ -446,6 +454,17 @@
         .fp {
             left: var(--lux-dock-left-clear);
         }
+    }
+    /* Placed by a FloatingStack instead of by itself — it keeps its own skin and drops its geometry.
+     Must stay AFTER the media query above: same specificity, so source order decides. */
+    .fp--docked {
+        position: static;
+        left: auto;
+        top: auto;
+        z-index: auto;
+        width: auto;
+        max-height: none;
+        overflow-y: visible;
     }
 
     .fp__sub {

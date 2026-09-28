@@ -20,6 +20,10 @@
         readonly disabled?: boolean
         readonly title?: string
         readonly testid?: string
+        /** This tab holds something live right now — drawn as a dot, so it is findable while another tab is open. */
+        readonly marked?: boolean
+        /** What the dot means, for screen readers. Required for the dot to carry any meaning at all. */
+        readonly markLabel?: string
     }
 
     let {
@@ -65,8 +69,18 @@
             title={tab.title}
             onclick={() => onpick(tab.id)}
         >
-            <span class="type__icon"><TypeIcon id={tab.type} /></span>
+            <span class="type__icon"><TypeIcon id={tab.type} size={24} /></span>
             <span class="type__label">{tab.label}</span>
+            {#if tab.marked}
+                <span
+                    class="type__dot"
+                    data-testid="type-tab-dot"
+                    aria-hidden="true"
+                ></span>
+                {#if tab.markLabel}<span class="type__sr">
+                        {tab.markLabel}
+                    </span>{/if}
+            {/if}
         </button>
     {/each}
 </div>
@@ -85,6 +99,7 @@
         padding: 3px;
     }
     .type {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -106,14 +121,41 @@
     .type[aria-disabled="true"] {
         opacity: 0.55;
     }
+    /* 24px of glyph in a stated 25px box, so the four labels start on the same line whatever the svg. */
     .type__icon {
         display: grid;
         place-items: center;
-        height: 20px;
+        height: 25px;
     }
     .type__label {
         text-align: center;
         overflow-wrap: anywhere;
+    }
+    /* "There is something in here" — visible from any other tab, with a ring so it reads on the active
+     fill as well as on the groove. The word behind it is .type__sr, never colour alone. */
+    .type__dot {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 7px;
+        height: 7px;
+        border-radius: var(--lux-radius-full);
+        background: var(--lux-accent-fill);
+        box-shadow: 0 0 0 2px var(--lux-surface-2);
+    }
+    .type[aria-selected="true"] .type__dot {
+        background: var(--lux-type-ink);
+        box-shadow: none;
+    }
+    .type__sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 
     /* Inactive: the icon carries the type's own colour, so the row reads as four different things before

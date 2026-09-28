@@ -240,6 +240,8 @@
             {busy}
             {previewing}
             {scenarioName}
+            {dataset}
+            {live}
             {reflow}
             fit="dock"
             outerEl={rootEl}

@@ -1,17 +1,10 @@
 package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.gridconnections.GridConnection;
 
 import java.util.List;
 
-/**
- * The metadata the frontend needs to render the input field, plus two engine-side function references
- * - a {@link Reader} that reports the slider's CURRENT value from live model state, and
- * - an {@link Effect} that applies a new value by calling the faithful engine-interface mutation.
- *
- * <p>The typed {@code GET /catalog} mapper ({@code energy.lux.mapper.CatalogMapper}) reads the record
- * components directly, so the endpoint call tree stays strongly typed.
- */
 public record InputDef(
     String id,
     String label,
@@ -66,16 +59,16 @@ public record InputDef(
 
     @FunctionalInterface
     public interface Reader {
-        double read(EnergyModel em);
+        double read(EnergyModel em, List<GridConnection> gridConnections);
     }
 
     @FunctionalInterface
     public interface Effect {
-        void apply(EnergyModel em, double value);
+        void apply(EnergyModel em, double value, List<GridConnection> gridConnections);
     }
 
     @FunctionalInterface
     public interface RangeReader {
-        double[] read(EnergyModel em);
+        double[] read(EnergyModel em, List<GridConnection> gridConnections);
     }
 }

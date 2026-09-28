@@ -23,8 +23,6 @@ import java.util.Map;
  */
 class CsvRowReader implements RowReader {
 
-    private static final String NOT_AVAILABLE = "n.a.";
-
     private final BufferedReader reader;
     private final Map<String, Integer> headerIndex = new HashMap<>();
     private final char separator;
@@ -85,16 +83,10 @@ class CsvRowReader implements RowReader {
         return rawValue(column);
     }
 
-    /**
-     * "n.a." is how the region-model exports write a numeric they have no value for -- verified in
-     * kerncijfers_buurten_2024 (aantal_publieke_laadpalen, every row) and transformers.csv. It is read as
-     * null here, on the numeric path only: getString still hands back the literal cell.
-     */
     @Override
     public Double getDoubleN(String column) {
         String s = rawValue(column);
-        if (s == null || s.equalsIgnoreCase(NOT_AVAILABLE)) return null;
-        return Double.parseDouble(decimalNormalised(s));
+        return s == null ? null : Double.parseDouble(decimalNormalised(s));
     }
 
     /**
@@ -112,7 +104,7 @@ class CsvRowReader implements RowReader {
     @Override
     public double getDouble(String column) {
         Double v = getDoubleN(column);
-        if (v == null) throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank or n.a.");
+        if (v == null) throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank");
         return v;
     }
 
@@ -125,7 +117,7 @@ class CsvRowReader implements RowReader {
     @Override
     public int getInt(String column) {
         Integer v = getIntN(column);
-        if (v == null) throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank or n.a.");
+        if (v == null) throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank");
         return v;
     }
 

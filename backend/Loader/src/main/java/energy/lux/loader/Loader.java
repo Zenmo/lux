@@ -22,7 +22,6 @@ import energy.lux.loader.datareader.AVGCDataReader;
 import energy.lux.loader.optionlists.OL_SurveyType;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.datareader.DataReader;
-import energy.lux.loader.datareader.regionmodeldatareader.RegionModelDataReader;
 
 /**
  * The Default loader thats builds the energymodel using 'helper builders' To override certain functions, 
@@ -69,10 +68,6 @@ public class Loader {
     // The dataset reader. Its c_*_data collections are handed to the builders as arguments.
     @lombok.Builder.Default
     private final DataReader db = new DataReader();
-
-    // The region-model data reader. Null unless a project supplies one; when it is set, it runs after db.read()
-    // and adds what it read to db's own collections.
-    private final RegionModelDataReader regionModelDataReader;
 
     //Support builders
     @lombok.Builder.Default
@@ -126,9 +121,6 @@ public class Loader {
 
         //Read the data Excels and CSVs
         db.read(project, user);
-
-        //Read the region model CSVs into db as well, when the project asked for them
-        if (regionModelDataReader != null) regionModelDataReader.readRegionModelData(project, user, db);
 
         // Initialize remaining-totals manager. Must precede the company creators.
         RemainingTotalsManager remainingTotalsManager = new RemainingTotalsManager(avgc_data);

@@ -48,7 +48,7 @@ public final class RunWoonwijkScenarios {
 
     /** The runner is name-keyed (the table below is written in UI names); the scenario manager is UUID-keyed. */
     private static java.util.UUID uuidOfScenario(InputCatalog catalog, String scenario) {
-        for (I_Scenario candidate : catalog.getScenarioManager().getScenarios()) {
+        for (I_Scenario candidate : catalog.scenarios().getScenarios()) {
             if (candidate.getScenarioNameDutch().equals(scenario)) return candidate.getScenarioUUID();
         }
         throw new IllegalArgumentException("Project serves no scenario named: " + scenario);
