@@ -1425,13 +1425,9 @@
             SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].short
         const word = (id: string | null, label: string): string =>
             short && id && SHORT_KEY[id] ? t(SHORT_KEY[id]) : label
+        // Soort and Grafiek are not on this line. The chart's name is already the title above it, and the bar
+        // shows both choices. So the line starts with the view. The first token draws no separator in front.
         const toks: SentTok[] = []
-        toks.push({ dim: "mode", text: cellValue("mode", sel, ctx) })
-        toks.push({
-            dim: "chart",
-            text: cellValue("chart", sel, ctx),
-            sep: " — ",
-        })
         // The line names the View button the reader pressed, both halves of it, joined the same way the
         // button itself does: "… · Full Simulation - Import/Export, electricity, year". Since one button now
         // carries both view and page, a sub-line that dropped either half would name something on no list.
@@ -1871,21 +1867,24 @@
                 <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
                used to say, minus the two words that only named the band. `data-preview` is what is left of
                "Voorbeeld:": a hovered option is shown here in the accent, italic, before it is committed. -->
-                <span
-                    class="rc-sub"
-                    bind:this={sentEl}
-                    style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
-                    data-preview={previewing ? "yes" : "no"}
-                    title={sentTitle}
-                    aria-label={sentTitle}
-                >
-                    {#each sentToks as tok, i (i)}
-                        {#if tok.sep}<span class="rc-sub__sep">
-                                {tok.sep}
-                            </span>{/if}
-                        <span class="rc-tok">{tok.text}</span>
-                    {/each}.
-                </span>
+                <!-- No sub-line at all when there is nothing to name, rather than a lone full stop. -->
+                {#if sentToks.length}
+                    <span
+                        class="rc-sub"
+                        bind:this={sentEl}
+                        style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
+                        data-preview={previewing ? "yes" : "no"}
+                        title={sentTitle}
+                        aria-label={sentTitle}
+                    >
+                        {#each sentToks as tok, i (i)}
+                            {#if i > 0 && tok.sep}<span class="rc-sub__sep">
+                                    {tok.sep}
+                                </span>{/if}
+                            <span class="rc-tok">{tok.text}</span>
+                        {/each}.
+                    </span>
+                {/if}
             </span>
         </header>
 
