@@ -33,9 +33,10 @@
         tight?: boolean
         busy?: boolean
         /**
-         * The body scrolls and the card takes the height left where it sits, instead of growing and making
-         * its container scroll. Opt-in: the container needs a height of its own (Z1's rail), and one that
-         * is itself a scroller would end up with two scrollbars for one list.
+         * The card is as tall as its content, but never taller than the height left where it sits. Past that
+         * its body scrolls, instead of the card growing and making its container scroll. Opt-in: the
+         * container needs a height of its own (Z1's rail), and one that is itself a scroller would end up
+         * with two scrollbars for one list.
          */
         scroll?: boolean
         children: Snippet
@@ -154,13 +155,13 @@
         opacity: 0.6;
     }
 
-    /* The card takes what is left in its column and the BODY scrolls, so the title stays put. The 120px
-     floor keeps the title and about one control in view. Only when even that does not fit does the
-     container scroll again. */
+    /* The card is as tall as its content. It never grows past that, but it shrinks when it would reach the
+     bottom of its column. Then the BODY scrolls, so the title stays put. The 120px floor keeps the title
+     and about one control in view. Only when even that does not fit does the container scroll again. */
     .card.is-scroll {
         display: flex;
         flex-direction: column;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
         min-height: 120px;
     }
     .card.is-scroll .card__title {
