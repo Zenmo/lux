@@ -53,7 +53,6 @@
         bucketsFor,
         bucketOf,
         overlayDef,
-        projectTypeOf,
         loadedOverlays,
         parseActiveMapOverlayTypes,
         ordinalOf,
@@ -424,9 +423,7 @@
     )
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
-    const overlaySlots = $derived(
-        loadedOverlays(projectTypeOf(dataset), activeOverlayTypes),
-    )
+    const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
     // Radio semantics (no deselect on re-click); refuses anything the project doesn't serve.
     function selectOverlay(id) {
         if (id === mapOverlay) {
@@ -603,7 +600,6 @@
                 buildingTypes,
             }
         }
-        const projectType = projectTypeOf(dataset)
         // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
         // colour a connection without a building as a dot — removed in #157.)
         const ranks = {},
@@ -656,7 +652,7 @@
             }
         }
 
-        const buckets = bucketsFor(id, projectType)
+        const buckets = bucketsFor(id)
         for (const bucket of buckets) {
             ranksInUse.add(bucket.rank)
             widths[bucket.rank] = bucket.lineWidth
@@ -746,8 +742,6 @@
 
         // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
         const field = id === "PV_PRODUCTION" ? "produced_MWh" : "consumed_MWh"
-        const toKWh =
-            id === "ELECTRICITY_CONSUMPTION" && projectType === "RESIDENTIAL"
         for (const [pandid, ids] of pandConns) {
             let sum = null
             for (const gcId of ids) {
@@ -760,7 +754,7 @@
             if (sum == null) {
                 continue
             }
-            const bucket = bucketOf(toKWh ? sum * 1000 : sum, buckets)
+            const bucket = bucketOf(sum, buckets)
             if (bucket) {
                 ranks[pandid] = bucket.rank
             }
@@ -2699,7 +2693,6 @@
      bottom-left. None has anything to act on without a map, or under the portal. -->
 {#if geo && !portalOpen}
     <MapLayersControl
-        {dataset}
         overlay={mapOverlay}
         {resultsReady}
         {activeOverlayTypes}
