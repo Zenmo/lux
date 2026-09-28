@@ -2843,13 +2843,13 @@
         if (!rows.length && !unknown) {
             return null
         }
+        // A plain grey square, the same as the plain grey fill the map draws for these buildings.
         if (unknown) {
             rows.push({
                 label: t("map.overlay.unknown"),
                 shape: "square",
                 color: `var(${OVERLAY_UNKNOWN_TOKEN})`,
                 count: unknown,
-                dashed: true,
                 rank: null,
             })
         }
