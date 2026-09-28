@@ -496,7 +496,7 @@ public class CustomGcTest {
 
     private static SimulationSession session() {
         return new SimulationSession(energyModel, InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null),
-                "businesspark", false, "Bedrijventerrein");
+                "businesspark", "Bedrijventerrein");
     }
 
     private static List<List<Double>> ringAsPairs(double[] ring) {
@@ -537,7 +537,7 @@ public class CustomGcTest {
 
     private static CatalogSlider collectiveSlider(InputCatalog catalog, String sliderId) {
         CatalogResponse document = CatalogMapper.INSTANCE.toResponse(
-                catalog, energyModel, null, null, false, false);
+                catalog, energyModel, null, null, false);
         for (CatalogTab tab : document.getTabs()) {
             for (CatalogGroup group : tab.getGroups()) {
                 for (CatalogSlider slider : group.getSliders()) {

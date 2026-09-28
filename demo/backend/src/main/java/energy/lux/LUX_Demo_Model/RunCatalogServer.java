@@ -8,7 +8,8 @@ import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.UserSavedScenarioUtil;
 import energy.lux.uplux.UserScenarioRepository;
 
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Starts the http4k API, serving the built frontend as static files from the classpath
@@ -53,26 +54,29 @@ public final class RunCatalogServer {
         UserScenarioRepository woonwijkScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(woonwijkUser, woonwijk);
         UserScenarioRepository regionScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(regionUser, region);
 
-        var datasets = Map.of(
-                "businesspark", new SessionRegistry.DatasetSpec(businesspark, "Bedrijventerrein", businessparkScenarios, () -> Loader.builder()
+        List<SessionRegistry.DatasetSpec> datasets = new ArrayList<>();
+        datasets.add(new SessionRegistry.DatasetSpec(businesspark, businessparkScenarios, () ->
+                Loader.builder()
                         .project(businesspark)
                         .user(businessparkUser)
                         .db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark())
-                        .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark())
-                        .build()),
-                "woonwijk", new SessionRegistry.DatasetSpec(woonwijk, "Woonwijk", woonwijkScenarios, () -> Loader.builder()
+                        .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark()).build()
+        ));
+        datasets.add(new SessionRegistry.DatasetSpec(woonwijk, woonwijkScenarios, () ->
+                Loader.builder()
                         .project(woonwijk)
                         .user(woonwijkUser)
-                        .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk())
-                        .build()),
-                "region", new SessionRegistry.DatasetSpec(region, "Regio", regionScenarios, () -> Loader.builder()
+                        .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk()).build()
+        ));
+        datasets.add(new SessionRegistry.DatasetSpec(region, regionScenarios, () ->
+                Loader.builder()
                         .project(region)
                         .user(regionUser)
-                        .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion())
-                        .build()));
+                        .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion()).build()
+        ));
 
         SessionRegistry sessions = new SessionRegistry(datasets);
-        sessions.warm("businesspark");
+        sessions.warm(businesspark.project_name());
 
         return sessions;
     }

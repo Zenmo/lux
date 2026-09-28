@@ -82,7 +82,6 @@ object CatalogMapper {
         em: EnergyModel,
         coopId: String?,
         scenarioUUID: String?,
-        residential: Boolean,
         energyHub: Boolean = false,
     ): CatalogResponse {
         // The scope is one coop id — null for the whole area — and becomes connections once, here.
@@ -97,7 +96,7 @@ object CatalogMapper {
             if (energyHub && d.group() !in ENERGY_HUB_GROUPS) {
                 continue
             }
-            byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs, residential))
+            byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs))
         }
         // Two groups on the SAME tab with the SAME name are two pages of one thing and get "(i/n)"
         // appended; if only one of them is filled the name stays bare. Only groups that actually
@@ -141,7 +140,6 @@ object CatalogMapper {
         d: InputDef,
         em: EnergyModel,
         gcs: List<GridConnection>,
-        residential: Boolean,
     ): CatalogSlider {
         // The BOUNDS come from the live range when there is one — a live range moves with the model —
         // and the declared min/max are only the fallback. A reader that cannot produce a finite number
@@ -169,7 +167,7 @@ object CatalogMapper {
             disabledReason = d.disabledReason(),
             // The info-icon wiring of the remake tab XMLs — the KEY only, so the text is not duplicated
             // per input (the frontend looks it up in the root infoTexts).
-            infoKey = InfoTexts.infoKey(d.id(), residential),
+            infoKey = InfoTexts.infoKey(d.id()),
         )
     }
 

@@ -43,7 +43,7 @@
 // draws from `/geo`, so the set they described is served rather than shipped. `readIdList` still accepts
 // a FeatureCollection, but the list to pass today is a newline-separated one taken from the engine:
 //
-//   curl -s 'http://localhost:8080/geo?dataset=businesspark' \
+//   curl -s 'http://localhost:8080/geo?dataset=Demo_Bedrijventerrein' \
 //     | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).buildings.map(b=>b.id).join('\n')))" \
 //     > ids.txt
 //

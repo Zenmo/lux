@@ -39,7 +39,6 @@ constructor(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
-    @JvmField val residential: Boolean,
     @JvmField val label: String,
 ) {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
@@ -633,7 +632,7 @@ constructor(
         // way of looking at the model, so it keeps every page.
         val coop = customCoop()
         val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && isEnergyHubCoop(coop)
-        CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, residential, isEnergyHub)
+        CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, isEnergyHub)
     }
 
     // ------------------------------------------------------------------ the energy hub

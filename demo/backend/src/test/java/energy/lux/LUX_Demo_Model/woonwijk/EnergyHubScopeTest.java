@@ -173,9 +173,9 @@ public class EnergyHubScopeTest {
         String coopId = session.configureEnergyHub(hubMembers).getCoopId();
 
         Set<String> asHub = groupIds(
-                CatalogMapper.INSTANCE.toResponse(modelCatalog, em, coopId, null, true, true));
+                CatalogMapper.INSTANCE.toResponse(modelCatalog, em, coopId, null, true));
         Set<String> asAnyCoop = groupIds(
-                CatalogMapper.INSTANCE.toResponse(modelCatalog, em, coopId, null, true, false));
+                CatalogMapper.INSTANCE.toResponse(modelCatalog, em, coopId, null, false));
 
         assertTrue(asAnyCoop.contains("el_households"), asAnyCoop.toString());
         assertFalse(asHub.contains("el_households"), asHub.toString());
@@ -185,7 +185,7 @@ public class EnergyHubScopeTest {
     // ------------------------------------------------------------------ helpers
 
     private static SimulationSession session() {
-        return new SimulationSession(em, modelCatalog, "woonwijk", true, "Woonwijk");
+        return new SimulationSession(em, modelCatalog, "woonwijk", "Woonwijk");
     }
 
     private static Set<String> groupIds(CatalogResponse catalog) {
