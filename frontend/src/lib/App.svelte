@@ -2803,7 +2803,6 @@
     <FloatingStack testid="ehub-selection-stack">
         <EHubSelectionBanner
             count={selectionIds.length}
-            {manualMode}
             floating={false}
             hasCompany={selectionHasCompany}
             onfinalize={finalizeEnergyHubConfiguration}

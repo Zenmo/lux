@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1168,
-  "digest": "834ca5f6746e402ff98a8561a208574c3959bed7990e6dbba214f4a6cd83138d",
+  "rowCount": 1167,
+  "digest": "0398651259a9c9847dd14fd4721ab7517e662ca8851bcafcb7fd859fe7c5b6a3",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -171,7 +171,6 @@
     "ehub.removeAll": "8223fb52c3b9002563d44ec9b48fd215470f777c0b0102045bf56f67c23ded7a",
     "ehub.title.selection": "09a32642f603ca3761b727831e2ba71e9ffa2e26ff88a305a9894e3e82ec3dcf",
     "ehub.selection.prompt": "177df53e6729c7748f21badcbe1fbd74deb6c520e2a31fc8901a0a7d9e93eb8e",
-    "ehub.selection.manualHint": "0b8db364c668542e031b1b85dda73d72d4c9956771dbeefbe81ebb974e55df82",
     "ehub.selection.count": "320e4f09f077e78b5db6ff17fd723ff6e045e2d285b842ef52d191490f887a76",
     "ehub.selection.finalize": "cd413a3e58a9711c04237b99e7a45d190bb87d9f6f602d0c8886cdf5c64a3776",
     "ehub.selection.cancel": "e55cac04a1c94daa77b72ae1dbd4c09b43e96493327f93c6d34d4ab41003adad",

@@ -807,10 +807,6 @@ export const LABELS = {
         nl: "Klik de gebouwen aan die in de energiehub komen.",
         en: "Click the buildings that will join the energy hub.",
     },
-    "ehub.selection.manualHint": {
-        nl: "Zet “Handmatige selectie” aan om gebouwen op de kaart aan te klikken.",
-        en: "Switch on “Manual selection” to pick buildings on the map.",
-    },
     "ehub.selection.count": {
         nl: "{n} aansluitingen in de hub",
         en: "{n} grid connections in the hub",
