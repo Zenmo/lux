@@ -44,7 +44,7 @@ class ExtensibilityTest {
     fun extraFieldIsSerialized() {
         val session = MyEnergySimulationService(EnergyModel())
         val handler = createHandler(testSessionService(session.em, session = session))
-        val response = handler(Request(GET, "/simulation-result"))
+        val response = handler(Request(GET, "/simulation-result?dataset=businesspark"))
         assertEquals(OK, response.status)
         val decoded = Json.decodeFromString(MyRapidRunResult.serializer(), response.bodyString())
         assertEquals(42.0, decoded.peakConsumptionKw)

@@ -130,9 +130,12 @@ private fun sessionHandler(
     sessions: SessionRegistry,
     handle: (SimulationSession, Request) -> Response,
 ): HttpHandler = { request ->
-    val dataset = request.query("dataset") ?: "businesspark"
-    val session = sessions.getSession(dataset)
-    handle(session, request)
+    val dataset = request.query("dataset")
+    if (dataset.isNullOrBlank()) {
+        Response(Status.BAD_REQUEST).body("""{"error":"missing dataset parameter"}""")
+    } else {
+        handle(sessions.getSession(dataset), request)
+    }
 }
 
 /**

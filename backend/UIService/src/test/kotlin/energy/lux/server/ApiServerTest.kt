@@ -40,7 +40,7 @@ class ApiServerTest {
         energyModel.v_totalEnergyProduced_MWh = 4.0
         val handler = createHandler(testSessionService(energyModel))
 
-        val response = handler(Request(GET, "/simulation-result"))
+        val response = handler(Request(GET, "/simulation-result?dataset=businesspark"))
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("totalEnergyConsumed_MWh"))
@@ -49,10 +49,10 @@ class ApiServerTest {
 
     @Test
     fun getDatasetsReturnsJson() {
-        val settings = ProjectSettings.builder().build()
+        val settings = ProjectSettings.builder().project_name("Bedrijventerrein").build()
         val sessions = SessionRegistry(
             datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
+                "businesspark" to SessionRegistry.DatasetSpec(settings, null) { error("unused") },
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )

@@ -16,7 +16,6 @@
         showLogos,
         showZenmo,
         headerWrap,
-        live,
         datasets,
         dims,
         basemaps,
@@ -37,27 +36,6 @@
     <h1 class="flex">
         <Logo height={logoHeight} />
     </h1>
-    <!-- Shown only when the engine isn't live, since the screen is then a frozen snapshot. -->
-    {#if !live}
-        <span
-            class="lux-status lux-status--warning"
-            title={t("app.static.title")}
-        >
-            <svg
-                viewBox="0 0 24 24"
-                width="13"
-                height="13"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                aria-hidden="true"
-            >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8v4M12 16h.01" />
-            </svg>
-            {t("app.static.badge")}
-        </span>
-    {/if}
     <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
          split in two equal halves and the buttons sit in the middle of whatever is left — centred in the
          remaining space, however many logos on the right (LUX on the left is fixed either way). They are

@@ -30,7 +30,7 @@ constructor(
     }
 
     fun listDatasets(): List<DatasetRef> = datasets.map { (id, spec) ->
-        DatasetRef(id, spec.label)
+        DatasetRef(id, spec.config.project_name())
     }
 
     fun createEnergyModel(dataset: String): EnergyModel {
@@ -58,7 +58,7 @@ constructor(
             em,
             catalog,
             dataset,
-            spec.label,
+            spec.config.project_name(),
         )
     }
 
@@ -71,7 +71,6 @@ constructor(
      */
     data class DatasetSpec(
         val config: ProjectSettings,
-        val label: String,
         val userScenarioRepository: UserScenarioRepository?,
         val loader: Supplier<Loader>,
     )

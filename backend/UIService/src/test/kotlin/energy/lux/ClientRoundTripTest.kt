@@ -48,7 +48,7 @@ class ClientRoundTripTest {
         val server = createServer(testSessionService(energyModel), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
-            val result = await { client.fetchSimulationResult() }
+            val result = await { client.fetchSimulationResult("businesspark") }
             assertEquals(10.0, result.totalEnergyConsumed_MWh)
             assertEquals(4.0, result.totalEnergyProduced_MWh)
         } finally {
@@ -59,10 +59,10 @@ class ClientRoundTripTest {
 
     @Test
     fun ktorClientFetchesDatasets() {
-        val settings = ProjectSettings.builder().build()
+        val settings = ProjectSettings.builder().project_name("Bedrijventerrein").build()
         val sessions = SessionRegistry(
             datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
+                "businesspark" to SessionRegistry.DatasetSpec(settings, null) { error("unused") },
             ),
         )
         val server = createServer(sessions, 0).start()

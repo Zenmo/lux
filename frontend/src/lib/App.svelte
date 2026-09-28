@@ -3,7 +3,6 @@
     import "./app.css"
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
-    import Panel from "./components/common/Panel.svelte"
     import ControlPanel from "./components/input/ControlPanel.svelte"
     import ResultsPanel from "./components/output/ResultsPanel.svelte"
     import CalculateBar from "./components/calcbar/CalculateBar.svelte"
@@ -26,6 +25,7 @@
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
+        getDatasets,
         getCatalog,
         getResults,
         postValues,
@@ -114,31 +114,22 @@
     initLang()
     setFavicon()
 
-    // Dataset picker: icon-only (factory/home/region), no visible label. The name lives in the tooltip and a
+    // Dataset picker: icon-only (factory/home/region), no visible label and no tooltip. The name lives in a
     // screen-reader-only span; selection reads via fill/weight/aria-selected, never colour alone.
-    const datasets = $derived([
-        {
-            value: "businesspark",
-            label: t("app.dataset.businesspark"),
-            icon: "factory",
-            hideLabel: true,
-            title: t("app.dataset.businesspark"),
-        },
-        {
-            value: "woonwijk",
-            label: t("app.dataset.residential"),
-            icon: "home",
-            hideLabel: true,
-            title: t("app.dataset.residential"),
-        },
-        {
-            value: "region",
-            label: t("app.dataset.region"),
-            icon: "region",
-            hideLabel: true,
-            title: t("app.dataset.region"),
-        },
-    ])
+    const DATASET_ICONS = {
+        Demo_Bedrijventerrein: "factory",
+        Demo_Woonwijk: "home",
+        Demo_Regio: "region",
+    }
+    let datasetList = $state([])
+    const datasets = $derived(
+        datasetList.map((entry) => ({
+            value: entry.id,
+            label: entry.label,
+            icon: DATASET_ICONS[entry.id],
+            hideLabel: !!DATASET_ICONS[entry.id],
+        })),
+    )
     const dims = [
         { value: "2d", label: "2D" },
         { value: "3dplus", label: "3D" },
@@ -154,7 +145,7 @@
         { value: "luchtfoto", label: t("app.basemap.aerial") },
     ])
     // Shareable URL: dataset + scenario live in the hash (#ds=..&sc=..). Read once at load (wins over
-    // localStorage); the scenario is applied once after the first live load.
+    // localStorage); the scenario is applied once after the first load.
     //
     // SLIDER VALUES ARE DELIBERATELY NOT IN HERE. What a slider reads depends on which connections it is
     // asked about, and since #155 that is either the whole area or one energy hub's members — so a link
@@ -170,21 +161,34 @@
     }
     const hash0 = parseHash()
     // Remember the last chosen dataset across reloads (like the theme); the URL wins over localStorage.
-    function initialDataset() {
-        if (datasets.some((option) => option.value === hash0.dataset)) {
+    function initialDataset(list) {
+        if (list.some((entry) => entry.id === hash0.dataset)) {
             return hash0.dataset
         }
         try {
             const saved = localStorage.getItem("lux-dataset")
-            if (datasets.some((option) => option.value === saved)) {
+            if (list.some((entry) => entry.id === saved)) {
                 return saved
             }
         } catch {
             /* ignore */
         }
-        return "businesspark"
+        return list[0]?.id ?? ""
     }
-    let dataset = $state(initialDataset())
+    let dataset = $state("")
+    getDatasets()
+        .then((list) => {
+            datasetList = list
+            dataset = initialDataset(list)
+            if (!dataset) {
+                error = "geen datasets"
+                loading = false
+            }
+        })
+        .catch((err) => {
+            error = err.message
+            loading = false
+        })
     let viewDim = $state("2d") // 2d | 3dplus ('3d' still exists in MapView but has no button — see `dims`)
     // Basemap: remembered across reloads, otherwise the theme default (dark/light).
     function initBasemap() {
@@ -208,14 +212,13 @@
                 : "dark"
             : basemap,
     )
-    // The shared scenario from the URL, applied once after the first live load.
+    // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
     let data = $state(null) // toUiJson payload (KPIs + series + per-GC)
     // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
-    // re-reads after every recompute. Without a live engine there is no such API, so it falls back to the
-    // static snapshot (same field names, so the same component reads either).
-    let results = $state(null) // ResultsData (new API) or the static snapshot
-    let geo = $state(null) // grid topology for the map (live mode only)
+    // re-reads after every recompute.
+    let results = $state(null) // ResultsData
+    let geo = $state(null) // grid topology for the map
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
@@ -231,14 +234,13 @@
     let feeders = $state(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
     let showFeeders = $state(false)
     let feederLevel = $state("LV") // which level to show: LV (LV transformer) / MV / HV
-    let catalog = $state(null) // slider catalog (live mode only)
+    let catalog = $state(null) // slider catalog
     // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
     // switch's fetch resolves. Lets the template hold back a project's inputTabs override until the catalog
     // it reads sliders from actually matches (issue #258: applying it against the previous dataset's catalog
     // mid-switch logged false "not found" errors for ids that only exist on the new one).
     let catalogDataset = $state(null)
     let sliderValues = $state({}) // id -> current value (drives the controls)
-    let live = $state(false) // engine server reachable?
     let loading = $state(true)
     let busy = $state(false) // a recompute is in flight
     let error = $state(null)
@@ -249,8 +251,8 @@
         showIntro = false
     }
 
-    // Map selection: click on a connection -> table highlight (cross-link) + in live mode the per-scope
-    // detail panel (GET /scope). scopeSel = {type:'gc'|'node', id} drives the detail panel; selectedGcId
+    // Map selection: click on a connection -> table highlight (cross-link) + the per-scope detail panel
+    // (GET /scope). scopeSel = {type:'gc'|'node', id} drives the detail panel; selectedGcId
     // is the older highlight/per-GC-cost chain, kept alongside it.
     let selectedGcId = $state(null)
     let scopeSel = $state(null)
@@ -261,18 +263,16 @@
     )
     function onMapSelect(id) {
         selectedGcId = id
-        // Detail panel only in live mode (static snapshot has no /scope) and only for ids the engine knows
-        // (the BAG linkage is broader than the GC population); otherwise the mini-card stays the behaviour.
-        if (live && data?.gridConnections?.some((conn) => conn.id === id)) {
+        // Detail panel only for ids the engine knows (the BAG linkage is broader than the GC population);
+        // otherwise the mini-card stays the behaviour.
+        if (data?.gridConnections?.some((conn) => conn.id === id)) {
             scopeSel = { type: "gc", id }
-        } else if (live && isCustomAsset(id)) {
+        } else if (isCustomAsset(id)) {
             scopeSel = null
         }
     }
     function onMapSelectNode(id) {
-        if (live) {
-            scopeSel = { type: "node", id }
-        }
+        scopeSel = { type: "node", id }
     }
 
     // Company screen: for a company connection (GCUtility) the right panel offers a second view — the
@@ -286,11 +286,11 @@
               )?.type ?? null)
             : null,
     )
-    const companyAvailable = $derived(live && isCompanyGc(selectedGcType))
+    const companyAvailable = $derived(isCompanyGc(selectedGcType))
     // The company portal is a full screen over the map: while it's open the map's own controls have
     // nothing to operate on underneath it.
     const portalOpen = $derived(
-        !!(live && scopeSel && companyAvailable && rightView === "company"),
+        !!(scopeSel && companyAvailable && rightView === "company"),
     )
     // A different selection falls back to the scope view — the company screen belongs to one connection.
     $effect(() => {
@@ -321,14 +321,14 @@
             // Building total: the engine builds a temporary co-op over it (GET/POST /coop) — real collective peaks.
             selectedGcId = null
             scopeSel =
-                live && next.knownIds.length > 1
+                next.knownIds.length > 1
                     ? { type: "coop", id: next.pandid, ids: next.knownIds }
                     : null
             return
         }
         const id = next.connIds[index - 1]
         selectedGcId = id ?? null
-        scopeSel = live && id && gcIds.has(id) ? { type: "gc", id } : null
+        scopeSel = id && gcIds.has(id) ? { type: "gc", id } : null
     }
 
     function selectBuilding({ pandid, connIds }) {
@@ -411,8 +411,7 @@
     // Map overlays (colour-coded layers)
     let mapOverlay = $state("DEFAULT")
     // Which overlays this project offers comes from `catalog.settings.activeMapOverlayTypes` — only those
-    // get a button in the picker. Without a live engine (static snapshot) there is no settings block, so
-    // `loadedOverlays` falls back to its own per-project-type order.
+    // get a button in the picker.
     const activeOverlayTypes = $derived(
         parseActiveMapOverlayTypes(catalog?.settings?.activeMapOverlayTypes),
     )
@@ -1224,7 +1223,7 @@
     // Skipped while a hub is ACTIVE: there the results column belongs to the hub, and opening the filter
     // to look at something on the map must not quietly replace what it is showing (#155).
     $effect(() => {
-        if (!filterOpen || !live || ehubState.phase === "ACTIVE") {
+        if (!filterOpen || ehubState.phase === "ACTIVE") {
             return
         }
         const ids = selectionIds
@@ -1274,9 +1273,6 @@
      * whole area.
      */
     async function readCatalogForScope(coop) {
-        if (!live) {
-            return
-        }
         const fresh = await getCatalog(dataset, coop)
         catalog = fresh
         catalogDataset = dataset
@@ -1287,10 +1283,6 @@
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
     async function refreshCapacitySharing(seedControls = false) {
-        if (!live) {
-            ehubState.error = { key: "ehub.error.offline" }
-            return
-        }
         try {
             const sharing = await getCapacitySharing(dataset)
             if (seedControls || ehubState.controls.length === 0) {
@@ -1360,16 +1352,14 @@
         // decides. Opening the hub before it answers would leave the user on a dashboard for a hub that was
         // refused.
         let hub = null
-        if (live) {
-            try {
-                hub = await configureEnergyHub(dataset, members)
-            } catch (err) {
-                ehubState.error = {
-                    key: "ehub.error.request",
-                    detail: err.message,
-                }
-                return
+        try {
+            hub = await configureEnergyHub(dataset, members)
+        } catch (err) {
+            ehubState.error = {
+                key: "ehub.error.request",
+                detail: err.message,
             }
+            return
         }
         ehubState.members = members
         ehubState.phase = "ACTIVE"
@@ -1418,10 +1408,8 @@
         ehubState.members = []
         ehubState.tab = "HUB"
         // Back to the area: the same rail, asked about every connection again.
-        if (live) {
-            clearEnergyHub(dataset).catch(() => {})
-            readCatalogForScope(null).catch(() => {})
-        }
+        clearEnergyHub(dataset).catch(() => {})
+        readCatalogForScope(null).catch(() => {})
         resetCapacitySharingSettings()
         filterOpen = false
         clearAllFilters()
@@ -1467,10 +1455,6 @@
             ehubState.error = bad
             return
         }
-        if (!live) {
-            ehubState.error = { key: "ehub.error.offline" }
-            return
-        }
         const pair = {
             receiving: ehubState.recievingGC,
             sending: ehubState.sendingGC,
@@ -1506,10 +1490,6 @@
 
     // Clears every active capacity-sharing contract.
     async function removeAllCapacitySharing() {
-        if (!live) {
-            ehubState.error = { key: "ehub.error.offline" }
-            return
-        }
         ehubState.busy = true
         busy = true
         try {
@@ -1541,7 +1521,7 @@
 
     /** Shows both parties of a contract as one group — the engine sums them collectively (POST /coop). */
     function viewContractPair(receivingId, sendingId) {
-        if (!live || !receivingId || !sendingId || receivingId === sendingId) {
+        if (!receivingId || !sendingId || receivingId === sendingId) {
             return
         }
         selectedGcId = null
@@ -1586,8 +1566,7 @@
     )
 
     const customGcAwaitingResults = $derived(
-        live
-            && isCustomAsset(selectedGcId)
+        isCustomAsset(selectedGcId)
             && !(data?.gridConnections ?? []).some(
                 (g) => g.id === selectedGcId,
             ),
@@ -1600,7 +1579,7 @@
 
     $effect(() => {
         const id = selectedGcId
-        if (!live || !id || !isCustomAsset(id)) {
+        if (!id || !isCustomAsset(id)) {
             return
         }
         if (
@@ -1730,9 +1709,6 @@
 
     $effect(() => {
         const id = selectedGcId
-        if (!live) {
-            return
-        }
         if (id && isCustomAsset(id)) {
             if (customGcState.settings?.id !== id) {
                 loadCustomGcs(id)
@@ -1789,7 +1765,7 @@
 
     /**
      * The selected transformer node, for the map. `scopeSel` is the only place this is tracked, so it's
-     * also the source; live mode only, since there's no /scope without an engine.
+     * also the source.
      */
     const selectedNodeId = $derived(
         scopeSel?.type === "node" ? scopeSel.id : null,
@@ -1844,9 +1820,7 @@
     // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
     // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
     // every write path funnels through. The API server and every write route share the same in-process
-    // engine, so what POST /values just returned is already available here. Without a live engine there is
-    // no typesafe API: `data` is the static snapshot, which shares the same field names and passes through
-    // unchanged.
+    // engine, so what POST /values just returned is already available here.
     //
     // The column keeps showing its previous numbers until this read lands, even though `busy` already
     // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
@@ -1858,7 +1832,7 @@
     // plus a long `notApplicable`, and the same column draws that.
     const resultsScope = $derived.by(() => {
         const sel = scopeSel
-        if (!live || !sel) {
+        if (!sel) {
             return null
         }
         if (sel.type === "gc") {
@@ -1878,15 +1852,9 @@
     $effect(() => {
         const snapshot = data
         const datasetId = dataset
-        const isLive = live
         const scope = resultsScope
         if (!snapshot) {
             results = null
-            resultsPending = false
-            return
-        }
-        if (!isLive) {
-            results = snapshot
             resultsPending = false
             return
         }
@@ -1920,6 +1888,9 @@
     $effect(() => {
         const datasetId = dataset
         const scenario = scenarioNameOf(catalog?.scenarioUUID)
+        if (!datasetId) {
+            return
+        }
         const params = new URLSearchParams()
         params.set("ds", datasetId)
         if (scenario) {
@@ -1943,7 +1914,7 @@
         return values
     }
 
-    // Load a dataset: try the live engine first (catalog + results); fall back to the static snapshot.
+    // Load a dataset from the engine (catalog + results).
     async function loadDataset(datasetId, cancelled) {
         loading = true
         error = null
@@ -2043,7 +2014,6 @@
             filterCoopIds = []
             sliderValues = initSliderValues(catalogData)
             data = initialResults
-            live = true
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
             getGeo(datasetId)
                 .then((geoData) => {
@@ -2113,37 +2083,12 @@
                         .catch(() => {})
                 }
             }
-        } catch {
-            // Engine server not running -> static snapshot, read-only.
-            try {
-                const response = await fetch(`data/${datasetId}.json`, {
-                    cache: "no-store",
-                })
-                if (!response.ok) {
-                    throw new Error(`${response.status} ${response.statusText}`)
-                }
-                const snapshot = await response.json()
-                if (cancelled()) {
-                    return
-                }
-                data = snapshot
+        } catch (err) {
+            if (!cancelled()) {
+                error = err.message
+                data = null
                 catalog = null
                 catalogDataset = null
-                live = false
-                // Static map topology (optional, non-blocking) so the map still appears without an engine.
-                fetch(`data/${datasetId}.geo.json`, { cache: "no-store" })
-                    .then((response) => (response.ok ? response.json() : null))
-                    .then((json) => {
-                        if (!cancelled() && json) {
-                            geo = json
-                        }
-                    })
-                    .catch(() => {})
-            } catch (err) {
-                if (!cancelled()) {
-                    error = err.message
-                    data = null
-                }
             }
         } finally {
             if (!cancelled()) {
@@ -2154,6 +2099,9 @@
 
     $effect(() => {
         const datasetId = dataset
+        if (!datasetId) {
+            return
+        }
         try {
             localStorage.setItem("lux-dataset", datasetId)
         } catch {
@@ -2222,11 +2170,11 @@
 
     // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
     // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-    // makes labels longer, the clock's speed changes its words, and the "static data" warning comes and
-    // goes with the engine. This sibling effect re-runs the same fit after any of those, one frame later —
+    // makes labels longer, the clock's speed changes its words, and the dataset picker fills in once
+    // /datasets answers. This sibling effect re-runs the same fit after any of those, one frame later —
     // by then the new widths are laid out and getBoundingClientRect tells the truth.
     $effect(() => {
-        void live
+        void datasets
         void sunClock.speed
         void langState.current
         if (typeof requestAnimationFrame === "undefined") {
@@ -2283,8 +2231,7 @@
     // last unrun edit needs to survive past when this condition would otherwise take the module down.
     const showCalcBar = $derived(
         !!(
-            live
-            && !error
+            !error
             && !loading
             && data
             && results
@@ -2476,7 +2423,7 @@
             (parseFloat(style.paddingLeft) || 0)
             + (parseFloat(style.paddingRight) || 0)
 
-        // Everything that is never dropped: the buttons and, when the engine is not live, the warning. The
+        // Everything that is never dropped: the buttons. The
         // two spacers are counted as items (they cost a gap each) but never as width — their width IS the
         // free space, so counting it would make every row look exactly full. They stay in the DOM in the
         // two-row fallback too, collapsed to zero width, so that this sum does not change between the two
@@ -2679,7 +2626,6 @@
     {showLogos}
     {showZenmo}
     {headerWrap}
-    {live}
     {datasets}
     {dims}
     {basemaps}
@@ -2782,9 +2728,7 @@
         oncancelloop={cancelGridLoopFilter}
         onpickgc={(id) => {
             selectedGcId = id
-            if (live) {
-                scopeSel = { type: "gc", id }
-            }
+            scopeSel = { type: "gc", id }
         }}
     />
 {/snippet}
@@ -2865,9 +2809,9 @@
     </div>
 {/if}
 
-<!-- Connection detail (mini card): shown on click when there's no live detail panel (static mode, or
-     panel closed). Live mode uses the per-scope detail panel on the right instead. -->
-{#if selectedGc && !(live && scopeSel) && !showPicker}
+<!-- Connection detail (mini card): shown on click when there's no detail panel (panel closed). Otherwise
+     the per-scope detail panel on the right is used instead. -->
+{#if selectedGc && !scopeSel && !showPicker}
     <div
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4"
     >
@@ -2974,10 +2918,6 @@
             Kon dataset <code>{dataset}</code>
             niet laden ({error}). Start de engine-server met
             <code>powershell spike/tools/run_server.ps1</code>
-            , of genereer de statische data met
-            <code>run_loader.ps1</code>
-            /
-            <code>run_woonwijk.ps1</code>
             .
         </div>
     {:else if loading}
@@ -3028,10 +2968,8 @@
         <div
             class="pointer-events-none absolute left-1/2 top-[var(--lux-header-offset)] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur"
         >
-            Laden…{#if live}
-                <span class="text-faint">
-                    de engine rekent de dataset door
-                </span>{/if}
+            Laden…
+            <span class="text-faint"> de engine rekent de dataset door </span>
         </div>
     {:else if data}
         <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
@@ -3053,7 +2991,7 @@
                         <p>{t("filter.overlay.blockExplanation")}</p>
                     </div>
                 {/if}
-                {#if live && catalog}
+                {#if catalog}
                     <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
              same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
              project's override of the AREA's Electricity page and names ids by hand, so it does not apply
@@ -3084,19 +3022,6 @@
                         {customGcDrawing}
                         oncustomgccommit={commitCustomGcValue}
                     />
-                {:else}
-                    <Panel title="Interactieve sliders">
-                        <p class="text-sm text-muted">
-                            De engine-server draait niet, dus dit is een
-                            statische momentopname.
-                        </p>
-                        <p class="mt-3 text-xs text-faint">
-                            Start <code>
-                                powershell spike/tools/run_server.ps1
-                            </code>
-                            en herlaad om de sliders live het jaar te laten herrekenen.
-                        </p>
-                    </Panel>
                 {/if}
             </div>
         </div>
@@ -3169,7 +3094,6 @@
                     data={results}
                     busy={busy || resultsPending}
                     {dataset}
-                    {live}
                     highlightId={selectedGcId}
                     {unrun}
                     scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
