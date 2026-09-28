@@ -15,7 +15,7 @@ import type { LabelKey } from "./i18n/labels.js"
 export interface WeekSlice {
     production_kW?: number[] | null
     consumption_kW?: number[] | null
-    /** The same week per DEVICE. Empty on the static snapshot, which carries no asset flows at all. */
+    /** The same week per DEVICE. Empty when the scope has no active asset flows. */
     flows?: WeekFlow[] | null
 }
 /** One device's contribution across a week slice — always 0.25 h over 168 h, so always 672 samples. */
@@ -2811,8 +2811,8 @@ export function weekFlowSeries(
 }
 
 /**
- * Can this week slice be drawn per device at all? False on the static offline snapshot — it carries
- * `summerWeek`/`winterWeek` but no flows — which is exactly when the panel keeps the old aggregate curve.
+ * Can this week slice be drawn per device at all? False when the scope has no active asset flows, which is
+ * exactly when the panel keeps the old aggregate curve.
  */
 export function hasWeekFlows(week: WeekSlice | undefined | null): boolean {
     return (

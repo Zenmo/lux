@@ -435,8 +435,8 @@
      *
      * Same breakdown as the year profile, off the engine's own week accumulators. Three things can take it
      * away, in this order: the year view has its own stack; the per-connection split is the reader ASKING for a
-     * different breakdown of the same panel and wins over the default; and the static offline snapshot carries
-     * no asset flows at all, in which case `hasWeekFlows` is false and the old aggregate curve stays.
+     * different breakdown of the same panel and wins over the default; and a scope with no active asset flows,
+     * in which case `hasWeekFlows` is false and the old aggregate curve stays.
      */
     const weekFlowsOn = $derived(
         !profYearPanels && !splitOn && hasWeekFlows(profWeek),
