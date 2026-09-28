@@ -326,15 +326,6 @@ const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
 /** Below this yearly PV output (half a kWh), a building counts as having no generation. */
 const NO_PV_MWH = 0.0005
 
-/**
- * `f_setMapOverlay` per overlay (§3.4). Thresholds are the source's own:
- *  • ELECTRICITY_CONSUMPTION and PV_PRODUCTION — the classes of the AnyLogic model
- *    (`f_setColorsBasedOnElectricityConsumption` and `f_setColorsBasedOnProduction`). The value is a
- *    building's yearly total in MWh. PV_PRODUCTION reads the real output of the year run. The source
- *    estimated it from the installed kWp.
- *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as the
- *    transformer-load (knelpunt) layer this app used to have.
- */
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
         case "ELECTRICITY_CONSUMPTION":

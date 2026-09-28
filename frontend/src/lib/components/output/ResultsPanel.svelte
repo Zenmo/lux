@@ -86,7 +86,7 @@
                 ? tf("rc.scope.building", { count: String(scopeMembers) })
                 : // A transformer is named by its kind and its id ("MS/LS-transformator SF-TR1"). The id on its own
                   // is a code off the grid data, and which layer of the grid you are standing on is the first thing
-                  // the numbers below depend on (issue #149).
+                  // the numbers below depend on.
                   scopeKind === "node"
                   ? tf("rc.scope.node", {
                         type: nodeTypeName(data.scope?.nodeType ?? ""),

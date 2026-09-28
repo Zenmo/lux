@@ -155,14 +155,7 @@
     --dv-feeder-highlight: #f8fafc; /* the clicked LV->MS->HV chain, drawn on top at width 2.6 */
 
     /* ---------------------------------------------------------
-     7. BUILDING OVERLAYS — sequential (viridis), the AnyLogic PV colours, and qualitative
-     (Okabe-Ito). Which layer uses which set is decided in lib/map/overlayPalette.ts.
-     Viridis is perceptually uniform, CVD-safe and monotone in lightness, so the ordering survives
-     complete colour loss. The 5-, 7- and 8-class sets are different SAMPLINGS of viridis, not
-     subsets of each other, so each one is written out. The 5- and 8-class sets are the standard
-     viridis(6) and viridis(9) without their darkest colour.
-     COMPANION CUE, already shipping: OverlayBucket carries `lineWidth` (0.6 + rank * 0.55) and a
-     numeric `rank`, and the map legend prints rank + swatch + width bar + range label per row.
+     7. BUILDING OVERLAYS
      --------------------------------------------------------- */
     --dv-viridis5-1: #fde725;
     --dv-viridis5-2: #7ad151;
