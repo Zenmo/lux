@@ -1,6 +1,6 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.uiservices.inputs.engineinterfaces.electricity.*;
+import energy.lux.uiservices.engineinterfaces.electricity.*;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -243,14 +243,9 @@ public class ElectricityInputs {
                 0,
                 "%",
                 InputType.SLIDER,
-                (m, gcs) -> CompanyPVSlider.companyPV_pct(m, getActiveCompanies(gcs)),
-                (m, v, gcs) -> CompanyPVSlider.setPVSystemCompanies(
-                        m,
-                        v,
-                        getActiveCompanies(gcs),
-                        m.orderedCollections.orderedPVCompanies
-                ),
-                null
+                (m, gcs) -> CompanyPVSlider.companiesPV_pct(m, getActiveCompanies(gcs)),
+                (m, v, gcs) -> CompanyPVSlider.setCompaniesPV_pct(m, v, getActiveCompanies(gcs)),
+                (m, gcs) -> CompanyPVSlider.companiesPVRange_pct(m, getActiveCompanies(gcs))
         );
     }
 

@@ -8,7 +8,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.uiservices.inputs.engineinterfaces.heat.*;
+import energy.lux.uiservices.engineinterfaces.heat.*;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -325,7 +325,9 @@ public class HeatInputs {
                 null,
                 null,
                 true,
-                "Not yet implemented."
+                "Not yet implemented.",
+                List.of(),
+                null
         );
     }
 

@@ -15,9 +15,9 @@ import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
+import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
+import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.CustomCoop
-import energy.lux.uiservices.catalog.CapacitySharingCatalog
-import energy.lux.uiservices.catalog.CapacitySharingEffects
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.GridConnectionFilters
