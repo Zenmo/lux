@@ -59,7 +59,7 @@ class ClientRoundTripTest {
 
     @Test
     fun ktorClientFetchesDatasets() {
-        val settings = ProjectSettings.builder().residential(false).build()
+        val settings = ProjectSettings.builder().build()
         val sessions = SessionRegistry(
             datasets = mapOf(
                 "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
@@ -222,7 +222,7 @@ class ClientRoundTripTest {
         )
         val base = energy.lux.service.testSession(EnergyModel())
         val session = object : energy.lux.service.SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun getCatalog(coopId: String?): CatalogResponse = catalog
         }
@@ -261,7 +261,7 @@ class ClientRoundTripTest {
     fun ktorClientPostsAndAppliesValues() {
         val base = testSession(EnergyModel())
         val session = object : SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun updateValues(
                 request: ValuesRequest,
@@ -312,7 +312,7 @@ class ClientRoundTripTest {
         val requests = CopyOnWriteArrayList<Pair<ValuesRequest, Boolean>>()
         val base = testSession(EnergyModel())
         val session = object : SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun updateValues(
                 request: ValuesRequest,

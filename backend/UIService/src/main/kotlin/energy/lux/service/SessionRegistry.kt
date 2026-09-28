@@ -58,7 +58,6 @@ constructor(
             em,
             catalog,
             dataset,
-            spec.config.residential(),
             spec.label,
         )
     }

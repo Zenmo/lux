@@ -26,9 +26,8 @@ class ExtensibilityTest {
         energyModel: EnergyModel,
     ) : SimulationSession(
         energyModel,
-        InputCatalog.forProject(energyModel, ProjectSettings.builder().residential(false).build(), null),
+        InputCatalog.forProject(energyModel, ProjectSettings.builder().build(), null),
         "businesspark",
-        false,
         "test",
     ) {
         override fun getSimulationResult(): MyRapidRunResult {
