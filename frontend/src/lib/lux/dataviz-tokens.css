@@ -178,18 +178,14 @@
     --dv-viridis8-6: #2c728e;
     --dv-viridis8-7: #3b528b;
     --dv-viridis8-8: #472d7b;
-    /* PV generation: the six colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6).
-     White means no generation. Yellow to red means more and more generation. The lightness drops
-     step by step, so the order still reads without colour. */
-    --dv-pv-overlay-1: #ffffff;
+    /* PV generation: the colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6), except
+     that no generation is light grey instead of white. Yellow to red means more and more generation. */
+    --dv-pv-overlay-1: #d3d3d3;
     --dv-pv-overlay-2: #ffff00;
     --dv-pv-overlay-3: #ffd700;
     --dv-pv-overlay-4: #fda63a;
     --dv-pv-overlay-5: #f4701f;
     --dv-pv-overlay-6: #dc2f1e;
-    /* The outline of the white "no generation" class: light grey, as in the AnyLogic model. The other PV
-     classes draw their outline in their own fill colour. */
-    --dv-pv-overlay-1-line: #d3d3d3;
     /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
     --dv-qual-1: #e69f00;
     --dv-qual-2: #56b4e9;
