@@ -810,7 +810,7 @@ class ApiServerTest {
      * A session that answers the capacity-sharing read and writes from fixtures. A bare [EnergyModel]
      * has no live connection metadata, so the real picture builder cannot run here — the contract
      * calculations behind it have their own test
-     * ([energy.lux.uiservices.catalog.CapacitySharingTest]).
+     * ([energy.lux.uiservices.capacitysharing.CapacitySharingTest]).
      */
     private fun capacitySharingSession(
         energyModel: EnergyModel = EnergyModel(),

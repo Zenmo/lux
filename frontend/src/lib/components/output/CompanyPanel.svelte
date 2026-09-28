@@ -223,7 +223,7 @@
             ],
         },
         // The connection's own three controls, which used to sit at the top of ELEKTRICITEIT. They are the
-        // server's own `grid` group (CompanyCatalog: "Aansluiting"), and they are what the two lines of the
+        // server's own `grid` group (CompanyMapper: "Aansluiting"), and they are what the two lines of the
         // capacity table further up describe — so they read as one thing, not as an electricity setting.
         {
             id: "aansluiting",

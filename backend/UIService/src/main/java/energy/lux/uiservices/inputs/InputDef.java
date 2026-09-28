@@ -20,7 +20,9 @@ public record InputDef(
     List<String> options,
     RangeReader range,
     boolean disabled,
-    String disabledReason
+    String disabledReason,
+    List<Integer> disabledOptions,
+    String optionReason
 ) {
     /// Constructor for Sliders
     public InputDef(String id, String label, String group, double min, double max, double step,
@@ -28,7 +30,7 @@ public record InputDef(
         if (kind != InputType.SLIDER) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.SLIDER));
         }
-        this(id, label, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, false, null);
+        this(id, label, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, false, null, List.of(), null);
     }
     /// Constructor for Dropdown Menu's
     public InputDef(String id, String label, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
@@ -36,14 +38,23 @@ public record InputDef(
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
         }
-        this(id, label, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null);
+        this(id, label, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null, List.of(), null);
+    }
+    /// Constructor for Dropdown Menu's that DISPLAY an option they cannot apply
+    public InputDef(String id, String label, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
+                     List<String> options, List<Integer> disabledOptions, String optionReason) {
+        if (kind != InputType.ENUM) {
+            throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
+        }
+        this(id, label, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null,
+                List.copyOf(disabledOptions), optionReason);
     }
     /// Constructor for Checkboxes
     public InputDef(String id, String label, String group, double defaultValue, InputType kind, Reader reader, Effect effect) {
         if (kind != InputType.CHECKBOX) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.CHECKBOX));
         }
-        this(id, label, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, false, null);
+        this(id, label, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, false, null, List.of(), null);
     }
 
     @FunctionalInterface

@@ -8,8 +8,8 @@ import kotlinx.serialization.Serializable
  *
  * The catalogue is the remake's `UI_company` screen served as data: every control with either a live
  * value (`served: true`) or the reason it cannot be served yet (`served: false` + `reason`). Field names
- * are identical to the legacy `CompanyCatalog.toMap` document so the Svelte frontend reads both shapes
- * with one reader.
+ * are the ones the Svelte frontend reads; the 20 writable rows are built from their `CompanyInputs`
+ * definitions, the rest is layout in `CompanyMapper`.
  *
  * See [energy.lux.endpoints.CompanyGetEndpoint] / [energy.lux.endpoints.CompanyPostEndpoint] and
  * `SimulationSession.getCompany` / `updateCompany`.
@@ -67,14 +67,14 @@ data class CompanyControlGroup(
 
 /**
  * Live/blocked counters over the screen's controls. `total` is the denominator the port audits against
- * (`CompanyCatalog.TOTAL_CONTROLS`); `emitted` must equal it — a mismatch is a bug, and it is visible.
+ * (`CompanyMapper.TOTAL_CONTROLS`); `emitted` must equal it — a mismatch is a bug, and it is visible.
  *
  * Built by [energy.lux.mapper.CompanyMapper]; served by [energy.lux.endpoints.CompanyGetEndpoint].
  */
 @JsExport
 @Serializable
 data class CompanyControlCoverage(
-    val total: Int = 43,
+    val total: Int = 42,
     val emitted: Int = 0,
     val live: Int = 0,
     val blocked: Int = 0,
@@ -95,8 +95,6 @@ data class CompanyControl(
     val label: String,
     val served: Boolean,
     val reason: String? = null,
-    /** The source function/ActionCode this row stands for — auditable by name. */
-    val source: String = "",
     val unit: String? = null,
     val min: Double? = null,
     val max: Double? = null,
