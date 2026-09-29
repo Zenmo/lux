@@ -60,11 +60,11 @@ constructor(
      * flip the session to Custom. Every scenario replaces the model — a SerializedScenario IS a
      * deserialized one, and any other is applied on top of the model the hard reset deserialized.
      *
-     * A scenario may be applied without running the year too. The replacement model has not been run,
-     * but it still answers the results of the run before it, because
-     * [energy.lux.uiservices.scenarios.SerializedScenario] carries them over. The interface uses this
-     * for a scenario pick: the sliders show the scenario's presets first, and the run that follows is a
-     * separate empty request, so the scenario is applied once and the year runs once.
+     * A scenario may be applied without the rapid run too. The replacement model has not been run, but it
+     * still answers the results of the run before it, because
+     * [energy.lux.uiservices.scenarios.SerializedScenario] carries them over. The interface applies a
+     * scenario pick this way: the sliders show the scenario's presets, and the rapid run waits for the
+     * Calculate button like any other change.
      *
      * [coopId] aims the values at one coop's members instead of the whole model — the same slider ids, a
      * narrower set of connections. Null is the whole area.
@@ -542,13 +542,10 @@ constructor(
     }
 
     /**
-     * Apply company-control values and/or a trip configuration to ONE connection, recompute the year
-     * once, and return the fresh bulk results plus the re-read catalogue.
+     * Apply ONE change to one company connection — a control value or a trip configuration — and return the
+     * re-read catalogue. No rapid run here: both screens run it through [updateValues].
      *
-     * See [energy.lux.endpoints.CompanyPostEndpoint]. Same batch discipline as the legacy
-     * `POST /company`: values apply first (flipping the session scenario to `Custom` when anything
-     * landed), then ONE `f_runRapidSimulation`, then the re-read catalogue so every open panel updates
-     * from one response.
+     * See [energy.lux.endpoints.CompanyPostEndpoint].
      */
     open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = synchronized(this) {
         val id = request.id
@@ -556,25 +553,20 @@ constructor(
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
 
-        var tripResult: TripConfigResult? = null
+        val inputId = request.inputId
         val tripConfig = request.tripConfig
-        if (tripConfig != null && (tripConfig.reset == true || tripConfig.vehicleType != null || tripConfig.matrix != null)) {
-            tripResult = applyTripConfig(gridConnection, tripConfig)
+        var tripResult: TripConfigResult? = null
+        when {
+            inputId != null && tripConfig == null -> {
+                val value = request.value ?: throw IllegalArgumentException("$inputId has no value")
+                if (catalog.company().applyValue(em, inputId, value, gridConnection)) markCustom()
+            }
+            tripConfig != null && inputId == null -> tripResult = applyTripConfig(gridConnection, tripConfig)
+            else -> throw IllegalArgumentException("send one change per request: an inputId with its value, or a tripConfig")
         }
 
-        var applied: List<String> = emptyList()
-        if (request.values.isNotEmpty()) {
-            applied = catalog.company().applyValues(em, gridConnection, request.values)
-            if (applied.isNotEmpty()) markCustom()
-        }
-
-        em.f_runRapidSimulation()
-        val results = resultsMapper.toResults(em, scenarioUUID)
-        val company = CompanyMapper.toResponse(catalog.company(), em, gridConnection)
         CompanyUpdateResponse(
-            results = results,
-            company = company,
-            appliedCompanyValues = applied,
+            company = CompanyMapper.toResponse(catalog.company(), em, gridConnection),
             appliedTripConfig = tripResult,
         )
     }

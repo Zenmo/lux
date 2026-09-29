@@ -64,12 +64,10 @@ class InputCatalogPartsTest {
     }
 
     /**
-     * Reading and writing go through the CATALOGUE, not through a category: one door, so the company
-     * screen's controls can join it when they become `InputDef`s instead of growing a second write path.
-     *
-     * WHICH connections a call is about is one coop id, and an id this model does not hold is refused on
-     * all three entry points — a caller holding a stale one has drifted from the server and should be told
-     * so rather than quietly served the whole area.
+     * WHICH connections a main-interface call is about is one coop id, and an id this model does not hold is
+     * refused on all three entry points — a caller holding a stale one has drifted from the server and should
+     * be told so rather than quietly served the whole area. (The company screen's calls name one connection
+     * instead, through `company()`.)
      *
      * Asked here of a BARE model, which holds no coops and no connections: the refusal has to come before
      * anything is read, or it is not a refusal. An id the catalogue does not serve stays a no-op, which is

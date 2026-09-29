@@ -7,16 +7,23 @@
     // The annotations this row used to carry — the refused option's reason, a checkbox's bounds source and
     // the source-function audit line — are gone with the second round of feedback: the rail is a place to set
     // things, and a paragraph under every third control is not that.
+    //
+    // `oninput` follows a slider while it is dragged; `oncommit` is the moment a value goes to the engine —
+    // a slider's release, a checkbox's or radio's change.
     let {
         control,
         label,
         value,
+        disabled = false,
         oninput,
+        oncommit,
     }: {
         control: CompanyControl
         label: string
         value: number
+        disabled?: boolean
         oninput: (id: string, value: number) => void
+        oncommit: (id: string, value: number) => void
     } = $props()
 </script>
 
@@ -32,7 +39,9 @@
                 step: control.step ?? 1,
             }}
             {value}
+            {disabled}
             {oninput}
+            {oncommit}
         />
     </div>
 {:else if control.kind === "radio"}
@@ -49,7 +58,12 @@
                 ariaLabel={label}
                 testid="company-radio"
                 {value}
-                onselect={(selectedValue) => oninput(control.id, selectedValue)}
+                {disabled}
+                onselect={(selectedValue) => {
+                    if (selectedValue !== value) {
+                        oncommit(control.id, selectedValue)
+                    }
+                }}
                 options={(control.options ?? []).map((optionLabel, index) => ({
                     value: index,
                     label: optionLabel,
@@ -61,6 +75,11 @@
     </div>
 {:else}
     <div>
-        <Checkbox def={{ id: control.id, label }} {value} {oninput} />
+        <Checkbox
+            def={{ id: control.id, label }}
+            {value}
+            {disabled}
+            oninput={oncommit}
+        />
     </div>
 {/if}

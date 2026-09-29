@@ -43,7 +43,7 @@
         other three types — leaving the tab no longer takes the hub down (issue #155). */
         ehubConfigured = false,
         /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
-        oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
+        oncommit = undefined, // a value is final: a slider released, a checkbox or dropdown changed (App applies it)
         ehubCard = undefined,
         /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
         ehubTitle = "ENERGY HUB",
@@ -697,7 +697,7 @@
                                 <Checkbox
                                     {def}
                                     bind:value={sliderValues[def.id]}
-                                    {oninput}
+                                    oninput={oncommit}
                                     disabled={busy || !!def.disabled}
                                 />
                             </div>
@@ -712,7 +712,7 @@
                                 <Dropdown
                                     {def}
                                     bind:value={sliderValues[def.id]}
-                                    {oninput}
+                                    oninput={oncommit}
                                     disabled={busy || !!def.disabled}
                                 />
                             </div>

@@ -54,7 +54,11 @@
     import CalculateBar from "../calcbar/CalculateBar.svelte"
     import ThemeToggle from "../header/ThemeToggle.svelte"
     import LanguageSwitch from "../header/LanguageSwitch.svelte"
-    import { getCompany, postCompany } from "../../api.js"
+    import {
+        applyCompanyValue,
+        applyTripConfig,
+        getCompany,
+    } from "../../api.js"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { fmt1 } from "../../format.js"
     import {
@@ -70,11 +74,11 @@
         payload,
         results = null,
         busy = false,
-        areaStaged = 0,
+        staged = 0,
         onback,
         onpick,
-        onresults,
-        onrunarea,
+        onedit,
+        onrun,
     }: {
         dataset: string
         gcId: string
@@ -86,28 +90,27 @@
          * `results` is its `ResultsData`. Null in the static snapshot, where there is no portal anyway.
          */
         results?: UiData | null
+        /** The year is running. The controls are disabled meanwhile, as on the main screen. */
         busy?: boolean
         /**
-         * EDITS THE MAIN SCREEN IS STILL HOLDING. The two screens stage into the same model, so one run
-         * button has to answer for both: this is App's `unrun` count, added to this screen's own so the
-         * pill says how many changes the next press will simulate — not how many of them happen to have
-         * been made in here.
+         * App's count of changes the charts have not been through a run with — this screen's and the main
+         * screen's together, because one press runs the year for both.
          */
-        areaStaged?: number
+        staged?: number
         onback: () => void
         /** switch to another connection of the same owner (cb_selectGC) */
         onpick?: (id: string) => void
-        /** hand a fresh whole-model payload back up after a company edit recomputed the year */
-        onresults?: (results: unknown) => void
-        /** run the main screen's own staged edits — awaited first, in the same press (see `runYear`) */
-        onrunarea?: () => Promise<void> | void
+        /** a change reached the model; `key` names it, so App counts it until the next run */
+        onedit?: (key: string) => void
+        /** run the year: App's own run, the one the main screen's button does */
+        onrun?: () => Promise<void> | void
     } = $props()
 
     let doc = $state<CompanyDoc | null>(null)
     let err = $state<string | null>(null)
     let rejected = $state<string | null>(null) // the engine refused a value (e.g. contract > physical)
     let loading = $state(false)
-    let posting = $state(false)
+    let tripPosting = $state(false)
     /** control id -> knob position while the user drags (the server is the truth after each POST) */
     let values = $state<Record<string, number>>({})
     let seq = 0
@@ -329,16 +332,7 @@
         doc != null && doc.owner != null && doc.owner !== gcId,
     )
 
-    /**
-     * The knobs, from the server's own numbers — with THE STAGED EDITS ON TOP.
-     *
-     * That second half matters now that an edit can outlive the read it was made against: the catalogue is
-     * re-read after every recompute (the `payload` effect below), and a run started from the main screen
-     * recomputes while this screen's edits are still waiting. Without the overlay those knobs would snap
-     * back to the model's values while the pill still counted them — the count saying one thing and the
-     * rail another. `pendingEdits` is emptied the moment a run takes them, so after a run this is the
-     * server's values and nothing else.
-     */
+    /** The knobs, from the server's own numbers. */
     function syncValues(d: CompanyDoc | null) {
         const v: Record<string, number> = {}
         for (const c of allControls(d)) {
@@ -346,7 +340,7 @@
                 v[c.id] = c.value
             }
         }
-        values = { ...v, ...pendingEdits }
+        values = v
     }
 
     /** Which connection the catalogue on screen belongs to. Not `$state`: only the effect below reads it. */
@@ -361,12 +355,9 @@
         // connection, and dropping `doc` for the length of that read tore the whole screen down and built it
         // again — which threw away the arrangement of the chart board and every fold in the rail, on every
         // slider move. The `seq` guard below already keeps an overtaken read from landing.
-        // A staged edit is addressed to the connection it was made on: `runYear` POSTs to the CURRENT gcId,
-        // so carrying the batch across a connection change would apply company A's numbers to company B.
         if (docGc !== id) {
             doc = null
             docGc = id
-            pendingEdits = {}
         }
         if (!ds || !id) {
             return
@@ -393,75 +384,72 @@
             })
     })
 
-    // --- STAGED GC-ADDRESSED EDITS ------------------------------------------------------------------------
-    // NOTHING HERE REACHES THE ENGINE UNTIL THE BUTTON IS PRESSED. Moving a slider or flipping a toggle used
-    // to POST 260 ms later, and a POST /company recomputes the year — so a rail of controls was a rail of
-    // year runs, and a hand moving down it started one after another. The edits collect here instead and go
-    // in a single batch, which is what the main screen's sliders have always done (App's `stagedValues`).
+    // --- EVERY CHANGE GOES TO THE ENGINE AT ONCE ---------------------------------------------------------------
+    // A slider when it is let go, a checkbox or radio when it is clicked: each change is applied on its own,
+    // and the server answers with the re-read catalogue, so linked numbers (the other vehicle sliders of a
+    // class, the capacity table) follow at once. The year is not run — that stays behind the run button,
+    // whose count App keeps for both screens.
     //
-    // Absolute setters, so re-sending is idempotent and one batch is one rapid run however often a knob
-    // moved on the way there.
-    let pendingEdits = $state<Record<string, number>>({})
-    /** How many CONTROLS are waiting, not how often they moved: dragging one slider four times is one. */
-    const companyStaged = $derived(Object.keys(pendingEdits).length)
-    /**
-     * WHAT THE BUTTON COUNTS. This screen's staged edits PLUS the ones the main screen is still holding,
-     * because one press simulates both and the count has to say what it is about to do. Two screens, one
-     * model, one year: a pill reading "2" while four changes are waiting would be a lie about the picture.
-     */
-    const totalStaged = $derived(companyStaged + areaStaged)
+    // `sent` is the last change on its way. Each change waits for the one before it, and a run waits for
+    // the last one, so the run includes every change made before it was pressed.
+    let sent: Promise<unknown> = Promise.resolve()
 
-    function onControlInput(id: string, value: number) {
-        values = { ...values, [id]: value }
-        pendingEdits = { ...pendingEdits, [id]: value }
+    function send<T>(request: () => Promise<T>): Promise<T> {
+        const answer = sent.then(request)
+        sent = answer.catch(() => {})
+        return answer
+    }
+
+    /** Redraw from a catalogue the server just sent, if it is still the connection on screen. */
+    function show(gc: string, c: CompanyDoc | undefined) {
+        if (c && gc === gcId) {
+            doc = c
+            syncValues(c)
+        }
     }
 
     /**
-     * G5-B3 — gr_simulateYearToCalculateKPIs, and now the only thing on this screen that runs the engine.
-     *
-     * One press, in order: the main screen's staged edits first (POST /values applies the scenario presets
-     * and the manual values, then recomputes), and this connection's batch on top of the model that leaves.
-     * The company response is the fresh whole-model payload plus the re-read company block, so it is the one
-     * that lands last and the one both this panel and the area panels are updated from.
-     *
-     * An EMPTY batch is still a valid press: that is the original's "simulate a year for KPIs" with nothing
-     * changed. It is only reachable while something else is staged, since the module draws nothing at rest.
+     * The engine refused a change (a contract above the physical capacity, say). Nothing was applied, so the
+     * knobs go back to what the model holds, and the banner says why.
+     */
+    async function refused(gc: string, e: unknown) {
+        rejected = e instanceof Error ? e.message : String(e)
+        try {
+            show(gc, await getCompany(dataset, gc))
+        } catch {
+            /* keep what we have */
+        }
+    }
+
+    function onControlInput(id: string, value: number) {
+        values = { ...values, [id]: value }
+    }
+
+    async function onControlCommit(id: string, value: number) {
+        values = { ...values, [id]: value }
+        const gc = gcId
+        onedit?.(`${gc}:${id}`)
+        try {
+            const res = await send(() =>
+                applyCompanyValue(dataset, gc, id, value),
+            )
+            show(gc, res.company)
+        } catch (e: unknown) {
+            await refused(gc, e)
+        }
+    }
+
+    /**
+     * G5-B3 — gr_simulateYearToCalculateKPIs: the year, run once for every change made on either screen.
+     * When it lands, the `payload` effect above re-reads this catalogue and the charts refresh.
      */
     async function runYear() {
-        if (working) {
+        if (busy) {
             return
         }
-        const batch = pendingEdits
-        pendingEdits = {}
-        posting = true
         rejected = null
-        try {
-            if (areaStaged > 0) {
-                await onrunarea?.()
-            }
-            const res = await postCompany(dataset, gcId, batch)
-            const c = (res as { company?: CompanyDoc }).company
-            if (c) {
-                doc = c
-                syncValues(c)
-            }
-            onresults?.(res)
-        } catch (e: unknown) {
-            // A 400 here is the server refusing an impossible value (contract above physical, say). It is
-            // all-or-nothing: nothing was applied, so the knobs go back to what the model actually holds
-            // rather than standing at a value it rejected — and the batch is gone with them, which is why the
-            // banner names the reason.
-            rejected = e instanceof Error ? e.message : String(e)
-            try {
-                const c = await getCompany(dataset, gcId)
-                doc = c
-                syncValues(c)
-            } catch {
-                /* keep what we have */
-            }
-        } finally {
-            posting = false
-        }
+        await sent
+        await onrun?.()
     }
 
     // ── G5-B5: the trip configurator dialog ──────────────────────────────────────────────────────────────────
@@ -516,7 +504,10 @@
         tripMsg = null
     }
 
-    /** The week the panel drew, on its way to the engine. `tripConfig` rides on POST /company. */
+    /**
+     * The week the panel drew, on its way to the engine as one change like any other: `tripConfig` rides on
+     * POST /company, and the year is not run.
+     */
     async function confirmTrips(payload: {
         matrix: boolean[][]
         weeklyTravelDistance_km: number
@@ -526,59 +517,45 @@
         if (!tripOpen) {
             return
         }
-        posting = true
+        const gc = gcId
+        const vehicleType = tripOpen
+        tripPosting = true
         tripMsg = null
+        onedit?.(`${gc}:trips:${vehicleType}`)
         try {
-            const res = await postCompany(
-                dataset,
-                gcId,
-                {},
-                { vehicleType: tripOpen, ...payload },
+            const res = await send(() =>
+                applyTripConfig(dataset, gc, { vehicleType, ...payload }),
             )
-            const applied = (
-                res as { appliedTripConfig?: { vehiclesChanged?: number } }
-            ).appliedTripConfig
-            const doc2 = (res as { company?: CompanyDoc }).company
-            if (doc2) {
-                doc = doc2
-                syncValues(doc2)
-            }
-            onresults?.(res)
+            show(gc, res.company)
             tripMsg = tf("company.trip.applied", {
-                n: applied?.vehiclesChanged ?? 0,
+                n: res.appliedTripConfig?.vehiclesChanged ?? 0,
             })
         } catch (e: unknown) {
             tripMsg = e instanceof Error ? e.message : String(e)
         } finally {
-            posting = false
+            tripPosting = false
         }
     }
 
     async function resetTrips() {
-        posting = true
+        const gc = gcId
+        tripPosting = true
         tripMsg = null
+        onedit?.(`${gc}:trips`)
         try {
-            const res = await postCompany(dataset, gcId, {}, { reset: true })
-            const applied = (
-                res as { appliedTripConfig?: { vehiclesChanged?: number } }
-            ).appliedTripConfig
-            const doc2 = (res as { company?: CompanyDoc }).company
-            if (doc2) {
-                doc = doc2
-                syncValues(doc2)
-            }
-            onresults?.(res)
+            const res = await send(() =>
+                applyTripConfig(dataset, gc, { reset: true }),
+            )
+            show(gc, res.company)
             tripMsg = tf("company.trip.reset", {
-                n: applied?.vehiclesChanged ?? 0,
+                n: res.appliedTripConfig?.vehiclesChanged ?? 0,
             })
         } catch (e: unknown) {
             tripMsg = e instanceof Error ? e.message : String(e)
         } finally {
-            posting = false
+            tripPosting = false
         }
     }
-
-    const working = $derived(busy || posting)
 </script>
 
 {#snippet scenarioInfoBtn(opt: { label: string })}
@@ -667,12 +644,7 @@
          Bron: gr_simulateYearToCalculateKPIs. -->
         <div class="portal__run">
             {#if simulateCtl?.served}
-                <CalculateBar
-                    inline
-                    busy={working}
-                    staged={totalStaged}
-                    onrun={runYear}
-                />
+                <CalculateBar inline {busy} {staged} onrun={runYear} />
             {/if}
         </div>
 
@@ -840,8 +812,9 @@
                                     value={values[scenarioCtl.id]
                                         ?? scenarioCtl.value
                                         ?? 0}
+                                    disabled={busy}
                                     onselect={(v) =>
-                                        onControlInput(scenarioCtl.id, v)}
+                                        onControlCommit(scenarioCtl.id, v)}
                                     options={(scenarioCtl.options ?? []).map(
                                         (o, i) => ({
                                             value: i,
@@ -891,7 +864,7 @@
                             title={t(st.labelKey)}
                             testid="company-stack"
                             tight
-                            busy={working}
+                            {busy}
                         >
                             <div class="space-y-4">
                                 {#each rows as c (c.id)}
@@ -899,7 +872,9 @@
                                         control={c}
                                         label={c.label}
                                         value={values[c.id] ?? c.value ?? 0}
+                                        disabled={busy}
                                         oninput={onControlInput}
+                                        oncommit={onControlCommit}
                                     />
                                 {/each}
                             </div>
@@ -959,7 +934,9 @@
                                                     value={values[c.id]
                                                         ?? c.value
                                                         ?? 0}
+                                                    disabled={busy}
                                                     oninput={onControlInput}
+                                                    oncommit={onControlCommit}
                                                 />
                                             {/each}
                                         </div>
@@ -987,7 +964,7 @@
                             tripResetCtl?.served && tripResetCtl.value
                         )}
                         resetLabel={tripResetCtl?.label ?? ""}
-                        {working}
+                        working={busy || tripPosting}
                         message={tripMsg}
                         onconfirm={confirmTrips}
                         onreset={resetTrips}
@@ -1009,7 +986,7 @@
            is (statische momentopname, of de eerste lezing is nog onderweg) blijft het bord weg in plaats van
            een leeg raster te tekenen. -->
             {#if results}
-                <ChartBoard data={results} busy={working} />
+                <ChartBoard data={results} {busy} />
             {:else}
                 <div class="portal__col lux-panel p-4">
                     <Skeleton h="11rem" w="100%" />

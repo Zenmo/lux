@@ -128,17 +128,15 @@ data class StoredTripConfig(
 )
 
 /**
- * Request body of `POST /company`.
- *
- * `values` carries only the number-valued controls (`Map<String, Double>` by contract); the trip
- * configurator's 7x24 boolean grid rides on the separate [tripConfig] key because it can never travel
- * through a number-only map.
+ * Request body of `POST /company`: ONE change to connection [id]. Either a control ([inputId] with its
+ * [value]) or a trip configuration, never both.
  */
 @JsExport
 @Serializable
 data class CompanyRequest(
     val id: String? = null,
-    val values: Map<String, Double> = emptyMap(),
+    val inputId: String? = null,
+    val value: Double? = null,
     val tripConfig: TripConfigRequest? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
@@ -170,19 +168,13 @@ data class TripConfigResult(
 )
 
 /**
- * Response body of `POST /company`: the fresh bulk results plus the re-read catalogue.
- *
- * Unlike the legacy endpoint — which merged the `toUiJson` map and the company block into one flat
- * object — the results stay nested under [results] so both halves keep their own typed contract. The
- * frontend reads `res.results.scenario` (or falls back to `res.scenario` for the legacy shape) and
- * `res.company`.
+ * Response body of `POST /company`: the re-read catalogue, and what a trip change did. There are no
+ * results, because there is no rapid run.
  */
 @JsExport
 @Serializable
 data class CompanyUpdateResponse(
-    val results: ResultsResponse = ResultsResponse(),
     val company: CompanyResponse,
-    val appliedCompanyValues: List<String> = emptyList(),
     val appliedTripConfig: TripConfigResult? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())

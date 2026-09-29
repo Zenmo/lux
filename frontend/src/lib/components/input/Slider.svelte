@@ -3,7 +3,7 @@
     // (min/max/step/unit/label/value) — no per-slider code. LUX has no slider class, so this is built purely
     // from var(--lux-*) tokens (DESIGN.md §0.1): a filled accent track, a surface thumb, hover + focus-visible
     // states, and a >=24px hit target. Promote to lux-components.css as `.lux-slider` once it stabilises.
-    // Two-way `value` via $bindable; `oninput(id, value)` fires on every move (App debounces the POST).
+    // Two-way `value` via $bindable; `oninput(id, value)` fires on every move.
     // `oncommit(id, value)` fires ONCE, when the knob is let go: that is the moment App asks the engine to
     // apply the value, so a drag across the track is one request instead of one per pixel.
     /** `info`: an optional snippet (the row's ⓘ button) rendered beside the value readout, so the label,

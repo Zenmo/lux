@@ -8,6 +8,9 @@ import energy.lux.dto.ScenarioMetaData
 import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
+import energy.lux.dto.CompanyRequest
+import energy.lux.dto.CompanyResponse
+import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.DurationCurve
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
@@ -303,8 +306,7 @@ class ClientRoundTripTest {
 
     /**
      * A scenario pick through the compiled client travels on the `?recompute=false` route, so the session
-     * applies the scenario without running the year. The interface sends that run as its own request once
-     * the sliders show the presets.
+     * applies the scenario without the rapid run. The interface runs it only when Calculate is pressed.
      */
     @Test
     fun ktorClientAppliesAScenarioWithoutRecomputing() {
@@ -336,6 +338,35 @@ class ClientRoundTripTest {
             assertEquals(listOf(ValuesRequest(scenarioUUID = scenario) to false), requests.toList())
             assertEquals(scenario, applied.scenarioUUID)
             assertEquals(42.0, applied.values["household_rooftop_pv_pct"])
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /** A company control through the compiled client travels as ONE change on `POST /company`. */
+    @Test
+    fun ktorClientAppliesOneCompanyValue() {
+        val requests = CopyOnWriteArrayList<CompanyRequest>()
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(
+            base.em, base.catalog, base.dataset, base.residential, base.label,
+        ) {
+            override fun updateCompany(request: CompanyRequest): CompanyUpdateResponse {
+                requests.add(request)
+                return CompanyUpdateResponse(company = CompanyResponse(id = "GC-1", type = "GCUtility", active = true))
+            }
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val applied = await { client.applyCompanyValue("businesspark", "GC-1", "sl_rooftopPVCompany", 120.0) }
+
+            assertEquals(
+                listOf(CompanyRequest(id = "GC-1", inputId = "sl_rooftopPVCompany", value = 120.0)),
+                requests.toList(),
+            )
+            assertEquals("GC-1", applied.company.id)
         } finally {
             client.close()
             server.stop()

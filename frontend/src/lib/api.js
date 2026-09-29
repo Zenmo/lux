@@ -116,10 +116,10 @@ export async function postValues(dataset, body, coopId = null) {
 
 /**
  * Apply slider values WITHOUT recomputing the year (`POST /values?recompute=false`), and get back
- * the engine's own slider standings (`{ scenarioUUID, values, ranges }`). This is what a released knob
- * calls: the source converts vehicles (or whatever the slider drives) immediately, so the other
- * sliders of that class have to show the real fleet at once. The expensive year run stays behind the
- * separate recompute action.
+ * the engine's own slider standings (`{ scenarioUUID, values, ranges }`). This is what a control calls
+ * when its value is final (a released slider, a ticked checkbox, a picked option): the source converts
+ * vehicles (or whatever the control drives) immediately, so the other sliders of that class have to show
+ * the real fleet at once. The expensive year run stays behind the separate recompute action.
  */
 export async function applyValues(dataset, values, coopId = null) {
     const controlIds = Object.keys(values ?? {})
@@ -130,8 +130,8 @@ export async function applyValues(dataset, values, coopId = null) {
 
 /**
  * Apply a scenario WITHOUT recomputing the year (`POST /values?recompute=false`), and get back the slider
- * standings its presets left (`{ scenarioUUID, values, ranges }`). A scenario pick calls this first, so the
- * sliders show the scenario before the year runs; the run itself is a separate empty `postValues`.
+ * standings its presets left (`{ scenarioUUID, values, ranges }`). This is all a scenario pick does: the run
+ * waits for the Calculate button, an empty `postValues`, like any other change.
  */
 export async function applyScenario(dataset, scenarioUUID) {
     const response = await client.applyScenario(dataset, scenarioUUID)
@@ -148,43 +148,39 @@ export async function getCompany(dataset, id) {
 }
 
 /**
- * Apply company-control values to ONE connection, recompute the year once, and return the normal results
- * payload plus `company` (the refreshed catalogue) and `appliedCompanyValues` (the ids actually applied).
- * The server ignores values for any control that isn't served, so this can't reach unimplemented behavior.
- *
- * The typed `POST /company` nests the bulk results under `results`; this flattens them back onto the top
- * level so callers keep reading `res.scenario` and handing `res` to `onresults` like the legacy shape.
+ * Apply ONE company-control value to ONE connection (`POST /company`). The year is not run; the answer is
+ * `{ company }`, the refreshed catalogue. The server ignores ids it does not serve.
  *
  * @param {string} dataset
- * @param {string} id
- * @param {Record<string, number>} values
- * @param {Record<string, unknown> | null} [tripConfig] The trip configurator's own write — kept as a
- *   separate key because `values` is number-only by contract and can't carry its 7x24 boolean grid.
+ * @param {string} id the grid connection
+ * @param {string} inputId
+ * @param {number} value
  */
-export async function postCompany(dataset, id, values, tripConfig = null) {
-    const controlIds = Object.keys(values ?? {})
-    const nums = controlIds.map((k) => values[k])
-    const res = tripConfig
-        ? await client.postCompany(
-              dataset,
-              id,
-              controlIds,
-              nums,
-              tripConfig.vehicleType ?? null,
-              tripConfig.matrix ?? null,
-              tripConfig.weeklyTravelDistance_km ?? null,
-              tripConfig.dailyDistinction ?? null,
-              tripConfig.activeDays ?? null,
-              tripConfig.reset ?? null,
-          )
-        : await client.postCompany(dataset, id, controlIds, nums)
-    const dto = JSON.parse(res.toJsonString())
-    return {
-        ...dto.results,
-        company: dto.company,
-        appliedCompanyValues: dto.appliedCompanyValues,
-        appliedTripConfig: dto.appliedTripConfig,
-    }
+export async function applyCompanyValue(dataset, id, inputId, value) {
+    const res = await client.applyCompanyValue(dataset, id, inputId, value)
+    return JSON.parse(res.toJsonString())
+}
+
+/**
+ * The trip configurator's write for ONE connection (`POST /company`): a week grid for one vehicle class, or
+ * `{ reset: true }`. The year is not run; the answer is `{ company, appliedTripConfig }`.
+ *
+ * @param {string} dataset
+ * @param {string} id the grid connection
+ * @param {Record<string, unknown>} tripConfig
+ */
+export async function applyTripConfig(dataset, id, tripConfig) {
+    const res = await client.applyCompanyTripConfig(
+        dataset,
+        id,
+        tripConfig.vehicleType ?? null,
+        tripConfig.matrix ?? null,
+        tripConfig.weeklyTravelDistance_km ?? null,
+        tripConfig.dailyDistinction ?? null,
+        tripConfig.activeDays ?? null,
+        tripConfig.reset ?? null,
+    )
+    return JSON.parse(res.toJsonString())
 }
 
 /**
