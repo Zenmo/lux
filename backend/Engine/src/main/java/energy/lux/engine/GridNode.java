@@ -594,6 +594,43 @@ public class GridNode extends Agent {
         return new J_LoadDurationCurves(acc_annualElectricityBalance_kW.getTimeSeries_kW(), timeParameters);
     }
 
+    /** The carrier this node keeps its balance in: heat for a heat network node, electricity for every other node. */
+    public OL_EnergyCarriers f_getBalanceCarrier() {
+        return p_energyCarrier == OL_EnergyCarriers.HEAT ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
+    }
+
+    /**
+     * The node's own balance over the year, in its own carrier: what it takes counts positive, what it feeds in
+     * negative. Null before the first year run.
+     */
+    public ZeroAccumulator f_getBalanceAccumulator_kW() {
+        return p_energyCarrier == OL_EnergyCarriers.HEAT ? acc_annualHeatBalance_kW : acc_annualElectricityBalance_kW;
+    }
+
+    /**
+     * Like {@link #f_getDuurkrommes}, but made from the balance in the node's own carrier. Null before the first year
+     * run.
+     */
+    public J_LoadDurationCurves f_getBalanceLoadDurationCurves(J_TimeParameters timeParameters) {
+        ZeroAccumulator balance_kW = f_getBalanceAccumulator_kW();
+        return balance_kW != null ? new J_LoadDurationCurves(balance_kW.getTimeSeries_kW(), timeParameters) : null;
+    }
+
+    /** The most the node took in one moment of the year, never below zero. Unknown before the first year run. */
+    public double f_getPeakDelivery_kW() {
+        ZeroAccumulator balance_kW = f_getBalanceAccumulator_kW();
+        return balance_kW != null ? max(0.0, balance_kW.getMaxPower_kW()) : Double.NaN;
+    }
+
+    /**
+     * The most the node fed in at one moment of the year, as a positive number and never below zero. Unknown before
+     * the first year run.
+     */
+    public double f_getPeakFeedin_kW() {
+        ZeroAccumulator balance_kW = f_getBalanceAccumulator_kW();
+        return balance_kW != null ? max(0.0, -balance_kW.getMinPower_kW()) : Double.NaN;
+    }
+
     public DataSet f_getPeakImportWeekDataSet(J_TimeParameters timeParameters) {
         ZeroAccumulator acc_annualBalance_kW;
         if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {

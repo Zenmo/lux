@@ -109,7 +109,7 @@ public class GridNodeResultsDataTest {
         GridNode node = aNodeWithCapacity();
         OL_EnergyCarriers expectedCarrier = node.p_energyCarrier == OL_EnergyCarriers.HEAT
                 ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
-        ZeroAccumulator balance = RapidRunSerializer.nodeBalanceAcc(node);
+        ZeroAccumulator balance = node.f_getBalanceAccumulator_kW();
         double[] expectedMonthly_kg = RapidRunSerializer.monthlyCo2Of(
                 energyModel, balance.getTimeSeries_kW(), balance.getSignalResolution_h(), expectedCarrier);
 
@@ -129,6 +129,25 @@ public class GridNodeResultsDataTest {
         }
         assertEquals(sumOfMonths_kg, carrier.getTotal_kg(), 0.0);
         assertTrue(sumOfMonths_kg >= 0.0);
+    }
+
+    /** The node itself knows which balance is its own and what its peaks were; the column shows exactly that. */
+    @Test
+    void aTransformerAnswersForItsOwnBalanceAndPeaks() {
+        GridNode node = aNodeWithCapacity();
+        OL_EnergyCarriers expectedCarrier = node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
+        ZeroAccumulator ownBalance = node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                ? node.acc_annualHeatBalance_kW : node.acc_annualElectricityBalance_kW;
+
+        assertEquals(expectedCarrier, node.f_getBalanceCarrier());
+        assertTrue(node.f_getBalanceAccumulator_kW() == ownBalance, "the balance of its own carrier");
+        assertEquals(Math.max(0.0, ownBalance.getMaxPower_kW()), node.f_getPeakDelivery_kW(), 0.0);
+        assertEquals(Math.max(0.0, -ownBalance.getMinPower_kW()), node.f_getPeakFeedin_kW(), 0.0);
+
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.p_gridNodeID));
+        assertEquals(node.f_getPeakDelivery_kW(), results.getNetLoad().getPeakDelivery_kW(), 0.0);
+        assertEquals(node.f_getPeakFeedin_kW(), results.getNetLoad().getPeakFeedin_kW(), 0.0);
     }
 
     @Test

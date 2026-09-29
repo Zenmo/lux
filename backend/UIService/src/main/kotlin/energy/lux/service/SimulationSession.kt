@@ -323,9 +323,8 @@ constructor(
                 co2 = builder.nodeCo2Dto(em, gridNode),
             ) to gridNode
         }
-        // The carrier of the balance itself: `RapidRunSerializer.nodeBalanceAcc` reads a HEAT node's heat
-        // accumulator and every other node's electricity accumulator.
-        val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
+        // The carrier of the balance itself: a heat node keeps its balance in heat, every other node in electricity.
+        val carrier = gridNode.f_getBalanceCarrier()
         val scope = ResultsScope.NodeScope(
             id = gridNodeId,
             nodeType = gridNode.p_nodeType?.toString(),

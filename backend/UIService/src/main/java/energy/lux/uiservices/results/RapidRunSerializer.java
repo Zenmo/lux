@@ -347,20 +347,10 @@ public final class RapidRunSerializer {
         putD(m, "export_MWh", gn.v_totalExport_MWh);
         putD(m, "excessImport_MWh", gn.v_annualExcessImport_MWh);
         putD(m, "excessExport_MWh", gn.v_annualExcessExport_MWh);
-        ZeroAccumulator acc = nodeBalanceAcc(gn);
+        ZeroAccumulator acc = gn.f_getBalanceAccumulator_kW();
         putD(m, "peakLoad_kW", acc != null ? acc.getMaxPower_kW() : Double.NaN);
         putD(m, "peakFeedin_kW", acc != null ? acc.getMinPower_kW() : Double.NaN);
         return m;
-    }
-
-    /**
-     * The node's own rapid-run balance accumulator for its carrier: HEAT nodes meter into
-     * acc_annualHeatBalance_kW, everything else (ELECTRICITY) into acc_annualElectricityBalance_kW
-     * (GridNode.f_nodeMetering:297-302). Null before the first rapid run (lazy fields, set in f_resetStates).
-     */
-    public static ZeroAccumulator nodeBalanceAcc(GridNode gn) {
-        if (gn.p_energyCarrier == OL_EnergyCarriers.HEAT) return gn.acc_annualHeatBalance_kW;
-        return gn.acc_annualElectricityBalance_kW;
     }
 
     /** Raw kW time series of an accumulator, or null (JSON null) if the carrier isn't active for this scope. */

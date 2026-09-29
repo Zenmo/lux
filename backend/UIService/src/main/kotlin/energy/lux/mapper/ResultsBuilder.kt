@@ -7,7 +7,6 @@ import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
-import energy.lux.engine.J_LoadDurationCurves
 import energy.lux.engine.datastructures.ZeroAccumulator
 import energy.lux.engine.datastructures.ZeroTimeSeries
 import energy.lux.engine.gridconnections.GCHouse
@@ -190,8 +189,7 @@ class ResultsBuilder {
     }
 
     fun nodeLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? {
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode) ?: return null
-        val loadDurationCurves = J_LoadDurationCurves(accumulator.timeSeries_kW, timeParameters)
+        val loadDurationCurves = gridNode.f_getBalanceLoadDurationCurves(timeParameters) ?: return null
         return NetLoadDto(
             total = loadCurveDto(loadDurationCurves.loadDuractionCurveTotal_kW, timeParameters.timeStep_h),
             summer = loadCurveDto(loadDurationCurves.ds_loadDurationCurveSummer_kW),
@@ -218,7 +216,7 @@ class ResultsBuilder {
      * first rapid run, when the accumulator behind it does not exist yet.
      */
     fun nodeYearBalanceDto(gridNode: GridNode): List<Double>? =
-        RapidRunSerializer.nodeBalanceAcc(gridNode)?.timeSeries_kW?.toList()
+        gridNode.f_getBalanceAccumulator_kW()?.timeSeries_kW?.toList()
 
     /**
      * [nodeLoadDto]'s curves for the RESULTS COLUMN, which draws a limit rather than reading a capacity field.
@@ -230,14 +228,13 @@ class ResultsBuilder {
      */
     fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? {
         val curves = nodeLoadDto(gridNode, timeParameters) ?: return null
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode)
         return curves.copy(
             contractedDeliveryCapacity_kW = curves.capacity_kW,
             contractedFeedinCapacity_kW = curves.capacity_kW,
             deliveryCapacityKnown = true,
             feedinCapacityKnown = true,
-            peakDelivery_kW = accumulator?.let { finiteOrNull(maxOf(0.0, it.maxPower_kW)) },
-            peakFeedin_kW = accumulator?.let { finiteOrNull(maxOf(0.0, -it.minPower_kW)) },
+            peakDelivery_kW = finiteOrNull(gridNode.f_getPeakDelivery_kW()),
+            peakFeedin_kW = finiteOrNull(gridNode.f_getPeakFeedin_kW()),
         )
     }
 
@@ -369,9 +366,8 @@ class ResultsBuilder {
     }
 
     fun nodeCo2Dto(energyModel: EnergyModel, gridNode: GridNode): Co2Dto? {
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode) ?: return null
-        val carrier =
-            if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
+        val accumulator = gridNode.f_getBalanceAccumulator_kW() ?: return null
+        val carrier = gridNode.f_getBalanceCarrier()
         return Co2Dto(listOf(co2CarrierDto(energyModel, accumulator, carrier)))
     }
 
@@ -679,7 +675,7 @@ class ResultsBuilder {
     }
 
     fun gridNodeDto(gridNode: GridNode): ResultsGridNodeDto {
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode)
+        val accumulator = gridNode.f_getBalanceAccumulator_kW()
         return ResultsGridNodeDto(
             id = gridNode.p_gridNodeID,
             parentId = gridNode.p_parentNodeID,
