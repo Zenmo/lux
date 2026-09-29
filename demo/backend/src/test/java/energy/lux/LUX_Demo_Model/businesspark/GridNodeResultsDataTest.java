@@ -14,6 +14,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.results.CO2Emissions;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.service.ResultsScopeRequest;
@@ -110,7 +111,7 @@ public class GridNodeResultsDataTest {
         OL_EnergyCarriers expectedCarrier = node.p_energyCarrier == OL_EnergyCarriers.HEAT
                 ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
         ZeroAccumulator balance = RapidRunSerializer.nodeBalanceAcc(node);
-        double[] expectedMonthly_kg = RapidRunSerializer.monthlyCo2Of(
+        double[] expectedMonthly_kg = CO2Emissions.monthly_kg(
                 energyModel, balance.getTimeSeries_kW(), balance.getSignalResolution_h(), expectedCarrier);
 
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.p_gridNodeID));
