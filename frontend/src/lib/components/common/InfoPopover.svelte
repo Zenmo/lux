@@ -18,7 +18,7 @@
 
     // Two kinds of caller land here, handing in two different things:
     //   ResultsPanel  → a ROW NAME from the string table (`info.<chart>.what`), looked up with `t()`.
-    //   ControlPanel  → text it already resolved: the engine's own help text for that slider, or — when
+    //   ControlPanel, CompanyPanel → text they already resolved: the engine's own help text, or — when
     //                   the engine serves none — the "not built yet" placeholder.
     // `say()` looks a string up only when it IS a row name, and prints anything else as-is; calling
     // `t()` unconditionally on both kinds would crash on a name `t()` doesn't recognize.
@@ -26,17 +26,13 @@
         Object.prototype.hasOwnProperty.call(LABELS, text)
     const say = (text: string): string => (isKey(text) ? t(text) : text)
 
-    // The engine serves no help text for some sliders, or for any scenario; ControlPanel then hands in
-    // the placeholder row, and its real explanation comes from `CONTROL_INFO` (lib/chartInfo.ts)
-    // instead. THE ENGINE STILL WINS: the table row is only substituted when the text handed in IS that
-    // placeholder, so a served `infoTexts` entry is never overruled.
-    const PLACEHOLDER_ROWS = [
-        "controls.info.scenario",
-        "controls.info.slider",
-    ] as const
+    // The engine serves no help text for some sliders; ControlPanel then hands in the placeholder row, and
+    // the slider's real explanation comes from `CONTROL_INFO` (lib/chartInfo.ts) instead. THE ENGINE STILL
+    // WINS: the table row is only substituted when the text handed in IS that placeholder, so a served
+    // `infoTexts` entry is never overruled.
     const isPlaceholder = (text: string, name: string): boolean =>
-        PLACEHOLDER_ROWS.some((row) =>
-            LANGS.some((lang) => text === tf(row, { name }, lang)),
+        LANGS.some(
+            (lang) => text === tf("controls.info.slider", { name }, lang),
         )
 
     const whatText = $derived.by(() => {

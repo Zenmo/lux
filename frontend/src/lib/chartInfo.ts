@@ -107,24 +107,14 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
 }
 
 /**
- * Fallback ⓘ text for scenarios and sliders the engine itself doesn't supply help text for.
+ * Fallback ⓘ text for the sliders the engine itself doesn't supply help text for.
  *
  * Keyed on the control's display name rather than an id: the engine serves most sliders' help text
  * directly (GET /catalog → `infoTexts`), and InfoPopover receives that text already resolved, never
  * the slider's id — only its name, which the catalog always serves in Dutch. The engine's text still
- * wins; InfoPopover only falls back to this register when the engine's placeholder is empty.
- *
- * The "Custom" scenario is intentionally not listed here — its ⓘ text lives in the string table directly.
+ * wins; InfoPopover only falls back to this register when it is handed the placeholder.
  */
 export const CONTROL_INFO: Readonly<Record<string, LabelKey>> = {
-    // --- Scenarios (businesspark: the first four; woonwijk: Huidige situatie + the two 2030 rows) -----------
-    "Huidige situatie": "controls.info.scenario.huidige",
-    Toekomstplannen: "controls.info.scenario.toekomstplannen",
-    Buurtbatterij: "controls.info.scenario.buurtbatterij",
-    Waterstof: "controls.info.scenario.waterstof",
-    "2030: Netcongestie": "controls.info.scenario.netcongestie2030",
-    "2030: Oplossing": "controls.info.scenario.oplossing2030",
-
     // --- The 9 sliders the engine's info-icon wiring (InfoTexts.BY_SLIDER) has no entry for -----------------
     "Woningen op warmtenet (HT)":
         "controls.info.slider.householdHtDistrictHeating",

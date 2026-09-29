@@ -9,8 +9,13 @@ import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVSlider;
 import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
 import energy.lux.uiservices.engineinterfaces.heat.CompanyHeatingSystemsRadioButton;
 
+import java.util.function.BiConsumer;
+
 /**
- * CompanyScenarioEffects — PHASE 3c of the BUSINESSPARK Current&harr;Future scenario port
+ * The scenario buttons of the company screen. The declaration order is the order of the buttons: the screen
+ * posts the position of the one that was pressed.
+ *
+ * <p>The effects below are PHASE 3c of the BUSINESSPARK Current&harr;Future scenario port
  * (docs/handoffs/BP_FUTURE_MACHINERY_BLUEPRINT.md). The two per-company assemble-and-apply entry points,
  * ported VERBATIM from AnyLogic {@code UI_company/Code/Functions.java}
  * ({@code zero_Interface}-references rewritten to the passed {@link EnergyModel em}; UI slider/radio/checkbox
@@ -38,15 +43,48 @@ import energy.lux.uiservices.engineinterfaces.heat.CompanyHeatingSystemsRadioBut
  *
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
-public final class CompanyScenarioEffects {
+public enum CompanyScenarioRadioButton {
 
-    private CompanyScenarioEffects() {}
+    CURRENT(
+            "Huidige situatie",
+            "Zet de instellingen van dit bedrijf terug naar de huidige situatie. Dit omvat o.a. de huidige " +
+                    "hoeveelheid zonnepanelen, het huidige verwarmingssysteem en het originele aantal en type voertuigen.",
+            "Reset this company's settings to the current situation. This covers, among other things, the solar " +
+                    "panels installed today, the current heating system and the original number and types of vehicles.",
+            CompanyScenarioRadioButton::applyCurrentToCompany
+    ),
+    FUTURE(
+            "Toekomstplannen",
+            "Pas de toekomstplannen van dit bedrijf toe zoals ze in de enquête zijn ingevuld. Dit omvat o.a. de " +
+                    "toekomstige zonnepanelen, het nieuwe verwarmingssysteem en de elektrificatie van de voertuigvloot.",
+            "Apply the future plans of this company as entered in the survey. This covers, among other things, the " +
+                    "future solar panels, the new heating system and the electrification of the vehicle fleet.",
+            CompanyScenarioRadioButton::applyFutureToCompany
+    );
+
+    private final String scenarioNameDutch;
+    private final String scenarioInfoDutch;
+    private final String scenarioInfoEnglish;
+    private final BiConsumer<EnergyModel, GridConnection> effect;
+
+    CompanyScenarioRadioButton(String scenarioNameDutch, String scenarioInfoDutch, String scenarioInfoEnglish,
+                               BiConsumer<EnergyModel, GridConnection> effect) {
+        this.scenarioNameDutch = scenarioNameDutch;
+        this.scenarioInfoDutch = scenarioInfoDutch;
+        this.scenarioInfoEnglish = scenarioInfoEnglish;
+        this.effect = effect;
+    }
+
+    public String getScenarioNameDutch() { return scenarioNameDutch; }
+    public String getScenarioInfoDutch() { return scenarioInfoDutch; }
+    public String getScenarioInfoEnglish() { return scenarioInfoEnglish; }
+
+    public void applyScenario(EnergyModel energyModel, GridConnection gc) {
+        effect.accept(energyModel, gc);
+    }
 
     // ================================================================ PHASE 3c — assemble per-company apply
-    // The two per-company appliers. They live here rather than in the scenario classes because the company screen
-    // is getting its own pair of buttons ("set current" / "set future" for THIS connection), separate from the area
-    // scenario radio: ScenarioFuturePlansCompanies loops over the future one, and reverting a single company's
-    // future plans needs the current one back.
+    // Static, because ScenarioFuturePlansCompanies also applies the future plan to every company.
 
     /**
      * applyCurrentToCompany — mirrors {@code f_setScenarioCurrent} (UI_company Functions.java:136-232), reading the
