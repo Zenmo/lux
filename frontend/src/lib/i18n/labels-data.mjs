@@ -1804,6 +1804,10 @@ export const LABELS = {
         nl: "dag {day}, {time}<br/>{kW} kW ({dir})",
         en: "day {day}, {time}<br/>{kW} kW ({dir})",
     },
+    "chart.dailyAverage": {
+        nl: "daggemiddelde",
+        en: "daily average",
+    },
     "chart.series.production": {
         nl: "productie",
         en: "production",
@@ -4771,6 +4775,10 @@ export const LABELS = {
     "rc.tool.ylock": {
         nl: "Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek",
         en: "Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak",
+    },
+    "rc.tool.daily": {
+        nl: "Daggemiddelden — toon per dag het gemiddelde; uit toont elk kwartier",
+        en: "Daily averages — show the average per day; off, every quarter-hour is shown",
     },
     "rc.tool.shadows": {
         nl: "Schaduwen op de kaart — te zien tijdens het afspelen op {speed} of langzamer",

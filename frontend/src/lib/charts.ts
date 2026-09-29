@@ -25,6 +25,9 @@ export interface WeekFlow {
 }
 interface YearBalanceData {
     yearBalance_kW?: number[] | null
+    /** The same balance as daily averages, made by the engine. One value per day. */
+    yearBalanceDaily_kW?: number[] | null
+    timeParameters?: { timeStep_h?: number | null }
 }
 export interface SankeyData {
     selfConsumed_MWh?: number | null
@@ -708,68 +711,98 @@ export function timeStamp(hour: number): string {
     const cal = calAt(hour)
     return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]} ${pad2(cal.hour)}:${pad2(cal.minute)}`
 }
+/** A day as words, for a tooltip head over daily averages. */
+function dayStamp(hour: number): string {
+    const cal = calAt(hour)
+    return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]}`
+}
 export function yearHandleLabel(hour: number): string {
     const cal = calAt(hour)
     return `${cal.day} ${MONTHS()[cal.month]}`
 }
 
 /**
- * Split a signed series at its zero crossings, so the two clamped halves never share a stretch of x.
- *
- * Without this, two neighbouring samples of opposite sign would have both fills drawn over the whole gap
- * between them — e.g. the afname half running +700 → 0 across it while the teruglevering half runs 0 → -3000
- * across that same stretch, so a hover between them could show both at once. Inserting the point where the
- * line actually crosses zero gives each half its own sub-interval: left of the crossing only one is non-zero,
- * right of it only the other, and they touch at exactly one x. The net line is built from the same list, so
- * all three series share one set of x values and one axis pointer lands on all of them.
- */
-function withZeroCrossings(
-    points: ReadonlyArray<readonly [number, number]>,
-): Array<[number, number]> {
-    const out: Array<[number, number]> = []
-    for (let i = 0; i < points.length; i++) {
-        const [x, y] = points[i]
-        out.push([x, y])
-        const next = points[i + 1]
-        if (!next) {
-            continue
-        }
-        const [x2, y2] = next
-        // Strictly opposite signs only: a sample that already IS zero is the crossing, and needs no help.
-        if ((y < 0 && y2 > 0) || (y > 0 && y2 < 0)) {
-            out.push([x + (x2 - x) * (y / (y - y2)), 0])
-        }
-    }
-    return out
-}
-
-/**
- * The net-load line over the two clamped halves. It carries the SAME numbers as the fills — above zero it
- * runs along the top of the afname area, below zero along the bottom of the teruglevering one — but as ONE
- * continuous trace, so the balance can be followed straight through zero instead of being read off two fills
- * that each stop at the axis. It is also the series the tooltip quotes: the only one of the three that holds
- * the true value at every x.
+ * The net-load line beside the two fills. It is also the series the tooltip quotes.
  */
 function netLineSeries(
     points: ReadonlyArray<readonly [number, number]>,
     width: number,
+    z = 3,
 ) {
     return {
         name: seriesName.net(),
         type: "line",
         showSymbol: false,
-        z: 3,
-        data: points.map(([x, y]) => [x, y]),
+        z,
+        data: points,
         lineStyle: { width, color: cssVar("--dv-net"), opacity: 0.9 },
     }
 }
 
-// No `sampling: 'lttb'` on the three balance series: lttb re-samples each series SEPARATELY on its own y
-// values and hands the tooltip the sampled point, so a bucket covering a deep export hour could return the
-// zero-crossing instead of the trough. Both builders already downsample in JS before ECharts sees the data
-// (the year one to 3h buckets keyed on the largest |value|, preserving the sign extreme), so lttb would be a
-// second, conflicting reducer on top of a deliberate first one — dropped so the drawn line, the crossings and
-// the quoted tooltip value agree.
+/**
+ * ECharts crashes on a visual map made of two open-ended pieces, and a zero-wide piece makes it swap the
+ * colours. A thin band next to zero avoids both.
+ */
+const ZERO_BAND_KW = 0.001
+
+/**
+ * The export fill, the import fill and the net line of a balance chart, all over the same values. The visual
+ * maps colour each fill only on its own side of zero.
+ */
+function balanceSeries(
+    points: ReadonlyArray<readonly [number, number]>,
+    fillWidth: number,
+    netWidth: number,
+    netZ = 3,
+) {
+    const green = cssVar("--dv-batt")
+    const red = cssVar("--dv-cap")
+    return {
+        visualMap: [
+            {
+                show: false,
+                type: "piecewise",
+                seriesIndex: 0,
+                dimension: 1,
+                pieces: [
+                    { lt: 0, color: green },
+                    { gte: 0, lte: ZERO_BAND_KW, color: "transparent" },
+                ],
+                outOfRange: { color: "transparent" },
+            },
+            {
+                show: false,
+                type: "piecewise",
+                seriesIndex: 1,
+                dimension: 1,
+                pieces: [
+                    { gte: -ZERO_BAND_KW, lte: 0, color: "transparent" },
+                    { gt: 0, color: red },
+                ],
+                outOfRange: { color: "transparent" },
+            },
+        ],
+        series: [
+            {
+                name: seriesName.feedin(),
+                type: "line",
+                showSymbol: false,
+                data: points,
+                lineStyle: { width: fillWidth },
+                areaStyle: { opacity: 0.55 },
+            },
+            {
+                name: seriesName.offtake(),
+                type: "line",
+                showSymbol: false,
+                data: points,
+                lineStyle: { width: fillWidth },
+                areaStyle: { opacity: 0.5 },
+            },
+            netLineSeries(points, netWidth, netZ),
+        ],
+    }
+}
 
 /**
  * The name every toggleable series carries, in one place.
@@ -878,43 +911,24 @@ export function timeBarRoom(
 }
 
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
-// axis + tooltip so it is not colour-only). 35040 pts → 3h buckets keyed on the largest |value| (below), which
-// is the only downsampling this chart does; see the note on netLineSeries for why lttb is not stacked on top.
+// axis + tooltip so it is not colour-only). `daily` draws the engine's daily averages instead of every time step.
 export function yearBalanceOption(
     data: YearBalanceData,
     caps?: NetLoadData,
     range?: { min: number; max: number } | null,
+    daily = false,
 ) {
-    // Downsample 35040 quarter-hourly points to ~2920 (one per 3h bucket = the largest-|magnitude| value, so the
-    // sign extreme the green/red visualMap keys on is preserved). x-ordered; keeps the option small + fast.
-    const source = data.yearBalance_kW || []
-    const bucket = 12 // 12 × 0.25h = 3h
-    const pairs: Array<[number, number]> = []
-    for (
-        let bucketStart = 0;
-        bucketStart < source.length;
-        bucketStart += bucket
-    ) {
-        let peak = 0,
-            seen = false
-        for (
-            let sampleIndex = bucketStart;
-            sampleIndex < Math.min(bucketStart + bucket, source.length);
-            sampleIndex++
-        ) {
-            const sample = source[sampleIndex]
-            if (!seen || Math.abs(sample) > Math.abs(peak)) {
-                peak = sample
-                seen = true
-            }
-        }
-        if (seen) {
-            pairs.push([bucketStart * 0.25, peak])
-        }
-    }
-    const points = withZeroCrossings(pairs)
-    const netSeries = netLineSeries(points, 1)
-    const netName = netSeries.name
+    const resolution = daily
+        ? HOURS_PER_DAY
+        : data.timeParameters?.timeStep_h || 0.25
+    const source =
+        (daily ? data.yearBalanceDaily_kW : data.yearBalance_kW) || []
+    const points = source.map(
+        (value, i) => [i * resolution, value] as [number, number],
+    )
+    // Over a whole year the net line is a dense band. Drawn under the fills, it lets their colours show.
+    const balanceParts = balanceSeries(points, 0.6, 1, 1)
+    const netName = seriesName.net()
     const green = cssVar("--dv-batt") // #009988 teal/green (Tol Vibrant, colourblind-safe)
     const red = cssVar("--dv-cap") // #cc3311
     // Contracted-capacity envelope (same source/style as ChartNetbelasting): +offtake / -feedin, dashed =
@@ -984,6 +998,8 @@ export function yearBalanceOption(
             {
                 type: "slider",
                 xAxisIndex: 0,
+                // Redraw when the handle is let go. Drawing every value of the year takes a moment.
+                realtime: false,
                 height: TIME_BAR_HEIGHT,
                 bottom: TIME_BAR_BOTTOM,
                 borderColor: cssVar("--lux-border"),
@@ -1023,14 +1039,14 @@ export function yearBalanceOption(
                 params: Array<{ seriesName?: string; value: [number, number] }>,
             ) => {
                 const hour = params[0].value[0]
-                // params[0] would be the feedin half, clamped to 0 above the axis — every import hour would read "0 kW".
-                // netAt reads the net line instead, which holds the true value on both sides of zero.
                 const kW = netAt(params, netName)
                 const direction = t(kW < 0 ? "common.feedin" : "common.offtake")
-                const day = Math.floor(hour / 24) + 1
+                const cal = calAt(hour)
                 return tf("chart.balans.tooltip", {
-                    day,
-                    time: `${String(Math.floor(hour % 24)).padStart(2, "0")}:00`,
+                    day: Math.floor(hour / 24) + 1,
+                    time: daily
+                        ? t("chart.dailyAverage")
+                        : `${pad2(cal.hour)}:${pad2(cal.minute)}`,
                     kW: Math.round(kW),
                     dir: direction,
                 })
@@ -1038,29 +1054,10 @@ export function yearBalanceOption(
         },
         xAxis: timeXAxis(0, 8760, range),
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
-        series: [
-            // Two clamped area series instead of a visualMap (which crashes on a line): below-zero = teruglevering
-            // (green), above-zero = afname (red). Meaning is carried by position (above/below zero) + tooltip text +
-            // caption, not colour alone (DESIGN.md §0.3).
-            {
-                name: seriesName.feedin(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.min(y, 0)]),
-                lineStyle: { width: 0.6, color: green },
-                areaStyle: { color: green, opacity: 0.55 },
-            },
-            {
-                name: seriesName.offtake(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.max(y, 0)]),
-                lineStyle: { width: 0.6, color: red },
-                areaStyle: { color: red, opacity: 0.5 },
-            },
-            netSeries,
-            decorSeries([zeroLine, ...capData]),
-        ],
+        // Meaning is carried by position (above/below zero) + tooltip text + caption, not colour alone
+        // (DESIGN.md §0.3).
+        visualMap: balanceParts.visualMap,
+        series: [...balanceParts.series, decorSeries([zeroLine, ...capData])],
     }
 }
 
@@ -2336,6 +2333,8 @@ export interface AssetFlow {
     resolution_h?: number | null
     /** `J_RapidRunData.storeTotalAssetFlows` — the engine stored the full profile, not daily averages. */
     full?: boolean
+    /** The same flow as daily averages, made by the engine. One value per day. */
+    dailySeries_kW?: number[] | null
 }
 
 // The device display labels, one string-table key per enum value.
@@ -2628,62 +2627,29 @@ function yearFlowResolution(picked: AssetFlow[]): number {
     return 8760 / longest
 }
 
-/** How many samples to collapse into one drawn point, given how wide a stretch is on screen. */
-const YEAR_TARGET_POINTS = 2200
-function yearBucket(
-    samples: number,
-    resolution: number,
-    range?: { min: number; max: number } | null,
-): number {
-    // The bucket follows the ZOOM, not the data: at full-year view a quarter-hourly series is 35 040 samples
-    // and is collapsed ~16:1, and as the reader narrows the time bar the same code hands back finer buckets
-    // until, about a fortnight in, it is drawing the raw quarter-hours. That is what makes the zoom worth
-    // offering — a fixed bucket would let you magnify a smooth line and never reach the profile underneath.
-    const visible = range
-        ? Math.max(1, Math.round((range.max - range.min) / resolution))
-        : samples
-    return Math.max(1, Math.ceil(visible / YEAR_TARGET_POINTS))
+const HOURS_PER_DAY = 24
+
+/** Does the payload carry the engine's daily averages for the year profile? */
+export function hasYearFlowsDaily(
+    flows: AssetFlow[] | null | undefined,
+): boolean {
+    const all = [
+        ...yearFlowSeries(flows, "consumption"),
+        ...yearFlowSeries(flows, "production"),
+    ]
+    return (
+        all.length > 0
+        && all.every((flow) => (flow.dailySeries_kW?.length ?? 0) > 0)
+    )
 }
 
 /**
- * Mean per bucket, NOT peak. On a stack the parts have to keep summing to the whole: taking each series'
- * own extreme inside a bucket would pick a different quarter-hour per series and draw a total that never
- * happened. (The net-balance year chart does take the extreme — it is one signed line, where preserving the
- * sign extreme is the point, and there is no total to break.)
- */
-function bucketMean(
-    source: readonly number[],
-    bucket: number,
-): Array<[number, number]> {
-    if (bucket <= 1) {
-        return source.map((value, i) => [i, value] as [number, number])
-    }
-    const out: Array<[number, number]> = []
-    for (
-        let bucketStart = 0;
-        bucketStart < source.length;
-        bucketStart += bucket
-    ) {
-        const bucketEnd = Math.min(bucketStart + bucket, source.length)
-        let sum = 0
-        for (
-            let sampleIndex = bucketStart;
-            sampleIndex < bucketEnd;
-            sampleIndex++
-        ) {
-            sum += source[sampleIndex]
-        }
-        out.push([bucketStart, sum / (bucketEnd - bucketStart)])
-    }
-    return out
-}
-
-/**
- * One side of the year profile. `range` is the stretch the time bar is showing, in hours.
+ * One side of the year profile. `range` is the stretch the time bar is showing, in hours. `daily` draws the
+ * engine's daily averages instead of the values per time step.
  *
  * `bar` says whether THIS panel draws the time bar, and that is the whole one-control rule:
  *  - `bar: true`  — the panel carries the slider, so its axis stays the whole year and the slider windows it.
- *    `range` then only picks the bucket, and the slider's own background keeps showing the whole year.
+ *    `range` then only sets the axis labels.
  *  - `bar: false` — the panel is a FOLLOWER of the other one's slider: no bar of its own, and `range` is the
  *    axis, so the two stacks are always over the same stretch of the year instead of drifting apart.
  * Consumptie/Productie used to give each of its two panels a bar; they moved independently and said different
@@ -2694,14 +2660,13 @@ export function yearFlowsOption(
     kind: "consumption" | "production",
     range?: { min: number; max: number } | null,
     bar = true,
+    daily = false,
 ) {
     const picked = yearFlowSeries(flows, kind)
-    const resolution = yearFlowResolution(picked)
-    const samples = Math.max(
-        ...picked.map((flow) => flow.series_kW?.length ?? 0),
-        1,
-    )
-    const bucket = yearBucket(samples, resolution, range)
+    const resolution = daily ? HOURS_PER_DAY : yearFlowResolution(picked)
+    const seriesOf = (flow: AssetFlow): number[] =>
+        (daily ? flow.dailySeries_kW : flow.series_kW) || []
+    const samples = Math.max(...picked.map((flow) => seriesOf(flow).length), 1)
     const zoomable =
         bar && picked.length > 0 && picked.every((flow) => flow.full === true)
     const hours = samples * resolution
@@ -2721,6 +2686,8 @@ export function yearFlowsOption(
                   {
                       type: "slider",
                       xAxisIndex: 0,
+                      // Redraw when the handle is let go. Drawing every value of the year takes a moment.
+                      realtime: false,
                       height: TIME_BAR_HEIGHT,
                       bottom: TIME_BAR_BOTTOM,
                       borderColor: cssVar("--lux-border"),
@@ -2769,8 +2736,11 @@ export function yearFlowsOption(
                     (sum, point) => sum + (point.value?.[1] ?? 0),
                     0,
                 )
-                const when = params[0]?.value?.[0]
-                const head = `${timeStamp(when ?? 0)} — <b>${Math.round(total)} kW</b>`
+                const when = params[0]?.value?.[0] ?? 0
+                const stamp = daily
+                    ? `${dayStamp(when)} (${t("chart.dailyAverage")})`
+                    : timeStamp(when)
+                const head = `${stamp} — <b>${Math.round(total)} kW</b>`
                 return [
                     head,
                     ...rows
@@ -2795,12 +2765,8 @@ export function yearFlowsOption(
             name: assetFlowLabel(flow.category as string),
             type: "line",
             stack: "flow",
-            data: bucketMean(flow.series_kW || [], bucket).map(
-                ([bucketStart, value]) =>
-                    [bucketStart * resolution, Math.abs(value)] as [
-                        number,
-                        number,
-                    ],
+            data: seriesOf(flow).map(
+                (value, i) => [i * resolution, value] as [number, number],
             ),
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the per-connection stack
@@ -4110,15 +4076,11 @@ export function windowBalanceOption(
     // and the points can be counted in hours of the year and name real dates, instead of counting "d1..d7" from
     // the left edge of whatever week the peak scan picked.
     const startHour = from * resolution
-    const points = withZeroCrossings(
-        slice.map(
-            (value, i) =>
-                [startHour + i * resolution, value] as [number, number],
-        ),
+    const points = slice.map(
+        (value, i) => [startHour + i * resolution, value] as [number, number],
     )
-    const netSeries = netLineSeries(points, 1.2)
-    const netName = netSeries.name
-    const green = cssVar("--dv-batt")
+    const balanceParts = balanceSeries(points, 0.8, 1.2)
+    const netName = seriesName.net()
     const red = cssVar("--dv-cap")
     const isDay = hours <= 24.01
     const xAxis = isDay
@@ -4186,24 +4148,9 @@ export function windowBalanceOption(
         },
         xAxis,
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
+        visualMap: balanceParts.visualMap,
         series: [
-            {
-                name: seriesName.feedin(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.min(y, 0)]),
-                lineStyle: { width: 0.8, color: green },
-                areaStyle: { color: green, opacity: 0.55 },
-            },
-            {
-                name: seriesName.offtake(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.max(y, 0)]),
-                lineStyle: { width: 0.8, color: red },
-                areaStyle: { color: red, opacity: 0.5 },
-            },
-            netSeries,
+            ...balanceParts.series,
             decorSeries([
                 {
                     yAxis: 0,

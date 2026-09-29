@@ -82,6 +82,7 @@
         yearFlowsOption,
         yearFlowSeries,
         hasYearFlows,
+        hasYearFlowsDaily,
         yearFlowsZoomable,
         timeBarRoom,
         assetFlowLabel,
@@ -330,6 +331,22 @@
     )
     /** The year was asked for and there is no asset-flow series to answer it with. */
     const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
+    /** Draw the engine's daily averages instead of every time step, on the two year views. */
+    let yearDaily = $state(false)
+    const canYearDaily = $derived(
+        sel.chart === "profielen"
+            && profIsYear
+            && profHasSeries
+            && (profPage === "consprod"
+                ? !profYearGap && hasYearFlowsDaily(data.assetFlows)
+                : profPage === "imexp"
+                  && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
+    )
+    $effect(() => {
+        if (!canYearDaily && yearDaily) {
+            yearDaily = false
+        }
+    })
     const windowWord = $derived.by<string>(() => {
         if (!sel.period) {
             return t("common.year").toLowerCase()
@@ -1271,6 +1288,7 @@
                 kind,
                 chartRange,
                 kind === "production",
+                yearDaily,
             )
         }
         const w0 = profWeekStartH
@@ -1835,6 +1853,7 @@
     const hasTools = $derived(
         hasPointerTools
             || canLockY
+            || canYearDaily
             || csvAction != null
             || chartInfo != null
             || canShadows
@@ -1958,6 +1977,19 @@
                             onclick={() => (yLock = !yLock)}
                         >
                             {@html icon("ylock", 15)}
+                        </button>
+                    {/if}
+                    {#if canYearDaily}
+                        <button
+                            type="button"
+                            class="rc-tool"
+                            data-testid="prof-daily-toggle"
+                            aria-pressed={yearDaily}
+                            title={t("rc.tool.daily")}
+                            aria-label={t("rc.tool.daily")}
+                            onclick={() => (yearDaily = !yearDaily)}
+                        >
+                            {@html icon("cal-day", 15)}
                         </button>
                     {/if}
                     {#if canShadows}
@@ -2142,6 +2174,7 @@
                                                 data,
                                                 data.netLoad,
                                                 chartRange,
+                                                yearDaily,
                                             )}
                                         height={chartH("net")}
                                         label={`${t("results.prof.carrier.net")} ${windowWord}`}
