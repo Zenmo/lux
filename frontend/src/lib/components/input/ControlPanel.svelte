@@ -520,8 +520,8 @@
 
     // --- The ⓘ buttons ---------------------------------------------------------------------------------------
     // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
-    // (GET /catalog → `infoTexts`, and each slider carries the KEY in `infoKey`). Nothing is invented here: a
-    // slider or scenario with no served text says so, in the same option-B wording.
+    // (GET /catalog: each scenario carries its own text, each slider the KEY into `infoTexts` in `infoKey`).
+    // Nothing is invented here: a slider or scenario with no served text says so, in the same option-B wording.
     const infoTexts = $derived(catalog.infoTexts ?? {})
 
     /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
@@ -531,25 +531,18 @@
       injecting markup into a translated string. */
     const customNote = () =>
         `${t("controls.customNote")}${t("controls.custom")}.`
-    /** Scenario help: the remake's dynamic `scenario1..6` slots still win, then the scenario's OWN served
-      info text (the catalog now carries one per scenario), then the honest placeholder. Custom is not a
-      served scenario and gets the note above instead. */
+    /** Scenario help: the scenario's own served info text, else the placeholder. Custom is not a served
+      scenario and gets the note above instead. */
     function scenarioInfo(uuid, label) {
         if (uuid === CUSTOM_SCENARIO) {
             return infoOf(customNote())
         }
-        const i = scenarioMetas.findIndex((m) => m.scenarioUUID === uuid)
+        const meta = scenarioMetas.find((m) => m.scenarioUUID === uuid)
         const own =
-            i < 0
-                ? null
-                : langState.current === "en"
-                  ? scenarioMetas[i].scenarioInfoEnglish
-                  : scenarioMetas[i].scenarioInfoDutch
-        return infoOf(
-            infoTexts[`scenario${i + 1}`]
-                ?? own
-                ?? tf("controls.info.scenario", { name: label }),
-        )
+            langState.current === "en"
+                ? meta?.scenarioInfoEnglish
+                : meta?.scenarioInfoDutch
+        return infoOf(own ?? tf("controls.info.scenario", { name: label }))
     }
     function sliderInfo(def) {
         // A disabled slider's own `disabledReason` (why it's shown but inert) takes priority over the
