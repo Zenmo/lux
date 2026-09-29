@@ -1,4 +1,6 @@
 <script>
+    import { tick } from "svelte"
+
     // Generic, catalog-driven slider (docs/ui/ARCHITECTURE.md §2c). Renders ANY slider from its metadata
     // (min/max/step/unit/label/value) — no per-slider code. LUX has no slider class, so this is built purely
     // from var(--lux-*) tokens (DESIGN.md §0.1): a filled accent track, a surface thumb, hover + focus-visible
@@ -6,6 +8,8 @@
     // Two-way `value` via $bindable; `oninput(id, value)` fires on every move.
     // `oncommit(id, value)` fires ONCE, when the knob is let go: that is the moment App asks the engine to
     // apply the value, so a drag across the track is one request instead of one per pixel.
+    // The number beside the label is a small text box as well. A value typed there counts as letting go of
+    // the knob at that value, once you press Enter or leave the box.
     /** `info`: an optional snippet (the row's ⓘ button) rendered beside the value readout, so the label,
      *  the value and the ⓘ share one row and the track alone owns the row below — full width, not
      *  squeezed by a separate info column beside it. */
@@ -23,12 +27,16 @@
         Math.min(100, Math.max(0, ((value - def.min) / span) * 100)),
     )
     const decimals = $derived(def.step > 0 && def.step < 1 ? 1 : 0)
-    const readout = $derived(
-        Number(value).toLocaleString("nl-NL", {
+    const readout = $derived(formatted(value))
+
+    /** A number in Dutch notation. Without the thousands dot it is the plain number you would type. */
+    function formatted(number, useGrouping = true) {
+        return Number(number).toLocaleString("nl-NL", {
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals,
-        }),
-    )
+            useGrouping,
+        })
+    }
 
     function handle(e) {
         value = parseFloat(e.target.value)
@@ -38,6 +46,99 @@
     function commit(e) {
         oncommit?.(def.id, parseFloat(e.target.value))
     }
+
+    // --- The value box. Only digits can be typed. A minus sign only as the first character, and only on a
+    // slider that goes below zero. One comma or dot only on a slider with decimals; the two mean the same.
+    const allowMinus = $derived(def.min < 0)
+    const allowDecimal = $derived(decimals > 0)
+    // Phones show a number pad, except where a minus sign is needed: that pad often has none.
+    const keypad = $derived(
+        allowMinus ? "text" : allowDecimal ? "decimal" : "numeric",
+    )
+    // Wide enough for the longest value the slider can show, so the row stays put while you type.
+    const boxWidth = $derived(
+        Math.max(
+            formatted(def.min).length,
+            formatted(def.max).length,
+            readout.length,
+        ),
+    )
+
+    let editing = $state(false)
+    let draft = $state("") // the text in the box while you type
+    let before = "" // the text the box started with, to tell whether anything was typed
+
+    /** The characters of `text` the box accepts, read from left to right. */
+    function allowedPart(text) {
+        let kept = ""
+        for (const char of text) {
+            const isDigit = char >= "0" && char <= "9"
+            const isMinus = char === "-" && allowMinus && kept === ""
+            const isSeparator =
+                (char === "," || char === ".")
+                && allowDecimal
+                && !/[,.]/.test(kept)
+            if (isDigit || isMinus || isSeparator) {
+                kept += char
+            }
+        }
+        return kept
+    }
+
+    /** A typed number rounded to the slider's step, then kept between its minimum and maximum. */
+    function onTheSlider(number) {
+        const rounded =
+            def.step > 0 ? Math.round(number / def.step) * def.step : number
+        // Cuts off rounding noise such as 12.300000000000001.
+        return Math.min(def.max, Math.max(def.min, Number(rounded.toFixed(10))))
+    }
+
+    function startEditing(e) {
+        const box = e.currentTarget
+        draft = formatted(value, false)
+        before = draft
+        editing = true
+        // Select the whole number once it is in the box, so typing replaces it.
+        tick().then(() => box.select())
+    }
+
+    function onBoxInput(e) {
+        const box = e.currentTarget
+        const kept = allowedPart(box.value)
+        if (kept !== box.value) {
+            // Take the blocked character out again, and put the cursor back where it was.
+            const caret = allowedPart(
+                box.value.slice(0, box.selectionStart ?? box.value.length),
+            ).length
+            box.value = kept
+            box.setSelectionRange(caret, caret)
+        }
+        draft = kept
+    }
+
+    function onBoxKey(e) {
+        if (e.key === "Enter") {
+            e.currentTarget.blur()
+        } else if (e.key === "Escape") {
+            draft = before // back to the old text, so leaving the box changes nothing
+            e.currentTarget.blur()
+        }
+    }
+
+    function finishEditing() {
+        editing = false
+        const typed = parseFloat(draft.replace(",", "."))
+        if (draft === before || !Number.isFinite(typed)) {
+            return
+        }
+        const next = onTheSlider(typed)
+        if (next === value) {
+            return
+        }
+        value = next
+        oninput?.(def.id, next)
+        oncommit?.(def.id, next)
+    }
 </script>
 
 <div class="slider" class:disabled>
@@ -46,10 +147,25 @@
             {def.label}
         </label>
         <div class="head__right">
-            <output class="val" for={`sl-${def.id}`}>
-                {readout}
+            <!-- A label around the box: a click anywhere on it, the unit included, puts the cursor in the box. -->
+            <label class="val">
+                <input
+                    class="val__box"
+                    type="text"
+                    inputmode={keypad}
+                    autocomplete="off"
+                    spellcheck="false"
+                    value={editing ? draft : readout}
+                    {disabled}
+                    style={`width:${boxWidth}ch`}
+                    aria-label={def.label}
+                    onfocus={startEditing}
+                    oninput={onBoxInput}
+                    onkeydown={onBoxKey}
+                    onblur={finishEditing}
+                />
                 <span class="unit">{def.unit}</span>
-            </output>
+            </label>
             {#if info}{@render info()}{/if}
         </div>
     </div>
@@ -108,6 +224,8 @@
         cursor: pointer;
     }
     .val {
+        display: inline-flex;
+        align-items: baseline;
         font-family: var(--lux-font-heading);
         font-size: var(--lux-text-base);
         font-variant-numeric: tabular-nums;
@@ -116,6 +234,34 @@
         padding: 2px 8px;
         border-radius: 6px;
         white-space: nowrap;
+        cursor: text;
+        transition: box-shadow var(--lux-transition);
+    }
+    /* A thin edge on hover shows that the number can be typed in. */
+    .slider:not(.disabled) .val:hover {
+        box-shadow: inset 0 0 0 1px var(--lux-border-strong);
+    }
+    /* The usual focus ring, drawn around the whole box instead of around the number alone. */
+    .val:focus-within {
+        outline: 2px solid var(--lux-focus);
+        outline-offset: 2px;
+    }
+    .slider.disabled .val {
+        cursor: not-allowed;
+    }
+    /* The text field itself is invisible: the box around it keeps the look the plain number had. */
+    .val__box {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        color: inherit;
+        text-align: right;
+        cursor: inherit;
+    }
+    .val__box:focus-visible {
+        outline: none; /* drawn on the box around it, see above */
     }
     .unit {
         margin-left: var(--lux-space-1);
