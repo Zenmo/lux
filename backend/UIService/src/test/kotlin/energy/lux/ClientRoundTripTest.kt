@@ -350,7 +350,7 @@ class ClientRoundTripTest {
         val requests = CopyOnWriteArrayList<CompanyRequest>()
         val base = testSession(EnergyModel())
         val session = object : SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun updateCompany(request: CompanyRequest): CompanyUpdateResponse {
                 requests.add(request)
