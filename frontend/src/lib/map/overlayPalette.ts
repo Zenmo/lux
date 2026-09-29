@@ -19,18 +19,12 @@
 //
 // SINCE 26 JUL THERE IS NO SECOND COPY LEFT: all 28 literals, the buckets' `color` field and `loopColor()`
 // are gone from overlays.ts, so this table is the only place a kaartlaag colour is decided. That file now
-// owns the thresholds, the ranks, the outline widths and the legend text — and no colour at all.
+// owns the thresholds, the ranks and the legend text — and no colour at all.
 //
 // What that costs, in E1's own measurement: #eab308 (60-80 %) against #f59e0b (80-100 %) sits at 11.6
 // deuteranopia distance — one colour, two classes, for a red-green colourblind viewer. The new pair
 // #fee08b / #e08214 measures 168.2, and is a pale yellow against a dark orange, so the two classes also
-// separate on LIGHTNESS alone. To be precise about the defect: colour was never the ONLY carrier here
-// (overlays.ts gives every bucket a rank number and a growing outline width, and both still ship), so this
-// is a palette that drifted back, not a colour-alone violation.
-//
-// COLOUR IS NEVER THE ONLY CARRIER anyway (standing rule — Auke is colourblind). Every layer below keeps
-// the two non-colour cues it already had: the rank number drawn on the building and the outline width that
-// grows with the rank. The map legend adds the third: the class name in words plus its count.
+// separate on LIGHTNESS alone.
 //
 // NEVER REINTRODUCE, the two pairs lux-tokens.css marks HUE-CLASH: --lux-map-detailed #000080 against
 // --lux-map-standard #008080, and --lux-cost-contract #ff0000 against --lux-cost-peak #008000. Neither is
@@ -44,8 +38,10 @@ export type DvToken = `--dv-${string}`
 /**
  * rank (1-based, as `bucketsFor()` numbers them) -> token, per layer.
  *
- *  • ELECTRICITY_CONSUMPTION / PV_PRODUCTION — SEQUENTIAL. viridis, light = low, dark = high; monotone in
- *    lightness, so the ordering survives complete colour loss. Same sampling as before, now by name.
+ *  • ELECTRICITY_CONSUMPTION — SEQUENTIAL. viridis in 8 steps, light = low, dark = high; monotone in
+ *    lightness, so the ordering survives complete colour loss.
+ *  • PV_PRODUCTION — SEQUENTIAL. The colours of the AnyLogic legend: grey for no generation, then yellow
+ *    to red.
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.
@@ -64,13 +60,23 @@ const OVERLAY_TOKENS: Readonly<
     Partial<Record<MapOverlay, readonly DvToken[]>>
 > = {
     ELECTRICITY_CONSUMPTION: [
-        "--dv-viridis5-1",
-        "--dv-viridis5-2",
-        "--dv-viridis5-3",
-        "--dv-viridis5-4",
-        "--dv-viridis5-5",
+        "--dv-viridis8-1",
+        "--dv-viridis8-2",
+        "--dv-viridis8-3",
+        "--dv-viridis8-4",
+        "--dv-viridis8-5",
+        "--dv-viridis8-6",
+        "--dv-viridis8-7",
+        "--dv-viridis8-8",
     ],
-    PV_PRODUCTION: ["--dv-viridis3-1", "--dv-viridis3-2", "--dv-viridis3-3"],
+    PV_PRODUCTION: [
+        "--dv-pv-overlay-1",
+        "--dv-pv-overlay-2",
+        "--dv-pv-overlay-3",
+        "--dv-pv-overlay-4",
+        "--dv-pv-overlay-5",
+        "--dv-pv-overlay-6",
+    ],
     CONGESTION: [
         "--dv-load-low",
         "--dv-load-mid",

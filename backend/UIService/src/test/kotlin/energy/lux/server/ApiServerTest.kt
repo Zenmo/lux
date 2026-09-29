@@ -40,7 +40,7 @@ class ApiServerTest {
         energyModel.v_totalEnergyProduced_MWh = 4.0
         val handler = createHandler(testSessionService(energyModel))
 
-        val response = handler(Request(GET, "/simulation-result"))
+        val response = handler(Request(GET, "/simulation-result?dataset=businesspark"))
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("totalEnergyConsumed_MWh"))
@@ -49,10 +49,10 @@ class ApiServerTest {
 
     @Test
     fun getDatasetsReturnsJson() {
-        val settings = ProjectSettings.builder().residential(false).build()
+        val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
-            datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
+            datasets = listOf(
+                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )
@@ -62,7 +62,6 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("businesspark"))
-        assertTrue(response.bodyString().contains("Bedrijventerrein"))
     }
 
     @Test
@@ -413,9 +412,9 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build(), null
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().build(), null
             ),
-            "businesspark", false, "test",
+            "businesspark", "test",
         ) {
             override fun getCatalog(coopId: String?): energy.lux.dto.CatalogResponse = catalog
         }
@@ -494,7 +493,7 @@ class ApiServerTest {
      */
     private fun valuesSession(result: ValuesResult): SimulationSession {
         val base = testSession(EnergyModel())
-        return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
+        return object : SimulationSession(base.em, base.catalog, base.dataset, base.label) {
             override fun updateValues(
                 request: ValuesRequest,
                 recompute: Boolean,
@@ -531,9 +530,9 @@ class ApiServerTest {
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
             energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().residential(false).build(), null
+                energyModel, energy.lux.uiservices.ProjectSettings.builder().build(), null
             ),
-            "businesspark", false, "test",
+            "businesspark", "test",
         ) {
             override fun getCompany(id: String): energy.lux.dto.CompanyResponse = company
         }
@@ -819,7 +818,7 @@ class ApiServerTest {
         mutation: CapacitySharingMutation = CapacitySharingMutation(state = state),
     ): SimulationSession {
         val base = testSession(energyModel)
-        return object : SimulationSession(base.em, base.catalog, base.dataset, base.residential, base.label) {
+        return object : SimulationSession(base.em, base.catalog, base.dataset, base.label) {
             override fun getCapacitySharing(): CapacitySharingState = state
             override fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
                 mutation

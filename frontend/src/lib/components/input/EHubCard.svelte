@@ -122,7 +122,6 @@
                     {tf("ehub.dashboard.others", { n: otherMembers })}
                 </li>{/if}
         </ul>
-        <p class="eh__hint">{t("ehub.dashboard.collective")}</p>
     {:else}
         <!-- Shown both idle and while a selection is running; the running state is dimmed by App.svelte's filter
          blocker, not hidden. -->

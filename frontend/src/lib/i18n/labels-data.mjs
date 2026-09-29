@@ -49,10 +49,6 @@ export const LABELS = {
         nl: "Resultaten: welke grafiek",
         en: "Results: which chart",
     },
-    "results.header.recomputing": {
-        nl: "herrekenen…",
-        en: "recomputing…",
-    },
 
     // --- Mode buttons (remake: map_resultsUIModeToName) ------------------------------------------------------
     /** remake */
@@ -247,8 +243,8 @@ export const LABELS = {
         en: "PV generation",
     },
     "map.overlay.pvProduction.note": {
-        nl: "Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar.",
-        en: "Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year.",
+        nl: "Jaaropwek per pand uit de doorrekening (som van zijn aansluitingen).",
+        en: "Annual generation per building from the model run (the sum of its grid connections).",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
@@ -307,10 +303,6 @@ export const LABELS = {
     "map.overlay.loopPrefix": {
         nl: "Lus ",
         en: "Loop ",
-    },
-    "map.overlay.rankHint": {
-        nl: "Nummer op het pand = klasse uit deze legenda (niet alleen kleur).",
-        en: "The number on the building = the class from this legend (not colour alone).",
     },
     /** remake — rb_mapOverlayLegend_congestion header + its three options, verbatim */
     "map.overlay.congestion.direction": {
@@ -811,10 +803,6 @@ export const LABELS = {
         nl: "Klik de gebouwen aan die in de energiehub komen.",
         en: "Click the buildings that will join the energy hub.",
     },
-    "ehub.selection.manualHint": {
-        nl: "Zet “Handmatige selectie” aan om gebouwen op de kaart aan te klikken.",
-        en: "Switch on “Manual selection” to pick buildings on the map.",
-    },
     "ehub.selection.count": {
         nl: "{n} aansluitingen in de hub",
         en: "{n} grid connections in the hub",
@@ -859,10 +847,6 @@ export const LABELS = {
     "ehub.dashboard.exit": {
         nl: "Terug naar Hoofdscherm",
         en: "Back to Main Screen",
-    },
-    "ehub.dashboard.collective": {
-        nl: "De resultaten rechts zijn de COLLECTIEVE waarden van de engine over deze deelnemers, niet de som van de losse pieken.",
-        en: "The results on the right are the COLLECTIVE values of the engine over these participants, not the sum of the individual peaks.",
     },
     /** remake — gr_saveAndLoadScenarios (save/load panel) */
     "ehub.dashboard.saveLoad": {
@@ -1079,8 +1063,8 @@ export const LABELS = {
         en: "Close message",
     },
     "ehub.error.offline": {
-        nl: "De engine-server draait niet, dus capaciteitsdeling kan niet rekenen.",
-        en: "The engine server is not running, so capacity sharing cannot compute.",
+        nl: "Geen verbinding met de Engine; capaciteitsdeling kan niet rekenen.",
+        en: "No connection to the Engine; capacity sharing cannot compute.",
     },
     "ehub.error.request": {
         nl: "De engine gaf een fout terug.",
@@ -1144,16 +1128,6 @@ export const LABELS = {
         nl: "Bouwjaar (voorbeeldvulling)",
         en: "Year built (example fill)",
     },
-    /** lux2 — the DEMO-DATA badge text (decision A1). Text, never colour alone. */
-    "badge.demoData": {
-        nl: "DEMO DATA",
-        en: "DEMO DATA",
-    },
-    /** lux2 — what the badge means, shown as its tooltip/aside */
-    "badge.demoData.explain": {
-        nl: "Deze weergave staat niet op echte engine-uitvoer maar op een gedeclareerde voorbeeldvulling. Waar de cijfers vandaan komen staat in de legenda.",
-        en: "This view does not rest on real engine output but on a declared example fill. Where the numbers come from is stated in the legend.",
-    },
 
     // --- Selection filters with backend support -----------------------------------------------------------------
     "filter.neighbourhood.pick": {
@@ -1178,8 +1152,8 @@ export const LABELS = {
         en: "One scale, two kinds of object. Buildings: from private_parking in the Buildings sheet (p_eigenOprit) — all homes with a driveway is private, one home without makes the building public parking, and a building with no homes stays unknown. Parking polygons: their own type from the ParkingSpaces sheet. A home with a driveway therefore gets the same colour as a private parking space, exactly as in the source.",
     },
     "map.overlay.custom.note2": {
-        nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten — daarom draagt hij het label DEMO DATA.',
-        en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it — which is why it carries the DEMO DATA label.',
+        nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten.',
+        en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it.',
     },
     "filter.option.detailed.note2": {
         nl: "Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).",
@@ -2146,18 +2120,6 @@ export const LABELS = {
         nl: "Nog niet gebouwd - {what}",
         en: "Not built yet - {what}",
     },
-    "results.banner.simulating": {
-        nl: "Jaar wordt gesimuleerd - {status}",
-        en: "Year is being simulated - {status}",
-    },
-    "results.banner.clickToRun": {
-        nl: "Klik hier om een jaar door te rekenen en meer resultaten te bekijken.",
-        en: "Click here to compute a year and see more results.",
-    },
-    "results.banner.clickToRunNote": {
-        nl: "Kies links een scenario; de engine rekent het jaar door en vult daarna alle tabbladen.",
-        en: "Pick a scenario on the left; the engine computes the year and then fills every tab.",
-    },
     "results.radioarea.empty": {
         nl: "Geen extra keuzes voor deze weergave.",
         en: "No extra choices for this view.",
@@ -2225,10 +2187,6 @@ export const LABELS = {
     "export.perMember": {
         nl: "Exporteer apart voor elke aansluiting in de groep",
         en: "Export separately for every connection in the group",
-    },
-    "export.perMember.needsEngine": {
-        nl: "Alleen met een draaiende engine: het jaarprofiel van elke aansluiting wordt bij het downloaden opgehaald.",
-        en: "Only with a running engine: each connection’s year profile is fetched when you download.",
     },
     "export.busyMember": {
         nl: "Blad {done} van {total} wordt opgehaald…",
@@ -2365,8 +2323,8 @@ export const LABELS = {
         en: "No device breakdown for this scenario.",
     },
     "results.apparaten.emptyNote": {
-        nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen (of dit is een oudere engine-snapshot zonder apparaatgegevens).",
-        en: "There are no active electrical device flows to break down (or this is an older engine snapshot without device data).",
+        nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen.",
+        en: "There are no active electrical device flows to break down.",
     },
     "results.apparaten.caption1": {
         nl: "Jaartotaal per apparaat (MWh):",
@@ -2561,16 +2519,16 @@ export const LABELS = {
         en: "Monthly distribution",
     },
     "results.co2.noData": {
-        nl: "Geen CO2-gegevens in deze payload (oudere engine-snapshot).",
-        en: "No CO2 data in this payload (older engine snapshot).",
+        nl: "Geen CO2-gegevens in deze payload.",
+        en: "No CO2 data in this payload.",
     },
     "results.costs.noCarrierData": {
-        nl: "Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve dragers).",
-        en: "No cost data in this payload (older engine snapshot or no active carriers).",
+        nl: "Geen kosten-data in deze payload (geen actieve dragers).",
+        en: "No cost data in this payload (no active carriers).",
     },
     "results.costs.noAssetData": {
-        nl: "Geen kosten-data in deze payload (oudere engine-snapshot of geen actieve assets).",
-        en: "No cost data in this payload (older engine snapshot or no active assets).",
+        nl: "Geen kosten-data in deze payload (geen actieve assets).",
+        en: "No cost data in this payload (no active assets).",
     },
     "results.costs.importCosts": {
         nl: "Importkosten",
@@ -2657,8 +2615,8 @@ export const LABELS = {
         en: "/year",
     },
     "results.gto.empty": {
-        nl: "Geen GTO-blok in deze payload (oudere engine-snapshot).",
-        en: "No GTO block in this payload (older engine snapshot).",
+        nl: "Geen GTO-blok in deze payload.",
+        en: "No GTO block in this payload.",
     },
     "results.gto.delivery": {
         nl: "GTO afname",
@@ -2681,8 +2639,8 @@ export const LABELS = {
         en: "{pct} % less than the sum of the individual peaks",
     },
     "results.gelijk.empty": {
-        nl: "Geen gelijktijdigheid-blok in deze payload (oudere engine-snapshot).",
-        en: "No coincidence block in this payload (older engine snapshot).",
+        nl: "Geen gelijktijdigheid-blok in deze payload.",
+        en: "No coincidence block in this payload.",
     },
     "results.gelijk.note": {
         nl: "Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.",
@@ -3201,8 +3159,8 @@ export const LABELS = {
         en: "{n} vehicles back on their original driving times.",
     },
     "company.loadErrorNote": {
-        nl: "Alleen in live-modus beschikbaar; “404” betekent dat de engine dit id niet kent.",
-        en: "Available in live mode only; “404” means the engine does not know this id.",
+        nl: "“404” betekent dat de engine dit id niet kent.",
+        en: "“404” means the engine does not know this id.",
     },
     "company.selectScenario": {
         nl: "Selecteer een scenario",
@@ -3314,10 +3272,6 @@ export const LABELS = {
         nl: "Een ring per adres, boven de kleur. De dikke, grote ring is het adres dat het paneel rechts toont.",
         en: "One ring per address, on top of the colour. The thick, larger ring is the address shown in the panel on the right.",
     },
-    "map.legend.buildingOverlay": {
-        nl: "Gebouw - kleur komt van de kaartlaag hierboven",
-        en: "Building - the colour comes from the map layer above",
-    },
     "map.legend.detailedCompany": {
         nl: "Gedetailleerd bedrijf",
         en: "Detailed company",
@@ -3349,6 +3303,11 @@ export const LABELS = {
     "map.legend.buildingsTitle": {
         nl: "GEBOUWEN & AANSLUITINGEN",
         en: "BUILDINGS & GRID CONNECTIONS",
+    },
+    /** The legend heading of the active building layer. The layer's own name follows it. */
+    "map.legend.overlayTitle": {
+        nl: "GEBOUWLAAG",
+        en: "BUILDING LAYER",
     },
     "map.legend.netTitle": {
         nl: "ELEKTRICITEITSNET",
@@ -3608,18 +3567,6 @@ export const LABELS = {
     },
 
     // --- App header, layers popover and the small map read-out -------------------------------
-    "app.dataset.businesspark": {
-        nl: "Bedrijventerrein",
-        en: "Business park",
-    },
-    "app.dataset.residential": {
-        nl: "Woonwijk",
-        en: "Residential area",
-    },
-    "app.dataset.region": {
-        nl: "Regio",
-        en: "Region",
-    },
     /** Deliberate deviation from the frozen Dutch: capitalised, to match the other headings. */
     "app.basemap.map": {
         nl: "Kaart",
@@ -3631,13 +3578,9 @@ export const LABELS = {
         nl: "Foto",
         en: "Photo",
     },
-    "app.static.title": {
-        nl: "Engine-server niet bereikbaar — statische momentopname; start spike/tools/run_server.ps1 voor interactieve sliders",
-        en: "Engine server unreachable — a static snapshot; start spike/tools/run_server.ps1 for interactive sliders",
-    },
-    "app.static.badge": {
-        nl: "Statisch",
-        en: "Static",
+    "app.error.engine": {
+        nl: "Geen verbinding met de Engine.",
+        en: "No connection to the Engine.",
     },
     "app.aria.dataset": {
         nl: "Kies dataset",
@@ -3694,8 +3637,8 @@ export const LABELS = {
         en: "Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.",
     },
     "app.layers.overlayHeading": {
-        nl: "Kaartlaag (kleuring)",
-        en: "Map layer (colouring)",
+        nl: "Gebouwlaag (kleuring)",
+        en: "Building layer (colouring)",
     },
     "app.readout.peakFeedinShort": {
         nl: "Piek teruglev.",
@@ -4684,6 +4627,11 @@ export const LABELS = {
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",
         en: "Building total over {count} connections",
+    },
+    /** The results band while it shows the energy hub's own total. */
+    "rc.scope.ehub": {
+        nl: "Totaal van energiehub",
+        en: "Energy hub total",
     },
     "rc.scope.node": {
         nl: "{type} {id}",

@@ -52,7 +52,6 @@ public final class InfoTexts {
         TEXTS.put("householdElectricityConsumptionGrowth", "Met deze slider kun je het basisverbruik van stroom voor huizen aanpassen. Een positief percentage betekent dat ze meer verbruiken dan in het basis scenario. Een negatief percentage betekent dat het verbruik is afgenomen. Dit past niet de hoeveelheid stroombehoefte aan voor specifieke apparaten die apart in het model zitten zoals warmtepompen en elektrische auto's. Zie hiervoor de besparingsslider in de tabjes warmte of transport.");
         TEXTS.put("curtailment", "Met deze knop kun je curtailment van stroom productie door huizen en bedrijven aan of uit zetten. Zet je hem aan, dan wordt alle energie productie die niet in de gecontracteerde teruglevercapaciteit past gecurtailt (oftewel: 'weggegooit')");
         TEXTS.put("gridBattery_default", "Met deze slider kun je instellen hoe groot de buurtbatterij is. Deze batterij probeert het profiel van het gehele model vlak te trekken.");
-        TEXTS.put("gridBattery_residential", "Met deze slider kun je instellen hoe groot de buurtbatterijen zijn. Stel je hem bijvoorbeeld in op 1 MWh, dan heeft elke trafo in het model een buurtbatterij van 1 MWh. Deze batterijen proberen vervolgens het profiel van hun eigen trafo vlak te trekken.");
         TEXTS.put("heatDemandReduction", "Met deze slider kun je de behoefte aan warmte voor huizen en bedrijven aanpassen. Een positief percentage betekent dat ze minder warmte nodig hebben dan in het basis scenario. Een negatief percentage betekent dat ze meer warmte nodig hebben. Dit verandert niet de temperatuur in het gebouw, maar de benodigde hoeveelheid energie om te verwarmen. Deze slider gaat bijvoorbeeld over betere isolatie in de gebouwen.");
         TEXTS.put("gasBoiler", "Met deze slider kun je instellen welk aandeel van de huizen en bedrijven verwarmen met een gasboiler. Dit heeft betrekking op het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. De minimum waarde van de slider is gezet op de hoveelheid die al in het huidige scenario aanwezig is.");
         TEXTS.put("electricHeatpump", "Met deze slider kun je instellen welk aandeel van de huizen en bedrijven verwarmen met een elektrische warmtepomp. Dit heeft betrekking op het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen. De minimum waarde van de slider is gezet op de hoveelheid die al in het huidige scenario aanwezig is.");
@@ -131,7 +130,7 @@ public final class InfoTexts {
         BY_SLIDER.put(ElectricitySliderIds.LARGE_SCALE_PV_HA, "landPV");
         BY_SLIDER.put(ElectricitySliderIds.LARGE_SCALE_WIND_MW, "landWind");
         BY_SLIDER.put(ElectricitySliderIds.GRID_CURTAILMENT, "curtailment");
-        // ElectricitySliderIds.GRID_BATTERIES_MWH is project-dependent: see infoKey(String, boolean).
+        BY_SLIDER.put(ElectricitySliderIds.GRID_BATTERIES_MWH, "gridBattery_default");
         // tabHeating
         BY_SLIDER.put("household_heat_pump_pct", "householdElectricHeatpump");
         BY_SLIDER.put("household_gas_burner_pct", "householdGasBoiler"); // GERECONSTRUEERD, see above
@@ -158,16 +157,7 @@ public final class InfoTexts {
         return new LinkedHashMap<>(TEXTS);
     }
 
-    /**
-     * The info key for a catalog slider, or {@code null} when the source has no info icon for it.
-     * {@code grid_batteries_mwh} is the one project-dependent case: the electricity tab's icon names
-     * {@code gridBattery_residential} ("elke trafo krijgt een buurtbatterij"), which is only true for a
-     * residential project; the class also carries {@code gridBattery_default} for the single-battery case.
-     */
-    public static String infoKey(String sliderId, boolean residential) {
-        if (ElectricitySliderIds.GRID_BATTERIES_MWH.equals(sliderId)) {
-            return residential ? "gridBattery_residential" : "gridBattery_default";
-        }
+    public static String infoKey(String sliderId) {
         return BY_SLIDER.get(sliderId);
     }
 }

@@ -183,6 +183,6 @@ public class EnergyHubCoopLifetimeTest {
     private SimulationSession session() {
         ProjectSettings project = ProjectSettingsBuilder.getProjectSettings();
         return new SimulationSession(
-                em, InputCatalog.forProject(em, project, null), "businesspark", false, "Bedrijventerrein");
+                em, InputCatalog.forProject(em, project, null), "businesspark", "Bedrijventerrein");
     }
 }

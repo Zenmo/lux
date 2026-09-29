@@ -83,6 +83,7 @@
         yearFlowSeries,
         hasYearFlows,
         yearFlowsZoomable,
+        timeBarRoom,
         assetFlowLabel,
         assetFlowColorVar,
         weekFlowsOption,
@@ -141,7 +142,6 @@
         previewing = false,
         scenarioName = null,
         dataset = "",
-        live = false,
         fit = "dock",
         outerEl = undefined,
         reflow = 0,
@@ -158,8 +158,6 @@
         scenarioName?: string | null
         /** Which dataset the export reads a group's members from. */
         dataset?: string
-        /** Is an engine answering? The export's per-connection option reads each member live. */
-        live?: boolean
         fit?: "dock" | "width"
         /** `fit="dock"` only: the element whose height the graphs are fitted into (the whole column). */
         outerEl?: HTMLElement | undefined
@@ -438,8 +436,8 @@
      *
      * Same breakdown as the year profile, off the engine's own week accumulators. Three things can take it
      * away, in this order: the year view has its own stack; the per-connection split is the reader ASKING for a
-     * different breakdown of the same panel and wins over the default; and the static offline snapshot carries
-     * no asset flows at all, in which case `hasWeekFlows` is false and the old aggregate curve stays.
+     * different breakdown of the same panel and wins over the default; and a scope with no active asset flows,
+     * in which case `hasWeekFlows` is false and the old aggregate curve stays.
      */
     const weekFlowsOn = $derived(
         !profYearPanels && !splitOn && hasWeekFlows(profWeek),
@@ -1426,12 +1424,6 @@
         const word = (id: string | null, label: string): string =>
             short && id && SHORT_KEY[id] ? t(SHORT_KEY[id]) : label
         const toks: SentTok[] = []
-        toks.push({ dim: "mode", text: cellValue("mode", sel, ctx) })
-        toks.push({
-            dim: "chart",
-            text: cellValue("chart", sel, ctx),
-            sep: " — ",
-        })
         // The line names the View button the reader pressed, both halves of it, joined the same way the
         // button itself does: "… · Full Simulation - Import/Export, electricity, year". Since one button now
         // carries both view and page, a sub-line that dropped either half would name something on no list.
@@ -1536,7 +1528,8 @@
      *
      * Sibling panels that stack the SAME quantity on the SAME x axis are read against each other, so an
      * unequal frame misleads the eye: a bigger number drawn in a shorter box reads as the smaller one.
-     * Panels here therefore never get an independent height — equal frames, equal reading.
+     * Panels here therefore never get an independent height — equal frames, equal reading. The panel that also
+     * carries the time bar is drawn taller by the bar's room (`timeBarRoom`), so the graphs stay equal.
      *
      * The budget is kept per view (one number, not one per panel), so its panels can never drift apart
      * from each other again; only the split between siblings changes with how many panels are shown.
@@ -1871,21 +1864,24 @@
                 <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
                used to say, minus the two words that only named the band. `data-preview` is what is left of
                "Voorbeeld:": a hovered option is shown here in the accent, italic, before it is committed. -->
-                <span
-                    class="rc-sub"
-                    bind:this={sentEl}
-                    style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
-                    data-preview={previewing ? "yes" : "no"}
-                    title={sentTitle}
-                    aria-label={sentTitle}
-                >
-                    {#each sentToks as tok, i (i)}
-                        {#if tok.sep}<span class="rc-sub__sep">
-                                {tok.sep}
-                            </span>{/if}
-                        <span class="rc-tok">{tok.text}</span>
-                    {/each}.
-                </span>
+                <!-- No sub-line at all when there is nothing to name, rather than a lone full stop. -->
+                {#if sentToks.length}
+                    <span
+                        class="rc-sub"
+                        bind:this={sentEl}
+                        style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
+                        data-preview={previewing ? "yes" : "no"}
+                        title={sentTitle}
+                        aria-label={sentTitle}
+                    >
+                        {#each sentToks as tok, i (i)}
+                            {#if i > 0 && tok.sep}<span class="rc-sub__sep">
+                                    {tok.sep}
+                                </span>{/if}
+                            <span class="rc-tok">{tok.text}</span>
+                        {/each}.
+                    </span>
+                {/if}
             </span>
         </header>
 
@@ -2091,7 +2087,8 @@
                    volger zet. Eén venster dus, of je nu boven of onder sleept. -->
                                     <ChartPanel
                                         build={() => profPair?.dem}
-                                        height={chartH("dem")}
+                                        height={chartH("dem")
+                                            + timeBarRoom(profPair?.dem)}
                                         label={`${t("common.consumption")} ${windowWord}`}
                                         {pointerMode}
                                         zoomable={hasPointerTools}
@@ -2111,10 +2108,10 @@
                                     <p class="rc-panel__h">
                                         {t("common.production")}
                                     </p>
-                                    <!-- The bar this pair shares lives here, under the lower of the two panels, and drives both. -->
                                     <ChartPanel
                                         build={() => profPair?.sol}
-                                        height={chartH("sol")}
+                                        height={chartH("sol")
+                                            + timeBarRoom(profPair?.sol)}
                                         label={`${t("common.production")} ${windowWord}`}
                                         {pointerMode}
                                         zoomable={hasPointerTools}
@@ -2606,7 +2603,6 @@
             open={exportOpen}
             {data}
             {dataset}
-            {live}
             onclose={() => (exportOpen = false)}
         />
     {/if}

@@ -16,7 +16,6 @@
     let {
         count = 0,
         hasCompany = false,
-        manualMode = false,
         floating = true,
         onfinalize,
         oncancelselection,
@@ -26,8 +25,6 @@
         count?: number
         /** does that selection hold a company? A hub needs at least one, on top of needing two connections */
         hasCompany?: boolean
-        /** the filter's manual-selection mode; until it is on, a map click picks nothing */
-        manualMode?: boolean
         /** `false` when a FloatingStack places this box instead of the box placing itself */
         floating?: boolean
         onfinalize?: () => void
@@ -97,11 +94,6 @@
             <p class="ehb__prompt" data-testid="ehub-selection-prompt">
                 {t("ehub.selection.prompt")}
             </p>
-            {#if !manualMode}
-                <p class="ehb__hint" data-testid="ehub-selection-manual-hint">
-                    {t("ehub.selection.manualHint")}
-                </p>
-            {/if}
             <p class="ehb__hint" data-testid="ehub-selection-count">
                 {tf("ehub.selection.count", { n: count })}
             </p>

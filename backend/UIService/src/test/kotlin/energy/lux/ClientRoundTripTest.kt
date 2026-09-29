@@ -51,7 +51,7 @@ class ClientRoundTripTest {
         val server = createServer(testSessionService(energyModel), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
-            val result = await { client.fetchSimulationResult() }
+            val result = await { client.fetchSimulationResult("businesspark") }
             assertEquals(10.0, result.totalEnergyConsumed_MWh)
             assertEquals(4.0, result.totalEnergyProduced_MWh)
         } finally {
@@ -62,10 +62,10 @@ class ClientRoundTripTest {
 
     @Test
     fun ktorClientFetchesDatasets() {
-        val settings = ProjectSettings.builder().residential(false).build()
+        val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
-            datasets = mapOf(
-                "businesspark" to SessionRegistry.DatasetSpec(settings, "Bedrijventerrein", null) { error("unused") },
+            datasets = listOf(
+                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
             ),
         )
         val server = createServer(sessions, 0).start()
@@ -74,7 +74,7 @@ class ClientRoundTripTest {
             val result = await { client.fetchDatasets() }
             assertEquals(1, result.datasets.size)
             assertEquals("businesspark", result.datasets[0].id)
-            assertEquals("Bedrijventerrein", result.datasets[0].label)
+            assertEquals("businesspark", result.datasets[0].label)
         } finally {
             client.close()
             server.stop()
@@ -225,7 +225,7 @@ class ClientRoundTripTest {
         )
         val base = energy.lux.service.testSession(EnergyModel())
         val session = object : energy.lux.service.SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun getCatalog(coopId: String?): CatalogResponse = catalog
         }
@@ -264,7 +264,7 @@ class ClientRoundTripTest {
     fun ktorClientPostsAndAppliesValues() {
         val base = testSession(EnergyModel())
         val session = object : SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun updateValues(
                 request: ValuesRequest,
@@ -314,7 +314,7 @@ class ClientRoundTripTest {
         val requests = CopyOnWriteArrayList<Pair<ValuesRequest, Boolean>>()
         val base = testSession(EnergyModel())
         val session = object : SimulationSession(
-            base.em, base.catalog, base.dataset, base.residential, base.label,
+            base.em, base.catalog, base.dataset, base.label,
         ) {
             override fun updateValues(
                 request: ValuesRequest,

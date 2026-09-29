@@ -24,7 +24,6 @@
         open = false,
         data,
         dataset = "",
-        live = false,
         onclose,
     }: {
         open?: boolean
@@ -32,8 +31,6 @@
         data: UiData
         /** Which dataset to read the members of a group from. Only the per-connection option needs it. */
         dataset?: string
-        /** Is an engine answering? The per-connection option reads each member live, so without one it cannot run. */
-        live?: boolean
         onclose?: () => void
     } = $props()
 
@@ -72,8 +69,7 @@
 
     /**
      * `checkbox_exportPerGCCoop`, at group scope only — an ExportRow so it draws through the same snippet.
-     * Members are read live at download time (`profileExport.memberSheets`), so without an engine the option
-     * is disabled rather than failing halfway through.
+     * Members are read at download time (`profileExport.memberSheets`).
      */
     const members = $derived<{ id: string; label: string }[]>(
         (data.members ?? []).map((member) => ({
@@ -87,11 +83,8 @@
             : {
                   key: PER_MEMBER,
                   label: t("export.perMember"),
-                  disabled: !live || members.length === 0,
-                  reason:
-                      !live || members.length === 0
-                          ? t("export.perMember.needsEngine")
-                          : "",
+                  disabled: members.length === 0,
+                  reason: "",
               },
     )
     const perMemberPicked = $derived(

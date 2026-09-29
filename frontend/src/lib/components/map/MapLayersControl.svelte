@@ -22,7 +22,6 @@
     import { t } from "../../i18n/labels"
     import {
         loadedOverlays,
-        projectTypeOf,
         type MapOverlay,
         type OverlaySlot,
     } from "../../overlays"
@@ -31,7 +30,6 @@
     type CongestionDirection = "afname" | "teruglevering" | "beide"
 
     let {
-        dataset = "",
         overlay = "DEFAULT" as MapOverlay,
         resultsReady = false,
         activeOverlayTypes = null,
@@ -42,11 +40,10 @@
         onselect,
         ondirection,
     }: {
-        dataset?: string
         overlay?: MapOverlay
         /** does the engine payload carry per-connection results? gates the colourings that need a year run */
         resultsReady?: boolean
-        /** `catalog.settings.activeMapOverlayTypes`, parsed; null = no project list (static snapshot) */
+        /** `catalog.settings.activeMapOverlayTypes`, parsed; null = no project list (catalog not loaded yet) */
         activeOverlayTypes?: readonly MapOverlay[] | null
         congestionDirection?: CongestionDirection
         showNet?: boolean
@@ -63,7 +60,7 @@
     }
 
     const slots = $derived<readonly OverlaySlot[]>(
-        loadedOverlays(projectTypeOf(dataset), activeOverlayTypes),
+        loadedOverlays(activeOverlayTypes),
     )
 
     /** Served by the API AND, where the colouring needs one, a completed year run. */

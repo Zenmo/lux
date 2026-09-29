@@ -35,8 +35,8 @@
         highlightId = null,
         scenarioName = null,
         dataset = "",
-        live = false,
         unrun = 0,
+        hubCoopId = null,
         onportal = undefined,
     }: {
         data: UiData
@@ -44,9 +44,13 @@
         highlightId?: string | null
         scenarioName?: string | null
         dataset?: string
-        live?: boolean
         /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
          *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
+        /**
+         * The energy hub's own coop id while a hub stands, else null. When the column shows that coop, the band
+         * names the hub instead of counting its connections.
+         */
+        hubCoopId?: string | null
         /**
          * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
          * company connection, so the band shows it exactly when there is a portal to go to.
@@ -68,25 +72,24 @@
     const scopeDead = $derived<ReadonlySet<string>>(
         chartsNotApplicable(data.scope?.notApplicable ?? []),
     )
+    // The hub's total is named after the hub, without a count. A count would also include the hub's own solar,
+    // wind and battery connections, which are not buildings the user picked.
+    const isHubScope = $derived(
+        scopeKind === "coop" && hubCoopId != null && scopeId === hubCoopId,
+    )
     const scopeTitle = $derived<string>(
         scopeKind === "gc"
             ? tf("rc.scope.connection", { id: scopeId })
-            : scopeKind === "coop"
-              ? tf("rc.scope.building", { count: String(scopeMembers) })
-              : // A transformer is named by its kind and its id ("MS/LS-transformator SF-TR1"). The id on its own is
-                // a code off the grid data, and which layer of the grid you are standing on is the first thing the
-                // numbers below depend on (issue #149).
-                scopeKind === "node"
-                ? tf("rc.scope.node", {
-                      type: nodeTypeName(data.scope?.nodeType ?? ""),
-                      id: scopeId,
-                  })
-                : "",
-    )
-    const isFullYear = $derived(
-        (data.timeParameters?.steps ?? 0)
-            * (data.timeParameters?.timeStep_h ?? 0)
-            >= 8760,
+            : isHubScope
+              ? t("rc.scope.ehub")
+              : scopeKind === "coop"
+                ? tf("rc.scope.building", { count: String(scopeMembers) })
+                : scopeKind === "node"
+                  ? tf("rc.scope.node", {
+                        type: nodeTypeName(data.scope?.nodeType ?? ""),
+                        id: scopeId,
+                    })
+                  : "",
     )
     const ctx = $derived<DimCtx>(ctxOf(data))
 
@@ -194,35 +197,7 @@
        runs the engine now stands on its own, top centre of the screen under the header:
        components/calcbar/CalculateBar.svelte owns the button, its four states and the words for them.
        It is not a statement ABOUT these charts, it is what produces them. `staged` and `oncalculate`
-       went with it, straight from App.svelte, so nothing about running a year passes through here.
-       The two banners below stayed, and inherited the `live` guard the button used to give them by
-       standing in front of them: without an engine there is no button, and these are then the only
-       things that can say what the column is waiting for. -->
-    {#if !live}
-        {#if busy}
-            <div class="rc-band rc-band--busy" role="status" aria-live="polite">
-                <span class="rc-spinner" aria-hidden="true"></span>
-                <span>
-                    {tf("results.banner.simulating", {
-                        status: t("results.header.recomputing"),
-                    })}
-                </span>
-            </div>
-        {:else if !isFullYear}
-            <div class="rc-band">
-                <span class="rc-band__mark" aria-hidden="true">
-                    {@html icon("play", 18)}
-                </span>
-                <span>
-                    {t("results.banner.clickToRun")}
-                    <span class="rc-band__note">
-                        {t("results.banner.clickToRunNote")}
-                    </span>
-                </span>
-            </div>
-        {/if}
-    {/if}
-
+       went with it, straight from App.svelte, so nothing about running a year passes through here. -->
     <!-- ONE PICTURE, drawn by the component the Bedrijfsportaal's board also draws its cards with. `outerEl`
        is this whole column: in `dock` mode the graphs are fitted to the rail, and everything above them --
        the bar, the open panel, the bands -- is what they have to fit around.
@@ -241,7 +216,6 @@
             {previewing}
             {scenarioName}
             {dataset}
-            {live}
             {reflow}
             fit="dock"
             outerEl={rootEl}
@@ -284,15 +258,6 @@
         flex: none;
         display: inline-flex;
     }
-    .rc-band__note {
-        display: block;
-        margin-top: 2px;
-        font-size: var(--lux-text-xs);
-        opacity: 0.75;
-    }
-    .rc-band--busy {
-        justify-content: center;
-    }
     /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
      sits on the panel's own surface. The way into the portal is the only interactive thing in it. */
     .rc-band--scope {
@@ -323,24 +288,5 @@
     .rc-scope__portal:focus-visible {
         outline: 2px solid var(--lux-focus);
         outline-offset: 2px;
-    }
-    .rc-spinner {
-        flex: none;
-        width: 16px;
-        height: 16px;
-        border: 2px solid var(--lux-border-strong);
-        border-top-color: var(--lux-accent-fill);
-        border-radius: var(--lux-radius-full);
-        animation: rc-spin 900ms linear infinite;
-    }
-    @keyframes rc-spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .rc-spinner {
-            animation-duration: 0.01ms;
-        }
     }
 </style>

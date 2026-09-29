@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 class InputCatalogPartsTest {
 
     private fun catalog(em: EnergyModel = EnergyModel()): InputCatalog =
-        InputCatalog.forProject(em, ProjectSettings.builder().residential(false).build(), null)
+        InputCatalog.forProject(em, ProjectSettings.builder().build(), null)
 
     @Test
     fun everyCategoryIsReachable() {

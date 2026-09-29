@@ -425,7 +425,7 @@ try {
     while ((Get-Date) -lt $deadline) {
         if (-not $engineUp)    { $engineUp    = Test-Answers "http://localhost:$BackendPort/datasets" 3 }
         if ($engineUp -and -not $engineReady) {
-            $engineReady = Test-Answers "http://localhost:$BackendPort/catalog?dataset=businesspark" 20
+            $engineReady = Test-Answers "http://localhost:$BackendPort/catalog?dataset=Demo_Bedrijventerrein" 20
         }
         if (-not $uiUp)        { $uiUp        = Test-Answers "http://localhost:$FrontendPort/" 3 }
 
