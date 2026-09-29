@@ -6,7 +6,7 @@
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
   "rowCount": 1159,
-  "digest": "9981243f46777d8e7375218c0cf94091033d65da3cd2feaaeb2af2357ed1c564",
+  "digest": "a11a6d8b5763d6b88ed78dc8cd018b4b60fd18d426e241277d3d83057824ac97",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -1126,7 +1126,7 @@
     "rc.tool.zoom": "f3c66f7af79c20f40c45cee9961afb0f039a717740c9a4830b2a4eead8cc56c8",
     "rc.tool.pan": "ffebd1d5f335e5ee79381de6e850018b04c73743fac1bcd799f9738d53a86be9",
     "rc.tool.ylock": "e1069e3dfbf977820b8aebda00925680dd2997b0e17c6e831c22bf5bc9597c59",
-    "rc.tool.daily": "7eaae9a02985279057925670078637ca8b4bdbafe34e9605f9125d25d9c15e02",
+    "rc.tool.quarterHours": "f00f980367ae97e051de62c6beff54887574ceb7bcf95282faf328c12816f3ca",
     "rc.tool.shadows": "a5be8161c47a967cc77cd77715366399f9ba6fe54f8f65f82882a21f8c7d9b50",
     "rc.prof.noCarrierSeries": "ee616aa014419f9a192295a6c335b06e5a3c58a52c548e6cccbe427fa5562137",
     "rc.prof.noCarrierSeriesNote": "53897e968d3b37f2ead648ea05b023f0ea6e361daecf533a742ec385a9a097e8",

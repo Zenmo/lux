@@ -331,20 +331,21 @@
     )
     /** The year was asked for and there is no asset-flow series to answer it with. */
     const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
-    /** Draw the engine's daily averages instead of every time step, on the two year views. */
-    let yearDaily = $state(false)
-    const canYearDaily = $derived(
+    /** The two year views open on the engine's daily averages. The tool row can switch to every quarter-hour. */
+    let yearQuarterHours = $state(false)
+    const canSwitchYearResolution = $derived(
         sel.chart === "profielen"
             && profIsYear
             && profHasSeries
             && (profPage === "consprod"
-                ? !profYearGap && hasYearFlowsDaily(data.assetFlows)
+                ? yearZoomable && hasYearFlowsDaily(data.assetFlows)
                 : profPage === "imexp"
                   && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
     )
+    const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
     $effect(() => {
-        if (!canYearDaily && yearDaily) {
-            yearDaily = false
+        if (!canSwitchYearResolution && yearQuarterHours) {
+            yearQuarterHours = false
         }
     })
     const windowWord = $derived.by<string>(() => {
@@ -1853,7 +1854,7 @@
     const hasTools = $derived(
         hasPointerTools
             || canLockY
-            || canYearDaily
+            || canSwitchYearResolution
             || csvAction != null
             || chartInfo != null
             || canShadows
@@ -1979,17 +1980,18 @@
                             {@html icon("ylock", 15)}
                         </button>
                     {/if}
-                    {#if canYearDaily}
+                    {#if canSwitchYearResolution}
                         <button
                             type="button"
                             class="rc-tool"
-                            data-testid="prof-daily-toggle"
-                            aria-pressed={yearDaily}
-                            title={t("rc.tool.daily")}
-                            aria-label={t("rc.tool.daily")}
-                            onclick={() => (yearDaily = !yearDaily)}
+                            data-testid="prof-quarter-hour-toggle"
+                            aria-pressed={yearQuarterHours}
+                            title={t("rc.tool.quarterHours")}
+                            aria-label={t("rc.tool.quarterHours")}
+                            onclick={() =>
+                                (yearQuarterHours = !yearQuarterHours)}
                         >
-                            {@html icon("cal-day", 15)}
+                            {@html icon("clock", 15)}
                         </button>
                     {/if}
                     {#if canShadows}

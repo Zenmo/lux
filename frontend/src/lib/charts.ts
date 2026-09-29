@@ -998,8 +998,8 @@ export function yearBalanceOption(
             {
                 type: "slider",
                 xAxisIndex: 0,
-                // Redraw when the handle is let go. Drawing every value of the year takes a moment.
-                realtime: false,
+                // A year of quarter-hours takes a moment to draw, so it redraws when the handle is let go.
+                realtime: daily,
                 height: TIME_BAR_HEIGHT,
                 bottom: TIME_BAR_BOTTOM,
                 borderColor: cssVar("--lux-border"),
@@ -2686,8 +2686,8 @@ export function yearFlowsOption(
                   {
                       type: "slider",
                       xAxisIndex: 0,
-                      // Redraw when the handle is let go. Drawing every value of the year takes a moment.
-                      realtime: false,
+                      // A year of quarter-hours takes a moment to draw, so it redraws when the handle is let go.
+                      realtime: daily,
                       height: TIME_BAR_HEIGHT,
                       bottom: TIME_BAR_BOTTOM,
                       borderColor: cssVar("--lux-border"),
