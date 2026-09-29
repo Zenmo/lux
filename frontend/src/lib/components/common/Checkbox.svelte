@@ -3,7 +3,7 @@
     // its metadata (label) — no per-control code. Uses the LUX .lux-toggle markup (DESIGN.md §5) built from
     // var(--lux-*) tokens. Per DESIGN.md §0.3 (never meaning by colour alone) the state is ALSO shown as an
     // "aan"/"uit" text label — the knob position + word both encode it, so it reads in greyscale.
-    // `value` is 0/1 via $bindable; `oninput(id, value)` fires on change (App debounces + POSTs like a slider).
+    // `value` is 0/1 via $bindable; `oninput(id, value)` fires on change, which for a toggle is also the commit.
     import { t } from "../../i18n/labels"
 
     let { def, value = $bindable(), oninput, disabled = false } = $props()

@@ -38,13 +38,13 @@ import org.junit.jupiter.api.*;
  *       {@code served:true} row carries none. A disabled control without a reason is a lie by omission.</li>
  *   <li><b>The mutation is real.</b> A company PV change must move that connection's produced MWh — the
  *       endpoint being wired is not evidence that anything happens.</li>
- *   <li><b>The door is narrow.</b> {@code applyValues} must ignore ids it does not serve, so a hand-made
+ *   <li><b>The door is narrow.</b> {@code applyValue} must ignore ids it does not serve, so a hand-made
  *       request cannot reach unported physics.</li>
  * </ul>
  *
  * <p><b>Which path this exercises.</b> Both halves of the live {@code /company} endpoint: the document
  * assertions read {@link CompanyMapper#toResponse} and the mutation assertions drive
- * {@link CompanyInputs#applyValues}.
+ * {@link CompanyInputs#applyValue}.
  *
  * <p>One {@link CompanyInputs} for the whole class, as the server keeps one in its catalogue: the definitions
  * hold no connection, every call passes the subject connection in.
@@ -150,7 +150,7 @@ public class CompanyInputsTest {
         // drive the replacement loops into territory the counters cannot support.
         int before = company.c_vehicleAssets.size();
         assertThrows(IllegalArgumentException.class,
-                () -> INPUTS.applyValues(em, company,Map.of("sl_electricCarsCompany", 100000.0)));
+                () -> INPUTS.applyValue(em, "sl_electricCarsCompany", 100000.0, company));
         assertEquals(before, company.c_vehicleAssets.size(), "a refused vehicle target must change nothing");
     }
 
@@ -201,19 +201,14 @@ public class CompanyInputsTest {
 
     @Test
     void anImpossibleCapacityIsRefusedBeforeTheModelIsTouchedAtAll() {
-        // The whole batch is validated first, so the second (valid) value in this request must NOT be applied
-        // either — all-or-nothing, which is what keeps the engine's write-then-check wart unreachable.
-        double physical = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
-        double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-        double pv0 = CompanyPVSlider.companyPV_kWp(company);
+        // Refused before the engine setter runs, because that setter writes the value before it checks it.
+        double physical_kW = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
+        double deliveryBefore_kW = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
 
-        assertThrows(IllegalArgumentException.class, () -> INPUTS.applyValues(em, company,Map.of(
-                "sl_GCCapacityCompany", physical + 1,
-                "sl_rooftopPVCompany", pv0 + 250)));
+        assertThrows(IllegalArgumentException.class,
+                () -> INPUTS.applyValue(em, "sl_GCCapacityCompany", physical_kW + 1, company));
 
-        assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
-        assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9,
-                "the valid half of a refused batch must not slip through");
+        assertEquals(deliveryBefore_kW, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
     }
 
     @Test
@@ -221,8 +216,7 @@ public class CompanyInputsTest {
         double pv0 = CompanyPVSlider.companyPV_kWp(company);
         double produced0 = company.getRapidRunData().getTotalElectricityProduced_MWh();
 
-        List<String> applied = INPUTS.applyValues(em, company,Map.of("sl_rooftopPVCompany", pv0 + 500));
-        assertEquals(List.of("sl_rooftopPVCompany"), applied);
+        assertTrue(INPUTS.applyValue(em, "sl_rooftopPVCompany", pv0 + 500, company));
         assertEquals(pv0 + 500, CompanyPVSlider.companyPV_kWp(company), 1e-9, "the asset must carry the new kWp");
 
         em.f_runRapidSimulation();
@@ -233,20 +227,18 @@ public class CompanyInputsTest {
                 pv0, pv0 + 500, produced0, produced1);
 
         // restore, so the shared model is left as found for any later assertion
-        INPUTS.applyValues(em, company,Map.of("sl_rooftopPVCompany", pv0));
+        INPUTS.applyValue(em, "sl_rooftopPVCompany", pv0, company);
         em.f_runRapidSimulation();
         assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9);
     }
 
     @Test
-    void unknownAndDisplayOnlyIdsAreIgnoredByApplyValues() {
+    void unknownAndDisplayOnlyIdsAreIgnoredByApplyValue() {
         // Not "throws" - ignored. A control with no engine door behind it (the three AnyLogic-IDE navigation
         // buttons, the dialog's own checkboxes) and an id that does not exist at all both change nothing.
-        List<String> applied = INPUTS.applyValues(em, company,Map.of(
-                "button1", 1.0,
-                "cb_configureVehicleTripsMonday", 1.0,
-                "not_a_control_at_all", 1.0));
-        assertEquals(List.of(), applied, "no display-only or unknown id may reach engine physics");
+        for (String id : List.of("button1", "cb_configureVehicleTripsMonday", "not_a_control_at_all")) {
+            assertFalse(INPUTS.applyValue(em, id, 1.0, company), id + " must not reach engine physics");
+        }
     }
 
     @Test
@@ -260,12 +252,12 @@ public class CompanyInputsTest {
         assertEquals(List.of(4), radio.getDisabledOptions());
         assertNotNull(radio.getOptionReason(), "the refused option must say why on screen");
 
-        double pv0 = CompanyPVSlider.companyPV_kWp(company);
-        assertThrows(IllegalArgumentException.class, () -> INPUTS.applyValues(em, company,Map.of(
-                "rb_heatingTypePrivateUI", 4.0,
-                "sl_rooftopPVCompany", pv0 + 100)));
-        assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9,
-                "the valid half of a refused batch must not slip through");
+        var heatingBefore = company.f_getCurrentHeatingType();
+        assertThrows(IllegalArgumentException.class,
+                () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", 4.0, company));
+        assertThrows(IllegalArgumentException.class,
+                () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", 5.0, company), "past the last option");
+        assertEquals(heatingBefore, company.f_getCurrentHeatingType(), "a refused option must change nothing");
     }
 
     @Test
@@ -279,7 +271,31 @@ public class CompanyInputsTest {
     @Test
     void theScenarioRadioOnlyAcceptsItsTwoPresets() {
         assertThrows(IllegalArgumentException.class,
-                () -> INPUTS.applyValues(em, company, Map.of(CompanyInputs.SCENARIO_RADIO_ID, 2.0)));
+                () -> INPUTS.applyValue(em, CompanyInputs.SCENARIO_RADIO_ID, 2.0, company));
+    }
+
+    @Test
+    void eachChangeLandsOnTopOfTheOneBeforeIt() {
+        // What replaced the fixed apply order: changes land in the order they are made. The future plan
+        // overwrites a PV change made before it, and a PV change made after it stands.
+        GridConnection tracked = null;
+        for (GCUtility gc : em.UtilityConnections) {
+            var future = em.c_scenarioMap_Future.get(gc.p_uid);
+            if (gc != company && gc.v_isActive && future != null && future.getIsActiveInFuture()
+                    && future.getPlannedPV_kW() != null) {
+                tracked = gc;
+                break;
+            }
+        }
+        assertNotNull(tracked, "businesspark must hold an active company with a future plan");
+        double planned_kWp = em.c_scenarioMap_Future.get(tracked.p_uid).getPlannedPV_kW();
+
+        INPUTS.applyValue(em, "sl_rooftopPVCompany", planned_kWp + 50, tracked);
+        INPUTS.applyValue(em, CompanyInputs.SCENARIO_RADIO_ID, 1.0, tracked);
+        assertEquals(planned_kWp, CompanyPVSlider.companyPV_kWp(tracked), 1e-9);
+
+        INPUTS.applyValue(em, "sl_rooftopPVCompany", planned_kWp + 50, tracked);
+        assertEquals(planned_kWp + 50, CompanyPVSlider.companyPV_kWp(tracked), 1e-9);
     }
 
     /**

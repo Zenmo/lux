@@ -6,7 +6,7 @@
 // old overlay radio button was replaced by a strip of exactly 8 button slots
 // (`rect/txt/image_mapOverlayButton0..7`) plus one `Lagen` collapse toggle. Which overlay lands in which slot
 // is NOT hardcoded: `f_initializeMapOverlayButtons` takes `settings.activeMapOverlayTypes()` in settings order
-// (force-inserting DEFAULT at index 0), and only falls back to a fixed list when the project supplies none.
+// (force-inserting DEFAULT at index 0).
 // `loadedOverlays()` below is that function; the strip component just renders what it returns (issue #5).
 //
 // THE STRIP SHOWS THE PROJECT'S OWN LIST, AND NOTHING ELSE (21 aug). `loadedOverlays()` used to return the
@@ -24,10 +24,6 @@
 // reason on the button, instead of being hidden or filled with plausible-looking numbers. Today no overlay is
 // in that state; the moment a project lists one whose data has not landed, it is visible and explained.
 //
-// COLORBLIND RULE (the lead developer is colorblind, DESIGN.md): no overlay may carry meaning by color alone.
-// Every bucket therefore also gets a RANK (drawn on the building at high zoom), an OUTLINE WIDTH that grows
-// with the rank, and a legend row that spells out the numeric range.
-//
 // THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
 // OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
 // lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte and the layers panel both look the
@@ -35,7 +31,7 @@
 // already drifted — CONGESTION_COLORS still held the pre-E1 ramp, whose #eab308/#f59e0b pair measures 11.6
 // deuteranopia distance against the 168.2 of the shipped pair — so a reader who trusted them was reading a
 // colour the map has not painted for weeks. They are deleted rather than repointed: one table owns the
-// colours, and this file owns the thresholds, the ranks, the widths and the legend text.
+// colours, and this file owns the thresholds, the ranks and the legend text.
 
 import { t } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
@@ -77,7 +73,6 @@ export interface OverlayDef {
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
     readonly requiresResults: boolean
-    readonly inFallback: boolean
     /** Where the numbers come from — or, for an unserved overlay, what is missing. DEFAULT has none. */
     readonly sourceNoteKey: LabelKey | null
 }
@@ -94,7 +89,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "default",
         served: true,
         requiresResults: false,
-        inFallback: true,
         sourceNoteKey: null,
     },
     {
@@ -104,7 +98,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "consumption",
         served: true,
         requiresResults: true,
-        inFallback: true,
         sourceNoteKey: "map.overlay.electricityConsumption.note",
     },
     {
@@ -114,7 +107,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "pv",
         served: true,
         requiresResults: true,
-        inFallback: true,
         sourceNoteKey: "map.overlay.pvProduction.note",
     },
     {
@@ -124,7 +116,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "neighbours",
         served: true,
         requiresResults: false,
-        inFallback: true,
         sourceNoteKey: "map.overlay.gridNeighbours.note",
     },
     {
@@ -134,7 +125,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "congestion",
         served: true,
         requiresResults: true,
-        inFallback: true,
         sourceNoteKey: "map.overlay.congestion.note",
     },
     // G5-F2: LIVE. `/results.gridConnections[].energyLabel` is GridConnection.p_energyLabel, the field the loader
@@ -146,18 +136,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "label",
         served: true,
         requiresResults: false,
-        inFallback: false,
         sourceNoteKey: "map.overlay.energyLabel.note2",
     },
     // G5-F2: LIVE. `/results.gridConnections[].eigenOprit` is GCHouse.p_eigenOprit - the same boolean the
     // private-parking EV slider has been load-bearing on since G3.
-    //
-    // NOT A RESIDENTIAL-ONLY LAYER (issue #129). It used to be in the fallback for residential only, mirroring the
-    // source's `project_type == RESIDENTIAL` rule in `f_initializeMapOverlayButtons`. That rule was written when
-    // the layer only had the p_eigenOprit half, which is per HOUSE and therefore says nothing on a business
-    // park. Since the layer also paints the parking-space polygons — and a company car park is a parking space
-    // like any other — a business park has as much to show here as a neighbourhood. Withdrawn deliberately:
-    // this is a deviation from the source's add-order, not an oversight.
     {
         id: "PARKING_TYPE",
         labelKey: "map.overlay.parkingType",
@@ -165,13 +147,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "parking",
         served: true,
         requiresResults: false,
-        inFallback: true,
         sourceNoteKey: "map.overlay.parkingType.note2",
     },
-    // G5-F2: LIVE as an EXAMPLE FILL, and badged as such (lib/demoData.ts, the single row of the register).
     // CUSTOM is an override hook by design - its button text in the source is literally "OVERSCHRIJF DIT VELD"
-    // and it ships with no data. It is painted here from the building year the project's own geojson carries:
-    // real data, our choice of field, so it carries the DEMO DATA badge until a project supplies its own layer.
+    // and it ships with no data. It is painted here from the building year.
     {
         id: "CUSTOM",
         labelKey: "map.overlay.custom",
@@ -179,7 +158,6 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "custom",
         served: true,
         requiresResults: false,
-        inFallback: false,
         sourceNoteKey: "map.overlay.custom.note2",
     },
 ] as const
@@ -198,14 +176,9 @@ export function overlayDef(id: MapOverlay): OverlayDef {
 
 /**
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
- *  1. a project settings list wins, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
- *  2. otherwise the fallback add-order DEFAULT, ELECTRICITY_CONSUMPTION, PV_PRODUCTION, GRID_NEIGHBOURS,
- *     CONGESTION, PARKING_TYPE;
- *  3. never more than the 8 physical slots;
- *  4. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
- *
- * Rule 2 is the OFFLINE case and only that: `activeMapOverlayTypes` is null exactly when the app falls back to
- * the static snapshot, which carries no `settings` block. Live, the list always comes from the project.
+ *  1. the project settings list, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
+ *  2. never more than the 8 physical slots;
+ *  3. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
  * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
  * renders disabled with its reason, rather than vanishing from a list the project did write.
@@ -219,19 +192,9 @@ export interface OverlaySlot {
 export function loadedOverlays(
     activeMapOverlayTypes: readonly MapOverlay[] | null = null,
 ): readonly OverlaySlot[] {
-    let ordered: MapOverlay[]
-    if (activeMapOverlayTypes && activeMapOverlayTypes.length > 0) {
-        ordered = activeMapOverlayTypes.filter((id) => byId.has(id))
-        if (!ordered.includes("DEFAULT")) {
-            ordered.unshift("DEFAULT")
-        }
-    } else {
-        ordered = OVERLAY_REGISTRY.filter((def) => def.inFallback).map(
-            (def) => def.id,
-        )
-        if (!ordered.includes("DEFAULT")) {
-            ordered.unshift("DEFAULT")
-        }
+    let ordered = (activeMapOverlayTypes ?? []).filter((id) => byId.has(id))
+    if (!ordered.includes("DEFAULT")) {
+        ordered.unshift("DEFAULT")
     }
     if (ordered.length > MAP_OVERLAY_SLOTS) {
         ordered = ordered.slice(0, MAP_OVERLAY_SLOTS)
@@ -252,7 +215,7 @@ export function loadedOverlays(
  * for, and `loadedOverlays()` never has to reason about strings that are not overlays.
  *
  * Returns null when there is no usable list at all (block absent, not an array, or nothing recognisable) — the
- * signal `loadedOverlays()` reads as "no project list, use the fallback add-order".
+ * signal `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
 export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
     if (!Array.isArray(raw)) {
@@ -272,119 +235,85 @@ export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
 }
 
 // ── Buckets ────────────────────────────────────────────────────────────────────────────────────────────────
-// `rank` doubles as the label drawn on the building (1..n) and drives `lineWidth`; `color` never carries the
-// meaning on its own.
+// `rank` is the class number in the legend (1..n) and the key to its colour.
 
 export interface OverlayBucket {
-    /** 1-based; drawn on the building at high zoom, and the key into lib/map/overlayPalette.ts for the colour. */
+    /** 1-based; shown in the legend, and the key into lib/map/overlayPalette.ts for the colour. */
     readonly rank: number
     /** inclusive lower bound, in the overlay's own unit */
     readonly min: number
     /** exclusive upper bound; null = open-ended */
     readonly max: number | null
-    /** outline width in px — the non-color cue that grows with the rank */
-    readonly lineWidth: number
     /** legend text; spells the range out in numbers */
     readonly label: string
 }
 
-const widthFor = (rank: number): number => 0.6 + rank * 0.55
-
 function ramp(
-    bounds: readonly number[],
-    classes: number,
+    cuts: readonly number[],
     unit: string,
-    decimals = 0,
+    { from = 0, firstRank = 1 }: { from?: number; firstRank?: number } = {},
 ): OverlayBucket[] {
-    // bounds = the n-1 cut points; produces `classes` buckets.
+    // At most one decimal, so a cut at 1.5 reads "1,5" and a cut at 3 reads "3".
     const fmt = (value: number) =>
-        value.toLocaleString("nl-NL", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals,
-        })
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
     const out: OverlayBucket[] = []
-    for (let i = 0; i < classes; i++) {
-        const min = i === 0 ? 0 : bounds[i - 1]
-        const max = i < bounds.length ? bounds[i] : null
+    for (let i = 0; i <= cuts.length; i++) {
+        const rank = firstRank + i
+        const min = i === 0 ? from : cuts[i - 1]
+        const max = i < cuts.length ? cuts[i] : null
         const label =
             max == null
                 ? `≥ ${fmt(min)} ${unit}`
                 : i === 0
                   ? `< ${fmt(max)} ${unit}`
                   : `${fmt(min)}–${fmt(max)} ${unit}`
-        out.push({ rank: i + 1, min, max, lineWidth: widthFor(i + 1), label })
+        out.push({ rank, min, max, label })
     }
     return out
 }
 
-/**
- * `f_setMapOverlay` per overlay (§3.4). Thresholds are the source's own:
- *  • ELECTRICITY_CONSUMPTION — the yearly total at 10/50/150/500 MWh.
- *  • PV_PRODUCTION — 3 buckets: none / below medium / at-or-above medium, medium = 100 kWp.
- *    DEVIATION, stated on the legend: `/results` serves produced_MWh per connection, not installed kWp, so the
- *    kWp threshold is converted with the Dutch rule of thumb 0.9 MWh per kWp per year → 90 MWh. Swap this for
- *    the real kWp the moment the catalog exposes it.
- *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as the
- *    transformer-load (knelpunt) layer this app used to have.
- */
+const CONSUMPTION_CUTS_MWH = [1.5, 3, 5, 10, 50, 150, 500] as const
+const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
+const NO_PV_MWH = 0.0005
+
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
         case "ELECTRICITY_CONSUMPTION":
-            return ramp([10, 50, 150, 500], 5, "MWh")
-        case "PV_PRODUCTION": {
-            const medium = 90
+            return ramp(CONSUMPTION_CUTS_MWH, "MWh")
+        case "PV_PRODUCTION":
             return [
                 {
                     rank: 1,
                     min: 0,
-                    max: 0.0005,
-                    lineWidth: widthFor(1),
+                    max: NO_PV_MWH,
                     label: t("map.overlay.bucket.noPv"),
                 },
-                {
-                    rank: 2,
-                    min: 0.0005,
-                    max: medium,
-                    lineWidth: widthFor(2),
-                    label: `< ${medium} MWh`,
-                },
-                {
-                    rank: 3,
-                    min: medium,
-                    max: null,
-                    lineWidth: widthFor(3),
-                    label: `≥ ${medium} MWh`,
-                },
+                ...ramp(PV_CUTS_MWH, "MWh", { from: NO_PV_MWH, firstRank: 2 }),
             ]
-        }
         case "CONGESTION":
             return [
                 {
                     rank: 1,
                     min: 0,
                     max: 0.6,
-                    lineWidth: widthFor(1),
                     label: "< 60 %",
                 },
                 {
                     rank: 2,
                     min: 0.6,
                     max: 0.8,
-                    lineWidth: widthFor(2),
                     label: "60–80 %",
                 },
                 {
                     rank: 3,
                     min: 0.8,
                     max: 1.0,
-                    lineWidth: widthFor(3),
                     label: "80–100 %",
                 },
                 {
                     rank: 4,
                     min: 1.0,
                     max: null,
-                    lineWidth: widthFor(4),
                     label: "≥ 100 %",
                 },
             ]
@@ -400,7 +329,6 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 rank: index + 1,
                 min: index,
                 max: index + 1,
-                lineWidth: widthFor(index + 1),
                 label,
             }))
         case "PARKING_TYPE":
@@ -418,46 +346,40 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 rank: index + 1,
                 min: index,
                 max: index + 1,
-                lineWidth: widthFor(index + 1),
                 label: t(PARKING_SPACE_LABEL_KEYS[type]),
             }))
         case "CUSTOM":
-            // The example fill: building year, five classes on the Dutch construction eras. Badged (see demoData.ts).
+            // Building year, five classes on the Dutch construction eras.
             // Oldest = darkest: overlayPalette.ts lists CUSTOM's viridis tokens REVERSED for that.
             return [
                 {
                     rank: 1,
                     min: 0,
                     max: 1,
-                    lineWidth: widthFor(1),
                     label: t("map.overlay.bucket.before1945"),
                 },
                 {
                     rank: 2,
                     min: 1,
                     max: 2,
-                    lineWidth: widthFor(2),
                     label: "1945-1975",
                 },
                 {
                     rank: 3,
                     min: 2,
                     max: 3,
-                    lineWidth: widthFor(3),
                     label: "1975-1992",
                 },
                 {
                     rank: 4,
                     min: 3,
                     max: 4,
-                    lineWidth: widthFor(4),
                     label: "1992-2005",
                 },
                 {
                     rank: 5,
                     min: 4,
                     max: 5,
-                    lineWidth: widthFor(5),
                     label: t("map.overlay.bucket.from2005"),
                 },
             ]

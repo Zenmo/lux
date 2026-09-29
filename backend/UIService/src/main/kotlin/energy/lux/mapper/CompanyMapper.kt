@@ -166,7 +166,7 @@ object CompanyMapper {
      * The per-company scenario radio, which is a PRESET button and not a state: pressing "Toekomstplannen"
      * applies this connection's own future record, and nothing about the area scenario decides which position
      * it shows. It is served with no option selected, because none of them describes where the connection is.
-     * [CompanyInputs.applyValues] applies it by id; it is built here rather than from a definition because
+     * [CompanyInputs.applyValue] applies it by id; it is built here rather than from a definition because
      * per-company scenarios have not been reworked yet.
      *
      * A connection the loader gave no scenario record (`scenarioTracked: false`) has nothing either preset

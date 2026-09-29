@@ -15,7 +15,7 @@ import type { LabelKey } from "./i18n/labels.js"
 export interface WeekSlice {
     production_kW?: number[] | null
     consumption_kW?: number[] | null
-    /** The same week per DEVICE. Empty on the static snapshot, which carries no asset flows at all. */
+    /** The same week per DEVICE. Empty when the scope has no active asset flows. */
     flows?: WeekFlow[] | null
 }
 /** One device's contribution across a week slice — always 0.25 h over 168 h, so always 672 samples. */
@@ -859,6 +859,24 @@ function netAt(
     )
 }
 
+const TIME_BAR_HEIGHT = 24
+const TIME_BAR_BOTTOM = 6
+const AXIS_LABEL_ROOM = 26
+const plotBottom = (hasTimeBar: boolean): number =>
+    hasTimeBar
+        ? AXIS_LABEL_ROOM + TIME_BAR_BOTTOM + TIME_BAR_HEIGHT
+        : AXIS_LABEL_ROOM
+
+export function timeBarRoom(
+    option: { dataZoom?: unknown } | null | undefined,
+): number {
+    const zooms = option?.dataZoom
+    const hasBar =
+        Array.isArray(zooms)
+        && zooms.some((zoom) => (zoom as { type?: string })?.type === "slider")
+    return hasBar ? TIME_BAR_BOTTOM + TIME_BAR_HEIGHT : 0
+}
+
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
 // axis + tooltip so it is not colour-only). 35040 pts → 3h buckets keyed on the largest |value| (below), which
 // is the only downsampling this chart does; see the note on netLineSeries for why lttb is not stacked on top.
@@ -955,14 +973,19 @@ export function yearBalanceOption(
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(60), right: 16, top: 12, bottom: 46 },
+        grid: {
+            left: withNameRoom(60),
+            right: 16,
+            top: 12,
+            bottom: plotBottom(true),
+        },
         // Draggable period selector (no wheel-zoom, so it doesn't hijack page scroll); dragging inside pans once zoomed in.
         dataZoom: [
             {
                 type: "slider",
                 xAxisIndex: 0,
-                height: 14,
-                bottom: 6,
+                height: TIME_BAR_HEIGHT,
+                bottom: TIME_BAR_BOTTOM,
                 borderColor: cssVar("--lux-border"),
                 backgroundColor: "transparent",
                 fillerColor: green + "22",
@@ -2690,7 +2713,7 @@ export function yearFlowsOption(
             left: withNameRoom(60),
             right: 16,
             top: 12,
-            bottom: zoomable ? 46 : 26,
+            bottom: plotBottom(zoomable),
         },
         // The time bar exists only where there is something finer to reach — see the header note.
         dataZoom: zoomable
@@ -2698,8 +2721,8 @@ export function yearFlowsOption(
                   {
                       type: "slider",
                       xAxisIndex: 0,
-                      height: 14,
-                      bottom: 6,
+                      height: TIME_BAR_HEIGHT,
+                      bottom: TIME_BAR_BOTTOM,
                       borderColor: cssVar("--lux-border"),
                       backgroundColor: "transparent",
                       fillerColor: accent + "22",
@@ -2811,8 +2834,8 @@ export function weekFlowSeries(
 }
 
 /**
- * Can this week slice be drawn per device at all? False on the static offline snapshot — it carries
- * `summerWeek`/`winterWeek` but no flows — which is exactly when the panel keeps the old aggregate curve.
+ * Can this week slice be drawn per device at all? False when the scope has no active asset flows, which is
+ * exactly when the panel keeps the old aggregate curve.
  */
 export function hasWeekFlows(week: WeekSlice | undefined | null): boolean {
     return (

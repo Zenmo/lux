@@ -119,8 +119,7 @@
      deuteranope and had near-identical lightness too. The new middle steps are a pale yellow and
      a dark orange — far apart in lightness, so the order survives even total colour loss, while a
      trichromat still reads green -> yellow -> orange -> red.
-     COMPANION CUE, still owed by E3: an outline-weight step or a hatch per class, exactly the way
-     overlays.ts already carries `lineWidth` alongside its ramp.
+     COMPANION CUE, still owed by E3: an outline-weight step or a hatch per class.
      --------------------------------------------------------- */
     --dv-load-low: #1a9850; /* < 60 % — roomy    (was #22c55e) */
     --dv-load-mid: #fee08b; /* 60-80 %           (was #eab308) */
@@ -155,18 +154,8 @@
     --dv-feeder-highlight: #f8fafc; /* the clicked LV->MS->HV chain, drawn on top at width 2.6 */
 
     /* ---------------------------------------------------------
-     7. BUILDING OVERLAYS — sequential (viridis) + qualitative (Okabe-Ito), from overlays.ts.
-     VALUES UNCHANGED, deliberately: the audit calls overlays.ts the best-behaved file in the set
-     ("move as-is; do not improve the ramps"). Viridis is perceptually uniform, CVD-safe and
-     monotone in lightness, so the ordering survives complete colour loss.
-     The 3-, 5- and 7-class sets are three different SAMPLINGS of viridis, not subsets of each
-     other, so all three are written out — E3 can wire them 1:1 with zero visual change.
-     COMPANION CUE, already shipping: OverlayBucket carries `lineWidth` (0.6 + rank * 0.55) and a
-     numeric `rank`, and MapOverlayStrip prints rank + swatch + width bar + range label per row.
+     7. BUILDING OVERLAYS
      --------------------------------------------------------- */
-    --dv-viridis3-1: #fde725;
-    --dv-viridis3-2: #22a884;
-    --dv-viridis3-3: #414487;
     --dv-viridis5-1: #fde725;
     --dv-viridis5-2: #7ad151;
     --dv-viridis5-3: #22a884;
@@ -179,6 +168,24 @@
     --dv-viridis7-5: #21918c;
     --dv-viridis7-6: #31688e;
     --dv-viridis7-7: #443983;
+    /* Electricity consumption: 8 classes. Light means low use, dark means high use. */
+    --dv-viridis8-1: #fde725;
+    --dv-viridis8-2: #aadc32;
+    --dv-viridis8-3: #5dc863;
+    --dv-viridis8-4: #27ad81;
+    --dv-viridis8-5: #21908c;
+    --dv-viridis8-6: #2c728e;
+    --dv-viridis8-7: #3b528b;
+    --dv-viridis8-8: #472d7b;
+    /* PV generation: the colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6), except
+     that no generation takes the grey of buildings without a value, as in Netburen. Yellow to red means
+     more and more generation. */
+    --dv-pv-overlay-1: var(--dv-unknown);
+    --dv-pv-overlay-2: #ffff00;
+    --dv-pv-overlay-3: #ffd700;
+    --dv-pv-overlay-4: #fda63a;
+    --dv-pv-overlay-5: #f4701f;
+    --dv-pv-overlay-6: #dc2f1e;
     /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
     --dv-qual-1: #e69f00;
     --dv-qual-2: #56b4e9;
@@ -344,12 +351,6 @@
      panden erbovenop leesbaar blijven, en de omtrek draagt de vorm. */
     --dv-gis-neighbourhood: #2fa4a9; /* buurt — teal, de standaardkleur */
     --dv-gis-neighbourhood-line: #0b5f63;
-    --dv-scrim-hatch: rgba(
-        12,
-        16,
-        22,
-        0.62
-    ); /* hatch fill behind pattern-filled polygons */
     --dv-scrim-station-ring: rgba(
         6,
         10,

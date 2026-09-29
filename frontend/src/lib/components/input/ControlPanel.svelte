@@ -43,7 +43,7 @@
         other three types — leaving the tab no longer takes the hub down (issue #155). */
         ehubConfigured = false,
         /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
-        oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
+        oncommit = undefined, // a value is final: a slider released, a checkbox or dropdown changed (App applies it)
         ehubCard = undefined,
         /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
         ehubTitle = "ENERGY HUB",
@@ -697,7 +697,7 @@
                                 <Checkbox
                                     {def}
                                     bind:value={sliderValues[def.id]}
-                                    {oninput}
+                                    oninput={oncommit}
                                     disabled={busy || !!def.disabled}
                                 />
                             </div>
@@ -712,7 +712,7 @@
                                 <Dropdown
                                     {def}
                                     bind:value={sliderValues[def.id]}
-                                    {oninput}
+                                    oninput={oncommit}
                                     disabled={busy || !!def.disabled}
                                 />
                             </div>
@@ -910,11 +910,6 @@
         gap: var(--lux-space-2);
     }
 
-    /* THE SLIDERS SCROLL, NOT THE COLUMN. The rail was the only scroller here, so reaching the last
-     slider scrolled Scenario and the type buttons off the top — with the rail's scrollbar hidden (see
-     App.svelte), nothing said so. The column is the rail's height now and the card takes what is left,
-     its body scrolling inside (TypeCard's `scroll`). Only from `lg`: below that the app stacks and the
-     page scrolls, which is right on a narrow screen. */
     @media (min-width: 1024px) {
         .z1 {
             height: 100%;
