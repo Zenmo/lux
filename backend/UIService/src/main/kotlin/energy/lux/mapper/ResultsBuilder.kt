@@ -17,6 +17,31 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.results.RapidRunSerializer
 import java.util.ArrayList
+import java.util.EnumSet
+
+private const val HOURS_PER_WEEK = 24.0 * 7
+
+private val ELECTRIC_CONSUMPTION_FLOWS = EnumSet.of(
+    OL_AssetFlowCategories.fixedConsumptionElectric_kW,
+    OL_AssetFlowCategories.heatPumpElectricityConsumption_kW,
+    OL_AssetFlowCategories.airConditionersElectricPower_kW,
+    OL_AssetFlowCategories.evChargingPower_kW,
+    OL_AssetFlowCategories.batteriesChargingPower_kW,
+    OL_AssetFlowCategories.electrolyserElectricityConsumption_kW,
+    OL_AssetFlowCategories.electricHobConsumption_kW,
+    OL_AssetFlowCategories.electricHeaterElectricityConsumption_kW,
+)
+
+private val ELECTRIC_PRODUCTION_FLOWS = EnumSet.of(
+    OL_AssetFlowCategories.V2GPower_kW,
+    OL_AssetFlowCategories.batteriesDischargingPower_kW,
+    OL_AssetFlowCategories.pvProductionElectric_kW,
+    OL_AssetFlowCategories.windProductionElectric_kW,
+    OL_AssetFlowCategories.CHPProductionElectric_kW,
+    OL_AssetFlowCategories.dieselGeneratorProductionElectric_kW,
+    OL_AssetFlowCategories.methaneGeneratorProductionElectric_kW,
+    OL_AssetFlowCategories.hydrogenFuelCellProductionElectric_kW,
+)
 
 /**
  * Builds strongly-typed sub-DTOs for results, scope, and coop payloads.
@@ -129,6 +154,66 @@ class ResultsBuilder {
             consumption_kW = consumptionSeries?.toList(),
             flows = flowDtos,
         )
+    }
+
+    fun peakPeriodsDto(balance_kW: List<Double>?, timeParameters: J_TimeParameters?): PeakPeriodsDto? {
+        if (balance_kW.isNullOrEmpty() || timeParameters == null) return null
+        var highest = 0
+        var lowest = 0
+        for (i in 1 until balance_kW.size) {
+            if (balance_kW[i] > balance_kW[highest]) highest = i
+            if (balance_kW[i] < balance_kW[lowest]) lowest = i
+        }
+        val highest_h = highest * timeParameters.timeStep_h
+        val lowest_h = lowest * timeParameters.timeStep_h
+        return PeakPeriodsDto(
+            offtakeWeek_h = timeParameters.getCalendarWeekStart_h(highest_h),
+            offtakeDay_h = timeParameters.getCalendarDayStart_h(highest_h),
+            feedinWeek_h = timeParameters.getCalendarWeekStart_h(lowest_h),
+            feedinDay_h = timeParameters.getCalendarDayStart_h(lowest_h),
+        )
+    }
+
+    fun summerWeekDto(rapidRunData: J_RapidRunData, peaks: PeakPeriodsDto?): WeekSliceDto =
+        (if (rapidRunData.storeTotalAssetFlows) peakWeekSliceDto(rapidRunData, peaks?.feedinWeek_h) else null)
+            ?: weekSliceDto(
+                rapidRunData.am_summerWeekProductionAccumulators_kW,
+                rapidRunData.am_summerWeekConsumptionAccumulators_kW,
+                rapidRunData.am_assetFlowsSummerWeek_kW,
+                rapidRunData,
+            )
+
+    fun winterWeekDto(rapidRunData: J_RapidRunData, peaks: PeakPeriodsDto?): WeekSliceDto =
+        (if (rapidRunData.storeTotalAssetFlows) peakWeekSliceDto(rapidRunData, peaks?.offtakeWeek_h) else null)
+            ?: weekSliceDto(
+                rapidRunData.am_winterWeekProductionAccumulators_kW,
+                rapidRunData.am_winterWeekConsumptionAccumulators_kW,
+                rapidRunData.am_assetFlowsWinterWeek_kW,
+                rapidRunData,
+            )
+
+    fun peakWeekSliceDto(rapidRunData: J_RapidRunData, weekStart_h: Double?): WeekSliceDto? {
+        if (weekStart_h == null) return null
+        val weeks = LinkedHashMap<OL_AssetFlowCategories, List<Double>>()
+        for (flowCategory in rapidRunData.assetsMetaData.activeAssetFlows) {
+            val accumulator = rapidRunData.am_assetFlowsAccumulators_kW?.get(flowCategory) ?: continue
+            val week = accumulator.getDataSet(0.0, weekStart_h, weekStart_h + HOURS_PER_WEEK)
+            weeks[flowCategory] = List(week.size()) { week.getY(it) }
+        }
+        return WeekSliceDto(
+            production_kW = totalOf(weeks, ELECTRIC_PRODUCTION_FLOWS),
+            consumption_kW = totalOf(weeks, ELECTRIC_CONSUMPTION_FLOWS),
+            flows = weeks.map { (flowCategory, series) -> WeekFlowDto(flowCategory.toString(), series) },
+        )
+    }
+
+    private fun totalOf(
+        weeks: Map<OL_AssetFlowCategories, List<Double>>,
+        categories: Set<OL_AssetFlowCategories>,
+    ): List<Double>? {
+        val parts = weeks.filterKeys { it in categories }.values
+        if (parts.isEmpty()) return null
+        return List(parts.first().size) { i -> parts.sumOf { it[i] } }
     }
 
     fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? {

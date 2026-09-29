@@ -3,6 +3,7 @@ package energy.lux.service
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
+import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
 import energy.lux.engine.gridconnections.GridConnection
@@ -166,15 +167,19 @@ constructor(
                 ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")
             val timeParameters = em.p_timeParameters
             val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+            val yearBalance = rapidRunData.am_totalBalanceAccumulators_kW
+                ?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList()
+            val peaks = builder.peakPeriodsDto(yearBalance, timeParameters)
 
             ResultsResponse(
                 scenarioUUID = scenarioUUID,
                 engineVersion = ENGINE_VERSION,
                 timeParameters = builder.timeParametersDto(em),
                 kpis = builder.rapidRunResultsKpisDto(rapidRunData),
-                yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-                summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-                winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+                yearBalance_kW = yearBalance,
+                peaks = peaks,
+                summerWeek = builder.summerWeekDto(rapidRunData, peaks),
+                winterWeek = builder.winterWeekDto(rapidRunData, peaks),
                 sankey = builder.sankeyDto(rapidRunData),
                 netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
                 batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
@@ -263,16 +268,20 @@ constructor(
             scope = "COOP",
             memberCount = members.size,
         )
-        val memberSlices = memberSlices(members)
+        val yearBalance = rapidRunData.am_totalBalanceAccumulators_kW
+            ?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList()
+        val peaks = builder.peakPeriodsDto(yearBalance, timeParameters)
+        val memberSlices = memberSlices(members, if (rapidRunData.storeTotalAssetFlows) peaks else null)
 
         val resultsResponse = ResultsResponse(
             scenarioUUID = scenarioUUID,
             engineVersion = ENGINE_VERSION,
             timeParameters = builder.timeParametersDto(em),
             kpis = builder.rapidRunResultsKpisDto(rapidRunData),
-            yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            yearBalance_kW = yearBalance,
+            peaks = peaks,
+            summerWeek = builder.summerWeekDto(rapidRunData, peaks),
+            winterWeek = builder.winterWeekDto(rapidRunData, peaks),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
             batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
@@ -314,11 +323,13 @@ constructor(
             val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
                 ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
             val timeParameters = em.p_timeParameters
+            val yearBalance = builder.nodeYearBalanceDto(gridNode)
             ResultsResponse(
                 scenarioUUID = scenarioUUID,
                 engineVersion = ENGINE_VERSION,
                 timeParameters = builder.timeParametersDto(em),
-                yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
+                yearBalance_kW = yearBalance,
+                peaks = builder.peakPeriodsDto(yearBalance, timeParameters),
                 netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
                 co2 = builder.nodeCo2Dto(em, gridNode),
             ) to gridNode
@@ -334,18 +345,22 @@ constructor(
         return ResultsDataMapper.toResultsData(results, scenarioUUID, scope)
     }
 
-    private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
+    private fun memberSlices(members: List<GridConnection>, peaks: PeakPeriodsDto?): Array<MemberSlices> =
         members.map { memberConnection ->
             val memberRapidRun = memberConnection.rapidRunData
             val summer = memberRapidRun?.let {
-                val productionAccumulator = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val consumptionAccumulator = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
+                memberPeakWeek(it, peaks?.feedinWeek_h) ?: run {
+                    val productionAccumulator = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                    val consumptionAccumulator = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                    WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
+                }
             } ?: WeekSlice()
             val winter = memberRapidRun?.let {
-                val productionAccumulator = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val consumptionAccumulator = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
+                memberPeakWeek(it, peaks?.offtakeWeek_h) ?: run {
+                    val productionAccumulator = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                    val consumptionAccumulator = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+                    WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
+                }
             } ?: WeekSlice()
             MemberSlices(
                 id = memberConnection.p_gridConnectionID,
@@ -354,6 +369,14 @@ constructor(
                 winterWeek = winter,
             )
         }.toTypedArray()
+
+    private fun memberPeakWeek(rapidRunData: J_RapidRunData, weekStart_h: Double?): WeekSlice? {
+        val week = builder.peakWeekSliceDto(rapidRunData, weekStart_h) ?: return null
+        return WeekSlice(
+            production_kW = week.production_kW?.toTypedArray(),
+            consumption_kW = week.consumption_kW?.toTypedArray(),
+        )
+    }
 
     private fun memberLabel(gridConnection: GridConnection): String {
         val owner = gridConnection.p_ownerID

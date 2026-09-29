@@ -14,6 +14,7 @@ data class ResultsResponse(
     val timeParameters: TimeParametersDto? = null,
     val kpis: ResultsKpisDto? = null,
     val yearBalance_kW: List<Double>? = null,
+    val peaks: PeakPeriodsDto? = null,
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,
     val sankey: SankeyDto? = null,

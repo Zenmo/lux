@@ -23,14 +23,18 @@ class ResultsMapper(
         val rapidRunData = energyModel.rapidRunData
         val timeParameters = energyModel.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val yearBalance = rapidRunData?.am_totalBalanceAccumulators_kW
+            ?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList()
+        val peaks = builder.peakPeriodsDto(yearBalance, timeParameters)
         return ResultsResponse(
             scenarioUUID = scenarioUUID,
             engineVersion = "zero-headless-phase2",
             timeParameters = builder.timeParametersDto(energyModel),
             kpis = builder.resultsKpisDto(energyModel),
-            yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-            summerWeek = rapidRunData?.let { builder.weekSliceDto(it.am_summerWeekProductionAccumulators_kW, it.am_summerWeekConsumptionAccumulators_kW, it.am_assetFlowsSummerWeek_kW, it) },
-            winterWeek = rapidRunData?.let { builder.weekSliceDto(it.am_winterWeekProductionAccumulators_kW, it.am_winterWeekConsumptionAccumulators_kW, it.am_assetFlowsWinterWeek_kW, it) },
+            yearBalance_kW = yearBalance,
+            peaks = peaks,
+            summerWeek = rapidRunData?.let { builder.summerWeekDto(it, peaks) },
+            winterWeek = rapidRunData?.let { builder.winterWeekDto(it, peaks) },
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) },
             batteries = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.batteriesDto(rr, tp) } },

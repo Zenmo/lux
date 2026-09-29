@@ -19,6 +19,7 @@ object ResultsDataMapper {
         timeParameters = timeParameters(results.timeParameters),
         kpis = kpis(results.kpis),
         yearBalance_kW = results.yearBalance_kW?.toTypedArray() ?: emptyArray(),
+        peaks = peaks(results.peaks),
         summerWeek = weekSlice(results.summerWeek),
         winterWeek = weekSlice(results.winterWeek),
         sankey = sankey(results.sankey),
@@ -59,6 +60,13 @@ object ResultsDataMapper {
         modelSelfSufficiency_fr = dto?.modelSelfSufficiency_fr,
         batteryStoredEnergyDelta_MWh = dto?.batteryStoredEnergyDelta_MWh,
         energyBalanceClosure_MWh = dto?.energyBalanceClosure_MWh,
+    )
+
+    private fun peaks(dto: PeakPeriodsDto?): PeakPeriods = PeakPeriods(
+        offtakeWeek_h = dto?.offtakeWeek_h,
+        offtakeDay_h = dto?.offtakeDay_h,
+        feedinWeek_h = dto?.feedinWeek_h,
+        feedinDay_h = dto?.feedinDay_h,
     )
 
     private fun weekSlice(dto: WeekSliceDto?): WeekSlice = WeekSlice(

@@ -22,6 +22,15 @@ data class WeekFlowDto(
 
 @JsExport
 @Serializable
+data class PeakPeriodsDto(
+    val offtakeWeek_h: Double? = null,
+    val offtakeDay_h: Double? = null,
+    val feedinWeek_h: Double? = null,
+    val feedinDay_h: Double? = null,
+)
+
+@JsExport
+@Serializable
 data class WeekSliceDto(
     val production_kW: List<Double>? = null,
     val consumption_kW: List<Double>? = null,

@@ -34,6 +34,9 @@ class ResultsDataMapperTest {
             modelSelfSufficiency_fr = null,
         ),
         yearBalance_kW = listOf(10.0, -5.0, 0.0),
+        peaks = PeakPeriodsDto(
+            offtakeWeek_h = 288.0, offtakeDay_h = 384.0, feedinWeek_h = 1992.0, feedinDay_h = 2136.0,
+        ),
         summerWeek = WeekSliceDto(
             production_kW = listOf(1.0, 2.0),
             consumption_kW = null,
@@ -108,6 +111,10 @@ class ResultsDataMapperTest {
         assertEquals(1234.5, results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.kpis.modelSelfSufficiency_fr)
         assertEquals(listOf(10.0, -5.0, 0.0), results.yearBalance_kW.toList())
+        assertEquals(288.0, results.peaks.offtakeWeek_h)
+        assertEquals(384.0, results.peaks.offtakeDay_h)
+        assertEquals(1992.0, results.peaks.feedinWeek_h)
+        assertEquals(2136.0, results.peaks.feedinDay_h)
         assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
         assertNull(results.summerWeek.consumption_kW)
         assertEquals(100.0, results.sankey.selfConsumed_MWh)
@@ -252,6 +259,50 @@ class ResultsDataMapperTest {
         assertEquals(1, resultsData.summerWeek.flows.size)
         assertEquals(168, resultsData.summerWeek.flows[0].series_kW.size)
         assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
+    }
+
+    @Test
+    fun thePeakWeekIsTheCalendarWeekOfThePeakCutFromTheYear() {
+        val timeParameters = J_TimeParameters(1.0, 2025, 0.0, 8760.0, 18, 49)
+        val rapidRunData = J_RapidRunData(timeParameters, true)
+        rapidRunData.assetsMetaData = J_AssetsMetaData()
+        rapidRunData.initializeAccumulators(
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(
+                OL_AssetFlowCategories.fixedConsumptionElectric_kW,
+                OL_AssetFlowCategories.evChargingPower_kW,
+                OL_AssetFlowCategories.pvProductionElectric_kW,
+                OL_AssetFlowCategories.spaceHeating_kW,
+            ),
+        )
+        for (flowCategory in rapidRunData.assetsMetaData.activeAssetFlows) {
+            val accumulator = rapidRunData.am_assetFlowsAccumulators_kW.get(flowCategory)
+            accumulator.setTimeStep_h(1.0)
+            repeat(8760) { hour -> accumulator.addStep(hour.toDouble()) }
+        }
+        val balance = MutableList(8760) { 0.0 }
+        val friday17January_0900 = 16 * 24 + 9
+        val sunday30March_1200 = 88 * 24 + 12
+        balance[friday17January_0900] = 500.0
+        balance[sunday30March_1200] = -900.0
+
+        val builder = ResultsBuilder()
+        val peaks = builder.peakPeriodsDto(balance, timeParameters)!!
+        assertEquals(12 * 24.0, peaks.offtakeWeek_h)
+        assertEquals(16 * 24.0, peaks.offtakeDay_h)
+        assertEquals(82 * 24.0, peaks.feedinWeek_h)
+        assertEquals(88 * 24.0, peaks.feedinDay_h)
+
+        val winter = builder.winterWeekDto(rapidRunData, peaks)
+        val consumptionFlow = winter.flows.single { it.category == "fixedConsumptionElectric_kW" }.series_kW!!
+        assertEquals(168, consumptionFlow.size)
+        assertEquals(12 * 24.0, consumptionFlow.first())
+        assertEquals(12 * 24.0 + 167, consumptionFlow.last())
+        assertEquals(2 * 12 * 24.0, winter.consumption_kW?.first())
+        assertEquals(12 * 24.0, winter.production_kW?.first())
+        assertEquals(4, winter.flows.size)
     }
 
     /**

@@ -34,6 +34,7 @@ data class ResultsData(
     val kpis: ResultsKpis = ResultsKpis(),
     /** The full-year net ELECTRICITY balance, one sample per time step (+ = offtake, − = feed-in). */
     val yearBalance_kW: Array<Double> = emptyArray(),
+    val peaks: PeakPeriods = PeakPeriods(),
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
@@ -53,6 +54,15 @@ data class ResultsData(
      * empty everywhere else, which is also what makes the results column's split toggle appear or not.
      */
     val members: Array<MemberSlices> = emptyArray(),
+)
+
+@JsExport
+@Serializable
+data class PeakPeriods(
+    val offtakeWeek_h: Double? = null,
+    val offtakeDay_h: Double? = null,
+    val feedinWeek_h: Double? = null,
+    val feedinDay_h: Double? = null,
 )
 
 /**
