@@ -4086,8 +4086,12 @@ export const LABELS = {
         en: "Overwrite",
     },
     "controls.saveScenario.failed": {
-        nl: "Het scenario kon niet worden opgeslagen: {error}",
-        en: "The scenario could not be saved: {error}",
+        nl: "Het scenario kon niet worden opgeslagen.",
+        en: "The scenario could not be saved.",
+    },
+    "controls.saveScenario.noUser": {
+        nl: "Het scenario kon niet worden opgeslagen: er is geen gebruiker ingelogd.",
+        en: "The scenario could not be saved: no user is logged in.",
     },
     "controls.typeAria": {
         nl: "Type",

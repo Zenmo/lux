@@ -27,6 +27,7 @@ data class SaveScenarioRequest(
 data class SaveScenarioResponse(
     val saved: Boolean,
     val exists: Boolean = false,
+    val reason: String? = null,
     val scenarioUUID: String? = null,
     val scenarios: List<ScenarioMetaData> = emptyList(),
 ) {

@@ -2600,7 +2600,14 @@
                 return "failed"
             }
             if (!response.saved) {
-                return response.exists ? "exists" : "failed"
+                if (response.exists) {
+                    return "exists"
+                }
+                saveScenarioError =
+                    response.reason === "noUser"
+                        ? "controls.saveScenario.noUser"
+                        : "controls.saveScenario.failed"
+                return "failed"
             }
             catalog = {
                 ...catalog,
@@ -2609,8 +2616,8 @@
             }
             stagedScenario = null
             return "saved"
-        } catch (err) {
-            saveScenarioError = err.message
+        } catch {
+            saveScenarioError = "controls.saveScenario.failed"
             return "failed"
         } finally {
             busy = false

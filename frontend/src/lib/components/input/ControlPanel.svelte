@@ -635,9 +635,7 @@
                     data-testid="z1-save-error"
                 >
                     <p class="z1-popup-text" id="z1-save-error-text">
-                        {tf("controls.saveScenario.failed", {
-                            error: saveScenarioError,
-                        })}
+                        {t(saveScenarioError)}
                     </p>
                     <div class="z1-popup-actions">
                         <button

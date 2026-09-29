@@ -65,6 +65,10 @@ public class ScenarioManager {
         }
     }
 
+    public boolean hasUserScenarioRepository(){
+        return userScenarioRepository != null;
+    }
+
     public SerializedScenario saveUserScenario(String scenarioName, EnergyModel energyModel){
         return UserSavedScenarioUtil.storeUserSavedScenario(scenarioName, energyModel, this, userScenarioRepository);
     }
