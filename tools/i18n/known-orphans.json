@@ -96,10 +96,9 @@
       ]
     },
     {
-      "reason": "Died on main during the night of 26-27 Jul, before this sweep. `ehub.panel.open` named the duplicate Energiehub button in the app header, removed in commit 7d44ff6 (the fourth type button in the left rail is the one way in now). `ehub.dashboard.saveLoad.note` said saving and loading scenarios was not ported; commit 334e228 built the on-device slots, so the sentence is no longer true and the panel says what it really does instead. Both rows are kept rather than deleted because the wording is reviewed text.",
+      "reason": "Died on main during the night of 26-27 Jul, before this sweep. `ehub.panel.open` named the duplicate Energiehub button in the app header, removed in commit 7d44ff6 (the fourth type button in the left rail is the one way in now). The row is kept rather than deleted because the wording is reviewed text.",
       "keys": [
-        "ehub.panel.open",
-        "ehub.dashboard.saveLoad.note"
+        "ehub.panel.open"
       ]
     },
     {
@@ -262,12 +261,10 @@
       ]
     },
     {
-      "reason": "The blocked-controls disclosure was taken out of the Energy-hub card. `ehub.coverage` was its summary line, `ehub.blocked.header` its heading and `ehub.blockedExtra` the note under each switched-off control; the markup is gone while three of its rules survive unused in the same file's style block (frontend/src/lib/components/input/EHubCard.svelte:611-617, which svelte-check reports as unused CSS selectors). `ehub.slots.honesty` is a single dropped paragraph rather than a dropped screen: it was the note saying the scenario slots live only in this browser, and the other 31 rows of `ehub.slots.*` are all still read. 26 Aug 2026.",
+      "reason": "The blocked-controls disclosure was taken out of the Energy-hub card. `ehub.coverage` was its summary line and `ehub.blocked.header` its heading; the markup is gone while three of its rules survive unused in the same file's style block (frontend/src/lib/components/input/EHubCard.svelte, which svelte-check reports as unused CSS selectors). 26 Aug 2026.",
       "keys": [
         "ehub.coverage",
-        "ehub.blocked.header",
-        "ehub.slots.honesty",
-        "ehub.blockedExtra"
+        "ehub.blocked.header"
       ]
     },
     {
