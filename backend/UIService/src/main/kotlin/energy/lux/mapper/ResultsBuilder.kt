@@ -18,6 +18,8 @@ import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.results.RapidRunSerializer
 import java.util.ArrayList
 
+private const val HOURS_PER_DAY = 24.0
+
 /**
  * Builds strongly-typed sub-DTOs for results, scope, and coop payloads.
  */
@@ -218,7 +220,15 @@ class ResultsBuilder {
      * first rapid run, when the accumulator behind it does not exist yet.
      */
     fun nodeYearBalanceDto(gridNode: GridNode): List<Double>? =
-        RapidRunSerializer.nodeBalanceAcc(gridNode)?.timeSeries_kW?.toList()
+        nodeBalanceAccumulator(gridNode)?.timeSeries_kW?.toList()
+
+    /** The node's balance as daily averages, made by the engine. One value per day. */
+    fun nodeYearBalanceDailyDto(gridNode: GridNode): List<Double>? =
+        dailySeriesOf(nodeBalanceAccumulator(gridNode))
+
+    /** The net electricity balance as daily averages, made by the engine. One value per day. */
+    fun yearBalanceDailyDto(rapidRunData: J_RapidRunData?): List<Double>? =
+        dailySeriesOf(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY))
 
     /**
      * [nodeLoadDto]'s curves for the RESULTS COLUMN, which draws a limit rather than reading a capacity field.
@@ -557,6 +567,7 @@ class ResultsBuilder {
                     series_kW = series?.toList(),
                     resolution_h = resolution,
                     full = full,
+                    dailySeries_kW = dailySeriesOf(accumulator),
                 )
             )
         }
@@ -720,6 +731,24 @@ class ResultsBuilder {
 
     private fun seriesOf(accumulator: ZeroAccumulator?): DoubleArray? =
         accumulator?.timeSeries_kW
+
+    /**
+     * Daily averages of an accumulator, made by the engine. The original year profile used the same call.
+     * Null when the engine cannot make them, for example when the run does not cover whole days.
+     */
+    private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {
+        if (accumulator == null || !accumulator.hasTimeSeries) return null
+        val days = try {
+            accumulator.getDataSet(0.0, HOURS_PER_DAY)
+        } catch (e: RuntimeException) {
+            return null
+        }
+        return List(days.size()) { days.getY(it) }
+    }
+
+    private fun nodeBalanceAccumulator(gridNode: GridNode): ZeroAccumulator? =
+        if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) gridNode.acc_annualHeatBalance_kW
+        else gridNode.acc_annualElectricityBalance_kW
 
     private fun finiteOrNull(value: Double?): Double? =
         if (value != null && value.isFinite()) value else null

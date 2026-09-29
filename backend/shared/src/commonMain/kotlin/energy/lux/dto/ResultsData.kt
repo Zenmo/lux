@@ -34,6 +34,8 @@ data class ResultsData(
     val kpis: ResultsKpis = ResultsKpis(),
     /** The full-year net ELECTRICITY balance, one sample per time step (+ = offtake, − = feed-in). */
     val yearBalance_kW: Array<Double> = emptyArray(),
+    /** The same balance as daily averages, made by the engine. One value per day. */
+    val yearBalanceDaily_kW: Array<Double> = emptyArray(),
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
@@ -416,6 +418,8 @@ data class AssetFlow(
      * it is what the results column gates zooming on. They cannot disagree unless the engine changes.
      */
     val full: Boolean = false,
+    /** The same flow as daily averages, made by the engine. One value per day. */
+    val dailySeries_kW: Array<Double> = emptyArray(),
 )
 
 /**
