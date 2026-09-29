@@ -14,7 +14,7 @@ import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
-import energy.lux.uiservices.scenarios.CompanyScenario
+import energy.lux.uiservices.scenarios.CompanyScenarioRadioButton
 import energy.lux.uiservices.scenarios.TripConfiguration
 import energy.lux.uiservices.scenarios.VehicleScenario
 
@@ -167,7 +167,7 @@ object CompanyMapper {
      * The per-company scenario radio, which is a PRESET button and not a state: pressing "Toekomstplannen"
      * applies this connection's own future record, and nothing about the area scenario decides which position
      * it shows. It is served with no option selected, because none of them describes where the connection is.
-     * Its options are the [CompanyScenario]s, which [CompanyInputs.applyValue] applies by position.
+     * Its options are the [CompanyScenarioRadioButton]s, which [CompanyInputs.applyValue] applies by position.
      *
      * A connection the loader gave no scenario record (`scenarioTracked: false`) has nothing either preset
      * could apply, and the row says so instead of pretending the choice does something.
@@ -175,7 +175,7 @@ object CompanyMapper {
     private fun scenarioControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) ||
             em.c_scenarioMap_Future.containsKey(gc.p_uid)
-        val scenarios = CompanyScenario.entries
+        val scenarios = CompanyScenarioRadioButton.entries
         val control = radio(
             CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario",
             scenarios.map { it.scenarioNameDutch },

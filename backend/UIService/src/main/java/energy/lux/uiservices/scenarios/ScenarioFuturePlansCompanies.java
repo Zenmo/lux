@@ -46,7 +46,7 @@ public class ScenarioFuturePlansCompanies implements I_Scenario {
         ////Companies
         for(String GCID : energyModel.c_scenarioMap_Future.keySet()){
             GridConnection GC = findFirst(energyModel.f_getAllGridConnections(), gc -> gc.p_uid.equals(GCID));
-            CompanyScenarioEffects.applyFutureToCompany(energyModel, GC);
+            CompanyScenarioRadioButton.applyFutureToCompany(energyModel, GC);
         }
 
         return energyModel;

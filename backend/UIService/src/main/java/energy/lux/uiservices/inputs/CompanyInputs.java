@@ -16,7 +16,7 @@ import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseSlider;
 import energy.lux.uiservices.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.engineinterfaces.mobility.SmartChargingInput;
 import energy.lux.uiservices.scenarios.VehicleScenario;
-import energy.lux.uiservices.scenarios.CompanyScenario;
+import energy.lux.uiservices.scenarios.CompanyScenarioRadioButton;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -301,11 +301,11 @@ public final class CompanyInputs {
     }
 
     /**
-     * The per-company scenario radio: the value is the position of a {@link CompanyScenario}.
+     * The per-company scenario radio: the value is the position of a {@link CompanyScenarioRadioButton}.
      */
     private static void applyScenarioRadio(EnergyModel em, GridConnection gc, double value) {
         int preset = (int) Math.round(value);
-        CompanyScenario[] scenarios = CompanyScenario.values();
+        CompanyScenarioRadioButton[] scenarios = CompanyScenarioRadioButton.values();
         if (preset < 0 || preset >= scenarios.length) {
             throw new IllegalArgumentException(
                     SCENARIO_RADIO_ID + " = " + preset + " is outside [0, " + (scenarios.length - 1) + "]");

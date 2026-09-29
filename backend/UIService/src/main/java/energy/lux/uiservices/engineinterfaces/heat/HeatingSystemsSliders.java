@@ -391,7 +391,7 @@ public class HeatingSystemsSliders {
      * f_createNewHeatGrid (tabHeating/Functions.java:1098-1123) — VERBATIM. Adds a synthetic "Heatgrid" HT heat
      * {@link GridNode} (capacity 1e6 kW, {@code realCapacityAvailable=false}) at (0,0). The source's UI-only
      * {@code zero_Interface.f_setErrorScreen(...)} warning ("geen warmtebron -> warmte verschijnt als import") is
-     * rendered as a {@link com.anylogic.engine.Utilities#traceln} (no physics), matching the CompanyScenarioEffects
+     * rendered as a {@link com.anylogic.engine.Utilities#traceln} (no physics), matching the CompanyScenarioRadioButton
      * adaptation. Introducing this HEAT GridNode touches execution order (R2) — verify against the warmte-golden
      * once it exists; the nacht-gate is balans &lt; 1e-6 + de 3 BP/WW-ankers, niet bit-parity.
      */
