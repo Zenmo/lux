@@ -18,6 +18,7 @@ import energy.lux.endpoints.GeoEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ResultsEndpoint
+import energy.lux.endpoints.ScenarioSavePostEndpoint
 import energy.lux.endpoints.ScopeEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.endpoints.ValuesEndpoint
@@ -116,6 +117,7 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, EnergyHubGetEndpoint()),
                 createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, FilterCoopPostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, ScenarioSavePostEndpoint()),
                 orElse bind fallback,
             )
         )

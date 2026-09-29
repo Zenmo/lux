@@ -31,6 +31,7 @@
         postValues,
         applyValues,
         applyScenario,
+        saveScenario,
         getGeo,
         getCapacitySharing,
         postCapacitySharing,
@@ -2200,9 +2201,8 @@
 
     // --- INPUTS. A value reaches the model the moment it is final — a slider on release, a checkbox or dropdown
     // on change (`onSliderCommit`) — and the Calculate band only runs the year. `stagedValues` holds what has
-    // not reached the model: a slider while it is dragged, and the values ScenarioSlots (scenarioSlots.svelte.ts)
-    // loads, which go in with the next run as one batch (SimulationSession.updateValues). A scenario pick is
-    // applied at once as well, and throws away whatever is waiting here, see `onScenarioPick`.
+    // not reached the model: a slider while it is dragged. A scenario pick is applied at once as well, and
+    // throws away whatever is waiting here, see `onScenarioPick`.
     let stagedValues = $state({}) // sliderId -> value, waiting for the Calculate band
     // The interface's Custom sentinel, or a scenario UUID while `onScenarioPick` applies it. A scenario
     // that could not be applied stays staged, so the Calculate band sends it along with the run.
@@ -2580,6 +2580,41 @@
         } finally {
             busy = false
             loadingScenario = false
+        }
+    }
+
+    let savingScenario = $state(false)
+    let saveScenarioError = $state(null)
+
+    async function onSaveScenario(name, overwrite = false) {
+        if (!catalog || busy || savingScenario) {
+            return "failed"
+        }
+        const datasetId = dataset
+        busy = true
+        savingScenario = true
+        saveScenarioError = null
+        try {
+            const response = await saveScenario(datasetId, name, overwrite)
+            if (datasetId !== dataset || !catalog) {
+                return "failed"
+            }
+            if (!response.saved) {
+                return response.exists ? "exists" : "failed"
+            }
+            catalog = {
+                ...catalog,
+                scenarios: response.scenarios,
+                scenarioUUID: response.scenarioUUID,
+            }
+            stagedScenario = null
+            return "saved"
+        } catch (err) {
+            saveScenarioError = err.message
+            return "failed"
+        } finally {
+            busy = false
+            savingScenario = false
         }
     }
 </script>
@@ -3005,6 +3040,9 @@
                         oninput={onSliderInput}
                         oncommit={onSliderCommit}
                         onscenario={onScenarioPick}
+                        onsavescenario={onSaveScenario}
+                        {savingScenario}
+                        {saveScenarioError}
                         {busy}
                         {stagedScenario}
                         onehub={setEHubOpen}

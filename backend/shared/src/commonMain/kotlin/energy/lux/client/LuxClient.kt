@@ -24,6 +24,8 @@ import energy.lux.dto.TripConfigRequest
 import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsResponse
+import energy.lux.dto.SaveScenarioRequest
+import energy.lux.dto.SaveScenarioResponse
 import energy.lux.dto.ScopeResponse
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
@@ -40,6 +42,9 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.js.JsExport
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * API Client that is compiled to JavaScript to connect the front-end
@@ -126,6 +131,25 @@ abstract class LuxClient<T : RapidRunResult>(
      */
     suspend fun applyScenario(dataset: String, scenarioUUID: String): ValuesAppliedResponse =
         postWithoutRecompute(dataset, ValuesRequest(scenarioUUID = scenarioUUID))
+
+    suspend fun saveScenario(dataset: String, name: String, overwrite: Boolean): SaveScenarioResponse {
+        val response = http.request("$baseUrl/save-scenario") {
+            method = HttpMethod.Post
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(SaveScenarioRequest(name, overwrite).toJsonString())
+        }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            val error = try {
+                json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+            } catch (_: Exception) {
+                null
+            }
+            throw Exception(error ?: "HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(SaveScenarioResponse.serializer(), text)
+    }
 
     private suspend fun postWithoutRecompute(dataset: String, request: ValuesRequest): ValuesAppliedResponse {
         val response = http.request("$baseUrl/values") {

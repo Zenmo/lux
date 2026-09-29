@@ -20,7 +20,6 @@
     import { untrack } from "svelte"
     import { t, tf } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
-    import { registerScenarioSource } from "../../scenarioSlots.svelte"
 
     let {
         catalog,
@@ -29,6 +28,9 @@
         sliderValues = $bindable(),
         oninput,
         onscenario,
+        onsavescenario = undefined,
+        savingScenario = false,
+        saveScenarioError = null,
         busy = false,
         stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
         // E-hub is a TYPE like the other three: choosing it fills the context card with e-hub content
@@ -197,8 +199,7 @@
             : null,
     )
 
-    // Flat id -> slider def map, built once from the catalog (also used by the scenario-slot registration
-    // below).
+    // Flat id -> slider def map, built once from the catalog.
     const sliderDefs = $derived.by(() => {
         /** @type {Record<string, any>} */
         const out = {}
@@ -351,56 +352,6 @@
         }
     })
 
-    // Registers this component as the read/write source for the on-device scenario slots (UI lives in
-    // the e-hub card, storage in scenarioSlots.svelte.ts) — this is the only component holding both
-    // `sliderValues` and `oninput`, so no other component reaches into slider state directly.
-    //
-    // Only this component knows which ids the engine currently serves and their ranges, so loading a
-    // saved slot accepts, skips (missing) or skips (out of range) each value here — never clamps
-    // silently. Values are written one `oninput` call at a time; App debounces them into a single
-    // POST /values.
-    $effect(() => {
-        registerScenarioSource({
-            read: () => ({
-                scenario: scenarioMetas.find(
-                    (m) => m.scenarioUUID === catalog?.scenarioUUID,
-                )
-                    ? scenarioLabel(
-                          scenarioMetas.find(
-                              (m) => m.scenarioUUID === catalog?.scenarioUUID,
-                          ),
-                      )
-                    : null,
-                values: { ...sliderValues },
-            }),
-            write: (values) => {
-                /** @type {string[]} */ const missing = []
-                /** @type {string[]} */ const outOfRange = []
-                let applied = 0
-                for (const [id, v] of Object.entries(values)) {
-                    const def = sliderDefs[id]
-                    if (!def) {
-                        missing.push(id)
-                        continue
-                    }
-                    if (
-                        typeof def.min === "number"
-                        && typeof def.max === "number"
-                        && (v < def.min || v > def.max)
-                    ) {
-                        outOfRange.push(id)
-                        continue
-                    }
-                    sliderValues[id] = v
-                    oninput?.(id, v)
-                    applied++
-                }
-                return { applied, missing, outOfRange }
-            },
-        })
-        return () => registerScenarioSource(null)
-    })
-
     /** Picking one of the three slider types also LEAVES the hub, when the hub was the chosen type. */
     function pickType(id) {
         activeTab = id
@@ -479,6 +430,45 @@
         }
     })
 
+    const SCENARIO_NAME_MAX = 60
+    let namingScenario = $state(false)
+    let scenarioName = $state("")
+    let scenarioNameEl = $state(null)
+    let confirmOverwrite = $state(null)
+
+    $effect(() => {
+        if (namingScenario && scenarioNameEl) {
+            scenarioNameEl.focus()
+        }
+    })
+
+    function toggleNaming() {
+        namingScenario = !namingScenario
+        confirmOverwrite = null
+        if (namingScenario) {
+            scenarioName = ""
+        }
+    }
+
+    function closeNaming() {
+        namingScenario = false
+        confirmOverwrite = null
+    }
+
+    async function submitScenarioName(overwrite = false) {
+        const name = scenarioName.trim()
+        if (!name || busy || savingScenario) {
+            return
+        }
+        const outcome = await onsavescenario?.(name, overwrite)
+        if (outcome === "exists") {
+            confirmOverwrite = name
+        } else if (outcome === "saved") {
+            closeNaming()
+            scenarioName = ""
+        }
+    }
+
     // --- The ⓘ buttons ---------------------------------------------------------------------------------------
     // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
     // (GET /catalog: each scenario carries its own text, each slider the KEY into `infoTexts` in `infoKey`).
@@ -530,7 +520,108 @@
     <section class="lux-panel z1-scenario" data-testid="z1-scenario">
         <div class="z1-scenario-head">
             <h2 class="z1-heading">Scenario</h2>
+            {#if onsavescenario}
+                <button
+                    type="button"
+                    class="z1-save"
+                    data-testid="z1-save-scenario"
+                    disabled={busy || savingScenario}
+                    aria-expanded={namingScenario}
+                    onclick={toggleNaming}
+                >
+                    {t("controls.saveScenario")}
+                </button>
+            {/if}
         </div>
+        {#if onsavescenario && namingScenario}
+            <form
+                class="z1-save-form"
+                data-testid="z1-save-form"
+                onsubmit={(event) => {
+                    event.preventDefault()
+                    submitScenarioName()
+                }}
+            >
+                <label class="z1-save-label" for="z1-save-name">
+                    {t("controls.saveScenario.nameLabel")}
+                </label>
+                <input
+                    id="z1-save-name"
+                    class="z1-save-input"
+                    type="text"
+                    maxlength={SCENARIO_NAME_MAX}
+                    data-testid="z1-save-name"
+                    bind:this={scenarioNameEl}
+                    bind:value={scenarioName}
+                    disabled={savingScenario}
+                    oninput={() => (confirmOverwrite = null)}
+                    onkeydown={(event) => {
+                        if (event.key === "Escape") {
+                            closeNaming()
+                        }
+                    }}
+                />
+                {#if confirmOverwrite}
+                    <p
+                        class="z1-save-confirm"
+                        role="alert"
+                        data-testid="z1-save-exists"
+                    >
+                        {tf("controls.saveScenario.exists", {
+                            name: confirmOverwrite,
+                        })}
+                    </p>
+                {/if}
+                <div class="z1-save-actions">
+                    <button
+                        type="button"
+                        class="z1-save"
+                        disabled={savingScenario}
+                        onclick={() =>
+                            confirmOverwrite
+                                ? (confirmOverwrite = null)
+                                : closeNaming()}
+                    >
+                        {t("controls.saveScenario.cancel")}
+                    </button>
+                    {#if confirmOverwrite}
+                        <button
+                            type="button"
+                            class="z1-save z1-save--danger"
+                            data-testid="z1-save-overwrite"
+                            disabled={busy || savingScenario}
+                            aria-busy={savingScenario}
+                            onclick={() => submitScenarioName(true)}
+                        >
+                            {savingScenario
+                                ? t("controls.saveScenario.busy")
+                                : t("controls.saveScenario.overwrite")}
+                        </button>
+                    {:else}
+                        <button
+                            type="submit"
+                            class="z1-save z1-save--go"
+                            data-testid="z1-save-confirm"
+                            disabled={busy
+                                || savingScenario
+                                || !scenarioName.trim()}
+                            aria-busy={savingScenario}
+                        >
+                            {savingScenario
+                                ? t("controls.saveScenario.busy")
+                                : t("controls.saveScenario.confirm")}
+                        </button>
+                    {/if}
+                </div>
+            </form>
+        {/if}
+        {#if saveScenarioError}
+            <p class="z1-save-error" role="alert" data-testid="z1-save-error">
+                {tf("controls.saveScenario.failed", {
+                    error: saveScenarioError,
+                })}
+            </p>
+        {/if}
         <!-- Long scenario names, so the choice list stacks vertically; each row's info button rides along
          in the `after` snippet so it stays inside the same box as its segment. Full-bleed rows (no card
          padding around the list) — each row carries its own padding instead. -->
@@ -926,8 +1017,102 @@
         overflow: hidden;
     }
     .z1-scenario-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--lux-space-2);
         padding: var(--lux-space-3) var(--lux-space-4);
         border-bottom: 1px solid var(--lux-border);
+    }
+
+    .z1-save {
+        flex: none;
+        padding: var(--lux-space-1) var(--lux-space-2);
+        border: 1px solid var(--lux-border);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-surface);
+        font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
+        color: var(--lux-text-muted);
+        cursor: pointer;
+        transition:
+            border-color var(--lux-transition),
+            color var(--lux-transition);
+    }
+    .z1-save:hover:not(:disabled) {
+        border-color: var(--lux-accent-border);
+        color: var(--lux-accent-strong);
+    }
+    .z1-save:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+    .z1-save--go {
+        background: var(--lux-accent-fill);
+        border-color: var(--lux-accent-fill);
+        color: var(--lux-on-accent);
+        font-weight: 800;
+    }
+    .z1-save--go:hover:not(:disabled) {
+        background: var(--lux-accent-fill-hover);
+        color: var(--lux-on-accent);
+    }
+    .z1-save--danger {
+        border-color: var(--lux-danger-fg);
+        background: var(--lux-danger-bg);
+        color: var(--lux-danger-fg);
+        font-weight: 800;
+    }
+    .z1-save--danger:hover:not(:disabled) {
+        border-color: var(--lux-danger-fg);
+        background: color-mix(
+            in srgb,
+            var(--lux-danger-fg) 18%,
+            var(--lux-danger-bg)
+        );
+        color: var(--lux-danger-fg);
+    }
+    .z1-save-confirm {
+        margin: 0;
+        font-size: var(--lux-text-xs);
+        line-height: 1.35;
+        color: var(--lux-text);
+    }
+    .z1-save-form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-1_5);
+        padding: var(--lux-space-3) var(--lux-space-4);
+        border-bottom: 1px solid var(--lux-border);
+    }
+    .z1-save-label {
+        font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
+        color: var(--lux-text-muted);
+    }
+    .z1-save-input {
+        width: 100%;
+        padding: var(--lux-space-1_5) var(--lux-space-2);
+        border: 1px solid var(--lux-border);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-surface);
+        font: 400 var(--lux-text-sm)/1.3 var(--lux-font-body);
+        color: var(--lux-text);
+    }
+    .z1-save-input:focus {
+        outline: 2px solid var(--lux-accent-border);
+        outline-offset: 0;
+    }
+    .z1-save-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--lux-space-1);
+    }
+    .z1-save-error {
+        margin: 0;
+        padding: var(--lux-space-2) var(--lux-space-4);
+        border-bottom: 1px solid var(--lux-border);
+        font-size: var(--lux-text-xs);
+        line-height: 1.35;
+        color: var(--lux-danger-fg);
     }
 
     /* Scenario's own quiet caption — deliberately NOT kept in sync with ChartView's `.rc-title` anymore

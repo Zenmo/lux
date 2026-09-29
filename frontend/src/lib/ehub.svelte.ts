@@ -31,9 +31,7 @@ export interface EHubControlDef {
 }
 
 /**
- * The remake's 14 hub-configurator controls: 4 in `gr_hubSliders` + 10 in `gr_nfatoSettings`.
- * (The XML counts 12 `<Control>` elements = 8 native live + 4 parked with ExcludeFromBuild; the 14 here are the
- * 14 things a user can operate, which is what a coverage statement should count.)
+ * The remake's hub-configurator controls: 3 in `gr_hubSliders` + 10 in `gr_nfatoSettings`.
  */
 export const EHUB_CONTROLS: readonly EHubControlDef[] = [
     // ── gr_hubSliders — the landing panel ────────────────────────────────────────────────────────────────────
@@ -44,15 +42,6 @@ export const EHUB_CONTROLS: readonly EHubControlDef[] = [
         served: true,
         labelKey: "ehub.start.title",
         subLabelKey: "ehub.start.subtitle",
-    },
-    {
-        id: "gr_scenarioLoadingButton",
-        tab: "HUB",
-        kind: "button",
-        served: false,
-        labelKey: "ehub.loadScenario.title",
-        subLabelKey: "ehub.loadScenario.subtitle",
-        noteKey: "ehub.loadScenario.note",
     },
     {
         id: "gr_energieHubButton",
@@ -141,7 +130,7 @@ export const EHUB_CONTROLS: readonly EHubControlDef[] = [
     },
 ] as const
 
-/** The coverage counter the PR body asks for: how many of the remake's 14 are live. */
+/** The coverage counter the PR body asks for: how many of the remake's controls are live. */
 export function ehubCoverage(): {
     total: number
     live: number

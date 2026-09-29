@@ -12,3 +12,23 @@ data class ScenarioMetaData(
     val scenarioInfoDutch: String,
     val scenarioInfoEnglish: String,
 )
+
+@JsExport
+@Serializable
+data class SaveScenarioRequest(
+    val name: String = "",
+    val overwrite: Boolean = false,
+) {
+    fun toJsonString(): String = encodeDto(serializer())
+}
+
+@JsExport
+@Serializable
+data class SaveScenarioResponse(
+    val saved: Boolean,
+    val exists: Boolean = false,
+    val scenarioUUID: String? = null,
+    val scenarios: List<ScenarioMetaData> = emptyList(),
+) {
+    fun toJsonString(): String = encodeDto(serializer())
+}
