@@ -135,13 +135,13 @@ class ResultsBuilder {
         if (rapidRunData == null) return null
         return SankeyDto(
             selfConsumed_MWh = finiteOrNull(rapidRunData.totalEnergySelfConsumed_MWh),
-            importElectricity_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY)),
-            importMethane_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.METHANE)),
-            importPetroleum_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.PETROLEUM_FUEL)),
-            importHeat_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.HEAT)),
-            importHydrogen_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.HYDROGEN)),
-            exportElectricity_MWh = finiteOrNull(RapidRunSerializer.exportMWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY)),
-            exportHydrogen_MWh = finiteOrNull(RapidRunSerializer.exportMWh(rapidRunData, OL_EnergyCarriers.HYDROGEN)),
+            importElectricity_MWh = finiteOrNull(rapidRunData.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.ELECTRICITY)),
+            importMethane_MWh = finiteOrNull(rapidRunData.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.METHANE)),
+            importPetroleum_MWh = finiteOrNull(rapidRunData.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.PETROLEUM_FUEL)),
+            importHeat_MWh = finiteOrNull(rapidRunData.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.HEAT)),
+            importHydrogen_MWh = finiteOrNull(rapidRunData.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.HYDROGEN)),
+            exportElectricity_MWh = finiteOrNull(rapidRunData.getTotalExportIfProduced_MWh(OL_EnergyCarriers.ELECTRICITY)),
+            exportHydrogen_MWh = finiteOrNull(rapidRunData.getTotalExportIfProduced_MWh(OL_EnergyCarriers.HYDROGEN)),
         )
     }
 

@@ -1095,6 +1095,16 @@ public class J_RapidRunData {
         return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPos_MWh();
     }
 
+    /** What this scope took from the grid in one carrier, or zero when it uses none of that carrier. */
+    public double getTotalImportIfConsumed_MWh(OL_EnergyCarriers EC) {
+        return this.activeConsumptionEnergyCarriers.contains(EC) ? getTotalImport_MWh(EC) : 0.0;
+    }
+
+    /** What this scope fed into the grid in one carrier, or zero when it produces none of that carrier. */
+    public double getTotalExportIfProduced_MWh(OL_EnergyCarriers EC) {
+        return this.activeProductionEnergyCarriers.contains(EC) ? getTotalExport_MWh(EC) : 0.0;
+    }
+
     public double getTotalEnergySelfConsumed_MWh() {
         return max(0, getTotalEnergyConsumed_MWh() - getTotalEnergyImport_MWh());
     }

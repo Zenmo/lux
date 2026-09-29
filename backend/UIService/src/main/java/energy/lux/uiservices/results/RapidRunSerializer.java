@@ -445,30 +445,20 @@ public final class RapidRunSerializer {
      * ChartSankey (AnyLogic {@code ChartSankey/Functions.java f_addFlows}) — the whole-area energy flow diagram:
      * self-consumption (eigen opwek -> verbruik), per-carrier grid import (import -> verbuik) and the two
      * exportable carriers (eigen opwek -> export). Emitted as MWh scalars; the frontend draws an edge only when a
-     * value exceeds the AnyLogic 0.001 MWh threshold. The per-carrier import/export getters THROW when a carrier
-     * is not active, so we replicate the chart's exact guards on the {@code activeConsumption/Production} subsets.
+     * value exceeds the AnyLogic 0.001 MWh threshold. A carrier the scope does not use counts as zero, which the
+     * engine's own getters take care of.
      */
     private Map<String, Object> sankeyOf(J_RapidRunData r) {
         Map<String, Object> m = new LinkedHashMap<>();
         putD(m, "selfConsumed_MWh", r.getTotalEnergySelfConsumed_MWh());
-        putD(m, "importElectricity_MWh", importMWh(r, OL_EnergyCarriers.ELECTRICITY));
-        putD(m, "importMethane_MWh", importMWh(r, OL_EnergyCarriers.METHANE));
-        putD(m, "importPetroleum_MWh", importMWh(r, OL_EnergyCarriers.PETROLEUM_FUEL));
-        putD(m, "importHeat_MWh", importMWh(r, OL_EnergyCarriers.HEAT));
-        putD(m, "importHydrogen_MWh", importMWh(r, OL_EnergyCarriers.HYDROGEN));
-        putD(m, "exportElectricity_MWh", exportMWh(r, OL_EnergyCarriers.ELECTRICITY));
-        putD(m, "exportHydrogen_MWh", exportMWh(r, OL_EnergyCarriers.HYDROGEN));
+        putD(m, "importElectricity_MWh", r.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.ELECTRICITY));
+        putD(m, "importMethane_MWh", r.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.METHANE));
+        putD(m, "importPetroleum_MWh", r.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.PETROLEUM_FUEL));
+        putD(m, "importHeat_MWh", r.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.HEAT));
+        putD(m, "importHydrogen_MWh", r.getTotalImportIfConsumed_MWh(OL_EnergyCarriers.HYDROGEN));
+        putD(m, "exportElectricity_MWh", r.getTotalExportIfProduced_MWh(OL_EnergyCarriers.ELECTRICITY));
+        putD(m, "exportHydrogen_MWh", r.getTotalExportIfProduced_MWh(OL_EnergyCarriers.HYDROGEN));
         return m;
-    }
-
-    /** Import MWh for a carrier, guarded exactly like ChartSankey (0 when the carrier is not a consumption carrier). */
-    public static double importMWh(J_RapidRunData r, OL_EnergyCarriers ec) {
-        return r.activeConsumptionEnergyCarriers.contains(ec) ? r.getTotalImport_MWh(ec) : 0.0;
-    }
-
-    /** Export MWh for a carrier, guarded exactly like ChartSankey (0 when the carrier is not a production carrier). */
-    public static double exportMWh(J_RapidRunData r, OL_EnergyCarriers ec) {
-        return r.activeProductionEnergyCarriers.contains(ec) ? r.getTotalExport_MWh(ec) : 0.0;
     }
 
     /**
