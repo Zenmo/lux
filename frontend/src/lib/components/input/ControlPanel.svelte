@@ -50,7 +50,8 @@
         onaddcustomgc = undefined,
         onremovecustomgc = undefined,
         onremoveallcustomgc = undefined,
-        customGcAssets = [],
+        /** Is there a drawn asset on the map? Shows the two remove buttons. */
+        hasCustomGcs = false,
         customGcSettings = null,
         customGcDrawing = null,
         oncustomgccommit = undefined,
@@ -60,16 +61,17 @@
         customGcDrawing?.mode === "ADD" ? customGcDrawing.kind : null,
     )
 
-    // The contracted capacity only does anything while curtailment is on — it is the ceiling the curtailment
-    // management feeds back to — so the row is shown only then, per kind.
-    const CURTAILMENT_GATED = {
-        customGCSolarfarmContractedCapacity_kW: "customGCSolarfarmCurtailment",
-        customGCWindfarmContractedCapacity_MW: "customGCWindfarmCurtailment",
+    // The label of each readout the server sends with a drawn asset's settings.
+    const CUSTOM_GC_READOUT_LABEL = {
+        area: "customgc.readout.area",
+        installed: "customgc.readout.installed",
     }
-    const customGcControlShown = (def) => {
-        const toggle = CURTAILMENT_GATED[def.id]
-        return !toggle || !!customGcValues[toggle]
-    }
+    const readoutLabel = (readout) =>
+        CUSTOM_GC_READOUT_LABEL[readout.id]
+            ? t(CUSTOM_GC_READOUT_LABEL[readout.id])
+            : readout.id
+    const readoutValue = (readout) =>
+        `${readout.value.toLocaleString("nl-NL", { maximumFractionDigits: readout.decimals })} ${readout.unit}`
 
     let customGcValues = $state({})
     $effect(() => {
@@ -612,58 +614,40 @@
                         <dt>{t("customgc.readout.name")}</dt>
                         <dd>{page.custom.name}</dd>
                     </div>
-                    {#if page.custom.readouts?.area_ha !== undefined}
+                    {#each page.custom.readouts ?? [] as readout (readout.id)}
                         <div class="z1-readout">
-                            <dt>{t("customgc.readout.area")}</dt>
-                            <dd>
-                                {(
-                                    Math.round(
-                                        page.custom.readouts.area_ha * 10,
-                                    ) / 10
-                                ).toLocaleString("nl-NL")} ha
-                            </dd>
+                            <dt>{readoutLabel(readout)}</dt>
+                            <dd>{readoutValue(readout)}</dd>
                         </div>
-                    {/if}
-                    {#if page.custom.readouts?.installedCapacity_kW !== undefined}
-                        <div class="z1-readout">
-                            <dt>{t("customgc.readout.installed")}</dt>
-                            <dd>
-                                {Math.round(
-                                    page.custom.readouts.installedCapacity_kW,
-                                ).toLocaleString("nl-NL")} kW
-                            </dd>
-                        </div>
-                    {/if}
+                    {/each}
                 </dl>
                 {#each page.custom.controls ?? [] as def (def.id)}
-                    {#if customGcControlShown(def)}
-                        <div class="z1-ctl">
-                            <div class="z1-ctl-main">
-                                {#if def.kind === "CHECKBOX"}
-                                    <Checkbox
-                                        {def}
-                                        bind:value={customGcValues[def.id]}
-                                        oninput={oncustomgccommit}
-                                        disabled={busy}
-                                    />
-                                {:else if def.kind === "ENUM"}
-                                    <Dropdown
-                                        {def}
-                                        bind:value={customGcValues[def.id]}
-                                        oninput={oncustomgccommit}
-                                        disabled={busy}
-                                    />
-                                {:else}
-                                    <Slider
-                                        {def}
-                                        bind:value={customGcValues[def.id]}
-                                        oncommit={oncustomgccommit}
-                                        disabled={busy}
-                                    />
-                                {/if}
-                            </div>
+                    <div class="z1-ctl">
+                        <div class="z1-ctl-main">
+                            {#if def.kind === "CHECKBOX"}
+                                <Checkbox
+                                    {def}
+                                    bind:value={customGcValues[def.id]}
+                                    oninput={oncustomgccommit}
+                                    disabled={busy}
+                                />
+                            {:else if def.kind === "ENUM"}
+                                <Dropdown
+                                    {def}
+                                    bind:value={customGcValues[def.id]}
+                                    oninput={oncustomgccommit}
+                                    disabled={busy}
+                                />
+                            {:else}
+                                <Slider
+                                    {def}
+                                    bind:value={customGcValues[def.id]}
+                                    oncommit={oncustomgccommit}
+                                    disabled={busy}
+                                />
+                            {/if}
                         </div>
-                    {/if}
+                    </div>
                 {/each}
             {:else if page.placeholder}
                 <div
@@ -832,7 +816,7 @@
                             <span>{t("customgc.add.battery")}</span>
                         </button>
                     </div>
-                    {#if customGcAssets.length > 0}
+                    {#if hasCustomGcs}
                         <div
                             class="z1-local z1-local--danger"
                             data-testid="customgc-delete-buttons"

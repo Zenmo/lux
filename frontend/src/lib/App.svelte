@@ -36,10 +36,11 @@
         postCapacitySharing,
         getResultsData,
         getCustomGcs,
+        checkCustomGcArea,
         addCustomGc,
         removeCustomGc,
         removeAllCustomGcs,
-        applyCustomGcValues,
+        applyCustomGcValue,
         configureEnergyHub,
         clearEnergyHub,
         configureFilterCoop,
@@ -92,12 +93,13 @@
         startRemove as startRemoveCustomGc,
         stopDrawing,
         addVertex,
-        finishPolygon,
         canFinishPolygon,
-        previewRing,
-        applyServerState,
-        isCustomAsset,
-        isSingleClick,
+        acceptPolygon,
+        rejectPolygon,
+        areaProblemText,
+        applyRules as applyCustomGcRules,
+        showSettings as showCustomGcSettings,
+        isDrawnAsArea,
     } from "./customGc.svelte"
 
     /** @type {import('./render-options').LuxRenderOptions} */
@@ -264,12 +266,16 @@
     )
     function onMapSelect(id) {
         selectedGcId = id
+        // A drawn asset's own settings page says whether it has results yet (see the effect next to
+        // `customGcSettings`), so the last results are not searched for it: its id may be one a removed asset
+        // had before.
+        if (isCustomAsset(id)) {
+            return
+        }
         // Detail panel only for ids the engine knows (the BAG linkage is broader than the GC population);
         // otherwise the mini-card stays the behaviour.
         if (data?.gridConnections?.some((conn) => conn.id === id)) {
             scopeSel = { type: "gc", id }
-        } else if (isCustomAsset(id)) {
-            scopeSel = null
         }
     }
     function onMapSelectNode(id) {
@@ -1572,7 +1578,22 @@
         }
     })
 
-    //
+    // --- Energy assets the user draws on the map ------------------------------------------------------------
+    // The server builds, checks and sizes them. What this screen knows about them comes from the map data, which
+    // is read again after every change to the model, and from the settings page of the one that is selected.
+
+    /** The drawn assets on the map, as the map data marks them. */
+    const customGcIds = $derived(
+        new Set(
+            (geo?.connections ?? [])
+                .filter((conn) => conn.customKind)
+                .map((conn) => conn.id),
+        ),
+    )
+    function isCustomAsset(gcId) {
+        return !!gcId && customGcIds.has(gcId)
+    }
+
     const customGcDrawing = $derived(
         customGcState.mode
             ? {
@@ -1580,7 +1601,7 @@
                   kind: customGcState.kind,
                   phase: customGcState.phase,
                   vertices: customGcState.vertices,
-                  preview: previewRing(),
+                  preview: customGcState.vertices,
               }
             : null,
     )
@@ -1593,32 +1614,64 @@
     )
 
     const customGcAwaitingResults = $derived(
-        isCustomAsset(selectedGcId)
-            && !(data?.gridConnections ?? []).some(
-                (g) => g.id === selectedGcId,
-            ),
+        !!customGcSettings && !customGcSettings.hasResults,
     )
-    const customGcName = $derived(
-        customGcState.assets.find((a) => a.id === selectedGcId)?.name
-            ?? selectedGcId
-            ?? "",
-    )
+    const customGcName = $derived(customGcSettings?.name ?? selectedGcId ?? "")
 
+    // A drawn asset shows its results once its settings page says it has them.
     $effect(() => {
-        const id = selectedGcId
-        if (!id || !isCustomAsset(id)) {
+        const settings = customGcSettings
+        if (!settings) {
             return
         }
-        if (
-            (data?.gridConnections ?? []).some((g) => g.id === id)
-            && scopeSel?.id !== id
-        ) {
-            scopeSel = { type: "gc", id }
+        const id = settings.id
+        if (settings.hasResults) {
+            if (untrack(() => scopeSel?.id) !== id) {
+                scopeSel = { type: "gc", id }
+            }
+        } else if (untrack(() => scopeSel)) {
+            scopeSel = null
+        }
+    })
+
+    // Answers can overtake each other: only the newest one may fill the page.
+    let customGcSeq = 0
+    function showCustomGcAnswer(settings) {
+        customGcSeq++
+        showCustomGcSettings(settings ?? null)
+    }
+
+    async function loadCustomGcSettings(id) {
+        const mine = ++customGcSeq
+        try {
+            const response = await getCustomGcs(dataset, id)
+            if (mine === customGcSeq) {
+                showCustomGcSettings(response.settings ?? null)
+            }
+        } catch {
+            if (mine === customGcSeq) {
+                showCustomGcSettings(null)
+            }
+        }
+    }
+
+    // The settings page of the selected drawn asset is read again whenever the map data is: after every change
+    // to the model, every year run and every scenario pick. A page is only dropped once the selection moves
+    // away from it: a new asset is selected before the map data that marks it has come back.
+    $effect(() => {
+        const id = selectedGcId
+        void geo
+        if (isCustomAsset(id)) {
+            untrack(() => loadCustomGcSettings(id))
+            return
+        }
+        const shown = untrack(() => customGcState.settings)
+        if (shown && shown.id !== id) {
+            showCustomGcAnswer(null)
         }
     })
 
     async function afterCustomGcChange(response, unrunId) {
-        applyServerState(response)
         applyScenarioState(response)
         markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
@@ -1654,14 +1707,14 @@
         }
     }
 
-    function selectNewCustomGc(response) {
-        const id = response?.settings?.id
-        if (!id) {
+    function selectNewCustomGc(settings) {
+        if (!settings) {
             return
         }
-        applyServerState(response)
+        showCustomGcAnswer(settings)
         buildingSel = null
-        onMapSelect(id)
+        selectedGcId = settings.id
+        scopeSel = null
     }
 
     registerMapClickHandler("ADD_CUSTOMGC", (p) => {
@@ -1674,17 +1727,17 @@
         }
         const kind = customGcState.kind
         const first = customGcState.vertices[0]
-        const where = isSingleClick(kind)
-            ? {
+        const where = isDrawnAsArea(kind)
+            ? { polygon: customGcState.vertices.flatMap((v) => [v.lat, v.lng]) }
+            : {
                   lat: first?.lat ?? p.lngLat.lat,
                   lon: first?.lng ?? p.lngLat.lng,
               }
-            : { polygon: customGcState.vertices.flatMap((v) => [v.lat, v.lng]) }
         const gridNodeId = p.nodeId
         runCustomGc(async () => {
             const response = await addCustomGc(dataset, kind, gridNodeId, where)
             stopDrawing()
-            selectNewCustomGc(response)
+            selectNewCustomGc(response.settings)
             return response
         }, "(custom-gc:add)")
     })
@@ -1704,8 +1757,30 @@
         }, "(custom-gc:remove)")
     })
 
-    function finishCustomGcPolygon() {
-        finishPolygon()
+    // The server checks the drawn area before the user goes on to pick a transformer.
+    async function finishCustomGcPolygon() {
+        if (!canFinishPolygon() || customGcState.busy) {
+            return
+        }
+        customGcState.busy = true
+        customGcState.error = null
+        try {
+            const answer = await checkCustomGcArea(
+                dataset,
+                customGcState.vertices.flatMap((v) => [v.lat, v.lng]),
+            )
+            if (answer.areaProblem) {
+                rejectPolygon(areaProblemText(answer.areaProblem))
+            } else {
+                acceptPolygon()
+            }
+        } catch (e) {
+            customGcState.error = tf("customgc.err.failed", {
+                message: e?.message ?? String(e),
+            })
+        } finally {
+            customGcState.busy = false
+        }
     }
 
     function removeAllCustomGc() {
@@ -1722,28 +1797,17 @@
         if (!id) {
             return
         }
-        runCustomGc(
-            () => applyCustomGcValues(dataset, id, { [controlId]: value }),
-            `(custom-gc:${controlId})`,
-        )
+        runCustomGc(async () => {
+            const response = await applyCustomGcValue(
+                dataset,
+                id,
+                controlId,
+                value,
+            )
+            showCustomGcAnswer(response.settings)
+            return response
+        }, `(custom-gc:${controlId})`)
     }
-
-    async function loadCustomGcs(id) {
-        try {
-            applyServerState(await getCustomGcs(dataset, id))
-        } catch {}
-    }
-
-    $effect(() => {
-        const id = selectedGcId
-        if (id && isCustomAsset(id)) {
-            if (customGcState.settings?.id !== id) {
-                loadCustomGcs(id)
-            }
-        } else if (customGcState.settings) {
-            customGcState.settings = null
-        }
-    })
 
     /** Buildings the hub members belong to — the map outlines all of them during EHUBSELECTION. */
     const ehubPandIds = $derived.by(() => {
@@ -2049,10 +2113,11 @@
                     }
                 })
                 .catch(() => {})
+            // How each kind of energy asset is drawn on the map — non-blocking as well.
             getCustomGcs(datasetId)
                 .then((response) => {
                     if (!cancelled()) {
-                        applyServerState(response)
+                        applyCustomGcRules(response)
                     }
                 })
                 .catch(() => {})
@@ -3017,7 +3082,7 @@
                         onaddcustomgc={startAddCustomGc}
                         onremovecustomgc={startRemoveCustomGc}
                         onremoveallcustomgc={removeAllCustomGc}
-                        customGcAssets={customGcState.assets}
+                        hasCustomGcs={customGcIds.size > 0}
                         {customGcSettings}
                         {customGcDrawing}
                         oncustomgccommit={commitCustomGcValue}

@@ -289,9 +289,20 @@ export async function clearFilterCoop(dataset) {
     return JSON.parse((await client.clearFilterCoop(dataset)).toJsonString())
 }
 
+/**
+ * Without an id: how each kind of energy asset is drawn on the map. With the id of a drawn asset: its settings
+ * page, as the model has it now.
+ */
 export async function getCustomGcs(dataset, id) {
     return JSON.parse(
         (await client.fetchCustomGcs(dataset, id ?? null)).toJsonString(),
+    )
+}
+
+/** Asks the server whether a drawn area can become a solar park. `polygon` is flat: lat, lon, lat, lon, … */
+export async function checkCustomGcArea(dataset, polygon) {
+    return JSON.parse(
+        (await client.checkCustomGcArea(dataset, polygon)).toJsonString(),
     )
 }
 
@@ -315,14 +326,9 @@ export async function removeAllCustomGcs(dataset) {
     return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
 }
 
-export async function applyCustomGcValues(dataset, id, values) {
-    const ids = Object.keys(values)
-    const res = await client.applyCustomGcValues(
-        dataset,
-        id,
-        ids,
-        ids.map((k) => values[k]),
-    )
+/** Sets one setting of a drawn asset; the answer is its settings page as the model now has it. */
+export async function applyCustomGcValue(dataset, id, inputId, value) {
+    const res = await client.applyCustomGcValue(dataset, id, inputId, value)
     return JSON.parse(res.toJsonString())
 }
 
