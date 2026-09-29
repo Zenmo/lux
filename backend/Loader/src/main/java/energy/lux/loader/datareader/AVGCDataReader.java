@@ -43,6 +43,8 @@ public class AVGCDataReader {
         avgcData.avgNrOfCarsPerHouse(getDouble(avgc, "avgNrOfCarsPerHouse"));
         avgcData.ratioEVHousePersonalCars(getDouble(avgc, "ratioEVHousePersonalCars"));
         avgcData.avgAnnualTravelDistanceSecondVSFirstCar_fr(0.6);
+        avgcData.avgHousePVInstallationPower_kWp(getDouble(avgc, "avgHousePVInstallationPower_kWp"));
+        avgcData.avgUtilityPVPower_kWp(getDouble(avgc, "avgUtilityPVPower_kWp"));
         avgcData.avgRatioRoofPotentialPV(getDouble(avgc, "avgRatioRoofPotentialPV"));
         avgcData.avgPVPower_kWpm2(getDouble(avgc, "avgPVPower_kWpm2"));
         avgcData.avgSolarFieldPower_kWppha(getDouble(avgc, "avgSolarFieldPower_kWppha"));

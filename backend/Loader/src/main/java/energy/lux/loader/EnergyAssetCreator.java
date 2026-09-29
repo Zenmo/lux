@@ -520,7 +520,7 @@ public class EnergyAssetCreator {
         throw new RuntimeException("HeatingType is CUSTOM. You must override the function: f_addCustomHeatAsset!");
     }
 
-    protected GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
+    public GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
         GridNode GN_heat = energyModel.add_pop_gridNodes();
         GN_heat.energyModel = energyModel;
         GN_heat.onCreate();
