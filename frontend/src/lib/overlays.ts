@@ -24,10 +24,6 @@
 // reason on the button, instead of being hidden or filled with plausible-looking numbers. Today no overlay is
 // in that state; the moment a project lists one whose data has not landed, it is visible and explained.
 //
-// COLORBLIND RULE (the lead developer is colorblind, DESIGN.md): no overlay may carry meaning by color alone.
-// Every bucket therefore also gets a RANK (drawn on the building at high zoom), an OUTLINE WIDTH that grows
-// with the rank, and a legend row that spells out the numeric range.
-//
 // THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
 // OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
 // lib/map/overlayPalette.ts landed, NOTHING read them: MapView.svelte and the layers panel both look the
@@ -35,7 +31,7 @@
 // already drifted — CONGESTION_COLORS still held the pre-E1 ramp, whose #eab308/#f59e0b pair measures 11.6
 // deuteranopia distance against the 168.2 of the shipped pair — so a reader who trusted them was reading a
 // colour the map has not painted for weeks. They are deleted rather than repointed: one table owns the
-// colours, and this file owns the thresholds, the ranks, the widths and the legend text.
+// colours, and this file owns the thresholds, the ranks and the legend text.
 
 import { t } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
@@ -239,119 +235,85 @@ export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
 }
 
 // ── Buckets ────────────────────────────────────────────────────────────────────────────────────────────────
-// `rank` doubles as the label drawn on the building (1..n) and drives `lineWidth`; `color` never carries the
-// meaning on its own.
+// `rank` is the class number in the legend (1..n) and the key to its colour.
 
 export interface OverlayBucket {
-    /** 1-based; drawn on the building at high zoom, and the key into lib/map/overlayPalette.ts for the colour. */
+    /** 1-based; shown in the legend, and the key into lib/map/overlayPalette.ts for the colour. */
     readonly rank: number
     /** inclusive lower bound, in the overlay's own unit */
     readonly min: number
     /** exclusive upper bound; null = open-ended */
     readonly max: number | null
-    /** outline width in px — the non-color cue that grows with the rank */
-    readonly lineWidth: number
     /** legend text; spells the range out in numbers */
     readonly label: string
 }
 
-const widthFor = (rank: number): number => 0.6 + rank * 0.55
-
 function ramp(
-    bounds: readonly number[],
-    classes: number,
+    cuts: readonly number[],
     unit: string,
-    decimals = 0,
+    { from = 0, firstRank = 1 }: { from?: number; firstRank?: number } = {},
 ): OverlayBucket[] {
-    // bounds = the n-1 cut points; produces `classes` buckets.
+    // At most one decimal, so a cut at 1.5 reads "1,5" and a cut at 3 reads "3".
     const fmt = (value: number) =>
-        value.toLocaleString("nl-NL", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals,
-        })
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
     const out: OverlayBucket[] = []
-    for (let i = 0; i < classes; i++) {
-        const min = i === 0 ? 0 : bounds[i - 1]
-        const max = i < bounds.length ? bounds[i] : null
+    for (let i = 0; i <= cuts.length; i++) {
+        const rank = firstRank + i
+        const min = i === 0 ? from : cuts[i - 1]
+        const max = i < cuts.length ? cuts[i] : null
         const label =
             max == null
                 ? `≥ ${fmt(min)} ${unit}`
                 : i === 0
                   ? `< ${fmt(max)} ${unit}`
                   : `${fmt(min)}–${fmt(max)} ${unit}`
-        out.push({ rank: i + 1, min, max, lineWidth: widthFor(i + 1), label })
+        out.push({ rank, min, max, label })
     }
     return out
 }
 
-/**
- * `f_setMapOverlay` per overlay (§3.4). Thresholds are the source's own:
- *  • ELECTRICITY_CONSUMPTION — the yearly total at 10/50/150/500 MWh.
- *  • PV_PRODUCTION — 3 buckets: none / below medium / at-or-above medium, medium = 100 kWp.
- *    DEVIATION, stated on the legend: `/results` serves produced_MWh per connection, not installed kWp, so the
- *    kWp threshold is converted with the Dutch rule of thumb 0.9 MWh per kWp per year → 90 MWh. Swap this for
- *    the real kWp the moment the catalog exposes it.
- *  • CONGESTION — the parent grid node's peak/capacity, same four thresholds (60/80/100 %) as the
- *    transformer-load (knelpunt) layer this app used to have.
- */
+const CONSUMPTION_CUTS_MWH = [1.5, 3, 5, 10, 50, 150, 500] as const
+const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
+const NO_PV_MWH = 0.0005
+
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
         case "ELECTRICITY_CONSUMPTION":
-            return ramp([10, 50, 150, 500], 5, "MWh")
-        case "PV_PRODUCTION": {
-            const medium = 90
+            return ramp(CONSUMPTION_CUTS_MWH, "MWh")
+        case "PV_PRODUCTION":
             return [
                 {
                     rank: 1,
                     min: 0,
-                    max: 0.0005,
-                    lineWidth: widthFor(1),
+                    max: NO_PV_MWH,
                     label: t("map.overlay.bucket.noPv"),
                 },
-                {
-                    rank: 2,
-                    min: 0.0005,
-                    max: medium,
-                    lineWidth: widthFor(2),
-                    label: `< ${medium} MWh`,
-                },
-                {
-                    rank: 3,
-                    min: medium,
-                    max: null,
-                    lineWidth: widthFor(3),
-                    label: `≥ ${medium} MWh`,
-                },
+                ...ramp(PV_CUTS_MWH, "MWh", { from: NO_PV_MWH, firstRank: 2 }),
             ]
-        }
         case "CONGESTION":
             return [
                 {
                     rank: 1,
                     min: 0,
                     max: 0.6,
-                    lineWidth: widthFor(1),
                     label: "< 60 %",
                 },
                 {
                     rank: 2,
                     min: 0.6,
                     max: 0.8,
-                    lineWidth: widthFor(2),
                     label: "60–80 %",
                 },
                 {
                     rank: 3,
                     min: 0.8,
                     max: 1.0,
-                    lineWidth: widthFor(3),
                     label: "80–100 %",
                 },
                 {
                     rank: 4,
                     min: 1.0,
                     max: null,
-                    lineWidth: widthFor(4),
                     label: "≥ 100 %",
                 },
             ]
@@ -367,7 +329,6 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 rank: index + 1,
                 min: index,
                 max: index + 1,
-                lineWidth: widthFor(index + 1),
                 label,
             }))
         case "PARKING_TYPE":
@@ -385,7 +346,6 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 rank: index + 1,
                 min: index,
                 max: index + 1,
-                lineWidth: widthFor(index + 1),
                 label: t(PARKING_SPACE_LABEL_KEYS[type]),
             }))
         case "CUSTOM":
@@ -396,35 +356,30 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                     rank: 1,
                     min: 0,
                     max: 1,
-                    lineWidth: widthFor(1),
                     label: t("map.overlay.bucket.before1945"),
                 },
                 {
                     rank: 2,
                     min: 1,
                     max: 2,
-                    lineWidth: widthFor(2),
                     label: "1945-1975",
                 },
                 {
                     rank: 3,
                     min: 2,
                     max: 3,
-                    lineWidth: widthFor(3),
                     label: "1975-1992",
                 },
                 {
                     rank: 4,
                     min: 3,
                     max: 4,
-                    lineWidth: widthFor(4),
                     label: "1992-2005",
                 },
                 {
                     rank: 5,
                     min: 4,
                     max: 5,
-                    lineWidth: widthFor(5),
                     label: t("map.overlay.bucket.from2005"),
                 },
             ]

@@ -37,11 +37,13 @@
 
     let {
         busy = false,
+        busyNote = undefined,
         staged = 0,
         inline = false,
         onrun,
     }: {
         /** The engine is running. */ busy?: boolean
+        /** What the busy state says, when the engine is busy with something other than a run. */ busyNote?: string
         /** Edits the picture on screen has not been through a year run with. Zero means nothing to do,
          *  and the module draws nothing at all — see `hasSomethingToSay` below. */ staged?: number
         /**
@@ -77,7 +79,7 @@
     // NOT the current inputs, so a stale result can never look fresh.
     const note = $derived(
         calcState === "busy"
-            ? t("rc.calc.busy")
+            ? (busyNote ?? t("rc.calc.busy"))
             : calcState === "stale"
               ? tf("rc.calc.stale", { n: staged })
               : calcState === "flash"

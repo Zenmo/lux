@@ -4,7 +4,7 @@
     // it flows through the same numeric POST channel as every other control). When value falls OUTSIDE the option
     // range the engine reports a "gemengde" (mixed) fleet — AnyLogic's "Gevarieerd" — shown here as a disabled,
     // non-selectable current value (DESIGN.md: state also carried by text, not colour alone).
-    // `value` is the index via $bindable; `oninput(id, index)` fires on change (App debounces + POSTs like a slider).
+    // `value` is the index via $bindable; `oninput(id, index)` fires on change, which for a choice is also the commit.
     let { def, value = $bindable(), oninput, disabled = false } = $props()
 
     const options = $derived(def.options ?? [])

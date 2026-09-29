@@ -111,7 +111,7 @@
         border-radius: 7px;
         background: transparent;
         color: var(--lux-text);
-        font: 600 var(--lux-text-xs)/1.15 var(--lux-font-body);
+        font: 600 var(--lux-text-xs)/1.15 var(--lux-font-heading);
         cursor: pointer;
         transition: background var(--lux-transition);
     }
