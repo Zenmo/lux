@@ -222,11 +222,9 @@ class ResultsBuilder {
     fun nodeYearBalanceDto(gridNode: GridNode): List<Double>? =
         nodeBalanceAccumulator(gridNode)?.timeSeries_kW?.toList()
 
-    /** The node's balance as daily averages, made by the engine. One value per day. */
     fun nodeYearBalanceDailyDto(gridNode: GridNode): List<Double>? =
         dailySeriesOf(nodeBalanceAccumulator(gridNode))
 
-    /** The net electricity balance as daily averages, made by the engine. One value per day. */
     fun yearBalanceDailyDto(rapidRunData: J_RapidRunData?): List<Double>? =
         dailySeriesOf(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY))
 
@@ -732,10 +730,6 @@ class ResultsBuilder {
     private fun seriesOf(accumulator: ZeroAccumulator?): DoubleArray? =
         accumulator?.timeSeries_kW
 
-    /**
-     * Daily averages of an accumulator, made by the engine. The original year profile used the same call.
-     * Null when the engine cannot make them, for example when the run does not cover whole days.
-     */
     private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {
         if (accumulator == null || !accumulator.hasTimeSeries) return null
         val days = try {

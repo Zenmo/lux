@@ -331,7 +331,6 @@
     )
     /** The year was asked for and there is no asset-flow series to answer it with. */
     const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
-    /** The two year views open on the engine's daily averages. The tool row can switch to every quarter-hour. */
     let yearQuarterHours = $state(false)
     const canSwitchYearResolution = $derived(
         sel.chart === "profielen"

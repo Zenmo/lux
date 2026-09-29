@@ -454,7 +454,6 @@
         themeState.current
         build
         hidden
-        // Built before the chart exists too, so this effect always follows what the option reads.
         const next = option()
         preservingZoom(() => {
             chart?.setOption(next, true)

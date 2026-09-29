@@ -25,7 +25,6 @@ export interface WeekFlow {
 }
 interface YearBalanceData {
     yearBalance_kW?: number[] | null
-    /** The same balance as daily averages, made by the engine. One value per day. */
     yearBalanceDaily_kW?: number[] | null
     timeParameters?: { timeStep_h?: number | null }
 }
@@ -2333,7 +2332,6 @@ export interface AssetFlow {
     resolution_h?: number | null
     /** `J_RapidRunData.storeTotalAssetFlows` — the engine stored the full profile, not daily averages. */
     full?: boolean
-    /** The same flow as daily averages, made by the engine. One value per day. */
     dailySeries_kW?: number[] | null
 }
 

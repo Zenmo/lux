@@ -4777,8 +4777,8 @@ export const LABELS = {
         en: "Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak",
     },
     "rc.tool.quarterHours": {
-        nl: "Kwartierwaarden — toon elk kwartier; uit toont het gemiddelde per dag",
-        en: "Quarter-hour values — show every quarter-hour; off, the average per day is shown",
+        nl: "Kwartierwaarden",
+        en: "Quarter-hour values",
     },
     "rc.tool.shadows": {
         nl: "Schaduwen op de kaart — te zien tijdens het afspelen op {speed} of langzamer",
