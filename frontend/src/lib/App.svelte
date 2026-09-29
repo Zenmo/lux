@@ -575,8 +575,8 @@
         return ratio / cap
     }
 
-    // What the map should paint: rank per building (+ per transformer node), which ranks exist, and each
-    // rank's line width. Thresholds come from lib/overlays.ts; colours are decided separately by the
+    // What the map should paint: rank per building (+ per transformer node) and which ranks exist.
+    // Thresholds come from lib/overlays.ts; colours are decided separately by the
     // style-guide table lib/map/overlayPalette.ts (read by both the map and the legend) — this block only
     // produces the list of ranks in use.
     const overlayPaint = $derived.by(() => {
@@ -594,7 +594,6 @@
                 id,
                 ranks: {},
                 rankList: [],
-                widths: {},
                 nodeRanks: {},
                 buildingTypes,
             }
@@ -603,7 +602,6 @@
         // colour a connection without a building as a dot — removed in #157.)
         const ranks = {},
             ranksInUse = new Set(),
-            widths = {},
             nodeRanks = {}
 
         if (id === "GRID_NEIGHBOURS") {
@@ -618,7 +616,6 @@
             )
             for (const rank of rankByRing.values()) {
                 ranksInUse.add(rank)
-                widths[rank] = 1.6
             }
             // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
             // transformer that isn't part of a ring isn't a class.
@@ -645,7 +642,6 @@
                 id,
                 ranks,
                 rankList: [...ranksInUse],
-                widths,
                 nodeRanks,
                 ringByRank,
             }
@@ -654,7 +650,6 @@
         const buckets = bucketsFor(id)
         for (const bucket of buckets) {
             ranksInUse.add(bucket.rank)
-            widths[bucket.rank] = bucket.lineWidth
         }
 
         if (id === "CONGESTION") {
@@ -681,7 +676,7 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
@@ -700,7 +695,7 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // G5-F2 — the remaining CATEGORICAL layers. Per building the source's rule applies: the WORST
@@ -733,10 +728,11 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
+        // It is in MWh for every project type.
         const field = id === "PV_PRODUCTION" ? "produced_MWh" : "consumed_MWh"
         for (const [pandid, ids] of pandConns) {
             let sum = null
@@ -755,7 +751,7 @@
                 ranks[pandid] = bucket.rank
             }
         }
-        return { id, ranks, rankList: [...ranksInUse], widths, nodeRanks }
+        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
     })
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
@@ -2646,10 +2642,10 @@
         onselect={selectOverlay}
         ondirection={(d) => (congestionDirection = d)}
     />
-    <!-- Gone while an energy hub is being put together: the panel this button opens is that screen's own
-       member picker, standing in the stack below with no ✕, and is not this button's to close (#155). It
-       comes back when the hub is finished or cancelled. -->
-    {#if ehubState.phase !== "SELECTING"}
+    <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
+       member picker, and this button must not close it. Once the hub stands, the map belongs to the hub.
+       The button comes back when the hub is closed. -->
+    {#if ehubState.phase === "IDLE"}
         <MapFilterButton
             open={filterOpen}
             count={selectionIds.length}
@@ -2739,7 +2735,6 @@
     <FloatingStack testid="ehub-selection-stack">
         <EHubSelectionBanner
             count={selectionIds.length}
-            {manualMode}
             floating={false}
             hasCompany={selectionHasCompany}
             onfinalize={finalizeEnergyHubConfiguration}
@@ -3090,6 +3085,7 @@
                     {dataset}
                     highlightId={selectedGcId}
                     {unrun}
+                    hubCoopId={coopId}
                     scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
                     onportal={companyAvailable
                         ? () => (rightView = "company")
@@ -3194,6 +3190,11 @@
     .rail-content {
         position: relative;
         min-height: 100%;
+    }
+    @media (min-width: 1024px) {
+        .rail-content {
+            height: 100%;
+        }
     }
 
     /* Click-blocker over the scenario/slider area during FILTER mode. `inset: 0` covers the whole rail

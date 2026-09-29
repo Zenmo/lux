@@ -243,8 +243,8 @@ export const LABELS = {
         en: "PV generation",
     },
     "map.overlay.pvProduction.note": {
-        nl: "Jaaropwek per pand. De API serveert geen opgesteld vermogen (kWp), dus de kWp-drempel van het origineel is omgerekend met 0,9 MWh per kWp per jaar.",
-        en: "Annual generation per building. The API does not serve installed capacity (kWp), so the original kWp threshold is converted using 0.9 MWh per kWp per year.",
+        nl: "Jaaropwek per pand uit de doorrekening (som van zijn aansluitingen).",
+        en: "Annual generation per building from the model run (the sum of its grid connections).",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
@@ -303,10 +303,6 @@ export const LABELS = {
     "map.overlay.loopPrefix": {
         nl: "Lus ",
         en: "Loop ",
-    },
-    "map.overlay.rankHint": {
-        nl: "Nummer op het pand = klasse uit deze legenda (niet alleen kleur).",
-        en: "The number on the building = the class from this legend (not colour alone).",
     },
     /** remake — rb_mapOverlayLegend_congestion header + its three options, verbatim */
     "map.overlay.congestion.direction": {
@@ -807,10 +803,6 @@ export const LABELS = {
         nl: "Klik de gebouwen aan die in de energiehub komen.",
         en: "Click the buildings that will join the energy hub.",
     },
-    "ehub.selection.manualHint": {
-        nl: "Zet “Handmatige selectie” aan om gebouwen op de kaart aan te klikken.",
-        en: "Switch on “Manual selection” to pick buildings on the map.",
-    },
     "ehub.selection.count": {
         nl: "{n} aansluitingen in de hub",
         en: "{n} grid connections in the hub",
@@ -855,10 +847,6 @@ export const LABELS = {
     "ehub.dashboard.exit": {
         nl: "Terug naar Hoofdscherm",
         en: "Back to Main Screen",
-    },
-    "ehub.dashboard.collective": {
-        nl: "De resultaten rechts zijn de COLLECTIEVE waarden van de engine over deze deelnemers, niet de som van de losse pieken.",
-        en: "The results on the right are the COLLECTIVE values of the engine over these participants, not the sum of the individual peaks.",
     },
     /** remake — gr_saveAndLoadScenarios (save/load panel) */
     "ehub.dashboard.saveLoad": {
@@ -3284,10 +3272,6 @@ export const LABELS = {
         nl: "Een ring per adres, boven de kleur. De dikke, grote ring is het adres dat het paneel rechts toont.",
         en: "One ring per address, on top of the colour. The thick, larger ring is the address shown in the panel on the right.",
     },
-    "map.legend.buildingOverlay": {
-        nl: "Gebouw - kleur komt van de kaartlaag hierboven",
-        en: "Building - the colour comes from the map layer above",
-    },
     "map.legend.detailedCompany": {
         nl: "Gedetailleerd bedrijf",
         en: "Detailed company",
@@ -3319,6 +3303,11 @@ export const LABELS = {
     "map.legend.buildingsTitle": {
         nl: "GEBOUWEN & AANSLUITINGEN",
         en: "BUILDINGS & GRID CONNECTIONS",
+    },
+    /** The legend heading of the active building layer. The layer's own name follows it. */
+    "map.legend.overlayTitle": {
+        nl: "GEBOUWLAAG",
+        en: "BUILDING LAYER",
     },
     "map.legend.netTitle": {
         nl: "ELEKTRICITEITSNET",
@@ -3648,8 +3637,8 @@ export const LABELS = {
         en: "Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.",
     },
     "app.layers.overlayHeading": {
-        nl: "Kaartlaag (kleuring)",
-        en: "Map layer (colouring)",
+        nl: "Gebouwlaag (kleuring)",
+        en: "Building layer (colouring)",
     },
     "app.readout.peakFeedinShort": {
         nl: "Piek teruglev.",
@@ -4638,6 +4627,11 @@ export const LABELS = {
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",
         en: "Building total over {count} connections",
+    },
+    /** The results band while it shows the energy hub's own total. */
+    "rc.scope.ehub": {
+        nl: "Totaal van energiehub",
+        en: "Energy hub total",
     },
     "rc.scope.node": {
         nl: "{type} {id}",

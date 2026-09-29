@@ -7,8 +7,8 @@
     //
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
-    // and (3) the count in digits where known. A map-layer class adds two more: its `rank`, the number
-    // drawn on the building, and a bar as thick as that building's outline (`lineWidth`).
+    // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
+    // number.
     import { t } from "../i18n/labels"
 
     let { groups = [] } = $props()
@@ -55,15 +55,6 @@
                     style="--sw:{row.color || 'var(--lux-text-muted)'}"
                     style:opacity={row.opacity}
                 ></span>
-                {#if row.lineWidth !== undefined}
-                    <span
-                        class="mlg__width"
-                        class:mlg__width--none={row.lineWidth == null}
-                        style={row.lineWidth == null
-                            ? undefined
-                            : `height:${row.lineWidth}px;background:${row.color}`}
-                    ></span>
-                {/if}
                 <span class="mlg__label">{row.label}</span>
                 {#if row.count != null}<span class="mlg__n">
                         {row.count}
@@ -176,16 +167,5 @@
     }
     .mlg__rank--none {
         color: var(--lux-text-faint);
-    }
-    /* corner-audit: exempt — legend outline-width mark, 14px wide; same family as .mlg__sw--line. */
-    .mlg__width {
-        display: inline-block;
-        width: 14px;
-        border-radius: 1px;
-        flex: none;
-    }
-    .mlg__width--none {
-        height: 1px;
-        background: var(--lux-border-strong);
     }
 </style>
