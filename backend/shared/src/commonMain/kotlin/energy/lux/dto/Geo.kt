@@ -42,6 +42,8 @@ data class GeoConnection(
     val active: Boolean? = null,
     /** Rings as `[lat, lon]` pairs. */
     val polygons: List<List<List<Double>>> = emptyList(),
+    /** For a solar park, wind park or battery the user drew on the map: which of the three. Null otherwise. */
+    val customKind: String? = null,
 )
 
 @JsExport

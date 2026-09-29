@@ -5,6 +5,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gridconnections.CustomGridConnections
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
@@ -13,6 +14,7 @@ import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
 import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
+import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
@@ -22,7 +24,6 @@ import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
-import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -42,8 +43,6 @@ constructor(
     @JvmField val label: String,
 ) {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
-
-    @JvmField val customGcs = CustomGcService()
 
     private val resultsMapper = ResultsMapper()
 
@@ -456,57 +455,100 @@ constructor(
         )
     }
 
+    /**
+     * Without [id]: which kinds of energy asset a user can draw on the map, and how. With the id of a drawn
+     * connection: its settings page, read from the model.
+     *
+     * See [energy.lux.endpoints.CustomGcGetEndpoint].
+     *
+     * @throws IllegalArgumentException for an id that is not a drawn connection
+     */
     open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
-        customGcResponse(id)
+        if (id == null) {
+            CustomGcResponse(
+                scenarioUUID = scenarioUUID,
+                kinds = CustomGcMapper.rules(),
+                minCorners = CustomGridConnections.MIN_CORNERS,
+            )
+        } else {
+            CustomGcResponse(scenarioUUID = scenarioUUID, settings = customGcSettings(requireCustomGc(id)))
+        }
     }
 
+    /**
+     * ONE question or change about the energy assets a user draws on the map: check a drawn area, add an asset,
+     * remove one or all of them, or change one setting. The engine does the work and nothing is kept here.
+     *
+     * A change puts the session on Custom and does not run the year: that stays behind the Calculate button, as
+     * for every other change.
+     *
+     * See [energy.lux.endpoints.CustomGcPostEndpoint].
+     *
+     * @throws IllegalArgumentException for a request that is missing something, an unusable area, or an id that
+     *     is not a drawn connection
+     */
     open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
-        var touchedId: String? = null
-        var applied: List<String> = emptyList()
         when (request.action) {
-            "add" -> touchedId = addCustomGc(request)
+            "check" -> CustomGcResponse(
+                scenarioUUID = scenarioUUID,
+                areaProblem = CustomGridConnections.checkArea(ringOf(request))?.name,
+            )
+            "add" -> {
+                val gc = addCustomGc(request)
+                markCustom()
+                CustomGcResponse(scenarioUUID = scenarioUUID, settings = customGcSettings(gc))
+            }
             "remove" -> {
                 val id = request.id ?: throw IllegalArgumentException("remove needs an id")
-                if (!customGcs.remove(em, id)) {
-                    throw IllegalArgumentException("not a custom energy asset: $id")
-                }
+                CustomGridConnections.remove(em, requireCustomGc(id))
+                markCustom()
+                CustomGcResponse(scenarioUUID = scenarioUUID)
             }
-            "removeAll" -> customGcs.removeAll(em)
-            "apply" -> {
-                val id = request.id ?: throw IllegalArgumentException("apply needs an id")
-                if (customGcs.kindOf(em, id) == null) {
-                    throw IllegalArgumentException("not a custom energy asset: $id")
+            "removeAll" -> {
+                for (gc in CustomGridConnections.all(em)) {
+                    CustomGridConnections.remove(em, gc)
                 }
-                applied = customGcs.apply(em, id, request.values)
-                touchedId = id
+                markCustom()
+                CustomGcResponse(scenarioUUID = scenarioUUID)
+            }
+            "apply" -> {
+                val gc = requireCustomGc(request.id ?: throw IllegalArgumentException("apply needs an id"))
+                val inputId = request.inputId ?: throw IllegalArgumentException("apply needs an inputId")
+                val value = request.value ?: throw IllegalArgumentException("$inputId has no value")
+                if (catalog.customGc().applyValue(em, CustomGridConnections.kindOf(gc), inputId, value, gc)) {
+                    markCustom()
+                }
+                CustomGcResponse(scenarioUUID = scenarioUUID, settings = customGcSettings(gc))
             }
             else -> throw IllegalArgumentException(
-                "unknown action: ${request.action} (use add|remove|removeAll|apply)"
+                "unknown action: ${request.action} (use check|add|remove|removeAll|apply)"
             )
         }
-        markCustom()
-        customGcResponse(touchedId).copy(applied = applied)
     }
 
-    private fun addCustomGc(request: CustomGcRequest): String {
+    private fun addCustomGc(request: CustomGcRequest): GridConnection {
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
-        val gridConnection = when (request.kind) {
-            "SOLARFARM" -> {
-                val ring = request.polygon
-                    .filter { it.size >= 2 }
-                    .flatMap { listOf(it[0], it[1]) }
-                    .toDoubleArray()
-                customGcs.addCustomSolarfarm(em, ring, gridNodeId)
-            }
-            "WINDFARM" -> customGcs.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
-            "BATTERY" -> customGcs.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
+        val node = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
+            ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
+        return when (request.kind) {
+            CustomGridConnections.Kind.SOLARFARM.name -> CustomGridConnections.addSolarfarm(em, ringOf(request), node)
+            CustomGridConnections.Kind.WINDFARM.name ->
+                CustomGridConnections.addWindfarm(em, requireLat(request), requireLon(request), node)
+            CustomGridConnections.Kind.BATTERY.name ->
+                CustomGridConnections.addBattery(em, requireLat(request), requireLon(request), node)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
         }
-        return gridConnection.p_gridConnectionID
     }
+
+    /** The drawn corners as the flat latitude/longitude list the engine takes. */
+    private fun ringOf(request: CustomGcRequest): DoubleArray =
+        request.polygon
+            .filter { it.size >= 2 }
+            .flatMap { listOf(it[0], it[1]) }
+            .toDoubleArray()
 
     private fun requireLat(request: CustomGcRequest): Double =
         request.lat ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
@@ -514,16 +556,11 @@ constructor(
     private fun requireLon(request: CustomGcRequest): Double =
         request.lon ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
 
-    private fun customGcResponse(id: String?): CustomGcResponse {
-        val settings = id?.let {
-            customGcs.settings(em, it) ?: throw IllegalArgumentException("not a custom energy asset: $it")
-        }
-        return CustomGcResponse(
-            scenarioUUID = scenarioUUID,
-            assets = customGcs.list(em),
-            settings = settings,
-        )
-    }
+    private fun requireCustomGc(id: String): GridConnection =
+        CustomGridConnections.find(em, id) ?: throw IllegalArgumentException("not a custom energy asset: $id")
+
+    private fun customGcSettings(gc: GridConnection): CustomGcSettings =
+        CustomGcMapper.settings(catalog.customGc(), em, gc)
 
     /**
      * The per-company control catalogue of one grid connection.
@@ -900,6 +937,7 @@ constructor(
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
+                    customKind = CustomGridConnections.kindOf(gc)?.name,
                 ),
             )
         }

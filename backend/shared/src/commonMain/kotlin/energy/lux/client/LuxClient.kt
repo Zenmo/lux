@@ -257,6 +257,10 @@ abstract class LuxClient<T : RapidRunResult>(
         return json.decodeFromString(CoopResponse.serializer(), response.bodyAsText())
     }
 
+    /**
+     * Without an id: which kinds can be drawn on the map, and how. With the id of a drawn connection: its
+     * settings page. See [energy.lux.endpoints.CustomGcGetEndpoint].
+     */
     suspend fun fetchCustomGcs(dataset: String, gridConnectionId: String? = null): CustomGcResponse {
         val response = http.request("$baseUrl/custom-gc") {
             parameter("dataset", dataset)
@@ -264,6 +268,12 @@ abstract class LuxClient<T : RapidRunResult>(
         }
         return decodeCustomGc(response)
     }
+
+    /** Asks whether a drawn area can become a solar park. Changes nothing. */
+    suspend fun checkCustomGcArea(dataset: String, polygon: Array<Double>): CustomGcResponse = postCustomGc(
+        dataset,
+        CustomGcRequest(action = "check", polygon = polygon.toList().chunked(2).filter { it.size == 2 }),
+    )
 
     suspend fun addCustomGc(
         dataset: String,
@@ -290,20 +300,15 @@ abstract class LuxClient<T : RapidRunResult>(
     suspend fun removeAllCustomGcs(dataset: String): CustomGcResponse =
         postCustomGc(dataset, CustomGcRequest(action = "removeAll"))
 
-    suspend fun applyCustomGcValues(
+    /** Sets one setting of a drawn connection, and answers with its settings page as the model now has it. */
+    suspend fun applyCustomGcValue(
         dataset: String,
         gridConnectionId: String,
-        controlIds: Array<String>,
-        values: Array<Double>,
+        inputId: String,
+        value: Double,
     ): CustomGcResponse = postCustomGc(
         dataset,
-        CustomGcRequest(
-            action = "apply",
-            id = gridConnectionId,
-            values = controlIds.indices
-                .filter { it < values.size }
-                .associate { controlIds[it] to values[it] },
-        ),
+        CustomGcRequest(action = "apply", id = gridConnectionId, inputId = inputId, value = value),
     )
 
     private suspend fun postCustomGc(dataset: String, body: CustomGcRequest): CustomGcResponse {

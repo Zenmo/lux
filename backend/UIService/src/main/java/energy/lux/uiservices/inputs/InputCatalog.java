@@ -18,17 +18,20 @@ public final class InputCatalog {
     private final ScenarioManager scenarios;
     private final MainInterfaceInputs mainInterface;
     private final CompanyInputs company;
+    private final CustomGcInputs customGc;
     private final ProjectSettings project;
 
     private InputCatalog(
             ScenarioManager scenarios,
             MainInterfaceInputs mainInterface,
             CompanyInputs company,
+            CustomGcInputs customGc,
             ProjectSettings project
     ) {
         this.scenarios = scenarios;
         this.mainInterface = mainInterface;
         this.company = company;
+        this.customGc = customGc;
         this.project = project;
     }
 
@@ -44,6 +47,7 @@ public final class InputCatalog {
                 new ScenarioManager(project, userScenarioRepository, em),
                 new MainInterfaceInputs(em),
                 new CompanyInputs(),
+                new CustomGcInputs(),
                 project
         );
     }
@@ -58,6 +62,11 @@ public final class InputCatalog {
 
     public CompanyInputs company() {
         return this.company;
+    }
+
+    /** The settings of the solar parks, wind parks and batteries a user draws on the map. */
+    public CustomGcInputs customGc() {
+        return this.customGc;
     }
 
     /**
