@@ -275,6 +275,16 @@ public class CompanyInputsTest {
     }
 
     @Test
+    void everyScenarioOptionHasItsOwnInfoText() {
+        CompanyControl radio = flatten(document()).stream()
+                .filter(c -> CompanyInputs.SCENARIO_RADIO_ID.equals(c.getId())).findFirst().orElseThrow();
+        for (List<String> texts : List.of(radio.getOptionInfoDutch(), radio.getOptionInfoEnglish())) {
+            assertEquals(radio.getOptions().size(), texts.size());
+            assertTrue(texts.stream().noneMatch(String::isBlank));
+        }
+    }
+
+    @Test
     void eachChangeLandsOnTopOfTheOneBeforeIt() {
         // What replaced the fixed apply order: changes land in the order they are made. The future plan
         // overwrites a PV change made before it, and a PV change made after it stands.

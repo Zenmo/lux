@@ -16,7 +16,7 @@ import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseSlider;
 import energy.lux.uiservices.engineinterfaces.mobility.MobilityReductionIncreaseSlider;
 import energy.lux.uiservices.engineinterfaces.mobility.SmartChargingInput;
 import energy.lux.uiservices.scenarios.VehicleScenario;
-import energy.lux.uiservices.scenarios.CompanyScenarioEffects;
+import energy.lux.uiservices.scenarios.CompanyScenario;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -301,17 +301,16 @@ public final class CompanyInputs {
     }
 
     /**
-     * The per-company scenario radio: 0 applies the connection's current plan, 1 its future plan.
+     * The per-company scenario radio: the value is the position of a {@link CompanyScenario}.
      */
     private static void applyScenarioRadio(EnergyModel em, GridConnection gc, double value) {
         int preset = (int) Math.round(value);
-        if (preset == 0) {
-            CompanyScenarioEffects.applyCurrentToCompany(em, gc);
-        } else if (preset == 1) {
-            CompanyScenarioEffects.applyFutureToCompany(em, gc);
-        } else {
-            throw new IllegalArgumentException(SCENARIO_RADIO_ID + " = " + preset + " is outside [0, 1]");
+        CompanyScenario[] scenarios = CompanyScenario.values();
+        if (preset < 0 || preset >= scenarios.length) {
+            throw new IllegalArgumentException(
+                    SCENARIO_RADIO_ID + " = " + preset + " is outside [0, " + (scenarios.length - 1) + "]");
         }
+        scenarios[preset].applyScenario(em, gc);
     }
 
     /**

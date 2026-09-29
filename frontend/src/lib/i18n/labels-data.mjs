@@ -4318,38 +4318,11 @@ export const LABELS = {
     },
 
     // --- The ⓘ texts the engine does not serve -----------------------------------------------------------------
-    // Rows here back the sliders and scenarios the engine sends no help text for — the scenario rows get
-    // NONE (the six `scenario1..6` slots the UI-remake added are empty in the source, per backend
-    // InfoTexts.java). Those controls fall back to the "not built yet" placeholder; these are their real
-    // texts. Which row belongs to which control is registered in frontend/src/lib/chartInfo.ts
-    // (CONTROL_INFO), so the orphan checker doesn't flag them.
+    // Rows here back the sliders the engine sends no help text for. Those sliders fall back to the "not built
+    // yet" placeholder; these are their real texts. Which row belongs to which slider is registered in
+    // frontend/src/lib/chartInfo.ts (CONTROL_INFO), so the orphan checker doesn't flag them.
     // The engine keeps precedence: InfoPopover only reads these when the text handed in IS the placeholder.
-    // Register what the thing IS and what choosing/moving it DOES — never how it's implemented. "Custom"
-    // is deliberately absent: its ⓘ text lives with the manual-slider sentence instead.
-    "controls.info.scenario.huidige": {
-        nl: "Het huidige scenario bevat de energie dynamieken van dit moment. Dit omvat o.a. de huidige zonnepanelen, het aantal elektrische voertuigen per buurt, de energie consumptie profielen van bedrijven en de huidige gasconsumptie voor verwarming.",
-        en: "The current scenario holds the energy dynamics of this moment. That covers, among other things, the solar panels installed today, the number of electric vehicles per neighbourhood, the energy consumption profiles of the companies and the gas consumption for heating as it is now.",
-    },
-    "controls.info.scenario.toekomstplannen": {
-        nl: "Dit scenario voert bij elk bedrijf de plannen uit die het zelf heeft opgegeven: extra zonnepanelen op het dak, een batterij, een andere aansluitcapaciteit en een ander verwarmingssysteem. De gezamenlijke buurtbatterij en de waterstofinstallatie blijven hier uit staan; die horen bij de twee scenario's eronder.",
-        en: "This scenario carries out, per company, the plans that company entered itself: extra solar panels on the roof, a battery, a different connection capacity and a different heating system. The shared neighbourhood battery and the hydrogen installation stay switched off here; they belong to the two scenarios below.",
-    },
-    "controls.info.scenario.buurtbatterij": {
-        nl: "Hetzelfde als Toekomstplannen, en daar bovenop gaat de gezamenlijke buurtbatterij van het gebied aan. Die batterij laadt op als er stroom over is en levert weer terug als er tekort is, en vlakt zo het profiel van het hele gebied af.",
-        en: "The same as Future plans, and on top of that the area's shared neighbourhood battery is switched on. That battery charges when there is power to spare and gives it back when there is a shortfall, flattening the profile of the whole area.",
-    },
-    "controls.info.scenario.waterstof": {
-        nl: "Hetzelfde als Toekomstplannen, en daar bovenop gaat de waterstofinstallatie aan, die van stroom waterstof maakt. Bij bedrijven die nieuwe elektrische vrachtwagens in hun plannen hebben staan, gaat ongeveer de helft daarvan op waterstof rijden in plaats van op stroom.",
-        en: "The same as Future plans, and on top of that the hydrogen installation is switched on, which turns electricity into hydrogen. At companies whose plans contain new electric trucks, about half of those run on hydrogen instead of on electricity.",
-    },
-    "controls.info.scenario.netcongestie2030": {
-        nl: "Een beeld van de wijk in 2030 zonder opslag: de helft van de daken heeft zonnepanelen, 6 van de 10 woningen verwarmen met een warmtepomp, 4 van de 10 koken elektrisch, 3 van de 10 rijden elektrisch en alle openbare laadpalen staan aan. Thuisbatterijen zijn er niet en de buurtbatterijen staan uit.",
-        en: "A picture of the neighbourhood in 2030 without storage: half of the roofs carry solar panels, 6 in 10 homes heat with a heat pump, 4 in 10 cook electrically, 3 in 10 drive electric and every public charging point is switched on. There are no home batteries and the neighbourhood batteries are off.",
-    },
-    "controls.info.scenario.oplossing2030": {
-        nl: "Dezelfde wijk in 2030 als het scenario erboven, maar nu mét opslag: elk huis met zonnepanelen krijgt er een thuisbatterij bij en de drie buurtbatterijen staan aan. Zonnepanelen, warmtepompen, elektrisch koken en elektrisch rijden staan precies gelijk, zodat het verschil alleen de opslag is.",
-        en: "The same neighbourhood in 2030 as the scenario above, but now with storage: every house with solar panels also gets a home battery, and the three neighbourhood batteries are switched on. Solar panels, heat pumps, electric cooking and electric driving are set exactly the same, so the only difference is the storage.",
-    },
+    // Register what the thing IS and what moving it DOES — never how it's implemented.
     "controls.info.slider.householdHtDistrictHeating": {
         nl: "Met deze schuif stel je in welk deel van de woningen verwarmt via een warmtenet op hoge temperatuur. Dat gaat zowel over het verwarmen van de ruimtes als over warm water: de woning krijgt er een afleverset voor, in plaats van een eigen ketel of warmtepomp.",
         en: "This slider sets what share of the homes is heated through a high-temperature heat network. That covers both space heating and hot water: the home gets a delivery set for it instead of its own boiler or heat pump.",
