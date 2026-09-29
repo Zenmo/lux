@@ -51,8 +51,8 @@ public class DataReader implements AutoCloseable {
     public DefaultProfilesData defaultProfiles_data;
     public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
     public final java.util.Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data = new java.util.HashMap<>();
-    public final List<PBLSpaceHeatingAndResidentsData> c_lookupTablePBL_spaceHeatingAndResidents = new ArrayList<>();
-    public final List<PBLDHWAndCookingData> c_lookupTablePBL_DHWAndCooking = new ArrayList<>();
+    public final List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL = new ArrayList<>();
+    public final List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL = new ArrayList<>();
     public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
     public final List<GCNeighbourhoodData> c_GCNeighbourhood_data = new ArrayList<>();
     public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
@@ -101,47 +101,56 @@ public class DataReader implements AutoCloseable {
      * Format is detected per-file by extension; mixing formats across files is allowed.
      * Missing files produce empty collections rather than errors.
      *
-     * <p>Expected file names (relative to dataDir):
+     * <p>Generic files (relative to {@link #GENERIC_DATA_DIR}, shared by all projects):
      * <ul>
-     *   <li>profiles.xlsx / profiles.csv  — default time-series profiles (sheet: {@value PROFILES_SHEET})</li>
-     *   <li>custom_profiles.xlsx / .csv   — custom demand profiles</li>
-     *   <li>charger_profiles.xlsx / .csv  — charger profiles (one column per profile, dynamic count)</li>
-     *   <li>gridnodes.xlsx / .csv</li>
-     *   <li>neighbourhoods.xlsx / .csv</li>
-     *   <li>buildings.xlsx / .csv</li>
-     *   <li>solarfarms.xlsx / .csv</li>
-     *   <li>windfarms.xlsx / .csv</li>
-     *   <li>electrolysers.xlsx / .csv</li>
-     *   <li>batteries.xlsx / .csv</li>
-     *   <li>chargingstations.xlsx / .csv</li>
-     *   <li>cables.xlsx / .csv</li>
-     *   <li>parcels.xlsx / .csv</li>
-     *   <li>parking_spaces.xlsx / .csv</li>
+     *   <li>db_profiles.xlsx / .csv  — default time-series profiles (sheet: profiles_&lt;start_year&gt;)</li>
+     *   <li>ChargerProfile_data.xlsx / .csv  — charger profiles (sheet: chargerprofiles, one column per profile, dynamic count)</li>
+     *   <li>DHWProfiles_data.xlsx / .csv  — domestic hot water profiles (sheet: dhw_profiles, one dhw..._&lt;residents&gt;p column per profile)</li>
+     *   <li>data_households_PBL_2023.xlsx / .csv  — PBL ('Planbureau voor de Leefomgeving') lookup tables (sheets: pbl_spaceheating_and_residents, pbl_dhw_and_cooking)</li>
      *   <li>inputTruckTripPatterns.csv, AlbatrossProcessedVehicleTrips.csv, inputECookerPatterns.csv</li>
      * </ul>
+     *
+     * <p>Project files (relative to dataDir, each named &lt;prefix&gt;&lt;project_name&gt;.xlsx / .csv):
+     * <ul>
+     *   <li>Neighbourhoods_</li>
+     *   <li>GridNodes_</li>
+     *   <li>Buildings3D_  — LoD2.2 building shells</li>
+     *   <li>RoofSurfaces_  — roof planes per building</li>
+     *   <li>Buildings_</li>
+     *   <li>Solarfarms_</li>
+     *   <li>Windfarms_</li>
+     *   <li>GCNeighbourhoods_</li>
+     *   <li>Electrolysers_</li>
+     *   <li>Batteries_</li>
+     *   <li>Chargingstations_</li>
+     *   <li>Cables_</li>
+     *   <li>Parcels_</li>
+     *   <li>ParkingSpaces_</li>
+     * </ul>
+     * Custom demand profiles are not read here; a project subclass supplies them by overriding {@link #readCustomProfilesData}.
      */
     public void read(LoaderProjectSettings project, User user) {
         Path dataDir = project.dataPath();
         try {
-            setNeighbourhood_data(dataDir, project, user);   // must be first (NBH filtering uses this list)
-            setDefaultProfiles_data(dataDir, project);
-            setCustomProfiles_data(dataDir, project);
-            setChargerProfiles_data(dataDir, project);
-            //setDHWProfile_data(dataDir, project); // Turned off for now: Adds 10 sec to start up for all models.
-            f_setPBL_data(dataDir, project);
-            setGridNode_data(dataDir, project);
-            setBuilding3D_data(dataDir, project);            // must precede setBuildingData
-            setRoofSurface_data(dataDir, project);           // must precede setBuildingData
-            setBuildingData(dataDir, project);
-            setSolarfarm_data(dataDir, project);
-            setWindfarm_data(dataDir, project);
-            setGCNeighbourhood_data(dataDir, project);       // must follow solar and wind: it claims the farms that belong to a buurt out of their lists
-            setElectrolyser_data(dataDir, project);
-            setBattery_data(dataDir, project);
-            setChargingstation_data(dataDir, project);
-            setCable_data(dataDir, project);
-            setParcel_data(dataDir, project);
-            setParkingSpace_data(dataDir, project);
+            readNeighbourhoodData(dataDir, project, user);   // must be first (NBH filtering uses this list)
+            readDefaultProfilesData(dataDir, project);
+            readCustomProfilesData(dataDir, project);
+            readChargerProfilesData(dataDir, project);
+            //readDHWProfileData(dataDir, project); // Turned off for now: Adds 10 sec to start up for all models.
+            readPBLData(dataDir, project);
+            readGridNodeData(dataDir, project);
+            readBuilding3DData(dataDir, project);            // must precede readBuildingData
+            readRoofSurfaceData(dataDir, project);           // must precede readBuildingData
+            readBuildingData(dataDir, project);
+            readSolarfarmData(dataDir, project);
+            readWindfarmData(dataDir, project);
+            readGCNeighbourhoodData(dataDir, project);       // must follow solar and wind: it claims the farms that belong to a buurt out of their lists
+            readElectrolyserData(dataDir, project);
+            readBatteryData(dataDir, project);
+            readChargingstationData(dataDir, project);
+            readCableData(dataDir, project);
+            readParcelData(dataDir, project);
+            readParkingSpaceData(dataDir, project);
         } catch (IOException e) {
             throw new RuntimeException("read() failed reading from " + dataDir, e);
         }
@@ -153,7 +162,7 @@ public class DataReader implements AutoCloseable {
 
     // ---------------------------------------------------------------- profiles
 
-    protected void setDefaultProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readDefaultProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {
 
         TextFile truckTripsCSV    = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputTruckTripPatterns.csv"));
         TextFile householdTripsCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("AlbatrossProcessedVehicleTrips.csv"));
@@ -182,11 +191,11 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setCustomProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readCustomProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {
     }
 
     /** Reads all columns from the charger profiles file — one ChargerProfileData per column. */
-    protected void setChargerProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readChargerProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "ChargerProfile_data", "chargerprofiles")) {
             for (String col : r.columnNames()) {
                 c_chargerProfiles_data.add(ChargerProfileData.builder()
@@ -197,13 +206,17 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setDHWProfile_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readDHWProfileData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "DHWProfiles_data", "dhw_profiles")) {
             List<Double> arguments_hr = r.readColumn("t_h");
             for (String col : r.columnNames()) {
-                if (!col.toLowerCase().startsWith("dhw")) continue;
+                if (!col.toLowerCase().startsWith("dhw")) {
+                    continue;
+                }
                 List<Double> values = r.readColumn(col);
-                if (values.isEmpty()) continue;
+                if (values.isEmpty()) {
+                    continue;
+                }
                 map_nrOfResidentsToDHWProfiles_data.computeIfAbsent(getNrOfResidentsFromDHWColumn(col), k -> new ArrayList<>()).add(DHWProfileData.builder()
                         .DHWProfileID(col)
                         .arguments_hr(arguments_hr)
@@ -216,14 +229,21 @@ public class DataReader implements AutoCloseable {
 
     protected static int getNrOfResidentsFromDHWColumn(String columnName) {
         String suffix = columnName.substring(columnName.lastIndexOf('_') + 1);
-        if (!suffix.matches("\\d+p")) throw new RuntimeException("DHW profile column '" + columnName + "' does not end in _<residents>p");
+        if (!suffix.matches("\\d+p")) {
+            throw new RuntimeException("DHW profile column '" + columnName + "' does not end in _<residents>p");
+        }
         return Integer.parseInt(suffix.substring(0, suffix.length() - 1));
     }
 
-    protected void f_setPBL_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readPBLData(Path dataDir, LoaderProjectSettings project) throws IOException {
+        readPBLSpaceheatingAndResidentsData(dataDir, project);
+        readPBLHotWaterAndCookingData(dataDir, project);
+    }
+
+    protected void readPBLSpaceheatingAndResidentsData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(GENERIC_DATA_DIR, "data_households_PBL_2023", "pbl_spaceheating_and_residents")) {
             while (r.next()) {
-                c_lookupTablePBL_spaceHeatingAndResidents.add(PBLSpaceHeatingAndResidentsData.builder()
+                spaceHeatingAndResidentsLookupTablePBL.add(PBLSpaceHeatingAndResidentsData.builder()
                         .dwelling_type(PBLUtil.getPBLDwellingTypeOption(r.getIntN("dwelling_type")))
                         .construction_period(r.getIntN("construction_period"))
                         .ownership_type(PBLUtil.getPBLOwnershipTypeOption(r.getIntN("ownership_type")))
@@ -236,9 +256,12 @@ public class DataReader implements AutoCloseable {
                         .build());
             }
         }
+    }
+
+    protected void readPBLHotWaterAndCookingData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(GENERIC_DATA_DIR, "data_households_PBL_2023", "pbl_dhw_and_cooking")) {
             while (r.next()) {
-                c_lookupTablePBL_DHWAndCooking.add(PBLDHWAndCookingData.builder()
+                DHWAndCookingLookupTablePBL.add(PBLDHWAndCookingData.builder()
                         .construction_period(r.getIntN("construction_period"))
                         .surface_code(r.getIntN("surface_code"))
                         .household_size(r.getIntN("household_size"))
@@ -251,10 +274,12 @@ public class DataReader implements AutoCloseable {
 
     // ---------------------------------------------------------------- topology + assets
 
-    protected void setGridNode_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readGridNodeData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, GRIDNODES_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
-                if (!r.getBoolean("status")) continue;   // faithful to the original WHERE STATUS=TRUE
+                if (!r.getBoolean("status")) {
+                    continue;   // faithful to the original WHERE STATUS=TRUE
+                }
                 c_gridNode_data.add(GridNodeData.builder()
                         .gridnode_id(r.getString("gridnode_id"))
                         .fid(r.getString("fid"))
@@ -272,31 +297,35 @@ public class DataReader implements AutoCloseable {
     }
 
     /**
-     * 3D building shells, keyed on building_id, from an OPTIONAL Buildings3D_<project> file.
+     * 3D building shells, keyed on building_id, from an OPTIONAL Buildings3D_&lt;project&gt; file.
      * In its own file since Excel caps a cell at 32,767 characters and this geometry outgrows that.
      */
-    protected void setBuilding3D_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readBuilding3DData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BUILDINGS3D_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 String id = stripPanduid(r.getString("building_id"));
                 String wkt = r.getString("polygon_3d");
-                if (id != null && wkt != null) map_building3D.put(id, wkt);
+                if (id != null && wkt != null) {
+                    map_building3D.put(id, wkt);
+                }
             }
         }
     }
 
     /**
-     * Roof planes, grouped by building_id, from an OPTIONAL RoofSurfaces_<project> file.
+     * Roof planes, grouped by building_id, from an OPTIONAL RoofSurfaces_&lt;project&gt; file.
      * Its own file rather than columns on the Buildings sheet because a building has several roof
      * planes and that sheet is one row per address.
      * Rows arrive in file order and are kept in it. `plane_index` is read for traceability but the
      * engine identifies a plane by its position in the building's list.
      */
-    protected void setRoofSurface_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readRoofSurfaceData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, ROOFSURFACES_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 String id = stripPanduid(r.getString("building_id"));
-                if (id == null) continue;
+                if (id == null) {
+                    continue;
+                }
                 map_roofSurfaces
                         .computeIfAbsent(id, k -> new ArrayList<>())
                         .add(RoofSurfaceData.builder()
@@ -311,7 +340,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setBuildingData(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readBuildingData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BUILDINGS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 //Create the building data package
@@ -330,7 +359,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    //Used by setBuildingData to read the data and build the data records
+    //Used by readBuildingData to read the data and build the data records
     protected BuildingData f_buildingRecordBuilder(RowReader r) {
         String buildingId = stripPanduid(r.getString("building_id"));
         return  BuildingData.builder()
@@ -380,11 +409,11 @@ public class DataReader implements AutoCloseable {
                 .build();
     }
 
-    protected void setGCNeighbourhood_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readGCNeighbourhoodData(Path dataDir, LoaderProjectSettings project) throws IOException {
         c_GCNeighbourhood_data.addAll(gcNeighbourhoodDataReader.read(dataDir, project, c_solarfarm_data, c_windfarm_data));
     }
 
-    protected void setSolarfarm_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readSolarfarmData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, SOLARFARMS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_solarfarm_data.add(SolarfarmData.builder()
@@ -414,7 +443,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setWindfarm_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readWindfarmData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, WINDFARMS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_windfarm_data.add(WindfarmData.builder()
@@ -442,7 +471,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setElectrolyser_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readElectrolyserData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, ELECTROLYSERS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_electrolyser_data.add(ElectrolyserData.builder()
@@ -477,7 +506,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setBattery_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readBatteryData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BATTERIES_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_battery_data.add(BatteryData.builder()
@@ -506,7 +535,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setChargingstation_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readChargingstationData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
@@ -534,11 +563,13 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setNeighbourhood_data(Path dataDir, LoaderProjectSettings project, User user) throws IOException {
+    protected void readNeighbourhoodData(Path dataDir, LoaderProjectSettings project, User user) throws IOException {
         try (RowReader r = openRowFile(dataDir, NEIGHBOURHOOD_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 String code = r.getString("neighbourhoodcode");
-                if (!NBHIsActive(code, user)) continue;
+                if (!NBHIsActive(code, user)) {
+                    continue;
+                }
                 c_neighbourhood_data.add(NeighbourhoodData.builder()
                         .neighbourhoodcode(code)
                         .neighbourhoodname(r.getString("neighbourhoodname"))
@@ -552,7 +583,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setCable_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readCableData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, CABLES_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_cable_data.add(CableData.builder()
@@ -570,7 +601,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setParcel_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readParcelData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, PARCELS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_parcel_data.add(ParcelData.builder()
@@ -591,7 +622,7 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    protected void setParkingSpace_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readParkingSpaceData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, PARKING_SPACES_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_parkingSpace_data.add(ParkingSpaceData.builder()
@@ -621,9 +652,13 @@ public class DataReader implements AutoCloseable {
 
     protected static RowReader openRowFile(Path dataDir, String baseName, String sheetName) throws IOException {
         Path xlsx = dataDir.resolve(baseName + ".xlsx");
-        if (Files.exists(xlsx)) return RowReader.open(xlsx, sheetName);
+        if (Files.exists(xlsx)) {
+            return RowReader.open(xlsx, sheetName);
+        }
         Path csv = dataDir.resolve(baseName + ".csv");
-        if (Files.exists(csv)) return RowReader.open(csv);
+        if (Files.exists(csv)) {
+            return RowReader.open(csv);
+        }
         return RowReader.empty();
     }
 
@@ -633,9 +668,13 @@ public class DataReader implements AutoCloseable {
      */
     protected static ColumnReader openColumnFile(Path dataDir, String baseName, String sheetName) throws IOException {
         Path xlsx = dataDir.resolve(baseName + ".xlsx");
-        if (Files.exists(xlsx)) return ColumnReader.openExcel(xlsx, sheetName);
+        if (Files.exists(xlsx)) {
+            return ColumnReader.openExcel(xlsx, sheetName);
+        }
         Path csv = dataDir.resolve(baseName + ".csv");
-        if (Files.exists(csv)) return ColumnReader.openCsv(csv);
+        if (Files.exists(csv)) {
+            return ColumnReader.openCsv(csv);
+        }
         return ColumnReader.empty();
     }
 
@@ -653,7 +692,9 @@ public class DataReader implements AutoCloseable {
     // ---------------------------------------------------------------- NBH access
 
     protected boolean NBHIsActive(String NBHCode, User user) {
-        if (user.NBHAccessType() == OL_UserNBHAccessType.FULL) return true;
+        if (user.NBHAccessType() == OL_UserNBHAccessType.FULL) {
+            return true;
+        }
         return user.NBHAccessType() == OL_UserNBHAccessType.SPECIFIED
                 && user.accessibleNBH().contains(NBHCode);
     }
@@ -676,7 +717,9 @@ public class DataReader implements AutoCloseable {
     }
 
     public boolean f_isLocatedInActiveNBH(double lat, double lon, User user) {
-        if (user.NBHAccessType() == OL_UserNBHAccessType.FULL) return true;
+        if (user.NBHAccessType() == OL_UserNBHAccessType.FULL) {
+            return true;
+        }
         for (NeighbourhoodData activeNBH : c_neighbourhood_data) {
             throw new RuntimeException("FIX FOR NEW GIS SETUP");
             /*

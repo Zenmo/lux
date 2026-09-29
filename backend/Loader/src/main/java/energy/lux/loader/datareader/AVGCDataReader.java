@@ -147,7 +147,9 @@ public class AVGCDataReader {
         try (RowReader r = RowReader.openIfPresent(file)) {
             while (r.next()) {
                 String name = r.getString("name");
-                if (name != null) values.put(name, r.getString("value"));
+                if (name != null) {
+                    values.put(name, r.getString("value"));
+                }
             }
         } catch (IOException e) {
             throw new RuntimeException("Failed reading AVGC data from " + file, e);
@@ -157,7 +159,9 @@ public class AVGCDataReader {
 
     protected double getDouble(Map<String, String> values, String name) {
         String s = values.get(name);
-        if (s == null) throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        if (s == null) {
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        }
         return Double.parseDouble(s);
     }
 
@@ -167,13 +171,17 @@ public class AVGCDataReader {
 
     protected <E extends Enum<E>> E getEnum(Map<String, String> values, Class<E> cls, String name) {
         String s = values.get(name);
-        if (s == null) throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        if (s == null) {
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        }
         return Enum.valueOf(cls, s);
     }
 
     protected <T> T getMap(Map<String, String> values, String name, TypeReference<T> type) {
         String s = values.get(name);
-        if (s == null) throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        if (s == null) {
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+        }
         try { return JSON.readValue(s, type); } catch (JacksonException e) { throw new RuntimeException("Failed parsing JSON map '" + name + "' in AVGC_data", e); }
     }
 

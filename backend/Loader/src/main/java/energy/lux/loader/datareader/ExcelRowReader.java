@@ -41,8 +41,9 @@ class ExcelRowReader implements RowReader {
             throw new IOException("Invalid Excel format: " + file, e);
         }
         sheet = (sheetName != null) ? workbook.getSheet(sheetName) : workbook.getSheetAt(0);
-        if (sheet == null)
+        if (sheet == null) {
             throw new RuntimeException("Sheet '" + sheetName + "' not found in " + file);
+        }
 
         Row headerRow = sheet.getRow(0);
         if (headerRow != null) {
@@ -60,21 +61,27 @@ class ExcelRowReader implements RowReader {
     public boolean next() {
         while (++currentRowNum <= lastRowNum) {
             currentRow = sheet.getRow(currentRowNum);
-            if (currentRow != null) return true;
+            if (currentRow != null) {
+                return true;
+            }
         }
         return false;
     }
 
     private Cell cell(String column) {
         Integer idx = headerIndex.get(column);
-        if (idx == null) return null;
+        if (idx == null) {
+            return null;
+        }
         return currentRow.getCell(idx);  // returns null for absent cells (sparse rows)
     }
 
     @Override
     public String getString(String column) {
         Cell c = cell(column);
-        if (c == null || c.getCellType() == CellType.BLANK) return null;
+        if (c == null || c.getCellType() == CellType.BLANK) {
+            return null;
+        }
         switch (c.getCellType()) {
             case STRING:  return c.getStringCellValue();
             case NUMERIC: {
@@ -92,8 +99,12 @@ class ExcelRowReader implements RowReader {
     @Override
     public Double getDoubleN(String column) {
         Cell c = cell(column);
-        if (c == null || c.getCellType() == CellType.BLANK) return null;
-        if (c.getCellType() == CellType.NUMERIC) return c.getNumericCellValue();
+        if (c == null || c.getCellType() == CellType.BLANK) {
+            return null;
+        }
+        if (c.getCellType() == CellType.NUMERIC) {
+            return c.getNumericCellValue();
+        }
         if (c.getCellType() == CellType.STRING) {
             String s = c.getStringCellValue().trim();
             return s.isEmpty() ? null : Double.parseDouble(s);
@@ -104,7 +115,9 @@ class ExcelRowReader implements RowReader {
     @Override
     public double getDouble(String column) {
         Double v = getDoubleN(column);
-        if (v == null) throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank");
+        if (v == null) {
+            throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank");
+        }
         return v;
     }
 
@@ -117,22 +130,32 @@ class ExcelRowReader implements RowReader {
     @Override
     public int getInt(String column) {
         Integer v = getIntN(column);
-        if (v == null) throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank");
+        if (v == null) {
+            throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank");
+        }
         return v;
     }
 
     @Override
     public Boolean getBooleanN(String column) {
         Cell c = cell(column);
-        if (c == null || c.getCellType() == CellType.BLANK) return null;
+        if (c == null || c.getCellType() == CellType.BLANK) {
+            return null;
+        }
         switch (c.getCellType()) {
             case BOOLEAN: return c.getBooleanCellValue();
             case NUMERIC: return c.getNumericCellValue() != 0.0;
             case STRING: {
                 String s = c.getStringCellValue().trim().toLowerCase();
-                if (s.isEmpty())                                    return null;
-                if (s.equals("true")  || s.equals("1") || s.equals("yes")) return true;
-                if (s.equals("false") || s.equals("0") || s.equals("no"))  return false;
+                if (s.isEmpty()) {
+                    return null;
+                }
+                if (s.equals("true")  || s.equals("1") || s.equals("yes")) {
+                    return true;
+                }
+                if (s.equals("false") || s.equals("0") || s.equals("no")) {
+                    return false;
+                }
                 throw new RuntimeException("Cannot parse boolean '" + s + "' in column '" + column + "'");
             }
             default: return null;
@@ -142,7 +165,9 @@ class ExcelRowReader implements RowReader {
     @Override
     public boolean getBoolean(String column) {
         Boolean v = getBooleanN(column);
-        if (v == null) throw new RuntimeException("Expected boolean value in column '" + column + "' but cell was blank");
+        if (v == null) {
+            throw new RuntimeException("Expected boolean value in column '" + column + "' but cell was blank");
+        }
         return v;
     }
 

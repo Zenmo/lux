@@ -361,7 +361,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     private double getTimeSinceWeekStart_h(double time_h) {
-        double timeSinceWeekStart_h = (time_h + (timeParameters.getDayOfWeek1jan() - 1) * 24) % (7 * 24);
+        double timeSinceWeekStart_h = (time_h + timeParameters.getHoursSinceMondayAt1jan_h()) % (7 * 24);
         return timeSinceWeekStart_h;
     }
 

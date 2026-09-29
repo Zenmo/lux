@@ -107,15 +107,11 @@ public class ChargingStationBuilder {
      *  reference (branch B). The pool {@code db.c_chargerProfiles_data} is mutated by removal. */
     public List<J_ChargingSessionData> f_getChargerProfile(List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, LoaderRandom random, J_AVGC_data avgc_data) {
         List<J_ChargingSessionData> chargerProfile;
-        int randomIndex;
         if (c_chargerProfiles_data.size() > 0) {
-            randomIndex = random.uniformDiscr(0, c_chargerProfiles_data.size() - 1);
-            chargerProfile = f_createNewChargerProfile(c_chargerProfiles_data.get(randomIndex), random, avgc_data);
-            c_chargerProfiles_data.remove(randomIndex);
+            chargerProfile = f_createNewChargerProfile(random.removeRandom(c_chargerProfiles_data), random, avgc_data);
             energyModel.c_chargerProfiles.add(chargerProfile);
         } else {
-            randomIndex = random.uniformDiscr(0, energyModel.c_chargerProfiles.size() - 1);
-            chargerProfile = energyModel.c_chargerProfiles.get(randomIndex);
+            chargerProfile = random.getRandom(energyModel.c_chargerProfiles);
         }
         return chargerProfile;
     }

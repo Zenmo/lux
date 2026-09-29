@@ -38,7 +38,7 @@ public class IngestTest {
             assertTrue(z.c_houseBuilding_data.isEmpty(), "houseBuildings must stay empty for BUSINESSPARK (2-way split)");
 
             // ---- the 3D side-car reached the building rows ----
-            // This guards an ORDERING dependency that is otherwise silent. setBuilding3D_data fills
+            // This guards an ORDERING dependency that is otherwise silent. readBuilding3DData fills
             // map_building3D, and f_buildingRecordBuilder joins against it while building each (immutable)
             // BuildingData. Run the readers in the wrong order and every building quietly gets a null
             // polygon_3d -- no exception, just no 3D anywhere and an empty 3D view. A missing side-car is

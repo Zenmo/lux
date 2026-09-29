@@ -378,18 +378,18 @@ public class EnergyAssetCreator {
     }
 
     public J_ProfilePointer f_getDHWProfile(int numberOfResidents, EnergyModel energyModel, LoaderRandom random, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
-        List<DHWProfileData> unassignedProfiles = map_nrOfResidentsToDHWProfiles_data.get(numberOfResidents);
-        if (unassignedProfiles != null && !unassignedProfiles.isEmpty()) {
-            DHWProfileData dhwProfile = unassignedProfiles.remove(random.uniformDiscr(0, unassignedProfiles.size() - 1));
-            double offset_h = (energyModel.p_timeParameters.getDayOfWeek1jan() - 1) * 24.0;
+        List<DHWProfileData> unassignedProfiles = map_nrOfResidentsToDHWProfiles_data.getOrDefault(numberOfResidents, List.of());
+        if (!unassignedProfiles.isEmpty()) {
+            DHWProfileData dhwProfile = random.removeRandom(unassignedProfiles);
+            double offset_h = energyModel.p_timeParameters.getHoursSinceMondayAt1jan_h();
             J_ProfilePointer ppDHWProfile = EngineProfileBuilder.f_createProfilePointer(dhwProfile.DHWProfileID(), dhwProfile.getArgumentsArray(), dhwProfile.getValuesArray(), dhwProfile.profileUnits(), offset_h, energyModel.p_timeParameters);
             energyModel.map_nrOfResidentsToDHWprofiles.computeIfAbsent(numberOfResidents, k -> new ArrayList<>()).add(ppDHWProfile);
             energyModel.f_addProfile(ppDHWProfile);
             return ppDHWProfile;
         }
-        List<J_ProfilePointer> assignedProfiles = energyModel.map_nrOfResidentsToDHWprofiles.get(numberOfResidents);
-        if (assignedProfiles != null && !assignedProfiles.isEmpty()) {
-            return assignedProfiles.get(random.uniformDiscr(0, assignedProfiles.size() - 1));
+        List<J_ProfilePointer> assignedProfiles = energyModel.map_nrOfResidentsToDHWprofiles.getOrDefault(numberOfResidents, List.of());
+        if (!assignedProfiles.isEmpty()) {
+            return random.getRandom(assignedProfiles);
         }
         return null;
     }
