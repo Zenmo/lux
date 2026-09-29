@@ -64,7 +64,7 @@ public class HouseBuilder {
                                EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder,
                                J_AVGC_data avgc_data, LoaderRandom random,
                                List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,
-                               List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
+                               List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
@@ -165,7 +165,7 @@ public class HouseBuilder {
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
                     houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
                     energyModel, energyAssetCreator, avgc_data, random,
-                    lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking);
+                    lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking, map_nrOfResidentsToDHWProfiles_data);
 
             i++;
         }
@@ -191,7 +191,7 @@ public class HouseBuilder {
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                           J_AVGC_data avgc_data, LoaderRandom random,
                                           List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,
-                                          List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
+                                          List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
@@ -207,7 +207,7 @@ public class HouseBuilder {
         // car chain, in the RNG-correct source position (elec -> heat -> PV -> cars, Functions.java:3506-3526),
         // which shifts the seeded EV/car allocation vs the old electricity-only run: self-consistent + balance-
         // closing, but not yet AnyLogic-bit-equal (manifest replay waits on the golden master).
-        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random, lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking);
+        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random, lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking, map_nrOfResidentsToDHWProfiles_data);
 
         f_addPVToHouses(house, gn, energyModel, energyAssetCreator);
 
@@ -296,7 +296,7 @@ public class HouseBuilder {
 
     protected void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
                                          OL_HouseholdCookingMethod cookingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
-                                         J_AVGC_data avgc_data, LoaderRandom random, List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,  List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
+                                         J_AVGC_data avgc_data, LoaderRandom random, List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,  List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
         if (gasDemand_m3pa != null) {
@@ -340,7 +340,7 @@ public class HouseBuilder {
         // Add hot water demand
         double maxHotWaterDemand_kW = 0;
         if (hotWaterDemand_kWhpa > 0) {
-            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents, energyModel, random);
+            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents, energyModel, random, map_nrOfResidentsToDHWProfiles_data);
         }
 
         // Add cooking demand

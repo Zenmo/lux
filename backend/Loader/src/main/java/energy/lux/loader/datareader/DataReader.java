@@ -14,6 +14,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ParkingSpaceType;
+import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.User;
@@ -23,11 +24,14 @@ import energy.lux.loader.datarecords.CableData;
 import energy.lux.loader.datarecords.ChargerProfileData;
 import energy.lux.loader.datarecords.ChargingstationData;
 import energy.lux.loader.datarecords.CustomProfileData;
+import energy.lux.loader.datarecords.DHWProfileData;
 import energy.lux.loader.datarecords.DefaultProfilesData;
 import energy.lux.loader.datarecords.ElectrolyserData;
 import energy.lux.loader.datarecords.GCNeighbourhoodData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
+import energy.lux.loader.datarecords.PBLDHWAndCookingData;
+import energy.lux.loader.datarecords.PBLSpaceHeatingAndResidentsData;
 import energy.lux.loader.datarecords.ParcelData;
 import energy.lux.loader.datarecords.ParkingSpaceData;
 import energy.lux.loader.datarecords.RoofSurfaceData;
@@ -38,12 +42,17 @@ import energy.lux.loader.utils.PBLUtil;
 
 public class DataReader implements AutoCloseable {
 
+    public static final Path GENERIC_DATA_DIR = Path.of("backend/Loader/data");
+
     // Expected sheet name in the profiles Excel workbook.
     //private static final String PROFILES_SHEET = "profiles_2025";
 
     // The data collections
     public DefaultProfilesData defaultProfiles_data;
     public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
+    public final java.util.Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data = new java.util.HashMap<>();
+    public final List<PBLSpaceHeatingAndResidentsData> c_lookupTablePBL_spaceHeatingAndResidents = new ArrayList<>();
+    public final List<PBLDHWAndCookingData> c_lookupTablePBL_DHWAndCooking = new ArrayList<>();
     public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
     public final List<GCNeighbourhoodData> c_GCNeighbourhood_data = new ArrayList<>();
     public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
@@ -118,6 +127,8 @@ public class DataReader implements AutoCloseable {
             setDefaultProfiles_data(dataDir, project);
             setCustomProfiles_data(dataDir, project);
             setChargerProfiles_data(dataDir, project);
+            //setDHWProfile_data(dataDir, project); // Turned off for now: Adds 10 sec to start up for all models.
+            f_setPBL_data(dataDir, project);
             setGridNode_data(dataDir, project);
             setBuilding3D_data(dataDir, project);            // must precede setBuildingData
             setRoofSurface_data(dataDir, project);           // must precede setBuildingData
@@ -144,13 +155,11 @@ public class DataReader implements AutoCloseable {
 
     protected void setDefaultProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
 
-        Path genericDataDir = dataDir.getParent().resolve("data_Generic");
+        TextFile truckTripsCSV    = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputTruckTripPatterns.csv"));
+        TextFile householdTripsCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("AlbatrossProcessedVehicleTrips.csv"));
+        TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
-        TextFile truckTripsCSV    = textFileIfPresent(genericDataDir.resolve("inputTruckTripPatterns.csv"));
-        TextFile householdTripsCSV = textFileIfPresent(genericDataDir.resolve("AlbatrossProcessedVehicleTrips.csv"));
-        TextFile cookingPatternCSV = textFileIfPresent(genericDataDir.resolve("inputECookerPatterns.csv"));
-
-        try (ColumnReader r = openColumnFile(genericDataDir, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
+        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
             defaultProfiles_data = DefaultProfilesData.builder()
                     .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
@@ -178,13 +187,63 @@ public class DataReader implements AutoCloseable {
 
     /** Reads all columns from the charger profiles file — one ChargerProfileData per column. */
     protected void setChargerProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
-        Path genericDataDir = dataDir.getParent().resolve("data_Generic");
-
-        try (ColumnReader r = openColumnFile(genericDataDir, "ChargerProfile_data", "chargerprofiles")) {
+        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "ChargerProfile_data", "chargerprofiles")) {
             for (String col : r.columnNames()) {
                 c_chargerProfiles_data.add(ChargerProfileData.builder()
                         .chargerProfileID("ChargerProfile: " + col)
                         .valuesList(r.readStringColumn(col))
+                        .build());
+            }
+        }
+    }
+
+    protected void setDHWProfile_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "DHWProfiles_data", "dhw_profiles")) {
+            List<Double> arguments_hr = r.readColumn("t_h");
+            for (String col : r.columnNames()) {
+                if (!col.toLowerCase().startsWith("dhw")) continue;
+                List<Double> values = r.readColumn(col);
+                if (values.isEmpty()) continue;
+                map_nrOfResidentsToDHWProfiles_data.computeIfAbsent(getNrOfResidentsFromDHWColumn(col), k -> new ArrayList<>()).add(DHWProfileData.builder()
+                        .DHWProfileID(col)
+                        .arguments_hr(arguments_hr)
+                        .valuesList(values)
+                        .profileUnits(OL_ProfileUnits.KWHPQUARTERHOUR)
+                        .build());
+            }
+        }
+    }
+
+    protected static int getNrOfResidentsFromDHWColumn(String columnName) {
+        String suffix = columnName.substring(columnName.lastIndexOf('_') + 1);
+        if (!suffix.matches("\\d+p")) throw new RuntimeException("DHW profile column '" + columnName + "' does not end in _<residents>p");
+        return Integer.parseInt(suffix.substring(0, suffix.length() - 1));
+    }
+
+    protected void f_setPBL_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(GENERIC_DATA_DIR, "data_households_PBL_2023", "pbl_spaceheating_and_residents")) {
+            while (r.next()) {
+                c_lookupTablePBL_spaceHeatingAndResidents.add(PBLSpaceHeatingAndResidentsData.builder()
+                        .dwelling_type(PBLUtil.getPBLDwellingTypeOption(r.getIntN("dwelling_type")))
+                        .construction_period(r.getIntN("construction_period"))
+                        .ownership_type(PBLUtil.getPBLOwnershipTypeOption(r.getIntN("ownership_type")))
+                        .insulation_label(PBLUtil.getInsulationLabelOption(r.getString("insulation_label")))
+                        .regression_population(r.getIntN("regression_population"))
+                        .slope_space_heating_gas_m3pm2a(r.getDoubleN("slope_space_heating_gas_m3pm2a"))
+                        .constant_space_heating_gas_m3pa(r.getDoubleN("constant_space_heating_gas_m3pa"))
+                        .slope_residents(r.getDoubleN("slope_residents"))
+                        .constant_residents(r.getDoubleN("constant_residents"))
+                        .build());
+            }
+        }
+        try (RowReader r = openRowFile(GENERIC_DATA_DIR, "data_households_PBL_2023", "pbl_dhw_and_cooking")) {
+            while (r.next()) {
+                c_lookupTablePBL_DHWAndCooking.add(PBLDHWAndCookingData.builder()
+                        .construction_period(r.getIntN("construction_period"))
+                        .surface_code(r.getIntN("surface_code"))
+                        .household_size(r.getIntN("household_size"))
+                        .cooking_gas_demand_m3pa(r.getDoubleN("cooking_gas_demand_m3pa"))
+                        .dhw_gas_demand_m3pa(r.getDoubleN("dhw_gas_demand_m3pa"))
                         .build());
             }
         }
@@ -557,8 +616,12 @@ public class DataReader implements AutoCloseable {
      * Returns an empty reader if neither exists.
      */
     protected static RowReader openRowFile(Path dataDir, String baseName) throws IOException {
+        return openRowFile(dataDir, baseName, null);
+    }
+
+    protected static RowReader openRowFile(Path dataDir, String baseName, String sheetName) throws IOException {
         Path xlsx = dataDir.resolve(baseName + ".xlsx");
-        if (Files.exists(xlsx)) return RowReader.open(xlsx);
+        if (Files.exists(xlsx)) return RowReader.open(xlsx, sheetName);
         Path csv = dataDir.resolve(baseName + ".csv");
         if (Files.exists(csv)) return RowReader.open(csv);
         return RowReader.empty();

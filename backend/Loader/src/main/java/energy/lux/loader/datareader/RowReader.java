@@ -61,8 +61,12 @@ public interface RowReader extends AutoCloseable {
      * For Excel files, the first sheet is used.
      */
     static RowReader open(Path file) throws IOException {
+        return open(file, null);
+    }
+
+    static RowReader open(Path file, String sheetName) throws IOException {
         String name = file.getFileName().toString().toLowerCase();
-        if (name.endsWith(".xlsx")) return new ExcelRowReader(file);
+        if (name.endsWith(".xlsx")) return new ExcelRowReader(file, sheetName);
         if (name.endsWith(".csv"))  return new CsvRowReader(file);
         throw new IllegalArgumentException("Unsupported file format: " + file);
     }

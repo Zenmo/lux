@@ -33,7 +33,7 @@ public class AVGCDataReader {
     public AVGCDataReader() {}
 
     public J_AVGC_data buildAVGCData(LoaderProjectSettings project) {
-        Map<String, String> avgc = readAVGCValues(project.dataPath());
+        Map<String, String> avgc = readAVGCValues();
         J_AVGC_data.J_AVGC_dataBuilder avgcData = J_AVGC_data.builder();
         avgcData.defaultPVOrientation(getEnum(avgc, OL_PVOrientation.class, "defaultPVOrientation"));
         avgcData.avgUtilityConnectionCapacity_kW(getDouble(avgc, "avgUtilityConnectionCapacity_kW"));
@@ -141,8 +141,8 @@ public class AVGCDataReader {
 
     ////AVGC file reading
 
-    protected Map<String, String> readAVGCValues(Path dataPath) {
-        Path file = dataPath.getParent().resolve("data_Generic").resolve(AVGC_DATA_FILE_NAME + ".xlsx");
+    protected Map<String, String> readAVGCValues() {
+        Path file = DataReader.GENERIC_DATA_DIR.resolve(AVGC_DATA_FILE_NAME + ".xlsx");
         Map<String, String> values = new HashMap<>();
         try (RowReader r = RowReader.openIfPresent(file)) {
             while (r.next()) {

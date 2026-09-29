@@ -57,7 +57,7 @@ public class Loader {
     @lombok.Builder.Default
     private final SliderGCBuilder sliderGCBuilder = new SliderGCBuilder();
 
-    //AVGC data reader: Reads the J_AVGC_data values from the AVGC_data Excel in the shared data_Generic folder.
+    //AVGC data reader: Reads the J_AVGC_data values from the AVGC_data Excel in the Loader data folder.
     @lombok.Builder.Default
     private final AVGCDataReader avgcDataReader = new AVGCDataReader();
 
@@ -148,9 +148,7 @@ public class Loader {
         remainingTotalsManager = genericCompanyBuilder.f_createGenericCompanies(energyModel, SubScope.f_getBuildingsInSubScope(db.c_companyBuilding_data, GNIDsInScope, project), gisBuilder, energyAssetCreator, avgc_data, remainingTotalsManager, random);
         
         //Create houses
-        // PBL lookup tables: no reader yet (no PBL sheets in the datasets and use_pbl_data is hardcoded false in DataReader),
-        // so the PBL branch in f_addHeatAssetsToHouses never fires. Swap these two for the read lists once the sheets land.
-        houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder, avgc_data, random, List.of(), List.of());
+        houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder, avgc_data, random, db.c_lookupTablePBL_spaceHeatingAndResidents, db.c_lookupTablePBL_DHWAndCooking, db.map_nrOfResidentsToDHWProfiles_data);
 
         //Create neighbourhood GCs: empty for a project without a region model reader.
         gcNeighbourhoodBuilder.f_createGCNeighbourhoods(db.c_GCNeighbourhood_data, energyAssetCreator, gisBuilder, avgc_data, energyModel);

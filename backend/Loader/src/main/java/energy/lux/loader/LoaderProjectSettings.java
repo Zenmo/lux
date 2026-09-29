@@ -22,10 +22,7 @@ public abstract class LoaderProjectSettings {
 		//Zorm project names
 		String[] zorm_project_names;
 
-		// Base path of the HSQLDB dataset this project loads ("<...>/database/db", no extension). Read by
-		// DataReader.readDatabase, which also derives the sibling data_Generic folder from it. Was a separate
-		// Loader constructor argument until it moved here — a project and its dataset always travelled together.
-
+		//Base path of the dataset this project loads, read by DataReader.readDatabase.
 		Path dataPath;
 
 		//Project specific actors

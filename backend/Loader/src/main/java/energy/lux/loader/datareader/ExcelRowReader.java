@@ -28,6 +28,10 @@ class ExcelRowReader implements RowReader {
     private Row currentRow;
 
     ExcelRowReader(Path file) throws IOException {
+        this(file, null);
+    }
+
+    ExcelRowReader(Path file, String sheetName) throws IOException {
         try {
             // READ access: with the default READ_WRITE, close() re-serialises the whole
             // workbook back over the source file, which changes its bytes without changing
@@ -36,7 +40,9 @@ class ExcelRowReader implements RowReader {
         } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException e) {
             throw new IOException("Invalid Excel format: " + file, e);
         }
-        sheet = workbook.getSheetAt(0);
+        sheet = (sheetName != null) ? workbook.getSheet(sheetName) : workbook.getSheetAt(0);
+        if (sheet == null)
+            throw new RuntimeException("Sheet '" + sheetName + "' not found in " + file);
 
         Row headerRow = sheet.getRow(0);
         if (headerRow != null) {
