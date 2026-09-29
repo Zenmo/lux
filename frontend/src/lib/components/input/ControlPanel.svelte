@@ -198,6 +198,25 @@
     }
     const isRegionGroup = (id) => id.includes("_region_")
 
+    const ENUM_LAYOUT = {
+        region_ems: "radio",
+    }
+
+    let radioWarnings = $state({})
+    const isDisplayOnlyOption = (def, index) =>
+        (def.disabledOptions ?? []).includes(index)
+    function pickRadio(def, index) {
+        if (isDisplayOnlyOption(def, index)) {
+            radioWarnings[def.id] = true
+            return
+        }
+        radioWarnings[def.id] = false
+        if (index !== sliderValues[def.id]) {
+            sliderValues[def.id] = index
+            oncommit?.(def.id, index)
+        }
+    }
+
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
@@ -732,6 +751,48 @@
                                     info={sliderInfo(def)}
                                 />
                             </div>
+                        {:else if def.kind === "ENUM" && ENUM_LAYOUT[def.id] === "radio"}
+                            <div class="z1-ctl-main">
+                                <div class="z1-radio-label">{def.label}</div>
+                                <SegmentedControl
+                                    as="radio"
+                                    layout="column"
+                                    size="sm"
+                                    ariaLabel={def.label}
+                                    testid="z1-radio"
+                                    value={sliderValues[def.id]}
+                                    disabled={busy || !!def.disabled}
+                                    onselect={(index) => pickRadio(def, index)}
+                                    options={(def.options ?? []).map(
+                                        (label, index) => ({
+                                            value: index,
+                                            label,
+                                            icon: isDisplayOnlyOption(
+                                                def,
+                                                index,
+                                            )
+                                                ? "lock"
+                                                : undefined,
+                                            testid: "z1-radio-option",
+                                        }),
+                                    )}
+                                />
+                                {#if radioWarnings[def.id] && def.optionReason}
+                                    <p
+                                        class="z1-radio-warning"
+                                        role="alert"
+                                        data-testid="z1-radio-warning"
+                                    >
+                                        {def.optionReason}
+                                    </p>
+                                {/if}
+                            </div>
+                            <div class="z1-ctl-info">
+                                <InfoPopover
+                                    title={def.label}
+                                    info={sliderInfo(def)}
+                                />
+                            </div>
                         {:else if def.kind === "ENUM"}
                             <div class="z1-ctl-main">
                                 <Dropdown
@@ -1002,6 +1063,22 @@
     .z1-ctl-info {
         flex: none;
         padding-top: 2px;
+    }
+    .z1-radio-label {
+        margin-bottom: var(--lux-space-1);
+        font-size: var(--lux-text-sm);
+        font-weight: 600;
+        color: var(--lux-text);
+    }
+    .z1-radio-warning {
+        margin-top: var(--lux-space-2);
+        padding: var(--lux-space-2) var(--lux-space-3);
+        border-left: 3px solid var(--lux-warning-fg);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-warning-bg);
+        font-size: var(--lux-text-xs);
+        line-height: 1.4;
+        color: var(--lux-text);
     }
 
     /* Sub-heading inside a page. Pulled up by half the body's gap so it hugs the block of sliders it

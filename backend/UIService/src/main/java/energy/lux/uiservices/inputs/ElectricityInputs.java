@@ -1,6 +1,7 @@
 package energy.lux.uiservices.inputs;
 
 import energy.lux.uiservices.engineinterfaces.electricity.*;
+import energy.lux.uiservices.engineinterfaces.flex.RegionEMSRadioButton;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -287,7 +288,22 @@ public class ElectricityInputs {
         inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_SMALL_NB, "Klein (15m, 5kW)", 1000, RegionWindfarmSlider.SMALL_SCALE_WIND_POWER_KW));
         inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_MEDIUM_NB, "Middel (45m, 500kW)", 200, RegionWindfarmSlider.MEDIUM_SCALE_WIND_POWER_KW));
         inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_LARGE_NB, "Groot (90m, 3.6MW)", 100, RegionWindfarmSlider.LARGE_SCALE_WIND_POWER_KW));
+        inputObjects.add(createRegionGridBatteriesSlider());
+        inputObjects.add(createRegionCurtailmentCheckBox());
+        inputObjects.add(createRegionEMSRadioButton());
         return inputObjects;
+    }
+
+    public InputDef createRegionCurtailmentCheckBox() {
+        return new InputDef(ElectricitySliderIds.REGION_CURTAILMENT, "Curtailment opwek", "el_region_flex", 0, InputType.CHECKBOX, (m, gcs) -> RegionCurtailmentCheckBox.curtailmentActive(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionCurtailmentCheckBox.setCurtailment(m, v != 0, getActiveNeighborhoods(gcs)));
+    }
+
+    public InputDef createRegionGridBatteriesSlider() {
+        return new InputDef(ElectricitySliderIds.REGION_GRID_BATTERIES_MWH, "Buurtbatterijen", "el_region_flex", 0, 1000, 1, 0, "MWh", InputType.SLIDER, (m, gcs) -> RegionGridBatteriesSlider.gridBatteries_MWh(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionGridBatteriesSlider.f_setNBHGridBatteries(m, v * 1000, getActiveNeighborhoods(gcs)), null);
+    }
+
+    public InputDef createRegionEMSRadioButton() {
+        return new InputDef(ElectricitySliderIds.REGION_EMS, "Sturing", "el_region_flex", RegionEMSRadioButton.SIMPLE, InputType.ENUM, (m, gcs) -> RegionEMSRadioButton.emsOptionIndex(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionEMSRadioButton.setEMSFromOptionIndex(m, v, getActiveNeighborhoods(gcs)), RegionEMSRadioButton.EMS_LABELS, List.of(RegionEMSRadioButton.VARYING), RegionEMSRadioButton.WHY_VARYING);
     }
 
     public InputDef createRegionHouseholdRooftopPVSlider() {

@@ -70,6 +70,8 @@ data class CatalogSlider(
     val disabledReason: String? = null,
     /** Key into [CatalogResponse.infoTexts] — the help text itself is not duplicated per input. */
     val infoKey: String? = null,
+    val disabledOptions: List<Int> = emptyList(),
+    val optionReason: String? = null,
 )
 
 /**
