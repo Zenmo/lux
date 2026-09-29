@@ -21,8 +21,15 @@ public class J_FlexProfileManagementHeatprofileNBH implements I_FlexProfileManag
     private double[] flexProfileSetpointArrayHouseholds_fr;
     private double[] flexProfileSetpointArrayServices_fr;
     private int currentFlexProfileSetpointArrayIndex;
+    private boolean hasSetpointPlan = false;
     private double forecastingDuration_h = 24;
     private double maxFlexProfileShift_fr = 0.3;
+
+    //Stored states
+    private double[] flexProfileSetpointArrayHouseholdsStored_fr;
+    private double[] flexProfileSetpointArrayServicesStored_fr;
+    private int currentFlexProfileSetpointArrayIndexStored;
+    private boolean hasSetpointPlanStored;
 
     public J_FlexProfileManagementHeatprofileNBH() {
     }
@@ -39,13 +46,13 @@ public class J_FlexProfileManagementHeatprofileNBH implements I_FlexProfileManag
     }
 
     public void manageFlexProfiles(J_TimeVariables timeVariables) {
-        if (timeVariables.getT_h() % forecastingDuration_h == 0) {
+        if (!hasSetpointPlan || timeVariables.getT_h() % forecastingDuration_h == 0) {
             createNewFlexProfileSetpointArray(timeVariables);
         }
 
         J_HeatingManagementNeighborhood heatingManagementNBH = (J_HeatingManagementNeighborhood) gc.f_getHeatingManagement();
-        J_EAFlexProfile flexibleHeatProfileHouseholds = (J_EAFlexProfile) heatingManagementNBH.getHeatDemandProfile(OL_Sectors.HOUSEHOLDS, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
-        J_EAFlexProfile flexibleHeatProfileServices = (J_EAFlexProfile) heatingManagementNBH.getHeatDemandProfile(OL_Sectors.SERVICES, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+        J_EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.HOUSEHOLDS);
+        J_EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.SERVICES);
 
         gc.f_updateFlexAssetFlows(flexibleHeatProfileHouseholds, flexProfileSetpointArrayHouseholds_fr[currentFlexProfileSetpointArrayIndex], timeVariables);
         gc.f_updateFlexAssetFlows(flexibleHeatProfileServices, flexProfileSetpointArrayServices_fr[currentFlexProfileSetpointArrayIndex], timeVariables);
@@ -58,13 +65,16 @@ public class J_FlexProfileManagementHeatprofileNBH implements I_FlexProfileManag
 
         double[] nettoBalanceForecastElectricity_kW = gc.f_getFixedAssetForecast(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h, OL_EnergyCarriers.ELECTRICITY, timeParameters);
 
-        J_EAFlexProfile flexibleHeatProfileHouseholds = (J_EAFlexProfile) heatingManagementNBH.getHeatDemandProfile(OL_Sectors.HOUSEHOLDS, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
-        J_EAFlexProfile flexibleHeatProfileServices = (J_EAFlexProfile) heatingManagementNBH.getHeatDemandProfile(OL_Sectors.SERVICES, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+        J_EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.HOUSEHOLDS);
+        J_EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.SERVICES);
 
         double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h);
         double[] originalFlexprofileNettoHeatBalanceServices_kW = flexibleHeatProfileServices.getForecast_kW(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h);
 
         J_EAConversionHeatPump heatPump = (J_EAConversionHeatPump) findFirst(gc.c_heatingAssets, asset -> asset instanceof J_EAConversionHeatPump);
+        if (heatPump == null) {
+            throw new RuntimeException("J_FlexProfileManagementHeatprofileNBH active at GC " + gc.p_gridConnectionID + " without a heatpump being present!");
+        }
         double[] invCOP = new double[numberOfTimeSteps];
         J_ProfilePointer ambientTemperatures = gc.energyModel.pp_ambientTemperature_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
@@ -107,8 +117,17 @@ public class J_FlexProfileManagementHeatprofileNBH implements I_FlexProfileManag
         }
 
         this.currentFlexProfileSetpointArrayIndex = 0;
+        this.hasSetpointPlan = true;
         this.flexProfileSetpointArrayHouseholds_fr = flexProfileSetpointArrayHouseholds_fr;
         this.flexProfileSetpointArrayServices_fr = flexProfileSetpointArrayServices_fr;
+    }
+
+    private J_EAFlexProfile flexibleHeatProfile(J_HeatingManagementNeighborhood heatingManagementNBH, OL_Sectors sector) {
+        I_ProfileAsset heatDemandProfile = heatingManagementNBH.getHeatDemandProfile(sector, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+        if (!(heatDemandProfile instanceof J_EAFlexProfile flexibleHeatProfile)) {
+            throw new RuntimeException("J_FlexProfileManagementHeatprofileNBH active at GC " + gc.p_gridConnectionID + " but the " + sector + " heatpump heat demand profile is not a J_EAFlexProfile!");
+        }
+        return flexibleHeatProfile;
     }
 
     private double[] solveWaterFill(double[] base, double[] flexElec, double[] heat, int n) {
@@ -174,9 +193,18 @@ public class J_FlexProfileManagementHeatprofileNBH implements I_FlexProfileManag
     }
 
     public void storeStatesAndReset() {
+        this.flexProfileSetpointArrayHouseholdsStored_fr = this.flexProfileSetpointArrayHouseholds_fr;
+        this.flexProfileSetpointArrayServicesStored_fr = this.flexProfileSetpointArrayServices_fr;
+        this.currentFlexProfileSetpointArrayIndexStored = this.currentFlexProfileSetpointArrayIndex;
+        this.hasSetpointPlanStored = this.hasSetpointPlan;
+        this.hasSetpointPlan = false;
     }
 
     public void restoreStates() {
+        this.flexProfileSetpointArrayHouseholds_fr = this.flexProfileSetpointArrayHouseholdsStored_fr;
+        this.flexProfileSetpointArrayServices_fr = this.flexProfileSetpointArrayServicesStored_fr;
+        this.currentFlexProfileSetpointArrayIndex = this.currentFlexProfileSetpointArrayIndexStored;
+        this.hasSetpointPlan = this.hasSetpointPlanStored;
     }
 
     @Override

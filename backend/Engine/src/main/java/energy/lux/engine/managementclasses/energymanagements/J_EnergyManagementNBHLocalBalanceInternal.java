@@ -29,11 +29,12 @@ import java.util.*;
 public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManagement {
     private GridConnection GC;
     private J_TimeParameters timeParameters;
-    List<Class<? extends I_AssetManagement>> internalAssetManagements = new ArrayList<>(Arrays.asList(I_ChargingManagement.class, I_BatteryManagement.class, I_CurtailManagement.class, I_FlexProfileManagement.class));
+    List<Class<? extends I_AssetManagement>> internalAssetManagements = new ArrayList<>(Arrays.asList(I_ChargingManagement.class, I_BatteryManagement.class, I_FlexProfileManagement.class));
     List<Class<? extends I_AssetManagement>> supportedExternalAssetManagements = new ArrayList<>(Arrays.asList(J_HeatingManagementNeighborhood.class, I_BackupGeneratorManagement.class, I_CurtailManagement.class));
     Map<Class<? extends I_AssetManagement>, I_AssetManagement> activeExternalAssetManagements = new HashMap();
     boolean isChecked = false;
     private int currentSetpointArrayIndex;
+    private boolean hasSetpointPlan = false;
     private double forecastingDuration_h = 24;
 
     //Flex profile
@@ -47,6 +48,13 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
     //Battery management
     private double[] batteryProfileSetpointArray_kW;
 
+    //Stored states
+    private int currentSetpointArrayIndexStored;
+    private boolean hasSetpointPlanStored;
+    private Map<J_EAFlexProfile, double[]> flexProfileSetpointArrayMapStored_fr;
+    private Map<I_ChargingRequest, double[]> chargerSetpointArrayMapStored_kW;
+    private double[] batteryProfileSetpointArrayStored_kW;
+
     public J_EnergyManagementNBHLocalBalanceInternal() {
     }
 
@@ -59,13 +67,13 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         if (!isChecked) {
             this.checkConfiguration(GC.c_flexAssets);
         }
-        if (batteryProfileSetpointArray_kW == null || timeVariables.getT_h() % forecastingDuration_h == 0) {
+        if (!hasSetpointPlan || timeVariables.getT_h() % forecastingDuration_h == 0) {
             createNewFlexAssetsSetpointArrays(timeVariables);
         }
 
         if (this.getExternalAssetManagement(I_HeatingManagement.class) != null) {
-            J_EAFlexProfile flexibleHeatProfileHouseholds = (J_EAFlexProfile) ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(I_HeatingManagement.class)).getHeatDemandProfile(OL_Sectors.HOUSEHOLDS, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
-            J_EAFlexProfile flexibleHeatProfileServices = (J_EAFlexProfile) ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(I_HeatingManagement.class)).getHeatDemandProfile(OL_Sectors.SERVICES, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+            J_EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(OL_Sectors.HOUSEHOLDS);
+            J_EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(OL_Sectors.SERVICES);
 
             GC.f_updateFlexAssetFlows(flexibleHeatProfileHouseholds, flexProfileSetpointArrayMap_fr.get(flexibleHeatProfileHouseholds)[currentSetpointArrayIndex], timeVariables);
             GC.f_updateFlexAssetFlows(flexibleHeatProfileServices, flexProfileSetpointArrayMap_fr.get(flexibleHeatProfileServices)[currentSetpointArrayIndex], timeVariables);
@@ -100,13 +108,16 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         if (GC.f_getHeatingManagement() != null) {
             J_HeatingManagementNeighborhood heatingManagementNBH = (J_HeatingManagementNeighborhood) GC.f_getHeatingManagement();
 
-            J_EAFlexProfile flexibleHeatProfileHouseholds = (J_EAFlexProfile) ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(I_HeatingManagement.class)).getHeatDemandProfile(OL_Sectors.HOUSEHOLDS, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
-            J_EAFlexProfile flexibleHeatProfileServices = (J_EAFlexProfile) ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(I_HeatingManagement.class)).getHeatDemandProfile(OL_Sectors.SERVICES, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+            J_EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(OL_Sectors.HOUSEHOLDS);
+            J_EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(OL_Sectors.SERVICES);
 
             double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h);
             double[] originalFlexprofileNettoHeatBalanceServices_kW = flexibleHeatProfileServices.getForecast_kW(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h);
 
             J_EAConversionHeatPump heatPump = (J_EAConversionHeatPump) findFirst(GC.c_heatingAssets, asset -> asset instanceof J_EAConversionHeatPump);
+            if (heatPump == null) {
+                throw new RuntimeException("J_EnergyManagementNBHLocalBalanceInternal active at GC " + GC.p_gridConnectionID + " with heat flex but without a heatpump being present!");
+            }
             double[] invCOP = new double[numberOfTimeSteps];
             J_ProfilePointer ambientTemperatures = GC.energyModel.pp_ambientTemperature_degC;
             for (int i = 0; i < numberOfTimeSteps; i++) {
@@ -268,6 +279,15 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         }
 
         this.currentSetpointArrayIndex = 0;
+        this.hasSetpointPlan = true;
+    }
+
+    private J_EAFlexProfile flexibleHeatProfile(OL_Sectors sector) {
+        I_ProfileAsset heatDemandProfile = ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(I_HeatingManagement.class)).getHeatDemandProfile(sector, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+        if (!(heatDemandProfile instanceof J_EAFlexProfile flexibleHeatProfile)) {
+            throw new RuntimeException("J_EnergyManagementNBHLocalBalanceInternal active at GC " + GC.p_gridConnectionID + " but the " + sector + " heatpump heat demand profile is not a J_EAFlexProfile!");
+        }
+        return flexibleHeatProfile;
     }
 
     private double[] solveWaterFill(double[] base, double[] flexElec, double[] heat, int n) {
@@ -563,10 +583,21 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
     }
 
     public void storeStatesAndReset() {
+        this.currentSetpointArrayIndexStored = this.currentSetpointArrayIndex;
+        this.hasSetpointPlanStored = this.hasSetpointPlan;
+        this.flexProfileSetpointArrayMapStored_fr = this.flexProfileSetpointArrayMap_fr;
+        this.chargerSetpointArrayMapStored_kW = this.chargerSetpointArrayMap_kW;
+        this.batteryProfileSetpointArrayStored_kW = this.batteryProfileSetpointArray_kW;
+        this.hasSetpointPlan = false;
         activeExternalAssetManagements.values().forEach(subManagement -> subManagement.storeStatesAndReset());
     }
 
     public void restoreStates() {
+        this.currentSetpointArrayIndex = this.currentSetpointArrayIndexStored;
+        this.hasSetpointPlan = this.hasSetpointPlanStored;
+        this.flexProfileSetpointArrayMap_fr = this.flexProfileSetpointArrayMapStored_fr;
+        this.chargerSetpointArrayMap_kW = this.chargerSetpointArrayMapStored_kW;
+        this.batteryProfileSetpointArray_kW = this.batteryProfileSetpointArrayStored_kW;
         activeExternalAssetManagements.values().forEach(subManagement -> subManagement.restoreStates());
     }
 
