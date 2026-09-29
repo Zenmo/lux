@@ -441,6 +441,9 @@ public class EnergyModel extends Agent {
     // Paused
     // GridConnections are not operated or counted towards totals.
     public ArrayList<GridConnection> c_pausedGridConnections = new ArrayList<>();
+    // The last number each kind of drawn connection was given (see CustomGridConnections), so the name of a
+    // removed one is never handed out again. It is part of the model, so a saved model keeps counting where it was.
+    public LinkedHashMap<String, Integer> customGridConnectionNumbers = new LinkedHashMap<>();
     public ArrayList<J_ProfilePointer> c_profiles = new ArrayList<>();
     public ArrayList<J_ProfileForecaster> c_forecasts = new ArrayList<>();
     public ArrayList<List<J_ChargingSessionData>> c_chargerProfiles = new ArrayList<>();
