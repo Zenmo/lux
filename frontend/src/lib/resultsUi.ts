@@ -24,6 +24,7 @@ import type {
 } from "./charts.js"
 import { t, type LabelKey } from "./i18n/labels"
 import type { DimCtx } from "./resultsBar"
+import type { PeakPeriods } from "./resultsData"
 
 export interface TimeParams {
     steps: number
@@ -74,6 +75,7 @@ export interface UiData {
     scenario: string
     kpis: KpiRows
     yearBalance_kW?: number[]
+    peaks?: PeakPeriods
     summerWeek?: WeekSlice
     winterWeek?: WeekSlice
     sankey?: SankeyData

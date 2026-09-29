@@ -54,6 +54,12 @@ export interface FixedWeeks {
     summer_h: number | null
     winter_h: number | null
 }
+export interface PeakPeriods {
+    offtakeWeek_h?: number | null
+    offtakeDay_h?: number | null
+    feedinWeek_h?: number | null
+    feedinDay_h?: number | null
+}
 export function fixedWeeksOf(
     batteries:
         | {
@@ -67,32 +73,6 @@ export function fixedWeeksOf(
         summer_h: batteries?.summerWeek?.weekStart_h ?? null,
         winter_h: batteries?.winterWeek?.weekStart_h ?? null,
     }
-}
-
-export function peakDayStart(
-    balance: readonly number[],
-    resolution: number,
-    direction: "delivery" | "feedin",
-): number | null {
-    const perDay = Math.round(24 / resolution)
-    if (balance.length < perDay) {
-        return null
-    }
-    let best = 0
-    for (let i = 1; i < balance.length; i++) {
-        const value = balance[i]
-        if (!isFinite(value)) {
-            continue
-        }
-        if (
-            direction === "delivery"
-                ? value > balance[best]
-                : value < balance[best]
-        ) {
-            best = i
-        }
-    }
-    return Math.min(Math.floor(best / perDay) * perDay, balance.length - perDay)
 }
 
 export function fixedDayIndex(
@@ -160,6 +140,7 @@ export function resolveWin(
     balance: readonly number[] | null | undefined,
     resolution: number,
     fixed?: FixedWeeks | null,
+    peaks?: PeakPeriods | null,
 ): Win | null {
     const series = balance || []
     const week = Math.round(168 / resolution)
@@ -189,35 +170,26 @@ export function resolveWin(
             samples: day,
         }
     }
+    const at = (
+        start_h: number | null | undefined,
+        samples: number,
+    ): Win | null =>
+        start_h == null || !isFinite(start_h) || series.length < samples
+            ? null
+            : { from: Math.round(start_h / resolution), samples }
     // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
     // reader is looking for anyway: the week and the day of the highest offtake.
-    if (period === "week") {
-        const start = peakWeekStartIndex(
-            series as number[],
-            resolution,
-            "delivery",
-        )
-        return start == null ? null : { from: start, samples: week }
+    if (period === "week" || period === "pwWinter") {
+        return at(peaks?.offtakeWeek_h, week)
     }
-    if (period === "oneDay") {
-        const start = peakDayStart(series, resolution, "delivery")
-        return start == null ? null : { from: start, samples: day }
+    if (period === "oneDay" || period === "pdWinter") {
+        return at(peaks?.offtakeDay_h, day)
     }
-    if (period === "pwWinter" || period === "pwZomer") {
-        const start = peakWeekStartIndex(
-            series as number[],
-            resolution,
-            period === "pwWinter" ? "delivery" : "feedin",
-        )
-        return start == null ? null : { from: start, samples: week }
+    if (period === "pwZomer") {
+        return at(peaks?.feedinWeek_h, week)
     }
-    if (period === "pdWinter" || period === "pdZomer") {
-        const start = peakDayStart(
-            series,
-            resolution,
-            period === "pdWinter" ? "delivery" : "feedin",
-        )
-        return start == null ? null : { from: start, samples: day }
+    if (period === "pdZomer") {
+        return at(peaks?.feedinDay_h, day)
     }
     return null
 }
