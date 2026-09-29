@@ -1354,6 +1354,10 @@ export const LABELS = {
         nl: "Sluiten",
         en: "Close",
     },
+    "common.ok": {
+        nl: "OK",
+        en: "OK",
+    },
 
     // --- Shared words — months, directions, units used by several screens --------------------
     "common.month.short.1": {

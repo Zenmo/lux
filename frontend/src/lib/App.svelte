@@ -3043,6 +3043,7 @@
                         onsavescenario={onSaveScenario}
                         {savingScenario}
                         {saveScenarioError}
+                        ondismisssaveerror={() => (saveScenarioError = null)}
                         {busy}
                         {stagedScenario}
                         onehub={setEHubOpen}

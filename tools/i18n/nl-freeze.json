@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1114,
-  "digest": "38818701481fad6efcd00981e09344da724f8261f8c9ee42500808139a0d23c1",
+  "rowCount": 1115,
+  "digest": "d1601d3ff7161c406b96fa7bea8f3acf1251de56edd011152769707f8da042d2",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -297,6 +297,7 @@
     "info.button.explain": "6f137278c87fbc7e96762d44bf7c2d2fa9fc415225672df0948dc06ee55fbd15",
     "info.dialog.explain": "3d72d6b39382a9920cdf28feef5356b3b0b890e292a0bc3e2d0886a774bb702c",
     "common.close": "5a468430f8781796cb0380c01990cef2903893bc452eb721a4f4a2141356b450",
+    "common.ok": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
     "common.month.short.1": "5c5db120cb11bee138ff3143edcbedaead684de7a0ba140e12287d436c5dc487",
     "common.month.short.2": "caf71b3f582dbfc33256782f4539ef3787b93b278d08e0c3c6a26243370e0a33",
     "common.month.short.3": "c1a09749d74ead248cd7e4f0c6b1850a5b82b22b23551d24b46896d3840a9213",

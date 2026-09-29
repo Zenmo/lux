@@ -31,6 +31,7 @@
         onsavescenario = undefined,
         savingScenario = false,
         saveScenarioError = null,
+        ondismisssaveerror = undefined,
         busy = false,
         stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
         // E-hub is a TYPE like the other three: choosing it fills the context card with e-hub content
@@ -450,6 +451,15 @@
         }
     }
 
+    function portal(node) {
+        document.body.appendChild(node)
+        return { destroy: () => node.remove() }
+    }
+
+    function focusOnMount(node) {
+        node.focus()
+    }
+
     function closeNaming() {
         namingScenario = false
         confirmOverwrite = null
@@ -616,11 +626,32 @@
             </form>
         {/if}
         {#if saveScenarioError}
-            <p class="z1-save-error" role="alert" data-testid="z1-save-error">
-                {tf("controls.saveScenario.failed", {
-                    error: saveScenarioError,
-                })}
-            </p>
+            <div class="z1-popup-scrim" role="presentation" use:portal>
+                <div
+                    class="z1-popup"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-describedby="z1-save-error-text"
+                    data-testid="z1-save-error"
+                >
+                    <p class="z1-popup-text" id="z1-save-error-text">
+                        {tf("controls.saveScenario.failed", {
+                            error: saveScenarioError,
+                        })}
+                    </p>
+                    <div class="z1-popup-actions">
+                        <button
+                            type="button"
+                            class="z1-save z1-save--go"
+                            data-testid="z1-save-error-ok"
+                            use:focusOnMount
+                            onclick={() => ondismisssaveerror?.()}
+                        >
+                            {t("common.ok")}
+                        </button>
+                    </div>
+                </div>
+            </div>
         {/if}
         <!-- Long scenario names, so the choice list stacks vertically; each row's info button rides along
          in the `after` snippet so it stays inside the same box as its segment. Full-bleed rows (no card
@@ -1106,13 +1137,40 @@
         justify-content: flex-end;
         gap: var(--lux-space-1);
     }
-    .z1-save-error {
+    .z1-popup-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: var(--lux-z-drawer);
+        display: grid;
+        place-items: center;
+        padding: var(--lux-space-4);
+        background: color-mix(in srgb, var(--lux-bg) 45%, transparent);
+    }
+    .z1-popup {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-3);
+        width: min(360px, 100%);
+        padding: var(--lux-space-4);
+        border: 1px solid
+            color-mix(
+                in srgb,
+                var(--lux-warning-dialog-fg) 25%,
+                var(--lux-warning-dialog-bg)
+            );
+        border-radius: var(--lux-radius-md);
+        background: var(--lux-warning-dialog-bg);
+        box-shadow: var(--lux-shadow-3);
+    }
+    .z1-popup-text {
         margin: 0;
-        padding: var(--lux-space-2) var(--lux-space-4);
-        border-bottom: 1px solid var(--lux-border);
-        font-size: var(--lux-text-xs);
-        line-height: 1.35;
-        color: var(--lux-danger-fg);
+        font-size: var(--lux-text-sm);
+        line-height: 1.4;
+        color: var(--lux-warning-dialog-fg);
+    }
+    .z1-popup-actions {
+        display: flex;
+        justify-content: flex-end;
     }
 
     /* Scenario's own quiet caption — deliberately NOT kept in sync with ChartView's `.rc-title` anymore
