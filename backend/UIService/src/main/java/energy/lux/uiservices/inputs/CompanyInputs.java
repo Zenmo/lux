@@ -6,7 +6,6 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementMaxAvailablePower;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
-import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyBatterySlider;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVSlider;
 import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
@@ -35,16 +34,10 @@ public final class CompanyInputs {
     private static final double SAVINGS_MIN = -50;
     private static final double SAVINGS_MAX = 50;
     /**
-     * The scenario radio, applied by {@link #applyValues} but not modelled here.
+     * The scenario radio, applied by {@link #applyValue} but not modelled here.
      */
     public static final String SCENARIO_RADIO_ID = "rb_scenariosPrivateUI";
 
-    private static final List<OL_GridConnectionHeatingType> HEATING_OPTIONS = List.of(
-            OL_GridConnectionHeatingType.GAS_BURNER,
-            OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-            OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-            OL_GridConnectionHeatingType.DISTRICTHEAT
-    );
     private static final int HEATING_CUSTOM = 4;
     private static final String WHY_HEATING_CUSTOM =
             "\"Custom\" is geen optie die geselecteerd kan worden voor bedrijven. Deze optie is gereserveerd voor"
@@ -61,42 +54,6 @@ public final class CompanyInputs {
             Map.entry("sl_hydrogenTrucksCompany", "Trucks — Waterstof"),
             Map.entry("sl_petroleumFuelTrucksCompany", "Trucks — Fossiele brandstof")
     );
-    /**
-     * TODO: Remove this ordering? We don't want to allow the user to 'batch apply',
-     * in our own tests we can avoid it ourselves? Maybe replace it with an error
-     * if you apply a scenario change in batch with other changes,
-     * or multiple vehicle fuel changes of the same vehicle type.
-     */
-    /**
-     * The scenario radio must run first: {@code CompanyScenarioEffects.applyCurrentToCompany}/{@code applyFutureToCompany} write the
-     * heating type, all three capacities, PV, battery, curtailment, the savings sliders and the whole fleet, so
-     * a slider in the same batch has to land after it or be silently overwritten. The other ten are the
-     * screen's group order — reproducibility, not a verified dependency.
-     *
-     * <p>The nine vehicle sliders run last in ALPHABETICAL id order, which matches neither the screen
-     * (class-then-fuel) nor the source's H2-before-EV-per-class ("VOLGORDE BELANGRIJK", quirk #7 in
-     * {@link VehicleScenario}). Each setter converts vehicles BETWEEN fuels within a class, so a batch touching
-     * two sliders of one class can land differently than the source would. FLAGGED, not changed.
-     */
-    private static final List<String> APPLY_ORDER = buildApplyOrder();
-
-    private static List<String> buildApplyOrder() {
-        List<String> order = new ArrayList<>(List.of(
-                SCENARIO_RADIO_ID,
-                "sl_GCCapacityCompany",
-                "sl_GCCapacityCompany_Feedin",
-                "cb_curtailmentCompany",
-                "sl_rooftopPVCompany",
-                "sl_batteryCompany",
-                "sl_electricityDemandCompanyReduction",
-                "rb_heatingTypePrivateUI",
-                "sl_heatDemandCompanyReduction",
-                "sl_mobilityDemandCompanyReduction",
-                "cb_smartChargingCompany"
-        ));
-        order.addAll(VEHICLE_LABELS.keySet().stream().sorted().toList());
-        return List.copyOf(order);
-    }
 
     private final List<InputDef> inputObjects;
     private final Map<String, InputDef> byId;
@@ -322,120 +279,66 @@ public final class CompanyInputs {
 
     // ------------------------------------------------------------------ apply
     /**
-     * Apply a batch of company-control values to one connection.
+     * Apply one company-control value to one connection. Does not rapid run, but does update asset metadata.
+     * Unknown and display-only ids are ignored.
      *
-     * <p>Unknown ids and ids whose control is display-only are IGNORED — the frontend never sends them, and a
-     * hand-crafted request cannot reach unported physics through this door. Does NOT recompute; the server
-     * batches one {@code f_runRapidSimulation}.
-     *
-     * <p><b>Deliberately NOT {@link InputCatalog#applyValue}.</b> That one applies a single value and returns void.
-     * This one pre-validates and rejects the WHOLE batch before touching the model
-     * ({@link #rejectImpossibleCapacities}, {@link #rejectUndefinedChoices}), applies in a fixed order
-     * ({@link #APPLY_ORDER}) and echoes what it applied.
-     *
-     * <p><b>The scenario radio is handled here but not defined here</b>, because per-company scenarios have not
-     * been reworked yet. It must run first, and it is the one control whose "applied" echo can overstate what
-     * happened: for a connection with no scenario record, {@code applyCurrentToCompany}/{@code applyFutureToCompany}
-     * return early and this still reports the id as applied.
-     *
-     * @return the ids that were actually applied, in application order
+     * @return whether anything was applied
      */
-    public List<String> applyValues(EnergyModel em, GridConnection gc, Map<String, Double> values) {
-        rejectImpossibleCapacities(gc, values);
-        rejectUndefinedChoices(values);
-        List<GridConnection> one = List.of(gc);
-        List<String> applied = new ArrayList<>();
-        for (String id : APPLY_ORDER) {
-            Double v = values.get(id);
-            if (v == null) {
-                continue;
+    public boolean applyValue(EnergyModel em, String inputId, double value, GridConnection gc) {
+        if (SCENARIO_RADIO_ID.equals(inputId)) {
+            applyScenarioRadio(em, gc, value);
+        } else {
+            InputDef def = byId.get(inputId);
+            if (def == null || def.effect() == null) {
+                return false;
             }
-            if (SCENARIO_RADIO_ID.equals(id)) {
-                applyScenarioRadio(em, gc, v);
-            } else {
-                // A throw from a vehicle slider's guard leaves the metadata refresh below unreached. That is the
-                // one place this differs from the pre-refactor loop, and it is on a path that aborts the whole
-                // response anyway — the connection is half-converted either way, which is what the message says.
-                byId.get(id).effect().apply(em, v, one);
-            }
-            // faithful: f_resetSettings refreshes activeAssetFlows per effect
-            em.f_updateActiveAssetsMetaData();
-            applied.add(id);
+            rejectImpossibleCapacity(gc, inputId, value);
+            rejectRefusedOption(def, value);
+            def.effect().apply(em, value, List.of(gc));
         }
-        return applied;
+        em.f_updateActiveAssetsMetaData();
+        return true;
     }
 
     /**
      * The per-company scenario radio: 0 applies the connection's current plan, 1 its future plan.
      */
     private static void applyScenarioRadio(EnergyModel em, GridConnection gc, double value) {
-        if ((int) Math.round(value) == 0) {
+        int preset = (int) Math.round(value);
+        if (preset == 0) {
             CompanyScenarioEffects.applyCurrentToCompany(em, gc);
-        } else {
+        } else if (preset == 1) {
             CompanyScenarioEffects.applyFutureToCompany(em, gc);
+        } else {
+            throw new IllegalArgumentException(SCENARIO_RADIO_ID + " = " + preset + " is outside [0, 1]");
         }
     }
 
     /**
-     * Refuse a whole batch BEFORE touching the model when it asks for a contracted capacity above the physical
-     * one.
-     *
-     * <p><b>Why this guard is here and not left to the engine.</b> {@code J_ConnectionMetaData.setCapacities_kW}
-     * writes its three fields FIRST and throws its "can never be higher than physical" check AFTERWARDS, so a
-     * rejected write leaves the connection carrying the impossible capacity and skips the parent-coop
-     * propagation. That is a real wart in engine code we port verbatim and do not fix. This layer therefore
-     * never hands the setter a value it will reject: the same bound the source's own slider enforces
-     * ({@code f_setGCCapacitySliderPresets}: max = the physical capacity), applied before any mutation so a
-     * multi-control batch is all-or-nothing.
-     *
-     * <p>Measured against the LIVE physical capacity rather than the baseline's, because that is the number
-     * the engine's own check will use.
+     * Checked here because the engine checks too late: {@code J_ConnectionMetaData.setCapacities_kW} writes the
+     * new capacity first and only then throws, leaving the impossible value on the connection.
      */
-    private static void rejectImpossibleCapacities(GridConnection gc, Map<String, Double> values) {
-        double physical = gc.v_liveConnectionMetaData.getPhysicalCapacity_kW();
-        for (String id : List.of("sl_GCCapacityCompany", "sl_GCCapacityCompany_Feedin")) {
-            Double v = values.get(id);
-            if (v == null) {
-                continue;
-            }
-            if (v < 0 || v > physical) {
-                throw new IllegalArgumentException(
-                        id
-                        + " = "
-                        + v
-                        + " kW is outside [0, "
-                        + physical
-                        + "] — a contracted capacity can never exceed the physical capacity of the connection"
-                );
-            }
+    private static void rejectImpossibleCapacity(GridConnection gc, String inputId, double capacity_kW) {
+        if (!inputId.equals("sl_GCCapacityCompany") && !inputId.equals("sl_GCCapacityCompany_Feedin")) {
+            return;
+        }
+        double physical_kW = gc.v_liveConnectionMetaData.getPhysicalCapacity_kW();
+        if (capacity_kW < 0 || capacity_kW > physical_kW) {
+            throw new IllegalArgumentException(
+                    inputId + " = " + capacity_kW + " kW is outside [0, " + physical_kW
+                    + "] — a contracted capacity can never exceed the physical capacity of the connection"
+            );
         }
     }
 
-    /**
-     * Refuse the choices the engine has no definition for, before touching the model — the same all-or-nothing
-     * discipline {@link #rejectImpossibleCapacities} applies.
-     *
-     * <p>The heating radio's refused index is read off the definition's own {@code disabledOptions} rather than
-     * restated here: the read path and the write path enforce ONE list, which is the whole point of that field
-     * living on {@link InputDef}.
-     */
-    private void rejectUndefinedChoices(Map<String, Double> values) {
-        InputDef heating = byId.get("rb_heatingTypePrivateUI");
-        Double heatingValue = values.get("rb_heatingTypePrivateUI");
-        if (heating != null && heatingValue != null) {
-            int i = (int) Math.round(heatingValue);
-            if (i < 0 || i >= HEATING_OPTIONS.size() || heating.disabledOptions().contains(i)) {
-                throw new IllegalArgumentException(
-                        "rb_heatingTypePrivateUI = " + i + " is not a heating type this engine can build — " + heating.optionReason()
-                );
-            }
+    private static void rejectRefusedOption(InputDef def, double value) {
+        if (def.kind() != InputType.ENUM) {
+            return;
         }
-        Double scenario = values.get(SCENARIO_RADIO_ID);
-        if (scenario != null) {
-            int i = (int) Math.round(scenario);
-            if (i < 0 || i > 1) {
-                throw new IllegalArgumentException(SCENARIO_RADIO_ID + " = " + i + " is outside [0, 1]");
-            }
+        int option = (int) Math.round(value);
+        if (option < 0 || option >= def.options().size() || def.disabledOptions().contains(option)) {
+            String reason = def.optionReason() != null ? " — " + def.optionReason() : "";
+            throw new IllegalArgumentException(def.id() + " = " + option + " is not an option this engine can apply" + reason);
         }
     }
 

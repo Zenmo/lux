@@ -1,5 +1,5 @@
 <script>
-    import { tick, untrack } from "svelte"
+    import { untrack } from "svelte"
     import "./app.css"
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
@@ -243,6 +243,7 @@
     let sliderValues = $state({}) // id -> current value (drives the controls)
     let loading = $state(true)
     let busy = $state(false) // a recompute is in flight
+    let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
     let error = $state(null)
 
     // Splash screen: shown on every start.
@@ -299,6 +300,39 @@
             rightView = "scope"
         }
     })
+
+    // The portal's changes reach the model at once, and several sliders on the main screen read over company
+    // connections — so the rail and the map are read again when the portal closes, whatever closed it.
+    let portalWasOpen = false
+    $effect(() => {
+        const open = portalOpen
+        if (portalWasOpen && !open) {
+            untrack(refreshAfterPortal)
+        }
+        portalWasOpen = open
+    })
+
+    async function refreshAfterPortal() {
+        const datasetId = dataset
+        const [freshGeo, freshCatalog] = await Promise.all([
+            getGeo(datasetId).catch(() => null),
+            getCatalog(datasetId, coopId).catch(() => null),
+        ])
+        if (datasetId !== dataset) {
+            return
+        }
+        if (freshGeo) {
+            geo = freshGeo
+        }
+        if (freshCatalog) {
+            catalog = freshCatalog
+            catalogDataset = datasetId
+            sliderValues = {
+                ...initSliderValues(freshCatalog),
+                ...stagedValues,
+            }
+        }
+    }
 
     // Every map click goes through dispatchMapClick, a per-mode handler registry. DEFAULT is the base
     // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
@@ -2036,10 +2070,10 @@
                 .catch(() => {})
             // Apply the shared scenario once, and only when it differs from the one the engine already holds:
             // the $effect further down continuously writes the current scenario to the hash, so after an
-            // ordinary reload the hash already matches the engine — posting it back unchanged would cost a
-            // full rapid run and, on the businesspark scenario branch, load a fresh model that drops the
-            // session's capacity-sharing contracts and baselines. A real share link from someone else still
-            // differs and is applied as before; only refreshing your own session is a no-op.
+            // ordinary reload the hash already matches the engine — applying it again would replace the model
+            // for nothing, which drops the session's capacity-sharing contracts and baselines. A real share
+            // link from someone else still differs and is applied like any scenario pick; only refreshing your
+            // own session is a no-op.
             const hashState = pendingHashApply
             pendingHashApply = null
             if (
@@ -2055,25 +2089,7 @@
                         || m.scenarioNameEnglish === hashState.scenario,
                 )
                 if (picked) {
-                    postValues(datasetId, { scenarioUUID: picked.scenarioUUID })
-                        .then(async (recomputed) => {
-                            if (cancelled()) {
-                                return
-                            }
-                            data = recomputed
-                            try {
-                                const freshCatalog = await getCatalog(datasetId)
-                                if (!cancelled()) {
-                                    catalog = freshCatalog
-                                    catalogDataset = datasetId
-                                    sliderValues =
-                                        initSliderValues(freshCatalog)
-                                }
-                            } catch {
-                                /* ignore */
-                            }
-                        })
-                        .catch(() => {})
+                    onScenarioPick(picked.scenarioUUID)
                 }
             }
         } catch (err) {
@@ -2182,26 +2198,20 @@
         return () => cancelAnimationFrame(frameId)
     })
 
-    // --- STAGED INPUTS. Touching a slider no longer runs the engine: every edit is collected here and nothing
-    // reaches the model until the results column's Calculate band is pressed. That sends ONE POST /values
-    // {scenario?, values?} — the server applies the scenario's presets first and the manual values on top,
-    // then does a single batched rapid run (SimulationSession.updateValues). A scenario pick runs the year
-    // itself, see `onScenarioPick`.
+    // --- INPUTS. A value reaches the model the moment it is final — a slider on release, a checkbox or dropdown
+    // on change (`onSliderCommit`) — and the Calculate band only runs the year. `stagedValues` holds what has
+    // not reached the model: a slider while it is dragged, and the values ScenarioSlots (scenarioSlots.svelte.ts)
+    // loads, which go in with the next run as one batch (SimulationSession.updateValues). A scenario pick is
+    // applied at once as well, and throws away whatever is waiting here, see `onScenarioPick`.
     let stagedValues = $state({}) // sliderId -> value, waiting for the Calculate band
     // The interface's Custom sentinel, or a scenario UUID while `onScenarioPick` applies it. A scenario
     // that could not be applied stays staged, so the Calculate band sends it along with the run.
     let stagedScenario = $state(null)
-    const staged = $derived(
-        Object.keys(stagedValues).length + (stagedScenario ? 1 : 0),
-    )
 
-    // What the Calculate button counts, which is NOT `staged`. The button offers itself once something has
-    // changed that the on-screen picture hasn't been through a year run with. `staged` can't answer that —
-    // it counts edits that haven't reached the model yet, and a released slider reaches it at once
-    // (`onSliderCommit` applies it through the cheap no-recompute route and un-stages it in the same
-    // breath), so `staged` is back to 0 the instant you let go while the charts still show the old year.
-    // This set is the honest one: every edit goes in, and only a completed run empties it. Ids rather than
-    // a counter, so dragging the same slider four times still reads "1 change not simulated yet".
+    // What the Calculate button counts: every change the on-screen picture hasn't been through a year run
+    // with. A change reaches the model at once, so `stagedValues` cannot answer that; only a completed run
+    // empties this set. Ids rather than a counter, so dragging the same slider four times still reads
+    // "1 change not simulated yet".
     let unrunIds = $state(new Set())
     const unrun = $derived(unrunIds.size)
     /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
@@ -2239,21 +2249,22 @@
         markUnrun(id)
     }
 
-    // On release the engine applies the value and reports back the resulting standings — nothing here
-    // predicts or normalises, the sliders take whatever the engine says. That matters for the vehicle mix
-    // specifically: moving the electric share makes the source convert vehicles, and which fuel yields
-    // (and whether the requested percentage is even reachable — a fleet counts whole vehicles) is the
-    // engine's call, not the UI's. The year itself is not recomputed here — that stays behind "Calculate",
-    // and until that's pressed the results column keeps showing its last computed picture.
+    // Every input kind ends here: a slider on release, a checkbox or dropdown on change. The engine applies the
+    // value and reports back the resulting standings — nothing here predicts or normalises, the controls take
+    // whatever the engine says. That matters for the vehicle mix specifically: moving the electric share
+    // makes the source convert vehicles, and which fuel yields (and whether the requested percentage is even
+    // reachable — a fleet counts whole vehicles) is the engine's call, not the UI's. The year itself is not
+    // recomputed here — that stays behind "Calculate", and until that's pressed the results column keeps
+    // showing its last computed picture.
     let commitSeq = 0
     async function onSliderCommit(id, value) {
         if (!catalog || busy) {
             return
         }
         // The value is about to reach the model, and leave the year behind: applyValues does not recompute.
-        // So the button has to stay on offer after the button is released, which is the whole reason `unrunIds`
-        // exists next to `stagedValues`. Marked here as well as on input, because a slider can be moved by
-        // keyboard or by a click on the track without a drag ever starting.
+        // So the button has to stay on offer after the value lands, which is the whole reason `unrunIds`
+        // exists next to `stagedValues`. Marked here as well as on input: a checkbox or dropdown only comes
+        // through here, and a slider can be moved by keyboard or by a click on the track without a drag.
         markUnrun(id)
         const mine = ++commitSeq
         try {
@@ -2535,30 +2546,28 @@
             stagedScenario = scenarioUUID
             return
         }
-        // A scenario writes every slider it owns, so edits staged before it would be overwritten by the presets
-        // on the server anyway; dropping them keeps what the rail shows and what the run will do the same thing.
+        // A scenario replaces the model, so edits still waiting for the run belong to the model that is thrown
+        // away; they go with it.
         stagedValues = {}
         stagedScenario = scenarioUUID
         markUnrun(SCENARIO_EDIT)
-        // Two steps, in this order: the scenario reaches the model and the sliders move to its presets, and
-        // only then does the year run. It runs straight away rather than waiting for the Calculate button,
-        // because a scenario switches assets on/off (e.g. a neighbourhood battery) and the map should not
-        // stay out of sync with the model. `busy` is held across both steps, so no other run can start in
-        // between.
+        // The scenario reaches the model and the sliders move to its presets. The year is NOT run: that stays
+        // behind the Calculate band, as for every other change. `busy` is held while the model is replaced.
         const datasetId = dataset
         busy = true
+        loadingScenario = true
         try {
-            // 1. Apply WITHOUT running the year; the answer is where the presets left every slider.
             const standings = await applyScenario(datasetId, scenarioUUID)
             if (datasetId !== dataset) {
                 // The user switched projects meanwhile. That project's load owns the screen now, and this
-                // pick is not one of its scenarios, so nothing of it is shown and no year runs.
+                // pick is not one of its scenarios, so nothing of it is shown.
                 stagedScenario = null
                 return
             }
             showStandings(standings)
-            // The scenario is in the model now. Left staged, the run below would apply it a second time.
+            // The scenario is in the model now. Left staged, the next run would apply it a second time.
             stagedScenario = null
+            // A scenario switches assets on/off (e.g. a neighbourhood battery), so the map is read again.
             getGeo(datasetId)
                 .then((geoData) => {
                     if (geoData && datasetId === dataset) {
@@ -2566,14 +2575,11 @@
                     }
                 })
                 .catch(() => {})
-            // 2. Once the rail shows those standings, the year runs, once. Nothing is staged any more, so the
-            // run applies nothing: it only recomputes what the model already holds.
-            await tick()
-            await runYear({})
         } catch (err) {
             error = err.message
         } finally {
             busy = false
+            loadingScenario = false
         }
     }
 </script>
@@ -2661,7 +2667,12 @@
      all, and from lg up (where the header is `fixed` and <main> pads itself clear of it) the module
      fixes itself to the same gap. -->
 {#if showCalcBar}
-    <CalculateBar {busy} staged={unrun} onrun={runCalculation} />
+    <CalculateBar
+        {busy}
+        busyNote={loadingScenario ? t("rc.calc.loadingScenario") : undefined}
+        staged={unrun}
+        onrun={runCalculation}
+    />
 {/if}
 
 <Onboarding open={showIntro} onclose={closeIntro} />
@@ -3028,10 +3039,9 @@
                 <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
              whenever the portal can be open, so its chart board reads what this column would have drawn
              and nothing is fetched twice. -->
-                <!-- `areaStaged`/`onrunarea`: the portal's own run button is the calculate module of the main
-             screen, and one press has to answer for both screens — this hands it what is staged out
-             here and the way to run it, so the count it shows is every change the press will
-             simulate.
+                <!-- The portal applies each change to the model as it is made and runs the year through
+             `runCalculation`, like the main screen. `unrun` is the one count both screens share, and
+             `onedit` adds the portal's changes to it.
 
              LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
              threw away the selection on the way out: the results column fell back to the whole area, and
@@ -3044,17 +3054,14 @@
                     payload={data}
                     {results}
                     {busy}
-                    areaStaged={unrun}
+                    staged={unrun}
                     onback={() => (rightView = "scope")}
                     onpick={(id) => {
                         selectedGcId = id
                         scopeSel = { type: "gc", id }
                     }}
-                    onrunarea={runCalculation}
-                    onresults={(res) => {
-                        data = res
-                        applyScenarioState(res)
-                    }}
+                    onedit={markUnrun}
+                    onrun={runCalculation}
                 />
             {:else if customGcAwaitingResults}
                 <section

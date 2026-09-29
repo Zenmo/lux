@@ -13,11 +13,8 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.routing.bind
 
 /**
- * Apply company-control values to ONE connection (`POST /company?dataset=...` body
- * `{id, values:{controlId:number}, tripConfig?}`).
- *
- * Same batch discipline as the legacy path: one rapid run, then the fresh bulk results plus the
- * re-read catalogue and the applied ids.
+ * Apply ONE change to ONE company connection, without running the rapid run (`POST /company?dataset=...` body
+ * `{id, inputId, value}` or `{id, tripConfig}`). Answers the re-read catalogue.
  */
 class CompanyPostEndpoint : SessionSpecificEndpoint {
     override val route = "/company" bind POST
@@ -30,7 +27,7 @@ class CompanyPostEndpoint : SessionSpecificEndpoint {
         } catch (e: Exception) {
             return Response(BAD_REQUEST).body("""{"error":${Json.encodeToString(e.message)}}""")
         }
-        // The legacy body carries the id; accept `?id=` as a fallback so a bare-values POST still routes.
+        // The body carries the id; `?id=` is accepted as a fallback.
         val effective = if (body.id.isNullOrBlank()) body.copy(id = request.query("id")) else body
         return try {
             Response(OK).body(simulationSession.updateCompany(effective).toJsonString())

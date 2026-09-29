@@ -121,8 +121,8 @@ abstract class LuxClient<T : RapidRunResult>(
     /**
      * Apply a scenario without recomputing the year, and return the slider standings it left behind.
      *
-     * A scenario replaces the model, and the replacement has not been run yet. The caller sends the
-     * run next, as an empty [postValues], after the sliders show the scenario's presets.
+     * A scenario replaces the model, and the replacement has not been run yet. The rapid run is a separate,
+     * empty [postValues], which the interface sends only when the Calculate button is pressed.
      */
     suspend fun applyScenario(dataset: String, scenarioUUID: String): ValuesAppliedResponse =
         postWithoutRecompute(dataset, ValuesRequest(scenarioUUID = scenarioUUID))
@@ -351,20 +351,20 @@ abstract class LuxClient<T : RapidRunResult>(
     }
 
     /**
-     * Apply company-control values to ONE connection and recompute once.
+     * Apply one company-control value to ONE connection, without running the rapid run.
      * See [energy.lux.endpoints.CompanyPostEndpoint].
-     *
-     * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see
-     * [fetchCoopResultsData] for why a `Map`/`List` parameter would not. The trip configurator's 7x24
-     * grid rides on the separate `trip*` keys because `values` is number-only by contract.
-     * All-`null` trip keys mean no trip change; `tripReset = true` puts every vehicle back on its
-     * original trip tracker.
      */
-    suspend fun postCompany(
+    suspend fun applyCompanyValue(dataset: String, id: String, inputId: String, value: Double): CompanyUpdateResponse =
+        postCompany(dataset, CompanyRequest(id = id, inputId = inputId, value = value))
+
+    /**
+     * The trip configurator's write for ONE connection, without running the rapid run: a week grid for
+     * [tripVehicleType], or with `tripReset = true` every vehicle back on its original trip tracker.
+     * The grid is an array of arrays rather than a `List` so plain JS arrays work — see [fetchCoopResultsData].
+     */
+    suspend fun applyCompanyTripConfig(
         dataset: String,
         id: String,
-        controlIds: Array<String> = emptyArray(),
-        values: Array<Double> = emptyArray(),
         tripVehicleType: String? = null,
         tripMatrix: Array<Array<Boolean>>? = null,
         tripWeeklyKm: Double? = null,
@@ -372,12 +372,9 @@ abstract class LuxClient<T : RapidRunResult>(
         tripActiveDays: Array<String>? = null,
         tripReset: Boolean? = null,
     ): CompanyUpdateResponse {
-        val valueMap = controlIds.indices
-            .filter { it < values.size }
-            .associate { controlIds[it] to values[it] }
         val tripConfig = if (tripReset == true) {
             TripConfigRequest(reset = true)
-        } else if (tripVehicleType != null || tripMatrix != null) {
+        } else {
             TripConfigRequest(
                 vehicleType = tripVehicleType,
                 matrix = tripMatrix?.map { it.toList() },
@@ -385,13 +382,16 @@ abstract class LuxClient<T : RapidRunResult>(
                 dailyDistinction = tripDailyDistinction,
                 activeDays = tripActiveDays?.toList(),
             )
-        } else null
-        val payload = CompanyRequest(id = id, values = valueMap, tripConfig = tripConfig).toJsonString()
+        }
+        return postCompany(dataset, CompanyRequest(id = id, tripConfig = tripConfig))
+    }
+
+    private suspend fun postCompany(dataset: String, request: CompanyRequest): CompanyUpdateResponse {
         val response = http.request("$baseUrl/company") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
             contentType(ContentType.Application.Json)
-            setBody(payload)
+            setBody(request.toJsonString())
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")

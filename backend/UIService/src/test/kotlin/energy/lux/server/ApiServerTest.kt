@@ -572,7 +572,7 @@ class ApiServerTest {
 
         val response = handler(
             Request(org.http4k.core.Method.POST, "/company?dataset=businesspark")
-                .body("""{"id":"nope","values":{}}""")
+                .body("""{"id":"nope","inputId":"sl_rooftopPVCompany","value":10.0}""")
         )
 
         assertEquals(NOT_FOUND, response.status)
@@ -584,7 +584,7 @@ class ApiServerTest {
 
         val response = handler(
             Request(org.http4k.core.Method.POST, "/company?dataset=businesspark")
-                .body("""{"values":{}}""")
+                .body("""{"inputId":"sl_rooftopPVCompany","value":10.0}""")
         )
 
         assertEquals(BAD_REQUEST, response.status)

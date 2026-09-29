@@ -4713,6 +4713,10 @@ export const LABELS = {
         nl: "Bezig met simuleren…",
         en: "Calculating…",
     },
+    "rc.calc.loadingScenario": {
+        nl: "Bezig met inladen scenario…",
+        en: "Loading scenario…",
+    },
     "rc.calc.done": {
         nl: "Gesimuleerd ✓",
         en: "Calculated ✓",
