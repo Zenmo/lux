@@ -42,15 +42,22 @@ class CsvRowReader implements RowReader {
 
     /** ';' when the header has more semicolons than commas outside quotes, ',' otherwise. */
     private static char detectSeparator(String headerLine) {
-        if (headerLine == null) return ',';
+        if (headerLine == null) {
+            return ',';
+        }
         int semicolons = 0, commas = 0;
         boolean inQuotes = false;
         for (int i = 0; i < headerLine.length(); i++) {
             char ch = headerLine.charAt(i);
-            if (ch == '"') inQuotes = !inQuotes;
-            else if (inQuotes) continue;
-            else if (ch == ';') semicolons++;
-            else if (ch == ',') commas++;
+            if (ch == '"') {
+                inQuotes = !inQuotes;
+            } else if (inQuotes) {
+                continue;
+            } else if (ch == ';') {
+                semicolons++;
+            } else if (ch == ',') {
+                commas++;
+            }
         }
         return semicolons > commas ? ';' : ',';
     }
@@ -73,7 +80,9 @@ class CsvRowReader implements RowReader {
 
     private String rawValue(String column) {
         Integer idx = headerIndex.get(column);
-        if (idx == null || currentRow == null || idx >= currentRow.length) return null;
+        if (idx == null || currentRow == null || idx >= currentRow.length) {
+            return null;
+        }
         String v = currentRow[idx].trim();
         return v.isEmpty() ? null : v;
     }
@@ -96,7 +105,9 @@ class CsvRowReader implements RowReader {
      * there a comma inside a value can only be a thousands separator, and is left alone.
      */
     private String decimalNormalised(String s) {
-        if (separator != ';' || s.indexOf(',') < 0) return s;
+        if (separator != ';' || s.indexOf(',') < 0) {
+            return s;
+        }
         // "1.234,5": '.' groups thousands, ',' is the decimal point. "1234,5": ',' is the decimal point.
         return s.indexOf('.') < 0 ? s.replace(',', '.') : s.replace(".", "").replace(',', '.');
     }
@@ -104,7 +115,9 @@ class CsvRowReader implements RowReader {
     @Override
     public double getDouble(String column) {
         Double v = getDoubleN(column);
-        if (v == null) throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank");
+        if (v == null) {
+            throw new RuntimeException("Expected numeric value in column '" + column + "' but cell was blank");
+        }
         return v;
     }
 
@@ -117,14 +130,18 @@ class CsvRowReader implements RowReader {
     @Override
     public int getInt(String column) {
         Integer v = getIntN(column);
-        if (v == null) throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank");
+        if (v == null) {
+            throw new RuntimeException("Expected integer value in column '" + column + "' but cell was blank");
+        }
         return v;
     }
 
     @Override
     public Boolean getBooleanN(String column) {
         String s = rawValue(column);
-        if (s == null) return null;
+        if (s == null) {
+            return null;
+        }
         switch (s.toLowerCase()) {
             case "true":  case "1": case "yes": return true;
             case "false": case "0": case "no":  return false;
@@ -135,7 +152,9 @@ class CsvRowReader implements RowReader {
     @Override
     public boolean getBoolean(String column) {
         Boolean v = getBooleanN(column);
-        if (v == null) throw new RuntimeException("Expected boolean value in column '" + column + "' but cell was blank");
+        if (v == null) {
+            throw new RuntimeException("Expected boolean value in column '" + column + "' but cell was blank");
+        }
         return v;
     }
 

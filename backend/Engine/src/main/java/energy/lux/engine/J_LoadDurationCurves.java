@@ -152,7 +152,7 @@ public class J_LoadDurationCurves implements Serializable {
                 i_night++;
             }
             // Weekday/weekend
-            if (((timeParameters.getRunStartTime_h() + i * timeStep_h + 24 * (timeParameters.getDayOfWeek1jan() - 1)) % (24 * 7)) < (24 * 5)) {
+            if (((timeParameters.getRunStartTime_h() + i * timeStep_h + timeParameters.getHoursSinceMondayAt1jan_h()) % (24 * 7)) < (24 * 5)) {
                 // Simulation starts on a Thursday, hence the +3 day offset on t_h
                 listNetLoadArrayWeekday_kW.add(-netLoadArrayAnnual_kW[i]);
                 i_weekday++;

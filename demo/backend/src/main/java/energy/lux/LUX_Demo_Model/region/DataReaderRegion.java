@@ -10,7 +10,7 @@ import energy.lux.loader.datarecords.BuildingData;
 
 public class DataReaderRegion extends DataReader {
     @Override
-    protected void setBuildingData(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readBuildingData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, BUILDINGS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 //Create the building data package
