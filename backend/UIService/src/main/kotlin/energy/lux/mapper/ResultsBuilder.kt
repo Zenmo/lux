@@ -732,17 +732,22 @@ class ResultsBuilder {
 
     private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {
         if (accumulator == null || !accumulator.hasTimeSeries) return null
-        val days = try {
+        val dailyAverages = try {
             accumulator.getDataSet(0.0, HOURS_PER_DAY)
         } catch (e: RuntimeException) {
             return null
         }
-        return List(days.size()) { days.getY(it) }
+        return List(dailyAverages.size()) { dailyAverages.getY(it) }
     }
 
     private fun nodeBalanceAccumulator(gridNode: GridNode): ZeroAccumulator? =
-        if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) gridNode.acc_annualHeatBalance_kW
-        else gridNode.acc_annualElectricityBalance_kW
+        when (gridNode.p_energyCarrier) {
+            OL_EnergyCarriers.ELECTRICITY -> gridNode.acc_annualElectricityBalance_kW
+            OL_EnergyCarriers.HEAT -> gridNode.acc_annualHeatBalance_kW
+            else -> throw IllegalStateException(
+                "grid node ${gridNode.p_gridNodeID} keeps no balance for carrier ${gridNode.p_energyCarrier}",
+            )
+        }
 
     private fun finiteOrNull(value: Double?): Double? =
         if (value != null && value.isFinite()) value else null
