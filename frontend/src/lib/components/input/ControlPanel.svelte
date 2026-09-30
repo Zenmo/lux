@@ -451,6 +451,12 @@
         }
     }
 
+    $effect(() => {
+        if (selectedScenario !== CUSTOM_SCENARIO) {
+            closeNaming()
+        }
+    })
+
     function portal(node) {
         document.body.appendChild(node)
         return { destroy: () => node.remove() }
@@ -521,6 +527,35 @@
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
 {#snippet scenarioInfoBtn(opt)}
+    {#if opt.value === CUSTOM_SCENARIO && selectedScenario === CUSTOM_SCENARIO && onsavescenario}
+        <button
+            type="button"
+            class="z1-save z1-save--icon"
+            data-testid="z1-save-scenario"
+            disabled={busy || savingScenario}
+            aria-expanded={namingScenario}
+            onclick={toggleNaming}
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path
+                    d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+                />
+                <path d="M7 3v5h8V3" />
+                <path d="M7 21v-7h10v7" />
+            </svg>
+            <span>{t("controls.saveScenario.confirm")}</span>
+        </button>
+    {/if}
     <InfoPopover title={opt.label} info={scenarioInfo(opt.value, opt.label)} />
 {/snippet}
 
@@ -530,101 +565,7 @@
     <section class="lux-panel z1-scenario" data-testid="z1-scenario">
         <div class="z1-scenario-head">
             <h2 class="z1-heading">Scenario</h2>
-            {#if onsavescenario}
-                <button
-                    type="button"
-                    class="z1-save"
-                    data-testid="z1-save-scenario"
-                    disabled={busy || savingScenario}
-                    aria-expanded={namingScenario}
-                    onclick={toggleNaming}
-                >
-                    {t("controls.saveScenario")}
-                </button>
-            {/if}
         </div>
-        {#if onsavescenario && namingScenario}
-            <form
-                class="z1-save-form"
-                data-testid="z1-save-form"
-                onsubmit={(event) => {
-                    event.preventDefault()
-                    submitScenarioName()
-                }}
-            >
-                <label class="z1-save-label" for="z1-save-name">
-                    {t("controls.saveScenario.nameLabel")}
-                </label>
-                <input
-                    id="z1-save-name"
-                    class="z1-save-input"
-                    type="text"
-                    maxlength={SCENARIO_NAME_MAX}
-                    data-testid="z1-save-name"
-                    bind:this={scenarioNameEl}
-                    bind:value={scenarioName}
-                    disabled={savingScenario}
-                    oninput={() => (confirmOverwrite = null)}
-                    onkeydown={(event) => {
-                        if (event.key === "Escape") {
-                            closeNaming()
-                        }
-                    }}
-                />
-                {#if confirmOverwrite}
-                    <p
-                        class="z1-save-confirm"
-                        role="alert"
-                        data-testid="z1-save-exists"
-                    >
-                        {tf("controls.saveScenario.exists", {
-                            name: confirmOverwrite,
-                        })}
-                    </p>
-                {/if}
-                <div class="z1-save-actions">
-                    <button
-                        type="button"
-                        class="z1-save"
-                        disabled={savingScenario}
-                        onclick={() =>
-                            confirmOverwrite
-                                ? (confirmOverwrite = null)
-                                : closeNaming()}
-                    >
-                        {t("controls.saveScenario.cancel")}
-                    </button>
-                    {#if confirmOverwrite}
-                        <button
-                            type="button"
-                            class="z1-save z1-save--danger"
-                            data-testid="z1-save-overwrite"
-                            disabled={busy || savingScenario}
-                            aria-busy={savingScenario}
-                            onclick={() => submitScenarioName(true)}
-                        >
-                            {savingScenario
-                                ? t("controls.saveScenario.busy")
-                                : t("controls.saveScenario.overwrite")}
-                        </button>
-                    {:else}
-                        <button
-                            type="submit"
-                            class="z1-save z1-save--go"
-                            data-testid="z1-save-confirm"
-                            disabled={busy
-                                || savingScenario
-                                || !scenarioName.trim()}
-                            aria-busy={savingScenario}
-                        >
-                            {savingScenario
-                                ? t("controls.saveScenario.busy")
-                                : t("controls.saveScenario.confirm")}
-                        </button>
-                    {/if}
-                </div>
-            </form>
-        {/if}
         {#if saveScenarioError}
             <div class="z1-popup-scrim" role="presentation" use:portal>
                 <div
@@ -669,6 +610,105 @@
                 after={scenarioInfoBtn}
             />
         </div>
+        {#if onsavescenario && namingScenario}
+            <div
+                class="z1-popup-scrim"
+                role="presentation"
+                use:portal
+                onkeydown={(event) => {
+                    if (event.key === "Escape" && !savingScenario) {
+                        closeNaming()
+                    }
+                }}
+            >
+                <div
+                    class="z1-popup z1-popup--plain"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="z1-save-label"
+                    data-testid="z1-save-form"
+                >
+                    <form
+                        class="z1-popup-form"
+                        onsubmit={(event) => {
+                            event.preventDefault()
+                            submitScenarioName()
+                        }}
+                    >
+                        <label
+                            class="z1-save-label"
+                            id="z1-save-label"
+                            for="z1-save-name"
+                        >
+                            {t("controls.saveScenario.nameLabel")}
+                        </label>
+                        <input
+                            id="z1-save-name"
+                            class="z1-save-input"
+                            type="text"
+                            maxlength={SCENARIO_NAME_MAX}
+                            data-testid="z1-save-name"
+                            bind:this={scenarioNameEl}
+                            bind:value={scenarioName}
+                            disabled={savingScenario}
+                            oninput={() => (confirmOverwrite = null)}
+                        />
+                        {#if confirmOverwrite}
+                            <p
+                                class="z1-save-confirm"
+                                role="alert"
+                                data-testid="z1-save-exists"
+                            >
+                                {tf("controls.saveScenario.exists", {
+                                    name: confirmOverwrite,
+                                })}
+                            </p>
+                        {/if}
+                        <div class="z1-save-actions">
+                            <button
+                                type="button"
+                                class="z1-save"
+                                disabled={savingScenario}
+                                onclick={() =>
+                                    confirmOverwrite
+                                        ? (confirmOverwrite = null)
+                                        : closeNaming()}
+                            >
+                                {t("controls.saveScenario.cancel")}
+                            </button>
+                            {#if confirmOverwrite}
+                                <button
+                                    type="button"
+                                    class="z1-save z1-save--danger"
+                                    data-testid="z1-save-overwrite"
+                                    disabled={busy || savingScenario}
+                                    aria-busy={savingScenario}
+                                    onclick={() => submitScenarioName(true)}
+                                >
+                                    {savingScenario
+                                        ? t("controls.saveScenario.busy")
+                                        : t("controls.saveScenario.overwrite")}
+                                </button>
+                            {:else}
+                                <button
+                                    type="submit"
+                                    class="z1-save z1-save--go"
+                                    data-testid="z1-save-confirm"
+                                    disabled={busy
+                                        || savingScenario
+                                        || !scenarioName.trim()}
+                                    aria-busy={savingScenario}
+                                >
+                                    {savingScenario
+                                        ? t("controls.saveScenario.busy")
+                                        : t("controls.saveScenario.confirm")}
+                                </button>
+                            {/if}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        {/if}
     </section>
 
     <!-- Four type buttons, then the page pager. Dropping the "TYPES" heading loses nothing: each
@@ -1046,10 +1086,6 @@
         overflow: hidden;
     }
     .z1-scenario-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--lux-space-2);
         padding: var(--lux-space-3) var(--lux-space-4);
         border-bottom: 1px solid var(--lux-border);
     }
@@ -1070,6 +1106,11 @@
     .z1-save:hover:not(:disabled) {
         border-color: var(--lux-accent-border);
         color: var(--lux-accent-strong);
+    }
+    .z1-save--icon {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--lux-space-1);
     }
     .z1-save:disabled {
         opacity: 0.45;
@@ -1105,13 +1146,6 @@
         font-size: var(--lux-text-xs);
         line-height: 1.35;
         color: var(--lux-text);
-    }
-    .z1-save-form {
-        display: flex;
-        flex-direction: column;
-        gap: var(--lux-space-1_5);
-        padding: var(--lux-space-3) var(--lux-space-4);
-        border-bottom: 1px solid var(--lux-border);
     }
     .z1-save-label {
         font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
@@ -1159,6 +1193,15 @@
         border-radius: var(--lux-radius-md);
         background: var(--lux-warning-dialog-bg);
         box-shadow: var(--lux-shadow-3);
+    }
+    .z1-popup--plain {
+        border-color: var(--lux-border-strong);
+        background: var(--lux-surface);
+    }
+    .z1-popup-form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-3);
     }
     .z1-popup-text {
         margin: 0;

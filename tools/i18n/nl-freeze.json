@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1116,
-  "digest": "a906c28cb38ef7a2561a008c16b77f95a7226e5d787ed3167b5a4dfb47bf5eab",
+  "rowCount": 1115,
+  "digest": "25bb8972194dd77410dbf5902e6df235d641b4c9058fc7daa0510b07d2bff60b",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -954,7 +954,6 @@
     "controls.info.slider": "ae98c80632c8d5f78a6717459791e8a88668a70b5c06696e5012c810dd763a68",
     "controls.scenarioGroup": "041f31568a3ce5cd98819d2d838c5cdcee3c782197e0d1636410ea1d757cb336",
     "controls.custom": "494ca78f7374e46fb2de9ad9f2dbd4aaae89b50b2ca044177a1566a59e06627e",
-    "controls.saveScenario": "7beab3d920b9e43c0e49ead7adb9f08c764abaa701acc4aae1369ce78d56bed1",
     "controls.saveScenario.busy": "75f1f38e8d4cdb9e49e6b93d0de8a621565e9010fa0cafa82ddff974563d56c9",
     "controls.saveScenario.nameLabel": "6341b264356f6607acae984571eee7b9ab2c8fa10b43b25da95777264f726ab0",
     "controls.saveScenario.confirm": "3caa6d88a258af55186bede2685969ba485945ea3b8c7832a04f742f8018146b",

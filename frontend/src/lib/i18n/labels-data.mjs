@@ -4057,10 +4057,6 @@ export const LABELS = {
         nl: "Custom",
         en: "Custom",
     },
-    "controls.saveScenario": {
-        nl: "Custom scenario opslaan",
-        en: "Save custom scenario",
-    },
     "controls.saveScenario.busy": {
         nl: "Opslaan…",
         en: "Saving…",
