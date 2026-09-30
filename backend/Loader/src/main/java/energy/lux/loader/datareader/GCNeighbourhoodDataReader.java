@@ -198,7 +198,9 @@ public class GCNeighbourhoodDataReader {
 		Map<String, List<T>> byNeighbourhood = new LinkedHashMap<>();
 		for (T farm : farms) {
 			String code = neighbourhoodcodeOf.apply(farm);
-			if (hasNeighbourhood(code)) byNeighbourhood.computeIfAbsent(code, k -> new ArrayList<>()).add(farm);
+			if (hasNeighbourhood(code)) {
+				byNeighbourhood.computeIfAbsent(code, k -> new ArrayList<>()).add(farm);
+			}
 		}
 		return byNeighbourhood;
 	}

@@ -87,6 +87,10 @@ public final class J_TimeParameters {
         return dayOfWeek1jan;
     }
 
+    public double getHoursSinceMondayAt1jan_h() {
+        return (dayOfWeek1jan - 1) * 24.0;
+    }
+
     public double getRunStartTime_h() {
         return runStartTime_h;
     }

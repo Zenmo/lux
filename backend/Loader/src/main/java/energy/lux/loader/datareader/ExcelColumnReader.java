@@ -36,8 +36,9 @@ class ExcelColumnReader implements ColumnReader {
             throw new IOException("Invalid Excel format: " + file, e);
         }
         sheet = (sheetName != null) ? workbook.getSheet(sheetName) : workbook.getSheetAt(0);
-        if (sheet == null)
+        if (sheet == null) {
             throw new RuntimeException("Sheet '" + sheetName + "' not found in " + file);
+        }
 
         Row headerRow = sheet.getRow(0);
         if (headerRow != null) {
@@ -66,12 +67,17 @@ class ExcelColumnReader implements ColumnReader {
         List<Double> result = new ArrayList<>();
         for (int i = 1; i <= sheet.getLastRowNum(); i++) {
             Row row = sheet.getRow(i);
-            if (row == null) break;
+            if (row == null) {
+                break;
+            }
             Cell cell = row.getCell(colIdx);
-            if (cell == null || cell.getCellType() == CellType.BLANK) break;
-            if (cell.getCellType() != CellType.NUMERIC)
+            if (cell == null || cell.getCellType() == CellType.BLANK) {
+                break;
+            }
+            if (cell.getCellType() != CellType.NUMERIC) {
                 throw new RuntimeException("Non-numeric cell at row " + i
                         + ", column '" + header + "', sheet '" + sheet.getSheetName() + "'");
+            }
             result.add(cell.getNumericCellValue());
         }
         return result;
@@ -83,9 +89,13 @@ class ExcelColumnReader implements ColumnReader {
         List<String> result = new ArrayList<>();
         for (int i = 1; i <= sheet.getLastRowNum(); i++) {
             Row row = sheet.getRow(i);
-            if (row == null) break;
+            if (row == null) {
+                break;
+            }
             Cell cell = row.getCell(colIdx);
-            if (cell == null || cell.getCellType() == CellType.BLANK) break;
+            if (cell == null || cell.getCellType() == CellType.BLANK) {
+                break;
+            }
             result.add(cell.toString().trim());
         }
         return result;
@@ -93,9 +103,10 @@ class ExcelColumnReader implements ColumnReader {
 
     private int requireColumnIndex(String header) {
         Integer idx = headerIndex.get(header);
-        if (idx == null)
+        if (idx == null) {
             throw new RuntimeException("Column '" + header + "' not found in sheet '"
                     + sheet.getSheetName() + "'");
+        }
         return idx;
     }
 
