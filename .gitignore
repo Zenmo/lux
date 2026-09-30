@@ -8,12 +8,13 @@ secrets.env
 /frontend/.env
 
 # VS Code Java language server (JDT.LS/Buildship) compiles each Gradle module to <module>/bin/main
-# for IntelliSense, in parallel to Gradle's own build/. Regenerated on every rebuild, never committed.
+# for IntelliSense, in parallel to Gradle's own build/.
 bin/
 xcuserdata
 !src/**/build/
 local.properties
-.idea
+.idea/*
+!.idea/codeStyles
 .DS_Store
 captures
 .externalNativeBuild
@@ -75,7 +76,6 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
 .DS_Store
 *.suo
 *.ntvs*
