@@ -159,7 +159,8 @@ object CatalogMapper {
             kind = when (d.kind()) {
                 InputType.SLIDER -> CatalogInputKind.SLIDER
                 InputType.CHECKBOX -> CatalogInputKind.CHECKBOX
-                InputType.ENUM -> CatalogInputKind.ENUM                else -> throw IllegalArgumentException("unknown input kind for ${d.id()}")
+                InputType.ENUM -> CatalogInputKind.ENUM
+                else ->throw IllegalArgumentException("unknown input kind for ${d.id()}")
             },
             options = d.options() ?: emptyList(),
             value = if (raw.isFinite()) raw else d.defaultValue(),

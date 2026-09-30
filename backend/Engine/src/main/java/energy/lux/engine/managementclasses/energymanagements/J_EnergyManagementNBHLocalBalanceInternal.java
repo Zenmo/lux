@@ -24,13 +24,22 @@ import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.LUXMath;
+
 import java.util.*;
 
 public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManagement {
     private GridConnection GC;
     private J_TimeParameters timeParameters;
-    List<Class<? extends I_AssetManagement>> internalAssetManagements = new ArrayList<>(Arrays.asList(I_ChargingManagement.class, I_BatteryManagement.class, I_FlexProfileManagement.class));
-    List<Class<? extends I_AssetManagement>> supportedExternalAssetManagements = new ArrayList<>(Arrays.asList(J_HeatingManagementNeighborhood.class, I_BackupGeneratorManagement.class, I_CurtailManagement.class));
+    List<Class<? extends I_AssetManagement>> internalAssetManagements = new ArrayList<>(Arrays.asList(
+            I_ChargingManagement.class,
+            I_BatteryManagement.class,
+            I_FlexProfileManagement.class
+    ));
+    List<Class<? extends I_AssetManagement>> supportedExternalAssetManagements = new ArrayList<>(Arrays.asList(
+            J_HeatingManagementNeighborhood.class,
+            I_BackupGeneratorManagement.class,
+            I_CurtailManagement.class
+    ));
     Map<Class<? extends I_AssetManagement>, I_AssetManagement> activeExternalAssetManagements = new HashMap();
     boolean isChecked = false;
     private int currentSetpointArrayIndex;
@@ -75,19 +84,36 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
             J_EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(OL_Sectors.HOUSEHOLDS);
             J_EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(OL_Sectors.SERVICES);
 
-            GC.f_updateFlexAssetFlows(flexibleHeatProfileHouseholds, flexProfileSetpointArrayMap_fr.get(flexibleHeatProfileHouseholds)[currentSetpointArrayIndex], timeVariables);
-            GC.f_updateFlexAssetFlows(flexibleHeatProfileServices, flexProfileSetpointArrayMap_fr.get(flexibleHeatProfileServices)[currentSetpointArrayIndex], timeVariables);
+            GC.f_updateFlexAssetFlows(
+                    flexibleHeatProfileHouseholds,
+                    flexProfileSetpointArrayMap_fr.get(flexibleHeatProfileHouseholds)[currentSetpointArrayIndex],
+                    timeVariables
+            );
+            GC.f_updateFlexAssetFlows(
+                    flexibleHeatProfileServices,
+                    flexProfileSetpointArrayMap_fr.get(flexibleHeatProfileServices)[currentSetpointArrayIndex],
+                    timeVariables
+            );
 
             this.getExternalAssetManagement(I_HeatingManagement.class).manageHeating(timeVariables);
         }
 
         J_ChargePoint chargePoint = GC.f_getChargePoint();
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            chargePoint.charge(chargingRequest, chargerSetpointArrayMap_kW.get(chargingRequest)[currentSetpointArrayIndex], timeVariables, GC);
+            chargePoint.charge(
+                    chargingRequest,
+                    chargerSetpointArrayMap_kW.get(chargingRequest)[currentSetpointArrayIndex],
+                    timeVariables,
+                    GC
+            );
         }
 
         if (GC.p_batteryAsset != null && GC.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-            GC.f_updateFlexAssetFlows(GC.p_batteryAsset, batteryProfileSetpointArray_kW[currentSetpointArrayIndex] / GC.p_batteryAsset.getCapacityElectric_kW(), timeVariables);
+            GC.f_updateFlexAssetFlows(
+                    GC.p_batteryAsset,
+                    batteryProfileSetpointArray_kW[currentSetpointArrayIndex] / GC.p_batteryAsset.getCapacityElectric_kW(),
+                    timeVariables
+            );
         }
         currentSetpointArrayIndex++;
 
@@ -103,7 +129,12 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
     private void createNewFlexAssetsSetpointArrays(J_TimeVariables timeVariables) {
         int numberOfTimeSteps = roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h());
 
-        double[] nettoBalanceForecastElectricity_kW = GC.f_getFixedAssetForecast(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h, OL_EnergyCarriers.ELECTRICITY, timeParameters);
+        double[] nettoBalanceForecastElectricity_kW = GC.f_getFixedAssetForecast(
+                timeVariables.getT_h(),
+                timeVariables.getT_h() + forecastingDuration_h,
+                OL_EnergyCarriers.ELECTRICITY,
+                timeParameters
+        );
 
         if (GC.f_getHeatingManagement() != null) {
             J_HeatingManagementNeighborhood heatingManagementNBH = (J_HeatingManagementNeighborhood) GC.f_getHeatingManagement();
@@ -111,21 +142,39 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
             J_EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(OL_Sectors.HOUSEHOLDS);
             J_EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(OL_Sectors.SERVICES);
 
-            double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h);
-            double[] originalFlexprofileNettoHeatBalanceServices_kW = flexibleHeatProfileServices.getForecast_kW(timeVariables.getT_h(), timeVariables.getT_h() + forecastingDuration_h);
+            double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(
+                    timeVariables.getT_h(),
+                    timeVariables.getT_h() + forecastingDuration_h
+            );
+            double[] originalFlexprofileNettoHeatBalanceServices_kW = flexibleHeatProfileServices.getForecast_kW(
+                    timeVariables.getT_h(),
+                    timeVariables.getT_h() + forecastingDuration_h
+            );
 
-            J_EAConversionHeatPump heatPump = (J_EAConversionHeatPump) findFirst(GC.c_heatingAssets, asset -> asset instanceof J_EAConversionHeatPump);
+            J_EAConversionHeatPump heatPump = (J_EAConversionHeatPump) findFirst(
+                    GC.c_heatingAssets,
+                    asset -> asset instanceof J_EAConversionHeatPump
+            );
             if (heatPump == null) {
                 throw new RuntimeException("J_EnergyManagementNBHLocalBalanceInternal active at GC " + GC.p_gridConnectionID + " with heat flex but without a heatpump being present!");
             }
             double[] invCOP = new double[numberOfTimeSteps];
             J_ProfilePointer ambientTemperatures = GC.energyModel.pp_ambientTemperature_degC;
             for (int i = 0; i < numberOfTimeSteps; i++) {
-                invCOP[i] = 1.0 / heatPump.calculateCOP(heatPump.getOutputTemperature_degC(), ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h()));
+                invCOP[i] = 1.0 / heatPump.calculateCOP(
+                        heatPump.getOutputTemperature_degC(),
+                        ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h())
+                );
             }
 
-            double[] originalFlexprofileNettoElectricityBalanceHouseholds_kW = LUXMath.multiplyArrays(originalFlexprofileNettoHeatBalanceHouseholds_kW, invCOP);
-            double[] originalFlexprofileNettoElectricityBalanceServices_kW = LUXMath.multiplyArrays(originalFlexprofileNettoHeatBalanceServices_kW, invCOP);
+            double[] originalFlexprofileNettoElectricityBalanceHouseholds_kW = LUXMath.multiplyArrays(
+                    originalFlexprofileNettoHeatBalanceHouseholds_kW,
+                    invCOP
+            );
+            double[] originalFlexprofileNettoElectricityBalanceServices_kW = LUXMath.multiplyArrays(
+                    originalFlexprofileNettoHeatBalanceServices_kW,
+                    invCOP
+            );
 
             double[] flexProfileSetpointArrayHouseholds_fr = new double[numberOfTimeSteps];
             Arrays.fill(flexProfileSetpointArrayHouseholds_fr, 1.0);
@@ -140,17 +189,33 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                 for (int i = 0; i < numberOfTimeSteps; i++) {
                     baseElectricityBalanceForHouseholds_kW[i] = nettoBalanceForecastElectricity_kW[i] + originalFlexprofileNettoElectricityBalanceServices_kW[i] * flexProfileSetpointArrayServices_fr[i];
                 }
-                double[] newFlexProfileSetpointArrayHouseholds_fr = solveWaterFill(baseElectricityBalanceForHouseholds_kW, originalFlexprofileNettoElectricityBalanceHouseholds_kW, originalFlexprofileNettoHeatBalanceHouseholds_kW, numberOfTimeSteps);
+                double[] newFlexProfileSetpointArrayHouseholds_fr = solveWaterFill(
+                        baseElectricityBalanceForHouseholds_kW,
+                        originalFlexprofileNettoElectricityBalanceHouseholds_kW,
+                        originalFlexprofileNettoHeatBalanceHouseholds_kW,
+                        numberOfTimeSteps
+                );
 
                 for (int i = 0; i < numberOfTimeSteps; i++) {
                     baseElectricityBalanceForServices_kW[i] = nettoBalanceForecastElectricity_kW[i] + originalFlexprofileNettoElectricityBalanceHouseholds_kW[i] * newFlexProfileSetpointArrayHouseholds_fr[i];
                 }
-                double[] newFlexProfileSetpointArrayServices_fr = solveWaterFill(baseElectricityBalanceForServices_kW, originalFlexprofileNettoElectricityBalanceServices_kW, originalFlexprofileNettoHeatBalanceServices_kW, numberOfTimeSteps);
+                double[] newFlexProfileSetpointArrayServices_fr = solveWaterFill(
+                        baseElectricityBalanceForServices_kW,
+                        originalFlexprofileNettoElectricityBalanceServices_kW,
+                        originalFlexprofileNettoHeatBalanceServices_kW,
+                        numberOfTimeSteps
+                );
 
                 double maxFractionChange_fr = 0.0;
                 for (int i = 0; i < numberOfTimeSteps; i++) {
-                    maxFractionChange_fr = max(maxFractionChange_fr, abs(newFlexProfileSetpointArrayHouseholds_fr[i] - flexProfileSetpointArrayHouseholds_fr[i]));
-                    maxFractionChange_fr = max(maxFractionChange_fr, abs(newFlexProfileSetpointArrayServices_fr[i] - flexProfileSetpointArrayServices_fr[i]));
+                    maxFractionChange_fr = max(
+                            maxFractionChange_fr,
+                            abs(newFlexProfileSetpointArrayHouseholds_fr[i] - flexProfileSetpointArrayHouseholds_fr[i])
+                    );
+                    maxFractionChange_fr = max(
+                            maxFractionChange_fr,
+                            abs(newFlexProfileSetpointArrayServices_fr[i] - flexProfileSetpointArrayServices_fr[i])
+                    );
                 }
                 flexProfileSetpointArrayHouseholds_fr = newFlexProfileSetpointArrayHouseholds_fr;
                 flexProfileSetpointArrayServices_fr = newFlexProfileSetpointArrayServices_fr;
@@ -164,7 +229,10 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
             }
 
             this.flexProfileSetpointArrayMap_fr = new HashMap<>();
-            this.flexProfileSetpointArrayMap_fr.put(flexibleHeatProfileHouseholds, flexProfileSetpointArrayHouseholds_fr);
+            this.flexProfileSetpointArrayMap_fr.put(
+                    flexibleHeatProfileHouseholds,
+                    flexProfileSetpointArrayHouseholds_fr
+            );
             this.flexProfileSetpointArrayMap_fr.put(flexibleHeatProfileServices, flexProfileSetpointArrayServices_fr);
         }
 
@@ -211,20 +279,48 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
 
                     if (firstStart_h <= horizonStart_h && firstEnd_h > horizonStart_h) {
                         windowStart_h = firstEnd_h;
-                        socEnteringWindow_kWh = max(0.0, socEnteringWindow_kWh - energyConsumption_kWhpkm * distanceScaling_fr * first.distance_km());
+                        socEnteringWindow_kWh = max(
+                                0.0,
+                                socEnteringWindow_kWh - energyConsumption_kWhpkm * distanceScaling_fr * first.distance_km()
+                        );
                         firstUpcomingTripIndex = 1;
                     }
                 }
             }
 
-            List<J_ActivityTrackerTrips.TripRecord> upcomingTrips = tripsInHorizon.subList(firstUpcomingTripIndex, tripsInHorizon.size());
+            List<J_ActivityTrackerTrips.TripRecord> upcomingTrips = tripsInHorizon.subList(
+                    firstUpcomingTripIndex,
+                    tripsInHorizon.size()
+            );
 
             if (upcomingTrips.isEmpty()) {
                 if (windowStart_h < horizonEnd_h) {
                     double demand_kWh = chargingRequest.getRemainingChargeDemand_kWh();
-                    int[] window = eligibleSteps(windowStart_h, horizonEnd_h, horizonStart_h, timeStep_h, numberOfTimeSteps);
-                    double[] windowSetpoints_kW = solveChargingValleyFill(nettoBalanceForecastElectricity_kW, maxChargePower_kW, demand_kWh, socEnteringWindow_kWh, storageCapacity_kWh, v2gAllowed, timeStep_h, window[0], window[1], numberOfTimeSteps);
-                    accumulate(chargingSetpointArray_kW, nettoBalanceForecastElectricity_kW, windowSetpoints_kW, numberOfTimeSteps);
+                    int[] window = eligibleSteps(
+                            windowStart_h,
+                            horizonEnd_h,
+                            horizonStart_h,
+                            timeStep_h,
+                            numberOfTimeSteps
+                    );
+                    double[] windowSetpoints_kW = solveChargingValleyFill(
+                            nettoBalanceForecastElectricity_kW,
+                            maxChargePower_kW,
+                            demand_kWh,
+                            socEnteringWindow_kWh,
+                            storageCapacity_kWh,
+                            v2gAllowed,
+                            timeStep_h,
+                            window[0],
+                            window[1],
+                            numberOfTimeSteps
+                    );
+                    accumulate(
+                            chargingSetpointArray_kW,
+                            nettoBalanceForecastElectricity_kW,
+                            windowSetpoints_kW,
+                            numberOfTimeSteps
+                    );
                 }
             } else {
                 for (J_ActivityTrackerTrips.TripRecord trip : upcomingTrips) {
@@ -240,17 +336,45 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                     double tripEnergy_kWh = energyConsumption_kWhpkm * distanceScaling_fr * trip.distance_km();
                     double demand_kWh = max(0.0, tripEnergy_kWh - socEnteringWindow_kWh);
 
-                    int[] window = eligibleSteps(windowStart_h, leaveTime_h, horizonStart_h, timeStep_h, numberOfTimeSteps);
-                    double[] windowSetpoints_kW = solveChargingValleyFill(nettoBalanceForecastElectricity_kW, maxChargePower_kW, demand_kWh, socEnteringWindow_kWh, storageCapacity_kWh, v2gAllowed, timeStep_h, window[0], window[1], numberOfTimeSteps);
+                    int[] window = eligibleSteps(
+                            windowStart_h,
+                            leaveTime_h,
+                            horizonStart_h,
+                            timeStep_h,
+                            numberOfTimeSteps
+                    );
+                    double[] windowSetpoints_kW = solveChargingValleyFill(
+                            nettoBalanceForecastElectricity_kW,
+                            maxChargePower_kW,
+                            demand_kWh,
+                            socEnteringWindow_kWh,
+                            storageCapacity_kWh,
+                            v2gAllowed,
+                            timeStep_h,
+                            window[0],
+                            window[1],
+                            numberOfTimeSteps
+                    );
 
                     double delivered_kWh = 0.0;
                     for (int i = window[0]; i < window[1]; i++) {
                         delivered_kWh += windowSetpoints_kW[i] * timeStep_h;
                     }
 
-                    accumulate(chargingSetpointArray_kW, nettoBalanceForecastElectricity_kW, windowSetpoints_kW, numberOfTimeSteps);
+                    accumulate(
+                            chargingSetpointArray_kW,
+                            nettoBalanceForecastElectricity_kW,
+                            windowSetpoints_kW,
+                            numberOfTimeSteps
+                    );
 
-                    socEnteringWindow_kWh = max(0.0, min(storageCapacity_kWh, socEnteringWindow_kWh + delivered_kWh) - tripEnergy_kWh);
+                    socEnteringWindow_kWh = max(
+                            0.0,
+                            min(
+                                    storageCapacity_kWh,
+                                    socEnteringWindow_kWh + delivered_kWh
+                            ) - tripEnergy_kWh
+                    );
 
                     double tripDuration_h = trip.endTime_h() - trip.startTime_h();
                     if (tripDuration_h < 0) {
@@ -271,7 +395,17 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
             double etaCharge_r = battery.getChargingEfficiency_r();
             double etaDischarge_r = battery.getDischargingEfficiency_r();
 
-            this.batteryProfileSetpointArray_kW = solveBatteryPeakShave(nettoBalanceForecastElectricity_kW, maxChargePower_kW, maxDischargePower_kW, socStart_kWh, storageCapacity_kWh, etaCharge_r, etaDischarge_r, timeStep_h, numberOfTimeSteps);
+            this.batteryProfileSetpointArray_kW = solveBatteryPeakShave(
+                    nettoBalanceForecastElectricity_kW,
+                    maxChargePower_kW,
+                    maxDischargePower_kW,
+                    socStart_kWh,
+                    storageCapacity_kWh,
+                    etaCharge_r,
+                    etaDischarge_r,
+                    timeStep_h,
+                    numberOfTimeSteps
+            );
 
             for (int i = 0; i < numberOfTimeSteps; i++) {
                 nettoBalanceForecastElectricity_kW[i] += batteryProfileSetpointArray_kW[i];
@@ -283,7 +417,11 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
     }
 
     private J_EAFlexProfile flexibleHeatProfile(OL_Sectors sector) {
-        I_ProfileAsset heatDemandProfile = ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(I_HeatingManagement.class)).getHeatDemandProfile(sector, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP);
+        I_ProfileAsset heatDemandProfile = ((J_HeatingManagementNeighborhood) this.getExternalAssetManagement(
+                I_HeatingManagement.class)).getHeatDemandProfile(
+                sector,
+                OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
+        );
         if (!(heatDemandProfile instanceof J_EAFlexProfile flexibleHeatProfile)) {
             throw new RuntimeException("J_EnergyManagementNBHLocalBalanceInternal active at GC " + GC.p_gridConnectionID + " but the " + sector + " heatpump heat demand profile is not a J_EAFlexProfile!");
         }
@@ -345,7 +483,18 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         return f;
     }
 
-    private double[] solveChargingValleyFill(double[] residualBalance_kW, double maxChargePower_kW, double energyDemand_kWh, double socEnteringWindow_kWh, double storageCapacity_kWh, boolean v2gAllowed, double timeStep_h, int firstEligibleStep, int lastEligibleStep, int numberOfTimeSteps) {
+    private double[] solveChargingValleyFill(
+            double[] residualBalance_kW,
+            double maxChargePower_kW,
+            double energyDemand_kWh,
+            double socEnteringWindow_kWh,
+            double storageCapacity_kWh,
+            boolean v2gAllowed,
+            double timeStep_h,
+            int firstEligibleStep,
+            int lastEligibleStep,
+            int numberOfTimeSteps
+    ) {
         double[] chargingSetpointArray_kW = new double[numberOfTimeSteps];
 
         if (maxChargePower_kW <= 0.0 || lastEligibleStep <= firstEligibleStep || energyDemand_kWh <= 0.0 && !v2gAllowed) {
@@ -378,7 +527,10 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         double waterLevel_kW = 0.5 * (lo + hi);
 
         for (int i = firstEligibleStep; i < lastEligibleStep; i++) {
-            chargingSetpointArray_kW[i] = max(lowerPowerBound_kW, min(upperPowerBound_kW, waterLevel_kW - residualBalance_kW[i]));
+            chargingSetpointArray_kW[i] = max(
+                    lowerPowerBound_kW,
+                    min(upperPowerBound_kW, waterLevel_kW - residualBalance_kW[i])
+            );
         }
 
         if (!v2gAllowed) {
@@ -441,7 +593,13 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         return absolute_h;
     }
 
-    private int[] eligibleSteps(double windowStart_h, double windowEnd_h, double t0_h, double timeStep_h, int numberOfTimeSteps) {
+    private int[] eligibleSteps(
+            double windowStart_h,
+            double windowEnd_h,
+            double t0_h,
+            double timeStep_h,
+            int numberOfTimeSteps
+    ) {
         int firstStep = numberOfTimeSteps;
         for (int i = 0; i < numberOfTimeSteps; i++) {
             if (t0_h + i * timeStep_h >= windowStart_h - 1e-9) {
@@ -467,7 +625,17 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         }
     }
 
-    private double[] solveBatteryPeakShave(double[] residualBalance_kW, double maxChargePower_kW, double maxDischargePower_kW, double socStart_kWh, double storageCapacity_kWh, double etaCharge_r, double etaDischarge_r, double timeStep_h, int numberOfTimeSteps) {
+    private double[] solveBatteryPeakShave(
+            double[] residualBalance_kW,
+            double maxChargePower_kW,
+            double maxDischargePower_kW,
+            double socStart_kWh,
+            double storageCapacity_kWh,
+            double etaCharge_r,
+            double etaDischarge_r,
+            double timeStep_h,
+            int numberOfTimeSteps
+    ) {
         double[] batterySetpointArray_kW = new double[numberOfTimeSteps];
         if (maxChargePower_kW <= 0.0 && maxDischargePower_kW <= 0.0) {
             return batterySetpointArray_kW;
@@ -542,7 +710,8 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
 
     public void setMaxFlexProfileShift_fr(double maxFlexProfileShift_fr) {
         if (maxFlexProfileShift_fr < 0) {
-            throw new RuntimeException("Trying to set the max flex profile shift of J_EnergyManagementNBHLocalBalanceInternal to a negative value, not allowed!");
+            throw new RuntimeException(
+                    "Trying to set the max flex profile shift of J_EnergyManagementNBHLocalBalanceInternal to a negative value, not allowed!");
         }
         this.maxFlexProfileShift_fr = maxFlexProfileShift_fr;
     }

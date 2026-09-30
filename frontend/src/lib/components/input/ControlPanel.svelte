@@ -21,6 +21,15 @@
     import { t, tf } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
     import { registerScenarioSource } from "../../scenarioSlots.svelte"
+    import {
+        ElectricitySliderIds as _ElectricitySliderIds,
+        HeatSliderIds as _HeatSliderIds,
+        MobilitySliderIds as _MobilitySliderIds,
+    } from "lux-shared"
+
+    const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
+    const HeatSliderIds = _HeatSliderIds.getInstance()
+    const MobilitySliderIds = _MobilitySliderIds.getInstance()
 
     let {
         catalog,
@@ -179,21 +188,34 @@
     const LOCAL_SECTION_PAGE = "el_collective"
 
     const SLIDER_SECTION_KEY = {
-        region_household_electricity_savings_pct: "controls.section.savings",
-        region_household_rooftop_pv_pct: "controls.section.solar",
-        region_wind_small_nb: "controls.section.wind",
-        region_household_heat_savings_pct: "controls.section.savings",
-        region_company_heat_savings_pct: "controls.section.savings",
-        region_industry_heat_savings_pct: "controls.section.savings",
-        region_agriculture_heat_savings_pct: "controls.section.savings",
-        region_household_gas_burner_pct: "controls.section.heatSupply",
-        region_company_gas_burner_pct: "controls.section.heatSupply",
-        region_industry_hydrogen_pct: "controls.section.heatSupply",
-        region_agriculture_gas_burner_pct: "controls.section.heatSupply",
-        region_household_mobility_savings_pct: "controls.section.savings",
-        region_household_cars_electric_pct: "controls.section.personalCars",
-        region_company_mobility_savings_pct: "controls.section.savings",
-        region_company_vehicles_electric_pct:
+        [ElectricitySliderIds.REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [ElectricitySliderIds.REGION_HOUSEHOLD_ROOFTOP_PV_PCT]:
+            "controls.section.solar",
+        [ElectricitySliderIds.REGION_WIND_SMALL_NB]: "controls.section.wind",
+        [HeatSliderIds.REGION_HOUSEHOLD_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_COMPANY_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_INDUSTRY_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_AGRICULTURE_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_HOUSEHOLD_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_COMPANY_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_AGRICULTURE_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [MobilitySliderIds.REGION_HOUSEHOLD_MOBILITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [MobilitySliderIds.REGION_HOUSEHOLD_CARS_ELECTRIC_PCT]:
+            "controls.section.personalCars",
+        [MobilitySliderIds.REGION_COMPANY_MOBILITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [MobilitySliderIds.REGION_COMPANY_VEHICLES_ELECTRIC_PCT]:
             "controls.section.companyVehicles",
     }
     const isRegionGroup = (id) => id.includes("_region_")

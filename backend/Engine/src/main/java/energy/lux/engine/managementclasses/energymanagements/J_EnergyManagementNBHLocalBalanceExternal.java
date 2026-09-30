@@ -21,13 +21,21 @@ import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagemen
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.*;
+
 import java.util.*;
 
 public class J_EnergyManagementNBHLocalBalanceExternal implements I_EnergyManagement {
     private GridConnection GC;
     private J_TimeParameters timeParameters;
     List<Class<? extends I_AssetManagement>> internalAssetManagements = new ArrayList<>();
-    List<Class<? extends I_AssetManagement>> supportedExternalAssetManagements = new ArrayList<>(Arrays.asList(J_HeatingManagementNeighborhood.class, J_ChargingManagementLocalBalancing.class, J_BatteryManagementSelfConsumption.class, I_BackupGeneratorManagement.class, I_CurtailManagement.class, J_FlexProfileManagementHeatprofileNBH.class));
+    List<Class<? extends I_AssetManagement>> supportedExternalAssetManagements = new ArrayList<>(Arrays.asList(
+            J_HeatingManagementNeighborhood.class,
+            J_ChargingManagementLocalBalancing.class,
+            J_BatteryManagementSelfConsumption.class,
+            I_BackupGeneratorManagement.class,
+            I_CurtailManagement.class,
+            J_FlexProfileManagementHeatprofileNBH.class
+    ));
     Map<Class<? extends I_AssetManagement>, I_AssetManagement> activeExternalAssetManagements = new HashMap();
     boolean isChecked = false;
 
@@ -53,7 +61,8 @@ public class J_EnergyManagementNBHLocalBalanceExternal implements I_EnergyManage
         }
 
         if (this.getExternalAssetManagement(I_ChargingManagement.class) != null) {
-            this.getExternalAssetManagement(I_ChargingManagement.class).manageCharging(GC.f_getChargePoint(), timeVariables);
+            this.getExternalAssetManagement(I_ChargingManagement.class)
+                    .manageCharging(GC.f_getChargePoint(), timeVariables);
         }
 
         if (this.getExternalAssetManagement(I_BatteryManagement.class) != null) {
