@@ -212,7 +212,10 @@
             return t("controls.section.regional")
         },
     }
-    const LOCAL_SECTION_PAGE = "el_collective"
+    // Which catalog group holds the "Lokaal" add/remove-asset buttons, in the normal (non-override)
+    // layout. Only `defaultPages` reads this. The markup itself checks `page.localAssets` instead, so a
+    // page that isn't a catalog group at all — see `overridePages` — can host the buttons too.
+    const LOCAL_ASSETS_GROUP = "el_collective"
 
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE = {
@@ -256,6 +259,10 @@
     // still followed by the custom-GC settings page when one applies (same as defaultPages below) so a
     // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
     // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
+    //
+    // The LAST chunk gets the add/remove-asset buttons, so they end up in the same place as without an
+    // override: the backend always puts the `el_collective` group last on this tab (CatalogMapper), so
+    // either way the buttons follow every slider on the tab.
     const overridePages = $derived.by(() => {
         const tab = inputTabs?.[ELECTRICITY_TAB_ID]
         if (!tab) {
@@ -284,6 +291,7 @@
                 id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
                 label: tab.label,
                 sliders: sliders.slice(i, i + OVERRIDE_PAGE_SIZE),
+                localAssets: i + OVERRIDE_PAGE_SIZE >= sliders.length,
             })
         }
         return customGcPage ? [...pages, customGcPage] : pages
@@ -301,7 +309,15 @@
                       (p: any) => !real.some((g: any) => g.id === p.id),
                   )
         const base = extra.length ? [...real, ...extra] : real
-        return customGcPage ? [...base, customGcPage] : base
+        // Copy only the group that hosts the buttons, not every page: a placeholder page's label and text
+        // re-read the label table on every language switch, so copying one of those would freeze it to
+        // whatever language was active right now.
+        const withLocalAssets = base.map((p: any) =>
+            p.id === LOCAL_ASSETS_GROUP ? { ...p, localAssets: true } : p,
+        )
+        return customGcPage
+            ? [...withLocalAssets, customGcPage]
+            : withLocalAssets
     })
 
     let pageIndex = $state(0)
@@ -770,7 +786,7 @@
                     </div>
                 {/each}
 
-                {#if page.id === LOCAL_SECTION_PAGE && onaddcustomgc}
+                {#if page.localAssets && onaddcustomgc}
                     <p class="z1-section" data-testid="z1-section">
                         {t("controls.section.local")}
                     </p>
