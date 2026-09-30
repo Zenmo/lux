@@ -39,6 +39,7 @@ WORKDIR /app
 COPY --from=builder /app/demo/backend/build/install/lux-demo/ /app/
 # The engine loads the demo datasets from repo-root-relative paths (demo/backend/data/...).
 COPY --from=builder /app/demo/backend/data/ /app/demo/backend/data/
+COPY --from=builder /app/backend/Loader/data/ /app/backend/Loader/data/
 
 EXPOSE 80
 

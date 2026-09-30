@@ -48,7 +48,7 @@ public final class J_TimeVariables {
         int dayIndex = (int) ((t_h / 24 + timeParameters.getDayOfWeek1jan()) % 7);
         dayOfWeek = OL_Days.values()[dayIndex];
         isDaytime = t_h % 24 > 6 && t_h % 24 < 18;
-        isWeekday = (t_h + (timeParameters.getDayOfWeek1jan() - 1) * 24) % (24 * 7) < (24 * 5);
+        isWeekday = (t_h + timeParameters.getHoursSinceMondayAt1jan_h()) % (24 * 7) < (24 * 5);
         isSummerWeek = (t_h % 8760) >= timeParameters.getStartOfSummerWeek_h()
                 && (t_h % 8760) < timeParameters.getStartOfSummerWeek_h() + 24 * 7;
         isWinterWeek = (t_h % 8760) >= timeParameters.getStartOfWinterWeek_h()

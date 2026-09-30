@@ -57,7 +57,7 @@ public class Loader {
     @lombok.Builder.Default
     private final SliderGCBuilder sliderGCBuilder = new SliderGCBuilder();
 
-    //AVGC data reader: Reads the J_AVGC_data values from the AVGC_data Excel in the shared data_Generic folder.
+    //AVGC data reader: Reads the J_AVGC_data values from the AVGC_data Excel in the Loader data folder.
     @lombok.Builder.Default
     private final AVGCDataReader avgcDataReader = new AVGCDataReader();
 
@@ -122,40 +122,48 @@ public class Loader {
         //Read the data Excels and CSVs
         db.read(project, user);
 
-        // Initialize remaining-totals manager. Must precede the company creators.
+        //Initialize remaining-totals manager. Must precede the company and GISRegion creators.
         RemainingTotalsManager remainingTotalsManager = new RemainingTotalsManager(avgc_data);
         remainingTotalsManager.initializeModelTotals(project, user);
 
         //Configure engine
         engineProfileBuilder.f_setEngineProfiles(db.defaultProfiles_data, db.c_customProfiles_data, energyModel);
-        gridNodeBuilder.createGridOperator(project, energyModel);  // 1 GridOperator (coop/supplier null)
-        gisBuilder.f_createGISRegions(db.c_neighbourhood_data, remainingTotalsManager, energyModel);  // addNBH per neighbourhood -> Also fills remaining totals (Needs to always happen before companies are made!).
-        sliderGCBuilder.initializeSpecificSliderGC(db); // f_initializeSpecificSliderGC (order: after GISRegions, before gridNodes)
-        Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, gisBuilder, energyModel);   // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
-        
+        gridNodeBuilder.createGridOperator(project, energyModel);
+
+        //Create GISRegions -> Also fills remaining totals (Needs to always happen before companies are made!).
+        gisBuilder.f_createGISRegions(db.c_neighbourhood_data, remainingTotalsManager, energyModel);
+
+        //InitializeSpecificSliderGC (order: after GISRegions, before gridNodes)
+        sliderGCBuilder.initializeSpecificSliderGC(db);
+
+        // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
+        Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, gisBuilder, energyModel);
+
         //Create Energy asset GCs
         solarParkBuilder.f_createSolarParks(SubScope.f_getSolarfarmsInSubScope(db.c_solarfarm_data, GNIDsInScope, project), energyAssetCreator, gisBuilder, avgc_data, energyModel);
         windFarmBuilder.f_createWindFarms(SubScope.f_getWindfarmsInSubScope(db.c_windfarm_data, GNIDsInScope, project), energyAssetCreator, gisBuilder, energyModel);
-        chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data, GNIDsInScope, project), db.c_chargerProfiles_data, energyModel, energyAssetCreator, gisBuilder, random, avgc_data);
+        chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data, GNIDsInScope, project), db.c_chargerProfiles_data,
+                                                        energyModel, energyAssetCreator, gisBuilder, random, avgc_data);
         electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data, GNIDsInScope, project), energyModel);
         batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder);
         parkingSpaceBuilder.f_createParkingSpaces(SubScope.f_getParkingSpacesInSubScope(db.c_parkingSpace_data, GNIDsInScope, project), gisBuilder, energyModel);
 
         //Create companies (Also influence the 'remaining totals'). -> Order matters: Always first zorm, then generic.
         if (project.survey_type() == OL_SurveyType.ZORM) {
-            remainingTotalsManager = zormCompanyBuilder.f_createSurveyCompanies_Zorm(energyModel, db, gisBuilder, energyAssetCreator, avgc_data, user, project, remainingTotalsManager, GNIDsInScope, random);
+            remainingTotalsManager = zormCompanyBuilder.f_createSurveyCompanies_Zorm(energyModel, db, gisBuilder, energyAssetCreator, avgc_data, user, project,
+                                                                                     remainingTotalsManager, GNIDsInScope, random);
         }
-        remainingTotalsManager = genericCompanyBuilder.f_createGenericCompanies(energyModel, SubScope.f_getBuildingsInSubScope(db.c_companyBuilding_data, GNIDsInScope, project), gisBuilder, energyAssetCreator, avgc_data, remainingTotalsManager, random);
+        remainingTotalsManager = genericCompanyBuilder.f_createGenericCompanies(energyModel, SubScope.f_getBuildingsInSubScope(db.c_companyBuilding_data, GNIDsInScope, project),
+                                                                                gisBuilder, energyAssetCreator, avgc_data, remainingTotalsManager, random);
         
         //Create houses
-        // PBL lookup tables: no reader yet (no PBL sheets in the datasets and use_pbl_data is hardcoded false in DataReader),
-        // so the PBL branch in f_addHeatAssetsToHouses never fires. Swap these two for the read lists once the sheets land.
-        houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder, avgc_data, random, List.of(), List.of());
+        houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder,
+                                    avgc_data, random, db.spaceHeatingAndResidentsLookupTablePBL, db.DHWAndCookingLookupTablePBL, db.map_nrOfResidentsToDHWProfiles_data);
 
-        //Create neighbourhood GCs: empty for a project without a region model reader.
+        //Create GCNeighbourhoods
         gcNeighbourhoodBuilder.f_createGCNeighbourhoods(db.c_GCNeighbourhood_data, energyAssetCreator, gisBuilder, avgc_data, energyModel);
 
-        //Create custom GCs: LAST GC builder, so it can look up and change anything the others made.
+        //Create custom GCs: LAST GC builder, so it can look up and change anything the others made as well.
         customGCBuilder.buildCustomGC(energyModel, energyAssetCreator, gisBuilder, avgc_data);
 
 

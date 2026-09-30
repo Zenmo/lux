@@ -31,8 +31,9 @@ public interface ColumnReader extends AutoCloseable {
     /** readColumn() with an assertion that exactly 8760 values were read. */
     default List<Double> readHourlyYearColumn(String header) {
         List<Double> v = readColumn(header);
-        if (v.size() != 8760)
+        if (v.size() != 8760) {
             throw new RuntimeException("Expected 8760 values for column '" + header + "', got " + v.size());
+        }
         return v;
     }
 
@@ -40,8 +41,9 @@ public interface ColumnReader extends AutoCloseable {
     default List<Double> readQuarterHourlyYearColumn(String header) {
         List<Double> v = readColumn(header);
         int expected = 365 * 24 * 4;
-        if (v.size() != expected)
+        if (v.size() != expected) {
             throw new RuntimeException("Expected " + expected + " values for column '" + header + "', got " + v.size());
+        }
         return v;
     }
 
@@ -69,8 +71,12 @@ public interface ColumnReader extends AutoCloseable {
      */
     static ColumnReader open(Path file, String sheetName) throws IOException {
         String name = file.getFileName().toString().toLowerCase();
-        if (name.endsWith(".xlsx")) return openExcel(file, sheetName);
-        if (name.endsWith(".csv"))  return openCsv(file);
+        if (name.endsWith(".xlsx")) {
+            return openExcel(file, sheetName);
+        }
+        if (name.endsWith(".csv")) {
+            return openCsv(file);
+        }
         throw new IllegalArgumentException("Unsupported file format: " + file);
     }
 

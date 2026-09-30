@@ -63,8 +63,8 @@ public class HouseBuilder {
     public void f_createHouses(List<BuildingData> buildingDataHouses, EnergyModel energyModel,
                                EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder,
                                J_AVGC_data avgc_data, LoaderRandom random,
-                               List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,
-                               List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
+                               List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL,
+                               List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
@@ -165,7 +165,7 @@ public class HouseBuilder {
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
                     houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
                     energyModel, energyAssetCreator, avgc_data, random,
-                    lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking);
+                    spaceHeatingAndResidentsLookupTablePBL, DHWAndCookingLookupTablePBL, map_nrOfResidentsToDHWProfiles_data);
 
             i++;
         }
@@ -190,8 +190,8 @@ public class HouseBuilder {
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                           J_AVGC_data avgc_data, LoaderRandom random,
-                                          List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,
-                                          List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
+                                          List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL,
+                                          List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
@@ -207,7 +207,7 @@ public class HouseBuilder {
         // car chain, in the RNG-correct source position (elec -> heat -> PV -> cars, Functions.java:3506-3526),
         // which shifts the seeded EV/car allocation vs the old electricity-only run: self-consistent + balance-
         // closing, but not yet AnyLogic-bit-equal (manifest replay waits on the golden master).
-        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random, lookupTablePBL_spaceHeatingAndResidents, lookupTablePBL_DHWAndCooking);
+        f_addHeatAssetsToHouses(house, gasDemand_m3pa, heatingType, cookingType, energyModel, energyAssetCreator, avgc_data, random, spaceHeatingAndResidentsLookupTablePBL, DHWAndCookingLookupTablePBL, map_nrOfResidentsToDHWProfiles_data);
 
         f_addPVToHouses(house, gn, energyModel, energyAssetCreator);
 
@@ -288,15 +288,20 @@ public class HouseBuilder {
     }
 
     protected OL_GridConnectionEnergyLabel f_estimateEnergyLabel(int constructionYear) {
-        if (constructionYear < 1980) return OL_GridConnectionEnergyLabel.D;
-        else if (constructionYear < 1996) return OL_GridConnectionEnergyLabel.C;
-        else if (constructionYear < 2008) return OL_GridConnectionEnergyLabel.B;
-        else return OL_GridConnectionEnergyLabel.A;
+        if (constructionYear < 1980) {
+            return OL_GridConnectionEnergyLabel.D;
+        } else if (constructionYear < 1996) {
+            return OL_GridConnectionEnergyLabel.C;
+        } else if (constructionYear < 2008) {
+            return OL_GridConnectionEnergyLabel.B;
+        } else {
+            return OL_GridConnectionEnergyLabel.A;
+        }
     }
 
     protected void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
                                          OL_HouseholdCookingMethod cookingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
-                                         J_AVGC_data avgc_data, LoaderRandom random, List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents,  List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking) {
+                                         J_AVGC_data avgc_data, LoaderRandom random, List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL,  List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
         if (gasDemand_m3pa != null) {
@@ -312,12 +317,12 @@ public class HouseBuilder {
         double cookingDemand_kWhpa;
         int numberOfResidents = 0;
         if (house.p_PBLParameters != null) {
-            PBLSpaceHeatingAndResidentsData spaceHeatingDataObject = f_getPBLObject_spaceHeatingAndResidents(house.p_PBLParameters.getDwellingType(), house.p_buildYear, house.p_PBLParameters.getOwnershipType(), house.p_insulationLabel, lookupTablePBL_spaceHeatingAndResidents);
+            PBLSpaceHeatingAndResidentsData spaceHeatingDataObject = f_getPBLObject_spaceHeatingAndResidents(house.p_PBLParameters.getDwellingType(), house.p_buildYear, house.p_PBLParameters.getOwnershipType(), house.p_insulationLabel, spaceHeatingAndResidentsLookupTablePBL);
             spaceHeatingDemand_kwhpa = f_getSpaceHeatingDemand_PBL_kWh(house.p_floorSurfaceArea_m2, spaceHeatingDataObject, house.p_PBLParameters.getLocalFactor(), house.p_PBLParameters.getRegionalClimateCorrectionFactor(), avgc_data);
             
             numberOfResidents = f_getNumberOfResidents_PBL(spaceHeatingDataObject, house.p_floorSurfaceArea_m2);
             
-            PBLDHWAndCookingData DHWAndCookingDataObject = f_getPBLObject_DHWAndCooking(house.p_buildYear, house.p_floorSurfaceArea_m2, numberOfResidents, lookupTablePBL_DHWAndCooking);
+            PBLDHWAndCookingData DHWAndCookingDataObject = f_getPBLObject_DHWAndCooking(house.p_buildYear, house.p_floorSurfaceArea_m2, numberOfResidents, DHWAndCookingLookupTablePBL);
             hotWaterDemand_kWhpa = DHWAndCookingDataObject.dhw_gas_demand_m3pa() * avgc_data.gas_kWhpm3();
             cookingDemand_kWhpa = DHWAndCookingDataObject.cooking_gas_demand_m3pa() * avgc_data.gas_kWhpm3();
         } else {
@@ -340,7 +345,7 @@ public class HouseBuilder {
         // Add hot water demand
         double maxHotWaterDemand_kW = 0;
         if (hotWaterDemand_kWhpa > 0) {
-            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents, energyModel, random);
+            maxHotWaterDemand_kW = energyAssetCreator.f_addHotWaterDemand(house, hotWaterDemand_kWhpa, numberOfResidents, energyModel, random, map_nrOfResidentsToDHWProfiles_data);
         }
 
         // Add cooking demand
@@ -371,11 +376,11 @@ public class HouseBuilder {
 
 
     //PBL functions
-    protected PBLSpaceHeatingAndResidentsData f_getPBLObject_spaceHeatingAndResidents(OL_PBL_DwellingType dwellingType, int buildYear, OL_PBL_OwnershipType ownershipType, OL_GridConnectionInsulationLabel insulationLabel, List<PBLSpaceHeatingAndResidentsData> lookupTablePBL_spaceHeatingAndResidents){
+    protected PBLSpaceHeatingAndResidentsData f_getPBLObject_spaceHeatingAndResidents(OL_PBL_DwellingType dwellingType, int buildYear, OL_PBL_OwnershipType ownershipType, OL_GridConnectionInsulationLabel insulationLabel, List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL){
         int constructionPeriod = PBLUtil.getConstructionPeriodOption_spaceHeatingAndResidents(buildYear);
         int regressionPopulation = PBLUtil.getPBLRegressionPopulation(insulationLabel, dwellingType);
 
-        PBLSpaceHeatingAndResidentsData PBLObject_spaceHeatingAndResidents = findFirst(lookupTablePBL_spaceHeatingAndResidents, pbl -> pbl.dwelling_type() == dwellingType &&
+        PBLSpaceHeatingAndResidentsData PBLObject_spaceHeatingAndResidents = findFirst(spaceHeatingAndResidentsLookupTablePBL, pbl -> pbl.dwelling_type() == dwellingType &&
                                                                                                     pbl.construction_period() == constructionPeriod &&
                                                                                                     pbl.ownership_type() == ownershipType &&
                                                                                                     pbl.insulation_label() == insulationLabel &&
@@ -422,11 +427,11 @@ public class HouseBuilder {
         return numberOfResidents;
     }
 
-    protected PBLDHWAndCookingData f_getPBLObject_DHWAndCooking(int buildYear, double floorSurfaceArea_m2, int householdSize, List<PBLDHWAndCookingData> lookupTablePBL_DHWAndCooking){
+    protected PBLDHWAndCookingData f_getPBLObject_DHWAndCooking(int buildYear, double floorSurfaceArea_m2, int householdSize, List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL){
         int constructionPeriod = PBLUtil.getConstructionPeriodOption_DHWAndCooking(buildYear);
         int surfaceCode = PBLUtil.getTNOFloorSurfaceCode(floorSurfaceArea_m2);
 
-        PBLDHWAndCookingData PBLObject_DHWAndCooking = findFirst(lookupTablePBL_DHWAndCooking, pbl -> pbl.construction_period() == constructionPeriod &&
+        PBLDHWAndCookingData PBLObject_DHWAndCooking = findFirst(DHWAndCookingLookupTablePBL, pbl -> pbl.construction_period() == constructionPeriod &&
                                                                                                         pbl.surface_code() == surfaceCode &&
                                                                                                         pbl.household_size() == householdSize);
                                                                                                         
