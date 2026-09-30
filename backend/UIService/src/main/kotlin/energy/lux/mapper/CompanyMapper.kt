@@ -14,6 +14,7 @@ import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.inputs.CompanyInputs
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
+import energy.lux.uiservices.scenarios.CompanyScenarioRadioButton
 import energy.lux.uiservices.scenarios.TripConfiguration
 import energy.lux.uiservices.scenarios.VehicleScenario
 
@@ -166,8 +167,7 @@ object CompanyMapper {
      * The per-company scenario radio, which is a PRESET button and not a state: pressing "Toekomstplannen"
      * applies this connection's own future record, and nothing about the area scenario decides which position
      * it shows. It is served with no option selected, because none of them describes where the connection is.
-     * [CompanyInputs.applyValue] applies it by id; it is built here rather than from a definition because
-     * per-company scenarios have not been reworked yet.
+     * Its options are the [CompanyScenarioRadioButton]s, which [CompanyInputs.applyValue] applies by position.
      *
      * A connection the loader gave no scenario record (`scenarioTracked: false`) has nothing either preset
      * could apply, and the row says so instead of pretending the choice does something.
@@ -175,14 +175,17 @@ object CompanyMapper {
     private fun scenarioControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) ||
             em.c_scenarioMap_Future.containsKey(gc.p_uid)
+        val scenarios = CompanyScenarioRadioButton.entries
         val control = radio(
             CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario",
-            listOf("Huidige situatie", "Toekomstplannen"),
+            scenarios.map { it.scenarioNameDutch },
             NO_PRESET_SELECTED,
             true, null,
         ).copy(
+            optionInfoDutch = scenarios.map { it.scenarioInfoDutch },
+            optionInfoEnglish = scenarios.map { it.scenarioInfoEnglish },
             scenarioTracked = tracked,
-            disabledOptions = if (!tracked) listOf(0, 1) else emptyList(),
+            disabledOptions = if (!tracked) scenarios.indices.toList() else emptyList(),
             optionReason = if (!tracked) {
                 "Deze aansluiting heeft geen eigen scenario-record in het projectbestand " +
                     "(alleen bedrijven met enquete-/toekomstgegevens hebben er een), dus Huidig en " +

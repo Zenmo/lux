@@ -60,6 +60,7 @@
         getCompany,
     } from "../../api.js"
     import { t, tf, type LabelKey } from "../../i18n/labels"
+    import { langState } from "../../i18n/lang.svelte"
     import { fmt1 } from "../../format.js"
     import {
         allControls,
@@ -281,6 +282,15 @@
         return out
     }
     const scenarioCtl = $derived(byId.get(SCENARIO_ID))
+
+    /** The served ⓘ text of one scenario option, in the language on screen. */
+    function scenarioInfo(index: number): string | undefined {
+        const texts =
+            langState.current === "en"
+                ? scenarioCtl?.optionInfoEnglish
+                : scenarioCtl?.optionInfoDutch
+        return texts?.[index]
+    }
 
     // ── The four TYPE TABS ──────────────────────────────────────────────────────────────────────────────────
     // Elektriciteit · Warmte · Transport · Aansluiting, drawn by the main screen's own TypeTabs/TypeCard, so
@@ -558,14 +568,15 @@
     }
 </script>
 
-{#snippet scenarioInfoBtn(opt: { label: string })}
+{#snippet scenarioInfoBtn(opt: { value: number; label: string })}
     <!-- The ⓘ per scenario row, exactly as ControlPanel places it: inside the segment's own box, so it stays
-       with the row it explains. The text is the same fallback sentence the main screen falls back to; the
-       portal's catalogue serves no per-scenario help of its own, and inventing one would be worse. -->
+       with the row it explains. -->
     <InfoPopover
         title={opt.label}
         info={{
-            what: tf("controls.info.scenario", { name: opt.label }),
+            what:
+                scenarioInfo(opt.value)
+                ?? tf("controls.info.scenario", { name: opt.label }),
             read: "",
             source: "",
         }}

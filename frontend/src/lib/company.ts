@@ -38,6 +38,9 @@ export interface CompanyControl {
     readonly disabledOptions?: readonly number[]
     /** Why those options are refused — rendered next to them, never colour-only. */
     readonly optionReason?: string
+    /** The ⓘ text of each option, in the order of `options`. */
+    readonly optionInfoDutch?: readonly string[]
+    readonly optionInfoEnglish?: readonly string[]
     /** G5-B4: whether a vehicle slider's range came from the project's scenario record or from the live fleet. */
     readonly boundsSource?: string
     /** G5-B3: does this connection have a per-company scenario record at all? */

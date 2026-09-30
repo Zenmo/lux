@@ -105,6 +105,10 @@ data class CompanyControl(
     val disabledOptions: List<Int> = emptyList(),
     /** Why those options are refused. */
     val optionReason: String? = null,
+    /** The ⓘ text of each option, in the order of [options]. */
+    val optionInfoDutch: List<String> = emptyList(),
+    /** [optionInfoDutch] in English. */
+    val optionInfoEnglish: List<String> = emptyList(),
     /** Whether a vehicle slider's range came from the project's scenario record or the live fleet. */
     val boundsSource: String? = null,
     /** Does this connection have a per-company scenario record at all? (scenario radio only) */
