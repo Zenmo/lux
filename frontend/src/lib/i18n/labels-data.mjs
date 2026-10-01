@@ -1064,11 +1064,6 @@ export const LABELS = {
         nl: "{n} van {total} met data",
         en: "{n} of {total} with data",
     },
-    /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
-    "results.overflow.title": {
-        nl: "Past niet in de zes knoppen van het origineel",
-        en: "Does not fit the six buttons of the original",
-    },
     /** lux2 — why the overflow row exists, stated on screen instead of dropped into the console */
     "results.overflow.note": {
         nl: "Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.",
@@ -1782,8 +1777,8 @@ export const LABELS = {
         en: "estimated feed-in cap {kW} kW",
     },
     "chart.balans.tooltip": {
-        nl: "dag {day}, {time}<br/>{kW} kW ({dir})",
-        en: "day {day}, {time}<br/>{kW} kW ({dir})",
+        nl: "{when}<br/>{kW} kW ({dir})",
+        en: "{when}<br/>{kW} kW ({dir})",
     },
     "chart.dailyAverage": {
         nl: "daggemiddelde",
@@ -1866,8 +1861,8 @@ export const LABELS = {
         en: "estimated feed-in {kW} kW",
     },
     "chart.ldc.axisDuration": {
-        nl: "duur",
-        en: "duration",
+        nl: "Duur",
+        en: "Duration",
     },
     "chart.ldc.tooltipDuration": {
         nl: "{hours} onder deze belasting",
@@ -2117,14 +2112,6 @@ export const LABELS = {
         nl: "Kerngetallen tonen",
         en: "Show key figures",
     },
-    "results.export.tableCsv": {
-        nl: "Download de (gefilterde) tabel als CSV",
-        en: "Download the (filtered) table as CSV",
-    },
-    "results.export.quarterCsv": {
-        nl: "Download de 35.040 kwartierwaarden als CSV",
-        en: "Download the 35,040 quarter-hour values as CSV",
-    },
     "results.export.monthCsv": {
         nl: "Download de maandtotalen als CSV",
         en: "Download the monthly totals as CSV",
@@ -2133,10 +2120,33 @@ export const LABELS = {
     // --- The Profielen Excel export (remake: ChartProfielen's gr_exportMenu) -------------------------------
     // Menu labels are verbatim from that group's Level.level.xml; column headers from f_getProfileTypeName
     // and f_getEnergyDataObjectExportMap.
-    /** lux2 — the toolbar button */
-    "export.tool": {
-        nl: "Exporteer profielen naar Excel",
-        en: "Export profiles to Excel",
+    "export.menu": {
+        nl: "Exporteren",
+        en: "Export",
+    },
+    "export.asData": {
+        nl: "Exporteer als data",
+        en: "Export as data",
+    },
+    "export.asPhoto": {
+        nl: "Exporteer als foto",
+        en: "Export as photo",
+    },
+    "export.col.from": {
+        nl: "Van",
+        en: "From",
+    },
+    "export.col.to": {
+        nl: "Naar",
+        en: "To",
+    },
+    "export.col.value": {
+        nl: "Waarde",
+        en: "Value",
+    },
+    "export.col.name": {
+        nl: "Naam",
+        en: "Name",
     },
     /** remake — txt_configureExport, in sentence case to match the rest of this UI */
     "export.title": {
@@ -3735,14 +3745,6 @@ export const LABELS = {
     },
 
     // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
-    "chart.download.title": {
-        nl: "Download deze grafiek als PNG-afbeelding",
-        en: "Download this chart as a PNG image",
-    },
-    "chart.download.aria": {
-        nl: "Download grafiek {label} als afbeelding",
-        en: "Download chart {label} as an image",
-    },
     "seg.notBuilt": {
         nl: "nog niet gebouwd",
         en: "not built yet",
@@ -4307,26 +4309,6 @@ export const LABELS = {
         nl: "Zoeken",
         en: "Search",
     },
-    "rc.panel.mode": {
-        nl: "Kies soort",
-        en: "Choose mode",
-    },
-    "rc.panel.chart": {
-        nl: "Kies grafiek",
-        en: "Choose chart",
-    },
-    "rc.panel.view": {
-        nl: "Kies weergave",
-        en: "Choose view",
-    },
-    "rc.panel.carrier": {
-        nl: "Kies drager",
-        en: "Choose carrier",
-    },
-    "rc.panel.period": {
-        nl: "Kies periode",
-        en: "Choose period",
-    },
     "rc.page.group": {
         nl: "Pagina binnen Full Simulation",
         en: "Page within Full Simulation",
@@ -4417,18 +4399,6 @@ export const LABELS = {
         nl: "{dim} wijzigen — nu {value}",
         en: "Change {dim} — now {value}",
     },
-    "rc.cell.change": {
-        nl: "{dim}: {value} — wijzigen",
-        en: "{dim}: {value} — change",
-    },
-    "rc.cell.locked": {
-        nl: "{dim}: {value} — vast voor {chart}",
-        en: "{dim}: {value} — fixed for {chart}",
-    },
-    "rc.cell.off": {
-        nl: "{dim}: niet van toepassing op {chart}",
-        en: "{dim}: does not apply to {chart}",
-    },
     "rc.opt.notAvailable": {
         nl: "Niet beschikbaar",
         en: "Not available",
@@ -4467,10 +4437,6 @@ export const LABELS = {
     "rc.mode.dead": {
         nl: "{label} — niet beschikbaar: nog geen grafieken met data",
         en: "{label} — not available: no charts with data yet",
-    },
-    "rc.search.title": {
-        nl: "Alles doorzoeken",
-        en: "Search everything",
     },
     "rc.search.placeholder": {
         nl: "Typ om te filteren…",
@@ -4554,10 +4520,6 @@ export const LABELS = {
         nl: "{n} wijziging(en) nog niet gesimuleerd — deze grafieken tonen het laatst gesimuleerde jaar.",
         en: "{n} change(s) not calculated yet — these charts show the last calculated year.",
     },
-    "rc.stale.hint": {
-        nl: "Wijs het beeld aan om het scherp te zien",
-        en: "Point at the picture to see it sharp",
-    },
     /** What a screen reader hears the moment the picture goes stale; the veil and the label are colour and shape only. */
     "rc.stale.status": {
         nl: "Let op: de getoonde resultaten zijn verouderd. Simuleer het jaar om ze bij te werken.",
@@ -4567,21 +4529,25 @@ export const LABELS = {
         nl: "{label} — niet beschikbaar",
         en: "{label} — not available",
     },
-    "rc.tool.group": {
-        nl: "Wat de muis in de grafiek doet",
-        en: "What the pointer does on the chart",
+    "rc.timeBar": {
+        nl: "Tijdbalk",
+        en: "Time bar",
     },
-    "rc.tool.read": {
-        nl: "Aflezen — waarden lezen door over de grafiek te bewegen",
-        en: "Read — read values by hovering over the chart",
+    "rc.scopeDead.groupTitle": {
+        nl: "Deze grafiek is alleen beschikbaar voor: een groep aansluitingen.",
+        en: "This chart is available only for: a group of connections.",
     },
-    "rc.tool.zoom": {
-        nl: "Zoomen — sleep naar rechts om in te zoomen, naar links om uit te zoomen; dubbelklik voor het hele bereik",
-        en: "Zoom — drag right to zoom in, left to zoom out; double-click for the whole range",
+    "rc.scopeDead.groupNote": {
+        nl: "Kies het hele gebied, of een pand met meerdere aansluitingen.",
+        en: "Choose the whole area, or a building with several connections.",
     },
-    "rc.tool.pan": {
-        nl: "Verschuiven — sleep de grafiek door de tijd",
-        en: "Pan — drag the chart through time",
+    "rc.scopeDead.nodeTitle": {
+        nl: "Deze grafiek is niet beschikbaar voor een netstation.",
+        en: "This chart is not available for a grid station.",
+    },
+    "rc.scopeDead.nodeNote": {
+        nl: "Een netstation meet alleen de netto stroom erdoorheen. Kies een aansluiting of het hele gebied.",
+        en: "A grid station only measures the net flow through it. Choose a connection or the whole area.",
     },
     "rc.tool.ylock": {
         nl: "Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek",

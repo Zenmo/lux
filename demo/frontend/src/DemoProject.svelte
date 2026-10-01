@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { App, ElectricitySliderIds } from "lux-frontend"
-    import type { InputTab } from "lux-frontend"
+    import type {InputTab} from "lux-frontend"
+    import {App, ElectricitySliderIds} from "lux-frontend"
     import DemoLogo from "./DemoLogo.svelte"
 
     // Household-only electricity controls — every el_households slider, no company/collective ones.
@@ -26,7 +26,7 @@
 </script>
 
 <App
-    logos={[DemoLogo]}
-    chartSelection={{ economic: [] }}
+    logos={[{ component: DemoLogo, href: "https://lux.energy"}]}
+    chartSelectionByDataset={{ Demo_Woonwijk: { economic: [] } }}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
 />

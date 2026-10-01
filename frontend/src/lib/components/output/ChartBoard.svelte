@@ -5,9 +5,8 @@
     // this is that with the ceiling taken off — two cards in one row ARE those two panels.
     //
     // THE BAR ONLY ADDS. It rests as a single "Grafiek toevoegen" button and opens into the main dashboard's
-    // own bar — Soort · Grafiek · Drager · Periode · Zoeken, the same cells with the same option combinations.
-    // Set as many of them as you like; picking a GRAFIEK (or a search result) is the act that puts the card on
-    // the board, and the bar folds back into its button. Nothing here edits a card that is already up: a card
+    // own menu, with the same tabs and the same option combinations. Toevoegen puts the composed chart on the
+    // board, and the bar folds back into its button. Nothing here edits a card that is already up: a card
     // is a picture you placed, and the way to change it is to take it off and add the one you meant.
     //
     // HOW MANY COLUMNS IS WHERE YOU DROP. There is no 1/2/3 control: the board is a list of ROWS, a row holds
@@ -20,16 +19,13 @@
     import ChartCard from "./ChartCard.svelte"
     import { t } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
-    import { chartsNotApplicable } from "../../results"
     import {
         DEFAULT_SEL,
-        MODE_OFF,
         ensure,
         sameSel,
         type Sel,
         type DimCtx,
     } from "../../resultsBar"
-    import type { ResultsMode } from "../../results"
     import { ctxOf, type UiData } from "../../resultsUi"
 
     /**
@@ -76,20 +72,6 @@
     const MAX_PER_ROW = 2
 
     const ctx = $derived<DimCtx>(ctxOf(data))
-    /**
-     * THE SAME THINGS ARE STRUCK THROUGH ON BOTH SCREENS.
-     *
-     * This board used to pass an empty set — Financieel and Duurzaamheid worked here while the area screen
-     * struck them through, on the argument that the portal has drawn this connection's four cost charts since
-     * G4 and losing them would be losing a feature to gain a resemblance. Asked for the other way round: one
-     * menu, one set of answers, and a mode that is out of service is out of service on both screens. So this
-     * is `MODE_OFF` itself now, and the cost charts of this connection are struck through with the area's.
-     * The day MODE_OFF empties, both screens get them back in the same breath.
-     */
-    const modesOff: ReadonlySet<ResultsMode> = MODE_OFF
-    const scopeDead = $derived<ReadonlySet<string>>(
-        chartsNotApplicable(data.scope?.notApplicable ?? []),
-    )
 
     let seq = 0
     const uid = (): string => `c${++seq}`
@@ -358,8 +340,7 @@
             committed={pending}
             {ctx}
             {data}
-            {scopeDead}
-            {modesOff}
+            startOpen
             onpreview={(next) => (preview = next)}
             oncommit={(next) => {
                 pending = next
@@ -369,7 +350,7 @@
         >
             {#snippet extra()}
                 <!-- THE CONFIRM. It is the last cell of the bar rather than a button under it, because it is the
-             end of the row you have just read left to right: soort, grafiek, drager, periode — toevoegen. -->
+             end of the row you have just read left to right. -->
                 <button
                     type="button"
                     class="cb__add cb__add--cell cb__add--go"
