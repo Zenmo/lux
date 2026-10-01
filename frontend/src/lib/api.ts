@@ -162,7 +162,7 @@ export async function applyScenario(dataset: string, scenarioUUID: string) {
     return JSON.parse(response.toJsonString())
 }
 
-export async function saveScenario(dataset, name, overwrite = false) {
+export async function saveScenario(dataset: string, name: string, overwrite = false) {
     const response = await client.saveScenario(dataset, name, overwrite)
     return JSON.parse(response.toJsonString())
 }
