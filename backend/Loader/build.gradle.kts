@@ -5,7 +5,7 @@ plugins {
 dependencies {
     api(project(":Engine"))
 
-    implementation("com.zenmo:vallum:main-940-696bd74:all")
+    api("com.zenmo:vallum:main-940-696bd74:all")
     implementation("com.zenmo:bag:0.0.2")
     implementation("org.locationtech.jts:jts-core:1.20.0")
     implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
