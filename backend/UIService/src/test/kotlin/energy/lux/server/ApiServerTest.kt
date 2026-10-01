@@ -380,7 +380,6 @@ class ApiServerTest {
                 activeMapOverlayTypes = listOf("DEFAULT"),
                 source = mapOf("timeStep_h" to "model", "isPublicModel" to "project"),
             ),
-            infoTexts = mapOf("curtailment" to "Met deze knop kun je curtailment aan of uit zetten."),
             tabs = listOf(
                 energy.lux.dto.CatalogTab(
                     id = "electricity",
@@ -392,7 +391,8 @@ class ApiServerTest {
                             sliders = listOf(
                                 energy.lux.dto.CatalogSlider(
                                     id = "household_rooftop_pv_pct",
-                                    label = "Zonnepanelen",
+                                    labelDutch = "Zonnepanelen",
+                                    labelEnglish = "Solar panels",
                                     group = "el_households",
                                     min = 10.0,
                                     max = 100.0,
@@ -400,7 +400,8 @@ class ApiServerTest {
                                     unit = "%",
                                     kind = energy.lux.dto.CatalogInputKind.SLIDER,
                                     value = 42.0,
-                                    infoKey = "householdRooftopPV",
+                                    infoDutch = "Met deze schuif kun je instellen...",
+                                    infoEnglish = "With this slider you can set...",
                                 )
                             ),
                         )
@@ -432,7 +433,8 @@ class ApiServerTest {
         assertTrue(body.contains("\"sliders\""), body)
         assertTrue(body.contains("household_rooftop_pv_pct"), body)
         assertTrue(body.contains("\"settings\""), body)
-        assertTrue(body.contains("\"infoTexts\""), body)
+        assertTrue(body.contains("\"infoDutch\":\"Met deze schuif kun je instellen...\""), body)
+        assertTrue(body.contains("\"infoEnglish\":\"With this slider you can set...\""), body)
         assertTrue(body.contains("\"source\""), body)
     }
 
@@ -520,7 +522,8 @@ class ApiServerTest {
                         energy.lux.dto.CompanyControl(
                             id = "sl_GCCapacityCompany",
                             kind = "slider",
-                            label = "Contr. capaciteit (af.)",
+                            labelDutch = "Contr. capaciteit (af.)",
+                            labelEnglish = "Contr. capacity (offtake)",
                             served = true,
                         )
                     ),

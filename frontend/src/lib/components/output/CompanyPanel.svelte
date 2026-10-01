@@ -292,6 +292,13 @@
         return texts?.[index]
     }
 
+    /** A control's label in the language on screen. */
+    const labelOf = (c: CompanyControl): string =>
+        langState.current === "en" ? c.labelEnglish : c.labelDutch
+    /** A control's served ⓘ text in the language on screen; undefined when it has none. */
+    const infoOf = (c: CompanyControl): string | undefined =>
+        (langState.current === "en" ? c.infoEnglish : c.infoDutch) ?? undefined
+
     // ── The four TYPE TABS ──────────────────────────────────────────────────────────────────────────────────
     // Elektriciteit · Warmte · Transport · Aansluiting, drawn by the main screen's own TypeTabs/TypeCard, so
     // this rail picks a subject the way the main screen does — right down to the tint of the page and the
@@ -711,7 +718,7 @@
                     data-testid="company-error-ok"
                     onclick={() => (rejected = null)}
                 >
-                    {okCtl.label}
+                    {labelOf(okCtl)}
                 </button>
             {/if}
         </div>
@@ -818,7 +825,7 @@
                                 <SegmentedControl
                                     as="radio"
                                     layout="column"
-                                    ariaLabel={scenarioCtl.label}
+                                    ariaLabel={labelOf(scenarioCtl)}
                                     testid="company-radio"
                                     value={values[scenarioCtl.id]
                                         ?? scenarioCtl.value
@@ -881,7 +888,8 @@
                                 {#each rows as c (c.id)}
                                     <CompanyControlRow
                                         control={c}
-                                        label={c.label}
+                                        label={labelOf(c)}
+                                        infoText={infoOf(c)}
                                         value={values[c.id] ?? c.value ?? 0}
                                         disabled={busy}
                                         oninput={onControlInput}
@@ -921,7 +929,7 @@
                                                         ? t(
                                                               "company.trip.noVehicles",
                                                           )
-                                                        : openCtl.label}
+                                                        : labelOf(openCtl)}
                                                     onclick={() =>
                                                         openTrips(openCtl)}
                                                 >
@@ -941,7 +949,8 @@
                                             {#each vrows as c (c.id)}
                                                 <CompanyControlRow
                                                     control={c}
-                                                    label={shortLabel(c.label)}
+                                                    label={shortLabel(labelOf(c))}
+                                                    infoText={infoOf(c)}
                                                     value={values[c.id]
                                                         ?? c.value
                                                         ?? 0}
@@ -974,7 +983,7 @@
                         resetAvailable={!!(
                             tripResetCtl?.served && tripResetCtl.value
                         )}
-                        resetLabel={tripResetCtl?.label ?? ""}
+                        resetLabel={tripResetCtl ? labelOf(tripResetCtl) : ""}
                         working={busy || tripPosting}
                         message={tripMsg}
                         onconfirm={confirmTrips}

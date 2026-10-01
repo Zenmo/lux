@@ -14,17 +14,54 @@ import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I
 import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementDefault;
 import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceExternal;
 import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceInternal;
+import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import static com.anylogic.engine.Utilities.traceln;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
 
-public class RegionEMSRadioButton {
+public class RegionEMSRadioButton implements I_InputDefImplementation {
     public static final int LOCAL_BALANCE = 0;
     public static final int SIMPLE = 1;
     public static final int VARYING = 2;
     public static final List<String> EMS_LABELS = List.of("Slimme sturing op lokale balans", "Simpel", "Variërend");
     public static final String WHY_VARYING = "\"Variërend\" is geen optie die geselecteerd kan worden. Deze optie wordt alleen gebruikt om weer te geven dat de buurten verschillende sturingen hebben.";
+
+    @Override
+    public String getDutchDescription() {
+        return null;
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return null;
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                ElectricitySliderIds.REGION_EMS,
+                "Sturing",
+                "Management strategy",
+                "el_region_flex",
+                RegionEMSRadioButton.SIMPLE,
+                InputType.ENUM,
+                (m, gcs) -> emsOptionIndex(getActiveNeighborhoods(gcs)),
+                (m, v, gcs) -> setEMSFromOptionIndex(
+                        m,
+                        v,
+                        getActiveNeighborhoods(gcs)
+                ),
+                RegionEMSRadioButton.EMS_LABELS,
+                List.of(RegionEMSRadioButton.VARYING),
+                RegionEMSRadioButton.WHY_VARYING
+        );
+    }
 
     public static double emsOptionIndex(List<GCNeighborhood> neighborhoods) {
         Set<Integer> optionIndices = new HashSet<>();
