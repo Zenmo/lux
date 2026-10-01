@@ -1,8 +1,8 @@
 <script lang="ts">
     // THE FACE (issue #213) — a grey veil at rest, PR #167's badge under the pointer.
     //
-    // AT REST a semi-transparent grey layer lies over the outdated picture, with one pill on it saying
-    // what is wrong.
+    // AT REST a semi-transparent grey layer lies over the outdated picture and blurs it slightly, with one
+    // pill on it saying what is wrong.
     //
     // UNDER THE POINTER (or with the keyboard anywhere inside) the layer goes and the picture is
     // completely clear — nothing is blocked off, hidden or switched off, which was the ask in #140 — and
@@ -61,6 +61,8 @@
         /* corner-audit: exempt — it follows the card's plain rounded corners. */
         border-radius: 14px;
         background: color-mix(in srgb, var(--lux-text-faint) 35%, transparent);
+        /* The same slight blur as the layer over the sliders while the filter is open. */
+        backdrop-filter: blur(2px);
         pointer-events: none;
         transition: opacity 220ms ease;
     }

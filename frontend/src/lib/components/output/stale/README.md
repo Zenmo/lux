@@ -29,9 +29,9 @@ Both read the same `unrun`, so they can never disagree about how much is outstan
 Issue #140 asked for the statement to be **subtle but clear, and to block nothing**. PR #167 built
 five candidates side by side; issue #213 picked two of them and put one behind the other:
 
-- **at rest — PR #167's veil.** The result card is desaturated and slightly dimmed, with one pill
-  over it naming the problem and how many edits are behind it. Desaturating rather than only dimming
-  is the point: the series colours are what a reader recognises a fresh chart by.
+- **at rest — a grey veil.** A semi-transparent grey layer lies over the result card and blurs it
+  slightly, with one pill over it naming the problem and how many edits are behind it. The blur is
+  the same one that lies over the sliders while the filter is open.
 - **under the pointer, or with the keyboard anywhere inside — PR #167's badge.** The picture comes
   back completely sharp and the quieter signal takes over: an amber border on the card, and a
   _Verouderd_ / _Outdated_ label on its top edge. **Centred**, where PR #167 had it right-aligned;
@@ -65,7 +65,7 @@ from the results column and now floats free, while this decorates that column �
 
 ## Seeing it
 
-The engine has to be running (`.\start-lux.ps1`). Then **move a slider and let go without simulating**: the
-column dims and desaturates. Move the pointer over it, or tab into it, and it goes sharp with the
-badge on the edge. Press _Jaar simuleren_ and both are gone the moment the run completes — only a
-completed run clears `unrunIds`.
+The engine has to be running (`.\start-lux.ps1`). Then **move a slider and let go without simulating**: a
+grey, slightly blurred layer lies over the column. Move the pointer over it, or tab into it, and it goes
+sharp with the badge on the edge. Press _Jaar simuleren_ and both are gone the moment the run completes —
+only a completed run clears `unrunIds`.
