@@ -3997,9 +3997,17 @@ export const LABELS = {
         nl: "Kies een locatie op de kaart",
         en: "Pick a location on the map",
     },
-    "customgc.pick.transformer": {
-        nl: "Kies een trafo op de kaart",
-        en: "Pick a substation on the map",
+    "customgc.pick.transformer.SOLARFARM": {
+        nl: "Selecteer een trafostation waar je het zonnepark op wilt aansluiten",
+        en: "Select the substation you want to connect the solar park to",
+    },
+    "customgc.pick.transformer.WINDFARM": {
+        nl: "Selecteer een trafostation waar je de windmolen op wilt aansluiten",
+        en: "Select the substation you want to connect the wind turbine to",
+    },
+    "customgc.pick.transformer.BATTERY": {
+        nl: "Selecteer een trafostation waar je de batterij op wilt aansluiten",
+        en: "Select the substation you want to connect the battery to",
     },
     "customgc.draw.needMore": {
         nl: "Teken je locatie op de kaart. Kies nog minimaal {n} hoekpunten.",
