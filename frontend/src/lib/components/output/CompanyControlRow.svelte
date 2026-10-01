@@ -2,6 +2,7 @@
     import Slider from "../input/Slider.svelte"
     import Checkbox from "../common/Checkbox.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
+    import InfoPopover from "../common/InfoPopover.svelte"
     import type { CompanyControl } from "../../company"
 
     // The annotations this row used to carry — the refused option's reason, a checkbox's bounds source and
@@ -13,6 +14,7 @@
     let {
         control,
         label,
+        infoText = undefined,
         value,
         disabled = false,
         oninput,
@@ -20,12 +22,17 @@
     }: {
         control: CompanyControl
         label: string
+        infoText?: string
         value: number
         disabled?: boolean
         oninput: (id: string, value: number) => void
         oncommit: (id: string, value: number) => void
     } = $props()
 </script>
+
+{#snippet infoButton()}
+    <InfoPopover title={label} info={{ what: infoText ?? "", read: "", source: "" }} />
+{/snippet}
 
 {#if control.kind === "slider"}
     <div>
@@ -42,6 +49,7 @@
             {disabled}
             {oninput}
             {oncommit}
+            info={infoText ? infoButton : undefined}
         />
     </div>
 {:else if control.kind === "radio"}
@@ -49,7 +57,10 @@
        keeps the lock glyph and the hatched fill the SegmentedControl draws for a refused choice. The list
        runs down the card, which is the shape the scenario list has on both screens. -->
     <div>
-        <div class="text-xs font-semibold text-text">{label}</div>
+        <div class="flex items-center gap-1.5">
+            <div class="text-xs font-semibold text-text">{label}</div>
+            {#if infoText}{@render infoButton()}{/if}
+        </div>
         <div class="mt-1">
             <SegmentedControl
                 as="radio"
@@ -74,12 +85,15 @@
         </div>
     </div>
 {:else}
-    <div>
-        <Checkbox
-            def={{ id: control.id, label }}
-            {value}
-            {disabled}
-            oninput={oncommit}
-        />
+    <div class="flex items-start gap-1.5">
+        <div class="min-w-0 flex-1">
+            <Checkbox
+                def={{ id: control.id, label }}
+                {value}
+                {disabled}
+                oninput={oncommit}
+            />
+        </div>
+        {#if infoText}<div class="flex-none pt-0.5">{@render infoButton()}</div>{/if}
     </div>
 {/if}
