@@ -758,20 +758,6 @@ export const LABELS = {
         nl: "Groepeer bedrijven, verken GTO's en collectieve assets",
         en: "Group companies, explore GTOs and collective assets",
     },
-    /** remake — gr_scenarioLoadingButton, main text + subtitle */
-    "ehub.loadScenario.title": {
-        nl: "Scenario laden",
-        en: "Load scenario",
-    },
-    "ehub.loadScenario.subtitle": {
-        nl: "Laad een opgeslagen scenario in",
-        en: "Load a saved scenario",
-    },
-    /** remake — the source shows exactly this message when there are no saves; here that is the permanent reason */
-    "ehub.loadScenario.note": {
-        nl: "Er zijn nog geen scenario's opgeslagen. Opslaan en laden loopt in het origineel via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios); die laag is niet geport, dus de knop kan niets laden.",
-        en: "No scenarios have been saved yet. In the original, saving and loading runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios); that layer has not been ported, so the button has nothing to load.",
-    },
     /** remake — txt_capacitySharing + im_capacitySharing */
     "ehub.capacitySharing.header": {
         nl: "Capaciteitsdeling",
@@ -847,15 +833,6 @@ export const LABELS = {
     "ehub.dashboard.exit": {
         nl: "Terug naar Hoofdscherm",
         en: "Back to Main Screen",
-    },
-    /** remake — gr_saveAndLoadScenarios (save/load panel) */
-    "ehub.dashboard.saveLoad": {
-        nl: "Bewaar een scenario",
-        en: "Save a scenario",
-    },
-    "ehub.dashboard.saveLoad.note": {
-        nl: "Scenario’s opslaan en laden hangt aan AnyLogic-gebruikersbestanden; niet geport, dus uitgeschakeld.",
-        en: "Saving and loading scenarios hangs off AnyLogic user files; not ported, so disabled.",
     },
 
     // gr_nfatoSettings — the capacity-sharing modal
@@ -1376,6 +1353,10 @@ export const LABELS = {
     "common.close": {
         nl: "Sluiten",
         en: "Close",
+    },
+    "common.ok": {
+        nl: "OK",
+        en: "OK",
     },
 
     // --- Shared words — months, directions, units used by several screens --------------------
@@ -3649,135 +3630,7 @@ export const LABELS = {
         en: "Peak feed-in",
     },
 
-    // --- Energy hub — the on-device scenario slots and the pipes button ----------------------
-    "ehub.slots.tabSave": {
-        nl: "Bewaar een scenario",
-        en: "Save a scenario",
-    },
-    "ehub.slots.tabLoad": {
-        nl: "Laad een scenario in",
-        en: "Load a scenario",
-    },
-    "ehub.slots.nameHint": {
-        nl: "Geef je scenario een naam en klik rechts op het icoontje",
-        en: "Give your scenario a name and click the icon on the right",
-    },
-    "ehub.slots.namePlaceholder": {
-        nl: "bijvoorbeeld: veel wind, weinig zon",
-        en: "for example: lots of wind, little sun",
-    },
-    "ehub.slots.overwrite": {
-        nl: "Overschrijf",
-        en: "Overwrite",
-    },
-    "ehub.slots.save": {
-        nl: "Bewaar",
-        en: "Save",
-    },
-    "ehub.slots.overwriteNote": {
-        nl: "Er staat al een scenario met deze naam op dit apparaat; bewaren zet dat over.",
-        en: "A scenario with this name is already on this device; saving overwrites it.",
-    },
-    "ehub.slots.pickHint": {
-        nl: "Selecteer een scenario in de keuzelijst en klik op het icoontje",
-        en: "Select a scenario from the list and click the icon",
-    },
-    "ehub.slots.none": {
-        nl: "Geen Saves Beschikbaar",
-        en: "No saves available",
-    },
-    "ehub.slots.load": {
-        nl: "Laad",
-        en: "Load",
-    },
-    "ehub.slots.meta": {
-        nl: '{when} · {sliders} · bewaard toen het scenario "{scenario}" aanstond',
-        en: '{when} · {sliders} · saved while the scenario "{scenario}" was on',
-    },
-    "ehub.slots.unknownScenario": {
-        nl: "onbekend",
-        en: "unknown",
-    },
-    "ehub.slots.confirmDelete": {
-        nl: "Zeker? Klik nog één keer om te verwijderen",
-        en: "Sure? Click once more to delete",
-    },
-    "ehub.slots.delete": {
-        nl: "Verwijder van dit apparaat",
-        en: "Delete from this device",
-    },
-    "ehub.slots.empty": {
-        nl: "Er zijn nog geen scenario's opgeslagen.",
-        en: "No scenarios have been saved yet.",
-    },
-    "ehub.slots.ok": {
-        nl: "Gelukt:",
-        en: "Done:",
-    },
-    "ehub.slots.failed": {
-        nl: "Niet gelukt:",
-        en: "Failed:",
-    },
-    "ehub.slots.disconnected": {
-        nl: "De schuiven staan nog niet op het scherm, dus er is nu niets om te bewaren of in te laden.",
-        en: "The sliders are not on the screen yet, so there is nothing to save or load right now.",
-    },
-    "ehub.slots.honesty": {
-        nl: "Deze scenario's staan alleen in deze browser, op dit apparaat: ze gaan niet naar de rekenmachine, ze staan niet op een andere computer en ze zijn weg als je de browsergegevens wist. Een scenario bewaart de schuiven en de naam van het scenario dat aanstond — niet de leden van de hub, niet de contracten en niet de stand van de simulatie.",
-        en: "These scenarios live only in this browser, on this device: they do not go to the engine, they are not on another computer, and they are gone once you clear the browser data. A scenario stores the sliders and the name of the scenario that was on — not the members of the hub, not the contracts and not the state of the simulation.",
-    },
-    "ehub.slots.original": {
-        nl: 'In het origineel loopt dit via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios) en haalt "laden" een heel bewaard model terug; die laag is niet geport. Wat hier staat is dus iets kleiners: het zet alleen de schuiven terug.',
-        en: 'In the original this runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios) and "load" brings back a whole saved model; that layer is not ported. What is here is therefore something smaller: it only puts the sliders back.',
-    },
-    "ehub.slots.slider": {
-        nl: "{n} schuif",
-        en: "{n} slider",
-    },
-    "ehub.slots.sliders": {
-        nl: "{n} schuiven",
-        en: "{n} sliders",
-    },
-    "ehub.slots.saved": {
-        nl: 'Bewaard als "{name}" — {sliders}, {when}.',
-        en: 'Saved as "{name}" — {sliders}, {when}.',
-    },
-    "ehub.slots.setCount": {
-        nl: "{applied} van de {sliders} gezet",
-        en: "{applied} of the {sliders} set",
-    },
-    "ehub.slots.skippedMissing": {
-        nl: "{n} overgeslagen — niet meer aangeboden door de rekenmachine ({names})",
-        en: "{n} skipped — no longer offered by the engine ({names})",
-    },
-    "ehub.slots.skippedRange": {
-        nl: "{n} overgeslagen — de bewaarde waarde valt buiten het bereik van nu ({names})",
-        en: "{n} skipped — the saved value falls outside today's range ({names})",
-    },
-    "ehub.slots.tailRecomputed": {
-        nl: " De rekenmachine rekent het jaar opnieuw. Het scenariovakje hierboven volgt de rekenmachine, niet het slot.",
-        en: " The engine recomputes the year. The scenario box above follows the engine, not the slot.",
-    },
-    "ehub.slots.tailNothing": {
-        nl: " Er is niets naar de rekenmachine gestuurd, dus er is ook niets herrekend.",
-        en: " Nothing was sent to the engine, so nothing was recomputed either.",
-    },
-    "ehub.slots.loaded": {
-        nl: 'Geladen uit "{name}": {parts}.{tail}',
-        en: 'Loaded from "{name}": {parts}.{tail}',
-    },
-    "ehub.slots.deleted": {
-        nl: '"{name}" staat niet meer op dit apparaat.',
-        en: '"{name}" is no longer on this device.',
-    },
-    "ehub.slots.noneOnDevice": {
-        nl: "nog niets op dit apparaat",
-        en: "nothing on this device yet",
-    },
-    "ehub.slots.countOnDevice": {
-        nl: "{n} op dit apparaat",
-        en: "{n} on this device",
-    },
+    // --- Energy hub — the pipes button ----------------------
     "ehub.pipes": {
         nl: "Leidingen",
         en: "Pipes",
@@ -3785,10 +3638,6 @@ export const LABELS = {
     "ehub.pipesNote": {
         nl: "staat nu in het Lagen-menu linksonder",
         en: "now sits in the Layers menu at the bottom left",
-    },
-    "ehub.blockedExtra": {
-        nl: "Wat de knop hier nu wél doet: de schuiven bewaren en terugzetten in deze browser, op dit apparaat.",
-        en: "What the button here does do: save and restore the sliders in this browser, on this device.",
     },
 
     // --- CAPEX asset dialog — the 15 check-box captions, verbatim from the original dialog ------------------------
@@ -4054,7 +3903,7 @@ export const LABELS = {
         en: "kiss & ride",
     },
 
-    // --- Left rail (ControlPanel), onboarding splash and the scenario-slot messages -------------------------------
+    // --- Left rail (ControlPanel) and onboarding splash -------------------------------
     "controls.type.electricity": {
         nl: "Elektriciteit",
         en: "Electricity",
@@ -4236,6 +4085,38 @@ export const LABELS = {
         nl: "Custom",
         en: "Custom",
     },
+    "controls.saveScenario.busy": {
+        nl: "Opslaan…",
+        en: "Saving…",
+    },
+    "controls.saveScenario.nameLabel": {
+        nl: "Naam van het scenario",
+        en: "Scenario name",
+    },
+    "controls.saveScenario.confirm": {
+        nl: "Opslaan",
+        en: "Save",
+    },
+    "controls.saveScenario.cancel": {
+        nl: "Annuleren",
+        en: "Cancel",
+    },
+    "controls.saveScenario.exists": {
+        nl: 'Er bestaat al een opgeslagen scenario met de naam "{name}". Weet je zeker dat je het wilt overschrijven?',
+        en: 'A saved scenario named "{name}" already exists. Are you sure you want to overwrite it?',
+    },
+    "controls.saveScenario.overwrite": {
+        nl: "Overschrijven",
+        en: "Overwrite",
+    },
+    "controls.saveScenario.failed": {
+        nl: "Het scenario kon niet worden opgeslagen.",
+        en: "The scenario could not be saved.",
+    },
+    "controls.saveScenario.noUser": {
+        nl: "Het scenario kon niet worden opgeslagen: er is geen gebruiker ingelogd.",
+        en: "The scenario could not be saved: no user is logged in.",
+    },
     "controls.typeAria": {
         nl: "Type",
         en: "Type",
@@ -4275,34 +4156,6 @@ export const LABELS = {
     "onboarding.cta": {
         nl: "Aan de slag",
         en: "Get started",
-    },
-    "slots.err.noStorage": {
-        nl: "Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard.",
-        en: "This browser will not store anything (private mode or full). Nothing was saved.",
-    },
-    "slots.err.noName": {
-        nl: "Geef het scenario eerst een naam.",
-        en: "Give the scenario a name first.",
-    },
-    "slots.err.notLoadedSave": {
-        nl: "De schuiven zijn nog niet geladen, dus er is niets om te bewaren.",
-        en: "The sliders have not loaded yet, so there is nothing to save.",
-    },
-    "slots.err.noSliders": {
-        nl: "Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren.",
-        en: "There are no sliders on the screen yet, so there is nothing to save.",
-    },
-    "slots.err.full": {
-        nl: "Er passen {max} scenario's op dit apparaat. Verwijder er eerst een.",
-        en: "{max} scenarios fit on this device. Delete one first.",
-    },
-    "slots.err.notLoadedLoad": {
-        nl: "De schuiven zijn nog niet geladen, dus er is niets om in te laden.",
-        en: "The sliders have not loaded yet, so there is nothing to load.",
-    },
-    "slots.err.gone": {
-        nl: "Dat scenario staat niet meer op dit apparaat.",
-        en: "That scenario is no longer on this device.",
     },
     "onboarding.pitch.a": {
         nl: "Sleep aan zon, wind, batterijen en vraag — en zie een ",

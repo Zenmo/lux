@@ -8,9 +8,7 @@
     // reflects the engine's own has-any-contract flag rather than local session state, so it survives a reload.
     import { t, tf } from "../../i18n/labels"
     import { EHUB_CONTROLS, ehubState } from "../../ehub.svelte"
-    import { slotState } from "../../scenarioSlots.svelte"
     import BigActionButton from "../common/BigActionButton.svelte"
-    import ScenarioSlotsPanel from "./ScenarioSlotsPanel.svelte"
     import CapacitySharingContractsList from "./CapacitySharingContractsList.svelte"
 
     let {
@@ -35,7 +33,6 @@
 
     const byId = (id: string) => EHUB_CONTROLS.find((c) => c.id === id)!
     const start = byId("button_startEHub")
-    const loadScenario = byId("gr_scenarioLoadingButton")
     const addNfato = byId("gr_energieHubButton")
     const removeAll = byId("gr_removeCapacitySharingContracts")
 
@@ -47,8 +44,6 @@
 
     /** While a selection is running, its own refusal banner lives on the map, not here. */
     const selecting = $derived(ehubState.phase === "SELECTING")
-
-    const slotCount = $derived(slotState.slots.length)
 </script>
 
 <div
@@ -92,7 +87,7 @@
     {/if}
 
     {#if ehubState.phase === "ACTIVE"}
-        <!-- Dashboard: actions first, then save/load, then member names. -->
+        <!-- Dashboard: actions first, then member names. -->
         <div class="eh__row">
             <button
                 type="button"
@@ -111,9 +106,6 @@
                 {t("ehub.dashboard.exit")}
             </button>
         </div>
-
-        <p class="eh__sub">{t("ehub.dashboard.saveLoad")}</p>
-        <ScenarioSlotsPanel where="dash" />
 
         <p class="eh__sub">{t("ehub.dashboard.members")}</p>
         <ul class="eh__chips" data-testid="ehub-members">
@@ -145,38 +137,6 @@
                     stroke-linecap="round"
                 >
                     <path d="M12 5v14M5 12h14" />
-                </svg>
-            {/snippet}
-        </BigActionButton>
-
-        <!-- Disabled for now; the reason is in the title so hovering still explains it. The subtitle already
-         names this device's slot count. -->
-        <BigActionButton
-            variant="grey"
-            testid="ehub-load-scenario"
-            controlId={loadScenario.id}
-            disabled
-            title={t(loadScenario.noteKey!)}
-            label={t(loadScenario.labelKey)}
-            sublabel={`${t(loadScenario.subLabelKey!)} — ${
-                slotCount === 0
-                    ? t("ehub.slots.noneOnDevice")
-                    : tf("ehub.slots.countOnDevice", { n: slotCount })
-            }`}
-        >
-            {#snippet icon()}
-                <svg
-                    viewBox="0 0 24 24"
-                    width="15"
-                    height="15"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                >
-                    <path d="M12 4v11M7 11l5 5 5-5" />
-                    <path d="M5 17.5V20h14v-2.5" />
                 </svg>
             {/snippet}
         </BigActionButton>

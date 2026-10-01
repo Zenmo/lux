@@ -108,6 +108,25 @@ constructor(
         }
     }
 
+    open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = synchronized(this) {
+        val name = request.name.trim()
+        require(name.isNotEmpty()) { "a saved scenario needs a name" }
+        if (!catalog.scenarios().hasUserScenarioRepository()) {
+            return@synchronized SaveScenarioResponse(saved = false, reason = "noUser")
+        }
+        if (!request.overwrite && catalog.scenarios().getUserSavedScenarioByName(name) != null) {
+            return@synchronized SaveScenarioResponse(saved = false, exists = true)
+        }
+        val saved = catalog.scenarios().saveUserScenario(name, em)
+            ?: return@synchronized SaveScenarioResponse(saved = false, reason = "failed")
+        scenarioUUID = saved.scenarioUUID.toString()
+        SaveScenarioResponse(
+            saved = true,
+            scenarioUUID = saved.scenarioUUID.toString(),
+            scenarios = catalog.scenariosMetaDataKotlin,
+        )
+    }
+
     open fun getSimulationResult(): RapidRunResult = DefaultRapidRunResult(
         totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
         totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
