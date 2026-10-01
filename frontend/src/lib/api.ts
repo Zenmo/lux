@@ -12,6 +12,7 @@ import type {
     Dataset,
     DatasetList,
     GeoResponse,
+    ResultsResponse,
 } from "lux-shared"
 
 const API_BASE = (
@@ -89,8 +90,8 @@ export async function getCatalog(
 }
 
 /** Current results payload (KPIs + series + per-GC) without recomputing. */
-export async function getResults(dataset: string) {
-    return JSON.parse((await client.fetchResults(dataset)).toJsonString())
+export async function getResults(dataset: string): Promise<ResultsResponse> {
+    return client.fetchResults(dataset)
 }
 
 /** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */

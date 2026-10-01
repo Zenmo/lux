@@ -29,6 +29,9 @@
         Dataset,
         GeoGridNode,
         GeoResponse,
+        ResultsGridConnectionDto,
+        ResultsGridNodeDto,
+        ResultsResponse,
     } from "lux-shared"
     import {
         getDatasets,
@@ -235,7 +238,7 @@
     )
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
-    let data = $state<any>(null) // toUiJson payload (KPIs + series + per-GC)
+    let data = $state<ResultsResponse | null>(null) // the bulk results payload (KPIs + series + per-GC)
     // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
     // re-reads after every recompute.
     let results = $state<any>(null) // ResultsData
@@ -294,8 +297,8 @@
     }
     let scopeSel = $state<ScopeSel | null>(null)
     const selectedGc = $derived(
-        selectedGcId && data?.gridConnections
-            ? data.gridConnections.find((conn: any) => conn.id === selectedGcId)
+        selectedGcId && data?.gridConnectionArray
+            ? data.gridConnectionArray.find((conn) => conn.id === selectedGcId)
             : null,
     )
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
@@ -306,7 +309,7 @@
         selectedGcId = id
         // Detail panel only for ids the engine knows (the BAG linkage is broader than the GC population);
         // otherwise the mini-card stays the behaviour.
-        if (data?.gridConnections?.some((conn: any) => conn.id === id)) {
+        if (data?.gridConnectionArray.some((conn) => conn.id === id)) {
             scopeSel = { type: "gc", id }
         } else if (isCustomAsset(id)) {
             scopeSel = null
@@ -322,8 +325,8 @@
     let rightView = $state<"scope" | "company">("scope")
     const selectedGcType = $derived(
         scopeSel?.type === "gc"
-            ? ((data?.gridConnections ?? []).find(
-                  (conn: any) => conn.id === scopeSel?.id,
+            ? ((data?.gridConnectionArray ?? []).find(
+                  (conn) => conn.id === scopeSel?.id,
               )?.type ?? null)
             : null,
     )
@@ -380,7 +383,7 @@
     // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
     const gcIds = $derived(
         new Set<string>(
-            (data?.gridConnections ?? []).map((conn: any) => String(conn.id)),
+            (data?.gridConnectionArray ?? []).map((conn) => String(conn.id)),
         ),
     )
     /** index 0 = the building total, k = connIds[k-1]. */
@@ -511,9 +514,7 @@
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
-    const resultsReady = $derived(
-        !!data && (data.gridConnections?.length ?? 0) > 0,
-    )
+    const resultsReady = $derived(!!data && data.gridConnectionArray.length > 0)
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
@@ -598,9 +599,9 @@
     // in a building has no mark on the map.
     const pandConns = $derived(engineBuildingConns)
     const gcRows = $derived.by(() => {
-        const rows = new Map<string, any>()
-        for (const conn of data?.gridConnections ?? []) {
-            rows.set(conn.id, conn)
+        const rows = new Map<string, ResultsGridConnectionDto>()
+        for (const conn of data?.gridConnectionArray ?? []) {
+            rows.set(conn.id ?? "", conn)
         }
         return rows
     })
@@ -653,7 +654,7 @@
         return ringOfNode(connParent.get(gcId) ?? null)
     }
     // A transformer's load ratio, per direction (offtake / feed-in / both).
-    function nodeRatioOf(node: any, dir: string) {
+    function nodeRatioOf(node: ResultsGridNodeDto, dir: string) {
         const cap = node?.capacity_kW ?? 0
         if (!(cap > 0)) {
             return null
@@ -752,8 +753,11 @@
 
         if (id === "CONGESTION") {
             const ratioByNode = new Map<string, number | null>()
-            for (const node of data?.gridNodes ?? []) {
-                ratioByNode.set(node.id, nodeRatioOf(node, congestionDirection))
+            for (const node of data?.gridNodeArray ?? []) {
+                ratioByNode.set(
+                    String(node.id),
+                    nodeRatioOf(node, congestionDirection),
+                )
             }
             for (const [nodeId, ratio] of ratioByNode) {
                 const bucket = bucketOf(ratio, buckets)
@@ -811,7 +815,7 @@
         // The DEMO DATA badge stays (lib/demoData.ts): it is not there because the number was fake, but
         // because the CHOICE of this field is ours and not the project's. That doesn't change here.
         if (isCategorical(id as MapOverlay)) {
-            const valueOf = (row: any) =>
+            const valueOf = (row: ResultsGridConnectionDto | undefined) =>
                 id === "ENERGY_LABEL"
                     ? row?.energyLabel
                     : id === "CUSTOM"
@@ -901,7 +905,7 @@
     )
     const gcFacts = $derived(
         buildFacts({
-            rows: data?.gridConnections ?? [],
+            rows: data?.gridConnectionArray ?? [],
             buildingOf: engineBuildingOf,
             loopOf: ringOfConn,
             geoIds,
@@ -1354,9 +1358,9 @@
     // CAPACITY_SHARING_SELECTION (pick two connections for a contract). State lives in lib/ehub.svelte.ts;
     // this file only wires it to the map, the engine and the results panel.
     const gcOptions = $derived(
-        (data?.gridConnections ?? []).map((conn: any) => ({
-            id: conn.id,
-            type: conn.type,
+        (data?.gridConnectionArray ?? []).map((conn) => ({
+            id: String(conn.id),
+            type: conn.type ?? undefined,
         })),
     )
 
@@ -1688,8 +1692,8 @@
         if (!selectedGcId) {
             return false
         }
-        const row = (data?.gridConnections ?? []).find(
-            (g: any) => g.id === selectedGcId,
+        const row = (data?.gridConnectionArray ?? []).find(
+            (g) => g.id === selectedGcId,
         )
         if (!row) {
             return isCustomAsset(selectedGcId)
@@ -1712,7 +1716,7 @@
             return
         }
         if (
-            (data?.gridConnections ?? []).some((g: any) => g.id === id)
+            (data?.gridConnectionArray ?? []).some((g) => g.id === id)
             && scopeSel?.id !== id
         ) {
             scopeSel = { type: "gc", id }
