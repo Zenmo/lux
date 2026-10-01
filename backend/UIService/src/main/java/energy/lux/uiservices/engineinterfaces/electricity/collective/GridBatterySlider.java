@@ -31,8 +31,8 @@ public class GridBatterySlider implements I_InputDefImplementation {
     public InputDef getInputDef() {
         return new InputDef(
                 ElectricitySliderIds.GRID_BATTERIES_MWH,
-                "Netbatterij",
-                "Grid battery",
+                "Netbatterij capaciteit",
+                "Grid battery capacity",
                 "el_collective",
                 0,
                 1000,
