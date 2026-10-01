@@ -100,6 +100,8 @@
         dayFlowsOption,
         weekFlowSeries,
         hasWeekFlows,
+        drawnYExtent,
+        pinnedXWindow,
         type NetLoadMode,
         type WeekSlice,
         type TotalsCarrier,
@@ -1360,85 +1362,46 @@
     }
 
     /**
-     * The highest point an option actually DRAWS — not the highest series value: these panels stack (per
-     * device or per connection), so the visible top is the SUM per x, not the tallest single band. Series
-     * without a `stack` count on their own. All profile series here are >= 0 (the stacking builders take
-     * `Math.abs`), so the bottom is always 0 and only the top needs computing.
-     */
-    function optionTop(o: Record<string, unknown> | null | undefined): number {
-        const series =
-            (o as { series?: Array<Record<string, unknown>> } | null)?.series
-            ?? []
-        let top = 0
-        const stacks = new Map<string, Map<number, number>>()
-        for (const s of series) {
-            const stack = typeof s.stack === "string" ? s.stack : null
-            for (const p of (s.data as Array<[number, number] | number>)
-                ?? []) {
-                const x = Array.isArray(p) ? p[0] : 0
-                const v = Array.isArray(p) ? p[1] : p
-                if (!Number.isFinite(v)) {
-                    continue
-                }
-                if (stack == null) {
-                    if (v > top) {
-                        top = v
-                    }
-                    continue
-                }
-                let m = stacks.get(stack)
-                if (!m) {
-                    m = new Map()
-                    stacks.set(stack, m)
-                }
-                const sum = (m.get(x) ?? 0) + v
-                m.set(x, sum)
-                if (sum > top) {
-                    top = sum
-                }
-            }
-        }
-        return top
-    }
-
-    /**
-     * A round number above `v`, from the same family ECharts itself picks from (1 / 2 / 2.5 / 5 / 10 times
-     * a power of ten). Setting `max: top` directly would produce tick labels like "287 kW"; this keeps the
-     * axis readable and gives the peak a little headroom.
-     */
-    function niceTop(v: number): number | null {
-        if (!(v > 0) || !Number.isFinite(v)) {
-            return null
-        }
-        const pow = 10 ** Math.floor(Math.log10(v))
-        const n = v / pow
-        const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10
-        return step * pow
-    }
-
-    /**
-     * The two profile options as the panels draw them. Both are built here exactly once (the panels get the
-     * result, not the builder), and when the lock is on, both get the same 0..max.
+     * The two profile options as the panels draw them. Both are built here exactly once: the panels get the
+     * result, not the builder.
      */
     const profPair = $derived.by(() => {
         if (sel.chart !== "profielen" || profPage !== "consprod") {
             return null
         }
-        const dem = panelHas("dem") ? profOption("consumption") : null
-        const sol = panelHas("sol") ? profOption("production") : null
-        if (yLock && dem && sol) {
-            const max = niceTop(Math.max(optionTop(dem), optionTop(sol)))
-            if (max != null) {
-                for (const o of [dem, sol]) {
-                    o.yAxis = {
-                        ...(o.yAxis as Record<string, unknown>),
-                        min: 0,
-                        max,
-                    }
-                }
-            }
+        return {
+            dem: panelHas("dem") ? profOption("consumption") : null,
+            sol: panelHas("sol") ? profOption("production") : null,
         }
-        return { dem, sol }
+    })
+    /**
+     * With one y-axis, both panels fit their axis around the same points: the lowest and the highest of the
+     * two, over the stretch on screen. Both round it the same way, so their grid lines line up too.
+     */
+    const pairExtent = $derived.by(() => {
+        if (!yLock || !profPair?.dem || !profPair?.sol) {
+            return null
+        }
+        const zoom = profZoomable
+            ? profYearPanels
+                ? yearRange
+                : xWindow
+            : null
+        const extents = [profPair.dem, profPair.sol]
+            .map((one) =>
+                drawnYExtent(one, zoom ?? pinnedXWindow(one), hiddenSeries),
+            )
+            .filter(
+                (extent): extent is { min: number; max: number } =>
+                    extent != null,
+            )
+        if (extents.length === 0) {
+            return null
+        }
+        return {
+            min: Math.min(...extents.map((extent) => extent.min)),
+            max: Math.max(...extents.map((extent) => extent.max)),
+        }
     })
     // Another chart draws other series, so a switch left standing would hide something the reader never chose to
     // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
@@ -2116,6 +2079,7 @@
                                     </p>
                                     <ChartPanel
                                         build={() => profPair?.dem}
+                                        yExtent={pairExtent}
                                         height={chartH("dem")}
                                         label={`${t("common.consumption")} ${windowWord}`}
                                         zoomable={profZoomable}
@@ -2147,6 +2111,7 @@
                                     </p>
                                     <ChartPanel
                                         build={() => profPair?.sol}
+                                        yExtent={pairExtent}
                                         height={chartH("sol")}
                                         label={`${t("common.production")} ${windowWord}`}
                                         zoomable={profZoomable}

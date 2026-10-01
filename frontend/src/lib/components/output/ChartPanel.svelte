@@ -6,7 +6,13 @@
     import * as echarts from "echarts"
     import { onMount, untrack } from "svelte"
     import { themeState } from "../../theme.svelte.js"
-    import { fitYUnits } from "../../charts"
+    import {
+        drawnYExtent,
+        fitYUnits,
+        niceYRange,
+        pinnedXWindow,
+        type YRange,
+    } from "../../charts"
 
     type Window = { min: number; max: number }
 
@@ -21,6 +27,7 @@
         hidden = [],
         reading = true,
         focusSeries = null,
+        yExtent = null,
         onwindow = undefined,
         onplot = undefined,
     }: {
@@ -32,6 +39,9 @@
         hidden?: readonly string[] // series names the reader switched off in the legend
         reading?: boolean
         focusSeries?: string | null
+        // The lowest and highest point to fit the y-axis around, instead of this chart's own. A pair of charts
+        // that share one y-axis gets the same one.
+        yExtent?: { min: number; max: number } | null
         onwindow?: (w: Window | null, live: boolean) => void // live: a pan that is still going on
         onplot?: (edges: { left: number; right: number }) => void
     } = $props()
@@ -48,10 +58,6 @@
      *
      * A builder that draws its OWN legend keeps it (ChartNetbelasting shows one over the duration curves); only
      * a builder that has no legend at all gets the silent one that carries the selection.
-     *
-     * `fitYUnits` closes the gap between an upright y-axis unit and the numbers under it, and runs LAST so it
-     * sees the switched-off series: hiding the tall one rescales the axis, and the unit follows the narrower
-     * numbers in. Charts without such a unit come back untouched.
      */
     function option(): any {
         const opt = build()
@@ -62,7 +68,63 @@
         const tooltip = opt.tooltip
             ? { ...opt.tooltip, show: reading && opt.tooltip.show !== false }
             : undefined
-        return fitYUnits({ ...opt, legend, tooltip })
+        return { ...opt, legend, tooltip }
+    }
+
+    // ---- the y-axis follows what is on screen ------------------------------------------------------------------
+    //
+    // A chart that can zoom fits its y-axis to the stretch on screen, so zooming in on a quiet week does not keep
+    // the peak of the whole year. The range is rounded the way ECharts rounds an axis by itself. A builder that
+    // pinned its own top keeps it, and so does a chart with more than one y-axis.
+
+    // The option last drawn in full, and the y range put on it since.
+    let drawn: any = null
+    let yRange: YRange | null = null
+    function yRangeFor(window: Window | null): YRange | null {
+        const axis = drawn?.yAxis
+        if (
+            !axis
+            || Array.isArray(axis)
+            || axis.type !== "value"
+            || typeof axis.max === "number"
+            || (!zoomable && !yExtent)
+        ) {
+            return null
+        }
+        const extent = yExtent ?? drawnYExtent(drawn, window)
+        const range = extent ? niceYRange(extent) : null
+        if (!range) {
+            return null
+        }
+        return typeof axis.min === "number"
+            ? { ...range, min: axis.min }
+            : range
+    }
+    const sameRange = (a: YRange | null, b: YRange | null): boolean =>
+        a === b
+        || (!!a
+            && !!b
+            && a.min === b.min
+            && a.max === b.max
+            && a.interval === b.interval)
+    /**
+     * The option with the y range on its axis. `fitYUnits` runs last: it closes the gap between an upright
+     * y-axis unit and the numbers under it, so the unit follows narrower numbers in. Charts without such a
+     * unit come back untouched.
+     */
+    function withYRange(opt: any, range: YRange | null): any {
+        if (!range) {
+            return fitYUnits(opt)
+        }
+        return fitYUnits({
+            ...opt,
+            yAxis: {
+                ...opt.yAxis,
+                min: range.min,
+                max: range.max,
+                interval: range.interval,
+            },
+        })
     }
     let band = $state<{
         left: number
@@ -90,11 +152,9 @@
     // data point, which is slow on a year of quarter-hours.
     let axisWindow: Window | null = null
     let ownWindow: Window | null = null
-    function pinnedWindow(opt: any): Window | null {
-        const axis = Array.isArray(opt?.xAxis) ? opt.xAxis[0] : opt?.xAxis
-        return typeof axis?.min === "number" && typeof axis?.max === "number"
-            ? { min: axis.min, max: axis.max }
-            : null
+    /** The x range the axis should show: the zoom, or else the builder's own range. */
+    function targetWindow(): Window | null {
+        return (zoomable ? xWindow : null) ?? ownWindow
     }
     function axisNow(): Window | null {
         return axisWindow ?? natural
@@ -155,15 +215,40 @@
         && !!b
         && Math.abs(a.min - b.min) < 1e-6
         && Math.abs(a.max - b.max) < 1e-6
-    /** Moves the axis to `xWindow`, or back to the builder's own range, unless it already stands there. */
+    /**
+     * Moves the axis to `xWindow`, or back to the builder's own range, unless it already stands there. The
+     * y-axis follows in the same step.
+     */
     function applyWindow(): void {
-        const target = (zoomable ? xWindow : null) ?? ownWindow
-        if (chart && target && !sameWindow(axisWindow, target)) {
-            chart.setOption(
-                { xAxis: { min: target.min, max: target.max } },
-                false,
-            )
+        if (!chart || !drawn) {
+            reportPlot()
+            return
+        }
+        const target = targetWindow()
+        const range = yRangeFor(target)
+        if (yRange && !range) {
+            // Back to the builder's own y-axis, which only a full redraw can give.
+            show(drawn)
+            return
+        }
+        const update: Record<string, unknown> = {}
+        if (target && !sameWindow(axisWindow, target)) {
+            update.xAxis = { min: target.min, max: target.max }
             axisWindow = target
+        }
+        if (range && !sameRange(range, yRange)) {
+            const fitted = withYRange(
+                { grid: drawn.grid, yAxis: drawn.yAxis },
+                range,
+            )
+            if (fitted.grid) {
+                update.grid = fitted.grid
+            }
+            update.yAxis = fitted.yAxis
+            yRange = range
+        }
+        if (Object.keys(update).length > 0) {
+            chart.setOption(update, false)
         }
         reportPlot()
     }
@@ -172,11 +257,13 @@
         if (!chart) {
             return
         }
-        ownWindow = pinnedWindow(next)
+        drawn = next
+        ownWindow = pinnedXWindow(next)
         axisWindow = ownWindow
         natural = measureNatural(next)
+        yRange = yRangeFor(targetWindow())
         try {
-            chart.setOption(next, true)
+            chart.setOption(withYRange(next, yRange), true)
         } catch (error) {
             console.error("[ChartPanel] setOption failed:", error)
         }
@@ -451,7 +538,8 @@
     })
 
     // `option()` runs even before the chart exists, so this effect learns what the picture depends on. The
-    // window and the highlight have effects of their own, so a change there does not rebuild the chart.
+    // window, the shared y range and the highlight have effects of their own, so a change there does not
+    // rebuild the chart.
     $effect(() => {
         themeState.current
         const next = option()
@@ -466,6 +554,7 @@
 
     $effect(() => {
         xWindow
+        yExtent
         applyWindow()
     })
 

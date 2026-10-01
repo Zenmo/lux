@@ -407,74 +407,16 @@ function axisExtent(
     if (pinnedMin != null && pinnedMax != null) {
         return { min: pinnedMin, max: pinnedMax }
     }
-
-    const off = ((opt.legend as Record<string, unknown> | undefined)?.selected
-        ?? {}) as Record<string, boolean>
-    const series = (Array.isArray(opt.series) ? opt.series : []) as Array<
-        Record<string, unknown>
-    >
-    const stacks = new Map<string, Map<number, number>>()
-    let min = Infinity
-    let max = -Infinity
-
-    const hold = (value: unknown): void => {
-        const y = Number(value)
-        if (!Number.isFinite(y)) {
-            return
-        }
-        if (y < min) {
-            min = y
-        }
-        if (y > max) {
-            max = y
-        }
-    }
-
-    for (const one of series) {
-        if (!one || Number(one.yAxisIndex ?? 0) !== index) {
-            continue
-        }
-        if (off[String(one.name)] === false) {
-            continue
-        }
-        if (!Array.isArray(one.data)) {
-            continue
-        }
-        const stack = typeof one.stack === "string" ? one.stack : null
-        const running = stack
-            ? (stacks.get(stack) ?? new Map<number, number>())
-            : null
-        if (stack && running) {
-            stacks.set(stack, running)
-        }
-        one.data.forEach((point: unknown, i: number) => {
-            let x = i
-            let y: unknown = point
-            if (Array.isArray(point)) {
-                x = Number(point[0])
-                y = point[1]
-            } else if (point && typeof point === "object") {
-                y = (point as Record<string, unknown>).value
-            }
-            const value = Number(y)
-            if (!Number.isFinite(value)) {
-                return
-            }
-            if (!running) {
-                hold(value)
-                return
-            }
-            const sum = (running.get(x) ?? 0) + value
-            running.set(x, sum)
-            hold(sum)
-        })
-    }
-    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    const extent = drawnYExtent(opt, null, [], index)
+    if (!extent) {
         return null
     }
     // A pinned end IS the top tick and is measured as it stands; a measured one is only where the data stops,
     // so it is rounded up the way the axis will round it.
-    return { min: pinnedMin ?? niceCeil(min), max: pinnedMax ?? niceCeil(max) }
+    return {
+        min: pinnedMin ?? niceCeil(extent.min),
+        max: pinnedMax ?? niceCeil(extent.max),
+    }
 }
 
 /** Up to the next round number, the way an axis ends: 4823.7 -> 5000, -18200 -> -20000, 0.42 -> 0.5. */
@@ -485,6 +427,166 @@ function niceCeil(value: number): number {
     }
     const step = Math.pow(10, Math.floor(Math.log10(size)))
     return Math.sign(value) * Math.ceil(size / step) * step
+}
+
+// ---- the y range of what is on screen ---------------------------------------------------------------------------
+
+type XWindow = { min: number; max: number }
+export type YRange = { min: number; max: number; interval: number }
+
+/** The x range a builder pinned on its axis, or null when it left the axis to the data. */
+export function pinnedXWindow(option: unknown): XWindow | null {
+    const opt = option as Record<string, unknown> | null | undefined
+    const xAxis = opt?.xAxis
+    const axis = (Array.isArray(xAxis) ? xAxis[0] : xAxis) as
+        Record<string, unknown> | undefined
+    return typeof axis?.min === "number" && typeof axis?.max === "number"
+        ? { min: axis.min, max: axis.max }
+        : null
+}
+
+/** The first index at or past `x`, in points sorted by x. */
+function firstIndexFrom(points: unknown[], x: number): number {
+    let low = 0
+    let high = points.length
+    while (low < high) {
+        const middle = (low + high) >> 1
+        if (Number((points[middle] as unknown[])[0]) < x) {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    return low
+}
+
+/** The last index at or before `x`, in points sorted by x. */
+function lastIndexTo(points: unknown[], x: number): number {
+    let low = 0
+    let high = points.length
+    while (low < high) {
+        const middle = (low + high) >> 1
+        if (Number((points[middle] as unknown[])[0]) <= x) {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    return low - 1
+}
+
+/**
+ * The lowest and highest point the series on one y-axis draw, between two x values or over all their data.
+ *
+ * Stacked series are summed per x, positive and negative values each on their own, the way ECharts stacks
+ * them. A series switched off in the legend does not count. Inside a window, the point just past each end
+ * counts too, because the line runs on to it.
+ */
+export function drawnYExtent(
+    option: unknown,
+    window: XWindow | null,
+    hidden: readonly string[] = [],
+    axisIndex = 0,
+): { min: number; max: number } | null {
+    const opt = (option ?? {}) as Record<string, unknown>
+    const off = ((opt.legend as Record<string, unknown> | undefined)?.selected
+        ?? {}) as Record<string, boolean>
+    const series = (Array.isArray(opt.series) ? opt.series : []) as Array<
+        Record<string, unknown>
+    >
+    const stacks = new Map<string, Map<number, number>>()
+    let min = Infinity
+    let max = -Infinity
+    for (const one of series) {
+        if (!one || Number(one.yAxisIndex ?? 0) !== axisIndex) {
+            continue
+        }
+        const name = String(one.name)
+        if (off[name] === false || hidden.includes(name)) {
+            continue
+        }
+        const points = one.data
+        if (!Array.isArray(points) || points.length === 0) {
+            continue
+        }
+        let from = 0
+        let to = points.length - 1
+        if (window && Array.isArray(points[0])) {
+            from = Math.max(0, firstIndexFrom(points, window.min) - 1)
+            to = Math.min(to, lastIndexTo(points, window.max) + 1)
+        }
+        const stack = typeof one.stack === "string" ? one.stack : null
+        for (let i = from; i <= to; i++) {
+            const point: unknown = points[i]
+            let x = i
+            let y: unknown = point
+            if (Array.isArray(point)) {
+                x = Number(point[0])
+                y = point[1]
+            } else if (point && typeof point === "object") {
+                y = (point as Record<string, unknown>).value
+            }
+            let value = Number(y)
+            if (y == null || !Number.isFinite(value)) {
+                continue
+            }
+            if (stack) {
+                const key = `${stack}${value < 0 ? "-" : "+"}`
+                let sums = stacks.get(key)
+                if (!sums) {
+                    sums = new Map()
+                    stacks.set(key, sums)
+                }
+                value += sums.get(x) ?? 0
+                sums.set(x, value)
+            }
+            if (value < min) {
+                min = value
+            }
+            if (value > max) {
+                max = value
+            }
+        }
+    }
+    return Number.isFinite(min) && Number.isFinite(max) ? { min, max } : null
+}
+
+/** Takes the float noise off a product, so 3 * 0.1 is 0.3 and not 0.30000000000000004. */
+const roundOff = (value: number): number => Number(value.toPrecision(12))
+
+/**
+ * A round y range around what a chart draws, the way ECharts rounds an axis it scales itself. Zero is always
+ * on it. About five steps of 1, 2, 3 or 5 times a power of ten, and each end on the first step past the data,
+ * so the highest point keeps only a little room above it.
+ */
+export function niceYRange(extent: {
+    min: number
+    max: number
+}): YRange | null {
+    const low = Math.min(0, extent.min)
+    const high = Math.max(0, extent.max)
+    const rough = (high - low) / 5
+    if (!(rough > 0) || !Number.isFinite(rough)) {
+        return null
+    }
+    const power = 10 ** Math.floor(Math.log10(rough))
+    const fraction = rough / power
+    const step =
+        fraction < 1.5
+            ? 1
+            : fraction < 2.5
+              ? 2
+              : fraction < 4
+                ? 3
+                : fraction < 7
+                  ? 5
+                  : 10
+    const interval = roundOff(step * power)
+    return {
+        min: roundOff(Math.floor(roundOff(low / interval)) * interval),
+        max: roundOff(Math.ceil(roundOff(high / interval)) * interval),
+        interval,
+    }
 }
 function tooltipBase() {
     return {
