@@ -14,6 +14,7 @@ import type {
     CatalogResponse,
     CompanyResponse,
     CompanyUpdateResponse,
+    CustomGcResponse,
     Dataset,
     DatasetList,
     EnergyHubState,
@@ -314,10 +315,11 @@ export async function clearFilterCoop(
     return client.clearFilterCoop(dataset)
 }
 
-export async function getCustomGcs(dataset: string, id?: string | null) {
-    return JSON.parse(
-        (await client.fetchCustomGcs(dataset, id ?? null)).toJsonString(),
-    )
+export async function getCustomGcs(
+    dataset: string,
+    id?: string | null,
+): Promise<CustomGcResponse> {
+    return client.fetchCustomGcs(dataset, id ?? null)
 }
 
 export async function addCustomGc(
@@ -325,8 +327,8 @@ export async function addCustomGc(
     kind: string,
     gridNodeId: string,
     where: { polygon?: number[]; lat?: number; lon?: number } = {},
-) {
-    const res = await client.addCustomGc(
+): Promise<CustomGcResponse> {
+    return client.addCustomGc(
         dataset,
         kind,
         gridNodeId,
@@ -334,30 +336,33 @@ export async function addCustomGc(
         where.lat ?? null,
         where.lon ?? null,
     )
-    return JSON.parse(res.toJsonString())
 }
 
-export async function removeCustomGc(dataset: string, id: string) {
-    return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
+export async function removeCustomGc(
+    dataset: string,
+    id: string,
+): Promise<CustomGcResponse> {
+    return client.removeCustomGc(dataset, id)
 }
 
-export async function removeAllCustomGcs(dataset: string) {
-    return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
+export async function removeAllCustomGcs(
+    dataset: string,
+): Promise<CustomGcResponse> {
+    return client.removeAllCustomGcs(dataset)
 }
 
 export async function applyCustomGcValues(
     dataset: string,
     id: string,
     values: Record<string, number>,
-) {
+): Promise<CustomGcResponse> {
     const ids = Object.keys(values)
-    const res = await client.applyCustomGcValues(
+    return client.applyCustomGcValues(
         dataset,
         id,
         ids,
         ids.map((k) => values[k]),
     )
-    return JSON.parse(res.toJsonString())
 }
 
 export { API_BASE }

@@ -38,7 +38,10 @@ data class CustomGcControl(
     val step: Double = 1.0,
     val value: Double = 0.0,
     val options: List<String> = emptyList(),
-)
+) {
+    /** JS interop */
+    val optionArray get() = options.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -49,7 +52,10 @@ data class CustomGcSettings(
     val gridNodeId: String? = null,
     val readouts: Map<String, Double> = emptyMap(),
     val controls: List<CustomGcControl> = emptyList(),
-)
+) {
+    /** JS interop */
+    val controlArray get() = controls.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -59,5 +65,11 @@ data class CustomGcResponse(
     val settings: CustomGcSettings? = null,
     val applied: List<String> = emptyList(),
 ) {
+    /** JS interop */
+    val assetArray get() = assets.toTypedArray()
+
+    /** JS interop */
+    val appliedArray get() = applied.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }

@@ -31,11 +31,8 @@
         ScenarioMetaData,
     } from "lux-shared"
     import type { InputTab } from "../../render-options"
-    import type {
-        CustomGcEntry,
-        CustomGcKind,
-        CustomGcSettings,
-    } from "../../customGc.svelte"
+    import type { CustomGcKind } from "../../customGc.svelte"
+    import type { CustomGcEntry, CustomGcSettings } from "lux-shared"
     import {
         ElectricitySliderIds as _ElectricitySliderIds,
         HeatSliderIds as _HeatSliderIds,
@@ -145,7 +142,7 @@
             return
         }
         const next: Record<string, number> = {}
-        for (const def of customGcSettings.controls ?? []) {
+        for (const def of customGcSettings.controlArray) {
             next[def.id] = def.value
         }
         customGcValues = next
@@ -295,7 +292,7 @@
     }
 
     const ELECTRICITY_TAB_ID = "electricity"
-    const CUSTOM_GC_PAGE_TITLE = {
+    const CUSTOM_GC_PAGE_TITLE: Record<string, (() => string) | undefined> = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
         WINDFARM: () => t("customgc.page.WINDFARM"),
         BATTERY: () => t("customgc.page.BATTERY"),
@@ -905,35 +902,36 @@
             {busy}
         >
             {#if page.custom}
+                {@const readouts = page.custom.readouts.asJsReadonlyMapView()}
+                {@const areaHa = readouts.get("area_ha")}
+                {@const installedKw = readouts.get("installedCapacity_kW")}
                 <dl class="z1-readouts" data-testid="customgc-readouts">
                     <div class="z1-readout">
                         <dt>{t("customgc.readout.name")}</dt>
                         <dd>{page.custom.name}</dd>
                     </div>
-                    {#if page.custom.readouts?.area_ha !== undefined}
+                    {#if areaHa !== undefined}
                         <div class="z1-readout">
                             <dt>{t("customgc.readout.area")}</dt>
                             <dd>
-                                {(
-                                    Math.round(
-                                        page.custom.readouts.area_ha * 10,
-                                    ) / 10
-                                ).toLocaleString("nl-NL")} ha
+                                {(Math.round(areaHa * 10) / 10).toLocaleString(
+                                    "nl-NL",
+                                )} ha
                             </dd>
                         </div>
                     {/if}
-                    {#if page.custom.readouts?.installedCapacity_kW !== undefined}
+                    {#if installedKw !== undefined}
                         <div class="z1-readout">
                             <dt>{t("customgc.readout.installed")}</dt>
                             <dd>
-                                {Math.round(
-                                    page.custom.readouts.installedCapacity_kW,
-                                ).toLocaleString("nl-NL")} kW
+                                {Math.round(installedKw).toLocaleString(
+                                    "nl-NL",
+                                )} kW
                             </dd>
                         </div>
                     {/if}
                 </dl>
-                {#each page.custom.controls ?? [] as def (def.id)}
+                {#each page.custom.controlArray as def (def.id)}
                     {#if customGcControlShown(def)}
                         <div class="z1-ctl">
                             <div class="z1-ctl-main">
@@ -947,6 +945,7 @@
                                 {:else if def.kind === "ENUM"}
                                     <Dropdown
                                         {def}
+                                        options={def.optionArray}
                                         bind:value={customGcValues[def.id]}
                                         oninput={oncustomgccommit}
                                         disabled={busy}
