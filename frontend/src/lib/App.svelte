@@ -1653,16 +1653,28 @@
             : null,
     )
 
-    const customGcAwaitingResults = $derived(
-        isCustomAsset(selectedGcId)
-            && !(data?.gridConnections ?? []).some(
-                (g: any) => g.id === selectedGcId,
-            ),
-    )
-    const customGcName = $derived(
+    // A connection that no year run has covered yet: a new custom one, or one a scenario switched on. Its row
+    // in the results has no year numbers until the year is run.
+    const gcAwaitingResults = $derived.by(() => {
+        if (!selectedGcId) {
+            return false
+        }
+        const row = (data?.gridConnections ?? []).find(
+            (g: any) => g.id === selectedGcId,
+        )
+        if (!row) {
+            return isCustomAsset(selectedGcId)
+        }
+        return (
+            row.import_MWh == null
+            && row.export_MWh == null
+            && row.consumed_MWh == null
+            && row.produced_MWh == null
+        )
+    })
+    const awaitingGcName = $derived(
         customGcState.assets.find((a) => a.id === selectedGcId)?.name
-            ?? selectedGcId
-            ?? "",
+            ?? tf("rc.scope.connection", { id: selectedGcId ?? "" }),
     )
 
     $effect(() => {
@@ -3201,7 +3213,7 @@
                     onedit={markUnrun}
                     onrun={runCalculation}
                 />
-            {:else if customGcAwaitingResults}
+            {:else if gcAwaitingResults}
                 <section
                     class="lux-panel p-4"
                     data-testid="customgc-no-results"
@@ -3211,7 +3223,7 @@
                     </div>
                     <p class="mt-2 text-sm text-muted">
                         {tf("customgc.results.body", {
-                            name: customGcName,
+                            name: awaitingGcName,
                             action: t("rc.calc.run"),
                         })}
                     </p>
