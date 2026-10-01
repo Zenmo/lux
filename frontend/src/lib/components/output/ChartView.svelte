@@ -1306,12 +1306,10 @@
     const panelHas = (key: string): boolean =>
         (PANEL_SERIES[key] ?? []).length > 0
 
-    // One y-axis for consumption and production, or each its own. By default each panel scales to its own
-    // maximum, which reads the SHAPE of each half most sharply, but says nothing about their ratio relative
-    // to each other — two equally tall peaks can represent very different numbers. Locked, both panels get
-    // 0..the same maximum, so the smaller half is visibly smaller. Neither reading is "correct"; it's a
-    // toggle, off by default.
-    let yLock = $state(false)
+    // One y-axis for consumption and production, or each its own. By default both panels get 0..the same
+    // maximum, so the smaller half is visibly smaller. The button turns that off, and each panel then scales
+    // to its own maximum, which reads the SHAPE of each half most sharply.
+    let yLock = $state(true)
     /** Only lockable when there really are two panels to line up. */
     const canLockY = $derived(
         sel.chart === "profielen"
@@ -1320,11 +1318,10 @@
             && panelHas("dem")
             && panelHas("sol"),
     )
-    // If a change takes one of the panels away (legend off, chart switched), the lock must not stay on:
-    // otherwise the pair would come back locked next time with nobody having asked for it.
+    // When the pair goes away (chart switched), it comes back aligned again.
     $effect(() => {
-        if (!canLockY && yLock) {
-            yLock = false
+        if (!canLockY && !yLock) {
+            yLock = true
         }
     })
 
