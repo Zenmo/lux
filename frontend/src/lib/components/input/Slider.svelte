@@ -16,6 +16,8 @@
 
     let {
         def,
+        min = undefined,
+        max = undefined,
         value = $bindable(),
         oninput,
         oncommit = () => {},
@@ -30,6 +32,9 @@
             readonly step: number
             readonly unit?: string | null
         }
+        /** Overrides the DTO's bounds with the model-derived range, when the engine reported one. */
+        min?: number
+        max?: number
         value?: number
         oninput?: (id: string, value: number) => void
         oncommit?: (id: string, value: number) => void
@@ -40,9 +45,11 @@
         info?: Snippet
     } = $props()
 
-    const span = $derived(def.max - def.min || 1)
+    const lo = $derived(min ?? def.min)
+    const hi = $derived(max ?? def.max)
+    const span = $derived(hi - lo || 1)
     const pct = $derived(
-        Math.min(100, Math.max(0, ((Number(value) - def.min) / span) * 100)),
+        Math.min(100, Math.max(0, ((Number(value) - lo) / span) * 100)),
     )
     const decimals = $derived(def.step > 0 && def.step < 1 ? 1 : 0)
     const readout = $derived(formatted(Number(value)))
@@ -67,7 +74,7 @@
 
     // --- The value box. Only digits can be typed. A minus sign only as the first character, and only on a
     // slider that goes below zero. One comma or dot only on a slider with decimals; the two mean the same.
-    const allowMinus = $derived(def.min < 0)
+    const allowMinus = $derived(lo < 0)
     const allowDecimal = $derived(decimals > 0)
     // Phones show a number pad, except where a minus sign is needed: that pad often has none.
     const keypad = $derived(
@@ -75,11 +82,7 @@
     )
     // Wide enough for the longest value the slider can show, so the row stays put while you type.
     const boxWidth = $derived(
-        Math.max(
-            formatted(def.min).length,
-            formatted(def.max).length,
-            readout.length,
-        ),
+        Math.max(formatted(lo).length, formatted(hi).length, readout.length),
     )
 
     let editing = $state(false)
@@ -108,7 +111,7 @@
         const rounded =
             def.step > 0 ? Math.round(number / def.step) * def.step : number
         // Cuts off rounding noise such as 12.300000000000001.
-        return Math.min(def.max, Math.max(def.min, Number(rounded.toFixed(10))))
+        return Math.min(hi, Math.max(lo, Number(rounded.toFixed(10))))
     }
 
     function startEditing(e: FocusEvent) {
@@ -191,8 +194,8 @@
     <input
         id={`sl-${def.id}`}
         type="range"
-        min={def.min}
-        max={def.max}
+        min={lo}
+        max={hi}
         step={def.step}
         {value}
         {disabled}

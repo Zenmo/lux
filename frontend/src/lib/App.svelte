@@ -24,7 +24,12 @@
     import { configureResults } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
-    import type { Dataset, GeoGridNode, GeoResponse } from "lux-shared"
+    import type {
+        CatalogResponse,
+        Dataset,
+        GeoGridNode,
+        GeoResponse,
+    } from "lux-shared"
     import {
         getDatasets,
         getCatalog,
@@ -250,13 +255,20 @@
     let feeders = $state<any>(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
     let showFeeders = $state(false)
     let feederLevel = $state<"LV" | "MS" | "HV">("LV") // which level to show
-    let catalog = $state<any>(null) // slider catalog
+    let catalog = $state<CatalogResponse | null>(null) // slider catalog
     // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
     // switch's fetch resolves. Lets the template hold back a project's inputTabs override until the catalog
     // it reads sliders from actually matches (issue #258: applying it against the previous dataset's catalog
     // mid-switch logged false "not found" errors for ids that only exist on the new one).
     let catalogDataset = $state<string | null>(null)
     let sliderValues = $state<Record<string, number>>({}) // id -> current value (drives the controls)
+    // The scenario the session is on: seeded from every catalog read and updated from the standings the
+    // engine reports (null = Custom). Kept beside the catalog rather than written back into it: the DTO is
+    // read-only.
+    let scenarioUUID = $state<string | null>(null)
+    // Model-derived slider bounds (`POST /values?recompute=false` ranges), by slider id. Cleared whenever a
+    // fresh catalog arrives, since that carries the bounds the engine starts from.
+    let sliderRanges = $state<Record<string, [number, number]>>({})
     let loading = $state(true)
     let busy = $state(false) // a recompute is in flight
     let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
@@ -355,6 +367,8 @@
         if (freshCatalog) {
             catalog = freshCatalog
             catalogDataset = datasetId
+            scenarioUUID = freshCatalog.scenarioUUID ?? null
+            sliderRanges = {}
             sliderValues = {
                 ...initSliderValues(freshCatalog),
                 ...stagedValues,
@@ -489,7 +503,9 @@
     // Which overlays this project offers comes from `catalog.settings.activeMapOverlayTypes` — only those
     // get a button in the picker.
     const activeOverlayTypes = $derived(
-        parseActiveMapOverlayTypes(catalog?.settings?.activeMapOverlayTypes),
+        parseActiveMapOverlayTypes(
+            catalog?.settings?.activeMapOverlayTypeArray,
+        ),
     )
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
     type CongestionDirection = "afname" | "teruglevering" | "beide"
@@ -1367,6 +1383,8 @@
         const fresh = await getCatalog(dataset, coop)
         catalog = fresh
         catalogDataset = dataset
+        scenarioUUID = fresh.scenarioUUID ?? null
+        sliderRanges = {}
         coopId = coop
         sliderValues = initSliderValues(fresh)
         stagedValues = {}
@@ -1715,6 +1733,8 @@
         if (freshCatalog) {
             catalog = freshCatalog
             catalogDataset = dataset
+            scenarioUUID = freshCatalog.scenarioUUID ?? null
+            sliderRanges = {}
             sliderValues = initSliderValues(freshCatalog)
         }
     }
@@ -2018,7 +2038,7 @@
     // history (not state) — so no effect loop. See `parseHash` for why the slider standings stay out of it.
     $effect(() => {
         const datasetId = dataset
-        const scenario = scenarioNameOf(catalog?.scenarioUUID)
+        const scenario = scenarioNameOf(scenarioUUID)
         if (!datasetId) {
             return
         }
@@ -2033,11 +2053,11 @@
         }
     })
 
-    function initSliderValues(catalogData: any) {
+    function initSliderValues(catalogData: CatalogResponse) {
         const values: Record<string, number> = {}
-        for (const tab of catalogData.tabs) {
-            for (const group of tab.groups) {
-                for (const slider of group.sliders) {
+        for (const tab of catalogData.tabArray) {
+            for (const group of tab.groupArray) {
+                for (const slider of group.sliderArray) {
                     values[slider.id] = slider.value
                 }
             }
@@ -2138,6 +2158,8 @@
             }
             catalog = catalogData
             catalogDataset = datasetId
+            scenarioUUID = catalogData.scenarioUUID ?? null
+            sliderRanges = {}
             coopId = null // a dataset load takes the session's hub down with it
             // ...and its filter coop, which belongs to the session that just went away. Forgotten rather
             // than cleared: there is no coop left on the new model to clear.
@@ -2183,12 +2205,15 @@
             if (
                 hashState?.scenario
                 && hashState.scenario
-                    !== scenarioNameOf(catalogData.scenarioUUID, catalogData)
+                    !== scenarioNameOf(
+                        catalogData.scenarioUUID ?? null,
+                        catalogData,
+                    )
             ) {
                 // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
                 // so it is resolved against the catalog that was just read rather than stored in the link.
-                const picked = (catalogData.scenarios ?? []).find(
-                    (m: any) =>
+                const picked = catalogData.scenarioArray.find(
+                    (m) =>
                         m.scenarioNameDutch === hashState.scenario
                         || m.scenarioNameEnglish === hashState.scenario,
                 )
@@ -2405,27 +2430,22 @@
 
     /** Show the engine's own slider standings (`POST /values?recompute=false`) on the rail: the values it
       holds, the ranges that move with the model, and the scenario the session is on. */
-    function showStandings(response: any) {
-        if (response?.values) {
+    function showStandings(response: {
+        scenarioUUID?: string | null
+        values?: Record<string, number>
+        ranges?: Record<string, number[]>
+    }) {
+        if (response.values) {
             sliderValues = { ...sliderValues, ...response.values }
         }
         // Ranges derived from model state move with whatever just happened: every business switched to a
         // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
         // this the slider could move past what the engine can actually reach.
-        if (response?.ranges && catalog) {
-            for (const tab of catalog.tabs) {
-                for (const group of tab.groups) {
-                    for (const def of group.sliders) {
-                        const range = response.ranges[def.id]
-                        if (range) {
-                            def.min = range[0]
-                            def.max = range[1]
-                        }
-                    }
-                }
-            }
-            catalog = { ...catalog }
+        const next: Record<string, [number, number]> = {}
+        for (const [id, range] of Object.entries(response.ranges ?? {})) {
+            next[id] = [range[0], range[1]]
         }
+        sliderRanges = next
         applyScenarioState(response)
     }
 
@@ -2468,6 +2488,8 @@
         const catalogData = await getCatalog(dataset, coopId)
         catalog = catalogData
         catalogDataset = dataset
+        scenarioUUID = catalogData.scenarioUUID ?? null
+        sliderRanges = {}
         sliderValues = initSliderValues(catalogData)
         const freshGeo = await getGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
         if (freshGeo) {
@@ -2623,12 +2645,15 @@
     /** Does the engine actually serve this pick? "Custom" does not come from the catalog and has nothing to
       apply — it only means "the sliders as you left them", which a manual edit already puts the session in. */
     /** The Dutch/English display name of a scenario UUID, from the metadata the catalog serves. */
-    function scenarioNameOf(scenarioUUID: string | null, from: any = catalog) {
+    function scenarioNameOf(
+        scenarioUUID: string | null,
+        from: CatalogResponse | null = catalog,
+    ) {
         if (!scenarioUUID) {
             return null
         }
-        const meta = (from?.scenarios ?? []).find(
-            (m: any) => m.scenarioUUID === scenarioUUID,
+        const meta = from?.scenarioArray.find(
+            (m) => m.scenarioUUID === scenarioUUID,
         )
         if (!meta) {
             return null
@@ -2638,16 +2663,13 @@
             : meta.scenarioNameDutch
     }
 
-    function applyScenarioState(source: any) {
-        if (!catalog || !source) {
-            return
-        }
-        catalog.scenarioUUID = source.scenarioUUID ?? null
+    function applyScenarioState(source: { scenarioUUID?: string | null }) {
+        scenarioUUID = source.scenarioUUID ?? null
     }
 
     function isServedScenario(scenarioUUID: string | null) {
-        return (catalog?.scenarios ?? []).some(
-            (m: any) => m.scenarioUUID === scenarioUUID,
+        return !!catalog?.scenarioArray.some(
+            (m) => m.scenarioUUID === scenarioUUID,
         )
     }
 
@@ -3160,6 +3182,8 @@
              to a hub whose document may not serve them. -->
                     <ControlPanel
                         {catalog}
+                        {scenarioUUID}
+                        {sliderRanges}
                         inputTabs={!coopId && catalogDataset === dataset
                             ? inputTabs?.[dataset]
                             : undefined}
@@ -3260,7 +3284,7 @@
                         highlightId={selectedGcId}
                         {unrun}
                         hubCoopId={coopId}
-                        scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
+                        scenarioName={scenarioNameOf(scenarioUUID)}
                         onportal={companyAvailable
                             ? () => (rightView = "company")
                             : undefined}

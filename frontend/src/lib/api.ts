@@ -8,6 +8,7 @@ import {
 } from "lux-shared"
 import type {
     Buildings3dResponse,
+    CatalogResponse,
     Dataset,
     DatasetList,
     GeoResponse,
@@ -83,10 +84,8 @@ export async function getDatasets(): Promise<readonly Dataset[]> {
 export async function getCatalog(
     dataset: string,
     coopId: string | null = null,
-) {
-    return JSON.parse(
-        (await client.fetchCatalog(dataset, coopId)).toJsonString(),
-    )
+): Promise<CatalogResponse> {
+    return client.fetchCatalog(dataset, coopId)
 }
 
 /** Current results payload (KPIs + series + per-GC) without recomputing. */

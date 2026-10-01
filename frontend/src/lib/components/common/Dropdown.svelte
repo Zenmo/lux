@@ -9,6 +9,7 @@
     // `def` is structural, not the catalog's own class — same reasoning as Checkbox's.
     let {
         def,
+        options = undefined,
         value = $bindable(),
         oninput,
         disabled = false,
@@ -18,14 +19,16 @@
             readonly label: string
             readonly options?: readonly string[]
         }
+        /** Overrides `def.options`; the catalog passes its DTO's native array here. */
+        options?: readonly string[]
         value?: number
         oninput?: (id: string, value: number) => void
         disabled?: boolean
     } = $props()
 
-    const options = $derived(def.options ?? [])
+    const list = $derived(options ?? def.options ?? [])
     const idx = $derived(Number(value))
-    const isMixed = $derived(!(idx >= 0 && idx < options.length))
+    const isMixed = $derived(!(idx >= 0 && idx < list.length))
 
     function handle(e: Event) {
         value = parseInt((e.target as HTMLSelectElement).value, 10)
@@ -50,7 +53,7 @@
                 Gevarieerd (gemengd)
             </option>
         {/if}
-        {#each options as label, i (label)}
+        {#each list as label, i (label)}
             <option value={String(i)}>{label}</option>
         {/each}
     </select>
