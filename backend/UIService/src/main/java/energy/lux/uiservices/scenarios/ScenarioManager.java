@@ -16,7 +16,10 @@ public class ScenarioManager {
     private ScenarioCurrent scenarioCurrent;
     private List<I_Scenario> scenarios = new ArrayList<>();
 
-    public ScenarioManager(ProjectSettings projectSettings, UserScenarioRepository userScenarioRepository, EnergyModel energyModel){
+    public ScenarioManager(){
+    }
+
+    public void initialize(EnergyModel energyModel, ProjectSettings projectSettings, UserScenarioRepository userScenarioRepository){
         List<I_Scenario> projectScenarios = new ArrayList<>(projectSettings.projectScenarios());
         // Get the scenario current, and if not provided, insert a default one as it is Mandatory to have a scenario current.
         this.scenarioCurrent = (ScenarioCurrent) findFirst(projectScenarios, scenario -> scenario instanceof ScenarioCurrent);

@@ -53,7 +53,7 @@ public class UpdateValuesTest {
                 .db(new DataReaderWoonwijk())
                 .build()
                 .loadAndBuild();
-        catalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
+        catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(em, null);
     }
 
     @Test

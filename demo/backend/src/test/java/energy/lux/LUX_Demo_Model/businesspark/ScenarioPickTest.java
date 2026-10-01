@@ -69,7 +69,7 @@ public class ScenarioPickTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null);
+        InputCatalog catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null);
         energyModel.f_runRapidSimulation();
         return new SimulationSession(energyModel, catalog, "businesspark", "Bedrijventerrein");
     }

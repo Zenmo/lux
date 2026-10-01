@@ -40,10 +40,6 @@ constructor(
         DatasetRef(id, spec.config.project_name())
     }
 
-    fun createEnergyModel(dataset: String): EnergyModel {
-        return datasetsById[dataset]!!.loader.get().loadAndBuild()
-    }
-
     fun getDatasetSpec(datasetName: String): DatasetSpec {
         return datasetsById[datasetName] ?: throw Exception("Unknown dataset $datasetName")
     }
@@ -53,7 +49,7 @@ constructor(
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
         val em: EnergyModel = spec.loader.get().loadAndBuild()
-        val catalog = InputCatalog.forProject(em, spec.config, spec.userScenarioRepository)
+        val catalog = spec.inputCatalog.get().initialize(em, spec.userScenarioRepository)
         em.f_runRapidSimulation()
         System.out.printf(
             "[SessionService] dataset '%s' ready in %d ms (%d active GCs)%n",
@@ -79,6 +75,7 @@ constructor(
     data class DatasetSpec(
         val config: ProjectSettings,
         val userScenarioRepository: UserScenarioRepository?,
+        val inputCatalog: Supplier<InputCatalog>,
         val loader: Supplier<Loader>,
     )
 }

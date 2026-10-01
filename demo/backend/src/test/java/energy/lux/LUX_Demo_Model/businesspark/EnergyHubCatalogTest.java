@@ -86,7 +86,7 @@ public class EnergyHubCatalogTest {
                 .build()
                 .loadAndBuild();
         em.f_runRapidSimulation();
-        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
+        modelCatalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(em, null);
 
         List<String> members = new ArrayList<>();
         for (GCUtility gc : em.UtilityConnections) {

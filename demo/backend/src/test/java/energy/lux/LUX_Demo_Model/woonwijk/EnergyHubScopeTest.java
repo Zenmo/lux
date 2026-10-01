@@ -53,7 +53,7 @@ public class EnergyHubScopeTest {
                 .db(new DataReaderWoonwijk())
                 .build()
                 .loadAndBuild();
-        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
+        modelCatalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(em, null);
 
         List<String> houses = new ArrayList<>();
         for (GCHouse house : em.Houses) {

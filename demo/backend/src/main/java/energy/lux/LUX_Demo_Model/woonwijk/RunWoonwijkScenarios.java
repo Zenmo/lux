@@ -69,7 +69,7 @@ public final class RunWoonwijkScenarios {
             Loader loader = Loader.builder().project(projectData).user(UserBuilder.getUser()).db(new DataReaderWoonwijk()).build();
             EnergyModel em = loader.loadAndBuild();
 
-            InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
+            InputCatalog catalog = InputCatalog.builder().project(projectData).build().initialize(em, null);
             em = catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
             em.f_updateActiveAssetsMetaData();
             em.f_runRapidSimulation();

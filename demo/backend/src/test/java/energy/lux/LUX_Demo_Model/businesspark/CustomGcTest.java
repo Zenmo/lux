@@ -350,7 +350,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomSolarParkRaisesTheCollectiveSlidersFloorAndItsReading() {
-        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null);
+        InputCatalog catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null);
         double minBefore = collectiveSlider(catalog, "large_scale_pv_ha").getMin();
         double valueBefore = collectiveSlider(catalog, "large_scale_pv_ha").getValue();
 
@@ -366,7 +366,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomBatteryRaisesTheCollectiveBatterySlidersFloor() {
-        InputCatalog catalog = InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null);
+        InputCatalog catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null);
         double minBefore = collectiveSlider(catalog, "grid_batteries_mwh").getMin();
 
         service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
@@ -495,7 +495,7 @@ public class CustomGcTest {
     }
 
     private static SimulationSession session() {
-        return new SimulationSession(energyModel, InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null),
+        return new SimulationSession(energyModel, InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null),
                 "businesspark", "Bedrijventerrein");
     }
 

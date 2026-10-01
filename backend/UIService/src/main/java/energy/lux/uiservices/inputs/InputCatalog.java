@@ -14,38 +14,21 @@ import java.util.Map;
 import java.util.UUID;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-public final class InputCatalog {
-    private final ScenarioManager scenarios;
-    private final MainInterfaceInputs mainInterface;
-    private final CompanyInputs company;
+@lombok.Builder
+public class InputCatalog {
+    @lombok.NonNull
     private final ProjectSettings project;
+    @lombok.Builder.Default
+    private final ScenarioManager scenarios = new ScenarioManager();
+    @lombok.Builder.Default
+    private final MainInterfaceInputs mainInterface = new MainInterfaceInputs();
+    @lombok.Builder.Default
+    private final CompanyInputs company = new CompanyInputs();
 
-    private InputCatalog(
-            ScenarioManager scenarios,
-            MainInterfaceInputs mainInterface,
-            CompanyInputs company,
-            ProjectSettings project
-    ) {
-        this.scenarios = scenarios;
-        this.mainInterface = mainInterface;
-        this.company = company;
-        this.project = project;
-    }
-
-    /**
-     * Build the catalog for a loaded model.
-     */
-    public static InputCatalog forProject(
-            EnergyModel em,
-            ProjectSettings project,
-            UserScenarioRepository userScenarioRepository
-    ) {
-        return new InputCatalog(
-                new ScenarioManager(project, userScenarioRepository, em),
-                new MainInterfaceInputs(em),
-                new CompanyInputs(),
-                project
-        );
+    public InputCatalog initialize(EnergyModel em, UserScenarioRepository userScenarioRepository) {
+        this.scenarios.initialize(em, this.project, userScenarioRepository);
+        this.mainInterface.initialize(em);
+        return this;
     }
 
     public ScenarioManager scenarios() {

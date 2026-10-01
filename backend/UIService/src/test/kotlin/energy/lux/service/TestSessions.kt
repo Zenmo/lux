@@ -11,7 +11,7 @@ fun testSession(
     label: String = "test",
 ): SimulationSession {
     val settings = ProjectSettings.builder().build()
-    val catalog = InputCatalog.forProject(energyModel, settings, null)
+    val catalog = InputCatalog.builder().project(settings).build().initialize(energyModel, null)
     return SimulationSession(energyModel, catalog, dataset, label)
 }
 
@@ -40,7 +40,7 @@ class FixtureSession(
     energyModel: EnergyModel = EnergyModel(),
 ) : SimulationSession(
     energyModel,
-    InputCatalog.forProject(energyModel, ProjectSettings.builder().build(), null),
+    InputCatalog.builder().project(ProjectSettings.builder().build()).build().initialize(energyModel, null),
     "businesspark",
     "test",
 ) {

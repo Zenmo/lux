@@ -304,7 +304,7 @@ public final class ParityHarness {
      * the same reason {@link #normalizeScenario} does: a silent no-op turns this into a wrong-measurement machine.
      */
     private static EnergyModel applyNamedScenario(EnergyModel em, ProjectSettings projectData, String scenario) {
-        InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
+        InputCatalog catalog = InputCatalog.builder().project(projectData).build().initialize(em, null);
         ScenarioManager scenarioManager = catalog.scenarios();
         I_Scenario picked = null;
         for (I_Scenario candidate : scenarioManager.getScenarios()) {

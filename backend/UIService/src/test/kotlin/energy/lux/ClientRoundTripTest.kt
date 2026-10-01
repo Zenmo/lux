@@ -22,6 +22,7 @@ import energy.lux.dto.ValuesRequest
 import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
+import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.server.createServer
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
@@ -65,7 +66,7 @@ class ClientRoundTripTest {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
             datasets = listOf(
-                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
+                SessionRegistry.DatasetSpec(settings, null, { InputCatalog.builder().project(settings).build() }) { error("unused") },
             ),
         )
         val server = createServer(sessions, 0).start()
