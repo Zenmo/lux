@@ -685,8 +685,10 @@ function timeXAxis(
     )
     const from = range ? Math.max(min, range.min) : min
     const to = range ? Math.min(max, range.max) : max
-    const values = tickValues(from, to, axisSpec.interval)
     const base = axisBase()
+    // A pan moves the window without rebuilding the chart, so ticks are kept for one window on either side.
+    const span = to - from
+    const values = tickValues(from - span, to + span, axisSpec.interval)
     return {
         type: "value",
         min,
@@ -789,6 +791,7 @@ function balanceSeries(
                 data: points,
                 lineStyle: { width: fillWidth },
                 areaStyle: { opacity: 0.55 },
+                ...FADE_ON_FOCUS,
             },
             {
                 name: seriesName.offtake(),
@@ -797,8 +800,9 @@ function balanceSeries(
                 data: points,
                 lineStyle: { width: fillWidth },
                 areaStyle: { opacity: 0.5 },
+                ...FADE_ON_FOCUS,
             },
-            netLineSeries(points, netWidth, netZ),
+            { ...netLineSeries(points, netWidth, netZ), ...FADE_ON_FOCUS },
         ],
     }
 }
@@ -891,26 +895,77 @@ function netAt(
     )
 }
 
-const TIME_BAR_HEIGHT = 24
-const TIME_BAR_BOTTOM = 6
 const AXIS_LABEL_ROOM = 26
-const plotBottom = (hasTimeBar: boolean): number =>
-    hasTimeBar
-        ? AXIS_LABEL_ROOM + TIME_BAR_BOTTOM + TIME_BAR_HEIGHT
-        : AXIS_LABEL_ROOM
 
-export function timeBarRoom(
-    option: { dataZoom?: unknown } | null | undefined,
-): number {
-    const zooms = option?.dataZoom
-    const hasBar =
-        Array.isArray(zooms)
-        && zooms.some((zoom) => (zoom as { type?: string })?.type === "slider")
-    return hasBar ? TIME_BAR_BOTTOM + TIME_BAR_HEIGHT : 0
+// Hovering a chart shows its values but highlights nothing, so the colours stay still under the pointer.
+const HOVER_READS_ONLY = { axisPointer: { triggerEmphasis: false } } as const
+// Only a legend row highlights a series. The other series then fade back.
+const FADE_ON_FOCUS = {
+    silent: true,
+    emphasis: { focus: "series" },
+    blur: { areaStyle: { opacity: 0.12 }, lineStyle: { opacity: 0.12 } },
+} as const
+
+export const TIME_BAR_HEIGHT = 24
+/** The time bar under a year view. `edges` line its handles up with the plot area of the chart above it. */
+export function timeBarOption(
+    hours: number,
+    shadow: readonly number[],
+    shadowStep_h: number,
+    edges: { left: number; right: number },
+    realtime: boolean,
+) {
+    const accent = cssVar("--lux-accent-fill")
+    return {
+        animation: false,
+        grid: { left: edges.left, right: edges.right, top: 0, bottom: 0 },
+        xAxis: { type: "value", min: 0, max: hours, show: false },
+        yAxis: { type: "value", show: false },
+        series: [
+            {
+                type: "line",
+                silent: true,
+                showSymbol: false,
+                lineStyle: { opacity: 0 },
+                data: shadow.map(
+                    (value, i) => [i * shadowStep_h, value] as [number, number],
+                ),
+            },
+        ],
+        dataZoom: [
+            {
+                type: "slider",
+                xAxisIndex: 0,
+                filterMode: "none",
+                realtime,
+                left: edges.left,
+                right: edges.right,
+                top: 4,
+                height: TIME_BAR_HEIGHT,
+                borderColor: cssVar("--lux-border"),
+                backgroundColor: "transparent",
+                fillerColor: accent + "22",
+                dataBackground: {
+                    lineStyle: { color: cssVar("--lux-border"), width: 0.5 },
+                    areaStyle: { color: cssVar("--lux-surface-2") },
+                },
+                handleStyle: {
+                    color: cssVar("--lux-surface-2"),
+                    borderColor: cssVar("--lux-border-strong"),
+                },
+                labelFormatter: yearHandleLabel,
+                textStyle: {
+                    color: cssVar("--lux-text-faint"),
+                    fontSize: chartFontSize(),
+                },
+            },
+        ],
+    }
 }
 
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
 // axis + tooltip so it is not colour-only). `daily` draws the engine's daily averages instead of every time step.
+// `range` is the stretch of the year on screen, set by the time bar under the chart.
 export function yearBalanceOption(
     data: YearBalanceData,
     caps?: NetLoadData,
@@ -928,7 +983,6 @@ export function yearBalanceOption(
     // Over a whole year the net line is a dense band. Drawn under the fills, it lets their colours show.
     const balanceParts = balanceSeries(points, 0.6, 1, 1)
     const netName = seriesName.net()
-    const green = cssVar("--dv-batt") // #009988 teal/green (Tol Vibrant, colourblind-safe)
     const red = cssVar("--dv-cap") // #cc3311
     // Contracted-capacity envelope (same source/style as ChartNetbelasting): +offtake / -feedin, dashed =
     // estimated. Meaning via SHAPE (dashed line) + label, not colour alone.
@@ -990,47 +1044,9 @@ export function yearBalanceOption(
             left: withNameRoom(60),
             right: 16,
             top: 12,
-            bottom: plotBottom(true),
+            bottom: AXIS_LABEL_ROOM,
         },
-        // Draggable period selector (no wheel-zoom, so it doesn't hijack page scroll); dragging inside pans once zoomed in.
-        dataZoom: [
-            {
-                type: "slider",
-                xAxisIndex: 0,
-                // A year of quarter-hours takes a moment to draw, so it redraws when the handle is let go.
-                realtime: daily,
-                height: TIME_BAR_HEIGHT,
-                bottom: TIME_BAR_BOTTOM,
-                borderColor: cssVar("--lux-border"),
-                backgroundColor: "transparent",
-                fillerColor: green + "22",
-                dataBackground: {
-                    lineStyle: { color: cssVar("--lux-border"), width: 0.5 },
-                    areaStyle: { color: cssVar("--lux-surface-2") },
-                },
-                selectedDataBackground: {
-                    lineStyle: { color: green, width: 0.5 },
-                    areaStyle: { color: green + "33" },
-                },
-                handleStyle: {
-                    color: cssVar("--lux-surface"),
-                    borderColor: cssVar("--lux-accent"),
-                },
-                moveHandleStyle: { color: cssVar("--lux-accent") },
-                textStyle: {
-                    color: cssVar("--lux-text-faint"),
-                    fontSize: chartFontSize(),
-                },
-                labelFormatter: yearHandleLabel,
-            },
-            {
-                type: "inside",
-                xAxisIndex: 0,
-                zoomOnMouseWheel: false,
-                moveOnMouseWheel: false,
-                moveOnMouseMove: true,
-            },
-        ],
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => `${Math.round(value)} kW`,
@@ -1040,18 +1056,16 @@ export function yearBalanceOption(
                 const hour = params[0].value[0]
                 const kW = netAt(params, netName)
                 const direction = t(kW < 0 ? "common.feedin" : "common.offtake")
-                const cal = calAt(hour)
                 return tf("chart.balans.tooltip", {
-                    day: Math.floor(hour / 24) + 1,
-                    time: daily
-                        ? t("chart.dailyAverage")
-                        : `${pad2(cal.hour)}:${pad2(cal.minute)}`,
+                    when: daily
+                        ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
+                        : timeStamp(hour),
                     kW: Math.round(kW),
                     dir: direction,
                 })
             },
         },
-        xAxis: timeXAxis(0, 8760, range),
+        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? 8760, range),
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
         // Meaning is carried by position (above/below zero) + tooltip text + caption, not colour alone
         // (DESIGN.md §0.3).
@@ -1367,6 +1381,15 @@ export function netLoadOption(
         })
     }
 
+    // The axis ends where the longest curve ends, on a whole hour: 8760 h for a whole year.
+    const durationMax = Math.ceil(
+        Math.max(
+            0,
+            ...series.map(
+                (curve) => curve.data[curve.data.length - 1]?.[0] ?? 0,
+            ),
+        ),
+    )
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -1401,6 +1424,7 @@ export function netLoadOption(
         xAxis: {
             type: "value",
             min: 0,
+            max: durationMax > 0 ? durationMax : undefined,
             name: t("chart.ldc.axisDuration"),
             nameLocation: "middle",
             nameGap: 22,
@@ -1409,10 +1433,12 @@ export function netLoadOption(
                 fontSize: chartFontSize(),
             },
             ...axisBase(),
+            axisTick: { show: false, customValues: durationTicks(durationMax) },
             axisLabel: {
                 color: cssVar("--lux-text-faint"),
                 fontSize: chartFontSize(),
                 formatter: (value: number) => uur(value),
+                customValues: durationTicks(durationMax),
             },
         },
         yAxis: { type: "value", ...yUnit("kW", 64), ...axisBase() },
@@ -1420,12 +1446,26 @@ export function netLoadOption(
     }
 }
 
-// Compact hour label for the duration axis: "6.3k u" above a thousand, else "512 u".
+// Round hours along the duration axis, and its end itself: 0, 2.000, 4.000, 6.000, 8.760.
+function durationTicks(max: number): number[] {
+    if (!(max > 0)) {
+        return [0]
+    }
+    const rough = max / 5
+    const power = 10 ** Math.floor(Math.log10(rough))
+    const step =
+        [1, 2, 2.5, 5, 10].map((n) => n * power).find((s) => s >= rough)
+        ?? 10 * power
+    const ticks: number[] = []
+    for (let hour = 0; hour <= max - step / 2; hour += step) {
+        ticks.push(hour)
+    }
+    return [...ticks, max]
+}
+
+// Whole hours, for the duration axis and its tooltip: "6.300 u".
 function uur(hour: number): string {
-    const suffix = t("chart.ldc.hourSuffix")
-    return hour >= 1000
-        ? `${(hour / 1000).toFixed(1)}k ${suffix}`
-        : `${Math.round(hour)} ${suffix}`
+    return `${nlInt(Math.round(hour))} ${t("chart.ldc.hourSuffix")}`
 }
 
 // ---- ChartBatteries (L5.1) ------------------------------------------------------------------------------------
@@ -2549,9 +2589,9 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
 // WHERE THE RESOLUTION COMES FROM. `J_RapidRunData.storeTotalAssetFlows` decides how the engine kept these
 // accumulators: 0.25 h (35 040 samples) when it is on, 24 h daily averages (365) when it is off. The payload
 // carries both the flag (`full`) and the measured `resolution_h`, and this file draws whichever it is given.
-// The ZOOM follows from that and nothing else: at 24 h there is no finer picture to zoom into, so the chart
-// ships no time bar and the panel's zoom tool stays away. `yearFlowsZoomable` is that one decision, exported
-// so the panel and the chart cannot disagree about it.
+// The ZOOM follows from that and nothing else: at 24 h there is no finer picture to zoom into, so the view
+// gets no time bar and no zoom. `yearFlowsZoomable` is that one decision, exported so the panel and the chart
+// cannot disagree about it.
 
 /** The categories one side of the year profile draws, in serializer (enum ordinal) order. */
 export function yearFlowSeries(
@@ -2642,22 +2682,14 @@ export function hasYearFlowsDaily(
 }
 
 /**
- * One side of the year profile. `range` is the stretch the time bar is showing, in hours. `daily` draws the
- * engine's daily averages instead of the values per time step.
- *
- * `bar` says whether THIS panel draws the time bar, and that is the whole one-control rule:
- *  - `bar: true`  — the panel carries the slider, so its axis stays the whole year and the slider windows it.
- *    `range` then only sets the axis labels.
- *  - `bar: false` — the panel is a FOLLOWER of the other one's slider: no bar of its own, and `range` is the
- *    axis, so the two stacks are always over the same stretch of the year instead of drifting apart.
- * Consumptie/Productie used to give each of its two panels a bar; they moved independently and said different
- * things about the same year. The supply panel keeps the bar, the demand panel follows it.
+ * One side of the year profile. `range` is the stretch of the year on screen, set by the time bar under the
+ * view; it is the axis, so both sides always show the same stretch. `daily` draws the engine's daily averages
+ * instead of the values per time step.
  */
 export function yearFlowsOption(
     flows: AssetFlow[] | null | undefined,
     kind: "consumption" | "production",
     range?: { min: number; max: number } | null,
-    bar = true,
     daily = false,
 ) {
     const picked = yearFlowSeries(flows, kind)
@@ -2665,10 +2697,7 @@ export function yearFlowsOption(
     const seriesOf = (flow: AssetFlow): number[] =>
         (daily ? flow.dailySeries_kW : flow.series_kW) || []
     const samples = Math.max(...picked.map((flow) => seriesOf(flow).length), 1)
-    const zoomable =
-        bar && picked.length > 0 && picked.every((flow) => flow.full === true)
     const hours = samples * resolution
-    const accent = cssVar("--lux-accent-fill")
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2676,48 +2705,10 @@ export function yearFlowsOption(
             left: withNameRoom(60),
             right: 16,
             top: 12,
-            bottom: plotBottom(zoomable),
+            bottom: AXIS_LABEL_ROOM,
         },
-        // The time bar exists only where there is something finer to reach — see the header note.
-        dataZoom: zoomable
-            ? [
-                  {
-                      type: "slider",
-                      xAxisIndex: 0,
-                      // A year of quarter-hours takes a moment to draw, so it redraws when the handle is let go.
-                      realtime: daily,
-                      height: TIME_BAR_HEIGHT,
-                      bottom: TIME_BAR_BOTTOM,
-                      borderColor: cssVar("--lux-border"),
-                      backgroundColor: "transparent",
-                      fillerColor: accent + "22",
-                      dataBackground: {
-                          lineStyle: {
-                              color: cssVar("--lux-border"),
-                              width: 0.5,
-                          },
-                          areaStyle: { color: cssVar("--lux-surface-2") },
-                      },
-                      handleStyle: {
-                          color: cssVar("--lux-surface-2"),
-                          borderColor: cssVar("--lux-border-strong"),
-                      },
-                      labelFormatter: yearHandleLabel,
-                      textStyle: {
-                          color: cssVar("--lux-text-faint"),
-                          fontSize: chartFontSize(),
-                      },
-                  },
-                  {
-                      type: "inside",
-                      xAxisIndex: 0,
-                      zoomOnMouseWheel: false,
-                      moveOnMouseWheel: false,
-                      moveOnMouseMove: true,
-                  },
-              ]
-            : undefined,
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             formatter: (
@@ -2750,14 +2741,7 @@ export function yearFlowsOption(
                 ].join("<br/>")
             },
         },
-        // A follower has no bar to window it, so the WINDOW is its axis; the panel that owns the bar keeps the
-        // whole year and lets the handles do the windowing. Both halves are handed the same `range`, so both
-        // label to the same precision either way.
-        xAxis: timeXAxis(
-            !bar && range ? range.min : 0,
-            !bar && range ? range.max : hours,
-            range,
-        ),
+        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? hours, range),
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
         series: picked.map((flow) => ({
             name: assetFlowLabel(flow.category as string),
@@ -2769,7 +2753,7 @@ export function yearFlowsOption(
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the per-connection stack
             areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
-            emphasis: { focus: "series" },
+            ...FADE_ON_FOCUS,
         })),
     }
 }
@@ -2820,6 +2804,7 @@ function stackedFlowOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             formatter: (
@@ -2860,7 +2845,7 @@ function stackedFlowOption(
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the other two stacks
             areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
-            emphasis: { focus: "series" },
+            ...FADE_ON_FOCUS,
         })),
     }
 }
@@ -3199,6 +3184,7 @@ export function weekSeriesOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => `${Math.round(value)} kW`,
@@ -3269,6 +3255,7 @@ function stackedMembersOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             // Ten stacked bands would otherwise print ten rows over the chart. The total is the number the reader
@@ -3319,7 +3306,7 @@ function stackedMembersOption(
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // see the note above: fills only, no band edge
             areaStyle: { color: gcColor(i), opacity: 1 },
-            emphasis: { focus: "series" },
+            ...FADE_ON_FOCUS,
         })),
     }
 }
@@ -4030,6 +4017,7 @@ export function daySeriesOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => `${Math.round(value)} kW`,
@@ -4135,6 +4123,7 @@ export function windowBalanceOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(60), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             formatter: (

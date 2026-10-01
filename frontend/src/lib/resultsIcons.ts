@@ -88,9 +88,6 @@ const PATHS: Readonly<Record<string, string>> = {
     daynight:
         '<path d="M2.6 19.6h18.8"/><path d="M5 19.6a5.4 5.4 0 0 1 10.8 0"/><path d="M20.6 13.4a4.4 4.4 0 0 1-5.6-5.6 4.4 4.4 0 1 0 5.6 5.6Z"/>',
 
-    read: '<path d="M6.4 3.4v13.2l3.2-3.1 2.1 4.9 2.6-1.1-2-4.7h4.4Z"/><path d="M20.2 3.6v16.8"/>',
-    zoom: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/><path d="M7.6 10.6h6"/><path d="M10.6 7.6v6"/>',
-    pan: '<path d="M3.4 12h17.2"/><path d="m7.2 8.2-3.8 3.8 3.8 3.8"/><path d="m16.8 8.2 3.8 3.8-3.8 3.8"/>',
     // Shared y-axis: two mismatched bars between one floor and one ceiling — the ceiling is the point.
     ylock: '<path d="M3.4 5.2h17.2M3.4 20.6h17.2"/><rect x="6.2" y="10.4" width="4.8" height="10.2" rx="0.8" fill="currentColor" stroke="none"/><rect x="13" y="14.8" width="4.8" height="5.8" rx="0.8" fill="currentColor" stroke="none"/>',
     // Quarter-hour values: a clock at a quarter past.

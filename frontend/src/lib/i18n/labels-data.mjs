@@ -1796,8 +1796,8 @@ export const LABELS = {
         en: "estimated feed-in cap {kW} kW",
     },
     "chart.balans.tooltip": {
-        nl: "dag {day}, {time}<br/>{kW} kW ({dir})",
-        en: "day {day}, {time}<br/>{kW} kW ({dir})",
+        nl: "{when}<br/>{kW} kW ({dir})",
+        en: "{when}<br/>{kW} kW ({dir})",
     },
     "chart.dailyAverage": {
         nl: "daggemiddelde",
@@ -4688,21 +4688,9 @@ export const LABELS = {
         nl: "{label} — niet beschikbaar",
         en: "{label} — not available",
     },
-    "rc.tool.group": {
-        nl: "Wat de muis in de grafiek doet",
-        en: "What the pointer does on the chart",
-    },
-    "rc.tool.read": {
-        nl: "Aflezen — waarden lezen door over de grafiek te bewegen",
-        en: "Read — read values by hovering over the chart",
-    },
-    "rc.tool.zoom": {
-        nl: "Zoomen — sleep naar rechts om in te zoomen, naar links om uit te zoomen; dubbelklik voor het hele bereik",
-        en: "Zoom — drag right to zoom in, left to zoom out; double-click for the whole range",
-    },
-    "rc.tool.pan": {
-        nl: "Verschuiven — sleep de grafiek door de tijd",
-        en: "Pan — drag the chart through time",
+    "rc.timeBar": {
+        nl: "Tijdbalk",
+        en: "Time bar",
     },
     "rc.scopeDead.groupTitle": {
         nl: "Deze grafiek is alleen beschikbaar voor: een groep aansluitingen.",
