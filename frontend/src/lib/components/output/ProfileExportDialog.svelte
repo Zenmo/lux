@@ -18,7 +18,7 @@
         exportOptions,
     } from "../../profileExport"
     import type { ExportRow, ExportUnit } from "../../profileExport"
-    import type { UiData } from "../../resultsUi"
+    import type { ResultsView } from "../../resultsUi"
 
     let {
         open = false,
@@ -28,7 +28,7 @@
     }: {
         open?: boolean
         /** The payload the chart behind this dialog is drawing — the export writes exactly that. */
-        data: UiData
+        data: ResultsView
         /** Which dataset to read the members of a group from. Only the per-connection option needs it. */
         dataset?: string
         onclose?: () => void

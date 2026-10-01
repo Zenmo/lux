@@ -30,6 +30,7 @@
         Dataset,
         GeoGridNode,
         GeoResponse,
+        ResultsData,
         ResultsGridConnectionDto,
         ResultsGridNodeDto,
         ResultsResponse,
@@ -244,7 +245,7 @@
     let data = $state<ResultsResponse | null>(null) // the bulk results payload (KPIs + series + per-GC)
     // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
     // re-reads after every recompute.
-    let results = $state<any>(null) // ResultsData
+    let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for

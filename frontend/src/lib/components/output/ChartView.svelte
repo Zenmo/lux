@@ -144,7 +144,8 @@
         fixedDayIndex,
         type BarSpec,
     } from "../../resultsData"
-    import type { UiData } from "../../resultsUi"
+    import type { ResultsView } from "../../resultsUi"
+    import type { GridConnectionSummary } from "lux-shared"
 
     let {
         data,
@@ -159,7 +160,7 @@
         reflow = 0,
         onlegend = undefined,
     }: {
-        data: UiData
+        data: ResultsView
         /** What is being looked at. Read-only here: the bar owns it. */
         sel: Sel
         ctx: DimCtx
@@ -709,7 +710,7 @@
         )
     }
     function exportGcCsv(): void {
-        const cols: ReadonlyArray<[string, string]> = [
+        const cols: ReadonlyArray<[keyof GridConnectionSummary, string]> = [
             ["id", t("common.connection")],
             ["scope", t("results.gc.col.type")],
             ["produced_MWh", t("results.gc.col.productionMWh")],

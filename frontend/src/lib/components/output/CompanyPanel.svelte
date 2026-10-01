@@ -64,7 +64,7 @@
     import { fmt1 } from "../../format.js"
     import { allControls } from "../../company"
     import type { CompanyControl, CompanyResponse } from "lux-shared"
-    import type { UiData } from "../../resultsUi"
+    import type { ResultsView } from "../../resultsUi"
 
     let {
         dataset,
@@ -87,7 +87,7 @@
          * the map has selected, so App's `resultsScope` is already `{kind:'gc', id}` for exactly this one and
          * `results` is its `ResultsData`.
          */
-        results?: UiData | null
+        results?: ResultsView | null
         /** The year is running. The controls are disabled meanwhile, as on the main screen. */
         busy?: boolean
         /**
