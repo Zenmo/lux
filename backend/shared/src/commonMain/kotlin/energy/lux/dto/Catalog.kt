@@ -18,7 +18,6 @@ data class CatalogResponse(
     val scenarioUUID: String? = null,
     val scenarios: List<ScenarioMetaData>,
     val settings: CatalogSettings,
-    val infoTexts: Map<String, String>,
     val tabs: List<CatalogTab>,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
@@ -57,7 +56,8 @@ enum class CatalogInputKind {
 @Serializable
 data class CatalogSlider(
     val id: String,
-    val label: String,
+    val labelDutch: String,
+    val labelEnglish: String,
     val group: String,
     val min: Double,
     val max: Double,
@@ -68,8 +68,8 @@ data class CatalogSlider(
     val value: Double,
     val disabled: Boolean = false,
     val disabledReason: String? = null,
-    /** Key into [CatalogResponse.infoTexts] — the help text itself is not duplicated per input. */
-    val infoKey: String? = null,
+    val infoDutch: String? = null,
+    val infoEnglish: String? = null,
     val disabledOptions: List<Int> = emptyList(),
     val optionReason: String? = null,
 )

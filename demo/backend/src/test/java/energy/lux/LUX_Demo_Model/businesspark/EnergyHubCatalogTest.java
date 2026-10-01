@@ -26,6 +26,7 @@ import energy.lux.loader.User;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.inputs.EnergyHubInputs;
 import energy.lux.uiservices.inputs.GridConnectionFilters;
 import energy.lux.uiservices.inputs.InputDef;
@@ -86,7 +87,7 @@ public class EnergyHubCatalogTest {
                 .build()
                 .loadAndBuild();
         em.f_runRapidSimulation();
-        modelCatalog = InputCatalog.forProject(em, ProjectSettingsBuilder.getProjectSettings(), null);
+        modelCatalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
 
         List<String> members = new ArrayList<>();
         for (GCUtility gc : em.UtilityConnections) {

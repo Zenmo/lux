@@ -10,11 +10,12 @@ import energy.lux.loader.*;
 import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioManager;
-import energy.lux.uiservices.engineinterfaces.electricity.HouseholdCookingSlider;
-import energy.lux.uiservices.engineinterfaces.electricity.HouseholdPVSlider;
-import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsSliders;
+import energy.lux.uiservices.engineinterfaces.electricity.households.HouseholdCookingSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.households.HouseholdPVSlider;
+import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.loader.temporary.LoaderRandom;
 import java.nio.file.*;
 import java.util.*;
@@ -304,7 +305,7 @@ public final class ParityHarness {
      * the same reason {@link #normalizeScenario} does: a silent no-op turns this into a wrong-measurement machine.
      */
     private static EnergyModel applyNamedScenario(EnergyModel em, ProjectSettings projectData, String scenario) {
-        InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
+        InputCatalog catalog = InputCatalogFactory.builder().project(projectData).build().createInputCatalog(em);
         ScenarioManager scenarioManager = catalog.scenarios();
         I_Scenario picked = null;
         for (I_Scenario candidate : scenarioManager.getScenarios()) {
@@ -409,7 +410,7 @@ public final class ParityHarness {
             List<GCHouse> housesWithHP = new ArrayList<>(houses);
             housesWithHP.removeAll(housesWithoutHP);
             orderedHeatingHouses.addAll(housesWithHP);
-            HeatingSystemsSliders.setHeatingSystems(em, new ArrayList<GridConnection>(houses), orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, 20);
+            HeatingSystemsUtil.setHeatingSystems(em, new ArrayList<GridConnection>(houses), orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, 20);
             em.f_updateActiveAssetsMetaData();
         } else if (isResidential) {
             // RESIDENTIAL 2030 scenarios ("2030: Netcongestie" / "2030: Oplossing") through the shared catalog —

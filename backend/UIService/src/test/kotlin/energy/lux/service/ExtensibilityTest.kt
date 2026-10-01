@@ -5,6 +5,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.server.createHandler
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.inputs.InputCatalogFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.http4k.core.Method.GET
@@ -26,7 +27,7 @@ class ExtensibilityTest {
         energyModel: EnergyModel,
     ) : SimulationSession(
         energyModel,
-        InputCatalog.forProject(energyModel, ProjectSettings.builder().build(), null),
+        InputCatalogFactory.builder().project(ProjectSettings.builder().build()).build().createInputCatalog(energyModel),
         "businesspark",
         "test",
     ) {

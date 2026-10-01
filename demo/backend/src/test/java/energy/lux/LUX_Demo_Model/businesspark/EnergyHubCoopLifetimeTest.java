@@ -16,6 +16,7 @@ import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.inputs.EnergyHubInputs;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -183,6 +184,6 @@ public class EnergyHubCoopLifetimeTest {
     private SimulationSession session() {
         ProjectSettings project = ProjectSettingsBuilder.getProjectSettings();
         return new SimulationSession(
-                em, InputCatalog.forProject(em, project, null), "businesspark", "Bedrijventerrein");
+                em, InputCatalogFactory.builder().project(project).build().createInputCatalog(em), "businesspark", "Bedrijventerrein");
     }
 }

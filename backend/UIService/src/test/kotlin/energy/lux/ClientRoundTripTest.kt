@@ -22,6 +22,7 @@ import energy.lux.dto.ValuesRequest
 import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
+import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.server.createServer
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
@@ -65,7 +66,7 @@ class ClientRoundTripTest {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
             datasets = listOf(
-                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
+                SessionRegistry.DatasetSpec(settings, { error("unused") }, InputCatalogFactory.builder().project(settings).build()),
             ),
         )
         val server = createServer(sessions, 0).start()
@@ -195,7 +196,6 @@ class ClientRoundTripTest {
                 activeMapOverlayTypes = listOf("DEFAULT"),
                 source = mapOf("timeStep_h" to "model"),
             ),
-            infoTexts = mapOf("householdRooftopPV" to "Met deze slider kun je instellen..."),
             tabs = listOf(
                 CatalogTab(
                     id = "electricity",
@@ -207,7 +207,8 @@ class ClientRoundTripTest {
                             sliders = listOf(
                                 CatalogSlider(
                                     id = "household_rooftop_pv_pct",
-                                    label = "Zonnepanelen",
+                                    labelDutch = "Zonnepanelen",
+                                    labelEnglish = "Solar panels",
                                     group = "el_households",
                                     min = 10.0,
                                     max = 100.0,
@@ -215,7 +216,8 @@ class ClientRoundTripTest {
                                     unit = "%",
                                     kind = CatalogInputKind.SLIDER,
                                     value = 42.0,
-                                    infoKey = "householdRooftopPV",
+                                    infoDutch = "Met deze schuif kun je instellen...",
+                                    infoEnglish = "With this slider you can set...",
                                 )
                             ),
                         )
@@ -245,11 +247,10 @@ class ClientRoundTripTest {
             assertEquals("household_rooftop_pv_pct", slider.id)
             assertEquals(CatalogInputKind.SLIDER, slider.kind)
             assertEquals(42.0, slider.value)
-            assertEquals("householdRooftopPV", slider.infoKey)
-            assertEquals(
-                "Met deze slider kun je instellen...",
-                result.infoTexts["householdRooftopPV"],
-            )
+            assertEquals("Zonnepanelen", slider.labelDutch)
+            assertEquals("Solar panels", slider.labelEnglish)
+            assertEquals("Met deze schuif kun je instellen...", slider.infoDutch)
+            assertEquals("With this slider you can set...", slider.infoEnglish)
         } finally {
             client.close()
             server.stop()

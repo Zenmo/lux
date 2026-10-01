@@ -9,6 +9,7 @@ import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.scenarios.I_Scenario;
 
 /**
@@ -69,7 +70,7 @@ public final class RunWoonwijkScenarios {
             Loader loader = Loader.builder().project(projectData).user(UserBuilder.getUser()).db(new DataReaderWoonwijk()).build();
             EnergyModel em = loader.loadAndBuild();
 
-            InputCatalog catalog = InputCatalog.forProject(em, projectData, null);
+            InputCatalog catalog = InputCatalogFactory.builder().project(projectData).build().createInputCatalog(em);
             em = catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
             em.f_updateActiveAssetsMetaData();
             em.f_runRapidSimulation();

@@ -228,7 +228,10 @@
             return t("controls.section.regional")
         },
     }
-    const LOCAL_SECTION_PAGE = "el_collective"
+    // Which catalog group holds the "Lokaal" add/remove-asset buttons, in the normal (non-override)
+    // layout. Only `defaultPages` reads this. The markup itself checks `page.localAssets` instead, so a
+    // page that isn't a catalog group at all — see `overridePages` — can host the buttons too.
+    const LOCAL_ASSETS_GROUP = "el_collective"
 
     const SLIDER_SECTION_KEY: Record<string, LabelKey> = {
         [ElectricitySliderIds.REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT]:
@@ -323,6 +326,10 @@
     // still followed by the custom-GC settings page when one applies (same as defaultPages below) so a
     // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
     // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
+    //
+    // The LAST chunk gets the add/remove-asset buttons, so they end up in the same place as without an
+    // override: the backend always puts the `el_collective` group last on this tab (CatalogMapper), so
+    // either way the buttons follow every slider on the tab.
     const overridePages = $derived.by(() => {
         const tab = inputTabs?.[ELECTRICITY_TAB_ID]
         if (!tab) {
@@ -347,10 +354,12 @@
 
         const pages = []
         for (let i = 0; i < sliders.length; i += OVERRIDE_PAGE_SIZE) {
+            const isLastPage = i + OVERRIDE_PAGE_SIZE >= sliders.length
             pages.push({
                 id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
                 label: tab.label,
                 sliders: sliders.slice(i, i + OVERRIDE_PAGE_SIZE),
+                localAssets: isLastPage,
             })
         }
         return customGcPage ? [...pages, customGcPage] : pages
@@ -368,7 +377,15 @@
                       (p: any) => !real.some((g: any) => g.id === p.id),
                   )
         const base = extra.length ? [...real, ...extra] : real
-        return customGcPage ? [...base, customGcPage] : base
+        // Copy only the group that hosts the buttons, not every page: a placeholder page's label and text
+        // re-read the label table on every language switch, so copying one of those would freeze it to
+        // whatever language was active right now.
+        const withLocalAssets = base.map((p: any) =>
+            p.id === LOCAL_ASSETS_GROUP ? { ...p, localAssets: true } : p,
+        )
+        return customGcPage
+            ? [...withLocalAssets, customGcPage]
+            : withLocalAssets
     })
 
     let pageIndex = $state(0)
@@ -587,9 +604,8 @@
 
     // --- The ⓘ buttons ---------------------------------------------------------------------------------------
     // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
-    // (GET /catalog: each scenario carries its own text, each slider the KEY into `infoTexts` in `infoKey`).
+    // (GET /catalog: each scenario and each slider carries its own text, in Dutch and English).
     // Nothing is invented here: a slider or scenario with no served text says so, in the same option-B wording.
-    const infoTexts = $derived(catalog.infoTexts ?? {})
 
     /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
     const infoOf = (what: string) => ({ what, read: "", source: "" })
@@ -617,11 +633,15 @@
         if (def.disabled && def.disabledReason) {
             return infoOf(def.disabledReason)
         }
-        return infoOf(
-            (def.infoKey ? infoTexts[def.infoKey] : null)
-                ?? tf("controls.info.slider", { name: def.label }),
-        )
+        const own = langState.current === "en" ? def.infoEnglish : def.infoDutch
+        return infoOf(own ?? tf("controls.info.slider", { name: def.label }))
     }
+    /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
+      Dropdown print. */
+    const localized = (def: any) => ({
+        ...def,
+        label: langState.current === "en" ? def.labelEnglish : def.labelDutch,
+    })
 </script>
 
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
@@ -943,7 +963,8 @@
                         {PAGE_SECTION_TITLE[page.id]}
                     </p>
                 {/if}
-                {#each page.sliders ?? [] as def (def.id)}
+                {#each page.sliders ?? [] as served (served.id)}
+                    {@const def = localized(served)}
                     {#if SLIDER_SECTION_KEY[def.id]}
                         <p class="z1-section" data-testid="z1-section">
                             {t(SLIDER_SECTION_KEY[def.id])}
@@ -1041,7 +1062,7 @@
                     </div>
                 {/each}
 
-                {#if page.id === LOCAL_SECTION_PAGE && onaddcustomgc}
+                {#if page.localAssets && onaddcustomgc}
                     <p class="z1-section" data-testid="z1-section">
                         {t("controls.section.local")}
                     </p>

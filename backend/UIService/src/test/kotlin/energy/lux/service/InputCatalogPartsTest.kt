@@ -5,6 +5,7 @@ import energy.lux.inputs.ElectricitySliderIds
 import energy.lux.mapper.CapacitySharingMapper
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.inputs.InputCatalogFactory
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -23,7 +24,7 @@ import org.junit.jupiter.api.Test
 class InputCatalogPartsTest {
 
     private fun catalog(em: EnergyModel = EnergyModel()): InputCatalog =
-        InputCatalog.forProject(em, ProjectSettings.builder().build(), null)
+        InputCatalogFactory.builder().project(ProjectSettings.builder().build()).build().createInputCatalog(em)
 
     @Test
     fun everyCategoryIsReachable() {
