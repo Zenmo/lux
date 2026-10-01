@@ -7,12 +7,7 @@ includeBuild("../../backend") {
         substitute(module("energy.lux:Loader")).using(project(":Loader"))
         substitute(module("energy.lux:UIService")).using(project(":UIService"))
         substitute(module("energy.lux:anylogicstub")).using(project(":anylogicstub"))
-    }
-}
-
-includeBuild("../../DataAssembler") {
-    dependencySubstitution {
-        substitute(module("energy.lux:DataAssembler")).using(project(":"))
+        substitute(module("energy.lux:DataAssembler")).using(project(":DataAssembler"))
     }
 }
 

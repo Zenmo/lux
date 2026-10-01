@@ -116,6 +116,27 @@ tasks.register<JavaExec>("runWoonwijkScenarios") {
     classpath = sourceSets["main"].runtimeClasspath
 }
 
+tasks.register<JavaExec>("runDataAssemblerRegionModel") {
+    workingDir = repoRoot
+    group = "application"
+    mainClass.set("energy.lux.LUX_Demo_Model.region.RunDataAssemblerRegionModel")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runDataAssemblerResidentialModel") {
+    workingDir = repoRoot
+    group = "application"
+    mainClass.set("energy.lux.LUX_Demo_Model.woonwijk.RunDataAssemblerResidentialModel")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runDataAssemblerBusinessparkModel") {
+    workingDir = repoRoot
+    group = "application"
+    mainClass.set("energy.lux.LUX_Demo_Model.businesspark.RunDataAssemblerBusinessparkModel")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
 tasks.register<JavaExec>("runCatalogServer") {
     workingDir = repoRoot
     group = "application"
