@@ -16,6 +16,8 @@ import type {
     CompanyUpdateResponse,
     Dataset,
     DatasetList,
+    EnergyHubState,
+    FilterCoopState,
     GeoResponse,
     ResultsResponse,
     TripConfigRequestOptions,
@@ -268,8 +270,8 @@ export async function clearCapacitySharing(
  * The energy hub this session holds, with the slider catalogue its tabs serve (`GET /energy-hub`).
  * `{configured:false}` when there is no hub — that is a state, not an error.
  */
-export async function getEnergyHub(dataset: string) {
-    return JSON.parse((await client.fetchEnergyHub(dataset)).toJsonString())
+export async function getEnergyHub(dataset: string): Promise<EnergyHubState> {
+    return client.fetchEnergyHub(dataset)
 }
 
 /**
@@ -277,17 +279,16 @@ export async function getEnergyHub(dataset: string) {
  * holds it in. Its sliders are then `getCatalog(dataset, coopId)` — the SAME slider ids as the main screen,
  * read over the hub's members — and its values go out through `applyValues`/`postValues` with that id.
  */
-export async function configureEnergyHub(dataset: string, memberIds: string[]) {
-    return JSON.parse(
-        (
-            await client.configureEnergyHub(dataset, [...memberIds])
-        ).toJsonString(),
-    )
+export async function configureEnergyHub(
+    dataset: string,
+    memberIds: string[],
+): Promise<EnergyHubState> {
+    return client.configureEnergyHub(dataset, [...memberIds])
 }
 
 /** Take the hub down (`{action:'clear'}`). The coop goes with it; what its sliders did to the model stays. */
-export async function clearEnergyHub(dataset: string) {
-    return JSON.parse((await client.clearEnergyHub(dataset)).toJsonString())
+export async function clearEnergyHub(dataset: string): Promise<EnergyHubState> {
+    return client.clearEnergyHub(dataset)
 }
 
 /**
@@ -302,17 +303,15 @@ export async function clearEnergyHub(dataset: string) {
 export async function configureFilterCoop(
     dataset: string,
     memberIds: string[],
-) {
-    return JSON.parse(
-        (
-            await client.configureFilterCoop(dataset, [...memberIds])
-        ).toJsonString(),
-    )
+): Promise<FilterCoopState> {
+    return client.configureFilterCoop(dataset, [...memberIds])
 }
 
 /** Drop the committed selection, and its coop with it (`{action:'clear'}`). */
-export async function clearFilterCoop(dataset: string) {
-    return JSON.parse((await client.clearFilterCoop(dataset)).toJsonString())
+export async function clearFilterCoop(
+    dataset: string,
+): Promise<FilterCoopState> {
+    return client.clearFilterCoop(dataset)
 }
 
 export async function getCustomGcs(dataset: string, id?: string | null) {
