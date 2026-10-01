@@ -23,6 +23,7 @@
         dataset = $bindable(),
         viewDim = $bindable(),
         basemap = $bindable(),
+        blocked = false,
     }: {
         logoHeight: number
         logos: ProjectLogo[]
@@ -36,6 +37,7 @@
         dataset?: string
         viewDim?: string
         basemap?: string
+        blocked?: boolean
     } = $props()
 </script>
 
@@ -45,6 +47,7 @@
 <header
     class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
     class:is-wrapping={headerWrap}
+    class:lux-blocked={blocked}
     style="min-height:{logoHeight + 1}px"
 >
     <h1 class="flex">

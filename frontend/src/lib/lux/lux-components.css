@@ -347,6 +347,23 @@
     color: var(--lux-text-muted);
 }
 
+/* ---------- Blocked: a grey, slightly blurred layer that catches every click ----------
+   The element must already be positioned. */
+.lux-blocked {
+    isolation: isolate;
+}
+.lux-blocked::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    /* corner-audit: exempt — the layer copies the corners of the element it covers. */
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
+    backdrop-filter: blur(2px);
+    cursor: not-allowed;
+}
+
 /* ---------- Input ---------- */
 .lux-input {
     width: 100%;

@@ -1108,12 +1108,8 @@
             },
             before,
         )
-        map.on("mouseenter", "congestie-fill", () => {
-            map.getCanvas().style.cursor = "pointer"
-        })
-        map.on("mouseleave", "congestie-fill", () => {
-            map.getCanvas().style.cursor = ""
-        })
+        map.on("mouseenter", "congestie-fill", () => showHoverCursor("overlay"))
+        map.on("mouseleave", "congestie-fill", showRestCursor)
         map.on("click", "congestie-fill", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
@@ -1235,12 +1231,8 @@
             },
             before,
         )
-        map.on("mouseenter", "storingen-fill", () => {
-            map.getCanvas().style.cursor = "pointer"
-        })
-        map.on("mouseleave", "storingen-fill", () => {
-            map.getCanvas().style.cursor = ""
-        })
+        map.on("mouseenter", "storingen-fill", () => showHoverCursor("overlay"))
+        map.on("mouseleave", "storingen-fill", showRestCursor)
         map.on("click", "storingen-fill", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
@@ -1370,12 +1362,8 @@
             },
             before,
         )
-        map.on("mouseenter", "feeders-fill", () => {
-            map.getCanvas().style.cursor = "pointer"
-        })
-        map.on("mouseleave", "feeders-fill", () => {
-            map.getCanvas().style.cursor = ""
-        })
+        map.on("mouseenter", "feeders-fill", () => showHoverCursor("overlay"))
+        map.on("mouseleave", "feeders-fill", showRestCursor)
         map.on("click", "feeders-fill", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
@@ -1500,12 +1488,8 @@
                 "circle-stroke-color": dv("--dv-marker-charger-halo"),
             },
         })
-        map.on("mouseenter", "chargers", () => {
-            map.getCanvas().style.cursor = "pointer"
-        })
-        map.on("mouseleave", "chargers", () => {
-            map.getCanvas().style.cursor = ""
-        })
+        map.on("mouseenter", "chargers", () => showHoverCursor("overlay"))
+        map.on("mouseleave", "chargers", showRestCursor)
         map.on("click", "chargers", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
@@ -1628,12 +1612,8 @@
                 "line-width": SHAPE_LINE_WIDTH,
             },
         })
-        map.on("mouseenter", "gis-asset-fill", () => {
-            map.getCanvas().style.cursor = "pointer"
-        })
-        map.on("mouseleave", "gis-asset-fill", () => {
-            map.getCanvas().style.cursor = ""
-        })
+        map.on("mouseenter", "gis-asset-fill", () => showHoverCursor("asset"))
+        map.on("mouseleave", "gis-asset-fill", showRestCursor)
         map.on("click", "gis-asset-fill", (e) => {
             const id = e.features?.[0]?.properties?.id
             if (!id) {
@@ -1737,12 +1717,8 @@
                 "line-opacity": 0.9,
             },
         })
-        map.on("mouseenter", "nbh-fill", () => {
-            map.getCanvas().style.cursor = "pointer"
-        })
-        map.on("mouseleave", "nbh-fill", () => {
-            map.getCanvas().style.cursor = ""
-        })
+        map.on("mouseenter", "nbh-fill", () => showHoverCursor("neighbourhood"))
+        map.on("mouseleave", "nbh-fill", showRestCursor)
         map.on("click", "nbh-fill", (e) => {
             const id = e.features?.[0]?.properties?.id
             if (!id) {
@@ -2285,15 +2261,29 @@
         )
     }
 
+    // While an asset is placed, the cursor stays a crosshair. While its substation is picked, the cursor is
+    // the normal one, and only a transformer turns it into a hand.
+    function isPickingTransformer() {
+        return drawing?.mode === "ADD" && drawing.phase === "transformer"
+    }
+    function showHoverCursor(layer: string) {
+        const canvas = map.getCanvas()
+        if (isPickingTransformer()) {
+            canvas.style.cursor = layerClickAllowed(layer) ? "pointer" : ""
+        } else if (drawing?.mode === "ADD") {
+            canvas.style.cursor = "crosshair"
+        } else {
+            canvas.style.cursor = "pointer"
+        }
+    }
+    function showRestCursor() {
+        map.getCanvas().style.cursor =
+            drawing?.mode && !isPickingTransformer() ? "crosshair" : ""
+    }
+
     function wireInteractions() {
         // No hover popup (too distracting): mouse-over does nothing. The cursor becomes a hand over anything
         // with data, and a click opens that connection's detail card.
-        const pointer = () => {
-            map.getCanvas().style.cursor = "pointer"
-        }
-        const clear = () => {
-            map.getCanvas().style.cursor = ""
-        }
         // A building click is the only entry point into the click chain. One connection => select it
         // directly; more than one => the address picker. The hit test stays MapLibre's; MapView decides
         // nothing about the selection itself.
@@ -2322,14 +2312,14 @@
             }
         }
         for (const layerId of ["houses-fill", "houses-ext"]) {
-            map.on("mouseenter", layerId, pointer)
-            map.on("mouseleave", layerId, clear)
+            map.on("mouseenter", layerId, () => showHoverCursor("building"))
+            map.on("mouseleave", layerId, showRestCursor)
             map.on("click", layerId, clickHouse)
         }
         // Model transformer node: click opens its per-scope detail panel. Registered after the building
         // handlers so a transformer wins on overlap; _netHit stops the background click from clearing it.
-        map.on("mouseenter", "grid-nodes", pointer)
-        map.on("mouseleave", "grid-nodes", clear)
+        map.on("mouseenter", "grid-nodes", () => showHoverCursor("node"))
+        map.on("mouseleave", "grid-nodes", showRestCursor)
         map.on("click", "grid-nodes", (e) => {
             const feature = e.features?.[0]
             if (!feature) {
@@ -2881,7 +2871,7 @@
             return
         }
         refreshDrawing()
-        map.getCanvas().style.cursor = drawing?.mode ? "crosshair" : ""
+        showRestCursor()
     })
     // Selection (building + its connections + the active address).
     $effect(() => {

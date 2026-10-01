@@ -1654,6 +1654,8 @@
             : null,
     )
 
+    const customGcModeActive = $derived(customGcState.mode !== null)
+
     const customGcSettings = $derived(
         isCustomAsset(selectedGcId)
             && customGcState.settings?.id === selectedGcId
@@ -2786,6 +2788,7 @@
     bind:dataset
     bind:viewDim
     bind:basemap
+    blocked={customGcModeActive}
 />
 
 <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
@@ -2810,6 +2813,7 @@
         <MapFilterButton
             open={filterOpen}
             count={selectionIds.length}
+            blocked={customGcModeActive}
             onclick={toggleFilterPanel}
         />
     {/if}
@@ -2826,6 +2830,7 @@
         {busy}
         busyNote={loadingScenario ? t("rc.calc.loadingScenario") : undefined}
         staged={unrun}
+        blocked={customGcModeActive}
         onrun={runCalculation}
     />
 {/if}
@@ -3135,7 +3140,7 @@
            screen height and scrolled away from the rest of the rail (#155). The wrapper is the rail's
            full CONTENT, so `inset: 0` now spans everything there is to cover; the sentence is sticky so
            it stays in view while the content behind it scrolls. -->
-            <div class="rail-content">
+            <div class="rail-content" class:lux-blocked={customGcModeActive}>
                 {#if filterOpen || ehubState.phase === "SELECTING"}
                     <div
                         class="filter-blocker"
@@ -3189,79 +3194,81 @@
          per-scope detail panel went with that last one: it was the only thing still reaching it, and its
          two other branches had been unreachable since the connection and building scopes moved. -->
         <div class="panel-dock panel-right pointer-events-auto w-full">
-            <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
-           Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
-           column whose own scope band already says it. The portal is reached from that band instead —
-           "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
-            {#if companyAvailable && rightView === "company"}
-                <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
-             whenever the portal can be open, so its chart board reads what this column would have drawn
-             and nothing is fetched twice. -->
-                <!-- The portal applies each change to the model as it is made and runs the year through
-             `runCalculation`, like the main screen. `unrun` is the one count both screens share, and
-             `onedit` adds the portal's changes to it.
+            <div class="results-content" class:lux-blocked={customGcModeActive}>
+                <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
+               Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
+               column whose own scope band already says it. The portal is reached from that band instead —
+               "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
+                {#if companyAvailable && rightView === "company"}
+                    <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+                 whenever the portal can be open, so its chart board reads what this column would have drawn
+                 and nothing is fetched twice. -->
+                    <!-- The portal applies each change to the model as it is made and runs the year through
+                 `runCalculation`, like the main screen. `unrun` is the one count both screens share, and
+                 `onedit` adds the portal's changes to it.
 
-             LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
-             threw away the selection on the way out: the results column fell back to the whole area, and
-             the scope band — the connection's name and the way back into its portal — went with it. The
-             way out of the portal is a way back to the connection you were looking at, not a way to
-             deselect it; clicking the map away from it is what deselects. -->
-                <CompanyPanel
-                    {dataset}
-                    gcId={scopeSel?.id ?? ""}
-                    payload={data}
-                    {results}
-                    {busy}
-                    staged={unrun}
-                    onback={() => (rightView = "scope")}
-                    onpick={(id) => {
-                        selectedGcId = id
-                        scopeSel = { type: "gc", id }
-                    }}
-                    onedit={markUnrun}
-                    onrun={runCalculation}
-                />
-            {:else if gcAwaitingResults}
-                <section
-                    class="lux-panel p-4"
-                    data-testid="customgc-no-results"
-                >
-                    <div class="font-heading text-sm font-semibold">
-                        {t("customgc.results.title")}
-                    </div>
-                    <p class="mt-2 text-sm text-muted">
-                        {tf("customgc.results.body", {
-                            name: awaitingGcName,
-                            action: t("rc.calc.run"),
-                        })}
-                    </p>
-                </section>
-            {:else if results}
-                <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
-             `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
-             any more: the Calculate button belongs to what the engine still needs to compute, not to
-             what this column is currently showing, so it's its own module under the header, fed
-             `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
-             here, for a second reason: #213 says on the charts themselves that they are older than the
-             settings on the left, and both statements have to count the same edits. -->
-                <ResultsPanel
-                    data={results}
-                    busy={busy || resultsPending}
-                    {dataset}
-                    highlightId={selectedGcId}
-                    {unrun}
-                    hubCoopId={coopId}
-                    scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
-                    onportal={companyAvailable
-                        ? () => (rightView = "company")
-                        : undefined}
-                />
-            {:else}
-                <!-- The first read is still in flight, or it failed (the reason is in the console). -->
-                <section class="lux-panel p-4">
-                    <Skeleton h="11rem" w="100%" />
-                </section>
-            {/if}
+                 LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
+                 threw away the selection on the way out: the results column fell back to the whole area, and
+                 the scope band — the connection's name and the way back into its portal — went with it. The
+                 way out of the portal is a way back to the connection you were looking at, not a way to
+                 deselect it; clicking the map away from it is what deselects. -->
+                    <CompanyPanel
+                        {dataset}
+                        gcId={scopeSel?.id ?? ""}
+                        payload={data}
+                        {results}
+                        {busy}
+                        staged={unrun}
+                        onback={() => (rightView = "scope")}
+                        onpick={(id) => {
+                            selectedGcId = id
+                            scopeSel = { type: "gc", id }
+                        }}
+                        onedit={markUnrun}
+                        onrun={runCalculation}
+                    />
+                {:else if gcAwaitingResults}
+                    <section
+                        class="lux-panel p-4"
+                        data-testid="customgc-no-results"
+                    >
+                        <div class="font-heading text-sm font-semibold">
+                            {t("customgc.results.title")}
+                        </div>
+                        <p class="mt-2 text-sm text-muted">
+                            {tf("customgc.results.body", {
+                                name: awaitingGcName,
+                                action: t("rc.calc.run"),
+                            })}
+                        </p>
+                    </section>
+                {:else if results}
+                    <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
+                 `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
+                 any more: the Calculate button belongs to what the engine still needs to compute, not to
+                 what this column is currently showing, so it's its own module under the header, fed
+                 `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
+                 here, for a second reason: #213 says on the charts themselves that they are older than the
+                 settings on the left, and both statements have to count the same edits. -->
+                    <ResultsPanel
+                        data={results}
+                        busy={busy || resultsPending}
+                        {dataset}
+                        highlightId={selectedGcId}
+                        {unrun}
+                        hubCoopId={coopId}
+                        scenarioName={scenarioNameOf(catalog?.scenarioUUID)}
+                        onportal={companyAvailable
+                            ? () => (rightView = "company")
+                            : undefined}
+                    />
+                {:else}
+                    <!-- The first read is still in flight, or it failed (the reason is in the console). -->
+                    <section class="lux-panel p-4">
+                        <Skeleton h="11rem" w="100%" />
+                    </section>
+                {/if}
+            </div>
         </div>
     {/if}
 </main>
@@ -3360,6 +3367,11 @@
         .rail-content {
             height: 100%;
         }
+    }
+    /* The results column scrolls, so its blocked layer needs a box that grows with the content. */
+    .results-content {
+        position: relative;
+        min-height: 100%;
     }
 
     /* Click-blocker over the scenario/slider area during FILTER mode. `inset: 0` covers the whole rail

@@ -1,5 +1,5 @@
 import { setUiMode } from "./uimode.svelte"
-import { t, tf } from "./i18n/labels"
+import { t, tf, type LabelKey } from "./i18n/labels"
 
 export type CustomGcKind = "SOLARFARM" | "WINDFARM" | "BATTERY"
 
@@ -135,12 +135,23 @@ export function finishPolygon(): boolean {
     return true
 }
 
+const PICK_TRANSFORMER_PROMPT_BY_KIND: Record<CustomGcKind, LabelKey> = {
+    SOLARFARM: "customgc.pick.transformer.SOLARFARM",
+    WINDFARM: "customgc.pick.transformer.WINDFARM",
+    BATTERY: "customgc.pick.transformer.BATTERY",
+}
+
 export function promptText(): string {
     if (customGcState.mode === "REMOVE") {
         return t("customgc.remove.prompt")
     }
     if (customGcState.phase === "transformer") {
-        return t("customgc.pick.transformer")
+        if (!customGcState.kind) {
+            throw new Error(
+                "a substation is being picked, but no asset kind is set",
+            )
+        }
+        return t(PICK_TRANSFORMER_PROMPT_BY_KIND[customGcState.kind])
     }
     if (isSingleClick(customGcState.kind)) {
         return t("customgc.pick.location")

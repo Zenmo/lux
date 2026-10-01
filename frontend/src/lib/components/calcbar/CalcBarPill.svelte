@@ -18,6 +18,7 @@
         note,
         staged,
         busy,
+        blocked,
         ariaLabel,
         onrun,
     }: CalcBarViewProps = $props()
@@ -31,9 +32,10 @@
 <button
     type="button"
     class="cb-pill"
+    class:lux-blocked={blocked}
     data-testid="rc-calc"
     data-state={state}
-    disabled={busy}
+    disabled={busy || blocked}
     title={note}
     aria-label={ariaLabel}
     onclick={onrun}
@@ -53,6 +55,7 @@
 
 <style>
     .cb-pill {
+        position: relative;
         display: inline-flex;
         align-items: center;
         gap: var(--lux-space-2);

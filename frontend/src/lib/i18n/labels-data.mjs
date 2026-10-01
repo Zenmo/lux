@@ -3930,13 +3930,9 @@ export const LABELS = {
         nl: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.',
         en: 'In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears.',
     },
-    "controls.section.regional": {
-        nl: "Regionaal niveau",
-        en: "Regional level",
-    },
     "controls.section.local": {
-        nl: "Lokaal niveau - Individuele assets toevoegen",
-        en: "Local level - adding individual assets",
+        nl: "Individuele assets toevoegen",
+        en: "Adding individual assets",
     },
     "controls.section.solar": {
         nl: "Zon",
@@ -3972,8 +3968,8 @@ export const LABELS = {
         en: "Wind park",
     },
     "customgc.add.battery": {
-        nl: "Buurtbatterij",
-        en: "Grid battery",
+        nl: "Batterij",
+        en: "Battery",
     },
     "customgc.delete": {
         nl: "Verwijderen",
@@ -4003,9 +3999,17 @@ export const LABELS = {
         nl: "Kies een locatie op de kaart",
         en: "Pick a location on the map",
     },
-    "customgc.pick.transformer": {
-        nl: "Kies een trafo op de kaart",
-        en: "Pick a substation on the map",
+    "customgc.pick.transformer.SOLARFARM": {
+        nl: "Selecteer een trafostation waar je het zonnepark op wilt aansluiten",
+        en: "Select the substation you want to connect the solar park to",
+    },
+    "customgc.pick.transformer.WINDFARM": {
+        nl: "Selecteer een trafostation waar je de windmolen op wilt aansluiten",
+        en: "Select the substation you want to connect the wind turbine to",
+    },
+    "customgc.pick.transformer.BATTERY": {
+        nl: "Selecteer een trafostation waar je de batterij op wilt aansluiten",
+        en: "Select the substation you want to connect the battery to",
     },
     "customgc.draw.needMore": {
         nl: "Teken je locatie op de kaart. Kies nog minimaal {n} hoekpunten.",
@@ -4040,8 +4044,8 @@ export const LABELS = {
         en: "SETTINGS - WIND PARK",
     },
     "customgc.page.BATTERY": {
-        nl: "INSTELLINGEN - BUURTBATTERIJ",
-        en: "SETTINGS - GRID BATTERY",
+        nl: "INSTELLINGEN - BATTERIJ",
+        en: "SETTINGS - BATTERY",
     },
     "customgc.readout.name": {
         nl: "Naam",

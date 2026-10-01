@@ -40,6 +40,7 @@
         busyNote = undefined,
         staged = 0,
         inline = false,
+        blocked = false,
         onrun,
     }: {
         /** The engine is running. */ busy?: boolean
@@ -52,6 +53,7 @@
          * own whose top bar already HAS a centre, so there the module is placed by that bar and this
          * turns the fixed positioning off. The brain, the four states and the face are the same.
          */ inline?: boolean
+        blocked?: boolean
         /** Run the engine with the staged inputs. */ onrun: () => void
     } = $props()
 
@@ -94,6 +96,7 @@
         note,
         staged,
         busy,
+        blocked,
         label: t("rc.calc.run"),
         ariaLabel: t("rc.calc.aria"),
         onrun: () => onrun(),

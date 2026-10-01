@@ -1,7 +1,7 @@
 <script lang="ts">
-    // One icon set, used both in the TYPE button and the context card header. All four icons share a
-    // square box; the e-hub diamond nearly fills it, so the other three use a tighter viewBox to read at
-    // the same visual size — only the framing changed, not the paths themselves.
+    // One icon set for the type tabs and for the header of the card below them. All four icons share a
+    // square box. The flame and the car are smaller shapes, so they use a tighter viewBox to look as big as
+    // the others.
     //
     // `size` is that box's edge in px. 19 is the card header's size and stays the default; TypeTabs asks
     // for a larger one.
@@ -10,27 +10,31 @@
 
 {#if id === "warmte"}
     <svg
-        viewBox="3.12 1.52 17.76 17.76"
+        viewBox="1.57 0.94 20.87 20.87"
         width={size}
         height={size}
         fill="currentColor"
         aria-hidden="true"
     >
         <path
-            d="M12.6 2c.3 2.6-.6 4.2-2.2 5.7C8.6 9.4 7 11 7 13.5A5 5 0 0 0 17 14c0-3.4-2-5.3-3-7.4-.5 1.3-1.2 2-2 2.5.9-2.3.9-4.7.6-7.1Z"
+            fill-rule="evenodd"
+            d="M12 2.75c.4 2.9 2.5 4.6 4.1 6.9 1 1.4 1.65 2.8 1.65 4.6a5.75 5.75 0 0 1-11.5 0c0-2.1.95-3.7 2.3-5 .35 1.3 1.05 2.2 2 2.7-.5-3.1.1-6.4 1.45-9.2ZM12 17.25a1.9 1.9 0 0 1-1.9-1.9c0-1.1.8-1.8 1.9-3.05 1.1 1.25 1.9 1.95 1.9 3.05a1.9 1.9 0 0 1-1.9 1.9Z"
         />
     </svg>
 {:else if id === "mobility"}
     <svg
-        viewBox="2.51 3.01 17.97 17.97"
+        viewBox="1.29 1.86 21.43 21.43"
         width={size}
         height={size}
         fill="currentColor"
         aria-hidden="true"
     >
         <path
-            d="M5.6 10.2 6.9 6.9A2.2 2.2 0 0 1 9 5.5h6a2.2 2.2 0 0 1 2.1 1.4l1.3 3.3c.9.3 1.6 1.2 1.6 2.2v3.1c0 .6-.5 1-1 1h-1v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5h-8v1.1c0 .5-.4.9-.9.9h-1c-.5 0-.9-.4-.9-.9V16.5H4c-.6 0-1-.5-1-1v-3.1c0-1 .7-1.9 1.6-2.2Zm2.1.3h8.6l-1-2.5a.8.8 0 0 0-.7-.5H9.4a.8.8 0 0 0-.7.5l-1 2.5Zm-1.4 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm11.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"
+            fill-rule="evenodd"
+            d="M5.5 10.75 7.1 6.9a2 2 0 0 1 1.85-1.25h6.1a2 2 0 0 1 1.85 1.25l1.6 3.85h.25a1.75 1.75 0 0 1 1.75 1.75v2.75a1.75 1.75 0 0 1-1.75 1.75H5.25a1.75 1.75 0 0 1-1.75-1.75V12.5a1.75 1.75 0 0 1 1.75-1.75ZM7.75 10.1h8.5l-.95-2.45a.9.9 0 0 0-.83-.55H9.53a.9.9 0 0 0-.83.55ZM8.7 13.9a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 0 1 2.2 0ZM17.5 13.9a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 0 1 2.2 0Z"
         />
+        <rect x="5.25" y="16.25" width="2.75" height="3.25" rx="1" />
+        <rect x="16" y="16.25" width="2.75" height="3.25" rx="1" />
     </svg>
 {:else if id === "ehub"}
     <!-- Four dots in a diamond (top/left/right/bottom) joined by the three side links; the top and
@@ -53,12 +57,15 @@
     </svg>
 {:else}
     <svg
-        viewBox="0.93 1.43 21.14 21.14"
+        viewBox="0 0 24 24"
         width={size}
         height={size}
         fill="currentColor"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linejoin="round"
         aria-hidden="true"
     >
-        <path d="M13.4 2 4.8 13.1h5.4L9.3 22l8.9-11.4h-5.5L13.4 2Z" />
+        <path d="M13 2.75 4.75 13.25H11l-1 8 8.25-10.5H12l1-8Z" />
     </svg>
 {/if}
