@@ -7,6 +7,9 @@ import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,12 +18,50 @@ import java.util.Map;
 
 import static com.anylogic.engine.UtilitiesCollection.findAll;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
 
-public class CompanyHeatingSystemsRadioButton {
+public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementation {
     public static final List<String> HEATING_LABELS =
             List.of("HR ketel aardgas", "Hybride warmtepomp", "Elek. warmtepomp", "Warmtenet", "Custom");
 
     private static final Map<OL_GridConnectionHeatingType, String> HEATING_LABELS_MAP = buildHeatingLabelsMap();
+
+    private static final int HEATING_CUSTOM = 4;
+    private static final String WHY_HEATING_CUSTOM =
+            "\"Custom\" is geen optie die geselecteerd kan worden voor bedrijven. Deze optie is gereserveerd voor"
+            + " bedrijven die ingeladen worden met verwarmingssystemen die niet onder bovenstaande opties vallen,"
+            + " of een combinatie zijn van meerdere van deze opties.";
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze knoppen kan het verwarmingssysteem van het bedrijf ingesteld worden. "
+                + "De keuze 'custom' is gereserveerd voor bedrijven die ingeladen worden met een complex verwarmingssysteem. "
+                + "Deze optie is niet beschikbaar voor andere bedrijven.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With these buttons the heating system of the company can be set. "
+                + "The option 'custom' is reserved for companies that are loaded into the model with more complex systems. "
+                + "This option is not available for other companies.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                "rb_heatingTypePrivateUI",
+                "Warmte",
+                "Heating",
+                "heat",
+                HEATING_CUSTOM,
+                InputType.ENUM,
+                (m, gcs) -> companyHeatingTypeLabel(getSingle(gcs)),
+                (m, v, gcs) -> setCompanyHeatingTypeFromLabelIndex(m, v, getSingle(gcs)),
+                HEATING_LABELS,
+                List.of(HEATING_CUSTOM),
+                WHY_HEATING_CUSTOM
+        );
+    }
 
     // Reader
     public static double companyHeatingTypeLabel(GridConnection gc) {

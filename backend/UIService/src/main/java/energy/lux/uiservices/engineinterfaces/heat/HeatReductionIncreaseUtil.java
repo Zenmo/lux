@@ -1,21 +1,22 @@
-package energy.lux.uiservices.engineinterfaces.electricity;
+package energy.lux.uiservices.engineinterfaces.heat;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.energyassets.J_EAProfile;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.List;
 
-public class ElectricityReductionIncreaseSlider {
+public class HeatReductionIncreaseUtil {
     // Reader
-    public static double demandSavings_pct(List<? extends GridConnection> gcs) {
+    public static double heatDemandReduction_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
         for (GridConnection gc : gcs) {
             if (!gc.v_isActive) {
                 continue;
             }
             for (J_EAProfile p : gc.c_profileAssets) {
-                if (p.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
+                if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
                     double base = p.getBaseConsumption_kWh();
                     totalBase_kWh += base;
                     totalSaved_kWh += (1 - p.getProfileScaling_fr()) * base;
@@ -25,33 +26,19 @@ public class ElectricityReductionIncreaseSlider {
         return totalBase_kWh > 0 ? totalSaved_kWh / totalBase_kWh * 100 : 0;
     }
 
-    public static double demandIncrease_pct(List<? extends GridConnection> gcs) {
-        return -demandSavings_pct(gcs);
-    }
-
     // Effect
-    public static void setElectricityDemandReduction_pct(
+    public static void setHeatDemandReduction_pct(
             EnergyModel em,
             double demandReduction_pct,
             List<? extends GridConnection> gcList
     ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
-
         for (GridConnection gc : gcList) {
-            // Set Profile Assets
             for (J_EAProfile j_ea : gc.c_profileAssets) {
-                if (j_ea.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
+                if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(j_ea instanceof J_EAProduction)) {
                     j_ea.setProfileScaling_fr(scalingFactor);
                 }
             }
         }
-    }
-
-    public static void setElectricityDemandIncrease_pct(
-            EnergyModel em,
-            double demandReduction_pct,
-            List<? extends GridConnection> gcList
-    ) {
-        setElectricityDemandReduction_pct(em, -demandReduction_pct, gcList);
     }
 }

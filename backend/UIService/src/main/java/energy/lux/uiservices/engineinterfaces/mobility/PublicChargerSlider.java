@@ -4,16 +4,56 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.energyassets.J_EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCPublicCharger;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getPublicChargers;
 
 /**
  * "Actieve laadpalen in gebied" (sl_householdPublicChargers_pct, tabMobility). Turns public chargers on and
  * off; every other charger input reads its result back, so {@link #activeChargers} lives here too.
  */
-public class PublicChargerSlider {
+public class PublicChargerSlider implements I_InputDefImplementation {
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen hoeveel publieke laadpalen er in het model zitten. "
+                + "Door meer publieke laadpalen toe te voegen verdwijnen er auto's die op fossiele brandstoffen rijden.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set how many public charging points are in the model. "
+                + "Adding more public charging points removes cars that run on fossil fuels.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                "household_public_chargers_pct",
+                "Actieve laadpalen in gebied",
+                "Active charging points in area",
+                "mob_households2",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> publicChargerActive_pct(getPublicChargers(gcs)),
+                (m, v, gcs) -> setPublicChargers_pct(
+                        m,
+                        v,
+                        getPublicChargers(gcs),
+                        m.orderedCollections.orderedPublicChargers
+                ),
+                null
+        );
+    }
+
     // Reader
     /**
      * f_updateMobilitySliders_households: {@code 100 * nbActive / nbChargers}. The denominator is ALL chargers,

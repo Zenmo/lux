@@ -3,9 +3,55 @@ package energy.lux.uiservices.engineinterfaces.electricity;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GCGridBattery;
+import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getGridBatteries;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getSliderBattery;
 
-public class GridBatterySlider {
+public class GridBatterySlider implements I_InputDefImplementation {
+
+    // TODO: Check the management choice of these batteries.
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen hoe groot de buurtbatterij is. "
+                + "Deze batterij probeert het profiel van het gehele model vlak te trekken.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set the size of the neighbourhood battery. "
+                + "This battery tries to flatten the profile of the entire model.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                ElectricitySliderIds.GRID_BATTERIES_MWH,
+                "Buurtbatterij capaciteit",
+                "Neighbourhood battery capacity",
+                "el_collective",
+                0,
+                1000,
+                0.1,
+                0,
+                "MWh",
+                InputType.SLIDER,
+                (m, gcs) -> capacity_MWh(getSliderBattery(gcs))
+                        + nonSliderGridBatteries_MWh(getSliderBattery(gcs), getGridBatteries(gcs)),
+                (m, v, gcs) -> setGridBatteries_kWh(
+                        m,
+                        Math.max(0, v - nonSliderGridBatteries_MWh(getSliderBattery(gcs), getGridBatteries(gcs)))
+                                * 1000.0,
+                        List.of(getSliderBattery(gcs))
+                ),
+                (m, gcs) -> range_MWh(m, getSliderBattery(gcs), getGridBatteries(gcs))
+        );
+    }
+
     public static double capacity_MWh(GCGridBattery gc) {
         if (gc == null || gc.p_batteryAsset == null) {
             return 0.0;

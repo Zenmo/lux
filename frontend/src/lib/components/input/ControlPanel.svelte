@@ -481,9 +481,8 @@
 
     // --- The ⓘ buttons ---------------------------------------------------------------------------------------
     // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
-    // (GET /catalog: each scenario carries its own text, each slider the KEY into `infoTexts` in `infoKey`).
+    // (GET /catalog: each scenario and each slider carries its own text, in Dutch and English).
     // Nothing is invented here: a slider or scenario with no served text says so, in the same option-B wording.
-    const infoTexts = $derived(catalog.infoTexts ?? {})
 
     /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
     const infoOf = (what) => ({ what, read: "", source: "" })
@@ -511,11 +510,15 @@
         if (def.disabled && def.disabledReason) {
             return infoOf(def.disabledReason)
         }
-        return infoOf(
-            (def.infoKey ? infoTexts[def.infoKey] : null)
-                ?? tf("controls.info.slider", { name: def.label }),
-        )
+        const own = langState.current === "en" ? def.infoEnglish : def.infoDutch
+        return infoOf(own ?? tf("controls.info.slider", { name: def.label }))
     }
+    /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
+      Dropdown print. */
+    const localized = (def) => ({
+        ...def,
+        label: langState.current === "en" ? def.labelEnglish : def.labelDutch,
+    })
 </script>
 
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
@@ -683,7 +686,8 @@
                         {PAGE_SECTION_TITLE[page.id]}
                     </p>
                 {/if}
-                {#each page.sliders ?? [] as def (def.id)}
+                {#each page.sliders ?? [] as served (served.id)}
+                    {@const def = localized(served)}
                     <div class="z1-ctl">
                         {#if def.kind === "CHECKBOX"}
                             <div class="z1-ctl-main">

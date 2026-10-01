@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.grid;
 
 import energy.lux.engine.gridconnections.GridConnection;
 
-public class CapacitySliders {
+public class CapacityUtil {
 
     public static final String DELIVERY = "DELIVERY";
     public static final String FEEDIN = "FEEDIN";

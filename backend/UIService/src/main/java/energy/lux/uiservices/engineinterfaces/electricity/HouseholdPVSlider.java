@@ -10,13 +10,57 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 import static java.lang.Math.max;
 
-public class HouseholdPVSlider {
+public class HouseholdPVSlider implements I_InputDefImplementation {
+
+    // TODO: Check the assumption for amount of PV per house and include it in description.
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen welk aandeel van de huizen zonnepanelen op hun dak heeft liggen. "
+                + "De minimumwaarde van de schuif is gezet op de hoeveelheid die al in het huidige scenario aanwezig is.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set what share of the homes has solar panels on their roof. "
+                + "The minimum value of the slider is set to the amount already present in the current scenario.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
+                "Huizen met PV",
+                "Homes with PV",
+                "el_households",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> housePV_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> setPVSystemHouses(
+                        m,
+                        v,
+                        getActiveHouses(gcs),
+                        m.orderedCollections.orderedPVHouses
+                ),
+                null
+        );
+    }
+
     // Reader
     public static double housePV_pct(List<GCHouse> houses) {
         int nb = houses.size();

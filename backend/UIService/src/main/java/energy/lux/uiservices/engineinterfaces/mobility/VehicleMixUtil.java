@@ -11,7 +11,7 @@ import static com.anylogic.engine.Utilities.roundToInt;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 
-public class VehicleMixSliders {
+public class VehicleMixUtil {
     // Reader
     public static double vehicleMix_pct(
             EnergyModel em,

@@ -3,11 +3,46 @@ package energy.lux.uiservices.engineinterfaces.heat;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 
-public class InsulationSlider {
+public class InsulationSlider implements I_InputDefImplementation {
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen welk aandeel van de huizen extra geïsoleerd zijn. "
+                + "Deze huizen hebben 30% minder warmtebehoefte voor het verwarmen van ruimtes.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set what share of the homes is extra insulated. "
+                + "These homes need 30% less heat for space heating.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                "household_insulation_pct",
+                "Woningen met extra isolatie",
+                "Homes with extra insulation",
+                "wm_households",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> houseInsulation_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> setHouseholdInsulation(m, v, getActiveHouses(gcs)),
+                null
+        );
+    }
+
     // Reader
     public static double houseInsulation_pct(List<GCHouse> houses) {
         long nbNonA = houses

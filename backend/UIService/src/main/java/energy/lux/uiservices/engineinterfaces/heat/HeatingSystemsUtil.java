@@ -18,7 +18,7 @@ import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.max;
 
-public class HeatingSystemsSliders {
+public class HeatingSystemsUtil {
     // TODO: Checking and Cleanup of this class
     // Reader
     public static double heatingType_pct(List<? extends GridConnection> gcs, OL_GridConnectionHeatingType type) {

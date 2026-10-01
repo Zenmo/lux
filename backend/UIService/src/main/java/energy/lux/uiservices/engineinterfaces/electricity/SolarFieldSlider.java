@@ -5,9 +5,53 @@ import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getEnergyProductionSites;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getSliderSolarFarm;
 
-public class SolarFieldSlider {
+public class SolarFieldSlider implements I_InputDefImplementation {
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen hoeveel zonneparken er in het model zitten. "
+                + "1 hectare zonnepark heeft een piekopwek van 1 MW. "
+                + "De minimumwaarde van de schuif is gezet op de hoeveelheid die al in het huidige scenario aanwezig is.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set how many solar farms are in the model. "
+                + "1 hectare of solar farm has a peak output of 1 MW. "
+                + "The minimum value of the slider is set to the amount already present in the current scenario.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                ElectricitySliderIds.LARGE_SCALE_PV_HA,
+                "Zon op land",
+                "Ground-mounted solar",
+                "el_collective",
+                0,
+                50,
+                0.1,
+                0,
+                "ha",
+                InputType.SLIDER,
+                (m, gcs) -> capacity_ha(m, getSliderSolarFarm(gcs))
+                        + nonSliderSolarFields_ha(m, getSliderSolarFarm(gcs), getEnergyProductionSites(gcs)),
+                (m, v, gcs) -> setSolarField_ha(
+                        m,
+                        Math.max(0, v - nonSliderSolarFields_ha(m, getSliderSolarFarm(gcs), getEnergyProductionSites(gcs))),
+                        List.of(getSliderSolarFarm(gcs))
+                ),
+                (m, gcs) -> range_MWh(m, getSliderSolarFarm(gcs), getEnergyProductionSites(gcs))
+        );
+    }
+
     public static double capacity_ha(EnergyModel em, GCEnergyProduction gc) {
         if (gc == null) {
             return 0;

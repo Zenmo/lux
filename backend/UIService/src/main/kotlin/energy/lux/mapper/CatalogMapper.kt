@@ -7,7 +7,6 @@ import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
-import energy.lux.uiservices.inputs.InfoTexts
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
@@ -123,7 +122,6 @@ object CatalogMapper {
             scenarioUUID = scenarioUUID,
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
-            infoTexts = InfoTexts.all(),
             tabs = tabs,
         )
     }
@@ -141,7 +139,8 @@ object CatalogMapper {
         val raw = d.reader()?.read(em, gcs) ?: Double.NaN
         return CatalogSlider(
             id = d.id(),
-            label = d.label(),
+            labelDutch = d.labelDutch(),
+            labelEnglish = d.labelEnglish(),
             group = d.group(),
             min = liveRange?.get(0) ?: d.min(),
             max = liveRange?.get(1) ?: d.max(),
@@ -157,9 +156,8 @@ object CatalogMapper {
             value = if (raw.isFinite()) raw else d.defaultValue(),
             disabled = d.disabled(),
             disabledReason = d.disabledReason(),
-            // The info-icon wiring of the remake tab XMLs — the KEY only, so the text is not duplicated
-            // per input (the frontend looks it up in the root infoTexts).
-            infoKey = InfoTexts.infoKey(d.id()),
+            infoDutch = d.infoDutch(),
+            infoEnglish = d.infoEnglish(),
         )
     }
 

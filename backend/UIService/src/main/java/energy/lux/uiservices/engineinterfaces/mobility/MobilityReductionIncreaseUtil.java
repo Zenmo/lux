@@ -4,7 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.List;
 
-public class MobilityReductionIncreaseSlider {
+public class MobilityReductionIncreaseUtil {
     // Reader
     public static double transportSavings_pct(List<? extends GridConnection> gcs) {
         double sum = 0;

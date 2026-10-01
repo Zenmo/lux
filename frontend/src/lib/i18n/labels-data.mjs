@@ -4317,49 +4317,6 @@ export const LABELS = {
         en: "Moving a slider by hand sets the scenario to ",
     },
 
-    // --- The ⓘ texts the engine does not serve -----------------------------------------------------------------
-    // Rows here back the sliders the engine sends no help text for. Those sliders fall back to the "not built
-    // yet" placeholder; these are their real texts. Which row belongs to which slider is registered in
-    // frontend/src/lib/chartInfo.ts (CONTROL_INFO), so the orphan checker doesn't flag them.
-    // The engine keeps precedence: InfoPopover only reads these when the text handed in IS the placeholder.
-    // Register what the thing IS and what moving it DOES — never how it's implemented.
-    "controls.info.slider.householdHtDistrictHeating": {
-        nl: "Met deze schuif stel je in welk deel van de woningen verwarmt via een warmtenet op hoge temperatuur. Dat gaat zowel over het verwarmen van de ruimtes als over warm water: de woning krijgt er een afleverset voor, in plaats van een eigen ketel of warmtepomp.",
-        en: "This slider sets what share of the homes is heated through a high-temperature heat network. That covers both space heating and hot water: the home gets a delivery set for it instead of its own boiler or heat pump.",
-    },
-    "controls.info.slider.householdLtDistrictHeating": {
-        nl: "Deze regel laat zien welk deel van de woningen vandaag op een warmtenet op lage temperatuur zit. Hij is niet te verzetten: het oorspronkelijke model kan dit type niet bouwen, dus hem omhoog zetten zou de verwarming uit die woningen halen zonder er iets voor terug te zetten.",
-        en: "This row shows what share of the homes is on a low-temperature heat network today. It cannot be moved: the original model cannot build this type, so raising it would take the heating out of those homes without putting anything back.",
-    },
-    "controls.info.slider.companyGasBurner": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt met een gasketel. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen.",
-        en: "This slider sets what share of the companies heats with a gas boiler. That covers space heating, the demand for hot water and any heat used in business processes.",
-    },
-    "controls.info.slider.companyHybridHeatpump": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt met een hybride warmtepomp: een warmtepomp met een gasbrander ernaast. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen.",
-        en: "This slider sets what share of the companies heats with a hybrid heat pump: a heat pump with a gas burner alongside it. That covers space heating, the demand for hot water and any heat used in business processes.",
-    },
-    "controls.info.slider.companyHeatPump": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt met een elektrische warmtepomp. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen; die warmte komt dan uit stroom in plaats van uit gas.",
-        en: "This slider sets what share of the companies heats with an electric heat pump. That covers space heating, the demand for hot water and any heat used in business processes; that heat then comes from electricity instead of from gas.",
-    },
-    "controls.info.slider.companyDistrictHeating": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt via een warmtenet op hoge temperatuur. Is er voor dat net geen warmtebron ingesteld, dan telt de geleverde warmte als import van buiten het gebied.",
-        en: "This slider sets what share of the companies is heated through a high-temperature heat network. If no heat source is set for that network, the delivered heat counts as import from outside the area.",
-    },
-    "controls.info.slider.companyEboiler": {
-        nl: "Deze regel hoort bij bedrijven die verwarmen met een elektrische boiler. Hij is niet te verzetten: ook in het oorspronkelijke model doet deze schuif niets, en hem hier werkend maken zou een rekenregel verzinnen die nergens bestaat.",
-        en: "This row belongs to companies that heat with an electric boiler. It cannot be moved: in the original model this slider does nothing either, and making it work here would invent a calculation that exists nowhere.",
-    },
-    "controls.info.slider.companyCustomHeating": {
-        nl: "Deze regel laat zien welk deel van de bedrijven verwarmt met een eigen, samengesteld systeem: meerdere warmtebronnen naast elkaar, of een andere ingewikkelde situatie. Zo'n systeem is niet door één ander systeem te vervangen, dus deze regel is wel af te lezen maar niet te verzetten.",
-        en: "This row shows what share of the companies heats with its own, composite system: several heat sources side by side, or another complicated situation. Such a system cannot be swapped for one single other system, so this row can be read but not moved.",
-    },
-    "controls.info.slider.companySpreadCharging": {
-        nl: "Zet je dit aan, dan laden de voertuigen van alle bedrijven in het gebied slim: ze laden zo hard als er nog ruimte is binnen de aansluiting, in plaats van meteen op vol vermogen. Zou de accu daardoor niet op tijd vol zijn, dan wordt aan het eind alsnog op vol vermogen geladen.",
-        en: "Switch this on and the vehicles of every company in the area charge smartly: they charge as hard as there is still room within the connection, instead of going to full power straight away. If the battery would then not be full in time, it still charges at full power at the end.",
-    },
-
     // --- Chart download names — the id in the PNG file name and the download aria-label ---------------------------
     "chart.name.monthBalance": {
         nl: "maandbalans",

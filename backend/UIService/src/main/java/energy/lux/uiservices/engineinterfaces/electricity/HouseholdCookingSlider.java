@@ -7,14 +7,54 @@ import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
+import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import java.util.function.Predicate;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findAll;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 
-public class HouseholdCookingSlider {
+public class HouseholdCookingSlider implements I_InputDefImplementation {
+    private final LoaderRandom rng;
+
+    public HouseholdCookingSlider(LoaderRandom rng) {
+        this.rng = rng;
+    }
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen welk aandeel van de huizen elektrisch koken.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set what share of the homes cook with electricity.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
+                "Huizen met elektrisch koken",
+                "Homes with electric cooking",
+                "el_households",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> houseCooking_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> setElectricCooking(m, v, getActiveHouses(gcs), this.rng),
+                null
+        );
+    }
+
     // Reader
     public static double houseCooking_pct(List<GCHouse> houses) {
         int nb = houses.size();

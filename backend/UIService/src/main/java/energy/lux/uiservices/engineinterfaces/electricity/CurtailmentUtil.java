@@ -6,7 +6,7 @@ import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.J_CurtailManagementContractCapacity;
 import java.util.List;
 
-public class CurtailmentCheckbox {
+public class CurtailmentUtil {
     // Reader
     public static double curtailmentActive(List<? extends GridConnection> gcs) {
         for (GridConnection gc : gcs) {

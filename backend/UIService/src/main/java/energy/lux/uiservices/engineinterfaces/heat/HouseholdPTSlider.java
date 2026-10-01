@@ -9,14 +9,57 @@ import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 
-public class HouseholdPTSlider {
+public class HouseholdPTSlider implements I_InputDefImplementation {
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen welk aandeel van de huizen fotothermische (PT) panelen op hun dak heeft "
+                + "liggen. "
+                + "Maar let op: Als er PT op het dak ligt, is er minder ruimte voor PV-panelen, en zal de maximale "
+                + "potentiële opbrengst van PV voor die huizen dus verminderen.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set what share of the homes has photothermal (PT) panels on their roof. "
+                + "But note: if there is PT on the roof, there is less room for PV panels, so the maximum potential "
+                + "PV yield of those homes decreases.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                "household_rooftop_pt_pct",
+                "Woningen met zonnecollector (PT)",
+                "Homes with solar collector (PT)",
+                "wm_households",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> housePT_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> setPTSystemHouses(
+                        m,
+                        v,
+                        getActiveHouses(gcs),
+                        m.orderedCollections.orderedPTHouses
+                ),
+                null
+        );
+    }
+
     // Reader
     public static double housePT_pct(List<GCHouse> houses) {
         int nb = houses.size();

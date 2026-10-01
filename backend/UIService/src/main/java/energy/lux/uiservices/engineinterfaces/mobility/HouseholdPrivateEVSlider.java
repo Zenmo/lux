@@ -12,13 +12,58 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 
-public class HouseholdPrivateEVSlider {
+public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
+    private final LoaderRandom rng;
+
+    public HouseholdPrivateEVSlider(LoaderRandom rng) {
+        this.rng = rng;
+    }
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen welk aandeel huizen met een eigen oprit een EV heeft.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set what share of the homes with their own driveway has an EV.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                "household_private_ev_pct",
+                "Aandeel Elektrisch",
+                "Share electric",
+                "mob_households1",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> housePrivateEV_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> setVehiclesPrivateParking_pct(
+                        m,
+                        v,
+                        getActiveHouses(gcs),
+                        m.orderedCollections.orderedVehiclesPrivateParking,
+                        this.rng
+                ),
+                null
+        );
+    }
+
     // Reader
     public static double housePrivateEV_pct(List<GCHouse> houses) {
         List<I_Vehicle> privateParkedCars = new ArrayList<>();

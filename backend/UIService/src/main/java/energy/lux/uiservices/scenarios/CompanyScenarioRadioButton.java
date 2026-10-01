@@ -5,8 +5,8 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyBatterySlider;
-import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVSlider;
-import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
+import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
+import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
 import energy.lux.uiservices.engineinterfaces.heat.CompanyHeatingSystemsRadioButton;
 
 import java.util.function.BiConsumer;
@@ -114,13 +114,13 @@ public enum CompanyScenarioRadioButton {
         double currentContractFeedinCapacity_kW = s.getCurrentContractFeedinCapacity_kW();
         double currentPhysicalConnectionCapacity_kW = s.getCurrentPhysicalConnectionCapacity_kW();
         GC.v_liveConnectionMetaData.setCapacities_kW(currentContractDeliveryCapacity_kW, currentContractFeedinCapacity_kW, currentPhysicalConnectionCapacity_kW);
-        CapacitySliders.setGCCapacity_kW(GC, currentContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
-        CapacitySliders.setGCCapacity_kW(GC, currentContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
+        CapacityUtil.setGCCapacity_kW(GC, currentContractDeliveryCapacity_kW, CapacityUtil.DELIVERY);
+        CapacityUtil.setGCCapacity_kW(GC, currentContractFeedinCapacity_kW, CapacityUtil.FEEDIN);
 
         // Solar panel power — sl_rooftopPVCompany.setValue(v_minPVSlider, true); v_minPVSlider = roundToInt(
         // currentPV_kW). currentPV_kW equals the loaded PV asset's capacity -> setCapacityElectric_kW difference 0.
         int v_minPVSlider = roundToInt(s.getCurrentPV_kW());
-        CompanyPVSlider.setCompanyPV_kWp(em, v_minPVSlider, GC);
+        CompanyPVUtil.setCompanyPV_kWp(em, v_minPVSlider, GC);
 
         // Battery capacity — sl_batteryCompany.setValue(v_minBatSlider, true); v_minBatSlider = roundToInt(
         // currentBatteryCapacity_kWh). 0 for BP -> no-op.
@@ -175,11 +175,11 @@ public enum CompanyScenarioRadioButton {
         double requestedContractFeedinCapacity_kW = s.getRequestedContractFeedinCapacity_kW();
         double requestedPhysicalConnectionCapacity_kW = s.getRequestedPhysicalConnectionCapacity_kW();
         GC.v_liveConnectionMetaData.setCapacities_kW(requestedContractDeliveryCapacity_kW, requestedContractFeedinCapacity_kW, requestedPhysicalConnectionCapacity_kW);
-        CapacitySliders.setGCCapacity_kW(GC, requestedContractDeliveryCapacity_kW, CapacitySliders.DELIVERY);
-        CapacitySliders.setGCCapacity_kW(GC, requestedContractFeedinCapacity_kW, CapacitySliders.FEEDIN);
+        CapacityUtil.setGCCapacity_kW(GC, requestedContractDeliveryCapacity_kW, CapacityUtil.DELIVERY);
+        CapacityUtil.setGCCapacity_kW(GC, requestedContractFeedinCapacity_kW, CapacityUtil.FEEDIN);
 
         // Solar panel power — sl_rooftopPVCompany.setValue(plannedPV_kW, true). The REAL delta (7 survey GCs).
-        CompanyPVSlider.setCompanyPV_kWp(em, s.getPlannedPV_kW(), GC);
+        CompanyPVUtil.setCompanyPV_kWp(em, s.getPlannedPV_kW(), GC);
 
         // Battery capacity — sl_batteryCompany.setValue(plannedBatteryCapacity_kWh, true). ==current for BP.
         CompanyBatterySlider.setBattery_kWh(em, s.getPlannedBatteryCapacity_kWh(), GC);

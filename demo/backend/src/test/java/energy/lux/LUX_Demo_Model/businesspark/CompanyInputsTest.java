@@ -5,8 +5,8 @@ import energy.lux.dto.CompanyControlCoverage;
 import energy.lux.dto.CompanyControlGroup;
 import energy.lux.dto.CompanyResponse;
 import energy.lux.mapper.CompanyMapper;
-import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVSlider;
-import energy.lux.uiservices.engineinterfaces.grid.CapacitySliders;
+import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
+import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.loader.Loader;
@@ -160,14 +160,14 @@ public class CompanyInputsTest {
         double feedin0 = company.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
         double physical0 = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
 
-        CapacitySliders.setGCCapacity_kW(company, delivery0 - 17, CapacitySliders.DELIVERY);
+        CapacityUtil.setGCCapacity_kW(company, delivery0 - 17, CapacityUtil.DELIVERY);
         assertEquals(delivery0 - 17, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
         assertEquals(feedin0, company.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9,
                 "FEEDIN must not move when DELIVERY is set");
         assertEquals(physical0, company.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9,
                 "PHYSICAL must not move when DELIVERY is set");
 
-        CapacitySliders.setGCCapacity_kW(company, delivery0, CapacitySliders.DELIVERY); // restore
+        CapacityUtil.setGCCapacity_kW(company, delivery0, CapacityUtil.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
     }
 
@@ -180,7 +180,7 @@ public class CompanyInputsTest {
         double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
 
         RuntimeException boom = assertThrows(RuntimeException.class,
-                () -> CapacitySliders.setGCCapacity_kW(company, physical + 1, CapacitySliders.DELIVERY));
+                () -> CapacityUtil.setGCCapacity_kW(company, physical + 1, CapacityUtil.DELIVERY));
         assertTrue(boom.getMessage().contains("never be higher than physical"), boom.getMessage());
 
         // ENGINE WART, pinned rather than fixed: the setter writes its fields BEFORE it validates them, so the
@@ -188,7 +188,7 @@ public class CompanyInputsTest {
         // Verbatim-ported code stays verbatim; the catalogue layer is what makes sure this is never reached.
         assertEquals(physical + 1, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9,
                 "documents the write-then-check order of J_ConnectionMetaData.setCapacities_kW");
-        CapacitySliders.setGCCapacity_kW(company, delivery0, CapacitySliders.DELIVERY); // restore
+        CapacityUtil.setGCCapacity_kW(company, delivery0, CapacityUtil.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
 
         for (CompanyControl c : flatten(document())) {
@@ -213,11 +213,11 @@ public class CompanyInputsTest {
 
     @Test
     void aCompanyPVChangeMovesThatConnectionsProduction() {
-        double pv0 = CompanyPVSlider.companyPV_kWp(company);
+        double pv0 = CompanyPVUtil.companyPV_kWp(company);
         double produced0 = company.getRapidRunData().getTotalElectricityProduced_MWh();
 
         assertTrue(INPUTS.applyValue(em, "sl_rooftopPVCompany", pv0 + 500, company));
-        assertEquals(pv0 + 500, CompanyPVSlider.companyPV_kWp(company), 1e-9, "the asset must carry the new kWp");
+        assertEquals(pv0 + 500, CompanyPVUtil.companyPV_kWp(company), 1e-9, "the asset must carry the new kWp");
 
         em.f_runRapidSimulation();
         double produced1 = company.getRapidRunData().getTotalElectricityProduced_MWh();
@@ -229,7 +229,7 @@ public class CompanyInputsTest {
         // restore, so the shared model is left as found for any later assertion
         INPUTS.applyValue(em, "sl_rooftopPVCompany", pv0, company);
         em.f_runRapidSimulation();
-        assertEquals(pv0, CompanyPVSlider.companyPV_kWp(company), 1e-9);
+        assertEquals(pv0, CompanyPVUtil.companyPV_kWp(company), 1e-9);
     }
 
     @Test
@@ -302,10 +302,10 @@ public class CompanyInputsTest {
 
         INPUTS.applyValue(em, "sl_rooftopPVCompany", planned_kWp + 50, tracked);
         INPUTS.applyValue(em, CompanyInputs.SCENARIO_RADIO_ID, 1.0, tracked);
-        assertEquals(planned_kWp, CompanyPVSlider.companyPV_kWp(tracked), 1e-9);
+        assertEquals(planned_kWp, CompanyPVUtil.companyPV_kWp(tracked), 1e-9);
 
         INPUTS.applyValue(em, "sl_rooftopPVCompany", planned_kWp + 50, tracked);
-        assertEquals(planned_kWp + 50, CompanyPVSlider.companyPV_kWp(tracked), 1e-9);
+        assertEquals(planned_kWp + 50, CompanyPVUtil.companyPV_kWp(tracked), 1e-9);
     }
 
     /**

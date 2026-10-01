@@ -6,11 +6,53 @@ import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.inputs.ElectricitySliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 
-public class HouseholdBatteriesSlider {
+public class HouseholdBatteriesSlider implements I_InputDefImplementation {
+
+    // TODO: Check the implementation of this slider. In AnyLogic this slider used to be "share of homes with pv ..."
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze schuif kun je instellen welk aandeel van de huizen die zonnepanelen op hun dak hebben liggen "
+                + "een batterij hebben. "
+                + "De thuisbatterijen sturen op zoveel mogelijk zelfconsumptie van zonne-energie. "
+                + "De minimumwaarde van de schuif is gezet op de hoeveelheid die al in het huidige scenario aanwezig is.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this slider you can set what share of the homes with solar panels on their roof has a battery. "
+                + "The home batteries aim for as much self-consumption of solar energy as possible. "
+                + "The minimum value of the slider is set to the amount already present in the current scenario.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(
+                ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
+                "Welke een batterij hebben",
+                "Of which have a battery",
+                "el_households",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> houseBattery_pct(getActiveHouses(gcs)),
+                (m, v, gcs) -> setHouseholdBatteries(m, v, getActiveHouses(gcs)),
+                null
+        );
+    }
+
     // Reader
     public static double houseBattery_pct(List<GCHouse> houses) {
         int withPV = (int) houses
