@@ -14,6 +14,7 @@ import type {
     DatasetList,
     GeoResponse,
     ResultsResponse,
+    ValuesAppliedResponse,
 } from "lux-shared"
 
 const API_BASE = (
@@ -143,11 +144,15 @@ export async function applyValues(
     dataset: string,
     values: Record<string, number>,
     coopId: string | null = null,
-) {
-    const controlIds = Object.keys(values ?? {})
-    const nums = controlIds.map((id) => values[id])
-    const response = await client.applyValues(dataset, controlIds, nums, coopId)
-    return JSON.parse(response.toJsonString())
+): Promise<ValuesAppliedResponse> {
+    return client.applyValuesRequest(
+        dataset,
+        createValuesRequest({
+            scenarioUUID: null,
+            values: values ?? {},
+            coopId,
+        }),
+    )
 }
 
 /**
@@ -155,9 +160,18 @@ export async function applyValues(
  * standings its presets left (`{ scenarioUUID, values, ranges }`). This is all a scenario pick does: the run
  * waits for the Calculate button, an empty `postValues`, like any other change.
  */
-export async function applyScenario(dataset: string, scenarioUUID: string) {
-    const response = await client.applyScenario(dataset, scenarioUUID)
-    return JSON.parse(response.toJsonString())
+export async function applyScenario(
+    dataset: string,
+    scenarioUUID: string,
+): Promise<ValuesAppliedResponse> {
+    return client.applyValuesRequest(
+        dataset,
+        createValuesRequest({
+            scenarioUUID,
+            values: {},
+            coopId: null,
+        }),
+    )
 }
 
 export async function saveScenario(dataset: string, name: string, overwrite = false) {

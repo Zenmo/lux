@@ -32,6 +32,7 @@
         ResultsGridConnectionDto,
         ResultsGridNodeDto,
         ResultsResponse,
+        ValuesAppliedResponse,
     } from "lux-shared"
     import {
         getDatasets,
@@ -2434,20 +2435,18 @@
 
     /** Show the engine's own slider standings (`POST /values?recompute=false`) on the rail: the values it
       holds, the ranges that move with the model, and the scenario the session is on. */
-    function showStandings(response: {
-        scenarioUUID?: string | null
-        values?: Record<string, number>
-        ranges?: Record<string, number[]>
-    }) {
-        if (response.values) {
-            sliderValues = { ...sliderValues, ...response.values }
+    function showStandings(response: ValuesAppliedResponse) {
+        sliderValues = {
+            ...sliderValues,
+            ...Object.fromEntries(response.values.asJsReadonlyMapView()),
         }
         // Ranges derived from model state move with whatever just happened: every business switched to a
         // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
         // this the slider could move past what the engine can actually reach.
         const next: Record<string, [number, number]> = {}
-        for (const [id, range] of Object.entries(response.ranges ?? {})) {
-            next[id] = [range[0], range[1]]
+        for (const [id, range] of response.ranges.asJsReadonlyMapView()) {
+            const bounds = range.asJsReadonlyArrayView()
+            next[id] = [bounds[0], bounds[1]]
         }
         sliderRanges = next
         applyScenarioState(response)
