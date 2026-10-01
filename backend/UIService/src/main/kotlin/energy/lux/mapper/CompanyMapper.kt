@@ -119,7 +119,8 @@ object CompanyMapper {
         return CompanyControl(
             id = d.id(),
             kind = widgetFor(d),
-            label = d.label(),
+            labelDutch = d.labelDutch(),
+            labelEnglish = d.labelEnglish(),
             served = true,
             reason = null,
             unit = if (slider) d.unit() else null,
@@ -130,6 +131,8 @@ object CompanyMapper {
             options = d.options() ?: emptyList(),
             disabledOptions = d.disabledOptions(),
             optionReason = d.optionReason(),
+            infoDutch = d.infoDutch(),
+            infoEnglish = d.infoEnglish(),
             // The one row annotation InputDef has no slot for, and the only one the nine vehicle sliders
             // share: whether their bounds came from the project's scenario record or from the live fleet.
             boundsSource = if (d.id() in CompanyInputs.vehicleSliderIds()) vehicleBoundsSource else null,
@@ -156,11 +159,11 @@ object CompanyMapper {
     }
 
     private fun identityControls(): List<CompanyControl> = listOf(
-        combo("cb_selectGC", "Geselecteerde Aansluiting:", true, null),
-        button("button_returnToMainUI", "Terug naar hoofdscherm", true, null),
-        button("button1", "Go to GC in engine", false, WHY_DEV_NAV),
-        button("button2", "Go to Building in engine", false, WHY_DEV_NAV),
-        button("button3", "Go to Owner in engine", false, WHY_DEV_NAV),
+        combo("cb_selectGC", "Geselecteerde Aansluiting:", "Selected grid connection:", true, null),
+        button("button_returnToMainUI", "Terug naar hoofdscherm", "Back to main screen", true, null),
+        button("button1", "Go to GC in engine", "Go to GC in engine", false, WHY_DEV_NAV),
+        button("button2", "Go to Building in engine", "Go to Building in engine", false, WHY_DEV_NAV),
+        button("button3", "Go to Owner in engine", "Go to Owner in engine", false, WHY_DEV_NAV),
     )
 
     /**
@@ -177,7 +180,7 @@ object CompanyMapper {
             em.c_scenarioMap_Future.containsKey(gc.p_uid)
         val scenarios = CompanyScenarioRadioButton.entries
         val control = radio(
-            CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario",
+            CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario", "Select a scenario",
             scenarios.map { it.scenarioNameDutch },
             NO_PRESET_SELECTED,
             true, null,
@@ -204,7 +207,8 @@ object CompanyMapper {
         listOf(OL_VehicleType.CAR, OL_VehicleType.VAN, OL_VehicleType.TRUCK).map { t ->
             button(
                 "button_openVehicleTripsConfigurationMenu_" + t.toString().lowercase(),
-                "Configureer rijtijden (" + TRIP_MENU_LABELS.getValue(t) + ")",
+                "Configureer rijtijden (" + TRIP_MENU_LABELS.getValue(t).first + ")",
+                "Configure driving times (" + TRIP_MENU_LABELS.getValue(t).second + ")",
                 true, null,
             ).copy(
                 vehicleType = t.toString(),
@@ -225,38 +229,44 @@ object CompanyMapper {
         val stored = TripConfiguration.stored(em, gc, OL_VehicleType.CAR)
         out.add(
             checkbox(
-                "cb_configureVehicleTrips_dailyDistinction", "Verschil per dag",
+                "cb_configureVehicleTrips_dailyDistinction", "Verschil per dag", "Differentiate per day",
                 stored != null && stored.dailyDistinctionEnabled(),
                 true, null,
             )
         )
         val days = listOf(
-            Triple("cb_configureVehicleTripsMonday", "Maandag", OL_Days.MONDAY),
-            Triple("cb_configureVehicleTripsTuesday", "Dinsdag", OL_Days.TUESDAY),
-            Triple("cb_configureVehicleTripsWednesday", "Woensdag", OL_Days.WEDNESDAY),
-            Triple("cb_configureVehicleTripsThursday", "Donderdag", OL_Days.THURSDAY),
-            Triple("cb_configureVehicleTripsFriday", "Vrijdag", OL_Days.FRIDAY),
-            Triple("cb_configureVehicleTripsSaturday", "Zaterdag", OL_Days.SATURDAY),
-            Triple("cb_configureVehicleTripsSunday", "Zondag", OL_Days.SUNDAY),
+            TripDay("cb_configureVehicleTripsMonday", "Maandag", "Monday", OL_Days.MONDAY),
+            TripDay("cb_configureVehicleTripsTuesday", "Dinsdag", "Tuesday", OL_Days.TUESDAY),
+            TripDay("cb_configureVehicleTripsWednesday", "Woensdag", "Wednesday", OL_Days.WEDNESDAY),
+            TripDay("cb_configureVehicleTripsThursday", "Donderdag", "Thursday", OL_Days.THURSDAY),
+            TripDay("cb_configureVehicleTripsFriday", "Vrijdag", "Friday", OL_Days.FRIDAY),
+            TripDay("cb_configureVehicleTripsSaturday", "Zaterdag", "Saturday", OL_Days.SATURDAY),
+            TripDay("cb_configureVehicleTripsSunday", "Zondag", "Sunday", OL_Days.SUNDAY),
         )
-        for ((id, label, day) in days) {
+        for (d in days) {
             // No stored configuration = every day active, which is the source's default grid — not a guess.
-            val on = stored == null || stored.activeDays().isEmpty() || stored.activeDays().contains(day)
-            out.add(checkbox(id, label, on, true, null))
+            val on = stored == null || stored.activeDays().isEmpty() || stored.activeDays().contains(d.day)
+            out.add(checkbox(d.id, d.labelDutch, d.labelEnglish, on, true, null))
         }
-        out.add(button("button_confirm_configureVehicleTrips", "Voltooi voertuig rijtijden configuratie", true, null))
+        out.add(
+            button(
+                "button_confirm_configureVehicleTrips", "Voltooi voertuig rijtijden configuratie",
+                "Finish vehicle driving times configuration", true, null,
+            )
+        )
         // "Annuleren" is deliberately the one row with no engine call: closing the dialog changes nothing,
         // which is exactly what f_closeVehicleTripsConfigurationMenu does.
-        out.add(button("button_cancel_configureVehicleTrips", "Annuleren", true, null))
+        out.add(button("button_cancel_configureVehicleTrips", "Annuleren", "Cancel", true, null))
         out.add(
-            button("button_configureVehicleTrips_reset", "reset values", true, null)
+            button("button_configureVehicleTrips_reset", "reset values", "Reset values", true, null)
                 .copy(value = if (TripConfiguration.hasCustom(em, gc)) 1.0 else 0.0) // nothing stored = nothing to reset
         )
         out.add(
             CompanyControl(
                 id = "eb_configureVehicleTrips_weeklyDistance_km",
                 kind = "editbox",
-                label = "Weekafstand",
+                labelDutch = "Weekafstand",
+                labelEnglish = "Week distance",
                 served = true,
                 reason = null,
                 unit = "km",
@@ -268,8 +278,8 @@ object CompanyMapper {
 
     /** The two run composites. Neither writes anything. */
     private fun runControls(): List<CompanyControl> = listOf(
-        composite("gr_simulateYearToCalculateKPIs", "Simuleer jaar voor KPI's", true, null),
-        composite("button_errorOK", "OK", true, null),
+        composite("gr_simulateYearToCalculateKPIs", "Simuleer jaar voor KPI's", "Simulate year for KPIs", true, null),
+        composite("button_errorOK", "OK", "OK", true, null),
     )
 
     private fun storedTripConfig(em: EnergyModel, gc: GridConnection, type: OL_VehicleType): StoredTripConfig? {
@@ -285,31 +295,53 @@ object CompanyMapper {
     private fun vehiclesOfType(gc: GridConnection, type: OL_VehicleType): Int =
         gc.c_vehicleAssets.count { it.vehicleType == type }
 
-    private fun base(id: String, kind: String, label: String, served: Boolean, reason: String?) =
-        CompanyControl(id = id, kind = kind, label = label, served = served, reason = reason)
+    private data class TripDay(val id: String, val labelDutch: String, val labelEnglish: String, val day: OL_Days)
 
-    private fun checkbox(id: String, label: String, value: Boolean, served: Boolean, reason: String?) =
-        base(id, "checkbox", label, served, reason).copy(value = if (value) 1.0 else 0.0)
+    private fun base(id: String, kind: String, labelDutch: String, labelEnglish: String, served: Boolean, reason: String?) =
+        CompanyControl(
+            id = id,
+            kind = kind,
+            labelDutch = labelDutch,
+            labelEnglish = labelEnglish,
+            served = served,
+            reason = reason,
+        )
 
-    private fun radio(id: String, label: String, options: List<String>, value: Int, served: Boolean, reason: String?) =
-        base(id, "radio", label, served, reason).copy(options = options, value = value.toDouble())
+    private fun checkbox(
+        id: String,
+        labelDutch: String,
+        labelEnglish: String,
+        value: Boolean,
+        served: Boolean,
+        reason: String?,
+    ) = base(id, "checkbox", labelDutch, labelEnglish, served, reason).copy(value = if (value) 1.0 else 0.0)
 
-    private fun combo(id: String, label: String, served: Boolean, reason: String?) =
-        base(id, "combo", label, served, reason)
+    private fun radio(
+        id: String,
+        labelDutch: String,
+        labelEnglish: String,
+        options: List<String>,
+        value: Int,
+        served: Boolean,
+        reason: String?,
+    ) = base(id, "radio", labelDutch, labelEnglish, served, reason).copy(options = options, value = value.toDouble())
 
-    private fun button(id: String, label: String, served: Boolean, reason: String?) =
-        base(id, "button", label, served, reason)
+    private fun combo(id: String, labelDutch: String, labelEnglish: String, served: Boolean, reason: String?) =
+        base(id, "combo", labelDutch, labelEnglish, served, reason)
 
-    private fun composite(id: String, label: String, served: Boolean, reason: String?) =
-        base(id, "composite", label, served, reason)
+    private fun button(id: String, labelDutch: String, labelEnglish: String, served: Boolean, reason: String?) =
+        base(id, "button", labelDutch, labelEnglish, served, reason)
+
+    private fun composite(id: String, labelDutch: String, labelEnglish: String, served: Boolean, reason: String?) =
+        base(id, "composite", labelDutch, labelEnglish, served, reason)
 
     private const val WHY_DEV_NAV =
         "AnyLogic-only: springt naar het agent-venster van de aansluiting/het pand/de eigenaar in de " +
             "AnyLogic-ontwikkelomgeving. Heeft in een webinterface geen equivalent."
 
     private val TRIP_MENU_LABELS = mapOf(
-        OL_VehicleType.CAR to "auto's",
-        OL_VehicleType.VAN to "busjes",
-        OL_VehicleType.TRUCK to "trucks",
+        OL_VehicleType.CAR to ("auto's" to "cars"),
+        OL_VehicleType.VAN to ("busjes" to "vans"),
+        OL_VehicleType.TRUCK to ("trucks" to "trucks"),
     )
 }

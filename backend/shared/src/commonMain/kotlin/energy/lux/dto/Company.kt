@@ -92,7 +92,8 @@ data class CompanyControlCoverage(
 data class CompanyControl(
     val id: String,
     val kind: String,
-    val label: String,
+    val labelDutch: String,
+    val labelEnglish: String,
     val served: Boolean,
     val reason: String? = null,
     val unit: String? = null,
@@ -109,6 +110,10 @@ data class CompanyControl(
     val optionInfoDutch: List<String> = emptyList(),
     /** [optionInfoDutch] in English. */
     val optionInfoEnglish: List<String> = emptyList(),
+    /** The ⓘ text of this control. */
+    val infoDutch: String? = null,
+    /** [infoDutch] in English. */
+    val infoEnglish: String? = null,
     /** Whether a vehicle slider's range came from the project's scenario record or the live fleet. */
     val boundsSource: String? = null,
     /** Does this connection have a per-company scenario record at all? (scenario radio only) */
