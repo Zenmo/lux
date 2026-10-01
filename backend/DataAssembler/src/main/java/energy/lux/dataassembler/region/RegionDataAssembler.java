@@ -31,7 +31,7 @@ public class RegionDataAssembler {
 	//Where the NL-wide sources live: this module's own data folder, not a project's. Resolved against the repo
 	//root, which is the working directory every runX task sets. Each assembler owns its own file names; hand
 	//one a constructor argument to point it somewhere else.
-	@lombok.Builder.Default protected Path sourceDir = Path.of("DataAssembler", "data", "Regions");
+	@lombok.Builder.Default protected Path sourceDir = Path.of("backend", "DataAssembler", "data", "Regions");
 
 	//Which slice of the source to write
 	@lombok.Builder.Default protected int gridnodeForecastYear = 2026;
