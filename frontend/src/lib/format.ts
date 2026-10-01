@@ -11,18 +11,19 @@ const nl2f = new Intl.NumberFormat("nl-NL", {
     maximumFractionDigits: 2,
 })
 
-export const fmtMWh = (v) => (v == null ? "—" : nl0.format(v))
-export const fmt1 = (v) => (v == null ? "—" : nl1.format(v))
-export const fmt1f = (v) => (v == null ? "—" : nl1f.format(v))
-export const fmt2f = (v) => (v == null ? "—" : nl2f.format(v))
-export const fmtPct = (v) => (v == null ? "—" : nl1.format(v * 100) + "%")
+export const fmtMWh = (v?: number | null) => (v == null ? "—" : nl0.format(v))
+export const fmt1 = (v?: number | null) => (v == null ? "—" : nl1.format(v))
+export const fmt1f = (v?: number | null) => (v == null ? "—" : nl1f.format(v))
+export const fmt2f = (v?: number | null) => (v == null ? "—" : nl2f.format(v))
+export const fmtPct = (v?: number | null) =>
+    v == null ? "—" : nl1.format(v * 100) + "%"
 // Cost KPIs: whole euros with thousands separators (nl-NL uses a period for that).
-export const fmtEur = (v) =>
+export const fmtEur = (v?: number | null) =>
     v == null ? "—" : "€ " + nl0.format(Math.round(v))
 
 // Resolve a CSS custom property (e.g. '--dv-net') to its computed value — ECharts needs concrete colours,
 // and --dv-net is theme-dependent so this must be called after a theme change.
-export function cssVar(name) {
+export function cssVar(name: string) {
     return getComputedStyle(document.documentElement)
         .getPropertyValue(name)
         .trim()

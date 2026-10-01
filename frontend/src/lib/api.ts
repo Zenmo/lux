@@ -1,7 +1,11 @@
 // Client for the headless engine's slider-catalog JSON API: sliders drive POST /values -> recompute ->
 // updated KPIs/charts.
 
-import { DefaultLuxClient, capacitySharingRequestFromJs } from "lux-shared"
+import {
+    DefaultLuxClient,
+    capacitySharingRequestFromJs,
+    type CapacitySharingPostResponse,
+} from "lux-shared"
 
 const API_BASE = (
     import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080"
@@ -29,16 +33,20 @@ export const client = new DefaultLuxClient(API_BASE)
  * Nothing is recomputed: the model behind this read is the same in-process object the write routes
  * mutate, so this is read AFTER a slider write to pick up what that write produced.
  *
- * @param {string} dataset
- * @param {{ kind?: 'model' | 'gc' | 'coop' | 'node', id?: string | null, ids?: readonly string[],
- *   coopId?: string | null }} [scope]
- *   omit for the whole area; `{kind:'gc', id}` for one connection; `{kind:'coop', id, ids}` for a building
- *   total over at least two connections; `{kind:'coop', coopId}` for a selection the server is HOLDING — a
- *   hub or a committed filter, which sends one id instead of its whole membership; `{kind:'node', id}` for
- *   one transformer/station.
- * @returns {Promise<import('lux-shared').ResultsData>}
+ * Omit `scope` for the whole area; `{kind:'gc', id}` for one connection; `{kind:'coop', id, ids}` for a
+ * building total over at least two connections; `{kind:'coop', coopId}` for a selection the server is
+ * HOLDING — a hub or a committed filter, which sends one id instead of its whole membership;
+ * `{kind:'node', id}` for one transformer/station.
  */
-export function getResultsData(dataset, scope) {
+export function getResultsData(
+    dataset: string,
+    scope?: {
+        kind?: "model" | "gc" | "coop" | "node"
+        id?: string | null
+        ids?: readonly string[]
+        coopId?: string | null
+    },
+) {
     if (scope?.kind === "gc" && scope.id) {
         return client.fetchConnectionResultsData(dataset, scope.id)
     }
@@ -47,7 +55,7 @@ export function getResultsData(dataset, scope) {
     }
     if (scope?.kind === "coop" && (scope.ids?.length ?? 0) >= 2) {
         return client.fetchCoopResultsData(dataset, scope.id ?? null, [
-            ...scope.ids,
+            ...(scope.ids ?? []),
         ])
     }
     if (scope?.kind === "node" && scope.id) {
@@ -65,19 +73,22 @@ export async function getDatasets() {
  * Slider metadata + current values + scenario list for a dataset (`GET /catalog`).
  * Throws if the server is unreachable.
  */
-export async function getCatalog(dataset, coopId = null) {
+export async function getCatalog(
+    dataset: string,
+    coopId: string | null = null,
+) {
     return JSON.parse(
         (await client.fetchCatalog(dataset, coopId)).toJsonString(),
     )
 }
 
 /** Current results payload (KPIs + series + per-GC) without recomputing. */
-export async function getResults(dataset) {
+export async function getResults(dataset: string) {
     return JSON.parse((await client.fetchResults(dataset)).toJsonString())
 }
 
 /** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */
-export async function getGeo(dataset) {
+export async function getGeo(dataset: string) {
     return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
 }
 
@@ -93,7 +104,7 @@ export async function getGeo(dataset) {
  * Holes are usually empty and never decorative: a roof measured without them is overstated. The anchor
  * is the model's scene origin — see the server-side DTO for why the payload carries one.
  */
-export async function getBuildings3d(dataset) {
+export async function getBuildings3d(dataset: string) {
     return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
 }
 
@@ -105,14 +116,19 @@ export async function getBuildings3d(dataset) {
  * The typed route takes parallel id/value arrays rather than a map — a plain JS object does not
  * cross the Kotlin/JS boundary as a `Map`.
  */
-export async function postValues(dataset, body, coopId = null) {
-    const controlIds = Object.keys(body?.values ?? {})
-    const values = controlIds.map((id) => body.values[id])
+export async function postValues(
+    dataset: string,
+    body: { scenarioUUID?: string | null; values?: Record<string, number> },
+    coopId: string | null = null,
+) {
+    const values = body.values ?? {}
+    const controlIds = Object.keys(values)
+    const nums = controlIds.map((id) => values[id])
     const response = await client.postValues(
         dataset,
         body?.scenarioUUID ?? null,
         controlIds,
-        values,
+        nums,
         coopId,
     )
     return JSON.parse(response.toJsonString())
@@ -125,7 +141,11 @@ export async function postValues(dataset, body, coopId = null) {
  * vehicles (or whatever the control drives) immediately, so the other sliders of that class have to show
  * the real fleet at once. The expensive year run stays behind the separate recompute action.
  */
-export async function applyValues(dataset, values, coopId = null) {
+export async function applyValues(
+    dataset: string,
+    values: Record<string, number>,
+    coopId: string | null = null,
+) {
     const controlIds = Object.keys(values ?? {})
     const nums = controlIds.map((id) => values[id])
     const response = await client.applyValues(dataset, controlIds, nums, coopId)
@@ -137,8 +157,13 @@ export async function applyValues(dataset, values, coopId = null) {
  * standings its presets left (`{ scenarioUUID, values, ranges }`). This is all a scenario pick does: the run
  * waits for the Calculate button, an empty `postValues`, like any other change.
  */
-export async function applyScenario(dataset, scenarioUUID) {
+export async function applyScenario(dataset: string, scenarioUUID: string) {
     const response = await client.applyScenario(dataset, scenarioUUID)
+    return JSON.parse(response.toJsonString())
+}
+
+export async function saveScenario(dataset: string, name: string, overwrite = false) {
+    const response = await client.saveScenario(dataset, name, overwrite)
     return JSON.parse(response.toJsonString())
 }
 
@@ -147,20 +172,26 @@ export async function applyScenario(dataset, scenarioUUID) {
  * reason it isn't served yet. Built per grid connection, so it's re-read after every company mutation.
  * Throws 404 for an unknown id.
  */
-export async function getCompany(dataset, id) {
+export async function getCompany(dataset: string, id: string) {
     return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
 }
 
 /**
+/**
  * Apply ONE company-control value to ONE connection (`POST /company`). The year is not run; the answer is
  * `{ company }`, the refreshed catalogue. The server ignores ids it does not serve.
  *
- * @param {string} dataset
- * @param {string} id the grid connection
- * @param {string} inputId
- * @param {number} value
+ * @param dataset
+ * @param id the grid connection
+ * @param inputId
+ * @param value
  */
-export async function applyCompanyValue(dataset, id, inputId, value) {
+export async function applyCompanyValue(
+    dataset: string,
+    id: string,
+    inputId: string,
+    value: number,
+) {
     const res = await client.applyCompanyValue(dataset, id, inputId, value)
     return JSON.parse(res.toJsonString())
 }
@@ -168,12 +199,12 @@ export async function applyCompanyValue(dataset, id, inputId, value) {
 /**
  * The trip configurator's write for ONE connection (`POST /company`): a week grid for one vehicle class, or
  * `{ reset: true }`. The year is not run; the answer is `{ company, appliedTripConfig }`.
- *
- * @param {string} dataset
- * @param {string} id the grid connection
- * @param {Record<string, unknown>} tripConfig
  */
-export async function applyTripConfig(dataset, id, tripConfig) {
+export async function applyTripConfig(
+    dataset: string,
+    id: string,
+    tripConfig: TripConfig,
+) {
     const res = await client.applyCompanyTripConfig(
         dataset,
         id,
@@ -188,11 +219,24 @@ export async function applyTripConfig(dataset, id, tripConfig) {
 }
 
 /**
+ * The trip configurator's own write, kept as a separate key because `values` is number-only by contract and
+ * can't carry its 7x24 boolean grid. The fields mirror the `trip*` parameters of the typed `POST /company`.
+ */
+export type TripConfig = {
+    vehicleType?: string | null
+    matrix?: boolean[][] | null
+    weeklyTravelDistance_km?: number | null
+    dailyDistinction?: boolean | null
+    activeDays?: string[] | null
+    reset?: boolean | null
+}
+
+/**
  * The energy-hub configurator's control metadata and contract state: the live controls with their ranges,
  * the contracts this session created, and the per-connection capacity picture (own capacity vs. what the
  * contract added).
  */
-export async function getCapacitySharing(dataset) {
+export async function getCapacitySharing(dataset: string) {
     return JSON.parse(
         (await client.fetchCapacitySharing(dataset)).toJsonString(),
     )
@@ -206,8 +250,14 @@ export async function getCapacitySharing(dataset) {
  * When the engine rejects the request, the answer comes back as data rather than an HTTP
  * exception: a rejection resolves to `{ok:false, status, kind, error}` so the caller can show the
  * engine's error message.
+ *
+ * `body` stays a loose record: the contract fields are not modelled here, and the Kotlin/JS boundary takes
+ * it as `any` anyway (`capacitySharingRequestFromJs`).
  */
-export async function postCapacitySharing(dataset, body) {
+export async function postCapacitySharing(
+    dataset: string,
+    body: Record<string, unknown>,
+) {
     if (body?.action === "clear") {
         const response = await client.clearCapacitySharingContracts(dataset)
         return mapCapacitySharingResponse(response)
@@ -220,10 +270,7 @@ export async function postCapacitySharing(dataset, body) {
     return mapCapacitySharingResponse(response)
 }
 
-/**
- * @param response {import("lux-shared").CapacitySharingPostResponse}
- */
-function mapCapacitySharingResponse(response) {
+function mapCapacitySharingResponse(response: CapacitySharingPostResponse) {
     const dto = JSON.parse(response.toJsonString())
     if (!dto.ok) {
         return {
@@ -245,7 +292,7 @@ function mapCapacitySharingResponse(response) {
  * The energy hub this session holds, with the slider catalogue its tabs serve (`GET /energy-hub`).
  * `{configured:false}` when there is no hub — that is a state, not an error.
  */
-export async function getEnergyHub(dataset) {
+export async function getEnergyHub(dataset: string) {
     return JSON.parse((await client.fetchEnergyHub(dataset)).toJsonString())
 }
 
@@ -254,7 +301,7 @@ export async function getEnergyHub(dataset) {
  * holds it in. Its sliders are then `getCatalog(dataset, coopId)` — the SAME slider ids as the main screen,
  * read over the hub's members — and its values go out through `applyValues`/`postValues` with that id.
  */
-export async function configureEnergyHub(dataset, memberIds) {
+export async function configureEnergyHub(dataset: string, memberIds: string[]) {
     return JSON.parse(
         (
             await client.configureEnergyHub(dataset, [...memberIds])
@@ -263,7 +310,7 @@ export async function configureEnergyHub(dataset, memberIds) {
 }
 
 /** Take the hub down (`{action:'clear'}`). The coop goes with it; what its sliders did to the model stays. */
-export async function clearEnergyHub(dataset) {
+export async function clearEnergyHub(dataset: string) {
     return JSON.parse((await client.clearEnergyHub(dataset)).toJsonString())
 }
 
@@ -276,7 +323,10 @@ export async function clearEnergyHub(dataset) {
  * Unlike a hub, this does NOT scope the sliders: the rail keeps reading the whole area, because a filter is
  * a way of looking at the model rather than of editing part of it.
  */
-export async function configureFilterCoop(dataset, memberIds) {
+export async function configureFilterCoop(
+    dataset: string,
+    memberIds: string[],
+) {
     return JSON.parse(
         (
             await client.configureFilterCoop(dataset, [...memberIds])
@@ -285,17 +335,22 @@ export async function configureFilterCoop(dataset, memberIds) {
 }
 
 /** Drop the committed selection, and its coop with it (`{action:'clear'}`). */
-export async function clearFilterCoop(dataset) {
+export async function clearFilterCoop(dataset: string) {
     return JSON.parse((await client.clearFilterCoop(dataset)).toJsonString())
 }
 
-export async function getCustomGcs(dataset, id) {
+export async function getCustomGcs(dataset: string, id?: string | null) {
     return JSON.parse(
         (await client.fetchCustomGcs(dataset, id ?? null)).toJsonString(),
     )
 }
 
-export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
+export async function addCustomGc(
+    dataset: string,
+    kind: string,
+    gridNodeId: string,
+    where: { polygon?: number[]; lat?: number; lon?: number } = {},
+) {
     const res = await client.addCustomGc(
         dataset,
         kind,
@@ -307,15 +362,19 @@ export async function addCustomGc(dataset, kind, gridNodeId, where = {}) {
     return JSON.parse(res.toJsonString())
 }
 
-export async function removeCustomGc(dataset, id) {
+export async function removeCustomGc(dataset: string, id: string) {
     return JSON.parse((await client.removeCustomGc(dataset, id)).toJsonString())
 }
 
-export async function removeAllCustomGcs(dataset) {
+export async function removeAllCustomGcs(dataset: string) {
     return JSON.parse((await client.removeAllCustomGcs(dataset)).toJsonString())
 }
 
-export async function applyCustomGcValues(dataset, id, values) {
+export async function applyCustomGcValues(
+    dataset: string,
+    id: string,
+    values: Record<string, number>,
+) {
     const ids = Object.keys(values)
     const res = await client.applyCustomGcValues(
         dataset,

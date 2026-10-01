@@ -19,6 +19,7 @@ object ResultsDataMapper {
         timeParameters = timeParameters(results.timeParameters),
         kpis = kpis(results.kpis),
         yearBalance_kW = results.yearBalance_kW?.toTypedArray() ?: emptyArray(),
+        yearBalanceDaily_kW = results.yearBalanceDaily_kW?.toTypedArray() ?: emptyArray(),
         summerWeek = weekSlice(results.summerWeek),
         winterWeek = weekSlice(results.winterWeek),
         sankey = sankey(results.sankey),
@@ -201,6 +202,7 @@ object ResultsDataMapper {
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
         resolution_h = dto.resolution_h,
         full = dto.full ?: false,
+        dailySeries_kW = dto.dailySeries_kW?.toTypedArray() ?: emptyArray(),
     )
 
     private fun carrierBalance(dto: CarrierBalanceDto): CarrierBalance = CarrierBalance(

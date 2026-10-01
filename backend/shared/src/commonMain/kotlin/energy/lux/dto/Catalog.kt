@@ -72,6 +72,8 @@ data class CatalogSlider(
     val infoDutch: String? = null,
     /** [infoDutch] in English. */
     val infoEnglish: String? = null,
+    val disabledOptions: List<Int> = emptyList(),
+    val optionReason: String? = null,
 )
 
 /**

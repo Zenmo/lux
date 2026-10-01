@@ -454,8 +454,9 @@
         themeState.current
         build
         hidden
+        const next = option()
         preservingZoom(() => {
-            chart?.setOption(option(), true)
+            chart?.setOption(next, true)
             applyAxis()
         })
     })

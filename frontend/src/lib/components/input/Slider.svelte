@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
     import { tick } from "svelte"
 
     // Generic, catalog-driven slider (docs/ui/ARCHITECTURE.md §2c). Renders ANY slider from its metadata
@@ -10,9 +10,10 @@
     // apply the value, so a drag across the track is one request instead of one per pixel.
     // The number beside the label is a small text box as well. A value typed there counts as letting go of
     // the knob at that value, once you press Enter or leave the box.
-    /** `info`: an optional snippet (the row's ⓘ button) rendered beside the value readout, so the label,
-     *  the value and the ⓘ share one row and the track alone owns the row below — full width, not
-     *  squeezed by a separate info column beside it. */
+    //
+    // `def` is structural, not the catalog's own class — same reasoning as Checkbox's.
+    import type { Snippet } from "svelte"
+
     let {
         def,
         value = $bindable(),
@@ -20,31 +21,48 @@
         oncommit = () => {},
         disabled = false,
         info = undefined,
+    }: {
+        def: {
+            readonly id: string
+            readonly label: string
+            readonly min: number
+            readonly max: number
+            readonly step: number
+            readonly unit?: string | null
+        }
+        value?: number
+        oninput?: (id: string, value: number) => void
+        oncommit?: (id: string, value: number) => void
+        disabled?: boolean
+        /** `info`: an optional snippet (the row's ⓘ button) rendered beside the value readout, so the label,
+         *  the value and the ⓘ share one row and the track alone owns the row below — full width, not
+         *  squeezed by a separate info column beside it. */
+        info?: Snippet
     } = $props()
 
     const span = $derived(def.max - def.min || 1)
     const pct = $derived(
-        Math.min(100, Math.max(0, ((value - def.min) / span) * 100)),
+        Math.min(100, Math.max(0, ((Number(value) - def.min) / span) * 100)),
     )
     const decimals = $derived(def.step > 0 && def.step < 1 ? 1 : 0)
-    const readout = $derived(formatted(value))
+    const readout = $derived(formatted(Number(value)))
 
     /** A number in Dutch notation. Without the thousands dot it is the plain number you would type. */
-    function formatted(number, useGrouping = true) {
-        return Number(number).toLocaleString("nl-NL", {
+    function formatted(number: number, useGrouping = true) {
+        return number.toLocaleString("nl-NL", {
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals,
             useGrouping,
         })
     }
 
-    function handle(e) {
-        value = parseFloat(e.target.value)
+    function handle(e: Event) {
+        value = parseFloat((e.target as HTMLInputElement).value)
         oninput?.(def.id, value)
     }
 
-    function commit(e) {
-        oncommit?.(def.id, parseFloat(e.target.value))
+    function commit(e: Event) {
+        oncommit?.(def.id, parseFloat((e.target as HTMLInputElement).value))
     }
 
     // --- The value box. Only digits can be typed. A minus sign only as the first character, and only on a
@@ -69,7 +87,7 @@
     let before = "" // the text the box started with, to tell whether anything was typed
 
     /** The characters of `text` the box accepts, read from left to right. */
-    function allowedPart(text) {
+    function allowedPart(text: string) {
         let kept = ""
         for (const char of text) {
             const isDigit = char >= "0" && char <= "9"
@@ -86,24 +104,24 @@
     }
 
     /** A typed number rounded to the slider's step, then kept between its minimum and maximum. */
-    function onTheSlider(number) {
+    function onTheSlider(number: number) {
         const rounded =
             def.step > 0 ? Math.round(number / def.step) * def.step : number
         // Cuts off rounding noise such as 12.300000000000001.
         return Math.min(def.max, Math.max(def.min, Number(rounded.toFixed(10))))
     }
 
-    function startEditing(e) {
-        const box = e.currentTarget
-        draft = formatted(value, false)
+    function startEditing(e: FocusEvent) {
+        const box = e.currentTarget as HTMLInputElement
+        draft = formatted(Number(value), false)
         before = draft
         editing = true
         // Select the whole number once it is in the box, so typing replaces it.
         tick().then(() => box.select())
     }
 
-    function onBoxInput(e) {
-        const box = e.currentTarget
+    function onBoxInput(e: Event) {
+        const box = e.currentTarget as HTMLInputElement
         const kept = allowedPart(box.value)
         if (kept !== box.value) {
             // Take the blocked character out again, and put the cursor back where it was.
@@ -116,12 +134,13 @@
         draft = kept
     }
 
-    function onBoxKey(e) {
+    function onBoxKey(e: KeyboardEvent) {
+        const box = e.currentTarget as HTMLInputElement
         if (e.key === "Enter") {
-            e.currentTarget.blur()
+            box.blur()
         } else if (e.key === "Escape") {
             draft = before // back to the old text, so leaving the box changes nothing
-            e.currentTarget.blur()
+            box.blur()
         }
     }
 

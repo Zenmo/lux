@@ -44,12 +44,12 @@ export const HOUR_STEP = 0.25
 /** Visual sunrise/sunset altitude: the sun's centre 0.833° below the geometric horizon. */
 export const HORIZON_DEG = -0.833
 
-const clamp = (value, min, max) =>
+const clamp = (value: number, min: number, max: number) =>
     value < min ? min : value > max ? max : value
-const mod360 = (value) => ((value % 360) + 360) % 360
+const mod360 = (value: number) => ((value % 360) + 360) % 360
 
 /** 01:00 UTC on the last Sunday of `monthIndex` (0-based) — the EU daylight-saving switch moment. */
-function lastSundayUtc(year, monthIndex) {
+function lastSundayUtc(year: number, monthIndex: number) {
     // day 0 of the NEXT month = the last day of this one.
     const date = new Date(Date.UTC(year, monthIndex + 1, 0, 1, 0, 0, 0))
     date.setUTCDate(date.getUTCDate() - date.getUTCDay())
@@ -60,7 +60,7 @@ function lastSundayUtc(year, monthIndex) {
  * Dutch clock offset from UTC, in whole hours, for a UTC instant: 2 in summer time, otherwise 1.
  * (Verified against the 2025 dates: summer time 30 Mar – 26 Oct 2025.)
  */
-export function offsetHoursAt(utcMs, year = SIM_YEAR) {
+export function offsetHoursAt(utcMs: number, year: number = SIM_YEAR) {
     return utcMs >= lastSundayUtc(year, 2) && utcMs < lastSundayUtc(year, 9)
         ? 2
         : 1
@@ -68,11 +68,9 @@ export function offsetHoursAt(utcMs, year = SIM_YEAR) {
 
 /**
  * The simulated moment for a playback hour.
- * @param {number} hour 0…8760 (float; the engine's runStartTime_h…runEndTime_h), wrapped
- * @returns {{hour:number, step:number, utcMs:number, offsetHours:number, month:number, date:number,
- *            hours:number, minutes:number, dayOfYear:number}}
+ * @param hour 0…8760 (float; the engine's runStartTime_h…runEndTime_h), wrapped
  */
-export function momentOf(hour) {
+export function momentOf(hour: number) {
     const wrappedHour =
         ((Number(hour) % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
     // localMs carries the LOCAL wall clock in a UTC-shaped number, so its getUTC* readers below give
@@ -101,10 +99,9 @@ export function momentOf(hour) {
 /**
  * Solar position for a UTC instant and a place. Azimuth is measured FROM NORTH, CLOCKWISE — the
  * same convention MapLibre's `setLight` uses with `anchor: "map"`, and the same one the roof model's
- * east/north/up axes need, so no mirroring happens on the way out.
- * @returns {{elevation:number, azimuth:number, declination:number, eqTimeMin:number}} degrees (and minutes)
+ * east/north/up axes need, so no mirroring happens on the way out. Returns degrees (and minutes).
  */
-export function sunPosition(utcMs, lat, lon) {
+export function sunPosition(utcMs: number, lat: number, lon: number) {
     const jd = utcMs / 86400000 + 2440587.5 // Unix ms → Julian day
     const T = (jd - 2451545) / 36525 // Julian centuries since J2000.0
     const L0 = mod360(280.46646 + T * (36000.76983 + T * 0.0003032)) // geometric mean longitude
@@ -157,13 +154,13 @@ export function sunPosition(utcMs, lat, lon) {
 }
 
 /** Everything the map needs for one playback hour: the calendar fields plus the sun's direction. */
-export function sunAtHour(hour, lat, lon) {
+export function sunAtHour(hour: number, lat: number, lon: number) {
     const moment = momentOf(hour)
     return { ...moment, ...sunPosition(moment.utcMs, lat, lon) }
 }
 
 /** True when the sun's centre is above the visual horizon. */
-export const isDaylight = (elevation) => elevation > HORIZON_DEG
+export const isDaylight = (elevation: number) => elevation > HORIZON_DEG
 
 // ── The read-out, in the ORIGINAL app's own shape ────────────────────────────────────────────────
 // The original puts the simulated clock above its map as two lines, "08:15 hr" over "04 Jan 2025"
@@ -184,9 +181,9 @@ const MONTHS = [
     "Nov",
     "Dec",
 ]
-const pad2 = (value) => String(value).padStart(2, "0")
+const pad2 = (value: number) => String(value).padStart(2, "0")
 
-export function formatMoment(moment) {
+export function formatMoment(moment: ReturnType<typeof momentOf>) {
     return {
         time: `${pad2(moment.hours)}:${pad2(moment.minutes)} hr`,
         date: `${pad2(moment.date)} ${MONTHS[moment.month]} ${SIM_YEAR}`,
@@ -205,5 +202,5 @@ const COMPASS = [
     "west",
     "noordwest",
 ]
-export const compassOf = (azimuth) =>
+export const compassOf = (azimuth: number) =>
     COMPASS[Math.round(mod360(azimuth) / 45) % 8]

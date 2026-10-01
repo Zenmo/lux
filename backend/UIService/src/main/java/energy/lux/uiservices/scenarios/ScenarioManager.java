@@ -15,8 +15,10 @@ public class ScenarioManager {
 
     private ScenarioCurrent scenarioCurrent;
     private List<I_Scenario> scenarios = new ArrayList<>();
+    private final UserScenarioRepository userScenarioRepository;
 
     public ScenarioManager(ProjectSettings projectSettings, UserScenarioRepository userScenarioRepository, EnergyModel energyModel){
+        this.userScenarioRepository = userScenarioRepository;
         List<I_Scenario> projectScenarios = new ArrayList<>(projectSettings.projectScenarios());
         // Get the scenario current, and if not provided, insert a default one as it is Mandatory to have a scenario current.
         this.scenarioCurrent = (ScenarioCurrent) findFirst(projectScenarios, scenario -> scenario instanceof ScenarioCurrent);
@@ -52,6 +54,28 @@ public class ScenarioManager {
     }
     public void removeScenario(I_Scenario scenario){
         scenarios.remove(scenario);
+    }
+
+    public void replaceScenario(I_Scenario oldScenario, I_Scenario newScenario){
+        int index = scenarios.indexOf(oldScenario);
+        if (index < 0) {
+            scenarios.add(newScenario);
+        } else {
+            scenarios.set(index, newScenario);
+        }
+    }
+
+    public boolean hasUserScenarioRepository(){
+        return userScenarioRepository != null;
+    }
+
+    public SerializedScenario saveUserScenario(String scenarioName, EnergyModel energyModel){
+        return UserSavedScenarioUtil.storeUserSavedScenario(scenarioName, energyModel, this, userScenarioRepository);
+    }
+
+    public I_Scenario getUserSavedScenarioByName(String scenarioName){
+        String scenarioNameDutch = UserSavedScenarioUtil.userScenarioNameDutch(scenarioName);
+        return findFirst(scenarios, scenario -> scenario instanceof SerializedScenario && !(scenario instanceof ScenarioCurrent) && scenarioNameDutch.equals(scenario.getScenarioNameDutch()));
     }
 
     //Getters

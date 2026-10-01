@@ -20,6 +20,13 @@ public class UserSavedScenarioUtil {
     public static String scenarioInfoForUserSavedScenarioDutch = "Dit is een custom scenario opgeslagen door de gebruiker.";
     public static String scenarioInfoForUserSavedScenarioEnglish = "This is a custom scenario saved by the user.";
 
+    public static String userScenarioNameDutch(String scenarioName){
+        return "Opgeslagen scenario: \"" + scenarioName + "\"";
+    }
+    public static String userScenarioNameEnglish(String scenarioName){
+        return "Saved scenario: \"" + scenarioName + "\"";
+    }
+
     public static UUID userScenarioUUID(String upluxScenarioId){
         return UUID.nameUUIDFromBytes(("lux.scenario.user:" + upluxScenarioId).getBytes(StandardCharsets.UTF_8));
     }
@@ -49,7 +56,7 @@ public class UserSavedScenarioUtil {
             String energyModelJSON;
             try(InputStream inputStream = userScenarioRepository.fetchUserScenarioContent(scenarioSummary.getId())){
                 energyModelJSON = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
-                userSavedScenarios.add(new SerializedScenario(userScenarioUUID(scenarioSummary.getId()), scenarioName, scenarioName, scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
+                userSavedScenarios.add(new SerializedScenario(userScenarioUUID(scenarioSummary.getId()), userScenarioNameDutch(scenarioName), userScenarioNameEnglish(scenarioName), scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
             }
             catch (IOException e) {
                 System.out.println("Loading user saved scenario has failed.");
@@ -60,10 +67,10 @@ public class UserSavedScenarioUtil {
         return userSavedScenarios;
     }
 
-    public static void storeUserSavedScenario(String scenarioName, EnergyModel energyModel, ScenarioManager scenarioManager, UserScenarioRepository userScenarioRepository){
+    public static SerializedScenario storeUserSavedScenario(String scenarioName, EnergyModel energyModel, ScenarioManager scenarioManager, UserScenarioRepository userScenarioRepository){
         if ( userScenarioRepository == null) {
             System.out.println("Niet mogelijk om scenario's op te slaan. Er is geen gebruiker ingelogd.");
-            return;
+            return null;
         }
 
         try {
@@ -71,7 +78,14 @@ public class UserSavedScenarioUtil {
             String energyModelJSONString = SerializerUtil.serialize(energyModel);
 
             //Store in model scenario manager
-            scenarioManager.addScenario(new SerializedScenario(scenarioName, scenarioName, scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSONString));
+            I_Scenario existingScenario = scenarioManager.getUserSavedScenarioByName(scenarioName);
+            UUID scenarioUUID = existingScenario != null ? existingScenario.getScenarioUUID() : UUID.randomUUID();
+            SerializedScenario scenario = new SerializedScenario(scenarioUUID, userScenarioNameDutch(scenarioName), userScenarioNameEnglish(scenarioName), scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSONString);
+            if (existingScenario != null) {
+                scenarioManager.replaceScenario(existingScenario, scenario);
+            } else {
+                scenarioManager.addScenario(scenario);
+            }
 
             //Save model in uplux as well
             System.out.println("Trying to save to uplux...");
@@ -85,10 +99,12 @@ public class UserSavedScenarioUtil {
                 System.out.println("Saving scenario to uplux has failed.");
                 e.printStackTrace();
             }
+            return scenario;
         }
         catch (Exception e) {
             System.out.println("Saving scenario has failed.");
             e.printStackTrace();
+            return null;
         }
     }
 

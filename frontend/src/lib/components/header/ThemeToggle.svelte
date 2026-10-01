@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
     // Icon only, no visible word: the tooltip and aria-label carry the word instead, since a header
     // carrying three choice lists, four buttons and two logos has no room to spare for it. Mouse users
     // and screen readers still hear exactly the same thing as before.

@@ -73,27 +73,28 @@ export const sunClock = $state({
     /** Profielen stands on Periode Live in the results column. Written by ChartView. */
     liveView: false,
     /** The hour the shadows were last drawn at; null = none drawn. Pausing keeps it. */
-    shadowHour: null,
+    shadowHour: null as number | null,
 })
 
-let timer = null
+let timer: number | null = null
 let visibilityHooked = false
 
-const wrap = (h) => ((h % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
+const wrap = (h: number) =>
+    ((h % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
 
 /** Move the cursor, snapped to the engine's time step. Pausing is the caller's choice, not a side effect. */
-export function setHour(h) {
+export function setHour(h: number) {
     const step = sunClock.stepH
     sunClock.hour = wrap(Math.round((Number(h) || 0) / step) * step)
 }
 
 /** Jump to an engine step index directly. */
-export function setStep(step) {
+export function setStep(step: number) {
     setHour(Math.round(Number(step) || 0) * sunClock.stepH)
 }
 
 /** The run's time step, from `timeParameters.timeStep_h`. Anything unusable keeps the current one. */
-export function setTimeStep(stepH) {
+export function setTimeStep(stepH: number | null | undefined) {
     const next = Number(stepH)
     if (!(next > 0) || next === sunClock.stepH) {
         return
@@ -123,7 +124,7 @@ function followShadows() {
 }
 
 /** Switch the shadows on or off. Off forgets the last moment they were drawn at. */
-export function setSunEnabled(on) {
+export function setSunEnabled(on: boolean) {
     const next = !!on
     if (sunClock.enabled === next) {
         return
@@ -141,7 +142,7 @@ export function toggleSun() {
 }
 
 /** Written by the results column: is Profielen standing on Periode Live? */
-export function setLiveView(on) {
+export function setLiveView(on: boolean) {
     const next = !!on
     if (sunClock.liveView === next) {
         return
@@ -215,7 +216,7 @@ export function togglePlay() {
 }
 
 /** Set the speed to one of SPEEDS; a running clock carries on at the new pace straight away. */
-export function setSpeed(speed) {
+export function setSpeed(speed: number) {
     if (!SPEEDS.includes(speed) || speed === sunClock.speed) {
         return
     }
@@ -242,7 +243,7 @@ export function faster() {
 
 const nlSpeed = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 })
 /** A speed as simulated time per real second, in the largest whole unit: "3,75 min/s", "3 uur/s", "1 dag/s". */
-export function formatSpeed(speed) {
+export function formatSpeed(speed: number) {
     if (speed < 60) {
         return tf("sun.speed.min", { n: nlSpeed.format(speed) })
     }

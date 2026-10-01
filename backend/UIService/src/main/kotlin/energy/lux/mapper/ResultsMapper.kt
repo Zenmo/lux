@@ -29,6 +29,7 @@ class ResultsMapper(
             timeParameters = builder.timeParametersDto(energyModel),
             kpis = builder.resultsKpisDto(energyModel),
             yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             summerWeek = rapidRunData?.let { builder.weekSliceDto(it.am_summerWeekProductionAccumulators_kW, it.am_summerWeekConsumptionAccumulators_kW, it.am_assetFlowsSummerWeek_kW, it) },
             winterWeek = rapidRunData?.let { builder.weekSliceDto(it.am_winterWeekProductionAccumulators_kW, it.am_winterWeekConsumptionAccumulators_kW, it.am_assetFlowsWinterWeek_kW, it) },
             sankey = builder.sankeyDto(rapidRunData),
