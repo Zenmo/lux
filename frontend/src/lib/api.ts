@@ -6,6 +6,7 @@ import {
     capacitySharingRequestFromJs,
     type CapacitySharingPostResponse,
 } from "lux-shared"
+import type { Dataset, DatasetList } from "lux-shared"
 
 const API_BASE = (
     import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080"
@@ -65,8 +66,9 @@ export function getResultsData(
 }
 
 /** The datasets the server serves, in its own order (`GET /datasets`). */
-export async function getDatasets() {
-    return JSON.parse((await client.fetchDatasets()).toJsonString()).datasets
+export async function getDatasets(): Promise<readonly Dataset[]> {
+    const list: DatasetList = await client.fetchDatasets()
+    return list.datasetArray
 }
 
 /**

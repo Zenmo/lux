@@ -18,5 +18,8 @@ data class Dataset(
 data class DatasetList(
     val datasets: List<Dataset>,
 ) {
+    /** JS interop */
+    val datasetArray get() = datasets.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }

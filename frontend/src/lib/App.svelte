@@ -24,6 +24,7 @@
     import { configureResults } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
+    import type { Dataset } from "lux-shared"
     import {
         getDatasets,
         getCatalog,
@@ -121,9 +122,9 @@
         Demo_Woonwijk: "home",
         Demo_Regio: "region",
     }
-    let datasetList = $state<any[]>([])
+    let datasetList = $state<readonly Dataset[]>([])
     const datasets = $derived(
-        datasetList.map((entry: any) => ({
+        datasetList.map((entry) => ({
             value: entry.id,
             label: entry.label,
             icon: DATASET_ICONS[entry.id],
@@ -161,7 +162,7 @@
     }
     const hash0 = parseHash()
     // Remember the last chosen dataset across reloads (like the theme); the URL wins over localStorage.
-    function initialDataset(list: { id: string }[]): string {
+    function initialDataset(list: readonly Dataset[]): string {
         if (hash0.dataset && list.some((entry) => entry.id === hash0.dataset)) {
             return hash0.dataset
         }
