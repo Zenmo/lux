@@ -733,6 +733,28 @@ export function pick(
 }
 
 /**
+ * Back to a category. It opens on the last choice the reader made in it: the chart, the view, the carrier and
+ * the period. Without such a choice, or when its chart is gone, it opens the way `pick` opens a category.
+ */
+export function returnToMode(
+    mode: ResultsMode,
+    last: Sel | undefined,
+    selection: Sel,
+    context: DimCtx,
+): Sel {
+    const lastChartThere =
+        last != null
+        && last.mode === mode
+        && modeAvailable(mode)
+        && reachableCharts(mode).some(
+            (chart) => chart.id === last.chart && chart.available,
+        )
+    return lastChartThere
+        ? ensure(last, context)
+        : pick("mode", mode, selection, context)
+}
+
+/**
  * Turn to another page of the current view. Its own entry point rather than a sixth `Dim`, because a page has
  * no menu row of its own: nothing about the view, the carrier or the period moves when you turn the page.
  */

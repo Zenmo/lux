@@ -1,8 +1,8 @@
 <script lang="ts">
     // -- THE MENU OF THE RESULTS COLUMN ------------------------------------------------------------------------
     // One tab per category and one tab for the search. A category tab opens the menu under it. The menu has a
-    // row for each choice: chart, view, carrier and period. Resting on an option for a second previews it in
-    // the picture behind. A click keeps it. Leaving the menu without a click puts the picture back.
+    // row for each choice: chart, view, carrier and period. Resting on an option for half a second previews it
+    // in the picture behind. A click keeps it. Leaving the menu without a click puts the picture back.
     //
     // This component does not own the selection. `sel` is what is previewed and `committed` is what was
     // chosen. Both live with whoever owns the picture: the results column, or the Bedrijfsportaal's board
@@ -24,6 +24,7 @@
         pick,
         pickPage,
         pickViewPage,
+        returnToMode,
         sameSel,
         modeOptions,
         stateOf,
@@ -133,12 +134,18 @@
     const isTabOn = (mode: ResultsMode): boolean =>
         panel !== "search" && committed.mode === mode
 
+    // The last choice made in each category. Coming back to a category opens on it.
+    const lastByMode: Partial<Record<ResultsMode, Sel>> = {}
+    $effect(() => {
+        lastByMode[committed.mode] = { ...committed }
+    })
+
     function onTabClick(mode: ResultsMode): void {
         restore()
         if (isTabOn(mode)) {
             panel = panel === "menu" ? null : "menu"
         } else {
-            oncommit(pick("mode", mode, committed, ctx))
+            oncommit(returnToMode(mode, lastByMode[mode], committed, ctx))
             panel = "menu"
         }
         onlayout?.()
