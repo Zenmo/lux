@@ -1108,7 +1108,7 @@
             },
             before,
         )
-        map.on("mouseenter", "congestie-fill", showHoverCursor)
+        map.on("mouseenter", "congestie-fill", () => showHoverCursor("overlay"))
         map.on("mouseleave", "congestie-fill", showRestCursor)
         map.on("click", "congestie-fill", (e) => {
             const props = e.features?.[0]?.properties
@@ -1231,7 +1231,7 @@
             },
             before,
         )
-        map.on("mouseenter", "storingen-fill", showHoverCursor)
+        map.on("mouseenter", "storingen-fill", () => showHoverCursor("overlay"))
         map.on("mouseleave", "storingen-fill", showRestCursor)
         map.on("click", "storingen-fill", (e) => {
             const props = e.features?.[0]?.properties
@@ -1362,7 +1362,7 @@
             },
             before,
         )
-        map.on("mouseenter", "feeders-fill", showHoverCursor)
+        map.on("mouseenter", "feeders-fill", () => showHoverCursor("overlay"))
         map.on("mouseleave", "feeders-fill", showRestCursor)
         map.on("click", "feeders-fill", (e) => {
             const props = e.features?.[0]?.properties
@@ -1488,7 +1488,7 @@
                 "circle-stroke-color": dv("--dv-marker-charger-halo"),
             },
         })
-        map.on("mouseenter", "chargers", showHoverCursor)
+        map.on("mouseenter", "chargers", () => showHoverCursor("overlay"))
         map.on("mouseleave", "chargers", showRestCursor)
         map.on("click", "chargers", (e) => {
             const props = e.features?.[0]?.properties
@@ -1612,7 +1612,7 @@
                 "line-width": SHAPE_LINE_WIDTH,
             },
         })
-        map.on("mouseenter", "gis-asset-fill", showHoverCursor)
+        map.on("mouseenter", "gis-asset-fill", () => showHoverCursor("asset"))
         map.on("mouseleave", "gis-asset-fill", showRestCursor)
         map.on("click", "gis-asset-fill", (e) => {
             const id = e.features?.[0]?.properties?.id
@@ -1717,7 +1717,7 @@
                 "line-opacity": 0.9,
             },
         })
-        map.on("mouseenter", "nbh-fill", showHoverCursor)
+        map.on("mouseenter", "nbh-fill", () => showHoverCursor("neighbourhood"))
         map.on("mouseleave", "nbh-fill", showRestCursor)
         map.on("click", "nbh-fill", (e) => {
             const id = e.features?.[0]?.properties?.id
@@ -2261,13 +2261,24 @@
         )
     }
 
-    // While an asset is being added, the cursor stays a crosshair, also over buildings and transformers.
-    function showHoverCursor() {
-        map.getCanvas().style.cursor =
-            drawing?.mode === "ADD" ? "crosshair" : "pointer"
+    // While an asset is placed, the cursor stays a crosshair. While its substation is picked, the cursor is
+    // the normal one, and only a transformer turns it into a hand.
+    function isPickingTransformer() {
+        return drawing?.mode === "ADD" && drawing.phase === "transformer"
+    }
+    function showHoverCursor(layer: string) {
+        const canvas = map.getCanvas()
+        if (isPickingTransformer()) {
+            canvas.style.cursor = layerClickAllowed(layer) ? "pointer" : ""
+        } else if (drawing?.mode === "ADD") {
+            canvas.style.cursor = "crosshair"
+        } else {
+            canvas.style.cursor = "pointer"
+        }
     }
     function showRestCursor() {
-        map.getCanvas().style.cursor = drawing?.mode ? "crosshair" : ""
+        map.getCanvas().style.cursor =
+            drawing?.mode && !isPickingTransformer() ? "crosshair" : ""
     }
 
     function wireInteractions() {
@@ -2301,13 +2312,13 @@
             }
         }
         for (const layerId of ["houses-fill", "houses-ext"]) {
-            map.on("mouseenter", layerId, showHoverCursor)
+            map.on("mouseenter", layerId, () => showHoverCursor("building"))
             map.on("mouseleave", layerId, showRestCursor)
             map.on("click", layerId, clickHouse)
         }
         // Model transformer node: click opens its per-scope detail panel. Registered after the building
         // handlers so a transformer wins on overlap; _netHit stops the background click from clearing it.
-        map.on("mouseenter", "grid-nodes", showHoverCursor)
+        map.on("mouseenter", "grid-nodes", () => showHoverCursor("node"))
         map.on("mouseleave", "grid-nodes", showRestCursor)
         map.on("click", "grid-nodes", (e) => {
             const feature = e.features?.[0]
