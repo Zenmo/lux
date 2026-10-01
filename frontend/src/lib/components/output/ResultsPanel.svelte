@@ -1,3 +1,8 @@
+<script module lang="ts">
+    // The column opens on Live the first time the model opens, and on the year after that.
+    let openedBefore = false
+</script>
+
 <script lang="ts">
     // -- THE RESULTS COLUMN -----------------------------------------------------------------------------------
     // The right-hand column of the main dashboard, and now only the joinery: a menu bar that decides WHAT you
@@ -87,8 +92,12 @@
     const ctx = $derived<DimCtx>(ctxOf(data))
 
     // ---- the selection this column is standing on ------------------------------------------------------------
-    let sel = $state<Sel>({ ...DEFAULT_SEL })
-    let committed = $state<Sel>({ ...DEFAULT_SEL })
+    const startSel: Sel = openedBefore
+        ? DEFAULT_SEL
+        : { ...DEFAULT_SEL, period: "live" }
+    openedBefore = true
+    let sel = $state<Sel>({ ...startSel })
+    let committed = $state<Sel>({ ...startSel })
     const previewing = $derived(!sameSel(sel, committed))
 
     $effect(() => {

@@ -107,8 +107,8 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
      * fourth of four rows and had to be paired with a page to make sense of it — and where it made
      * Jaarsimulatie a name for "not Live" rather than for anything of its own.
      *
-     * It is offered by Profielen only, first in that chart's list, and it is DEAD (see `DEAD_OPTS`): drawn,
-     * struck through, inert. So the list opens on the year, which is the first option that can be landed on.
+     * It is offered by Profielen only, first in that chart's list. It is never a fall-back: the chart lands on
+     * Live only when the reader picks it, or when the model is first opened.
      */
     live: { id: "live", labelKey: "rc.view.live", icon: "play" },
     jaar: { id: "jaar", labelKey: "common.year", icon: "cal-year" },
@@ -492,15 +492,11 @@ export function periodChoicesFor(
     }
 }
 
-// Two carriers and one period have no data behind them yet. They are drawn, struck through and inert wherever
-// they are offered. They keep their place — a choice that vanishes is one the reader stops looking for — but
-// nothing can land on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
+// Two carriers have no data behind them yet. They are drawn, struck through and inert wherever they are
+// offered. They keep their place — a choice that vanishes is one the reader stops looking for — but nothing
+// can land on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
 const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
     carrier: new Set(["HEAT", "ALL"]),
-    // Live is drawn at the head of Profielen's period list and cannot be landed on — not by a click, not by
-    // a hover preview, and not as the fall-back when another dimension moves (`resolvePeriod` picks the first
-    // ALIVE option, which is why the chart still opens on the year).
-    period: new Set(["live"]),
 }
 export function optDead(dimension: Dim, id: string): boolean {
     return DEAD_OPTS[dimension]?.has(id) ?? false
@@ -633,9 +629,11 @@ function resolvePeriod(selection: Sel, context: DimCtx): string | null {
         selection.period != null
         && periodChoices.opts.some((option) => option.id === selection.period)
         && !optDead("period", selection.period)
+    // Live is never the fall-back, so Profielen opens on the year.
+    const fallback = periodChoices.opts.filter((option) => option.id !== "live")
     return held
         ? selection.period
-        : (firstAlive(periodChoices.opts, "period") ?? periodChoices.opts[0]).id
+        : (firstAlive(fallback, "period") ?? periodChoices.opts[0]).id
 }
 
 export function ensure(raw: Sel, context: DimCtx): Sel {
@@ -705,9 +703,8 @@ export function pick(
             return selection
         }
         next.view = id
-        // PROFIELEN OPENS ON THE YEAR — asked for directly, and it still holds without a rule of its own: the
-        // year is the first option of that chart's period list that can be landed on, since Live above it is
-        // dead, so `resolvePeriod` lands there on its own. The four peak windows are the zoom you go to next.
+        // PROFIELEN OPENS ON THE YEAR — asked for directly. Live is never a fall-back, so `resolvePeriod`
+        // lands on the year on its own. The four peak windows are the zoom you go to next.
     } else if (dimension === "carrier") {
         if (optDead("carrier", id)) {
             return selection

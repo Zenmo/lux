@@ -339,6 +339,10 @@
     // leaves Live on week/day, and of those two reading views only this one draws the dem/sol panels at all
     // (Import/Export draws the balance panel, off yearBalance_kW, which already worked).
     const profIsYear = $derived(sel.period === "jaar")
+    // Live has no graph yet: only the title, the sub-line and the tools.
+    const liveProfile = $derived(
+        sel.chart === "profielen" && sel.period === "live",
+    )
     /** Do the two panels draw the YEAR profile rather than a week slice? */
     const profYearPanels = $derived(profIsYear && profPage === "consprod")
     const yearFlowsAvailable = $derived(hasYearFlows(data.assetFlows))
@@ -1312,6 +1316,7 @@
     const canLockY = $derived(
         sel.chart === "profielen"
             && profPage === "consprod"
+            && !liveProfile
             && panelHas("dem")
             && panelHas("sol"),
     )
@@ -1848,14 +1853,10 @@
      * THE SHADOW SWITCH, offered on Profielen with Periode Live and nowhere else — and only in the results
      * column, since a card on the portal's board has no map beside it to cast them on.
      *
-     * Live is still struck through in the period list, so today nobody can reach this; the switch and the
-     * rules behind it are ready for the day it opens. The column also tells the clock whether Live is the
-     * picture on screen, because the shadows only show while it is: leave Live and they hide, come back
-     * and they are as you left them. A hovered option is not a choice, so a preview writes nothing.
+     * The column also tells the clock whether Live is the picture on screen, because the shadows only show
+     * while it is: leave Live and they hide, come back and they are as you left them. A hovered option is
+     * not a choice, so a preview writes nothing.
      */
-    const liveProfile = $derived(
-        sel.chart === "profielen" && sel.period === "live",
-    )
     const canShadows = $derived(fit === "dock" && liveProfile)
     const shadowTitle = $derived(
         tf("rc.tool.shadows", { speed: formatSpeed(SHADOW_MAX_SPEED) }),
@@ -2069,7 +2070,9 @@
                         <p class="rc-empty__note">{t(scopeGap.note)}</p>
                     </div>
                 {:else if sel.chart === "profielen"}
-                    {#if !profHasSeries}
+                    {#if liveProfile}
+                        <!-- Live draws no graph yet. -->
+                    {:else if !profHasSeries}
                         <div class="rc-empty" data-testid="prof-carrier-gap">
                             <p class="rc-empty__title">
                                 {tf("rc.prof.noCarrierSeries", {
