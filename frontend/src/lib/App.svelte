@@ -1400,10 +1400,10 @@
         try {
             const sharing = await getCapacitySharing(dataset)
             if (seedControls || ehubState.controls.length === 0) {
-                applyControls(sharing.controls ?? [])
+                applyControls(sharing.controlArray)
             }
-            ehubState.contracts = sharing.contracts ?? []
-            ehubState.flows = sharing.flows ?? []
+            ehubState.contracts = sharing.contractArray
+            ehubState.flows = sharing.flowArray
             ehubState.hasContracts = !!sharing.hasContracts
         } catch {
             ehubState.error = { key: "ehub.error.offline" }
@@ -2193,9 +2193,9 @@
                     if (cancelled()) {
                         return
                     }
-                    applyControls(sharing.controls ?? [])
-                    ehubState.contracts = sharing.contracts ?? []
-                    ehubState.flows = sharing.flows ?? []
+                    applyControls(sharing.controlArray)
+                    ehubState.contracts = sharing.contractArray
+                    ehubState.flows = sharing.flowArray
                     ehubState.hasContracts = !!sharing.hasContracts
                 })
                 .catch(() => {})

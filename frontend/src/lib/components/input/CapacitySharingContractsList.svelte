@@ -1,35 +1,18 @@
 <script lang="ts">
     import { t, tf } from "../../i18n/labels"
     import { fmt1 } from "../../format.js"
+    import type {
+        CapacitySharingContract,
+        CapacitySharingFlowPair,
+    } from "lux-shared"
 
     let {
         contracts,
         flows,
         onviewpair,
     }: {
-        contracts: readonly {
-            receivingId: string
-            sendingId: string
-            mode: string
-            weekCapacities_kW?: readonly number[]
-        }[]
-        flows: readonly (
-            | {
-                  receiving: {
-                      id: string
-                      defaultContractedDelivery_kW: number
-                      contractedDelivery_kW: number
-                      currentSharedDelivery_kW: number
-                  }
-                  sending: {
-                      id: string
-                      defaultContractedDelivery_kW: number
-                      contractedDelivery_kW: number
-                      currentSharedDelivery_kW: number
-                  }
-              }
-            | undefined
-        )[]
+        contracts: readonly CapacitySharingContract[]
+        flows: readonly (CapacitySharingFlowPair | undefined)[]
         onviewpair?: (receivingId: string, sendingId: string) => void
     } = $props()
 
@@ -60,7 +43,7 @@
                     </span>
                     <span class="eh__hint" data-testid="ehub-contract-peak">
                         {t("ehub.flows.peak")}: {fmt1(
-                            peakOf(c.weekCapacities_kW),
+                            peakOf(c.weekCapacityArray),
                         )} kW
                     </span>
                     {#if flows[i]}

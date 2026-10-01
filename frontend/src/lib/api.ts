@@ -10,6 +10,7 @@ import {
 } from "lux-shared"
 import type {
     Buildings3dResponse,
+    CapacitySharingState,
     CatalogResponse,
     CompanyResponse,
     CompanyUpdateResponse,
@@ -234,10 +235,10 @@ export async function applyTripConfig(
  * the contracts this session created, and the per-connection capacity picture (own capacity vs. what the
  * contract added).
  */
-export async function getCapacitySharing(dataset: string) {
-    return JSON.parse(
-        (await client.fetchCapacitySharing(dataset)).toJsonString(),
-    )
+export async function getCapacitySharing(
+    dataset: string,
+): Promise<CapacitySharingState> {
+    return client.fetchCapacitySharing(dataset)
 }
 
 /**
