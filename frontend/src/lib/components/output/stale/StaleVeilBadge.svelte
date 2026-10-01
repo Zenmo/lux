@@ -61,8 +61,8 @@
         /* corner-audit: exempt — it follows the card's plain rounded corners. */
         border-radius: 14px;
         background: color-mix(in srgb, var(--lux-text-faint) 35%, transparent);
-        /* The same slight blur as the layer over the sliders while the filter is open. */
-        backdrop-filter: blur(2px);
+        /* A light blur, a little lighter than the layer over the sliders while the filter is open. */
+        backdrop-filter: blur(1px);
         pointer-events: none;
         transition: opacity 220ms ease;
     }

@@ -31,7 +31,7 @@ five candidates side by side; issue #213 picked two of them and put one behind t
 
 - **at rest — a grey veil.** A semi-transparent grey layer lies over the result card and blurs it
   slightly, with one pill over it naming the problem and how many edits are behind it. The blur is
-  the same one that lies over the sliders while the filter is open.
+  a little lighter than the one over the sliders while the filter is open.
 - **under the pointer, or with the keyboard anywhere inside — PR #167's badge.** The picture comes
   back completely sharp and the quieter signal takes over: an amber border on the card, and a
   _Verouderd_ / _Outdated_ label on its top edge. **Centred**, where PR #167 had it right-aligned;
