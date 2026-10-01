@@ -21,10 +21,10 @@ data class CatalogResponse(
     val tabs: List<CatalogTab>,
 ) {
     /** JS interop */
-    val scenarioArray get() = scenarios.toTypedArray()
+    val scenariosArray get() = scenarios.toTypedArray()
 
     /** JS interop */
-    val tabArray get() = tabs.toTypedArray()
+    val tabsArray get() = tabs.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -37,7 +37,7 @@ data class CatalogTab(
     val groups: List<CatalogGroup>,
 ) {
     /** JS interop */
-    val groupArray get() = groups.toTypedArray()
+    val groupsArray get() = groups.toTypedArray()
 }
 
 @JsExport
@@ -48,7 +48,7 @@ data class CatalogGroup(
     val sliders: List<CatalogSlider>,
 ) {
     /** JS interop */
-    val sliderArray get() = sliders.toTypedArray()
+    val slidersArray get() = sliders.toTypedArray()
 }
 
 /** The three input kinds the catalog serves (`InputType` on the engine side). */
@@ -86,10 +86,10 @@ data class CatalogSlider(
     val optionReason: String? = null,
 ) {
     /** JS interop */
-    val optionArray get() = options.toTypedArray()
+    val optionsArray get() = options.toTypedArray()
 
     /** JS interop */
-    val disabledOptionArray get() = disabledOptions.toTypedArray()
+    val disabledOptionsArray get() = disabledOptions.toTypedArray()
 }
 
 /**
@@ -111,14 +111,14 @@ data class CatalogSettings(
     val source: Map<String, String>,
 ) {
     /** JS interop */
-    val energyChartTypeArray get() = resultsUISelectedChartTypes_Energy.toTypedArray()
+    val energyChartTypesArray get() = resultsUISelectedChartTypes_Energy.toTypedArray()
 
     /** JS interop */
-    val economicChartTypeArray get() = resultsUISelectedChartTypes_Economic.toTypedArray()
+    val economicChartTypesArray get() = resultsUISelectedChartTypes_Economic.toTypedArray()
 
     /** JS interop */
-    val sustainabilityChartTypeArray get() = resultsUISelectedChartTypes_Sustainability.toTypedArray()
+    val sustainabilityChartTypesArray get() = resultsUISelectedChartTypes_Sustainability.toTypedArray()
 
     /** JS interop */
-    val activeMapOverlayTypeArray get() = activeMapOverlayTypes.toTypedArray()
+    val activeMapOverlayTypesArray get() = activeMapOverlayTypes.toTypedArray()
 }

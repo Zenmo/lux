@@ -43,7 +43,7 @@
                     </span>
                     <span class="eh__hint" data-testid="ehub-contract-peak">
                         {t("ehub.flows.peak")}: {fmt1(
-                            peakOf(c.weekCapacityArray),
+                            peakOf(c.weekCapacitiesKwArray),
                         )} kW
                     </span>
                     {#if flows[i]}

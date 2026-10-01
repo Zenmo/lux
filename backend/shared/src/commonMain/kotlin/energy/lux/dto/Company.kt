@@ -30,10 +30,10 @@ data class CompanyResponse(
     val coverage: CompanyControlCoverage = CompanyControlCoverage(),
 ) {
     /** JS interop */
-    val ownedConnectionArray get() = ownedConnections.toTypedArray()
+    val ownedConnectionsArray get() = ownedConnections.toTypedArray()
 
     /** JS interop */
-    val groupArray get() = groups.toTypedArray()
+    val groupsArray get() = groups.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -71,7 +71,7 @@ data class CompanyControlGroup(
     val controls: List<CompanyControl> = emptyList(),
 ) {
     /** JS interop */
-    val controlArray get() = controls.toTypedArray()
+    val controlsArray get() = controls.toTypedArray()
 }
 
 /**
@@ -135,16 +135,16 @@ data class CompanyControl(
     val stored: StoredTripConfig? = null,
 ) {
     /** JS interop */
-    val optionArray get() = options.toTypedArray()
+    val optionsArray get() = options.toTypedArray()
 
     /** JS interop */
-    val disabledOptionArray get() = disabledOptions.toTypedArray()
+    val disabledOptionsArray get() = disabledOptions.toTypedArray()
 
     /** JS interop */
-    val optionInfoDutchArray get() = optionInfoDutch.toTypedArray()
+    val optionInfosDutchArray get() = optionInfoDutch.toTypedArray()
 
     /** JS interop */
-    val optionInfoEnglishArray get() = optionInfoEnglish.toTypedArray()
+    val optionInfosEnglishArray get() = optionInfoEnglish.toTypedArray()
 }
 
 /** One saved trip configuration, as the server hands it back for the dialog to re-render. */
@@ -160,7 +160,7 @@ data class StoredTripConfig(
     val matrixArray get() = matrix.map { it.toTypedArray() }.toTypedArray()
 
     /** JS interop */
-    val activeDayArray get() = activeDays.toTypedArray()
+    val activeDaysArray get() = activeDays.toTypedArray()
 }
 
 /**

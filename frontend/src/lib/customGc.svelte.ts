@@ -162,7 +162,7 @@ export function applyServerState(payload: CustomGcResponse | null): void {
     if (!payload) {
         return
     }
-    customGcState.assets = payload.assetArray
+    customGcState.assets = payload.assetsArray
     customGcState.settings = payload.settings ?? null
 }
 

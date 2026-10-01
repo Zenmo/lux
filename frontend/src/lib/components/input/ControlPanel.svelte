@@ -120,8 +120,8 @@
     } = $props()
 
     /** The catalog's own tabs and scenarios as native arrays. */
-    const tabs = $derived(catalog.tabArray)
-    const scenarioMetas = $derived(catalog.scenarioArray)
+    const tabs = $derived(catalog.tabsArray)
+    const scenarioMetas = $derived(catalog.scenariosArray)
 
     const drawingKind = $derived(
         customGcDrawing?.mode === "ADD" ? customGcDrawing.kind : null,
@@ -144,7 +144,7 @@
             return
         }
         const next: Record<string, number> = {}
-        for (const def of customGcSettings.controlArray) {
+        for (const def of customGcSettings.controlsArray) {
             next[def.id] = def.value
         }
         customGcValues = next
@@ -152,7 +152,7 @@
 
     // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
     // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
-    let activeTab = $state(catalog.tabArray[0]?.id)
+    let activeTab = $state(catalog.tabsArray[0]?.id)
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
         if (!tabs.some((t) => t.id === activeTab)) {
@@ -280,7 +280,7 @@
 
     let radioWarnings = $state<Record<string, boolean>>({})
     const isDisplayOnlyOption = (def: CatalogSlider, index: number) =>
-        def.disabledOptionArray.includes(index)
+        def.disabledOptionsArray.includes(index)
     function pickRadio(def: CatalogSlider, index: number) {
         if (isDisplayOnlyOption(def, index)) {
             radioWarnings[def.id] = true
@@ -316,8 +316,8 @@
     const sliderDefs = $derived.by(() => {
         const out: Record<string, CatalogSlider> = {}
         for (const tab of tabs) {
-            for (const g of tab.groupArray) {
-                for (const s of g.sliderArray) {
+            for (const g of tab.groupsArray) {
+                for (const s of g.slidersArray) {
                     out[s.id] = s
                 }
             }
@@ -382,10 +382,10 @@
     // `overridePages` above replaces it.
     const defaultPages = $derived.by(() => {
         // Native arrays: the template reads `page.sliders` with `{#each}`.
-        const real = (current?.groupArray ?? []).map((g) => ({
+        const real = (current?.groupsArray ?? []).map((g) => ({
             id: g.id,
             label: g.label,
-            sliders: g.sliderArray,
+            sliders: g.slidersArray,
         }))
         const extra =
             !real.some((g) => !isRegionGroup(g.id))
@@ -933,7 +933,7 @@
                         </div>
                     {/if}
                 </dl>
-                {#each page.custom.controlArray as def (def.id)}
+                {#each page.custom.controlsArray as def (def.id)}
                     {#if customGcControlShown(def)}
                         <div class="z1-ctl">
                             <div class="z1-ctl-main">
@@ -947,7 +947,7 @@
                                 {:else if def.kind === "ENUM"}
                                     <Dropdown
                                         {def}
-                                        options={def.optionArray}
+                                        options={def.optionsArray}
                                         bind:value={customGcValues[def.id]}
                                         oninput={oncustomgccommit}
                                         disabled={busy}
@@ -1011,7 +1011,7 @@
                                     value={sliderValues[def.id]}
                                     disabled={busy || !!def.disabled}
                                     onselect={(index) => pickRadio(def, index)}
-                                    options={def.optionArray.map(
+                                    options={def.optionsArray.map(
                                         (label: string, index: number) => ({
                                             value: index,
                                             label,
@@ -1045,7 +1045,7 @@
                             <div class="z1-ctl-main">
                                 <Dropdown
                                     {def}
-                                    options={def.optionArray}
+                                    options={def.optionsArray}
                                     bind:value={sliderValues[def.id]}
                                     oninput={oncommit}
                                     disabled={busy || !!def.disabled}

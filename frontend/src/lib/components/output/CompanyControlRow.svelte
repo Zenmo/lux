@@ -75,10 +75,10 @@
                         oncommit(control.id, selectedValue)
                     }
                 }}
-                options={control.optionArray.map((optionLabel, index) => ({
+                options={control.optionsArray.map((optionLabel, index) => ({
                     value: index,
                     label: optionLabel,
-                    disabled: control.disabledOptionArray.includes(index),
+                    disabled: control.disabledOptionsArray.includes(index),
                     testid: "company-radio-option",
                 }))}
             />

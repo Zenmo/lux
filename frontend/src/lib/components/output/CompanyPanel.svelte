@@ -281,8 +281,8 @@
     function scenarioInfo(index: number): string | undefined {
         const texts =
             langState.current === "en"
-                ? scenarioCtl?.optionInfoEnglishArray
-                : scenarioCtl?.optionInfoDutchArray
+                ? scenarioCtl?.optionInfosEnglishArray
+                : scenarioCtl?.optionInfosDutchArray
         return texts?.[index]
     }
 
@@ -798,7 +798,7 @@
                                             .value,
                                     )}
                             >
-                                {#each doc.ownedConnectionArray as o (o.id)}
+                                {#each doc.ownedConnectionsArray as o (o.id)}
                                     <option value={o.id}>{o.label}</option>
                                 {/each}
                             </select>
@@ -836,12 +836,12 @@
                                     disabled={busy}
                                     onselect={(v) =>
                                         onControlCommit(scenarioCtl.id, v)}
-                                    options={scenarioCtl.optionArray.map(
+                                    options={scenarioCtl.optionsArray.map(
                                         (o, i) => ({
                                             value: i,
                                             label: o,
                                             disabled:
-                                                scenarioCtl.disabledOptionArray.includes(
+                                                scenarioCtl.disabledOptionsArray.includes(
                                                     i,
                                                 ),
                                             testid: "company-radio-option",

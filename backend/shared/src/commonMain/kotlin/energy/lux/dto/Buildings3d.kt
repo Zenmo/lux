@@ -31,7 +31,7 @@ data class Buildings3dResponse(
     val buildings: List<Building3d>,
 ) {
     /** JS interop */
-    val buildingArray get() = buildings.toTypedArray()
+    val buildingsArray get() = buildings.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -44,7 +44,7 @@ data class Building3d(
     val surfaces: List<Surface3d> = emptyList(),
 ) {
     /** JS interop */
-    val surfaceArray get() = surfaces.toTypedArray()
+    val surfacesArray get() = surfaces.toTypedArray()
 }
 
 /**
@@ -71,8 +71,8 @@ data class Surface3d(
     val holes: List<List<List<Double>>> = emptyList(),
 ) {
     /** JS interop */
-    val pointArray get() = outer.map { it.toTypedArray() }.toTypedArray()
+    val pointsArray get() = outer.map { it.toTypedArray() }.toTypedArray()
 
     /** JS interop */
-    val ringArray get() = holes.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
+    val ringsArray get() = holes.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
 }

@@ -30,16 +30,16 @@ data class ResultsResponse(
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
 ) {
     /** JS interop */
-    val gridConnectionArray get() = gridConnections.toTypedArray()
+    val gridConnectionsArray get() = gridConnections.toTypedArray()
 
     /** JS interop */
-    val gridNodeArray get() = gridNodes.toTypedArray()
+    val gridNodesArray get() = gridNodes.toTypedArray()
 
     /** JS interop */
-    val assetFlowArray get() = assetFlows.toTypedArray()
+    val assetFlowsArray get() = assetFlows.toTypedArray()
 
     /** JS interop */
-    val carrierBalanceArray get() = carrierBalances.toTypedArray()
+    val carrierBalancesArray get() = carrierBalances.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }

@@ -424,7 +424,7 @@ function buildGeometry(payload: Buildings3dResponse | null) {
     if (!payload) {
         return null
     }
-    const buildings = payload.buildingArray
+    const buildings = payload.buildingsArray
     if (!buildings.length) {
         return null
     }
@@ -455,7 +455,7 @@ function buildGeometry(payload: Buildings3dResponse | null) {
 
     let fanFallbacks = 0
     for (const building of buildings) {
-        const surfaces = building.surfaceArray
+        const surfaces = building.surfacesArray
         if (!surfaces.length) {
             continue
         }
@@ -473,7 +473,7 @@ function buildGeometry(payload: Buildings3dResponse | null) {
             //
             // The height comes from the RAW ring: `toLocal` subtracts SINK_M to avoid z-fighting, and that is a
             // drawing trick with no business being in a building height.
-            const points = surface.pointArray
+            const points = surface.pointsArray
             for (const point of points) {
                 if (point[2] > top) {
                     top = point[2]
@@ -495,7 +495,7 @@ function buildGeometry(payload: Buildings3dResponse | null) {
             // HOLES. A roof surface with installations on it arrives as outline + openings; without them it
             // would be paved over. `pts` is the outline followed by each hole, because that is the order the ear
             // clipper returns its indices in.
-            const holes = surface.ringArray
+            const holes = surface.ringsArray
                 .map(toLocal)
                 .filter((hole) => hole.length >= 3)
             const pts = holes.length ? [...outer, ...holes.flat()] : outer

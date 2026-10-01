@@ -139,7 +139,7 @@
                 ariaLabel={t("ehub.nfato.direction")}
                 value={num(DIRECTION, 2)}
                 onselect={(value) => (ehubState.values[DIRECTION] = value)}
-                options={direction.optionArray.map((_opt, index) => ({
+                options={direction.optionsArray.map((_opt, index) => ({
                     value: index,
                     label: t(DIRECTION_KEYS[index] ?? "ehub.nfato.direction"),
                 }))}

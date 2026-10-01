@@ -9,37 +9,21 @@ import kotlin.js.JsExport
 @JsExport
 external interface TripConfigRequestOptions {
     val vehicleType: String?
-    val matrix: dynamic
+    val matrix: Array<Array<Boolean>>?
     val weeklyTravelDistance_km: Double?
     val dailyDistinction: Boolean?
-    val activeDays: dynamic
+    val activeDays: Array<String>?
     val reset: Boolean?
 }
 
 /** Helper function because plain JavaScript arrays do not cross the boundary as `List`s. */
 @JsExport
-fun createTripConfigRequest(options: TripConfigRequestOptions): TripConfigRequest {
-    val matrix = if (options.matrix == null) {
-        null
-    } else {
-        val rows = options.matrix as Array<dynamic>
-        rows.map { row ->
-            val cells = row as Array<dynamic>
-            cells.map { cell -> cell as Boolean }
-        }
-    }
-    val activeDays = if (options.activeDays == null) {
-        null
-    } else {
-        val days = options.activeDays as Array<dynamic>
-        days.map { day -> day as String }
-    }
-    return TripConfigRequest(
+fun createTripConfigRequest(options: TripConfigRequestOptions): TripConfigRequest =
+    TripConfigRequest(
         vehicleType = options.vehicleType,
-        matrix = matrix,
+        matrix = options.matrix?.map { it.toList() },
         weeklyTravelDistance_km = options.weeklyTravelDistance_km,
         dailyDistinction = options.dailyDistinction,
-        activeDays = activeDays,
+        activeDays = options.activeDays?.toList(),
         reset = options.reset,
     )
-}

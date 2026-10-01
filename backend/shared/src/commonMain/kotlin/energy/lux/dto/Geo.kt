@@ -17,19 +17,19 @@ data class GeoResponse(
     val parkingSpaces: List<GeoParkingSpace> = emptyList(),
 ) {
     /** JS interop */
-    val gridNodeArray get() = gridNodes.toTypedArray()
+    val gridNodesArray get() = gridNodes.toTypedArray()
 
     /** JS interop */
-    val connectionArray get() = connections.toTypedArray()
+    val connectionsArray get() = connections.toTypedArray()
 
     /** JS interop */
-    val buildingArray get() = buildings.toTypedArray()
+    val buildingsArray get() = buildings.toTypedArray()
 
     /** JS interop */
-    val regionArray get() = regions.toTypedArray()
+    val regionsArray get() = regions.toTypedArray()
 
     /** JS interop */
-    val parkingSpaceArray get() = parkingSpaces.toTypedArray()
+    val parkingSpacesArray get() = parkingSpaces.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -59,7 +59,7 @@ data class GeoConnection(
     val polygons: List<List<List<Double>>> = emptyList(),
 ) {
     /** JS interop */
-    val ringArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
+    val ringsArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
 }
 
 @JsExport
@@ -76,10 +76,10 @@ data class GeoBuilding(
     val gridConnectionIds: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val pointArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+    val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
 
     /** JS interop */
-    val gridConnectionIdArray get() = gridConnectionIds.toTypedArray()
+    val gridConnectionIdsArray get() = gridConnectionIds.toTypedArray()
 }
 
 @JsExport
@@ -96,10 +96,10 @@ data class GeoParkingSpace(
     val gridConnectionIds: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val pointArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+    val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
 
     /** JS interop */
-    val gridConnectionIdArray get() = gridConnectionIds.toTypedArray()
+    val gridConnectionIdsArray get() = gridConnectionIds.toTypedArray()
 }
 
 @JsExport
@@ -117,8 +117,8 @@ data class GeoRegion(
     val connectionCount: Int = 0,
 ) {
     /** JS interop */
-    val pointArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+    val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
 
     /** JS interop */
-    val gridConnectionIdArray get() = gridConnectionIds.toTypedArray()
+    val gridConnectionIdsArray get() = gridConnectionIds.toTypedArray()
 }

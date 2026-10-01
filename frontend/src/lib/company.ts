@@ -27,7 +27,7 @@ export function allControls(
     if (!doc) {
         return []
     }
-    return doc.groupArray.flatMap((group) => group.controlArray)
+    return doc.groupsArray.flatMap((group) => group.controlsArray)
 }
 
 /** The ids the panel may actually send — a blocked control has no door on the server either. */

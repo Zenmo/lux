@@ -40,7 +40,7 @@ data class CustomGcControl(
     val options: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val optionArray get() = options.toTypedArray()
+    val optionsArray get() = options.toTypedArray()
 }
 
 @JsExport
@@ -54,7 +54,7 @@ data class CustomGcSettings(
     val controls: List<CustomGcControl> = emptyList(),
 ) {
     /** JS interop */
-    val controlArray get() = controls.toTypedArray()
+    val controlsArray get() = controls.toTypedArray()
 }
 
 @JsExport
@@ -66,7 +66,7 @@ data class CustomGcResponse(
     val applied: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val assetArray get() = assets.toTypedArray()
+    val assetsArray get() = assets.toTypedArray()
 
     /** JS interop */
     val appliedArray get() = applied.toTypedArray()

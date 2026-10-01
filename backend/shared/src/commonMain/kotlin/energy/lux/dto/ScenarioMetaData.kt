@@ -32,7 +32,7 @@ data class SaveScenarioResponse(
     val scenarios: List<ScenarioMetaData> = emptyList(),
 ) {
     /** JS interop */
-    val scenarioArray get() = scenarios.toTypedArray()
+    val scenariosArray get() = scenarios.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }

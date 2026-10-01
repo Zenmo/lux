@@ -18,7 +18,7 @@ data class EnergyHubRequest(
     val ids: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val idArray get() = ids.toTypedArray()
+    val idsArray get() = ids.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -30,7 +30,7 @@ data class FilterCoopRequest(
     val ids: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val idArray get() = ids.toTypedArray()
+    val idsArray get() = ids.toTypedArray()
 
     fun toJsonString(): String = dtoJson.encodeToString(serializer(), this)
 }
@@ -42,7 +42,7 @@ data class FilterCoopState(
     val memberIds: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val memberIdArray get() = memberIds.toTypedArray()
+    val memberIdsArray get() = memberIds.toTypedArray()
 
     fun toJsonString(): String = dtoJson.encodeToString(serializer(), this)
 }

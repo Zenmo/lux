@@ -71,8 +71,8 @@
         )
         tripKm = storedConfig?.weeklyTravelDistance_km ?? 0
         tripDaily = storedConfig?.dailyDistinctionEnabled ?? false
-        tripDays = storedConfig?.activeDayArray?.length
-            ? [...storedConfig.activeDayArray]
+        tripDays = storedConfig?.activeDaysArray?.length
+            ? [...storedConfig.activeDaysArray]
             : [...DAY_NAMES]
     })
 

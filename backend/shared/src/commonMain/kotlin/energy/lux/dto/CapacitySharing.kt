@@ -27,13 +27,13 @@ data class CapacitySharingState(
     val flows: List<CapacitySharingFlowPair> = emptyList(),
 ) {
     /** JS interop */
-    val controlArray get() = controls.toTypedArray()
+    val controlsArray get() = controls.toTypedArray()
 
     /** JS interop */
-    val contractArray get() = contracts.toTypedArray()
+    val contractsArray get() = contracts.toTypedArray()
 
     /** JS interop */
-    val flowArray get() = flows.toTypedArray()
+    val flowsArray get() = flows.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -63,7 +63,7 @@ data class CapacitySharingControl(
     val options: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val optionArray get() = options.toTypedArray()
+    val optionsArray get() = options.toTypedArray()
 }
 
 /**
@@ -83,10 +83,10 @@ data class CapacitySharingContract(
     val weekendCapacities_kW: List<Double> = emptyList(),
 ) {
     /** JS interop */
-    val weekCapacityArray get() = weekCapacities_kW.toTypedArray()
+    val weekCapacitiesKwArray get() = weekCapacities_kW.toTypedArray()
 
     /** JS interop */
-    val weekendCapacityArray get() = weekendCapacities_kW.toTypedArray()
+    val weekendCapacitiesKwArray get() = weekendCapacities_kW.toTypedArray()
 }
 
 /**
@@ -112,16 +112,16 @@ data class CapacityPicture(
     val sharedFeedinWeekend_kW: List<Double> = emptyList(),
 ) {
     /** JS interop */
-    val sharedDeliveryWeekArray get() = sharedDeliveryWeek_kW.toTypedArray()
+    val sharedDeliveryWeekKwArray get() = sharedDeliveryWeek_kW.toTypedArray()
 
     /** JS interop */
-    val sharedDeliveryWeekendArray get() = sharedDeliveryWeekend_kW.toTypedArray()
+    val sharedDeliveryWeekendKwArray get() = sharedDeliveryWeekend_kW.toTypedArray()
 
     /** JS interop */
-    val sharedFeedinWeekArray get() = sharedFeedinWeek_kW.toTypedArray()
+    val sharedFeedinWeekKwArray get() = sharedFeedinWeek_kW.toTypedArray()
 
     /** JS interop */
-    val sharedFeedinWeekendArray get() = sharedFeedinWeekend_kW.toTypedArray()
+    val sharedFeedinWeekendKwArray get() = sharedFeedinWeekend_kW.toTypedArray()
 }
 
 /** The capacity pictures of one contract's two parties. */

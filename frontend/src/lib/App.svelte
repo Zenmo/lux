@@ -182,8 +182,8 @@
     client
         .fetchDatasets()
         .then((list) => {
-            datasetList = list.datasetArray
-            dataset = initialDataset(list.datasetArray)
+            datasetList = list.datasetsArray
+            dataset = initialDataset(list.datasetsArray)
             if (!dataset) {
                 error = "geen datasets"
                 loading = false
@@ -282,8 +282,8 @@
     }
     let scopeSel = $state<ScopeSel | null>(null)
     const selectedGc = $derived(
-        selectedGcId && data?.gridConnectionArray
-            ? data.gridConnectionArray.find((conn) => conn.id === selectedGcId)
+        selectedGcId && data?.gridConnectionsArray
+            ? data.gridConnectionsArray.find((conn) => conn.id === selectedGcId)
             : null,
     )
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
@@ -294,7 +294,7 @@
         selectedGcId = id
         // Detail panel only for ids the engine knows (the BAG linkage is broader than the GC population);
         // otherwise the mini-card stays the behaviour.
-        if (data?.gridConnectionArray.some((conn) => conn.id === id)) {
+        if (data?.gridConnectionsArray.some((conn) => conn.id === id)) {
             scopeSel = { type: "gc", id }
         } else if (isCustomAsset(id)) {
             scopeSel = null
@@ -310,7 +310,7 @@
     let rightView = $state<"scope" | "company">("scope")
     const selectedGcType = $derived(
         scopeSel?.type === "gc"
-            ? ((data?.gridConnectionArray ?? []).find(
+            ? ((data?.gridConnectionsArray ?? []).find(
                   (conn) => conn.id === scopeSel?.id,
               )?.type ?? null)
             : null,
@@ -368,7 +368,7 @@
     // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
     const gcIds = $derived(
         new Set<string>(
-            (data?.gridConnectionArray ?? []).map((conn) => String(conn.id)),
+            (data?.gridConnectionsArray ?? []).map((conn) => String(conn.id)),
         ),
     )
     /** index 0 = the building total, k = connIds[k-1]. */
@@ -492,14 +492,16 @@
     // get a button in the picker.
     const activeOverlayTypes = $derived(
         parseActiveMapOverlayTypes(
-            catalog?.settings?.activeMapOverlayTypeArray,
+            catalog?.settings?.activeMapOverlayTypesArray,
         ),
     )
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
-    const resultsReady = $derived(!!data && data.gridConnectionArray.length > 0)
+    const resultsReady = $derived(
+        !!data && data.gridConnectionsArray.length > 0,
+    )
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
@@ -543,8 +545,8 @@
     // shapes of the same data, both fed only by `/geo`.
     const engineBuildingOf = $derived.by(() => {
         const connToBuilding = new Map<string, string>()
-        for (const building of geo?.buildingArray ?? []) {
-            for (const id of building.gridConnectionIdArray) {
+        for (const building of geo?.buildingsArray ?? []) {
+            for (const id of building.gridConnectionIdsArray) {
                 connToBuilding.set(String(id), String(building.id))
             }
         }
@@ -552,10 +554,10 @@
     })
     const engineBuildingConns = $derived.by(() => {
         const buildingToConns = new Map<string, string[]>()
-        for (const building of geo?.buildingArray ?? []) {
+        for (const building of geo?.buildingsArray ?? []) {
             buildingToConns.set(
                 String(building.id),
-                building.gridConnectionIdArray.map(String),
+                building.gridConnectionIdsArray.map(String),
             )
         }
         return buildingToConns
@@ -585,21 +587,21 @@
     const pandConns = $derived(engineBuildingConns)
     const gcRows = $derived.by(() => {
         const rows = new Map<string, ResultsGridConnectionDto>()
-        for (const conn of data?.gridConnectionArray ?? []) {
+        for (const conn of data?.gridConnectionsArray ?? []) {
             rows.set(conn.id ?? "", conn)
         }
         return rows
     })
     const nodeById = $derived.by(() => {
         const byId = new Map<string, GeoGridNode>()
-        for (const node of geo?.gridNodeArray ?? []) {
+        for (const node of geo?.gridNodesArray ?? []) {
             byId.set(String(node.id), node)
         }
         return byId
     })
     const connParent = $derived.by(() => {
         const parentOf = new Map<string, string | null>()
-        for (const conn of geo?.connectionArray ?? []) {
+        for (const conn of geo?.connectionsArray ?? []) {
             parentOf.set(String(conn.id), conn.parentId ?? null)
         }
         return parentOf
@@ -613,7 +615,7 @@
     const MV_RING_TYPE = "SUBMV"
     /** Every MS ring the model carries, in the grid-node structure's own order. */
     const ringNodeIds = $derived(
-        (geo?.gridNodeArray ?? [])
+        (geo?.gridNodesArray ?? [])
             .filter((node) => node.type === MV_RING_TYPE)
             .map((node) => String(node.id)),
     )
@@ -710,7 +712,7 @@
                 }
             }
             // A ring and every transformer under it share the ring's colour, so the whole chain is visible.
-            for (const node of geo?.gridNodeArray ?? []) {
+            for (const node of geo?.gridNodesArray ?? []) {
                 const ring = ringOfNode(node.id ?? null)
                 if (ring) {
                     nodeRanks[String(node.id)] = rankByRing.get(ring)!
@@ -738,7 +740,7 @@
 
         if (id === "CONGESTION") {
             const ratioByNode = new Map<string, number | null>()
-            for (const node of data?.gridNodeArray ?? []) {
+            for (const node of data?.gridNodesArray ?? []) {
                 ratioByNode.set(
                     String(node.id),
                     nodeRatioOf(node, congestionDirection),
@@ -870,27 +872,27 @@
     // `engineBuildingConns` are defined above, next to `pandConns`.
     const geoIds = $derived(
         new Set<string>(
-            (geo?.connectionArray ?? []).map((conn) => String(conn.id)),
+            (geo?.connectionsArray ?? []).map((conn) => String(conn.id)),
         ),
     )
     // Connection -> neighbourhood, from `/geo.connections[].regionId`; the boundaries themselves are in
     // `/geo.regions[]` and are assigned server-side by the connection's coordinate.
     const regionOf = $derived.by(() => {
         const byConn = new Map<string, string>()
-        for (const conn of geo?.connectionArray ?? []) {
+        for (const conn of geo?.connectionsArray ?? []) {
             if (conn.regionId) {
                 byConn.set(String(conn.id), String(conn.regionId))
             }
         }
         return byConn
     })
-    const regions = $derived(geo?.regionArray ?? [])
+    const regions = $derived(geo?.regionsArray ?? [])
     const regionIds = $derived(
         new Set<string>(regions.map((region) => region.id)),
     )
     const gcFacts = $derived(
         buildFacts({
-            rows: data?.gridConnectionArray ?? [],
+            rows: data?.gridConnectionsArray ?? [],
             buildingOf: engineBuildingOf,
             loopOf: ringOfConn,
             geoIds,
@@ -1343,7 +1345,7 @@
     // CAPACITY_SHARING_SELECTION (pick two connections for a contract). State lives in lib/ehub.svelte.ts;
     // this file only wires it to the map, the engine and the results panel.
     const gcOptions = $derived(
-        (data?.gridConnectionArray ?? []).map((conn) => ({
+        (data?.gridConnectionsArray ?? []).map((conn) => ({
             id: String(conn.id),
             type: conn.type ?? undefined,
         })),
@@ -1384,10 +1386,10 @@
         try {
             const sharing = await client.fetchCapacitySharing(dataset)
             if (seedControls || ehubState.controls.length === 0) {
-                applyControls(sharing.controlArray)
+                applyControls(sharing.controlsArray)
             }
-            ehubState.contracts = sharing.contractArray
-            ehubState.flows = sharing.flowArray
+            ehubState.contracts = sharing.contractsArray
+            ehubState.flows = sharing.flowsArray
             ehubState.hasContracts = !!sharing.hasContracts
         } catch {
             ehubState.error = { key: "ehub.error.offline" }
@@ -1570,8 +1572,8 @@
                 ehubState.error = ehubErrorFor(response)
                 return
             }
-            ehubState.contracts = response.state?.contractArray ?? []
-            ehubState.flows = response.state?.flowArray ?? []
+            ehubState.contracts = response.state?.contractsArray ?? []
+            ehubState.flows = response.state?.flowsArray ?? []
             ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
                 data = response.results
@@ -1601,8 +1603,8 @@
                 ehubState.error = ehubErrorFor(response)
                 return
             }
-            ehubState.contracts = response.state?.contractArray ?? []
-            ehubState.flows = response.state?.flowArray ?? []
+            ehubState.contracts = response.state?.contractsArray ?? []
+            ehubState.flows = response.state?.flowsArray ?? []
             ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
                 data = response.results
@@ -1677,7 +1679,7 @@
         if (!selectedGcId) {
             return false
         }
-        const row = (data?.gridConnectionArray ?? []).find(
+        const row = (data?.gridConnectionsArray ?? []).find(
             (g) => g.id === selectedGcId,
         )
         if (!row) {
@@ -1701,7 +1703,7 @@
             return
         }
         if (
-            (data?.gridConnectionArray ?? []).some((g) => g.id === id)
+            (data?.gridConnectionsArray ?? []).some((g) => g.id === id)
             && scopeSel?.id !== id
         ) {
             scopeSel = { type: "gc", id }
@@ -2069,9 +2071,9 @@
 
     function initSliderValues(catalogData: CatalogResponse) {
         const values: Record<string, number> = {}
-        for (const tab of catalogData.tabArray) {
-            for (const group of tab.groupArray) {
-                for (const slider of group.sliderArray) {
+        for (const tab of catalogData.tabsArray) {
+            for (const group of tab.groupsArray) {
+                for (const slider of group.slidersArray) {
                     values[slider.id] = slider.value
                 }
             }
@@ -2205,9 +2207,9 @@
                     if (cancelled()) {
                         return
                     }
-                    applyControls(sharing.controlArray)
-                    ehubState.contracts = sharing.contractArray
-                    ehubState.flows = sharing.flowArray
+                    applyControls(sharing.controlsArray)
+                    ehubState.contracts = sharing.contractsArray
+                    ehubState.flows = sharing.flowsArray
                     ehubState.hasContracts = !!sharing.hasContracts
                 })
                 .catch(() => {})
@@ -2229,7 +2231,7 @@
             ) {
                 // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
                 // so it is resolved against the catalog that was just read rather than stored in the link.
-                const picked = catalogData.scenarioArray.find(
+                const picked = catalogData.scenariosArray.find(
                     (m) =>
                         m.scenarioNameDutch === hashState.scenario
                         || m.scenarioNameEnglish === hashState.scenario,
@@ -2682,7 +2684,7 @@
         if (!scenarioUUID) {
             return null
         }
-        const meta = from?.scenarioArray.find(
+        const meta = from?.scenariosArray.find(
             (m) => m.scenarioUUID === scenarioUUID,
         )
         if (!meta) {
@@ -2698,7 +2700,7 @@
     }
 
     function isServedScenario(scenarioUUID: string | null) {
-        return !!catalog?.scenarioArray.some(
+        return !!catalog?.scenariosArray.some(
             (m) => m.scenarioUUID === scenarioUUID,
         )
     }
