@@ -279,6 +279,12 @@
         }
         // Also stops the middle button from starting the browser's own scrolling.
         event.preventDefault()
+        // Keeps the drag cursor while the pointer leaves the chart.
+        try {
+            ;(event.currentTarget as Element).setPointerCapture(event.pointerId)
+        } catch {
+            /* not a live pointer */
+        }
         chart?.dispatchAction({ type: "hideTip" })
         const startX = event.clientX - container.getBoundingClientRect().left
         drag = {
@@ -503,6 +509,8 @@
     class="group relative w-full"
     class:is-zoomable={zoomable}
     class:is-panning={panning}
+    class:is-zooming-in={band?.dir === "in"}
+    class:is-zooming-out={band?.dir === "out"}
     role="presentation"
     onpointerdown={onDown}
     ondblclick={onDblClick}
@@ -564,7 +572,17 @@
     .is-zoomable {
         touch-action: none;
     }
-    .is-panning {
-        cursor: grabbing;
+    /* `!important` and every child: the chart canvas sets its own cursor inline. */
+    .is-panning,
+    .is-panning :global(*) {
+        cursor: grabbing !important;
+    }
+    .is-zooming-in,
+    .is-zooming-in :global(*) {
+        cursor: zoom-in !important;
+    }
+    .is-zooming-out,
+    .is-zooming-out :global(*) {
+        cursor: zoom-out !important;
     }
 </style>

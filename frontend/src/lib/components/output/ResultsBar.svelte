@@ -100,7 +100,7 @@
     // ---- preview-then-commit -----------------------------------------------------------------------------
 
     // A pointer that only passes over an option on its way somewhere else must not change the picture.
-    const PREVIEW_DELAY_MS = 1000
+    const PREVIEW_DELAY_MS = 500
     let previewTimer: ReturnType<typeof setTimeout> | undefined
     function cancelPreview(): void {
         clearTimeout(previewTimer)
