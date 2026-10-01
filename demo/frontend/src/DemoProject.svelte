@@ -27,6 +27,5 @@
 
 <App
     logos={[DemoLogo]}
-    chartSelection={{ economic: [] }}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
 />

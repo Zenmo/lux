@@ -1087,11 +1087,6 @@ export const LABELS = {
         nl: "{n} van {total} met data",
         en: "{n} of {total} with data",
     },
-    /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
-    "results.overflow.title": {
-        nl: "Past niet in de zes knoppen van het origineel",
-        en: "Does not fit the six buttons of the original",
-    },
     /** lux2 — why the overflow row exists, stated on screen instead of dropped into the console */
     "results.overflow.note": {
         nl: "Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.",
@@ -4469,26 +4464,6 @@ export const LABELS = {
         nl: "Zoeken",
         en: "Search",
     },
-    "rc.panel.mode": {
-        nl: "Kies soort",
-        en: "Choose mode",
-    },
-    "rc.panel.chart": {
-        nl: "Kies grafiek",
-        en: "Choose chart",
-    },
-    "rc.panel.view": {
-        nl: "Kies weergave",
-        en: "Choose view",
-    },
-    "rc.panel.carrier": {
-        nl: "Kies drager",
-        en: "Choose carrier",
-    },
-    "rc.panel.period": {
-        nl: "Kies periode",
-        en: "Choose period",
-    },
     "rc.page.group": {
         nl: "Pagina binnen Full Simulation",
         en: "Page within Full Simulation",
@@ -4579,18 +4554,6 @@ export const LABELS = {
         nl: "{dim} wijzigen — nu {value}",
         en: "Change {dim} — now {value}",
     },
-    "rc.cell.change": {
-        nl: "{dim}: {value} — wijzigen",
-        en: "{dim}: {value} — change",
-    },
-    "rc.cell.locked": {
-        nl: "{dim}: {value} — vast voor {chart}",
-        en: "{dim}: {value} — fixed for {chart}",
-    },
-    "rc.cell.off": {
-        nl: "{dim}: niet van toepassing op {chart}",
-        en: "{dim}: does not apply to {chart}",
-    },
     "rc.opt.notAvailable": {
         nl: "Niet beschikbaar",
         en: "Not available",
@@ -4629,10 +4592,6 @@ export const LABELS = {
     "rc.mode.dead": {
         nl: "{label} — niet beschikbaar: nog geen grafieken met data",
         en: "{label} — not available: no charts with data yet",
-    },
-    "rc.search.title": {
-        nl: "Alles doorzoeken",
-        en: "Search everything",
     },
     "rc.search.placeholder": {
         nl: "Typ om te filteren…",
@@ -4744,6 +4703,22 @@ export const LABELS = {
     "rc.tool.pan": {
         nl: "Verschuiven — sleep de grafiek door de tijd",
         en: "Pan — drag the chart through time",
+    },
+    "rc.scopeDead.groupTitle": {
+        nl: "Deze grafiek is alleen beschikbaar voor: een groep aansluitingen.",
+        en: "This chart is available only for: a group of connections.",
+    },
+    "rc.scopeDead.groupNote": {
+        nl: "Kies het hele gebied, of een pand met meerdere aansluitingen.",
+        en: "Choose the whole area, or a building with several connections.",
+    },
+    "rc.scopeDead.nodeTitle": {
+        nl: "Deze grafiek is niet beschikbaar voor een netstation.",
+        en: "This chart is not available for a grid station.",
+    },
+    "rc.scopeDead.nodeNote": {
+        nl: "Een netstation meet alleen de netto stroom erdoorheen. Kies een aansluiting of het hele gebied.",
+        en: "A grid station only measures the net flow through it. Choose a connection or the whole area.",
     },
     "rc.tool.ylock": {
         nl: "Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek",

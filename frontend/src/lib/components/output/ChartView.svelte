@@ -180,9 +180,25 @@
     const scopeKind = $derived<string>(data.scope?.kind ?? "model")
     const isAreaScope = $derived(scopeKind === "model")
     const scopeId = $derived<string>(data.scope?.id ?? "")
-    /** Charts this scope cannot answer -- the head's mark falls back through the same rule the bar uses. */
+    /** Charts this scope cannot answer. They say what to select instead of drawing a chart. */
     const scopeDead = $derived<ReadonlySet<string>>(
         chartsNotApplicable(data.scope?.notApplicable ?? []),
+    )
+    // The two cost charts of one connection say it in their own branch below.
+    const scopeGap = $derived<{ title: LabelKey; note: LabelKey } | null>(
+        !scopeDead.has(sel.chart)
+            ? null
+            : scopeKind === "node"
+              ? {
+                    title: "rc.scopeDead.nodeTitle",
+                    note: "rc.scopeDead.nodeNote",
+                }
+              : sel.chart === "gto"
+                ? {
+                      title: "rc.scopeDead.groupTitle",
+                      note: "rc.scopeDead.groupNote",
+                  }
+                : null,
     )
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
@@ -1879,10 +1895,12 @@
     {#if chartDef}
         <header class="rc-head">
             <span class="rc-headmark" aria-hidden="true">
-                {@html icon(chartIconOf(sel.chart, sel.mode, scopeDead), 22)}
+                {@html icon(chartIconOf(sel.chart, sel.mode), 22)}
             </span>
             <span class="rc-heads">
-                <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
+                <h2 class="rc-title">
+                    {cellValue("mode", sel, ctx)} · {t(chartDef.labelKey)}
+                </h2>
                 <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
                used to say, minus the two words that only named the band. `data-preview` is what is left of
                "Voorbeeld:": a hovered option is shown here in the accent, italic, before it is committed. -->
@@ -2057,6 +2075,11 @@
                             )}
                         </p>
                         <p class="rc-empty__note">{t(chartDef.noteKey)}</p>
+                    </div>
+                {:else if scopeGap}
+                    <div class="rc-empty" data-testid="chart-scope-gap">
+                        <p class="rc-empty__title">{t(scopeGap.title)}</p>
+                        <p class="rc-empty__note">{t(scopeGap.note)}</p>
                     </div>
                 {:else if sel.chart === "profielen"}
                     {#if !profHasSeries}

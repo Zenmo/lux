@@ -3,8 +3,6 @@ import {
     activeModes,
     availableCount,
     chartById,
-    loadedCharts,
-    overflowCharts,
     reachableCharts,
     type ResultsMode,
 } from "./results"
@@ -24,8 +22,7 @@ export interface Sel {
      *
      * It is part of `Sel` rather than component state because it is part of WHAT YOU ARE LOOKING AT: the
      * sentence names it, the search jumps to it, and preview-then-commit has to be able to put it back. It is
-     * deliberately NOT a `Dim`: `DIM_ORDER` is the bar, and the whole point of the merge is that the bar has
-     * one cell for these two and the choice between them lives inside the view.
+     * not a `Dim`: the page is chosen in the view row of the menu, together with the view.
      */
     page: string | null
 }
@@ -55,20 +52,6 @@ export interface Opt {
     readonly rawLabel?: string // for options named by the payload (carrier enums) instead of the table
 }
 
-/**
- * THE CELLS OF THE BAR — and `view` is no longer one of them (issue #154).
- *
- * Weergave was never a dimension you choose on its own: every list it can offer is a list the CHART decides
- * (`viewsFor`), and half the charts offer none at all, so the cell spent most of its life switched off while
- * still taking a fifth of the bar. It is now a SECOND SECTION INSIDE THE CHART PANEL: pick a chart, and its
- * views appear under the chart row — or, when the chart has no views to offer, the panel closes and the chart
- * is simply shown.
- *
- * `'view'` stays a `Dim` everywhere else: `stateOf`, `optionsOf`, `pick` and `DIM_WORD`/`DIM_PANEL` are what
- * that second section is built from, and the sub-line under the chart title still names the view.
- */
-export const DIM_ORDER: readonly Dim[] = ["mode", "chart", "carrier", "period"]
-
 export const DIM_WORD: Readonly<Record<Dim | "search", LabelKey>> = {
     mode: "rc.dim.mode",
     chart: "rc.dim.chart",
@@ -76,13 +59,6 @@ export const DIM_WORD: Readonly<Record<Dim | "search", LabelKey>> = {
     carrier: "rc.dim.carrier",
     period: "rc.dim.period",
     search: "rc.dim.search",
-}
-export const DIM_PANEL: Readonly<Record<Dim, LabelKey>> = {
-    mode: "rc.panel.mode",
-    chart: "rc.panel.chart",
-    view: "rc.panel.view",
-    carrier: "rc.panel.carrier",
-    period: "rc.panel.period",
 }
 
 const VIEW_OPTS: Readonly<Record<string, Opt>> = {
@@ -516,12 +492,11 @@ export function periodChoicesFor(
     }
 }
 
-// Feedback batch 2: two carriers and one view are drawn, struck through and inert wherever they are offered.
-// They keep their place — a choice that vanishes is one the reader stops looking for — but nothing can land
-// on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
+// Two carriers and one period have no data behind them yet. They are drawn, struck through and inert wherever
+// they are offered. They keep their place — a choice that vanishes is one the reader stops looking for — but
+// nothing can land on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
 const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
     carrier: new Set(["HEAT", "ALL"]),
-    view: new Set(["heatmap"]),
     // Live is drawn at the head of Profielen's period list and cannot be landed on — not by a click, not by
     // a hover preview, and not as the fall-back when another dimension moves (`resolvePeriod` picks the first
     // ALIVE option, which is why the chart still opens on the year).
@@ -672,7 +647,7 @@ export function ensure(raw: Sel, context: DimCtx): Sel {
             (chart) => chart.id === selection.chart,
         )
     ) {
-        selection.chart = loadedCharts(selection.mode)[0]?.id ?? "profielen"
+        selection.chart = reachableCharts(selection.mode)[0]?.id ?? "profielen"
     }
     selection.carrier = resolveCarrier(selection, context)
     selection.view = resolveView(selection, context)
@@ -687,11 +662,10 @@ export function pick(
     id: string,
     selection: Sel,
     context: DimCtx,
-    modesOff: ReadonlySet<ResultsMode> = MODE_OFF,
 ): Sel {
     const next: Sel = { ...selection }
     if (dimension === "mode") {
-        if (!modeAvailable(id as ResultsMode, modesOff)) {
+        if (!modeAvailable(id as ResultsMode)) {
             return selection
         }
         next.mode = id as ResultsMode
@@ -762,8 +736,8 @@ export function pick(
 }
 
 /**
- * Turn to another page of the current view. Its own entry point rather than a sixth `Dim`, because a page is
- * not a cell on the bar: nothing about the view, the carrier or the period moves when you turn the page.
+ * Turn to another page of the current view. Its own entry point rather than a sixth `Dim`, because a page has
+ * no menu row of its own: nothing about the view, the carrier or the period moves when you turn the page.
  */
 export function pickPage(id: string, selection: Sel, context: DimCtx): Sel {
     if (!pagesFor(selection, context).some((option) => option.id === id)) {
@@ -793,67 +767,40 @@ export function pickViewPage(
     return pageId == null ? next : pickPage(pageId, next, context)
 }
 
-/**
- * Feedback batch 1: Financieel is out of service whatever the registry says — drawn, struck through and
- * inert, so the reader can see it is coming rather than that it vanished.
- *
- * Every reader of it takes an override, so a screen can still decide otherwise; today both the results
- * column and the Bedrijfsportaal's board pass this set itself.
- */
-export const MODE_OFF: ReadonlySet<ResultsMode> = new Set<ResultsMode>([
-    "economic",
-])
-
-export function modeAvailable(
-    mode: ResultsMode,
-    modesOff: ReadonlySet<ResultsMode> = MODE_OFF,
-): boolean {
-    return !modesOff.has(mode) && availableCount(mode).available > 0
+export function modeAvailable(mode: ResultsMode): boolean {
+    return availableCount(mode).available > 0
 }
 export function firstAvailableChart(mode: ResultsMode): string {
     const list = reachableCharts(mode)
     return (list.find((chart) => chart.available) ?? list[0])?.id ?? "profielen"
 }
-export function modeOptions(
-    modesOff: ReadonlySet<ResultsMode> = MODE_OFF,
-): Array<{ id: ResultsMode; labelKey: LabelKey; icon: string; dead: boolean }> {
+export function modeOptions(): Array<{
+    id: ResultsMode
+    labelKey: LabelKey
+    icon: string
+    dead: boolean
+}> {
     return activeModes().map((mode) => ({
         id: mode.id,
         labelKey: mode.labelKey,
         icon: MODE_ICON[mode.id],
-        dead: !modeAvailable(mode.id, modesOff),
+        dead: !modeAvailable(mode.id),
     }))
 }
-/**
- * The chart row for a mode, at a scope.
- *
- * `dead` now has two causes and the panel renders both the same way — dimmed and struck through:
- *  1. the engine does not serialize that chart yet (`available: false`), and
- *  2. THIS SCOPE cannot answer it (`notApplicable`) — GTO over a single connection, connection costs over
- *     the whole area. Same treatment on purpose: the row keeps its shape as you click around the map, so
- *     you can see what a scope cannot say instead of watching buttons appear and disappear.
- */
-export function chartOptions(
-    mode: ResultsMode,
-    notApplicable: ReadonlySet<string> = EMPTY,
-): Array<{
+// A chart the current scope cannot answer stays clickable. The chart area then says what to select.
+export function chartOptions(mode: ResultsMode): Array<{
     id: string
     labelKey: LabelKey
     icon: string
     dead: boolean
-    overflow: boolean
 }> {
-    const overflowIds = new Set(overflowCharts(mode).map((chart) => chart.id))
     return reachableCharts(mode).map((chart) => ({
         id: chart.id,
         labelKey: chart.labelKey,
         icon: CHART_ICON[chart.id] ?? "totals",
-        dead: !chart.available || notApplicable.has(chart.id),
-        overflow: overflowIds.has(chart.id),
+        dead: !chart.available,
     }))
 }
-
-const EMPTY: ReadonlySet<string> = new Set()
 
 export function sameSel(selA: Sel, selB: Sel): boolean {
     return (

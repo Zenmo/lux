@@ -96,6 +96,7 @@ const PATHS: Readonly<Record<string, string>> = {
     // Quarter-hour values: a clock at a quarter past.
     clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 6.6V12h4.6"/>',
     search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
+    chevron: '<path d="m6.4 9.4 5.6 5.6 5.6-5.6"/>',
     check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
     close: '<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>',
 

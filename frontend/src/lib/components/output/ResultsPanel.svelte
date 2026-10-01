@@ -16,16 +16,13 @@
     import ResultsBar from "./ResultsBar.svelte"
     import StaleChrome from "./stale/StaleChrome.svelte"
     import { t, tf } from "../../i18n/labels"
-    import { chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
     import {
         DEFAULT_SEL,
         type Sel,
         type DimCtx,
         ensure,
-        pick,
         sameSel,
-        chartOptions,
     } from "../../resultsBar"
     import { ctxOf, nodeTypeName, type UiData } from "../../resultsUi"
 
@@ -68,10 +65,6 @@
     const isAreaScope = $derived(scopeKind === "model")
     const scopeId = $derived<string>(data.scope?.id ?? "")
     const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
-    /** Charts this scope structurally cannot answer -- struck through, exactly like a chart with no data yet. */
-    const scopeDead = $derived<ReadonlySet<string>>(
-        chartsNotApplicable(data.scope?.notApplicable ?? []),
-    )
     // The hub's total is named after the hub, without a count. A count would also include the hub's own solar,
     // wind and battery connections, which are not buildings the user picked.
     const isHubScope = $derived(
@@ -110,26 +103,6 @@
         }
     })
 
-    // Clicking a building while looking at GTO would otherwise leave the column parked on a chart this scope
-    // cannot answer. Step to the mode's first live chart instead -- the selection follows the scope, and the
-    // struck-through button stays visible so it is clear WHY it moved.
-    $effect(() => {
-        const dead = scopeDead
-        if (!dead.has(sel.chart) && !dead.has(committed.chart)) {
-            return
-        }
-        const alive = chartOptions(sel.mode, dead).find((c) => !c.dead)
-        if (!alive) {
-            return
-        }
-        if (dead.has(sel.chart)) {
-            sel = pick("chart", alive.id, sel, ctx)
-        }
-        if (dead.has(committed.chart)) {
-            committed = pick("chart", alive.id, committed, ctx)
-        }
-    })
-
     /** The series on screen, handed up by ChartView, so the bar's search can offer them as rows. */
     let legendRows = $state<
         ReadonlyArray<{ label: string; colorVar?: string; cls?: string }>
@@ -150,7 +123,6 @@
         {committed}
         {ctx}
         {data}
-        {scopeDead}
         {legendRows}
         onpreview={(next) => (sel = next)}
         oncommit={(next) => {
