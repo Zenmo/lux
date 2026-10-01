@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-call "%~dp0demo\backend\gradlew.bat" -p "%~dp0demo\backend" runDataAssemblerRegionModel
+call "%~dp0backend\gradlew.bat" -p "%~dp0backend" runDataAssemblerRegionModel
 set "RC=%ERRORLEVEL%"
 
 echo.
