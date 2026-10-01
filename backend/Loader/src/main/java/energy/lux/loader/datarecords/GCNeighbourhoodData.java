@@ -18,7 +18,7 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double surfaceAreaWater_ha;
 	String municipalityName;
 	String municipalityCode;
-	boolean isBusinessPark;
+	Boolean isBusinessPark;
 
 	//Population & housing detail
 	int nbOfHouseholds;
@@ -58,10 +58,10 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double gridCapacityFeedIn_kW;
 
 	//Rooftop solar
-	double rooftopSolarInstalledCapacityCompanies_kW;
+	Double rooftopSolarInstalledCapacityCompanies_kW;
 	Double rooftopSolarInstalledCapacityHouses_kW;
-	double rooftopSolarPotentialCompanies_kW;
-	double rooftopSolarPotentialHouses_kW;
+	Double rooftopSolarPotentialCompanies_kW;
+	Double rooftopSolarPotentialHouses_kW;
 
 	//Production
 	List<WindfarmData> windfarms;

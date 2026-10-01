@@ -30,6 +30,15 @@
         CustomGcKind,
         CustomGcSettings,
     } from "../../customGc.svelte"
+    import {
+        ElectricitySliderIds as _ElectricitySliderIds,
+        HeatSliderIds as _HeatSliderIds,
+        MobilitySliderIds as _MobilitySliderIds,
+    } from "lux-shared"
+
+    const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
+    const HeatSliderIds = _HeatSliderIds.getInstance()
+    const MobilitySliderIds = _MobilitySliderIds.getInstance()
 
     let {
         /** The `GET /catalog` payload as parsed JSON — a plain object, not the Kotlin `CatalogResponse`. */
@@ -214,6 +223,58 @@
     }
     const LOCAL_SECTION_PAGE = "el_collective"
 
+    const SLIDER_SECTION_KEY: Record<string, LabelKey> = {
+        [ElectricitySliderIds.REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [ElectricitySliderIds.REGION_HOUSEHOLD_ROOFTOP_PV_PCT]:
+            "controls.section.solar",
+        [ElectricitySliderIds.REGION_WIND_SMALL_NB]: "controls.section.wind",
+        [HeatSliderIds.REGION_HOUSEHOLD_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_COMPANY_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_INDUSTRY_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_AGRICULTURE_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_HOUSEHOLD_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_COMPANY_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_AGRICULTURE_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [MobilitySliderIds.REGION_HOUSEHOLD_MOBILITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [MobilitySliderIds.REGION_HOUSEHOLD_CARS_ELECTRIC_PCT]:
+            "controls.section.personalCars",
+        [MobilitySliderIds.REGION_COMPANY_MOBILITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [MobilitySliderIds.REGION_COMPANY_VEHICLES_ELECTRIC_PCT]:
+            "controls.section.companyVehicles",
+    }
+    const isRegionGroup = (id: string) => id.includes("_region_")
+
+    const ENUM_LAYOUT: Record<string, string> = {
+        region_ems: "radio",
+    }
+
+    let radioWarnings = $state<Record<string, boolean>>({})
+    const isDisplayOnlyOption = (def: any, index: number) =>
+        (def.disabledOptions ?? []).includes(index)
+    function pickRadio(def: any, index: number) {
+        if (isDisplayOnlyOption(def, index)) {
+            radioWarnings[def.id] = true
+            return
+        }
+        radioWarnings[def.id] = false
+        if (index !== sliderValues[def.id]) {
+            sliderValues[def.id] = index
+            oncommit?.(def.id, index)
+        }
+    }
+
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
@@ -295,7 +356,7 @@
     const defaultPages = $derived.by(() => {
         const real = current?.groups ?? []
         const extra =
-            real.length === 0
+            !real.some((g: any) => !isRegionGroup(g.id))
                 ? []
                 : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
                       (p: any) => !real.some((g: any) => g.id === p.id),
@@ -720,6 +781,11 @@
                     </p>
                 {/if}
                 {#each page.sliders ?? [] as def (def.id)}
+                    {#if SLIDER_SECTION_KEY[def.id]}
+                        <p class="z1-section" data-testid="z1-section">
+                            {t(SLIDER_SECTION_KEY[def.id])}
+                        </p>
+                    {/if}
                     <div class="z1-ctl">
                         {#if def.kind === "CHECKBOX"}
                             <div class="z1-ctl-main">
@@ -729,6 +795,48 @@
                                     oninput={oncommit}
                                     disabled={busy || !!def.disabled}
                                 />
+                            </div>
+                            <div class="z1-ctl-info">
+                                <InfoPopover
+                                    title={def.label}
+                                    info={sliderInfo(def)}
+                                />
+                            </div>
+                        {:else if def.kind === "ENUM" && ENUM_LAYOUT[def.id] === "radio"}
+                            <div class="z1-ctl-main">
+                                <div class="z1-radio-label">{def.label}</div>
+                                <SegmentedControl
+                                    as="radio"
+                                    layout="column"
+                                    size="sm"
+                                    ariaLabel={def.label}
+                                    testid="z1-radio"
+                                    value={sliderValues[def.id]}
+                                    disabled={busy || !!def.disabled}
+                                    onselect={(index) => pickRadio(def, index)}
+                                    options={(def.options ?? []).map(
+                                        (label: string, index: number) => ({
+                                            value: index,
+                                            label,
+                                            icon: isDisplayOnlyOption(
+                                                def,
+                                                index,
+                                            )
+                                                ? "lock"
+                                                : undefined,
+                                            testid: "z1-radio-option",
+                                        }),
+                                    )}
+                                />
+                                {#if radioWarnings[def.id] && def.optionReason}
+                                    <p
+                                        class="z1-radio-warning"
+                                        role="alert"
+                                        data-testid="z1-radio-warning"
+                                    >
+                                        {def.optionReason}
+                                    </p>
+                                {/if}
                             </div>
                             <div class="z1-ctl-info">
                                 <InfoPopover
@@ -1006,6 +1114,22 @@
     .z1-ctl-info {
         flex: none;
         padding-top: 2px;
+    }
+    .z1-radio-label {
+        margin-bottom: var(--lux-space-1);
+        font-size: var(--lux-text-sm);
+        font-weight: 600;
+        color: var(--lux-text);
+    }
+    .z1-radio-warning {
+        margin-top: var(--lux-space-2);
+        padding: var(--lux-space-2) var(--lux-space-3);
+        border-left: 3px solid var(--lux-warning-fg);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-warning-bg);
+        font-size: var(--lux-text-xs);
+        line-height: 1.4;
+        color: var(--lux-text);
     }
 
     /* Sub-heading inside a page. Pulled up by half the body's gap so it hugs the block of sliders it

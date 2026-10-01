@@ -56,7 +56,6 @@ public class GCNeighbourhoodDataReader {
 		Map<String, RegionScenarioData> scenarioByNeighbourhood = scenarioDataReader.read(dataDir, project);
 		Map<String, List<SolarfarmData>> solarByNeighbourhood = groupByNeighbourhood(solarfarms, SolarfarmData::neighbourhoodcode);
 		Map<String, List<WindfarmData>> windByNeighbourhood = groupByNeighbourhood(windfarms, WindfarmData::neighbourhoodcode);
-		//Op identiteit, niet op waarde: twee identieke installaties zijn twee installaties.
 		Set<SolarfarmData> claimedSolar = Collections.newSetFromMap(new IdentityHashMap<>());
 		Set<WindfarmData> claimedWind = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -107,7 +106,7 @@ public class GCNeighbourhoodDataReader {
 				.surfaceAreaWater_ha(orZero(r.getDoubleN("surfaceareawater_ha")))
 				.municipalityName(r.getString("municipalityname"))
 				.municipalityCode(r.getString("municipalitycode"))
-				.isBusinessPark(orFalse(r.getBooleanN("isbusinesspark")))
+				.isBusinessPark(r.getBooleanN("isbusinesspark"))
 				.nbOfHouseholds(orZero(r.getIntN("nbofhouseholds")))
 				.population(orZero(r.getIntN("population")))
 				.housingStock(orZero(r.getIntN("housingstock")))
@@ -135,10 +134,10 @@ public class GCNeighbourhoodDataReader {
 
 				.gridCapacityDelivery_kW(orZero(r.getDoubleN("gridcapacitydelivery_kw")))
 				.gridCapacityFeedIn_kW(orZero(r.getDoubleN("gridcapacityfeedin_kw")))
-				.rooftopSolarInstalledCapacityCompanies_kW(orZero(r.getDoubleN("rooftopsolarinstalledcapacitycompanies_kw")))
+				.rooftopSolarInstalledCapacityCompanies_kW(r.getDoubleN("rooftopsolarinstalledcapacitycompanies_kw"))
 				.rooftopSolarInstalledCapacityHouses_kW(r.getDoubleN("rooftopsolarinstalledcapacityhouses_kw"))
-				.rooftopSolarPotentialCompanies_kW(orZero(r.getDoubleN("rooftopsolarpotentialcompanies_kw")))
-				.rooftopSolarPotentialHouses_kW(orZero(r.getDoubleN("rooftopsolarpotentialhouses_kw")))
+				.rooftopSolarPotentialCompanies_kW(r.getDoubleN("rooftopsolarpotentialcompanies_kw"))
+				.rooftopSolarPotentialHouses_kW(r.getDoubleN("rooftopsolarpotentialhouses_kw"))
 
 				.windfarms(windfarms)
 				.solarfarms(solarfarms)
@@ -210,6 +209,4 @@ public class GCNeighbourhoodDataReader {
 	private static double orZero(Double v) { return v == null ? 0.0 : v; }
 
 	private static int orZero(Integer v) { return v == null ? 0 : v; }
-
-	private static boolean orFalse(Boolean v) { return v != null && v; }
 }
