@@ -1,11 +1,11 @@
-// The results panel's chart registry, driving a 3-mode header:
-//   • up to 3 mode buttons — Energy (always shown), Financial and Sustainability (only when their chart
+// The results panel's chart registry, driving the menu of the results column:
+//   • up to 3 category tabs — Energy (always shown), Financial and Sustainability (only when their chart
 //     list is non-empty), in that order.
-//   • a fixed pool of 6 chart-slot buttons, re-labelled per mode.
-//   • Energy always forces the profiles chart into slot 1.
+//   • Energy always puts the profiles chart first.
 //
 // Everything below is data: screens are registry-driven, never hardcoded markup. A project overrides
-// `CHART_SELECTION` by calling `configureResults({ chartSelection })` once (see App.svelte).
+// `CHART_SELECTION` through `configureResults({ chartSelection })`. App.svelte calls it with the project's
+// selection, and again whenever another dataset opens, since a dataset can have a selection of its own.
 //
 // `available` marks whether the engine already serializes data for that chart; charts that don't yet render
 // an honest "no data yet" state instead. This file is the single source of truth for what the panel shows.
@@ -30,9 +30,6 @@ export const MODES: readonly ModeDef[] = [
         icon: "leaf",
     },
 ] as const
-
-/** The header has exactly this many chart buttons, in every mode. */
-export const MAX_CHART_SLOTS = 6
 
 export interface ChartDef {
     /** stable id, also the key the render layer switches on */
@@ -213,15 +210,21 @@ export const CHARTS: readonly ChartDef[] = [
     },
 ] as const
 
-/**
- * Which charts each mode asks for, in the order the buttons should appear. Storage, Balance, Devices, GTO
- * and Simultaneity stay in CHARTS above — the registry still knows them, and adding their id back here is
- * the one edit that returns them to the header — but they aren't currently offered.
- */
+/** Which charts each mode offers, in the order the menu shows them. */
 const DEFAULT_CHART_SELECTION: Readonly<
     Record<ResultsMode, readonly string[]>
 > = {
-    energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
+    energy: [
+        "profielen",
+        "aansluitingen",
+        "netbelasting",
+        "sankey",
+        "batteries",
+        "balans",
+        "apparaten",
+        "gto",
+        "gelijktijdigheid",
+    ],
     economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
     sustainability: ["co2"],
 } as const
@@ -229,8 +232,11 @@ const DEFAULT_CHART_SELECTION: Readonly<
 export let CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> =
     DEFAULT_CHART_SELECTION
 
+/** Which charts each category offers, in menu order. A category with an empty list is hidden. */
+export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
+
 export interface ConfigureResultsOptions {
-    chartSelection?: Partial<Record<ResultsMode, readonly string[]>>
+    chartSelection?: ChartSelection
 }
 
 /** Merges a project's chart-selection override onto the defaults (full replacement per mode) and
@@ -240,8 +246,7 @@ export function configureResults(options: ConfigureResultsOptions = {}): void {
         ...DEFAULT_CHART_SELECTION,
         ...(options.chartSelection || {}),
     }
-    loadedCache.clear()
-    overflowCache.clear()
+    chartCache.clear()
 }
 
 const byId: ReadonlyMap<string, ChartDef> = new Map(
@@ -256,7 +261,7 @@ export function chartById(id: string): ChartDef | undefined {
  * Which fields of the results payload each chart draws — the join between this registry and the scope block
  * the server sends (`ResultsData.scope.notApplicable`, which names payload FIELDS, not charts).
  *
- * The server describes its own payload; this table turns that into "which buttons go dark". Keeping the
+ * The server describes its own payload; this table turns that into "which charts it cannot draw". Keeping the
  * mapping here rather than server-side is the point: the server has no business knowing the chart registry,
  * and the registry is the one place that decides what a screen offers (issue #5).
  *
@@ -292,21 +297,19 @@ export function chartsNotApplicable(
 }
 
 /**
- * The charts actually loaded into a mode's 6 slots:
+ * The charts of one mode, in menu order:
  *  1. unknown ids and charts belonging to another mode are dropped with a console error rather than
  *     thrown, so a bad id can't blank the screen;
- *  2. Energy forces 'profielen' into slot 1;
- *  3. never more than MAX_CHART_SLOTS; surplus charts are dropped from the tail.
+ *  2. Energy puts 'profielen' first.
  */
-const loadedCache = new Map<ResultsMode, readonly ChartDef[]>()
-const overflowCache = new Map<ResultsMode, readonly ChartDef[]>()
+const chartCache = new Map<ResultsMode, readonly ChartDef[]>()
 const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
     energy: "Energy",
     economic: "Economic",
     sustainability: "Sustainability",
 }
 
-function build(mode: ResultsMode): void {
+function build(mode: ResultsMode): readonly ChartDef[] {
     const out: ChartDef[] = []
     for (const id of CHART_SELECTION[mode] ?? []) {
         const def = byId.get(id)
@@ -336,43 +339,27 @@ function build(mode: ResultsMode): void {
             }
         }
     }
-    // The 6-slot rule still decides what goes in the header's six buttons, but what falls out is returned
-    // as an overflow list rather than silently dropped, so the panel can render it in a labelled second row.
-    const overflow =
-        out.length > MAX_CHART_SLOTS ? out.splice(MAX_CHART_SLOTS) : []
-    loadedCache.set(mode, out)
-    overflowCache.set(mode, overflow)
+    return out
 }
 
-/** The charts in the mode's six header buttons. */
-export function loadedCharts(mode: ResultsMode): readonly ChartDef[] {
-    // Memoised: the selection is static and only needs computing once.
-    if (!loadedCache.has(mode)) {
-        build(mode)
-    }
-    return loadedCache.get(mode) ?? []
-}
-
-/** The charts the 6-slot rule pushed out of the header. Empty for a mode that fits within 6. */
-export function overflowCharts(mode: ResultsMode): readonly ChartDef[] {
-    if (!overflowCache.has(mode)) {
-        build(mode)
-    }
-    return overflowCache.get(mode) ?? []
-}
-
-/** Every chart of a mode that the user can actually reach: the six slots plus the overflow row. */
+/** Every chart of a mode that the menu offers. */
 export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
-    return [...loadedCharts(mode), ...overflowCharts(mode)]
+    // Memoised: the selection is static and only needs computing once.
+    let charts = chartCache.get(mode)
+    if (!charts) {
+        charts = build(mode)
+        chartCache.set(mode, charts)
+    }
+    return charts
 }
 
 /**
- * Which mode buttons the header shows, in add-order: Energy always, Economic and Sustainability only
+ * Which category tabs the menu shows, in add-order: Energy always, Economic and Sustainability only
  * when their chart list is non-empty — an unserved mode simply doesn't appear.
  */
 export function activeModes(): readonly ModeDef[] {
     return MODES.filter(
-        (mode) => mode.id === "energy" || loadedCharts(mode.id).length > 0,
+        (mode) => mode.id === "energy" || reachableCharts(mode.id).length > 0,
     )
 }
 

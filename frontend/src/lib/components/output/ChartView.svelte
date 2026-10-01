@@ -2,8 +2,8 @@
     // -- ONE CHART, AND EVERYTHING NEEDED TO READ IT ----------------------------------------------------------
     // The picture the results column shows, lifted out of it so there is exactly one of them. Given a payload
     // and a `Sel` -- mode, chart, view, page, carrier, period -- this draws the title, the sub-line that says
-    // what you are looking at, its Kengetallen, the reading tools (aflezen/zoomen/verschuiven, the shared
-    // y-axis, the CSV export, the info button), the chart itself and its legends.
+    // what you are looking at, its Kengetallen, the reading tools (the shared y-axis, the CSV export, the info
+    // button), the chart itself, its legends and, on a year view, the time bar.
     //
     // WHY IT IS ITS OWN COMPONENT (issue #197). The Bedrijfsportaal's chart board puts several of these side
     // by side, and the issue asks for "the exact same chart/view UI/UX as the results section of the main
@@ -11,9 +11,8 @@
     //
     // WHAT IT DOES NOT OWN: the selection. `sel` comes in, and nothing here writes it -- the bar above
     // (ResultsBar.svelte) is the one way to change what is being looked at. The state that IS this picture's
-    // own stays here: which legend rows are switched off, the pointer mode, the zoom window, the y-lock and
-    // the CAPEX asset dialog. Those belong to the picture in front of the reader and are dropped whenever it
-    // is replaced.
+    // own stays here: which legend rows are switched off, the zoom window, the y-lock and the CAPEX asset
+    // dialog. Those belong to the picture in front of the reader and are dropped whenever it is replaced.
     //
     // HOW TALL THE GRAPHS ARE -- `fit`:
     //   'dock'   the results column: the window is fixed and the graphs give, so the fit solves for the rail
@@ -24,6 +23,17 @@
     import { tick, untrack } from "svelte"
     import ChartPanel from "./ChartPanel.svelte"
     import ChartLegend from "./ChartLegend.svelte"
+    import ExportMenu from "./ExportMenu.svelte"
+    import TimeBar from "./TimeBar.svelte"
+    import {
+        cardPhoto,
+        chartsCsv,
+        chartsIn,
+        csvNum,
+        downloadCsv,
+        downloadPng,
+        fileStem,
+    } from "../../chartExport"
     import KeyFigures from "./KeyFigures.svelte"
     import type { KeyFigureRow } from "./keyFigures"
     import InfoPopover from "../common/InfoPopover.svelte"
@@ -84,13 +94,14 @@
         hasYearFlows,
         hasYearFlowsDaily,
         yearFlowsZoomable,
-        timeBarRoom,
         assetFlowLabel,
         assetFlowColorVar,
         weekFlowsOption,
         dayFlowsOption,
         weekFlowSeries,
         hasWeekFlows,
+        drawnYExtent,
+        pinnedXWindow,
         type NetLoadMode,
         type WeekSlice,
         type TotalsCarrier,
@@ -180,9 +191,25 @@
     const scopeKind = $derived<string>(data.scope?.kind ?? "model")
     const isAreaScope = $derived(scopeKind === "model")
     const scopeId = $derived<string>(data.scope?.id ?? "")
-    /** Charts this scope cannot answer -- the head's mark falls back through the same rule the bar uses. */
+    /** Charts this scope cannot answer. They say what to select instead of drawing a chart. */
     const scopeDead = $derived<ReadonlySet<string>>(
         chartsNotApplicable(data.scope?.notApplicable ?? []),
+    )
+    // The two cost charts of one connection say it in their own branch below.
+    const scopeGap = $derived<{ title: LabelKey; note: LabelKey } | null>(
+        !scopeDead.has(sel.chart)
+            ? null
+            : scopeKind === "node"
+              ? {
+                    title: "rc.scopeDead.nodeTitle",
+                    note: "rc.scopeDead.nodeNote",
+                }
+              : sel.chart === "gto"
+                ? {
+                      title: "rc.scopeDead.groupTitle",
+                      note: "rc.scopeDead.groupNote",
+                  }
+                : null,
     )
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
@@ -214,11 +241,12 @@
     }
 
     // ---- data windows for the current selection ------------------------------------------------------------
-    // The range comes from the chart's own time bar. yearBalanceOption ships a dataZoom slider under its
-    // axis; that bar is the control, and ChartPanel reports where its handles stand. Everything the column
-    // prints for Import/Export — the key figures and the Showing sentence — reads that range, so the
-    // numbers can never describe a different stretch than the picture.
+    // The range of a year view comes from its time bar, and a zoom or pan on one of its charts moves it too.
+    // Everything the column prints for Import/Export — the key figures and the Showing sentence — reads that
+    // range, so the numbers can never describe a different stretch than the picture.
     let chartRange = $state<{ min: number; max: number } | null>(null)
+    // Where a pan that is still going on has moved the window. The charts follow it without being rebuilt.
+    let liveRange = $state<{ min: number; max: number } | null>(null)
     $effect(() => {
         void sel.chart
         void sel.view
@@ -227,6 +255,7 @@
         void sel.period
         void data
         chartRange = null
+        liveRange = null
     })
 
     const winFull = $derived(
@@ -322,6 +351,10 @@
     // leaves Live on week/day, and of those two reading views only this one draws the dem/sol panels at all
     // (Import/Export draws the balance panel, off yearBalance_kW, which already worked).
     const profIsYear = $derived(sel.period === "jaar")
+    // Live has no graph yet: only the title, the sub-line and the tools.
+    const liveProfile = $derived(
+        sel.chart === "profielen" && sel.period === "live",
+    )
     /** Do the two panels draw the YEAR profile rather than a week slice? */
     const profYearPanels = $derived(profIsYear && profPage === "consprod")
     const yearFlowsAvailable = $derived(hasYearFlows(data.assetFlows))
@@ -545,10 +578,9 @@
         v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v)
     let heatScale = $state<HeatScaleId>("max")
 
-    // The two pointer tools, on the two Profielen views that draw a curve over time.
-    let pointerMode = $state<"read" | "zoom" | "pan">("read")
-    // The zoomed x range lives here, not in the chart, so the two panels of Consumptie/Productie show the same
-    // stretch. Any change of what is being drawn drops it — a range from last week's curve means nothing here.
+    // The zoomed x range of a week or day view lives here, not in the chart, so the two panels of
+    // Consumptie/Productie show the same stretch. Any change of what is being drawn drops it — a range from
+    // last week's curve means nothing here.
     let xWindow = $state<{ min: number; max: number } | null>(null)
     $effect(() => {
         void sel.chart
@@ -559,16 +591,42 @@
         void data
         xWindow = null
     })
-    // The read/zoom/pan tools follow the picture in front of them. On the YEAR profile that means they follow
-    // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so the tools are not
-    // offered rather than offered and inert.
-    const hasPointerTools = $derived(
+    // Zoom and pan follow the picture in front of them. On the YEAR profile that means they follow
+    // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so there is no zoom.
+    const profZoomable = $derived(
         sel.chart === "profielen"
             && (profPage === "imexp" || profPage === "consprod")
             && profHasSeries
             && !profYearGap
             && (!profYearPanels || yearZoomable),
     )
+    const balansYear = $derived(sel.chart === "balans" && sel.view !== "maand")
+    const yearWindowed = $derived((profZoomable && profIsYear) || balansYear)
+    const yearRange = $derived(liveRange ?? chartRange)
+    // Reading a whole year of values per time step is slow, so it waits until a month or less is on screen.
+    const READ_MAX_SPAN_H = 31 * 24
+    const yearReading = $derived(
+        !yearWindowed
+            || yearDaily
+            || (chartRange ? chartRange.max - chartRange.min : 8760)
+                <= READ_MAX_SPAN_H,
+    )
+    function onYearWindow(
+        w: { min: number; max: number } | null,
+        live: boolean,
+    ): void {
+        if (live) {
+            liveRange = w
+        } else {
+            liveRange = null
+            chartRange = w
+        }
+    }
+    const onWeekWindow = (w: { min: number; max: number } | null): void => {
+        xWindow = w
+    }
+    // The plot edges of the chart just above the time bar, so the handles line up with it.
+    let barEdges = $state({ left: 90, right: 16 })
 
     // ---- Flows ----------------------------------------------------------------------------------------------
     const flowRows = $derived(
@@ -635,30 +693,8 @@
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
     const gcCosts = $derived<CostsData | null>(data.costs ?? null)
 
-    // ---- exports (CSV; the PNG lives on every chart via ChartPanel) ------------------------------------------
-    const scenarioStem = $derived(
-        (scenarioName || "export")
-            .replace(/[^\w.-]+/g, "-")
-            .replace(/^-+|-+$/g, ""),
-    )
-    function downloadBlobCsv(rows: string, name: string): void {
-        const BOM = String.fromCharCode(0xfeff)
-        const blob = new Blob([BOM + rows], { type: "text/csv;charset=utf-8" })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = name
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        URL.revokeObjectURL(url)
-    }
-    function csvNum(v: number, decimals = 6): string {
-        if (v == null || !isFinite(v)) {
-            return ""
-        }
-        return String(Math.round(v * 10 ** decimals) / 10 ** decimals)
-    }
+    // ---- exports --------------------------------------------------------------------------------------------------
+    const scenarioStem = $derived(fileStem(scenarioName || "export"))
     function exportQuarterHourCsv(): void {
         const src = data.yearBalance_kW || []
         const step = timeStep
@@ -667,7 +703,7 @@
             lines[i] =
                 `${csvNum(i * step)},${csvNum(src[i])},${src[i] < 0 ? "teruglevering" : "afname"}`
         }
-        downloadBlobCsv(
+        downloadCsv(
             "uur_van_jaar,netto_kW,richting\r\n" + lines.join("\r\n"),
             `lux-kwartierwaarden-balans-${scenarioStem}.csv`,
         )
@@ -694,37 +730,54 @@
         const body = (data.gridConnections ?? [])
             .map((r) => cols.map((c) => esc(r[c[0]])).join(","))
             .join("\r\n")
-        downloadBlobCsv(
+        downloadCsv(
             header + "\r\n" + body,
             `lux-aansluitingen-${scenarioStem}.csv`,
         )
     }
-    const csvAction = $derived.by<{ run: () => void; title: string } | null>(
-        () => {
-            // Totals exports the connection table — which only the area HAS. A single connection or a building total
-            // is not a table of connections, so at those scopes the same button exports what that scope does have:
-            // its own quarter-hour balance. The chart itself is unaffected; it draws from `sankey`, which every
-            // scope carries. (See CHART_NEEDS in results.ts for why Totals is the one chart the scope veto skips.)
-            if (sel.chart === "aansluitingen") {
-                return isAreaScope
-                    ? { run: exportGcCsv, title: t("results.export.tableCsv") }
-                    : {
-                          run: exportQuarterHourCsv,
-                          title: t("results.export.quarterCsv"),
-                      }
-            }
-            if (
-                sel.chart === "balans"
-                || (sel.chart === "profielen" && profPage === "imexp")
-            ) {
-                return {
-                    run: exportQuarterHourCsv,
-                    title: t("results.export.quarterCsv"),
+    const exportStem = $derived(
+        fileStem(
+            `lux-${cellValue("mode", sel, ctx)}-${chartDef ? t(chartDef.labelKey) : sel.chart}-${scenarioName || "export"}`,
+        ),
+    )
+    async function exportPhoto(): Promise<void> {
+        const card = cardEl
+        const title = chartDef
+            ? `${cellValue("mode", sel, ctx)} · ${t(chartDef.labelKey)}`
+            : ""
+        const photo = card ? await cardPhoto(card, title, sentTitle) : null
+        if (photo) {
+            downloadPng(photo, `${exportStem}.png`)
+        }
+    }
+    // Asked when the export menu opens. Totals exports the connection table, which only the area has; a single
+    // connection or a building total exports its own quarter-hour balance instead.
+    function exportActions(): {
+        data: (() => void) | null
+        photo: (() => void) | null
+    } {
+        const card = cardEl
+        const drawn = card ? chartsIn(card).length > 0 : false
+        let dataAction: (() => void) | null = null
+        if (sel.chart === "profielen") {
+            dataAction = canExportProfiles ? () => (exportOpen = true) : null
+        } else if (sel.chart === "aansluitingen") {
+            dataAction = isAreaScope ? exportGcCsv : exportQuarterHourCsv
+        } else if (sel.chart === "balans" || sel.view === "heatmap") {
+            dataAction = exportQuarterHourCsv
+        } else if (drawn && card) {
+            dataAction = () => {
+                const text = chartsCsv(card)
+                if (text) {
+                    downloadCsv(text, `${exportStem}.csv`)
                 }
             }
-            return null
-        },
-    )
+        }
+        return {
+            data: dataAction,
+            photo: drawn ? () => void exportPhoto() : null,
+        }
+    }
 
     // ---- key figures ------------------------------------------------------------------------------------------
     // `featured` marks the two to four figures that ARE the chart; `KeyFigures` gives those a card at the top
@@ -1136,17 +1189,20 @@
                 colorVar: cv.colorVar,
                 toggle: seriesName.ldc(cv.key),
             }))
+            // The same colour and line as the limit on the chart: solid when contracted, dashed when estimated.
             if (capDel != null && capDel > 0) {
                 rows.push({
                     label: seriesName.capDelivery(capDelKnown),
-                    cls: "rc-mark--dash",
+                    cls: capDelKnown ? "rc-mark--line" : "rc-mark--dash",
+                    colorVar: "--dv-cap",
                     toggle: seriesName.capDelivery(capDelKnown),
                 })
             }
             if (capFeed != null && capFeed > 0) {
                 rows.push({
                     label: seriesName.capFeedin(capFeedKnown),
-                    cls: "rc-mark--dash",
+                    cls: capFeedKnown ? "rc-mark--line" : "rc-mark--dash",
+                    colorVar: "--dv-cap",
                     toggle: seriesName.capFeedin(capFeedKnown),
                 })
             }
@@ -1204,6 +1260,11 @@
             ? hiddenSeries.filter((n) => n !== name)
             : [...hiddenSeries, name]
     }
+    // The series under a hovered legend row. Its chart greys out the other series, unless the row is switched off.
+    let legendHover = $state<string | null>(null)
+    const focusSeries = $derived(
+        legendHover && !isOff(legendHover) ? legendHover : null,
+    )
     /**
      * Which series each PROFILE panel draws. Profielen is the one chart that spreads its legend over more than
      * one panel — "Verbruik" is a whole panel of its own, not a curve inside the panel below it — so this
@@ -1252,46 +1313,37 @@
     const panelHas = (key: string): boolean =>
         (PANEL_SERIES[key] ?? []).length > 0
 
-    // One y-axis for consumption and production, or each its own. By default each panel scales to its own
-    // maximum, which reads the SHAPE of each half most sharply, but says nothing about their ratio relative
-    // to each other — two equally tall peaks can represent very different numbers. Locked, both panels get
-    // 0..the same maximum, so the smaller half is visibly smaller. Neither reading is "correct"; it's a
-    // toggle, off by default.
-    let yLock = $state(false)
+    // One y-axis for consumption and production, or each its own. By default both panels get 0..the same
+    // maximum, so the smaller half is visibly smaller. The button turns that off, and each panel then scales
+    // to its own maximum, which reads the SHAPE of each half most sharply.
+    let yLock = $state(true)
     /** Only lockable when there really are two panels to line up. */
     const canLockY = $derived(
         sel.chart === "profielen"
             && profPage === "consprod"
+            && !liveProfile
             && panelHas("dem")
             && panelHas("sol"),
     )
-    // If a change takes one of the panels away (legend off, chart switched), the lock must not stay on:
-    // otherwise the pair would come back locked next time with nobody having asked for it.
+    // When the pair goes away (chart switched), it comes back aligned again.
     $effect(() => {
-        if (!canLockY && yLock) {
-            yLock = false
+        if (!canLockY && !yLock) {
+            yLock = true
         }
     })
 
     /**
      * One profile panel's option — the chain the two panels below already used, now in one place so
-     * consumption and production are guaranteed to build through the same branch. `bar` only matters on the
-     * year chart, where the production half carries the time bar and consumption follows its window.
+     * consumption and production are guaranteed to build through the same branch.
      */
     // `xWindow` is the pair's shared zoom, in the chart's own x units, so the week and day axes step down to
     // the clock on a drag exactly as the year axis does. The year branch reads `chartRange` instead: its
-    // window comes from the time bar under the supply panel, not from a pinned axis.
+    // window comes from the time bar under the view.
     function profOption(
         kind: "consumption" | "production",
     ): Record<string, unknown> {
         if (profYearPanels) {
-            return yearFlowsOption(
-                data.assetFlows,
-                kind,
-                chartRange,
-                kind === "production",
-                yearDaily,
-            )
+            return yearFlowsOption(data.assetFlows, kind, chartRange, yearDaily)
         }
         const w0 = profWeekStartH
         if (splitOn) {
@@ -1310,85 +1362,46 @@
     }
 
     /**
-     * The highest point an option actually DRAWS — not the highest series value: these panels stack (per
-     * device or per connection), so the visible top is the SUM per x, not the tallest single band. Series
-     * without a `stack` count on their own. All profile series here are >= 0 (the stacking builders take
-     * `Math.abs`), so the bottom is always 0 and only the top needs computing.
-     */
-    function optionTop(o: Record<string, unknown> | null | undefined): number {
-        const series =
-            (o as { series?: Array<Record<string, unknown>> } | null)?.series
-            ?? []
-        let top = 0
-        const stacks = new Map<string, Map<number, number>>()
-        for (const s of series) {
-            const stack = typeof s.stack === "string" ? s.stack : null
-            for (const p of (s.data as Array<[number, number] | number>)
-                ?? []) {
-                const x = Array.isArray(p) ? p[0] : 0
-                const v = Array.isArray(p) ? p[1] : p
-                if (!Number.isFinite(v)) {
-                    continue
-                }
-                if (stack == null) {
-                    if (v > top) {
-                        top = v
-                    }
-                    continue
-                }
-                let m = stacks.get(stack)
-                if (!m) {
-                    m = new Map()
-                    stacks.set(stack, m)
-                }
-                const sum = (m.get(x) ?? 0) + v
-                m.set(x, sum)
-                if (sum > top) {
-                    top = sum
-                }
-            }
-        }
-        return top
-    }
-
-    /**
-     * A round number above `v`, from the same family ECharts itself picks from (1 / 2 / 2.5 / 5 / 10 times
-     * a power of ten). Setting `max: top` directly would produce tick labels like "287 kW"; this keeps the
-     * axis readable and gives the peak a little headroom.
-     */
-    function niceTop(v: number): number | null {
-        if (!(v > 0) || !Number.isFinite(v)) {
-            return null
-        }
-        const pow = 10 ** Math.floor(Math.log10(v))
-        const n = v / pow
-        const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10
-        return step * pow
-    }
-
-    /**
-     * The two profile options as the panels draw them. Both are built here exactly once (the panels get the
-     * result, not the builder), and when the lock is on, both get the same 0..max.
+     * The two profile options as the panels draw them. Both are built here exactly once: the panels get the
+     * result, not the builder.
      */
     const profPair = $derived.by(() => {
         if (sel.chart !== "profielen" || profPage !== "consprod") {
             return null
         }
-        const dem = panelHas("dem") ? profOption("consumption") : null
-        const sol = panelHas("sol") ? profOption("production") : null
-        if (yLock && dem && sol) {
-            const max = niceTop(Math.max(optionTop(dem), optionTop(sol)))
-            if (max != null) {
-                for (const o of [dem, sol]) {
-                    o.yAxis = {
-                        ...(o.yAxis as Record<string, unknown>),
-                        min: 0,
-                        max,
-                    }
-                }
-            }
+        return {
+            dem: panelHas("dem") ? profOption("consumption") : null,
+            sol: panelHas("sol") ? profOption("production") : null,
         }
-        return { dem, sol }
+    })
+    /**
+     * With one y-axis, both panels fit their axis around the same points: the lowest and the highest of the
+     * two, over the stretch on screen. Both round it the same way, so their grid lines line up too.
+     */
+    const pairExtent = $derived.by(() => {
+        if (!yLock || !profPair?.dem || !profPair?.sol) {
+            return null
+        }
+        const zoom = profZoomable
+            ? profYearPanels
+                ? yearRange
+                : xWindow
+            : null
+        const extents = [profPair.dem, profPair.sol]
+            .map((one) =>
+                drawnYExtent(one, zoom ?? pinnedXWindow(one), hiddenSeries),
+            )
+            .filter(
+                (extent): extent is { min: number; max: number } =>
+                    extent != null,
+            )
+        if (extents.length === 0) {
+            return null
+        }
+        return {
+            min: Math.min(...extents.map((extent) => extent.min)),
+            max: Math.max(...extents.map((extent) => extent.max)),
+        }
     })
     // Another chart draws other series, so a switch left standing would hide something the reader never chose to
     // hide. The toggles belong to the picture in front of them and are dropped when it is replaced.
@@ -1399,6 +1412,7 @@
         void sel.carrier
         void splitOn
         hiddenSeries = []
+        legendHover = null
     })
 
     // ---- the sentence, which is now the chart's sub-line ------------------------------------------------------
@@ -1548,8 +1562,7 @@
      *
      * Sibling panels that stack the SAME quantity on the SAME x axis are read against each other, so an
      * unequal frame misleads the eye: a bigger number drawn in a shorter box reads as the smaller one.
-     * Panels here therefore never get an independent height — equal frames, equal reading. The panel that also
-     * carries the time bar is drawn taller by the bar's room (`timeBarRoom`), so the graphs stay equal.
+     * Panels here therefore never get an independent height — equal frames, equal reading.
      *
      * The budget is kept per view (one number, not one per panel), so its panels can never drift apart
      * from each other again; only the split between siblings changes with how many panels are shown.
@@ -1805,14 +1818,10 @@
      * THE SHADOW SWITCH, offered on Profielen with Periode Live and nowhere else — and only in the results
      * column, since a card on the portal's board has no map beside it to cast them on.
      *
-     * Live is still struck through in the period list, so today nobody can reach this; the switch and the
-     * rules behind it are ready for the day it opens. The column also tells the clock whether Live is the
-     * picture on screen, because the shadows only show while it is: leave Live and they hide, come back
-     * and they are as you left them. A hovered option is not a choice, so a preview writes nothing.
+     * The column also tells the clock whether Live is the picture on screen, because the shadows only show
+     * while it is: leave Live and they hide, come back and they are as you left them. A hovered option is
+     * not a choice, so a preview writes nothing.
      */
-    const liveProfile = $derived(
-        sel.chart === "profielen" && sel.period === "live",
-    )
     const canShadows = $derived(fit === "dock" && liveProfile)
     const shadowTitle = $derived(
         tf("rc.tool.shadows", { speed: formatSpeed(SHADOW_MAX_SPEED) }),
@@ -1852,15 +1861,16 @@
         exportOpen = false
     })
 
+    // Live has nothing drawn to export, and CAPEX draws no chart.
+    const canExport = $derived(!liveProfile && sel.chart !== "capexOpex")
+
     let toolsWidth = $state(0)
     const hasTools = $derived(
-        hasPointerTools
-            || canLockY
+        canLockY
             || canSwitchYearResolution
-            || csvAction != null
+            || canExport
             || chartInfo != null
-            || canShadows
-            || canExportProfiles,
+            || canShadows,
     )
 
     /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
@@ -1879,10 +1889,12 @@
     {#if chartDef}
         <header class="rc-head">
             <span class="rc-headmark" aria-hidden="true">
-                {@html icon(chartIconOf(sel.chart, sel.mode, scopeDead), 22)}
+                {@html icon(chartIconOf(sel.chart, sel.mode), 22)}
             </span>
             <span class="rc-heads">
-                <h2 class="rc-title">{t(chartDef.labelKey)}</h2>
+                <h2 class="rc-title">
+                    {cellValue("mode", sel, ctx)} · {t(chartDef.labelKey)}
+                </h2>
                 <!-- THE SUB-LINE IS THE SENTENCE NOW (issue #154). Everything the "Toont: …" band under the bar
                used to say, minus the two words that only named the band. `data-preview` is what is left of
                "Voorbeeld:": a hovered option is shown here in the accent, italic, before it is committed. -->
@@ -1935,47 +1947,8 @@
                     data-testid="rc-tools"
                     bind:clientWidth={toolsWidth}
                 >
-                    {#if hasPointerTools}
-                        <span
-                            class="rc-modes"
-                            role="group"
-                            aria-label={t("rc.tool.group")}
-                        >
-                            <button
-                                type="button"
-                                class="rc-mode"
-                                aria-pressed={pointerMode === "read"}
-                                title={t("rc.tool.read")}
-                                aria-label={t("rc.tool.read")}
-                                onclick={() => (pointerMode = "read")}
-                            >
-                                {@html icon("read", 15)}
-                            </button>
-                            <button
-                                type="button"
-                                class="rc-mode"
-                                aria-pressed={pointerMode === "zoom"}
-                                title={t("rc.tool.zoom")}
-                                aria-label={t("rc.tool.zoom")}
-                                onclick={() => (pointerMode = "zoom")}
-                            >
-                                {@html icon("zoom", 15)}
-                            </button>
-                            <button
-                                type="button"
-                                class="rc-mode"
-                                aria-pressed={pointerMode === "pan"}
-                                title={t("rc.tool.pan")}
-                                aria-label={t("rc.tool.pan")}
-                                onclick={() => (pointerMode = "pan")}
-                            >
-                                {@html icon("pan", 15)}
-                            </button>
-                        </span>
-                    {/if}
-                    <!-- Één gedeelde y-as voor het verbruik/productie-paar. Hoort hier en niet boven de panelen: het
-               is een INSTELLING VAN DE BLIK, net als aflezen/zoomen/verschuiven ernaast, en niet iets aan de
-               data. `aria-pressed` draagt de stand, zoals bij de drie muisknoppen. -->
+                    <!-- One shared y-axis for the consumption/production pair. It is a setting of how you look,
+               not of the data. `aria-pressed` carries its state. -->
                     {#if canLockY}
                         <button
                             type="button"
@@ -2016,30 +1989,8 @@
                             {@html icon("sun-arc", 15)}
                         </button>
                     {/if}
-                    {#if csvAction}
-                        <button
-                            type="button"
-                            class="rc-tool"
-                            title={csvAction.title}
-                            aria-label={csvAction.title}
-                            onclick={csvAction.run}
-                        >
-                            {@html icon("export", 15)}
-                        </button>
-                    {/if}
-                    <!-- Beside the CSV button rather than replacing it: that one is a single series, this is the
-               workbook the AnyLogic menu wrote. The icons and tooltips tell them apart. -->
-                    {#if canExportProfiles}
-                        <button
-                            type="button"
-                            class="rc-tool"
-                            data-testid="prof-export-open"
-                            title={t("export.tool")}
-                            aria-label={t("export.tool")}
-                            onclick={() => (exportOpen = true)}
-                        >
-                            {@html icon("sheet", 15)}
-                        </button>
+                    {#if canExport}
+                        <ExportMenu actions={exportActions} />
                     {/if}
                     {#if chartInfo}<InfoPopover
                             title={t(chartDef.titleKey)}
@@ -2058,8 +2009,15 @@
                         </p>
                         <p class="rc-empty__note">{t(chartDef.noteKey)}</p>
                     </div>
+                {:else if scopeGap}
+                    <div class="rc-empty" data-testid="chart-scope-gap">
+                        <p class="rc-empty__title">{t(scopeGap.title)}</p>
+                        <p class="rc-empty__note">{t(scopeGap.note)}</p>
+                    </div>
                 {:else if sel.chart === "profielen"}
-                    {#if !profHasSeries}
+                    {#if liveProfile}
+                        <!-- Live draws no graph yet. -->
+                    {:else if !profHasSeries}
                         <div class="rc-empty" data-testid="prof-carrier-gap">
                             <p class="rc-empty__title">
                                 {tf("rc.prof.noCarrierSeries", {
@@ -2110,39 +2068,39 @@
                             {/if}
                             <!-- The year-resolution note stood here, between the reading tools and the first picture, and is
                  off the screen on request. What it said is not gone from the app: `yearZoomable` still
-                 governs whether the pointer tools are offered at all, so a run the engine kept no
+                 governs whether zoom is offered at all, so a run the engine kept no
                  quarter-hour profile for shows no zoom to reach for rather than a zoom that does nothing. -->
+                            <!-- On the year profile both panels follow one window: the time bar under the last
+                 legend, or a zoom or pan on either panel. -->
                             {#if panelHas("dem")}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
                                         {panelHeading(t("common.consumption"))}
                                     </p>
-                                    <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
-                   charts.ts yearFlowsOption): no slider under it, and its axis is whatever the supply panel's
-                   bar below is showing. Two bars used to sit here, one per panel, and each moved only its own
-                   stack — so the two halves of one year could be read against each other while showing
-                   different stretches of it.
-                   SLEPEN MAG HIER WEL (Auke). Dat stond uit (`zoomable={hasPointerTools && !profYearPanels}`),
-                   dus op de jaargrafiek kon je alleen in de PRODUCTIE-helft slepen. Een sleep hier schrijft
-                   naar het gedeelde `xWindow`, en ChartPanel zet daarmee OOK de tijdbalk van de leider
-                   hieronder - anders zou die het hele jaar blijven tonen terwijl deze helft is ingezoomd.
-                   De balk meldt dat venster daarna als `chartRange` terug, en dat is wat de as van deze
-                   volger zet. Eén venster dus, of je nu boven of onder sleept. -->
                                     <ChartPanel
                                         build={() => profPair?.dem}
-                                        height={chartH("dem")
-                                            + timeBarRoom(profPair?.dem)}
+                                        yExtent={pairExtent}
+                                        height={chartH("dem")}
                                         label={`${t("common.consumption")} ${windowWord}`}
-                                        {pointerMode}
-                                        zoomable={hasPointerTools}
-                                        {xWindow}
+                                        zoomable={profZoomable}
+                                        xWindow={profYearPanels
+                                            ? yearRange
+                                            : xWindow}
                                         hidden={hiddenSeries}
-                                        onwindow={(w) => (xWindow = w)}
+                                        reading={yearReading}
+                                        {focusSeries}
+                                        onwindow={profYearPanels
+                                            ? onYearWindow
+                                            : onWeekWindow}
+                                        onplot={panelHas("sol")
+                                            ? undefined
+                                            : (e) => (barEdges = e)}
                                     />
                                     <ChartLegend
                                         rows={legendGroups.dem ?? []}
                                         {hiddenSeries}
                                         ontoggle={toggleSeries}
+                                        onhover={(name) => (legendHover = name)}
                                     />
                                 </div>
                             {/if}
@@ -2153,22 +2111,26 @@
                                     </p>
                                     <ChartPanel
                                         build={() => profPair?.sol}
-                                        height={chartH("sol")
-                                            + timeBarRoom(profPair?.sol)}
+                                        yExtent={pairExtent}
+                                        height={chartH("sol")}
                                         label={`${t("common.production")} ${windowWord}`}
-                                        {pointerMode}
-                                        zoomable={hasPointerTools}
-                                        {xWindow}
+                                        zoomable={profZoomable}
+                                        xWindow={profYearPanels
+                                            ? yearRange
+                                            : xWindow}
                                         hidden={hiddenSeries}
-                                        onwindow={(w) => (xWindow = w)}
-                                        onrange={profYearPanels
-                                            ? (r) => (chartRange = r)
-                                            : undefined}
+                                        reading={yearReading}
+                                        {focusSeries}
+                                        onwindow={profYearPanels
+                                            ? onYearWindow
+                                            : onWeekWindow}
+                                        onplot={(e) => (barEdges = e)}
                                     />
                                     <ChartLegend
                                         rows={legendGroups.sol ?? []}
                                         {hiddenSeries}
                                         ontoggle={toggleSeries}
+                                        onhover={(name) => (legendHover = name)}
                                     />
                                 </div>
                             {/if}
@@ -2180,7 +2142,7 @@
                                         t("results.prof.carrier.net"),
                                     )}
                                 </p>
-                                {#if profPage === "imexp" && sel.period === "jaar"}
+                                {#if profIsYear}
                                     <ChartPanel
                                         build={() =>
                                             yearBalanceOption(
@@ -2191,12 +2153,13 @@
                                             )}
                                         height={chartH("net")}
                                         label={`${t("results.prof.carrier.net")} ${windowWord}`}
-                                        {pointerMode}
-                                        zoomable={hasPointerTools}
-                                        {xWindow}
+                                        zoomable={profZoomable}
+                                        xWindow={yearRange}
                                         hidden={hiddenSeries}
-                                        onwindow={(w) => (xWindow = w)}
-                                        onrange={(r) => (chartRange = r)}
+                                        reading={yearReading}
+                                        {focusSeries}
+                                        onwindow={onYearWindow}
+                                        onplot={(e) => (barEdges = e)}
                                     />
                                 {:else if winSel}
                                     <ChartPanel
@@ -2211,19 +2174,30 @@
                                             )}
                                         height={chartH("net")}
                                         label={`${t("results.prof.carrier.net")} ${windowWord}`}
-                                        {pointerMode}
-                                        zoomable={hasPointerTools}
+                                        zoomable={profZoomable}
                                         {xWindow}
                                         hidden={hiddenSeries}
-                                        onwindow={(w) => (xWindow = w)}
+                                        {focusSeries}
+                                        onwindow={onWeekWindow}
                                     />
                                 {/if}
                                 <ChartLegend
                                     rows={legendGroups.net ?? []}
                                     {hiddenSeries}
                                     ontoggle={toggleSeries}
+                                    onhover={(name) => (legendHover = name)}
                                 />
                             </div>
+                        {/if}
+                        {#if yearWindowed}
+                            <TimeBar
+                                hours={8760}
+                                range={yearRange}
+                                shadow={data.yearBalanceDaily_kW ?? []}
+                                edges={barEdges}
+                                realtime={yearDaily}
+                                onrange={(r) => (chartRange = r)}
+                            />
                         {/if}
                     {/if}
                 {:else if sel.chart === "aansluitingen"}
@@ -2410,9 +2384,27 @@
                         />
                     {:else}
                         <ChartPanel
-                            build={() => yearBalanceOption(data, data.netLoad)}
+                            build={() =>
+                                yearBalanceOption(
+                                    data,
+                                    data.netLoad,
+                                    chartRange,
+                                )}
                             height={chartH("balans")}
                             label={t("chart.name.yearBalance")}
+                            zoomable
+                            xWindow={yearRange}
+                            reading={yearReading}
+                            onwindow={onYearWindow}
+                            onplot={(e) => (barEdges = e)}
+                        />
+                        <TimeBar
+                            hours={8760}
+                            range={yearRange}
+                            shadow={data.yearBalanceDaily_kW ?? []}
+                            edges={barEdges}
+                            realtime={false}
+                            onrange={(r) => (chartRange = r)}
                         />
                     {/if}
                 {:else if sel.chart === "apparaten"}
@@ -2760,36 +2752,9 @@
         color: var(--lux-accent);
         border-color: var(--lux-accent-border);
     }
-    /* A rc-tool that can be toggled on (the y-axis lock) carries the same two cues as the mode buttons
-     next to it: fill and ink — so the state never rides on hue alone. */
+    /* A rc-tool that can be toggled on (the y-axis lock) carries two cues: fill and ink — so the state never
+     rides on hue alone. */
     .cv .rc-tool[aria-pressed="true"] {
-        background: var(--lux-accent-subtle);
-        color: var(--lux-accent);
-        border-color: var(--lux-accent-border);
-    }
-    /* Each reading tool is its own small bordered square now (not three fused into one strip) — same
-     shape and spacing as `.rc-tool` beside it, so the whole row reads as one family of icons. */
-    .rc-modes {
-        display: inline-flex;
-        gap: 4px;
-    }
-    .cv .rc-mode {
-        display: inline-grid;
-        place-items: center;
-        width: 26px;
-        height: 24px;
-        border: 1px solid var(--lux-border);
-        /* corner-audit: exempt — see `.cv .rc-tool` above; same rounded-icon family. */
-        border-radius: 6px;
-        color: var(--lux-text-muted);
-    }
-    .cv .rc-mode:hover {
-        color: var(--lux-accent);
-        border-color: var(--lux-accent-border);
-        background: var(--lux-surface-2);
-    }
-    /* the tool in force: fill + ink + border, the same pair `.rc-tool` uses — never hue alone */
-    .cv .rc-mode[aria-pressed="true"] {
         background: var(--lux-accent-subtle);
         color: var(--lux-accent);
         border-color: var(--lux-accent-border);

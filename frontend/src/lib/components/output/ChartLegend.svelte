@@ -21,10 +21,12 @@
         rows,
         hiddenSeries = [],
         ontoggle,
+        onhover,
     }: {
         rows: readonly LegendRow[]
         hiddenSeries?: readonly string[]
         ontoggle?: (name: string) => void
+        onhover?: (name: string | null) => void
     } = $props()
 
     const isOff = (name: string): boolean => hiddenSeries.includes(name)
@@ -52,6 +54,10 @@
                     ? `${r.label} — ${t(off ? "rc.legend.show" : "rc.legend.hide")}`
                     : undefined}
                 onclick={tg ? () => ontoggle?.(tg) : undefined}
+                onmouseenter={tg ? () => onhover?.(tg) : undefined}
+                onmouseleave={tg ? () => onhover?.(null) : undefined}
+                onfocus={tg ? () => onhover?.(tg) : undefined}
+                onblur={tg ? () => onhover?.(null) : undefined}
             >
                 <!-- background-COLOR, not the `background` shorthand: the shorthand resets background-image,
              and an inline one beats the stylesheet — which silently killed the lap hatch below. -->

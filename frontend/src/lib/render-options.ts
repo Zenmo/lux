@@ -1,10 +1,12 @@
 import type { Component } from "svelte"
-import type { ResultsMode } from "./results"
+import type { ChartSelection } from "./results"
 
 /** Content a project can override on top of the shared LUX layout. */
 export interface LuxRenderOptions {
     logos?: ProjectLogo[]
-    chartSelection?: Partial<Record<ResultsMode, readonly string[]>>
+    chartSelection?: ChartSelection
+    /** Keyed by dataset id: the chart selection for that one dataset, on top of `chartSelection`. */
+    chartSelectionByDataset?: Record<string, ChartSelection>
     /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
      *  override on that one tab (issue #225), not that any tab id works. */
     inputTabs?: Record<string, { electricity?: InputTab }>
