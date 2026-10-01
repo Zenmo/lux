@@ -52,11 +52,11 @@ public class CompanyPVUtil {
     }
 
     // Helper methods
-    static List<GCUtility> getOrderedCollection(EnergyModel em) {
+    public static List<GCUtility> getOrderedCollection(EnergyModel em) {
         return em.orderedCollections.orderedPVCompanies;
     }
 
-    static double pvAtStartup_kWp(GridConnection gc) {
+    public static double pvAtStartup_kWp(GridConnection gc) {
         return gc.v_liveAssetsMetaData.initialPV_kW;
     }
 

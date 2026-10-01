@@ -6,14 +6,14 @@ import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import java.util.List;
 
 public class SmartChargingUtil {
-    static final List<String> CHARGING_OPTIONS = List.of(
+    public static final List<String> CHARGING_OPTIONS = List.of(
             "Niet slim laden",
             "Slim laden: Prijs gestuurd",
             "Slim laden: Prijs marktfeedback",
             "Slim laden: Netbewust"
     );
 
-    static double chargingAttitudeToIndex(
+    public static double chargingAttitudeToIndex(
             OL_ChargingAttitude att,
             boolean isPublic,
             List<String> CHARGING_OPTIONS
@@ -39,7 +39,7 @@ public class SmartChargingUtil {
         }
     }
 
-    static OL_ChargingAttitude attitudeForIndex(int idx, boolean isPublic) {
+    public static OL_ChargingAttitude attitudeForIndex(int idx, boolean isPublic) {
         switch (idx) {
             case 0:
                 return OL_ChargingAttitude.SIMPLE;

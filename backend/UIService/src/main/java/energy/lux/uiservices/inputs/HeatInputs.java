@@ -2,16 +2,23 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
-import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_Sectors;
-import energy.lux.inputs.HeatSliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.uiservices.engineinterfaces.heat.*;
+import energy.lux.uiservices.engineinterfaces.heat.households.*;
+import energy.lux.uiservices.engineinterfaces.heat.households.heatingtype.*;
+import energy.lux.uiservices.engineinterfaces.heat.companies.*;
+import energy.lux.uiservices.engineinterfaces.heat.companies.heatingtype.*;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatreduction.RegionAgricultureHeatReductionSlider;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatreduction.RegionCompanyHeatReductionSlider;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatreduction.RegionHouseholdHeatReductionSlider;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatreduction.RegionIndustryHeatReductionSlider;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.companies.*;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.households.*;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.industry.*;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.agriculture.*;
+
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 public class HeatInputs {
     /// List of Input Objects
@@ -72,146 +79,6 @@ public class HeatInputs {
         return sliders;
     }
 
-    public InputDef createHouseholdGasBurnerSlider() {
-        return new InputDef("household_gas_burner_pct", "Woningen met gasketel", "wm_households", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> HeatingSystemsSliders.heatingType_pct(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.GAS_BURNER
-        ), (m, v, gcs) -> HeatingSystemsSliders.setHeatingClamped(
-                m,
-                getActiveHouses(gcs),
-                m.orderedCollections.orderedHeatingHouses,
-                OL_GridConnectionHeatingType.GAS_BURNER,
-                v
-        ), (m, gcs) -> HeatingSystemsSliders.heatingTypeRange(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.GAS_BURNER
-        ));
-    }
-
-    public InputDef createHouseholdHeatPumpSlider() {
-        return new InputDef("household_heat_pump_pct", "Woningen met warmtepomp (elektrisch)", "wm_households", 0, 100, 1, 0,
-                "%", InputType.SLIDER, (m, gcs) -> HeatingSystemsSliders.heatingType_pct(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-        ), (m, v, gcs) -> HeatingSystemsSliders.setHeatingClamped(
-                m,
-                getActiveHouses(gcs),
-                m.orderedCollections.orderedHeatingHouses,
-                OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-                v
-        ), (m, gcs) -> HeatingSystemsSliders.heatingTypeRange(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-        ));
-    }
-
-    public InputDef createHouseholdHybridHeatPumpSlider() {
-        return new InputDef("household_hybrid_heatpump_pct", "Woningen met hybride warmtepomp", "wm_households", 0, 100, 1, 0,
-                "%", InputType.SLIDER, (m, gcs) -> HeatingSystemsSliders.heatingType_pct(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-        ), (m, v, gcs) -> HeatingSystemsSliders.setHeatingClamped(
-                m,
-                getActiveHouses(gcs),
-                m.orderedCollections.orderedHeatingHouses,
-                OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-                v
-        ), (m, gcs) -> HeatingSystemsSliders.heatingTypeRange(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-        ));
-    }
-
-    public InputDef createHouseholdLTDistrictHeatingSlider() {
-        return new InputDef("household_lt_district_heating", "Woningen op warmtenet (LT)", "wm_households", 0, 100, 1, 0,
-                "%", InputType.SLIDER, (m, gcs) -> HeatingSystemsSliders.heatingType_pct(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.LT_DISTRICTHEAT
-        ), (m, v, gcs) -> HeatingSystemsSliders.setHeatingClamped(
-                m,
-                getActiveHouses(gcs),
-                m.orderedCollections.orderedHeatingHouses,
-                OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
-                v
-        ), (m, gcs) -> HeatingSystemsSliders.heatingTypeRange(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.LT_DISTRICTHEAT
-        ));
-    }
-
-    public InputDef createHouseholdHTDistrictHeatingSlider() {
-        return new InputDef("household_ht_district_heating", "Woningen op warmtenet (HT)", "wm_households", 0, 100, 1, 0,
-                "%", InputType.SLIDER, (m, gcs) -> HeatingSystemsSliders.heatingType_pct(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.DISTRICTHEAT
-        ), (m, v, gcs) -> HeatingSystemsSliders.setHeatingClamped(
-                m,
-                getActiveHouses(gcs),
-                m.orderedCollections.orderedHeatingHouses,
-                OL_GridConnectionHeatingType.DISTRICTHEAT,
-                v
-        ), (m, gcs) -> HeatingSystemsSliders.heatingTypeRange(
-                getActiveHouses(gcs),
-                OL_GridConnectionHeatingType.DISTRICTHEAT
-        ));
-    }
-
-    public InputDef createHouseholdAircoSlider() {
-        return new InputDef(
-                "household_airco_pct",
-                "Woningen met airco",
-                "wm_households",
-                0,
-                100,
-                5,
-                0,
-                "%",
-                InputType.SLIDER,
-                (m, gcs) -> HouseholdAircoSlider.houseAirco_pct(getActiveHouses(gcs)),
-                (m, v, gcs) -> HouseholdAircoSlider.setAircos(m, v, getActiveHouses(gcs), this.aircoRng),
-                null
-        );
-    }
-
-    public InputDef createHouseholdPTSlider() {
-        return new InputDef(
-                "household_rooftop_pt_pct",
-                "Woningen met zonnecollector (PT)",
-                "wm_households",
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                (m, gcs) -> HouseholdPTSlider.housePT_pct(getActiveHouses(gcs)),
-                (m, v, gcs) -> HouseholdPTSlider.setPTSystemHouses(
-                        m,
-                        v,
-                        getActiveHouses(gcs),
-                        m.orderedCollections.orderedPTHouses
-                ),
-                null
-        );
-    }
-
-    public InputDef createHouseholdInsulationSlider() {
-        return new InputDef(
-                "household_insulation_pct",
-                "Woningen met extra isolatie",
-                "wm_households",
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                (m, gcs) -> InsulationSlider.houseInsulation_pct(getActiveHouses(gcs)),
-                (m, v, gcs) -> InsulationSlider.setHouseholdInsulation(m, v, getActiveHouses(gcs)),
-                null
-        );
-    }
-
     private List<InputDef> createCompanyInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
         inputObjects.addAll(createCompanyHeatingTypeSliders());
@@ -219,7 +86,7 @@ public class HeatInputs {
         return inputObjects;
     }
 
-    public List<InputDef> createCompanyHeatingTypeSliders() {
+    private List<InputDef> createCompanyHeatingTypeSliders() {
         List<InputDef> sliders = new ArrayList<>();
         sliders.add(new CompanyGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyHeatPumpSlider().getInputDefWithDescriptions());
@@ -230,185 +97,36 @@ public class HeatInputs {
 
     //Region
     private List<InputDef> createRegionInputObjects() {
-        List<InputDef> inputObjects = new ArrayList<>();
-        inputObjects.addAll(createRegionSectorInputObjects(
-                HeatSliderIds.REGION_HOUSEHOLD_HEAT_SAVINGS_PCT,
-                "wm_region_households",
-                OL_Sectors.HOUSEHOLDS
-        ));
-        inputObjects.addAll(createRegionSectorInputObjects(
-                HeatSliderIds.REGION_COMPANY_HEAT_SAVINGS_PCT,
-                "wm_region_companies",
-                OL_Sectors.SERVICES
-        ));
-        inputObjects.addAll(createRegionSectorInputObjects(
-                HeatSliderIds.REGION_INDUSTRY_HEAT_SAVINGS_PCT,
-                "wm_region_industry",
-                OL_Sectors.INDUSTRY
-        ));
-        inputObjects.addAll(createRegionSectorInputObjects(
-                HeatSliderIds.REGION_AGRICULTURE_HEAT_SAVINGS_PCT,
-                "wm_region_agriculture",
-                OL_Sectors.AGRICULTURE
-        ));
-        return inputObjects;
+        List<InputDef> sliders = new ArrayList<>();
+        // heat reduction
+        sliders.add(new RegionHouseholdHeatReductionSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionCompanyHeatReductionSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionIndustryHeatReductionSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionAgricultureHeatReductionSlider().getInputDefWithDescriptions());
+        /// heating type
+        // households
+        sliders.add(new RegionHouseholdGasBurnerSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionHouseholdHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionHouseholdHybridHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionHouseholdLTDistrictHeatSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionHouseholdHTDistrictHeatSlider().getInputDefWithDescriptions());
+        // companies
+        sliders.add(new RegionCompanyGasBurnerSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionCompanyHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionCompanyHybridHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionCompanyLTDistrictHeatSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionCompanyHTDistrictHeatSlider().getInputDefWithDescriptions());
+        // industry
+        sliders.add(new RegionIndustryGasBurnerSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionIndustryHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionIndustryHybridHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionIndustryHTDistrictHeatSlider().getInputDefWithDescriptions());
+        // agriculture
+        sliders.add(new RegionAgricultureGasBurnerSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionAgricultureHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionAgricultureHybridHeatPumpSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionAgricultureHTDistrictHeatSlider().getInputDefWithDescriptions());
+        return sliders;
     }
 
-    private List<InputDef> createRegionSectorInputObjects(String heatSavingsId, String group, OL_Sectors sector) {
-        List<InputDef> inputObjects = new ArrayList<>();
-        inputObjects.add(createRegionHeatSavingsSlider(heatSavingsId, group, sector));
-        if (sector == OL_Sectors.INDUSTRY) {
-            inputObjects.add(createRegionIndustryHydrogenSlider(group));
-        }
-        for (OL_GridConnectionHeatingType heatingType : RegionHeatingTypeSlider.heatingTypes(sector)) {
-            inputObjects.add(createRegionHeatingTypeSlider(
-                    regionHeatingTypeId(sector, heatingType),
-                    group,
-                    sector,
-                    heatingType
-            ));
-        }
-        return inputObjects;
-    }
-
-    public InputDef createRegionHeatSavingsSlider(String id, String group, OL_Sectors sector) {
-        return new InputDef(
-                id,
-                "Warmtevraag",
-                group,
-                0,
-                50,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                (m, gcs) -> RegionHeatSavingsSlider.heatSavings_pct(sector, getActiveNeighborhoods(gcs)),
-                (m, v, gcs) -> RegionHeatSavingsSlider.setHeatSavings_pct(
-                        m,
-                        sector,
-                        v,
-                        getActiveNeighborhoods(gcs)
-                ),
-                null
-        );
-    }
-
-    public InputDef createRegionIndustryHydrogenSlider(String group) {
-        return new InputDef(
-                HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT,
-                "Aardgas vervangen door H2",
-                group,
-                0,
-                90,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                (m, gcs) -> RegionIndustryHydrogenSlider.hydrogenReplacement_pct(getActiveNeighborhoods(gcs)),
-                (m, v, gcs) -> RegionIndustryHydrogenSlider.setHydrogenReplacement_pct(
-                        m,
-                        v,
-                        getActiveNeighborhoods(gcs)
-                ),
-                null
-        );
-    }
-
-    public InputDef createRegionHeatingTypeSlider(
-            String id,
-            String group,
-            OL_Sectors sector,
-            OL_GridConnectionHeatingType heatingType
-    ) {
-        return new InputDef(
-                id,
-                regionHeatingTypeLabel(heatingType),
-                group,
-                0,
-                100,
-                1,
-                0,
-                "%",
-                InputType.SLIDER,
-                (m, gcs) -> RegionHeatingTypeSlider.heatingType_pct(
-                        sector,
-                        heatingType,
-                        getActiveNeighborhoods(gcs)
-                ),
-                (m, v, gcs) -> RegionHeatingTypeSlider.setHeatingType_pct(
-                        m,
-                        sector,
-                        heatingType,
-                        v,
-                        getActiveNeighborhoods(gcs)
-                ),
-                null
-        );
-    }
-
-    private static String regionHeatingTypeId(OL_Sectors sector, OL_GridConnectionHeatingType heatingType) {
-        Map<OL_GridConnectionHeatingType, String> ids = switch (sector) {
-            case HOUSEHOLDS -> Map.of(
-                    OL_GridConnectionHeatingType.GAS_BURNER,
-                    HeatSliderIds.REGION_HOUSEHOLD_GAS_BURNER_PCT,
-                    OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-                    HeatSliderIds.REGION_HOUSEHOLD_HEAT_PUMP_PCT,
-                    OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-                    HeatSliderIds.REGION_HOUSEHOLD_HYBRID_HEATPUMP_PCT,
-                    OL_GridConnectionHeatingType.DISTRICTHEAT,
-                    HeatSliderIds.REGION_HOUSEHOLD_DISTRICT_HEATING_PCT,
-                    OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
-                    HeatSliderIds.REGION_HOUSEHOLD_LT_DISTRICT_HEATING_PCT
-            );
-            case SERVICES -> Map.of(
-                    OL_GridConnectionHeatingType.GAS_BURNER,
-                    HeatSliderIds.REGION_COMPANY_GAS_BURNER_PCT,
-                    OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-                    HeatSliderIds.REGION_COMPANY_HEAT_PUMP_PCT,
-                    OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-                    HeatSliderIds.REGION_COMPANY_HYBRID_HEATPUMP_PCT,
-                    OL_GridConnectionHeatingType.DISTRICTHEAT,
-                    HeatSliderIds.REGION_COMPANY_DISTRICT_HEATING_PCT,
-                    OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
-                    HeatSliderIds.REGION_COMPANY_LT_DISTRICT_HEATING_PCT
-            );
-            case INDUSTRY -> Map.of(
-                    OL_GridConnectionHeatingType.GAS_BURNER,
-                    HeatSliderIds.REGION_INDUSTRY_GAS_BURNER_PCT,
-                    OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-                    HeatSliderIds.REGION_INDUSTRY_HEAT_PUMP_PCT,
-                    OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-                    HeatSliderIds.REGION_INDUSTRY_HYBRID_HEATPUMP_PCT,
-                    OL_GridConnectionHeatingType.DISTRICTHEAT,
-                    HeatSliderIds.REGION_INDUSTRY_DISTRICT_HEATING_PCT
-            );
-            case AGRICULTURE -> Map.of(
-                    OL_GridConnectionHeatingType.GAS_BURNER,
-                    HeatSliderIds.REGION_AGRICULTURE_GAS_BURNER_PCT,
-                    OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-                    HeatSliderIds.REGION_AGRICULTURE_HEAT_PUMP_PCT,
-                    OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-                    HeatSliderIds.REGION_AGRICULTURE_HYBRID_HEATPUMP_PCT,
-                    OL_GridConnectionHeatingType.DISTRICTHEAT,
-                    HeatSliderIds.REGION_AGRICULTURE_DISTRICT_HEATING_PCT
-            );
-            default -> throw new IllegalArgumentException("No region heating sliders for sector: " + sector);
-        };
-        String id = ids.get(heatingType);
-        if (id == null) {
-            throw new IllegalArgumentException("No region heating slider for heating type: " + heatingType);
-        }
-        return id;
-    }
-
-    private static String regionHeatingTypeLabel(OL_GridConnectionHeatingType heatingType) {
-        return switch (heatingType) {
-            case GAS_BURNER -> "HR ketel aardgas";
-            case ELECTRIC_HEATPUMP -> "Elek. warmtepomp";
-            case HYBRID_HEATPUMP -> "Hybride warmtepomp";
-            case DISTRICTHEAT -> "Warmtenet";
-            case LT_DISTRICTHEAT -> "L.T. bronnet warmtepomp";
-            default -> throw new IllegalArgumentException("No region heating slider for heating type: " + heatingType);
-        };
-    }
 }

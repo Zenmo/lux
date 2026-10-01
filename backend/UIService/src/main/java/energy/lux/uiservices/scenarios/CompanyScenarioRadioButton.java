@@ -4,10 +4,10 @@ import static com.anylogic.engine.Utilities.roundToInt;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.uiservices.engineinterfaces.electricity.CompanyBatterySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.companydashboard.CompanyBatterySlider;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
 import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
-import energy.lux.uiservices.engineinterfaces.heat.CompanyHeatingSystemsRadioButton;
+import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton;
 
 import java.util.function.BiConsumer;
 

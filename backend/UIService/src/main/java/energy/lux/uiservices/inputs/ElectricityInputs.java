@@ -1,10 +1,19 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.uiservices.engineinterfaces.electricity.*;
-import energy.lux.uiservices.engineinterfaces.flex.RegionEMSRadioButton;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.temporary.LoaderRandom;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CollectiveCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.GridBatterySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.SolarFieldSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.WindFarmSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.companies.CompanyCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.companies.CompanyElectricityReductionSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.companies.CompanyPVSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.households.*;
+import energy.lux.uiservices.engineinterfaces.electricity.region.*;
+import energy.lux.uiservices.engineinterfaces.flex.RegionEMSRadioButton;
+
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,51 +89,19 @@ public class ElectricityInputs {
     //Region
     private List<InputDef> createRegionInputObjects() {
         List<InputDef> inputObjects = new ArrayList<>();
-        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT, "Huishoudens", OL_Sectors.HOUSEHOLDS));
-        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_COMPANY_ELECTRICITY_SAVINGS_PCT, "Bedrijven en instanties", OL_Sectors.SERVICES));
-        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_INDUSTRY_ELECTRICITY_SAVINGS_PCT, "Industrie", OL_Sectors.INDUSTRY));
-        inputObjects.add(createRegionElectricitySavingsSlider(ElectricitySliderIds.REGION_AGRICULTURE_ELECTRICITY_SAVINGS_PCT, "Agricultuur", OL_Sectors.AGRICULTURE));
-        inputObjects.add(createRegionHouseholdRooftopPVSlider());
-        inputObjects.add(createRegionCompanyRooftopPVSlider());
-        inputObjects.add(createRegionSolarfarmSlider());
-        inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_SMALL_NB, "Klein (15m, 5kW)", 1000, RegionWindfarmSlider.SMALL_SCALE_WIND_POWER_KW));
-        inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_MEDIUM_NB, "Middel (45m, 500kW)", 200, RegionWindfarmSlider.MEDIUM_SCALE_WIND_POWER_KW));
-        inputObjects.add(createRegionWindfarmSlider(ElectricitySliderIds.REGION_WIND_LARGE_NB, "Groot (90m, 3.6MW)", 100, RegionWindfarmSlider.LARGE_SCALE_WIND_POWER_KW));
-        inputObjects.add(createRegionGridBatteriesSlider());
-        inputObjects.add(createRegionCurtailmentCheckBox());
-        inputObjects.add(createRegionEMSRadioButton());
+        inputObjects.add(new RegionHouseholdElectricityReductionSlider().getInputDefWithDescriptions());
+        inputObjects.add(new RegionCompanyElectricityReductionSlider().getInputDefWithDescriptions());
+        inputObjects.add(new RegionIndustryElectricityReduction().getInputDefWithDescriptions());
+        inputObjects.add(new RegionAgricultureElectricityReduction().getInputDefWithDescriptions());
+        inputObjects.add(new RegionHouseholdRooftopPVSlider().getInputDefWithDescriptions());
+        inputObjects.add(new RegionCompanyRooftopPVSlider().getInputDefWithDescriptions());
+        inputObjects.add(new RegionSolarfarmSlider(this.regionRng).getInputDefWithDescriptions());
+        inputObjects.add(new RegionWindFarmSmallSlider(this.regionRng).getInputDefWithDescriptions());
+        inputObjects.add(new RegionWindFarmMediumSlider(this.regionRng).getInputDefWithDescriptions());
+        inputObjects.add(new RegionWindFarmLargeSlider(this.regionRng).getInputDefWithDescriptions());
+        inputObjects.add(new RegionGridBatteriesSlider().getInputDefWithDescriptions());
+        inputObjects.add(new RegionCurtailmentCheckBox().getInputDefWithDescriptions());
+        inputObjects.add(new RegionEMSRadioButton().getInputDefWithDescriptions());
         return inputObjects;
-    }
-
-    public InputDef createRegionCurtailmentCheckBox() {
-        return new InputDef(ElectricitySliderIds.REGION_CURTAILMENT, "Curtailment opwek", "el_region_flex", 0, InputType.CHECKBOX, (m, gcs) -> RegionCurtailmentCheckBox.curtailmentActive(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionCurtailmentCheckBox.setCurtailment(m, v != 0, getActiveNeighborhoods(gcs)));
-    }
-
-    public InputDef createRegionGridBatteriesSlider() {
-        return new InputDef(ElectricitySliderIds.REGION_GRID_BATTERIES_MWH, "Buurtbatterijen", "el_region_flex", 0, 1000, 1, 0, "MWh", InputType.SLIDER, (m, gcs) -> RegionGridBatteriesSlider.gridBatteries_MWh(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionGridBatteriesSlider.f_setNBHGridBatteries(m, v * 1000, getActiveNeighborhoods(gcs)), null);
-    }
-
-    public InputDef createRegionEMSRadioButton() {
-        return new InputDef(ElectricitySliderIds.REGION_EMS, "Sturing", "el_region_flex", RegionEMSRadioButton.SIMPLE, InputType.ENUM, (m, gcs) -> RegionEMSRadioButton.emsOptionIndex(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionEMSRadioButton.setEMSFromOptionIndex(m, v, getActiveNeighborhoods(gcs)), RegionEMSRadioButton.EMS_LABELS, List.of(RegionEMSRadioButton.VARYING), RegionEMSRadioButton.WHY_VARYING);
-    }
-
-    public InputDef createRegionHouseholdRooftopPVSlider() {
-        return new InputDef(ElectricitySliderIds.REGION_HOUSEHOLD_ROOFTOP_PV_PCT, "Zon op dak huishoudens", "el_region_production", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionRooftopPVSlider.householdRooftopPV_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionRooftopPVSlider.setHouseholdRooftopPV_pct(m, v, getActiveNeighborhoods(gcs)), null);
-    }
-
-    public InputDef createRegionCompanyRooftopPVSlider() {
-        return new InputDef(ElectricitySliderIds.REGION_COMPANY_ROOFTOP_PV_PCT, "Zon op dak bedrijven", "el_region_production", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionRooftopPVSlider.companyRooftopPV_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionRooftopPVSlider.setCompanyRooftopPV_pct(m, v, getActiveNeighborhoods(gcs)), null);
-    }
-
-    public InputDef createRegionElectricitySavingsSlider(String id, String label, OL_Sectors sector) {
-        return new InputDef(id, label, "el_region_savings", 0, 50, 1, 0, "%", InputType.SLIDER, (m, gcs) -> RegionElectricitySavingsSlider.electricitySavings_pct(sector, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionElectricitySavingsSlider.setElectricitySavings_pct(m, sector, v, getActiveNeighborhoods(gcs)), null);
-    }
-
-    public InputDef createRegionSolarfarmSlider() {
-        return new InputDef(ElectricitySliderIds.REGION_SOLARFIELDS_HA, "Zon op land", "el_region_production", 0, 500, 1, 0, "ha", InputType.SLIDER, (m, gcs) -> RegionSolarfarmSlider.additionalSolarfields_ha(m, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionSolarfarmSlider.setAdditionalSolarfields_ha(m, v, getActiveNeighborhoods(gcs), this.regionRng), null);
-    }
-
-    public InputDef createRegionWindfarmSlider(String id, String label, double max, double ratedPower_kW) {
-        return new InputDef(id, label, "el_region_production", 0, max, 1, 0, "", InputType.SLIDER, (m, gcs) -> RegionWindfarmSlider.nbWindturbines(ratedPower_kW, getActiveNeighborhoods(gcs)), (m, v, gcs) -> RegionWindfarmSlider.setWindturbines(m, v, ratedPower_kW, getActiveNeighborhoods(gcs), this.regionRng), null);
     }
 }

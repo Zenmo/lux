@@ -621,7 +621,7 @@
     }
     /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
       Dropdown print. */
-    const localized = (def) => ({
+    const localized = (def: any) => ({
         ...def,
         label: langState.current === "en" ? def.labelEnglish : def.labelDutch,
     })

@@ -1,0 +1,52 @@
+package energy.lux.uiservices.engineinterfaces.mobility.region;
+
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.inputs.MobilitySliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
+
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
+
+public class RegionCompanyHydrogenVehiclesSlider implements I_InputDefImplementation {
+
+    @Override
+    public String getDutchDescription() {
+        return null;
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return null;
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        String id = MobilitySliderIds.REGION_COMPANY_VEHICLES_HYDROGEN_PCT;
+        String labelDutch = "Waterstof";
+        String labelEnglish = "Hydrogen";
+        return new InputDef(
+                id,
+                labelDutch,
+                labelEnglish,
+                "mob_region_companies",
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> RegionCompanyVehiclesUtil.companyVehicles_pct(
+                        OL_EnergyCarriers.HYDROGEN,
+                        getActiveNeighborhoods(gcs)
+                ),
+                (m, v, gcs) -> RegionCompanyVehiclesUtil.setVehiclesCompanies(
+                        m,
+                        RegionCompanyVehiclesUtil.HYDROGEN_SLIDER_INDEX,
+                        v,
+                        getActiveNeighborhoods(gcs)
+                ),
+                null
+        );
+    }
+}

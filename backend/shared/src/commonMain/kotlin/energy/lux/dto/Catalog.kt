@@ -68,9 +68,7 @@ data class CatalogSlider(
     val value: Double,
     val disabled: Boolean = false,
     val disabledReason: String? = null,
-    /** The ⓘ text of this input. */
     val infoDutch: String? = null,
-    /** [infoDutch] in English. */
     val infoEnglish: String? = null,
     val disabledOptions: List<Int> = emptyList(),
     val optionReason: String? = null,
