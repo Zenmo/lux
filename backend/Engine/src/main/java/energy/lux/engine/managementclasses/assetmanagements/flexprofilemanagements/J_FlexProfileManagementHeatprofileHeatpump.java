@@ -84,7 +84,7 @@ public class J_FlexProfileManagementHeatprofileHeatpump implements I_FlexProfile
     public void setMaxFlexProfileShift_fr(double maxFlexProfileShift_fr) {
         if (maxFlexProfileShift_fr < 0) {
             throw new RuntimeException(
-                    "Trying to set the max flex profile shift of J_EMS_NBH_LocalBalance_Internal to a negative value, not allowed!"
+                    "Trying to set the max flex profile shift of J_FlexProfileManagementHeatprofileHeatpump to a negative value, not allowed!"
             );
         }
         this.maxFlexProfileShift_fr = maxFlexProfileShift_fr;

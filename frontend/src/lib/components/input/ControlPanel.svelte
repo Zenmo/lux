@@ -23,13 +23,21 @@
     import { untrack } from "svelte"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
-    import { registerScenarioSource } from "../../scenarioSlots.svelte"
     import type { InputTab } from "../../render-options"
     import type {
         CustomGcEntry,
         CustomGcKind,
         CustomGcSettings,
     } from "../../customGc.svelte"
+    import {
+        ElectricitySliderIds as _ElectricitySliderIds,
+        HeatSliderIds as _HeatSliderIds,
+        MobilitySliderIds as _MobilitySliderIds,
+    } from "lux-shared"
+
+    const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
+    const HeatSliderIds = _HeatSliderIds.getInstance()
+    const MobilitySliderIds = _MobilitySliderIds.getInstance()
 
     let {
         /** The `GET /catalog` payload as parsed JSON — a plain object, not the Kotlin `CatalogResponse`. */
@@ -40,6 +48,10 @@
         oninput,
         oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
         onscenario,
+        onsavescenario = undefined,
+        savingScenario = false,
+        saveScenarioError = null,
+        ondismisssaveerror = undefined,
         busy = false,
         stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
         // E-hub is a TYPE like the other three: choosing it fills the context card with e-hub content
@@ -71,6 +83,10 @@
         oninput?: (id: string, value: number) => void
         oncommit?: (id: string, value: number) => void
         onscenario?: (scenarioUUID: string) => void
+        onsavescenario?: (name: string, overwrite: boolean) => Promise<"saved" | "exists" | "failed">
+        savingScenario?: boolean
+        saveScenarioError?: LabelKey | null
+        ondismisssaveerror?: () => void
         busy?: boolean
         stagedScenario?: string | null
         onehub?: (on: boolean) => void
@@ -214,6 +230,58 @@
     }
     const LOCAL_SECTION_PAGE = "el_collective"
 
+    const SLIDER_SECTION_KEY: Record<string, LabelKey> = {
+        [ElectricitySliderIds.REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [ElectricitySliderIds.REGION_HOUSEHOLD_ROOFTOP_PV_PCT]:
+            "controls.section.solar",
+        [ElectricitySliderIds.REGION_WIND_SMALL_NB]: "controls.section.wind",
+        [HeatSliderIds.REGION_HOUSEHOLD_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_COMPANY_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_INDUSTRY_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_AGRICULTURE_HEAT_SAVINGS_PCT]:
+            "controls.section.savings",
+        [HeatSliderIds.REGION_HOUSEHOLD_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_COMPANY_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT]:
+            "controls.section.heatSupply",
+        [HeatSliderIds.REGION_AGRICULTURE_GAS_BURNER_PCT]:
+            "controls.section.heatSupply",
+        [MobilitySliderIds.REGION_HOUSEHOLD_MOBILITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [MobilitySliderIds.REGION_HOUSEHOLD_CARS_ELECTRIC_PCT]:
+            "controls.section.personalCars",
+        [MobilitySliderIds.REGION_COMPANY_MOBILITY_SAVINGS_PCT]:
+            "controls.section.savings",
+        [MobilitySliderIds.REGION_COMPANY_VEHICLES_ELECTRIC_PCT]:
+            "controls.section.companyVehicles",
+    }
+    const isRegionGroup = (id: string) => id.includes("_region_")
+
+    const ENUM_LAYOUT: Record<string, string> = {
+        region_ems: "radio",
+    }
+
+    let radioWarnings = $state<Record<string, boolean>>({})
+    const isDisplayOnlyOption = (def: any, index: number) =>
+        (def.disabledOptions ?? []).includes(index)
+    function pickRadio(def: any, index: number) {
+        if (isDisplayOnlyOption(def, index)) {
+            radioWarnings[def.id] = true
+            return
+        }
+        radioWarnings[def.id] = false
+        if (index !== sliderValues[def.id]) {
+            sliderValues[def.id] = index
+            oncommit?.(def.id, index)
+        }
+    }
+
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
@@ -233,8 +301,7 @@
             : null,
     )
 
-    // Flat id -> slider def map, built once from the catalog (also used by the scenario-slot registration
-    // below).
+    // Flat id -> slider def map, built once from the catalog.
     const sliderDefs = $derived.by(() => {
         const out: Record<string, any> = {}
         for (const tab of catalog.tabs ?? []) {
@@ -295,7 +362,7 @@
     const defaultPages = $derived.by(() => {
         const real = current?.groups ?? []
         const extra =
-            real.length === 0
+            !real.some((g: any) => !isRegionGroup(g.id))
                 ? []
                 : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
                       (p: any) => !real.some((g: any) => g.id === p.id),
@@ -386,57 +453,6 @@
         }
     })
 
-    // Registers this component as the read/write source for the on-device scenario slots (UI lives in
-    // the e-hub card, storage in scenarioSlots.svelte.ts) — this is the only component holding both
-    // `sliderValues` and `oninput`, so no other component reaches into slider state directly.
-    //
-    // Only this component knows which ids the engine currently serves and their ranges, so loading a
-    // saved slot accepts, skips (missing) or skips (out of range) each value here — never clamps
-    // silently. Values are written one `oninput` call at a time; App debounces them into a single
-    // POST /values.
-    $effect(() => {
-        registerScenarioSource({
-            read: () => ({
-                scenario: scenarioMetas.find(
-                    (m: any) => m.scenarioUUID === catalog?.scenarioUUID,
-                )
-                    ? scenarioLabel(
-                          scenarioMetas.find(
-                              (m: any) =>
-                                  m.scenarioUUID === catalog?.scenarioUUID,
-                          ),
-                      )
-                    : null,
-                values: { ...sliderValues },
-            }),
-            write: (values) => {
-                const missing: string[] = []
-                const outOfRange: string[] = []
-                let applied = 0
-                for (const [id, v] of Object.entries(values)) {
-                    const def = sliderDefs[id]
-                    if (!def) {
-                        missing.push(id)
-                        continue
-                    }
-                    if (
-                        typeof def.min === "number"
-                        && typeof def.max === "number"
-                        && (v < def.min || v > def.max)
-                    ) {
-                        outOfRange.push(id)
-                        continue
-                    }
-                    sliderValues[id] = v
-                    oninput?.(id, v)
-                    applied++
-                }
-                return { applied, missing, outOfRange }
-            },
-        })
-        return () => registerScenarioSource(null)
-    })
-
     /** Picking one of the three slider types also LEAVES the hub, when the hub was the chosen type. */
     function pickType(id: string) {
         activeTab = id
@@ -515,6 +531,60 @@
         }
     })
 
+    const SCENARIO_NAME_MAX = 60
+    let namingScenario = $state(false)
+    let scenarioName = $state("")
+    let scenarioNameEl = $state<HTMLInputElement | null>(null)
+    let confirmOverwrite = $state<string | null>(null)
+
+    $effect(() => {
+        if (namingScenario && scenarioNameEl) {
+            scenarioNameEl.focus()
+        }
+    })
+
+    function toggleNaming() {
+        namingScenario = !namingScenario
+        confirmOverwrite = null
+        if (namingScenario) {
+            scenarioName = ""
+        }
+    }
+
+    $effect(() => {
+        if (selectedScenario !== CUSTOM_SCENARIO) {
+            closeNaming()
+        }
+    })
+
+    function portal(node: HTMLElement) {
+        document.body.appendChild(node)
+        return { destroy: () => node.remove() }
+    }
+
+    function focusOnMount(node: HTMLElement) {
+        node.focus()
+    }
+
+    function closeNaming() {
+        namingScenario = false
+        confirmOverwrite = null
+    }
+
+    async function submitScenarioName(overwrite = false) {
+        const name = scenarioName.trim()
+        if (!name || busy || savingScenario) {
+            return
+        }
+        const outcome = await onsavescenario?.(name, overwrite)
+        if (outcome === "exists") {
+            confirmOverwrite = name
+        } else if (outcome === "saved") {
+            closeNaming()
+            scenarioName = ""
+        }
+    }
+
     // --- The ⓘ buttons ---------------------------------------------------------------------------------------
     // The original puts an ⓘ next to every scenario row and every slider; its text is served WITH the catalog
     // (GET /catalog: each scenario carries its own text, each slider the KEY into `infoTexts` in `infoKey`).
@@ -557,6 +627,35 @@
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
 {#snippet scenarioInfoBtn(opt: SegOption)}
+    {#if opt.value === CUSTOM_SCENARIO && selectedScenario === CUSTOM_SCENARIO && onsavescenario}
+        <button
+            type="button"
+            class="z1-save z1-save--icon"
+            data-testid="z1-save-scenario"
+            disabled={busy || savingScenario}
+            aria-expanded={namingScenario}
+            onclick={toggleNaming}
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path
+                    d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+                />
+                <path d="M7 3v5h8V3" />
+                <path d="M7 21v-7h10v7" />
+            </svg>
+            <span>{t("controls.saveScenario.confirm")}</span>
+        </button>
+    {/if}
     <InfoPopover title={opt.label} info={scenarioInfo(opt.value, opt.label)} />
 {/snippet}
 
@@ -567,6 +666,32 @@
         <div class="z1-scenario-head">
             <h2 class="z1-heading">Scenario</h2>
         </div>
+        {#if saveScenarioError}
+            <div class="z1-popup-scrim" role="presentation" use:portal>
+                <div
+                    class="z1-popup"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-describedby="z1-save-error-text"
+                    data-testid="z1-save-error"
+                >
+                    <p class="z1-popup-text" id="z1-save-error-text">
+                        {t(saveScenarioError)}
+                    </p>
+                    <div class="z1-popup-actions">
+                        <button
+                            type="button"
+                            class="z1-save z1-save--go"
+                            data-testid="z1-save-error-ok"
+                            use:focusOnMount
+                            onclick={() => ondismisssaveerror?.()}
+                        >
+                            {t("common.ok")}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        {/if}
         <!-- Long scenario names, so the choice list stacks vertically; each row's info button rides along
          in the `after` snippet so it stays inside the same box as its segment. Full-bleed rows (no card
          padding around the list) — each row carries its own padding instead. -->
@@ -585,6 +710,105 @@
                 after={scenarioInfoBtn}
             />
         </div>
+        {#if onsavescenario && namingScenario}
+            <div
+                class="z1-popup-scrim"
+                role="presentation"
+                use:portal
+                onkeydown={(event) => {
+                    if (event.key === "Escape" && !savingScenario) {
+                        closeNaming()
+                    }
+                }}
+            >
+                <div
+                    class="z1-popup z1-popup--plain"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="z1-save-label"
+                    data-testid="z1-save-form"
+                >
+                    <form
+                        class="z1-popup-form"
+                        onsubmit={(event) => {
+                            event.preventDefault()
+                            submitScenarioName()
+                        }}
+                    >
+                        <label
+                            class="z1-save-label"
+                            id="z1-save-label"
+                            for="z1-save-name"
+                        >
+                            {t("controls.saveScenario.nameLabel")}
+                        </label>
+                        <input
+                            id="z1-save-name"
+                            class="z1-save-input"
+                            type="text"
+                            maxlength={SCENARIO_NAME_MAX}
+                            data-testid="z1-save-name"
+                            bind:this={scenarioNameEl}
+                            bind:value={scenarioName}
+                            disabled={savingScenario}
+                            oninput={() => (confirmOverwrite = null)}
+                        />
+                        {#if confirmOverwrite}
+                            <p
+                                class="z1-save-confirm"
+                                role="alert"
+                                data-testid="z1-save-exists"
+                            >
+                                {tf("controls.saveScenario.exists", {
+                                    name: confirmOverwrite,
+                                })}
+                            </p>
+                        {/if}
+                        <div class="z1-save-actions">
+                            <button
+                                type="button"
+                                class="z1-save"
+                                disabled={savingScenario}
+                                onclick={() =>
+                                    confirmOverwrite
+                                        ? (confirmOverwrite = null)
+                                        : closeNaming()}
+                            >
+                                {t("controls.saveScenario.cancel")}
+                            </button>
+                            {#if confirmOverwrite}
+                                <button
+                                    type="button"
+                                    class="z1-save z1-save--danger"
+                                    data-testid="z1-save-overwrite"
+                                    disabled={busy || savingScenario}
+                                    aria-busy={savingScenario}
+                                    onclick={() => submitScenarioName(true)}
+                                >
+                                    {savingScenario
+                                        ? t("controls.saveScenario.busy")
+                                        : t("controls.saveScenario.overwrite")}
+                                </button>
+                            {:else}
+                                <button
+                                    type="submit"
+                                    class="z1-save z1-save--go"
+                                    data-testid="z1-save-confirm"
+                                    disabled={busy
+                                        || savingScenario
+                                        || !scenarioName.trim()}
+                                    aria-busy={savingScenario}
+                                >
+                                    {savingScenario
+                                        ? t("controls.saveScenario.busy")
+                                        : t("controls.saveScenario.confirm")}
+                                </button>
+                            {/if}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        {/if}
     </section>
 
     <!-- Four type buttons, then the page pager. Dropping the "TYPES" heading loses nothing: each
@@ -720,6 +944,11 @@
                     </p>
                 {/if}
                 {#each page.sliders ?? [] as def (def.id)}
+                    {#if SLIDER_SECTION_KEY[def.id]}
+                        <p class="z1-section" data-testid="z1-section">
+                            {t(SLIDER_SECTION_KEY[def.id])}
+                        </p>
+                    {/if}
                     <div class="z1-ctl">
                         {#if def.kind === "CHECKBOX"}
                             <div class="z1-ctl-main">
@@ -729,6 +958,48 @@
                                     oninput={oncommit}
                                     disabled={busy || !!def.disabled}
                                 />
+                            </div>
+                            <div class="z1-ctl-info">
+                                <InfoPopover
+                                    title={def.label}
+                                    info={sliderInfo(def)}
+                                />
+                            </div>
+                        {:else if def.kind === "ENUM" && ENUM_LAYOUT[def.id] === "radio"}
+                            <div class="z1-ctl-main">
+                                <div class="z1-radio-label">{def.label}</div>
+                                <SegmentedControl
+                                    as="radio"
+                                    layout="column"
+                                    size="sm"
+                                    ariaLabel={def.label}
+                                    testid="z1-radio"
+                                    value={sliderValues[def.id]}
+                                    disabled={busy || !!def.disabled}
+                                    onselect={(index) => pickRadio(def, index)}
+                                    options={(def.options ?? []).map(
+                                        (label: string, index: number) => ({
+                                            value: index,
+                                            label,
+                                            icon: isDisplayOnlyOption(
+                                                def,
+                                                index,
+                                            )
+                                                ? "lock"
+                                                : undefined,
+                                            testid: "z1-radio-option",
+                                        }),
+                                    )}
+                                />
+                                {#if radioWarnings[def.id] && def.optionReason}
+                                    <p
+                                        class="z1-radio-warning"
+                                        role="alert"
+                                        data-testid="z1-radio-warning"
+                                    >
+                                        {def.optionReason}
+                                    </p>
+                                {/if}
                             </div>
                             <div class="z1-ctl-info">
                                 <InfoPopover
@@ -966,6 +1237,130 @@
         border-bottom: 1px solid var(--lux-border);
     }
 
+    .z1-save {
+        flex: none;
+        padding: var(--lux-space-1) var(--lux-space-2);
+        border: 1px solid var(--lux-border);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-surface);
+        font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
+        color: var(--lux-text-muted);
+        cursor: pointer;
+        transition:
+            border-color var(--lux-transition),
+            color var(--lux-transition);
+    }
+    .z1-save:hover:not(:disabled) {
+        border-color: var(--lux-accent-border);
+        color: var(--lux-accent-strong);
+    }
+    .z1-save--icon {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--lux-space-1);
+    }
+    .z1-save:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+    .z1-save--go {
+        background: var(--lux-accent-fill);
+        border-color: var(--lux-accent-fill);
+        color: var(--lux-on-accent);
+        font-weight: 800;
+    }
+    .z1-save--go:hover:not(:disabled) {
+        background: var(--lux-accent-fill-hover);
+        color: var(--lux-on-accent);
+    }
+    .z1-save--danger {
+        border-color: var(--lux-danger-fg);
+        background: var(--lux-danger-bg);
+        color: var(--lux-danger-fg);
+        font-weight: 800;
+    }
+    .z1-save--danger:hover:not(:disabled) {
+        border-color: var(--lux-danger-fg);
+        background: color-mix(
+            in srgb,
+            var(--lux-danger-fg) 18%,
+            var(--lux-danger-bg)
+        );
+        color: var(--lux-danger-fg);
+    }
+    .z1-save-confirm {
+        margin: 0;
+        font-size: var(--lux-text-xs);
+        line-height: 1.35;
+        color: var(--lux-text);
+    }
+    .z1-save-label {
+        font: 600 var(--lux-text-xs)/1.2 var(--lux-font-body);
+        color: var(--lux-text-muted);
+    }
+    .z1-save-input {
+        width: 100%;
+        padding: var(--lux-space-1_5) var(--lux-space-2);
+        border: 1px solid var(--lux-border);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-surface);
+        font: 400 var(--lux-text-sm)/1.3 var(--lux-font-body);
+        color: var(--lux-text);
+    }
+    .z1-save-input:focus {
+        outline: 2px solid var(--lux-accent-border);
+        outline-offset: 0;
+    }
+    .z1-save-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--lux-space-1);
+    }
+    .z1-popup-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: var(--lux-z-drawer);
+        display: grid;
+        place-items: center;
+        padding: var(--lux-space-4);
+        background: color-mix(in srgb, var(--lux-bg) 45%, transparent);
+    }
+    .z1-popup {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-3);
+        width: min(360px, 100%);
+        padding: var(--lux-space-4);
+        border: 1px solid
+            color-mix(
+                in srgb,
+                var(--lux-warning-dialog-fg) 25%,
+                var(--lux-warning-dialog-bg)
+            );
+        border-radius: var(--lux-radius-md);
+        background: var(--lux-warning-dialog-bg);
+        box-shadow: var(--lux-shadow-3);
+    }
+    .z1-popup--plain {
+        border-color: var(--lux-border-strong);
+        background: var(--lux-surface);
+    }
+    .z1-popup-form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-3);
+    }
+    .z1-popup-text {
+        margin: 0;
+        font-size: var(--lux-text-sm);
+        line-height: 1.4;
+        color: var(--lux-warning-dialog-fg);
+    }
+    .z1-popup-actions {
+        display: flex;
+        justify-content: flex-end;
+    }
+
     /* Scenario's own quiet caption — deliberately NOT kept in sync with ChartView's `.rc-title` anymore
      (that one stays the bold blocky teal look), but still the brand's own display font, just small. */
     .z1-heading {
@@ -1006,6 +1401,22 @@
     .z1-ctl-info {
         flex: none;
         padding-top: 2px;
+    }
+    .z1-radio-label {
+        margin-bottom: var(--lux-space-1);
+        font-size: var(--lux-text-sm);
+        font-weight: 600;
+        color: var(--lux-text);
+    }
+    .z1-radio-warning {
+        margin-top: var(--lux-space-2);
+        padding: var(--lux-space-2) var(--lux-space-3);
+        border-left: 3px solid var(--lux-warning-fg);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-warning-bg);
+        font-size: var(--lux-text-xs);
+        line-height: 1.4;
+        color: var(--lux-text);
     }
 
     /* Sub-heading inside a page. Pulled up by half the body's gap so it hugs the block of sliders it

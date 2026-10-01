@@ -162,6 +162,11 @@ export async function applyScenario(dataset: string, scenarioUUID: string) {
     return JSON.parse(response.toJsonString())
 }
 
+export async function saveScenario(dataset: string, name: string, overwrite = false) {
+    const response = await client.saveScenario(dataset, name, overwrite)
+    return JSON.parse(response.toJsonString())
+}
+
 /**
  * The company screen's per-connection control catalogue: every control with either a live value or the
  * reason it isn't served yet. Built per grid connection, so it's re-read after every company mutation.

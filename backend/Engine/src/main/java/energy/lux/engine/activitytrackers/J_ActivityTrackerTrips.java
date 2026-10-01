@@ -355,6 +355,36 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return this.tripRecords;
     }
 
+    // Subject to change: this function will be replaced by the version from the isie branch.
+    public List<TripRecord> getTripsActiveBetween_h(double t1_h, double t2_h) {
+        List<TripRecord> matchingTrips = new ArrayList<>();
+        if (tripRecords.isEmpty() || t2_h <= t1_h) {
+            return matchingTrips;
+        }
+
+        double weekStartOffset_h = t1_h - getTimeSinceWeekStart_h(t1_h);
+
+        for (double weekOffset_h = weekStartOffset_h - 168.0; weekOffset_h < t2_h; weekOffset_h += 168.0) {
+            for (TripRecord tripRecord : tripRecords) {
+                double absoluteStartTime_h = tripRecord.startTime_h() + weekOffset_h;
+
+                double duration_h = tripRecord.endTime_h() - tripRecord.startTime_h();
+                if (duration_h < 0) {
+                    duration_h += 168.0;
+                }
+                double absoluteEndTime_h = absoluteStartTime_h + duration_h;
+
+                boolean startsInWindow = absoluteStartTime_h >= t1_h && absoluteStartTime_h < t2_h;
+                boolean inProgressAtT1 = absoluteStartTime_h < t1_h && absoluteEndTime_h > t1_h;
+
+                if (startsInWindow || inProgressAtT1) {
+                    matchingTrips.add(tripRecord);
+                }
+            }
+        }
+        return matchingTrips;
+    }
+
     // Getters
     public I_Vehicle getVehicle() {
         return this.vehicle;
