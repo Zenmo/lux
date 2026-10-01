@@ -257,6 +257,12 @@
         if (!chart) {
             return
         }
+        // The highlight comes off before the redraw. A redraw keeps the other series faded, but forgets that
+        // they are, so nothing could brighten them afterwards.
+        if (focused) {
+            chart.dispatchAction({ type: "downplay", seriesName: focused })
+            focused = null
+        }
         drawn = next
         ownWindow = pinnedXWindow(next)
         axisWindow = ownWindow
@@ -267,7 +273,6 @@
         } catch (error) {
             console.error("[ChartPanel] setOption failed:", error)
         }
-        focused = null
         applyWindow()
         applyFocus()
     }
@@ -477,7 +482,7 @@
         }
     }
 
-    // The series a legend row is highlighting right now. A rebuild clears it, so `show` forgets it.
+    // The series a legend row is highlighting right now. `show` takes it off before a redraw.
     let focused: string | null = null
     function applyFocus(): void {
         if (!chart || focused === focusSeries) {
