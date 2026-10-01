@@ -19,6 +19,7 @@ import energy.lux.loader.User;
 import energy.lux.service.ResultsScopeRequest;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.results.RapidRunSerializer;
 
 import java.util.Arrays;
@@ -161,7 +162,7 @@ public class GridNodeResultsDataTest {
     private static SimulationSession session() {
         return new SimulationSession(
                 energyModel,
-                InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null),
+                InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel),
                 "businesspark", "Bedrijventerrein");
     }
 }

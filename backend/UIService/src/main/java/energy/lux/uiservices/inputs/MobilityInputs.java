@@ -20,7 +20,7 @@ public class MobilityInputs {
     private static final long PRIVATE_PARKING_RNG_SEED = 20240701L;
     LoaderRandom privateParkingSliderRng;
 
-    MobilityInputs(EnergyModel em) {
+    public MobilityInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.privateParkingSliderRng = new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
         }

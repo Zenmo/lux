@@ -28,7 +28,7 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
  * One instance serves every company connection: the definitions hold no connection, the caller passes the
  * one whose screen is open.
  */
-public final class CompanyInputs {
+public class CompanyInputs {
     /**
      * The scenario radio, applied by {@link #applyValue} but not modelled here.
      */
@@ -76,7 +76,7 @@ public final class CompanyInputs {
     }
 
     /// The InputDefinitions
-    private static List<InputDef> gridInputs() {
+    protected List<InputDef> gridInputs() {
         return List.of(
                 new DashboardDeliveryCapacitySlider().getInputDefWithDescriptions(),
                 new DashboardFeedinCapacitySlider().getInputDefWithDescriptions(),
@@ -84,7 +84,7 @@ public final class CompanyInputs {
         );
     }
 
-    private static List<InputDef> electricityInputs() {
+    protected List<InputDef> electricityInputs() {
         return List.of(
                 new DashboardPVSlider().getInputDefWithDescriptions(),
                 new CompanyBatterySlider().getInputDefWithDescriptions(),
@@ -92,14 +92,14 @@ public final class CompanyInputs {
         );
     }
 
-    private static List<InputDef> heatInputs() {
+    protected List<InputDef> heatInputs() {
         return List.of(
                 new CompanyHeatingSystemsRadioButton().getInputDefWithDescriptions(),
                 new DashboardHeatReductionSlider().getInputDefWithDescriptions()
         );
     }
 
-    private static List<InputDef> mobilityInputs() {
+    protected List<InputDef> mobilityInputs() {
         List<InputDef> out = new ArrayList<>();
         out.add(new DashboardMobilityReductionSlider().getInputDefWithDescriptions());
         out.add(new DashboardSmartChargingCheckbox().getInputDefWithDescriptions());

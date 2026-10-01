@@ -4,13 +4,13 @@ import energy.lux.engine.EnergyModel;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class MainInterfaceInputs {
+public class MainInterfaceInputs {
     private final ElectricityInputs electricity;
     private final HeatInputs heat;
     private final MobilityInputs mobility;
-    private final List<InputDef> inputObjects;
+    private List<InputDef> inputObjects;
 
-    MainInterfaceInputs(EnergyModel em) {
+    public MainInterfaceInputs(EnergyModel em) {
         this.electricity = new ElectricityInputs(em);
         this.heat = new HeatInputs(em);
         this.mobility = new MobilityInputs(em);

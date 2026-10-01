@@ -14,6 +14,7 @@ import energy.lux.dto.ValuesRequest
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
+import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -52,7 +53,7 @@ class ApiServerTest {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
             datasets = listOf(
-                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
+                SessionRegistry.DatasetSpec(settings, { error("unused") }, InputCatalogFactory.builder().project(settings).build()),
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )
@@ -412,9 +413,7 @@ class ApiServerTest {
         val energyModel = EnergyModel()
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
-            energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().build(), null
-            ),
+            InputCatalogFactory.builder().project(energy.lux.uiservices.ProjectSettings.builder().build()).build().createInputCatalog(energyModel),
             "businesspark", "test",
         ) {
             override fun getCatalog(coopId: String?): energy.lux.dto.CatalogResponse = catalog
@@ -532,9 +531,7 @@ class ApiServerTest {
         )
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
-            energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().build(), null
-            ),
+            InputCatalogFactory.builder().project(energy.lux.uiservices.ProjectSettings.builder().build()).build().createInputCatalog(energyModel),
             "businesspark", "test",
         ) {
             override fun getCompany(id: String): energy.lux.dto.CompanyResponse = company
