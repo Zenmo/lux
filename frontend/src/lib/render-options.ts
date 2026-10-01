@@ -3,11 +3,17 @@ import type { ResultsMode } from "./results"
 
 /** Content a project can override on top of the shared LUX layout. */
 export interface LuxRenderOptions {
-    logos?: Component<{ height: number }>[]
+    logos?: ProjectLogo[]
     chartSelection?: Partial<Record<ResultsMode, readonly string[]>>
     /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
      *  override on that one tab (issue #225), not that any tab id works. */
     inputTabs?: Record<string, { electricity?: InputTab }>
+}
+
+/** One project mark in the header. `href`, when given, makes the logo a link */
+export interface ProjectLogo {
+    readonly component: Component<{ height: number }>
+    readonly href?: string
 }
 
 /** One custom tab for ControlPanel's Electricity tab, referencing its flat id -> slider map. `icon` is
