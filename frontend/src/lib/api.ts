@@ -4,16 +4,20 @@
 import {
     DefaultLuxClient,
     capacitySharingRequestFromJs,
+    createTripConfigRequest,
     createValuesRequest,
     type CapacitySharingPostResponse,
 } from "lux-shared"
 import type {
     Buildings3dResponse,
     CatalogResponse,
+    CompanyResponse,
+    CompanyUpdateResponse,
     Dataset,
     DatasetList,
     GeoResponse,
     ResultsResponse,
+    TripConfigRequestOptions,
     ValuesAppliedResponse,
 } from "lux-shared"
 
@@ -184,11 +188,13 @@ export async function saveScenario(dataset: string, name: string, overwrite = fa
  * reason it isn't served yet. Built per grid connection, so it's re-read after every company mutation.
  * Throws 404 for an unknown id.
  */
-export async function getCompany(dataset: string, id: string) {
-    return JSON.parse((await client.fetchCompany(dataset, id)).toJsonString())
+export async function getCompany(
+    dataset: string,
+    id: string,
+): Promise<CompanyResponse> {
+    return client.fetchCompany(dataset, id)
 }
 
-/**
 /**
  * Apply ONE company-control value to ONE connection (`POST /company`). The year is not run; the answer is
  * `{ company }`, the refreshed catalogue. The server ignores ids it does not serve.
@@ -203,9 +209,8 @@ export async function applyCompanyValue(
     id: string,
     inputId: string,
     value: number,
-) {
-    const res = await client.applyCompanyValue(dataset, id, inputId, value)
-    return JSON.parse(res.toJsonString())
+): Promise<CompanyUpdateResponse> {
+    return client.applyCompanyValue(dataset, id, inputId, value)
 }
 
 /**
@@ -215,32 +220,13 @@ export async function applyCompanyValue(
 export async function applyTripConfig(
     dataset: string,
     id: string,
-    tripConfig: TripConfig,
-) {
-    const res = await client.applyCompanyTripConfig(
+    options: TripConfigRequestOptions,
+): Promise<CompanyUpdateResponse> {
+    return client.applyCompanyTripConfigRequest(
         dataset,
         id,
-        tripConfig.vehicleType ?? null,
-        tripConfig.matrix ?? null,
-        tripConfig.weeklyTravelDistance_km ?? null,
-        tripConfig.dailyDistinction ?? null,
-        tripConfig.activeDays ?? null,
-        tripConfig.reset ?? null,
+        createTripConfigRequest(options),
     )
-    return JSON.parse(res.toJsonString())
-}
-
-/**
- * The trip configurator's own write, kept as a separate key because `values` is number-only by contract and
- * can't carry its 7x24 boolean grid. The fields mirror the `trip*` parameters of the typed `POST /company`.
- */
-export type TripConfig = {
-    vehicleType?: string | null
-    matrix?: boolean[][] | null
-    weeklyTravelDistance_km?: number | null
-    dailyDistinction?: boolean | null
-    activeDays?: string[] | null
-    reset?: boolean | null
 }
 
 /**

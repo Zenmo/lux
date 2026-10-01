@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "../../i18n/labels"
-    import type { StoredTripConfig } from "../../company"
+    import type { StoredTripConfig } from "lux-shared"
 
     interface ConfirmPayload {
         matrix: boolean[][]
@@ -65,13 +65,14 @@
         tripGrid = Array.from({ length: 7 }, (_, row) =>
             Array.from(
                 { length: 24 },
-                (_, hour) => !!storedConfig?.matrix?.[DAY_INDEX[row]]?.[hour],
+                (_, hour) =>
+                    !!storedConfig?.matrixArray?.[DAY_INDEX[row]]?.[hour],
             ),
         )
         tripKm = storedConfig?.weeklyTravelDistance_km ?? 0
         tripDaily = storedConfig?.dailyDistinctionEnabled ?? false
-        tripDays = storedConfig?.activeDays?.length
-            ? [...storedConfig.activeDays]
+        tripDays = storedConfig?.activeDayArray?.length
+            ? [...storedConfig.activeDayArray]
             : [...DAY_NAMES]
     })
 

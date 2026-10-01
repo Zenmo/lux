@@ -62,11 +62,8 @@
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
     import { fmt1 } from "../../format.js"
-    import {
-        allControls,
-        type CompanyDoc,
-        type CompanyControl,
-    } from "../../company"
+    import { allControls } from "../../company"
+    import type { CompanyControl, CompanyResponse } from "lux-shared"
     import type { UiData } from "../../resultsUi"
 
     let {
@@ -107,7 +104,7 @@
         onrun?: () => Promise<void> | void
     } = $props()
 
-    let doc = $state<CompanyDoc | null>(null)
+    let doc = $state<CompanyResponse | null>(null)
     let err = $state<string | null>(null)
     let rejected = $state<string | null>(null) // the engine refused a value (e.g. contract > physical)
     let loading = $state(false)
@@ -287,8 +284,8 @@
     function scenarioInfo(index: number): string | undefined {
         const texts =
             langState.current === "en"
-                ? scenarioCtl?.optionInfoEnglish
-                : scenarioCtl?.optionInfoDutch
+                ? scenarioCtl?.optionInfoEnglishArray
+                : scenarioCtl?.optionInfoDutchArray
         return texts?.[index]
     }
 
@@ -350,7 +347,7 @@
     )
 
     /** The knobs, from the server's own numbers. */
-    function syncValues(d: CompanyDoc | null) {
+    function syncValues(d: CompanyResponse | null) {
         const v: Record<string, number> = {}
         for (const c of allControls(d)) {
             if (c.served && typeof c.value === "number") {
@@ -382,7 +379,7 @@
         const my = ++seq
         loading = true
         getCompany(ds, id)
-            .then((c: CompanyDoc) => {
+            .then((c: CompanyResponse) => {
                 if (my !== seq) {
                     return
                 }
@@ -418,7 +415,7 @@
     }
 
     /** Redraw from a catalogue the server just sent, if it is still the connection on screen. */
-    function show(gc: string, c: CompanyDoc | undefined) {
+    function show(gc: string, c: CompanyResponse | undefined) {
         if (c && gc === gcId) {
             doc = c
             syncValues(c)
@@ -795,7 +792,7 @@
                                             .value,
                                     )}
                             >
-                                {#each doc.ownedConnections as o (o.id)}
+                                {#each doc.ownedConnectionArray as o (o.id)}
                                     <option value={o.id}>{o.label}</option>
                                 {/each}
                             </select>
@@ -833,14 +830,14 @@
                                     disabled={busy}
                                     onselect={(v) =>
                                         onControlCommit(scenarioCtl.id, v)}
-                                    options={(scenarioCtl.options ?? []).map(
+                                    options={scenarioCtl.optionArray.map(
                                         (o, i) => ({
                                             value: i,
                                             label: o,
-                                            disabled: (
-                                                scenarioCtl.disabledOptions
-                                                ?? []
-                                            ).includes(i),
+                                            disabled:
+                                                scenarioCtl.disabledOptionArray.includes(
+                                                    i,
+                                                ),
                                             testid: "company-radio-option",
                                         }),
                                     )}

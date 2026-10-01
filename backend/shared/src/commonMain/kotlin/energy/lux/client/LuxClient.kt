@@ -418,8 +418,16 @@ abstract class LuxClient<T : RapidRunResult>(
                 activeDays = tripActiveDays?.toList(),
             )
         }
-        return postCompany(dataset, CompanyRequest(id = id, tripConfig = tripConfig))
+        return applyCompanyTripConfigRequest(dataset, id, tripConfig)
     }
+
+    /** The same write as [applyCompanyTripConfig], for a request the caller built itself. */
+    suspend fun applyCompanyTripConfigRequest(
+        dataset: String,
+        id: String,
+        request: TripConfigRequest,
+    ): CompanyUpdateResponse =
+        postCompany(dataset, CompanyRequest(id = id, tripConfig = request))
 
     private suspend fun postCompany(dataset: String, request: CompanyRequest): CompanyUpdateResponse {
         val response = http.request("$baseUrl/company") {
