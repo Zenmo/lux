@@ -287,11 +287,12 @@
 
         const pages = []
         for (let i = 0; i < sliders.length; i += OVERRIDE_PAGE_SIZE) {
+            const isLastPage = i + OVERRIDE_PAGE_SIZE >= sliders.length
             pages.push({
                 id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
                 label: tab.label,
                 sliders: sliders.slice(i, i + OVERRIDE_PAGE_SIZE),
-                localAssets: i + OVERRIDE_PAGE_SIZE >= sliders.length,
+                localAssets: isLastPage,
             })
         }
         return customGcPage ? [...pages, customGcPage] : pages
