@@ -662,6 +662,7 @@
 >
     <div
         class="rc-bar"
+        class:is-folded={panel === null}
         role="toolbar"
         aria-label={t("results.header.modeGroup")}
         data-testid="rc-bar"
@@ -897,8 +898,10 @@
         background: var(--lux-surface-2);
         border-bottom: 1px solid var(--lux-border);
     }
-    /* With the menu folded, the card's own border closes the bar. */
-    .rc-bar:last-child {
+    /* With the menu folded, the bar has the same room below the tabs as above them. The card's own border
+     closes it. */
+    .rc-bar.is-folded {
+        padding-bottom: 6px;
         border-bottom: 0;
     }
     /* `.rc-bar .rc-tab`, not a bare `.rc-tab`: the button reset above has more weight than one class. */
@@ -933,6 +936,16 @@
         background: var(--lux-surface);
         border-color: var(--lux-border);
         color: var(--lux-accent-strong);
+    }
+    /* Folded, a tab is a button of its own, with the bar visible above and below it. */
+    .rc-bar.is-folded .rc-tab {
+        margin-bottom: 0;
+        border-bottom: 1px solid transparent;
+        /* corner-audit: exempt — the same plain rounded corners as the tab when the menu is open. */
+        border-radius: 10px;
+    }
+    .rc-bar.is-folded .rc-tab.is-on {
+        border-color: var(--lux-border);
     }
     .rc-bar .rc-tab[aria-disabled="true"] {
         cursor: not-allowed;
