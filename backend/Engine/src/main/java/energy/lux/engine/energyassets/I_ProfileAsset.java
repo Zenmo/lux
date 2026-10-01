@@ -6,10 +6,13 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.*;
 import energy.lux.engine.datastructures.J_FlowsMap;
 import energy.lux.engine.optionlists.*;
 
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
+@JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, include = JsonTypeInfo.As.PROPERTY, property = "type")
 public interface I_ProfileAsset {
     // Setters
     public void setProfileScaling_fr(double scaling_fr);

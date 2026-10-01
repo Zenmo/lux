@@ -3936,6 +3936,30 @@ export const LABELS = {
         nl: "Lokaal niveau - Individuele assets toevoegen",
         en: "Local level - adding individual assets",
     },
+    "controls.section.solar": {
+        nl: "Zon",
+        en: "Solar",
+    },
+    "controls.section.wind": {
+        nl: "Wind",
+        en: "Wind",
+    },
+    "controls.section.savings": {
+        nl: "Besparing (in % t.o.v. huidige energievraag)",
+        en: "Savings (in % of current energy demand)",
+    },
+    "controls.section.heatSupply": {
+        nl: "Warmte-aanbod",
+        en: "Heat supply",
+    },
+    "controls.section.personalCars": {
+        nl: "Personenwagens",
+        en: "Passenger cars",
+    },
+    "controls.section.companyVehicles": {
+        nl: "Bedrijfswagens",
+        en: "Company vehicles",
+    },
 
     "customgc.add.solarpark": {
         nl: "Zonnepark",
