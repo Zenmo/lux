@@ -24,41 +24,21 @@
     import { configureResults } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
-    import type {
-        CapacitySharingPostResponse,
-        CatalogResponse,
-        Dataset,
-        GeoGridNode,
-        GeoResponse,
-        ResultsData,
-        ResultsGridConnectionDto,
-        ResultsGridNodeDto,
-        ResultsResponse,
-        ValuesAppliedResponse,
-    } from "lux-shared"
     import {
-        getDatasets,
-        getCatalog,
-        getResults,
-        postValues,
-        applyValues,
-        applyScenario,
-        saveScenario,
-        getGeo,
-        getCapacitySharing,
-        postCapacitySharing,
-        clearCapacitySharing,
-        getResultsData,
-        getCustomGcs,
-        addCustomGc,
-        removeCustomGc,
-        removeAllCustomGcs,
-        applyCustomGcValues,
-        configureEnergyHub,
-        clearEnergyHub,
-        configureFilterCoop,
-        clearFilterCoop,
-    } from "./api.js"
+        createValuesRequest,
+        type CapacitySharingPostResponse,
+        type CatalogResponse,
+        type CustomGcResponse,
+        type Dataset,
+        type GeoGridNode,
+        type GeoResponse,
+        type ResultsData,
+        type ResultsGridConnectionDto,
+        type ResultsGridNodeDto,
+        type ResultsResponse,
+        type ValuesAppliedResponse,
+    } from "lux-shared"
+    import { client } from "./client.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
     import { t, tf, type LabelKey } from "./i18n/labels"
@@ -199,10 +179,11 @@
             },
         })
     })
-    getDatasets()
+    client
+        .fetchDatasets()
         .then((list) => {
-            datasetList = list
-            dataset = initialDataset(list)
+            datasetList = list.datasetArray
+            dataset = initialDataset(list.datasetArray)
             if (!dataset) {
                 error = "geen datasets"
                 loading = false
@@ -362,8 +343,8 @@
     async function refreshAfterPortal() {
         const datasetId = dataset
         const [freshGeo, freshCatalog] = await Promise.all([
-            getGeo(datasetId).catch(() => null),
-            getCatalog(datasetId, coopId).catch(() => null),
+            client.fetchGeo(datasetId).catch(() => null),
+            client.fetchCatalog(datasetId, coopId).catch(() => null),
         ])
         if (datasetId !== dataset) {
             return
@@ -1294,7 +1275,7 @@
         }
         filterCoopIds = [...ids]
         try {
-            const committed = await configureFilterCoop(dataset, ids)
+            const committed = await client.configureFilterCoop(dataset, ids)
             // A newer selection may have overtaken this one while the request was in flight; that one owns
             // the column now, and its own commit will set the scope.
             if (!sameIds(filterCoopIds, ids)) {
@@ -1323,7 +1304,7 @@
         filterCoopId = null
         filterCoopIds = []
         try {
-            await clearFilterCoop(dataset)
+            await client.clearFilterCoop(dataset)
         } catch (err) {
             console.error("[filter-coop] clear failed", err)
         }
@@ -1388,7 +1369,7 @@
      * whole area.
      */
     async function readCatalogForScope(coop: string | null) {
-        const fresh = await getCatalog(dataset, coop)
+        const fresh = await client.fetchCatalog(dataset, coop)
         catalog = fresh
         catalogDataset = dataset
         scenarioUUID = fresh.scenarioUUID ?? null
@@ -1401,7 +1382,7 @@
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
     async function refreshCapacitySharing(seedControls = false) {
         try {
-            const sharing = await getCapacitySharing(dataset)
+            const sharing = await client.fetchCapacitySharing(dataset)
             if (seedControls || ehubState.controls.length === 0) {
                 applyControls(sharing.controlArray)
             }
@@ -1470,7 +1451,7 @@
         // refused.
         let hub = null
         try {
-            hub = await configureEnergyHub(dataset, members)
+            hub = await client.configureEnergyHub(dataset, members)
         } catch (err) {
             ehubState.error = {
                 key: "ehub.error.request",
@@ -1525,7 +1506,7 @@
         ehubState.members = []
         ehubState.tab = "HUB"
         // Back to the area: the same rail, asked about every connection again.
-        clearEnergyHub(dataset).catch(() => {})
+        client.clearEnergyHub(dataset).catch(() => {})
         readCatalogForScope(null).catch(() => {})
         resetCapacitySharingSettings()
         filterOpen = false
@@ -1581,7 +1562,7 @@
         ehubState.busy = true
         busy = true
         try {
-            const response = await postCapacitySharing(
+            const response = await client.createCapacitySharingContract(
                 dataset,
                 contractRequest(),
             )
@@ -1615,7 +1596,7 @@
         ehubState.busy = true
         busy = true
         try {
-            const response = await clearCapacitySharing(dataset)
+            const response = await client.clearCapacitySharingContracts(dataset)
             if (!response.ok) {
                 ehubState.error = ehubErrorFor(response)
                 return
@@ -1727,13 +1708,16 @@
         }
     })
 
-    async function afterCustomGcChange(response: any, unrunId: string) {
+    async function afterCustomGcChange(
+        response: CustomGcResponse,
+        unrunId: string,
+    ) {
         applyServerState(response)
         applyScenarioState(response)
         markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
-            getGeo(dataset).catch(() => null),
-            getCatalog(dataset, coopId).catch(() => null),
+            client.fetchGeo(dataset).catch(() => null),
+            client.fetchCatalog(dataset, coopId).catch(() => null),
         ])
         if (freshGeo) {
             geo = freshGeo
@@ -1747,7 +1731,10 @@
         }
     }
 
-    async function runCustomGc(work: () => any, unrunId: string) {
+    async function runCustomGc(
+        work: () => Promise<CustomGcResponse>,
+        unrunId: string,
+    ) {
         if (customGcState.busy) {
             return
         }
@@ -1766,7 +1753,7 @@
         }
     }
 
-    function selectNewCustomGc(response: any) {
+    function selectNewCustomGc(response: CustomGcResponse | null) {
         const id = response?.settings?.id
         if (!id) {
             return
@@ -1799,11 +1786,13 @@
               }
         const gridNodeId = p.nodeId
         runCustomGc(async () => {
-            const response = await addCustomGc(
+            const response = await client.addCustomGc(
                 dataset,
                 kind ?? "",
                 gridNodeId,
-                where,
+                where.polygon ?? [],
+                where.lat ?? null,
+                where.lon ?? null,
             )
             stopDrawing()
             selectNewCustomGc(response)
@@ -1820,7 +1809,7 @@
             return
         }
         runCustomGc(async () => {
-            const response = await removeCustomGc(dataset, id)
+            const response = await client.removeCustomGc(dataset, id)
             stopDrawing()
             clearMapSelection()
             return response
@@ -1833,7 +1822,7 @@
 
     function removeAllCustomGc() {
         runCustomGc(async () => {
-            const response = await removeAllCustomGcs(dataset)
+            const response = await client.removeAllCustomGcs(dataset)
             stopDrawing()
             clearMapSelection()
             return response
@@ -1846,14 +1835,14 @@
             return
         }
         runCustomGc(
-            () => applyCustomGcValues(dataset, id, { [controlId]: value }),
+            () => client.applyCustomGcValues(dataset, id, [controlId], [value]),
             `(custom-gc:${controlId})`,
         )
     }
 
     async function loadCustomGcs(id: string) {
         try {
-            applyServerState(await getCustomGcs(dataset, id))
+            applyServerState(await client.fetchCustomGcs(dataset, id))
         } catch {}
     }
 
@@ -1982,35 +1971,52 @@
     // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
     // plus a long `notApplicable`, and the same column draws that.
-    const resultsScope = $derived.by(
-        (): {
-            kind: "gc" | "coop" | "node"
-            id?: string | null
-            ids?: string[]
-            coopId?: string | null
-        } | null => {
-            const sel = scopeSel
-            if (!sel) {
-                return null
-            }
-            if (sel.type === "gc") {
-                return { kind: "gc", id: sel.id }
-            }
-            if (sel.type === "coop" && sel.coopId) {
-                return { kind: "coop", id: sel.id, coopId: sel.coopId }
-            }
-            if (sel.type === "coop" && (sel.ids?.length ?? 0) >= 2) {
-                return { kind: "coop", id: sel.id, ids: sel.ids }
-            }
-            if (sel.type === "node") {
-                return { kind: "node", id: sel.id }
-            }
+    type ResultsScope = {
+        kind: "gc" | "coop" | "node"
+        id?: string | null
+        ids?: string[]
+        coopId?: string | null
+    } | null
+    const resultsScope = $derived.by((): ResultsScope => {
+        const sel = scopeSel
+        if (!sel) {
             return null
-        },
-    )
+        }
+        if (sel.type === "gc") {
+            return { kind: "gc", id: sel.id }
+        }
+        if (sel.type === "coop" && sel.coopId) {
+            return { kind: "coop", id: sel.id, coopId: sel.coopId }
+        }
+        if (sel.type === "coop" && (sel.ids?.length ?? 0) >= 2) {
+            return { kind: "coop", id: sel.id, ids: sel.ids }
+        }
+        if (sel.type === "node") {
+            return { kind: "node", id: sel.id }
+        }
+        return null
+    })
+    /** The results column's read: the four scopes are one call shape with a different query. */
+    function fetchScopedResultsData(scope: ResultsScope): Promise<ResultsData> {
+        if (scope?.kind === "gc" && scope.id) {
+            return client.fetchConnectionResultsData(dataset, scope.id)
+        }
+        if (scope?.kind === "coop" && scope.coopId) {
+            return client.fetchHeldCoopResultsData(dataset, scope.coopId)
+        }
+        if (scope?.kind === "coop" && (scope.ids?.length ?? 0) >= 2) {
+            return client.fetchCoopResultsData(dataset, scope.id ?? null, [
+                ...(scope.ids ?? []),
+            ])
+        }
+        if (scope?.kind === "node" && scope.id) {
+            return client.fetchNodeResultsData(dataset, scope.id)
+        }
+        return client.fetchResultsData(dataset)
+    }
+
     $effect(() => {
         const payload = data
-        const datasetId = dataset
         const scope = resultsScope
         if (!payload) {
             results = null
@@ -2019,8 +2025,8 @@
         }
         let cancelled = false
         resultsPending = true
-        getResultsData(datasetId, scope ?? undefined)
-            .then((result: any) => {
+        fetchScopedResultsData(scope)
+            .then((result) => {
                 if (!cancelled) {
                     results = result
                 }
@@ -2098,7 +2104,7 @@
         ehubState.tab = "HUB"
         // The server keeps one session per dataset, so a hub can outlive this page. The screen has none, so the
         // session may not either: a hub the interface cannot see is one whose sliders it cannot take back.
-        clearEnergyHub(datasetId).catch(() => {})
+        client.clearEnergyHub(datasetId).catch(() => {})
         ehubState.recievingGC = null
         ehubState.sendingGC = null
         ehubState.contracts = []
@@ -2158,8 +2164,8 @@
             .catch(() => {})
         try {
             const [catalogData, initialResults] = await Promise.all([
-                getCatalog(datasetId),
-                getResults(datasetId),
+                client.fetchCatalog(datasetId),
+                client.fetchResults(datasetId),
             ])
             if (cancelled()) {
                 return
@@ -2176,14 +2182,16 @@
             sliderValues = initSliderValues(catalogData)
             data = initialResults
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
-            getGeo(datasetId)
+            client
+                .fetchGeo(datasetId)
                 .then((geoData) => {
                     if (!cancelled()) {
                         geo = geoData
                     }
                 })
                 .catch(() => {})
-            getCustomGcs(datasetId)
+            client
+                .fetchCustomGcs(datasetId)
                 .then((response) => {
                     if (!cancelled()) {
                         applyServerState(response)
@@ -2191,7 +2199,8 @@
                 })
                 .catch(() => {})
             // This project's capacity-sharing state (controls + contracts) — also non-blocking.
-            getCapacitySharing(datasetId)
+            client
+                .fetchCapacitySharing(datasetId)
                 .then((sharing) => {
                     if (cancelled()) {
                         return
@@ -2410,7 +2419,14 @@
         markUnrun(id)
         const mine = ++commitSeq
         try {
-            const response = await applyValues(dataset, { [id]: value }, coopId)
+            const response = await client.applyValuesRequest(
+                dataset,
+                createValuesRequest({
+                    scenarioUUID: null,
+                    values: { [id]: value },
+                    coopId,
+                }),
+            )
             if (mine !== commitSeq) {
                 return
             } // a later commit already landed; it wins
@@ -2424,7 +2440,8 @@
             // topology — public EV chargers are the visible case (0% shows none, 100% shows all twenty).
             // Re-read the map layer after every edit; /geo is a cheap static read (~16ms), so this is fine
             // per slider.
-            getGeo(dataset)
+            client
+                .fetchGeo(dataset)
                 .then((geoData) => {
                     if (geoData) {
                         geo = geoData
@@ -2483,7 +2500,14 @@
         scenarioUUID?: string
         values?: Record<string, number>
     }) {
-        const response = await postValues(dataset, body, coopId)
+        const response = await client.postValuesRequest(
+            dataset,
+            createValuesRequest({
+                scenarioUUID: body.scenarioUUID ?? null,
+                values: body.values ?? {},
+                coopId,
+            }),
+        )
         data = response
         // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
         // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
@@ -2491,13 +2515,13 @@
         // vehicles). Reading the standings back is the only way to show what the engine actually holds,
         // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
         // after a manual edit), so no separate assignment is needed here.
-        const catalogData = await getCatalog(dataset, coopId)
+        const catalogData = await client.fetchCatalog(dataset, coopId)
         catalog = catalogData
         catalogDataset = dataset
         scenarioUUID = catalogData.scenarioUUID ?? null
         sliderRanges = {}
         sliderValues = initSliderValues(catalogData)
-        const freshGeo = await getGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
+        const freshGeo = await client.fetchGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
         if (freshGeo) {
             geo = freshGeo
         }
@@ -2700,9 +2724,13 @@
         loadingScenario = true
         try {
             // 1. Apply WITHOUT running the year; the answer is where the presets left every slider.
-            const standings = await applyScenario(
+            const standings = await client.applyValuesRequest(
                 datasetId,
-                scenarioUUID as string,
+                createValuesRequest({
+                    scenarioUUID: scenarioUUID as string,
+                    values: {},
+                    coopId: null,
+                }),
             )
             if (datasetId !== dataset) {
                 // The user switched projects meanwhile. That project's load owns the screen now, and this
@@ -2714,7 +2742,8 @@
             // The scenario is in the model now. Left staged, the next run would apply it a second time.
             stagedScenario = null
             // A scenario switches assets on/off (e.g. a neighbourhood battery), so the map is read again.
-            getGeo(datasetId)
+            client
+                .fetchGeo(datasetId)
                 .then((geoData) => {
                     if (geoData && datasetId === dataset) {
                         geo = geoData
@@ -2741,7 +2770,11 @@
         savingScenario = true
         saveScenarioError = null
         try {
-            const response = await saveScenario(datasetId, name, overwrite)
+            const response = await client.saveScenario(
+                datasetId,
+                name,
+                overwrite,
+            )
             if (datasetId !== dataset || !catalog) {
                 return "failed"
             }
@@ -2755,10 +2788,19 @@
                         : "controls.saveScenario.failed"
                 return "failed"
             }
-            catalog = {
-                ...catalog,
-                scenarios: response.scenarios,
-                scenarioUUID: response.scenarioUUID,
+            // The saved scenario is a new row in the catalogue's scenario list; re-read the catalogue
+            // rather than writing the response's list back into the DTO. Slider values, ranges and staged
+            // edits are left as they are — saving does not move the model. A failed refresh only leaves the
+            // list stale: the save itself succeeded, so it must not be reported as a failure.
+            try {
+                const freshCatalog = await client.fetchCatalog(datasetId, coopId)
+                if (datasetId === dataset) {
+                    catalog = freshCatalog
+                    catalogDataset = datasetId
+                    scenarioUUID = freshCatalog.scenarioUUID ?? null
+                }
+            } catch {
+                // The list stays as it was; the engine did save the scenario.
             }
             stagedScenario = null
             return "saved"

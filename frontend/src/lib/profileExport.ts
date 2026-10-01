@@ -13,9 +13,8 @@
 
 import writeXlsxFile from "write-excel-file/browser"
 import type { Row, SheetData } from "write-excel-file/browser"
-import { getResultsData } from "./api.js"
+import { client } from "./client.js"
 import { assetFlowLabel } from "./charts.js"
-import type { AssetFlow } from "./charts.js"
 import { t, tf } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
 import type { ResultsView } from "./resultsUi"
@@ -135,7 +134,7 @@ function carrierSeries(data: ResultsView): Map<string, ExportSeries> {
 /** Every electrical asset flow the payload carries a year series for. */
 function flowSeries(data: ResultsView): Map<string, ExportSeries> {
     const found = new Map<string, ExportSeries>()
-    for (const flow of (data.assetFlows ?? []) as AssetFlow[]) {
+    for (const flow of data.assetFlows) {
         const values = flow.series_kW ?? []
         if (
             !flow.category
@@ -395,10 +394,10 @@ async function memberSheets(
         const member = perMember.members[index]
         onProgress?.(index + 1, total)
         try {
-            const memberData = await getResultsData(perMember.dataset, {
-                kind: "gc",
-                id: member.id,
-            })
+            const memberData = await client.fetchConnectionResultsData(
+                perMember.dataset,
+                member.id,
+            )
             const sheet = buildSheet(memberData, selection, unit)
             if (sheet.length > 0) {
                 sheets.push({

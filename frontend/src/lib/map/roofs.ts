@@ -42,7 +42,7 @@
 // new frames, so setRoofSun() asks for exactly one frame per change. Nothing animating means nothing
 // requested, which is what keeps flicker and battery drain away.
 import maplibregl from "maplibre-gl"
-import { getBuildings3d } from "../api.js"
+import { client } from "../client.js"
 import type { Buildings3dResponse } from "lux-shared"
 
 // three.js is heavy (~600 kB) and only needed for 3D+, so it is lazy-loaded (its own chunk) the first
@@ -156,7 +156,7 @@ export async function showRoofs(
         if (mySeq !== mountSeq) {
             return false
         }
-        const payload = await getBuildings3d(dataset)
+        const payload = await client.fetchBuildings3d(dataset)
         if (mySeq !== mountSeq) {
             return false
         } // a newer mount has started; this one leaves the map alone

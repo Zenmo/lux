@@ -54,11 +54,8 @@
     import CalculateBar from "../calcbar/CalculateBar.svelte"
     import ThemeToggle from "../header/ThemeToggle.svelte"
     import LanguageSwitch from "../header/LanguageSwitch.svelte"
-    import {
-        applyCompanyValue,
-        applyTripConfig,
-        getCompany,
-    } from "../../api.js"
+    import { client } from "../../client.js"
+    import { createTripConfigRequest } from "lux-shared"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
     import { fmt1 } from "../../format.js"
@@ -378,7 +375,8 @@
         }
         const my = ++seq
         loading = true
-        getCompany(ds, id)
+        client
+            .fetchCompany(ds, id)
             .then((c: CompanyResponse) => {
                 if (my !== seq) {
                     return
@@ -429,7 +427,7 @@
     async function refused(gc: string, e: unknown) {
         rejected = e instanceof Error ? e.message : String(e)
         try {
-            show(gc, await getCompany(dataset, gc))
+            show(gc, await client.fetchCompany(dataset, gc))
         } catch {
             /* keep what we have */
         }
@@ -445,7 +443,7 @@
         onedit?.(`${gc}:${id}`)
         try {
             const res = await send(() =>
-                applyCompanyValue(dataset, gc, id, value),
+                client.applyCompanyValue(dataset, gc, id, value),
             )
             show(gc, res.company)
         } catch (e: unknown) {
@@ -538,7 +536,11 @@
         onedit?.(`${gc}:trips:${vehicleType}`)
         try {
             const res = await send(() =>
-                applyTripConfig(dataset, gc, { vehicleType, ...payload }),
+                client.applyCompanyTripConfigRequest(
+                    dataset,
+                    gc,
+                    createTripConfigRequest({ vehicleType, ...payload }),
+                ),
             )
             show(gc, res.company)
             tripMsg = tf("company.trip.applied", {
@@ -558,7 +560,11 @@
         onedit?.(`${gc}:trips`)
         try {
             const res = await send(() =>
-                applyTripConfig(dataset, gc, { reset: true }),
+                client.applyCompanyTripConfigRequest(
+                    dataset,
+                    gc,
+                    createTripConfigRequest({ reset: true }),
+                ),
             )
             show(gc, res.company)
             tripMsg = tf("company.trip.reset", {

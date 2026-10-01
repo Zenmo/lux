@@ -23,21 +23,23 @@
     import { untrack } from "svelte"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
-    import { CatalogInputKind } from "lux-shared"
-    import type {
-        CatalogResponse,
-        CatalogSlider,
-        CatalogTab,
-        ScenarioMetaData,
-    } from "lux-shared"
-    import type { InputTab } from "../../render-options"
-    import type { CustomGcKind } from "../../customGc.svelte"
-    import type { CustomGcEntry, CustomGcSettings } from "lux-shared"
     import {
+        CatalogInputKind,
         ElectricitySliderIds as _ElectricitySliderIds,
         HeatSliderIds as _HeatSliderIds,
         MobilitySliderIds as _MobilitySliderIds,
     } from "lux-shared"
+    import type {
+        CatalogResponse,
+        CatalogSlider,
+        CatalogTab,
+        CustomGcControl,
+        CustomGcEntry,
+        CustomGcSettings,
+        ScenarioMetaData,
+    } from "lux-shared"
+    import type { InputTab } from "../../render-options"
+    import type { CustomGcKind } from "../../customGc.svelte"
 
     const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
     const HeatSliderIds = _HeatSliderIds.getInstance()
@@ -131,7 +133,7 @@
         customGCSolarfarmContractedCapacity_kW: "customGCSolarfarmCurtailment",
         customGCWindfarmContractedCapacity_MW: "customGCWindfarmCurtailment",
     }
-    const customGcControlShown = (def: any) => {
+    const customGcControlShown = (def: CustomGcControl) => {
         const toggle = CURTAILMENT_GATED[def.id]
         return !toggle || !!customGcValues[toggle]
     }
@@ -386,7 +388,7 @@
             sliders: g.sliderArray,
         }))
         const extra =
-            !real.some((g: any) => !isRegionGroup(g.id))
+            !real.some((g) => !isRegionGroup(g.id))
                 ? []
                 : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
                       (p) => !real.some((g) => g.id === p.id),
