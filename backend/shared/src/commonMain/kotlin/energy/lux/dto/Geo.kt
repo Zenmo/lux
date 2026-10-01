@@ -16,6 +16,21 @@ data class GeoResponse(
     /** `OL_GISObjectType.PARKING` GIS objects — the Parkeertype overlay paints these by their own type. */
     val parkingSpaces: List<GeoParkingSpace> = emptyList(),
 ) {
+    /** JS interop */
+    val gridNodeArray get() = gridNodes.toTypedArray()
+
+    /** JS interop */
+    val connectionArray get() = connections.toTypedArray()
+
+    /** JS interop */
+    val buildingArray get() = buildings.toTypedArray()
+
+    /** JS interop */
+    val regionArray get() = regions.toTypedArray()
+
+    /** JS interop */
+    val parkingSpaceArray get() = parkingSpaces.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
@@ -42,7 +57,10 @@ data class GeoConnection(
     val active: Boolean? = null,
     /** Rings as `[lat, lon]` pairs. */
     val polygons: List<List<List<Double>>> = emptyList(),
-)
+) {
+    /** JS interop */
+    val ringArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -56,7 +74,13 @@ data class GeoBuilding(
     /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
-)
+) {
+    /** JS interop */
+    val pointArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+
+    /** JS interop */
+    val gridConnectionIdArray get() = gridConnectionIds.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -70,7 +94,13 @@ data class GeoParkingSpace(
     val polygon: List<List<Double>>? = null,
     /** The carport energy-production connection this space feeds into, if the loader made one. */
     val gridConnectionIds: List<String> = emptyList(),
-)
+) {
+    /** JS interop */
+    val pointArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+
+    /** JS interop */
+    val gridConnectionIdArray get() = gridConnectionIds.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -85,4 +115,10 @@ data class GeoRegion(
     val membership: String,
     val gridConnectionIds: List<String> = emptyList(),
     val connectionCount: Int = 0,
-)
+) {
+    /** JS interop */
+    val pointArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+
+    /** JS interop */
+    val gridConnectionIdArray get() = gridConnectionIds.toTypedArray()
+}

@@ -6,7 +6,7 @@ import {
     capacitySharingRequestFromJs,
     type CapacitySharingPostResponse,
 } from "lux-shared"
-import type { Dataset, DatasetList } from "lux-shared"
+import type { Dataset, DatasetList, GeoResponse } from "lux-shared"
 
 const API_BASE = (
     import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080"
@@ -90,8 +90,8 @@ export async function getResults(dataset: string) {
 }
 
 /** Geographic topology for the map layer: grid nodes (lat/lon + parent) + connections (lat/lon). Static per dataset. */
-export async function getGeo(dataset: string) {
-    return JSON.parse((await client.fetchGeo(dataset)).toJsonString())
+export async function getGeo(dataset: string): Promise<GeoResponse> {
+    return client.fetchGeo(dataset)
 }
 
 /**

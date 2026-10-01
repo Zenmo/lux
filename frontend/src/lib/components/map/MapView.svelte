@@ -3,7 +3,7 @@
     // (dark/light/PDOK/aerial) with the model drawn on top as GeoJSON — transformer nodes as points, and the
     // MODELLED buildings as real BAG footprints (2D fill / 3D fill-extrusion at 3DBAG height / 3D+ real
     // LoD2.2 roofs). Colours come from the LUX tokens.
-    //   geo       = { gridNodes, connections, buildings }  (GET /geo)
+    //   geo       = the `GeoResponse` DTO                        (GET /geo)
     //               `buildings[]` HAS CARRIED THE FOOTPRINTS SINCE WP1. Until then they came from a static
     //               file alongside the app (`data/<ds>.buildings.geojson`); now `buildingsFC` builds them
     //               from `geo.buildings[].polygon`, the same ring `gisAreasFC` uses for the assets and with
@@ -66,6 +66,7 @@
     // the classes the map paints.
     import { bucketsFor, overlayDef, ordinalOf } from "../../overlays"
     import { t, tf } from "../../i18n/labels"
+    import type { GeoResponse } from "lux-shared"
 
     let {
         geo = null,
@@ -92,8 +93,8 @@
         selection = null,
         drawing = null,
     }: {
-        /** `/geo`, `/net`, … — parsed JSON payloads, not the Kotlin response classes. */
-        geo?: any
+        /** `/geo`, `/net`, … — the geo DTO plus parsed JSON payloads for the static layers. */
+        geo?: GeoResponse | null
         net?: any
         chargers?: any
         congestie?: any
@@ -407,21 +408,21 @@
     }
 
     // GeoJSON sources: transformer nodes (points) + building footprints.
-    function nodeFC(geo: any): LooseFC {
+    function nodeFC(geo: GeoResponse | null): LooseFC {
         const nodeRanks = overlayPaint?.nodeRanks ?? null
         return {
             type: "FeatureCollection",
             // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
             // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
             // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
-            features: (geo?.gridNodes ?? [])
-                .filter((node: any) => node.type !== "SUBMV")
-                .map((node: any) => {
+            features: (geo?.gridNodeArray ?? [])
+                .filter((node) => node.type !== "SUBMV")
+                .map((node) => {
                     const props: Record<string, any> = {
                         id: node.id,
                         type: node.type ?? "",
                     }
-                    const rank = nodeRanks?.[node.id]
+                    const rank = nodeRanks?.[String(node.id)]
                     if (rank) {
                         props.ovl = rank
                     }
@@ -467,9 +468,9 @@
     // and 3D+ can no longer disagree about the set. One filter remains here: a ring with too few points to
     // be a surface. `/geo` returns `polygon: null` when the WKT was missing or unreadable, and such a
     // building can't be drawn — its connections do still exist, but since #157 nothing draws them either.
-    const drawnBuildings = (geo: any) =>
-        (geo?.buildings ?? []).filter(
-            (building: any) => (building.polygon?.length ?? 0) > 2,
+    const drawnBuildings = (geo: GeoResponse | null) =>
+        (geo?.buildingArray ?? []).filter(
+            (building) => (building.pointArray?.length ?? 0) > 2,
         )
 
     // Adds the rank as a feature property; MapLibre can't use feature-state in layout props, so the
@@ -485,7 +486,7 @@
     // `/geo` delivers every ring as [[lat, lon], …]; GeoJSON wants [lon, lat]. Exactly the same swap
     // `gisAreasFC` does further down, and for the same reason: it is the loader parser's lat-first order.
     // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
-    function buildingsFC(geo: any): LooseFC {
+    function buildingsFC(geo: GeoResponse | null): LooseFC {
         const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
         const buildingTypes = overlayPaint?.buildingTypes ?? {}
         // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
@@ -493,10 +494,10 @@
         const heights = roofHeights()
         return {
             type: "FeatureCollection",
-            features: drawnBuildings(geo).map((building: any) => {
+            features: drawnBuildings(geo).map((building) => {
                 const props: Record<string, any> = {
                     pandid: String(building.id),
-                    conn_ids: (building.gridConnectionIds ?? []).map(String),
+                    conn_ids: building.gridConnectionIdArray.map(String),
                 }
                 const rank = ranks?.[String(building.id)]
                 if (rank) {
@@ -515,7 +516,7 @@
                     geometry: {
                         type: "Polygon",
                         coordinates: [
-                            building.polygon.map(([lat, lon]: number[]) => [
+                            (building.pointArray ?? []).map(([lat, lon]) => [
                                 lon,
                                 lat,
                             ]),
@@ -816,9 +817,9 @@
         const active = selection?.activeGcId ?? null
         return {
             type: "FeatureCollection",
-            features: (geo?.connections ?? [])
-                .filter((conn: any) => ids.has(conn.id))
-                .map((conn: any) => ({
+            features: (geo?.connectionArray ?? [])
+                .filter((conn) => ids.has(String(conn.id)))
+                .map((conn) => ({
                     type: "Feature",
                     geometry: {
                         type: "Point",
@@ -1521,20 +1522,18 @@
     // The shape is the click target, not just the dot: the dot stays as a handle when zoomed far out (a
     // charger outline is then a couple of pixels), but both layers open the same connection.
     const GIS_ASSET_TYPES = ["CHARGER", "SOLARFARM", "WINDFARM", "BATTERY"]
-    const gisAssetsOf = (geo: any) =>
-        (geo?.connections ?? []).filter(
-            (conn: any) =>
-                GIS_ASSET_TYPES.includes(conn.gisType)
-                && (conn.polygons ?? []).some(
-                    (ring: any) => (ring ?? []).length > 2,
-                ),
+    const gisAssetsOf = (geo: GeoResponse | null) =>
+        (geo?.connectionArray ?? []).filter(
+            (conn) =>
+                GIS_ASSET_TYPES.includes(conn.gisType ?? "")
+                && conn.ringArray.some((ring) => ring.length > 2),
         )
     // A connection is ONE feature, even with multiple shapes: a wind farm carries four turbines that should
     // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
     // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
     // footprints get.
-    const closedRing = (rawRing: any[]) => {
-        const ring = rawRing.map(([lat, lon]: number[]) => [lon, lat])
+    const closedRing = (rawRing: number[][]) => {
+        const ring = rawRing.map(([lat, lon]) => [lon, lat])
         const first = ring[0]
         const last = ring[ring.length - 1]
         if (first[0] !== last[0] || first[1] !== last[1]) {
@@ -1542,15 +1541,15 @@
         }
         return ring
     }
-    const gisAreasFC = (geo: any): LooseFC => ({
+    const gisAreasFC = (geo: GeoResponse | null): LooseFC => ({
         type: "FeatureCollection",
-        features: gisAssetsOf(geo).map((conn: any) => ({
+        features: gisAssetsOf(geo).map((conn) => ({
             type: "Feature",
             geometry: {
                 type: "MultiPolygon",
-                coordinates: (conn.polygons ?? [])
-                    .filter((ring: any) => (ring ?? []).length > 2)
-                    .map((ring: any) => [closedRing(ring)]),
+                coordinates: conn.ringArray
+                    .filter((ring) => ring.length > 2)
+                    .map((ring) => [closedRing(ring)]),
             },
             properties: { id: conn.id, gisType: conn.gisType },
         })),
@@ -1644,23 +1643,21 @@
     // on, so at 0.82 fill it would hide a whole town and swallow every building click. These three layers go
     // at the very bottom of OVERLAY_ORDER — under the parking shapes, under the panden — with a fill you can
     // see through and an outline that carries the shape. Everything on top keeps its own click.
-    const nbhAreasOf = (geo: any) =>
-        (geo?.connections ?? []).filter(
-            (conn: any) =>
+    const nbhAreasOf = (geo: GeoResponse | null) =>
+        (geo?.connectionArray ?? []).filter(
+            (conn) =>
                 conn.gisType === "NEIGHBOURHOOD"
-                && (conn.polygons ?? []).some(
-                    (ring: any) => (ring ?? []).length > 2,
-                ),
+                && conn.ringArray.some((ring) => ring.length > 2),
         )
-    const nbhAreasFC = (geo: any): LooseFC => ({
+    const nbhAreasFC = (geo: GeoResponse | null): LooseFC => ({
         type: "FeatureCollection",
-        features: nbhAreasOf(geo).map((conn: any) => ({
+        features: nbhAreasOf(geo).map((conn) => ({
             type: "Feature",
             geometry: {
                 type: "MultiPolygon",
-                coordinates: (conn.polygons ?? [])
-                    .filter((ring: any) => (ring ?? []).length > 2)
-                    .map((ring: any) => [closedRing(ring)]),
+                coordinates: conn.ringArray
+                    .filter((ring) => ring.length > 2)
+                    .map((ring) => [closedRing(ring)]),
             },
             properties: { id: conn.id },
         })),
@@ -1761,11 +1758,11 @@
     const parkingOn = () => overlayPaint?.id === PARKING_OVERLAY
     const parkingBuckets = () => bucketsFor(PARKING_OVERLAY)
 
-    const parkingFC = (geo: any): LooseFC => ({
+    const parkingFC = (geo: GeoResponse | null): LooseFC => ({
         type: "FeatureCollection",
-        features: (geo?.parkingSpaces ?? [])
-            .filter((space: any) => (space.polygon ?? []).length > 2)
-            .map((space: any) => {
+        features: (geo?.parkingSpaceArray ?? [])
+            .filter((space) => (space.pointArray?.length ?? 0) > 2)
+            .map((space) => {
                 // /geo delivers the ring as [[lat, lon], …]; GeoJSON wants [lon, lat] — same flip as elsewhere.
                 const ordinal = ordinalOf(PARKING_OVERLAY, space.type)
                 const rank = ordinal == null ? null : ordinal + 1
@@ -1774,7 +1771,7 @@
                     geometry: {
                         type: "Polygon",
                         coordinates: [
-                            space.polygon.map(([lat, lon]: number[]) => [
+                            (space.pointArray ?? []).map(([lat, lon]) => [
                                 lon,
                                 lat,
                             ]),
@@ -1948,8 +1945,11 @@
         ["nbh-fill", "neighbourhood"],
     ]
 
-    function fitTo(geo: any) {
-        const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+    function fitTo(geo: GeoResponse | null) {
+        const points = [
+            ...(geo?.gridNodeArray ?? []),
+            ...(geo?.connectionArray ?? []),
+        ]
         if (!points.length) {
             return false
         }
@@ -1973,7 +1973,7 @@
      * The area only counts as done once it has actually been framed: an empty `/geo` (no points yet) must
      * not cancel the real framing that comes after it.
      */
-    function fitIfNewArea(geo: any) {
+    function fitIfNewArea(geo: GeoResponse | null) {
         if (fittedDataset === dataset) {
             return
         }
@@ -2505,7 +2505,10 @@
     // Over the few kilometres of one area the sun position differs ~0.01°, so the centroid is accurate
     // enough, and it's a measured number, not an assumption.
     const sunSite = $derived.by(() => {
-        const points = [...(geo?.gridNodes ?? []), ...(geo?.connections ?? [])]
+        const points = [
+            ...(geo?.gridNodeArray ?? []),
+            ...(geo?.connectionArray ?? []),
+        ]
         if (!points.length) {
             return { lon: 4.705, lat: 52.514 }
         } // = the map's initial centre below
@@ -2927,7 +2930,7 @@
     })
     // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
     const legendNodeCount = $derived(
-        (geo?.gridNodes ?? []).filter((node: any) => node.type !== "SUBMV")
+        (geo?.gridNodeArray ?? []).filter((node) => node.type !== "SUBMV")
             .length,
     )
     // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
@@ -2946,8 +2949,9 @@
         if (!ids.size) {
             return 0
         }
-        return (geo?.connections ?? []).filter((conn: any) => ids.has(conn.id))
-            .length
+        return (geo?.connectionArray ?? []).filter((conn) =>
+            ids.has(String(conn.id)),
+        ).length
     })
 
     // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
@@ -3016,7 +3020,7 @@
         // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
         // show a 0 while the map still draws it.
         if (overlayId === "PARKING_TYPE") {
-            for (const space of geo?.parkingSpaces ?? []) {
+            for (const space of geo?.parkingSpaceArray ?? []) {
                 const ordinal = ordinalOf("PARKING_TYPE", space.type)
                 if (ordinal != null) {
                     counts.set(ordinal + 1, (counts.get(ordinal + 1) ?? 0) + 1)
@@ -3029,7 +3033,7 @@
     const legendUnitCount = $derived(
         legendBuildingCount
             + (overlayId === "PARKING_TYPE"
-                ? (geo?.parkingSpaces ?? []).length
+                ? (geo?.parkingSpaceArray ?? []).length
                 : 0),
     )
     // Each class row also carries its rank (the number drawn on the building) and its outline width, the two

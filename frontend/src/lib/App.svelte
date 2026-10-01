@@ -24,7 +24,7 @@
     import { configureResults } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
-    import type { Dataset } from "lux-shared"
+    import type { Dataset, GeoGridNode, GeoResponse } from "lux-shared"
     import {
         getDatasets,
         getCatalog,
@@ -234,7 +234,7 @@
     // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
     // re-reads after every recompute.
     let results = $state<any>(null) // ResultsData
-    let geo = $state<any>(null) // grid topology for the map
+    let geo = $state<GeoResponse | null>(null) // grid topology for the map
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
@@ -540,20 +540,20 @@
     // Building-to-connection links come from the engine (`/geo.buildings[].gridConnectionIds`); two lookup
     // shapes of the same data, both fed only by `/geo`.
     const engineBuildingOf = $derived.by(() => {
-        const connToBuilding = new Map()
-        for (const building of geo?.buildings ?? []) {
-            for (const id of building.gridConnectionIds ?? []) {
+        const connToBuilding = new Map<string, string>()
+        for (const building of geo?.buildingArray ?? []) {
+            for (const id of building.gridConnectionIdArray) {
                 connToBuilding.set(String(id), String(building.id))
             }
         }
         return connToBuilding
     })
     const engineBuildingConns = $derived.by(() => {
-        const buildingToConns = new Map()
-        for (const building of geo?.buildings ?? []) {
+        const buildingToConns = new Map<string, string[]>()
+        for (const building of geo?.buildingArray ?? []) {
             buildingToConns.set(
                 String(building.id),
-                (building.gridConnectionIds ?? []).map(String),
+                building.gridConnectionIdArray.map(String),
             )
         }
         return buildingToConns
@@ -589,16 +589,16 @@
         return rows
     })
     const nodeById = $derived.by(() => {
-        const byId = new Map<string, any>()
-        for (const node of geo?.gridNodes ?? []) {
-            byId.set(node.id, node)
+        const byId = new Map<string, GeoGridNode>()
+        for (const node of geo?.gridNodeArray ?? []) {
+            byId.set(String(node.id), node)
         }
         return byId
     })
     const connParent = $derived.by(() => {
-        const parentOf = new Map<string, string>()
-        for (const conn of geo?.connections ?? []) {
-            parentOf.set(conn.id, conn.parentId)
+        const parentOf = new Map<string, string | null>()
+        for (const conn of geo?.connectionArray ?? []) {
+            parentOf.set(String(conn.id), conn.parentId ?? null)
         }
         return parentOf
     })
@@ -611,9 +611,9 @@
     const MV_RING_TYPE = "SUBMV"
     /** Every MS ring the model carries, in the grid-node structure's own order. */
     const ringNodeIds = $derived(
-        (geo?.gridNodes ?? [])
-            .filter((node: any) => node.type === MV_RING_TYPE)
-            .map((node: any) => node.id),
+        (geo?.gridNodeArray ?? [])
+            .filter((node) => node.type === MV_RING_TYPE)
+            .map((node) => String(node.id)),
     )
     /** A grid node's MV ring: the node itself if it's SUBMV, otherwise its first SUBMV ancestor. */
     function ringOfNode(nodeId: string | null) {
@@ -708,10 +708,10 @@
                 }
             }
             // A ring and every transformer under it share the ring's colour, so the whole chain is visible.
-            for (const node of geo?.gridNodes ?? []) {
-                const ring = ringOfNode(node.id)
+            for (const node of geo?.gridNodeArray ?? []) {
+                const ring = ringOfNode(node.id ?? null)
                 if (ring) {
-                    nodeRanks[node.id] = rankByRing.get(ring)!
+                    nodeRanks[String(node.id)] = rankByRing.get(ring)!
                 }
             }
             // Which SUBMV node corresponds to each rank — both legends name that node directly, read here
@@ -865,23 +865,23 @@
     // `engineBuildingConns` are defined above, next to `pandConns`.
     const geoIds = $derived(
         new Set<string>(
-            (geo?.connections ?? []).map((conn: any) => String(conn.id)),
+            (geo?.connectionArray ?? []).map((conn) => String(conn.id)),
         ),
     )
     // Connection -> neighbourhood, from `/geo.connections[].regionId`; the boundaries themselves are in
     // `/geo.regions[]` and are assigned server-side by the connection's coordinate.
     const regionOf = $derived.by(() => {
         const byConn = new Map<string, string>()
-        for (const conn of geo?.connections ?? []) {
+        for (const conn of geo?.connectionArray ?? []) {
             if (conn.regionId) {
                 byConn.set(String(conn.id), String(conn.regionId))
             }
         }
         return byConn
     })
-    const regions = $derived(geo?.regions ?? [])
+    const regions = $derived(geo?.regionArray ?? [])
     const regionIds = $derived(
-        new Set<string>(regions.map((region: any) => String(region.id))),
+        new Set<string>(regions.map((region) => region.id)),
     )
     const gcFacts = $derived(
         buildFacts({
@@ -1871,11 +1871,13 @@
     })
 
     /** The two connections of an in-progress capacity-sharing pick (receiver + sender). */
-    const nfatoIds = $derived(
-        [ehubState.recievingGC, ehubState.sendingGC].filter(Boolean),
+    const nfatoIds = $derived<string[]>(
+        [ehubState.recievingGC, ehubState.sendingGC].filter(
+            (id): id is string => !!id,
+        ),
     )
     const nfatoPandIds = $derived.by(() => {
-        const pandIds = new Set()
+        const pandIds = new Set<string>()
         for (const id of nfatoIds) {
             const buildingId = engineBuildingOf.get(id)
             if (buildingId) {

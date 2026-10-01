@@ -9,6 +9,7 @@
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import FloatingPanelHeader from "../common/FloatingPanelHeader.svelte"
     import { t, tf } from "../../i18n/labels"
+    import type { GeoRegion } from "lux-shared"
     import type {
         ActiveFilter,
         FilterId,
@@ -23,7 +24,7 @@
         pickers,
         manualMode = false,
         selectionIds = [] as readonly string[],
-        regions = [] as readonly any[],
+        regions = [] as readonly GeoRegion[],
         ontoggleregion = undefined as ((id: string) => void) | undefined,
         typeCensus = [] as readonly (readonly [string, number])[],
         total = 0,
@@ -49,7 +50,7 @@
         /** `c_filterSelectedGridLoops` + the two manual collections */
         pickers: PickerState
         /** `/geo.regions[]` — neighbourhood boundaries from the project file */
-        regions?: readonly any[]
+        regions?: readonly GeoRegion[]
         ontoggleregion?: (id: string) => void
         /** `b_inManualFilterSelectionMode` */
         manualMode?: boolean
