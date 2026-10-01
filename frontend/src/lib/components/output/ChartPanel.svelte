@@ -6,14 +6,12 @@
     import * as echarts from "echarts"
     import { onMount, untrack } from "svelte"
     import { themeState } from "../../theme.svelte.js"
-    import { cssVar } from "../../format.js"
     import { fitYUnits } from "../../charts"
-    import { t, tf } from "../../i18n/labels"
 
     type Window = { min: number; max: number }
 
     // `build` returns an ECharts option object; typed `any` at this boundary because the option builders live in
-    // charts.ts. `label` is an optional a11y/debug hint AND the PNG-export filename stem.
+    // charts.ts. `label` names the chart for a screen reader, and heads its table in the data export.
     let {
         build,
         height = 260,
@@ -475,38 +473,12 @@
         focusSeries
         applyFocus()
     })
-
-    // PNG export: getDataURL over the live canvas, on a solid background (so the file is legible pasted
-    // into a light/dark doc, not transparent) at 2x for print/slides. Filename derives from `label`.
-    // Falls back to --lux-surface, then --lux-bg; if even that resolves empty the stylesheet failed to
-    // load, and ECharts' own transparent default is the honest answer rather than an invented colour.
-    function download() {
-        if (!chart) {
-            return
-        }
-        const background =
-            cssVar("--lux-surface") || cssVar("--lux-bg") || undefined
-        const url = chart.getDataURL({
-            type: "png",
-            pixelRatio: 2,
-            backgroundColor: background,
-        })
-        const anchor = document.createElement("a")
-        const stem = (label || "grafiek")
-            .replace(/[^\w.-]+/g, "-")
-            .replace(/^-+|-+$/g, "")
-        anchor.href = url
-        anchor.download = `lux-${stem}.png`
-        document.body.appendChild(anchor)
-        anchor.click()
-        anchor.remove()
-    }
 </script>
 
 <!-- role=presentation: the drag is a pointer affordance over a canvas that carries its own aria label, and
      every range it can reach is also reachable from the Period choices, so it adds no keyboard-only path. -->
 <div
-    class="group relative w-full"
+    class="relative w-full"
     class:is-zoomable={zoomable}
     class:is-panning={panning}
     class:is-zooming-in={band?.dir === "in"}
@@ -515,7 +487,13 @@
     onpointerdown={onDown}
     ondblclick={onDblClick}
 >
-    <div bind:this={container} class="w-full" style="height:{height}px"></div>
+    <div
+        bind:this={container}
+        class="w-full"
+        style="height:{height}px"
+        role="img"
+        aria-label={label || undefined}
+    ></div>
     {#if band}
         <span
             class="cp-band"
@@ -524,32 +502,6 @@
             aria-hidden="true"
         ></span>
     {/if}
-    <!-- Uses the token focus ring rather than ring-accent/50, which measures 2.22-2.60:1 against the
-       surfaces it lands on — below WCAG 1.4.11's 3:1 non-text minimum; the token ring measures 4.19:1
-       worst case. focus-visible:opacity-100 still fades the button in when reached by keyboard. -->
-    <button
-        type="button"
-        onclick={download}
-        title={t("chart.download.title")}
-        aria-label={tf("chart.download.aria", { label })}
-        class="absolute right-1 top-1 z-10 grid h-7 w-7 place-items-center rounded-md border border-border bg-surface/85 text-muted opacity-0 shadow-sm backdrop-blur-sm transition hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-    >
-        <svg
-            viewBox="0 0 24 24"
-            width="15"
-            height="15"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <path d="M7 10l5 5 5-5" />
-            <path d="M12 15V3" />
-        </svg>
-    </button>
 </div>
 
 <style>

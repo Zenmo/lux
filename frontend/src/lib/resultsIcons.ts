@@ -94,6 +94,11 @@ const PATHS: Readonly<Record<string, string>> = {
     clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 6.6V12h4.6"/>',
     search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
     chevron: '<path d="m6.4 9.4 5.6 5.6 5.6-5.6"/>',
+    // Export: an arrow down into a tray. The data and the photo choice each have their own mark.
+    download:
+        '<path d="M12 3.6v11.2"/><path d="m7.4 10.4 4.6 4.6 4.6-4.6"/><path d="M4.4 15.6v3a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-3"/>',
+    table: '<rect x="3.6" y="4.6" width="16.8" height="14.8" rx="1.8"/><path d="M3.6 9.6h16.8M3.6 14.6h16.8M9.6 4.6v14.8"/>',
+    image: '<rect x="3.6" y="4.6" width="16.8" height="14.8" rx="1.8"/><circle cx="9" cy="9.8" r="1.6"/><path d="m4.4 18.4 5.2-5 3.4 3.2 2.6-2.4 4.6 4.2"/>',
     check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
     close: '<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>',
 
@@ -109,9 +114,6 @@ const PATHS: Readonly<Record<string, string>> = {
     narrow: '<rect x="3.2" y="6" width="7.8" height="12" rx="1.8"/><rect x="13" y="6" width="7.8" height="12" rx="1.8"/>',
     // Six dots: the one glyph everything draggable in every toolkit wears.
     grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
-    export: '<path d="M12 3.4v11.2"/><path d="m7.8 7.6 4.2-4.2 4.2 4.2"/><path d="M4.6 14.2v4.2a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-4.2"/>',
-    // A grid of cells with an arrow leaving it — told apart from the plain `export` arrow by shape.
-    sheet: '<rect x="3.2" y="4" width="12.8" height="16" rx="1.8"/><path d="M3.2 9.2h12.8M3.2 14.4h12.8M9.6 4v16"/><path d="M18 11.2v8.6"/><path d="m15.2 17 2.8 2.8 2.8-2.8"/>',
 }
 
 export function icon(name: string, size = 20): string {

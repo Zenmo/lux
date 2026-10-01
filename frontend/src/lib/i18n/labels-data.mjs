@@ -2112,14 +2112,6 @@ export const LABELS = {
         nl: "Kerngetallen tonen",
         en: "Show key figures",
     },
-    "results.export.tableCsv": {
-        nl: "Download de (gefilterde) tabel als CSV",
-        en: "Download the (filtered) table as CSV",
-    },
-    "results.export.quarterCsv": {
-        nl: "Download de 35.040 kwartierwaarden als CSV",
-        en: "Download the 35,040 quarter-hour values as CSV",
-    },
     "results.export.monthCsv": {
         nl: "Download de maandtotalen als CSV",
         en: "Download the monthly totals as CSV",
@@ -2128,10 +2120,33 @@ export const LABELS = {
     // --- The Profielen Excel export (remake: ChartProfielen's gr_exportMenu) -------------------------------
     // Menu labels are verbatim from that group's Level.level.xml; column headers from f_getProfileTypeName
     // and f_getEnergyDataObjectExportMap.
-    /** lux2 — the toolbar button */
-    "export.tool": {
-        nl: "Exporteer profielen naar Excel",
-        en: "Export profiles to Excel",
+    "export.menu": {
+        nl: "Exporteren",
+        en: "Export",
+    },
+    "export.asData": {
+        nl: "Exporteer als data",
+        en: "Export as data",
+    },
+    "export.asPhoto": {
+        nl: "Exporteer als foto",
+        en: "Export as photo",
+    },
+    "export.col.from": {
+        nl: "Van",
+        en: "From",
+    },
+    "export.col.to": {
+        nl: "Naar",
+        en: "To",
+    },
+    "export.col.value": {
+        nl: "Waarde",
+        en: "Value",
+    },
+    "export.col.name": {
+        nl: "Naam",
+        en: "Name",
     },
     /** remake — txt_configureExport, in sentence case to match the rest of this UI */
     "export.title": {
@@ -3730,14 +3745,6 @@ export const LABELS = {
     },
 
     // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
-    "chart.download.title": {
-        nl: "Download deze grafiek als PNG-afbeelding",
-        en: "Download this chart as a PNG image",
-    },
-    "chart.download.aria": {
-        nl: "Download grafiek {label} als afbeelding",
-        en: "Download chart {label} as an image",
-    },
     "seg.notBuilt": {
         nl: "nog niet gebouwd",
         en: "not built yet",

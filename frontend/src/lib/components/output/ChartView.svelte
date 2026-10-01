@@ -23,7 +23,17 @@
     import { tick, untrack } from "svelte"
     import ChartPanel from "./ChartPanel.svelte"
     import ChartLegend from "./ChartLegend.svelte"
+    import ExportMenu from "./ExportMenu.svelte"
     import TimeBar from "./TimeBar.svelte"
+    import {
+        cardPhoto,
+        chartsCsv,
+        chartsIn,
+        csvNum,
+        downloadCsv,
+        downloadPng,
+        fileStem,
+    } from "../../chartExport"
     import KeyFigures from "./KeyFigures.svelte"
     import type { KeyFigureRow } from "./keyFigures"
     import InfoPopover from "../common/InfoPopover.svelte"
@@ -681,30 +691,8 @@
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
     const gcCosts = $derived<CostsData | null>(data.costs ?? null)
 
-    // ---- exports (CSV; the PNG lives on every chart via ChartPanel) ------------------------------------------
-    const scenarioStem = $derived(
-        (scenarioName || "export")
-            .replace(/[^\w.-]+/g, "-")
-            .replace(/^-+|-+$/g, ""),
-    )
-    function downloadBlobCsv(rows: string, name: string): void {
-        const BOM = String.fromCharCode(0xfeff)
-        const blob = new Blob([BOM + rows], { type: "text/csv;charset=utf-8" })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = name
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        URL.revokeObjectURL(url)
-    }
-    function csvNum(v: number, decimals = 6): string {
-        if (v == null || !isFinite(v)) {
-            return ""
-        }
-        return String(Math.round(v * 10 ** decimals) / 10 ** decimals)
-    }
+    // ---- exports --------------------------------------------------------------------------------------------------
+    const scenarioStem = $derived(fileStem(scenarioName || "export"))
     function exportQuarterHourCsv(): void {
         const src = data.yearBalance_kW || []
         const step = timeStep
@@ -713,7 +701,7 @@
             lines[i] =
                 `${csvNum(i * step)},${csvNum(src[i])},${src[i] < 0 ? "teruglevering" : "afname"}`
         }
-        downloadBlobCsv(
+        downloadCsv(
             "uur_van_jaar,netto_kW,richting\r\n" + lines.join("\r\n"),
             `lux-kwartierwaarden-balans-${scenarioStem}.csv`,
         )
@@ -740,37 +728,54 @@
         const body = (data.gridConnections ?? [])
             .map((r) => cols.map((c) => esc(r[c[0]])).join(","))
             .join("\r\n")
-        downloadBlobCsv(
+        downloadCsv(
             header + "\r\n" + body,
             `lux-aansluitingen-${scenarioStem}.csv`,
         )
     }
-    const csvAction = $derived.by<{ run: () => void; title: string } | null>(
-        () => {
-            // Totals exports the connection table — which only the area HAS. A single connection or a building total
-            // is not a table of connections, so at those scopes the same button exports what that scope does have:
-            // its own quarter-hour balance. The chart itself is unaffected; it draws from `sankey`, which every
-            // scope carries. (See CHART_NEEDS in results.ts for why Totals is the one chart the scope veto skips.)
-            if (sel.chart === "aansluitingen") {
-                return isAreaScope
-                    ? { run: exportGcCsv, title: t("results.export.tableCsv") }
-                    : {
-                          run: exportQuarterHourCsv,
-                          title: t("results.export.quarterCsv"),
-                      }
-            }
-            if (
-                sel.chart === "balans"
-                || (sel.chart === "profielen" && profPage === "imexp")
-            ) {
-                return {
-                    run: exportQuarterHourCsv,
-                    title: t("results.export.quarterCsv"),
+    const exportStem = $derived(
+        fileStem(
+            `lux-${cellValue("mode", sel, ctx)}-${chartDef ? t(chartDef.labelKey) : sel.chart}-${scenarioName || "export"}`,
+        ),
+    )
+    async function exportPhoto(): Promise<void> {
+        const card = cardEl
+        const title = chartDef
+            ? `${cellValue("mode", sel, ctx)} · ${t(chartDef.labelKey)}`
+            : ""
+        const photo = card ? await cardPhoto(card, title, sentTitle) : null
+        if (photo) {
+            downloadPng(photo, `${exportStem}.png`)
+        }
+    }
+    // Asked when the export menu opens. Totals exports the connection table, which only the area has; a single
+    // connection or a building total exports its own quarter-hour balance instead.
+    function exportActions(): {
+        data: (() => void) | null
+        photo: (() => void) | null
+    } {
+        const card = cardEl
+        const drawn = card ? chartsIn(card).length > 0 : false
+        let dataAction: (() => void) | null = null
+        if (sel.chart === "profielen") {
+            dataAction = canExportProfiles ? () => (exportOpen = true) : null
+        } else if (sel.chart === "aansluitingen") {
+            dataAction = isAreaScope ? exportGcCsv : exportQuarterHourCsv
+        } else if (sel.chart === "balans" || sel.view === "heatmap") {
+            dataAction = exportQuarterHourCsv
+        } else if (drawn && card) {
+            dataAction = () => {
+                const text = chartsCsv(card)
+                if (text) {
+                    downloadCsv(text, `${exportStem}.csv`)
                 }
             }
-            return null
-        },
-    )
+        }
+        return {
+            data: dataAction,
+            photo: drawn ? () => void exportPhoto() : null,
+        }
+    }
 
     // ---- key figures ------------------------------------------------------------------------------------------
     // `featured` marks the two to four figures that ARE the chart; `KeyFigures` gives those a card at the top
@@ -1893,14 +1898,16 @@
         exportOpen = false
     })
 
+    // Live has nothing drawn to export, and CAPEX draws no chart.
+    const canExport = $derived(!liveProfile && sel.chart !== "capexOpex")
+
     let toolsWidth = $state(0)
     const hasTools = $derived(
         canLockY
             || canSwitchYearResolution
-            || csvAction != null
+            || canExport
             || chartInfo != null
-            || canShadows
-            || canExportProfiles,
+            || canShadows,
     )
 
     /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
@@ -2019,30 +2026,8 @@
                             {@html icon("sun-arc", 15)}
                         </button>
                     {/if}
-                    {#if csvAction}
-                        <button
-                            type="button"
-                            class="rc-tool"
-                            title={csvAction.title}
-                            aria-label={csvAction.title}
-                            onclick={csvAction.run}
-                        >
-                            {@html icon("export", 15)}
-                        </button>
-                    {/if}
-                    <!-- Beside the CSV button rather than replacing it: that one is a single series, this is the
-               workbook the AnyLogic menu wrote. The icons and tooltips tell them apart. -->
-                    {#if canExportProfiles}
-                        <button
-                            type="button"
-                            class="rc-tool"
-                            data-testid="prof-export-open"
-                            title={t("export.tool")}
-                            aria-label={t("export.tool")}
-                            onclick={() => (exportOpen = true)}
-                        >
-                            {@html icon("sheet", 15)}
-                        </button>
+                    {#if canExport}
+                        <ExportMenu actions={exportActions} />
                     {/if}
                     {#if chartInfo}<InfoPopover
                             title={t(chartDef.titleKey)}
