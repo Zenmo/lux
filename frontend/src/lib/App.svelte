@@ -25,6 +25,7 @@
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import type {
+        CapacitySharingPostResponse,
         CatalogResponse,
         Dataset,
         GeoGridNode,
@@ -45,6 +46,7 @@
         getGeo,
         getCapacitySharing,
         postCapacitySharing,
+        clearCapacitySharing,
         getResultsData,
         getCustomGcs,
         addCustomGc,
@@ -1551,14 +1553,16 @@
     }
 
     /** Maps an engine refusal to a table row; the literal message travels along as detail. */
-    function ehubErrorFor(refusal: any): { key: LabelKey; detail?: string } {
+    function ehubErrorFor(
+        refusal: Pick<CapacitySharingPostResponse, "kind" | "error">,
+    ): { key: LabelKey; detail?: string } {
         const key: LabelKey =
             refusal.kind === "capacity"
                 ? "ehub.error.capacity"
                 : refusal.kind === "guard"
                   ? "ehub.error.needTwo"
                   : "ehub.error.request"
-        return { key, detail: refusal.error }
+        return { key, detail: refusal.error ?? undefined }
     }
 
     // Runs the three validation guards first (see validateContract), then a single POST that both commits
@@ -1584,9 +1588,9 @@
                 ehubState.error = ehubErrorFor(response)
                 return
             }
-            ehubState.contracts = response.contracts ?? []
-            ehubState.flows = response.flows ?? []
-            ehubState.hasContracts = !!response.hasContracts
+            ehubState.contracts = response.state?.contractArray ?? []
+            ehubState.flows = response.state?.flowArray ?? []
+            ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
                 data = response.results
                 applyScenarioState(response.results)
@@ -1610,16 +1614,14 @@
         ehubState.busy = true
         busy = true
         try {
-            const response = await postCapacitySharing(dataset, {
-                action: "clear",
-            })
+            const response = await clearCapacitySharing(dataset)
             if (!response.ok) {
                 ehubState.error = ehubErrorFor(response)
                 return
             }
-            ehubState.contracts = response.contracts ?? []
-            ehubState.flows = response.flows ?? []
-            ehubState.hasContracts = !!response.hasContracts
+            ehubState.contracts = response.state?.contractArray ?? []
+            ehubState.flows = response.state?.flowArray ?? []
+            ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
                 data = response.results
                 applyScenarioState(response.results)

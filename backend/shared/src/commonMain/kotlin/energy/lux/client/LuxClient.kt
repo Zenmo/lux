@@ -462,7 +462,7 @@ abstract class LuxClient<T : RapidRunResult>(
      * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
      *
      * Takes the whole [CapacitySharingRequest] instead of one parameter per field. From JavaScript,
-     * build it with `capacitySharingRequestFromJs` (see `shared/jsMain`), which reads a plain object —
+     * build it with `createCapacitySharingRequest` (see `shared/jsMain`), which reads a plain object —
      * a plain object passed straight in would not survive the Kotlin/JS boundary.
      *
      * Unlike the other POST methods, this one does NOT throw when the engine rejects the request

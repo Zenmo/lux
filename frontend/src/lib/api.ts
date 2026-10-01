@@ -3,13 +3,13 @@
 
 import {
     DefaultLuxClient,
-    capacitySharingRequestFromJs,
     createTripConfigRequest,
     createValuesRequest,
     type CapacitySharingPostResponse,
 } from "lux-shared"
 import type {
     Buildings3dResponse,
+    CapacitySharingRequest,
     CapacitySharingState,
     CatalogResponse,
     CompanyResponse,
@@ -242,49 +242,26 @@ export async function getCapacitySharing(
 }
 
 /**
- * The hub configurator's one mutating call — `{action:'create', …}` validates and creates a contract plus
- * one rapid run; `{action:'clear'}` removes every contract. Unlike POST /coop this leaves state behind: a
- * contract is real capacity on both connections until it's cleared.
+ * The hub configurator's contract write — `{action:'create', …}` validates and creates a contract plus one
+ * rapid run. Unlike POST /coop this leaves state behind: a contract is real capacity on both connections
+ * until it's cleared (see [clearCapacitySharing]).
  *
  * When the engine rejects the request, the answer comes back as data rather than an HTTP
- * exception: a rejection resolves to `{ok:false, status, kind, error}` so the caller can show the
- * engine's error message.
- *
- * `body` stays a loose record: the contract fields are not modelled here, and the Kotlin/JS boundary takes
- * it as `any` anyway (`capacitySharingRequestFromJs`).
+ * exception: a rejection resolves with `ok: false` and the engine's own `kind`/`error` so the caller can
+ * show its message.
  */
 export async function postCapacitySharing(
     dataset: string,
-    body: Record<string, unknown>,
-) {
-    if (body?.action === "clear") {
-        const response = await client.clearCapacitySharingContracts(dataset)
-        return mapCapacitySharingResponse(response)
-    }
-
-    const response = await client.createCapacitySharingContract(
-        dataset,
-        capacitySharingRequestFromJs(body),
-    )
-    return mapCapacitySharingResponse(response)
+    request: CapacitySharingRequest,
+): Promise<CapacitySharingPostResponse> {
+    return client.createCapacitySharingContract(dataset, request)
 }
 
-function mapCapacitySharingResponse(response: CapacitySharingPostResponse) {
-    const dto = JSON.parse(response.toJsonString())
-    if (!dto.ok) {
-        return {
-            ok: false,
-            status: dto.status,
-            kind: dto.kind ?? "unknown",
-            error: dto.error ?? `${dto.status}`,
-        }
-    }
-    return {
-        ok: true,
-        ...dto.state,
-        contract: dto.contract,
-        results: dto.results,
-    }
+/** Take every contract down (`{action:'clear'}`). */
+export async function clearCapacitySharing(
+    dataset: string,
+): Promise<CapacitySharingPostResponse> {
+    return client.clearCapacitySharingContracts(dataset)
 }
 
 /**

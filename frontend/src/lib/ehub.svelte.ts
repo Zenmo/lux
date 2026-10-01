@@ -12,10 +12,12 @@
 // Nothing branches on a control literal; the panel renders the registry. Every visible word is a labels-data.mjs key.
 
 import type { LabelKey } from "./i18n/labels"
+import { createCapacitySharingRequest } from "lux-shared"
 import type {
     CapacitySharingContract,
     CapacitySharingControl,
     CapacitySharingFlowPair,
+    CapacitySharingRequest,
 } from "lux-shared"
 
 /** Which of the two states of the configurator a control belongs to (`f_setTab(HUB)` / `f_setTab(NFATO)`). */
@@ -223,8 +225,8 @@ export const WEEKEND_DISTINCTION = "cb_capacitySharingWeekendDistinction"
 export const DIRECTION = "rb_capacitySharingDeliveryOrFeedin"
 
 /** The POST body of `button_confirmCapacitySharingContract`, assembled from the control values. */
-export function contractRequest(): Record<string, unknown> {
-    return {
+export function contractRequest(): CapacitySharingRequest {
+    return createCapacitySharingRequest({
         action: "create",
         receivingId: ehubState.recievingGC,
         sendingId: ehubState.sendingGC,
@@ -236,7 +238,7 @@ export function contractRequest(): Record<string, unknown> {
         weekendStart_h: numValue("sl_capacitySharingWeekendStartTime", 8),
         weekendEnd_h: numValue("sl_capacitySharingWeekendEndTime", 20),
         weekendCapacity_kW: numValue("sl_capacitySharingWeekendCapacity", 100),
-    }
+    })
 }
 
 /**
