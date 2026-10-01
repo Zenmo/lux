@@ -4,6 +4,7 @@
 import {
     DefaultLuxClient,
     capacitySharingRequestFromJs,
+    createValuesRequest,
     type CapacitySharingPostResponse,
 } from "lux-shared"
 import type {
@@ -115,26 +116,20 @@ export async function getBuildings3d(
  * Apply slider values and/or a scenario, recompute the year once, and return the fresh results
  * (`POST /values`). `body` is `{ scenarioUUID?, values? }` — a scenario is addressed by the UUID the
  * catalog handed out, and Custom is its absence, so it is never posted.
- *
- * The typed route takes parallel id/value arrays rather than a map — a plain JS object does not
- * cross the Kotlin/JS boundary as a `Map`.
  */
 export async function postValues(
     dataset: string,
     body: { scenarioUUID?: string | null; values?: Record<string, number> },
     coopId: string | null = null,
-) {
-    const values = body.values ?? {}
-    const controlIds = Object.keys(values)
-    const nums = controlIds.map((id) => values[id])
-    const response = await client.postValues(
+): Promise<ResultsResponse> {
+    return client.postValuesRequest(
         dataset,
-        body?.scenarioUUID ?? null,
-        controlIds,
-        nums,
-        coopId,
+        createValuesRequest({
+            scenarioUUID: body?.scenarioUUID ?? null,
+            values: body?.values ?? {},
+            coopId,
+        }),
     )
-    return JSON.parse(response.toJsonString())
 }
 
 /**
