@@ -31,6 +31,7 @@
         postValues,
         applyValues,
         applyScenario,
+        saveScenario,
         getGeo,
         getCapacitySharing,
         postCapacitySharing,
@@ -2276,11 +2277,10 @@
         return () => cancelAnimationFrame(frameId)
     })
 
-    // --- STAGED INPUTS. Touching a slider no longer runs the engine: every edit is collected here and nothing
-    // reaches the model until the results column's Calculate band is pressed. That sends ONE POST /values
-    // {scenario?, values?} — the server applies the scenario's presets first and the manual values on top,
-    // then does a single batched rapid run (SimulationSession.updateValues). A scenario pick runs the year
-    // itself, see `onScenarioPick`.
+    // --- INPUTS. A value reaches the model the moment it is final — a slider on release, a checkbox or dropdown
+    // on change (`onSliderCommit`) — and the Calculate band only runs the year. `stagedValues` holds what has
+    // not reached the model: a slider while it is dragged. A scenario pick is applied at once as well, and
+    // throws away whatever is waiting here, see `onScenarioPick`.
     let stagedValues = $state<Record<string, number>>({}) // sliderId -> value, waiting for the Calculate band
     // The interface's Custom sentinel, or a scenario UUID while `onScenarioPick` applies it. A scenario
     // that could not be applied stays staged, so the Calculate band sends it along with the run.
@@ -2673,6 +2673,48 @@
         } finally {
             busy = false
             loadingScenario = false
+        }
+    }
+
+    let savingScenario = $state(false)
+    let saveScenarioError = $state<LabelKey | null>(null)
+
+    async function onSaveScenario(name: string, overwrite = false): Promise<"saved" | "exists" | "failed"> {
+        if (!catalog || busy || savingScenario) {
+            return "failed"
+        }
+        const datasetId = dataset
+        busy = true
+        savingScenario = true
+        saveScenarioError = null
+        try {
+            const response = await saveScenario(datasetId, name, overwrite)
+            if (datasetId !== dataset || !catalog) {
+                return "failed"
+            }
+            if (!response.saved) {
+                if (response.exists) {
+                    return "exists"
+                }
+                saveScenarioError =
+                    response.reason === "noUser"
+                        ? "controls.saveScenario.noUser"
+                        : "controls.saveScenario.failed"
+                return "failed"
+            }
+            catalog = {
+                ...catalog,
+                scenarios: response.scenarios,
+                scenarioUUID: response.scenarioUUID,
+            }
+            stagedScenario = null
+            return "saved"
+        } catch {
+            saveScenarioError = "controls.saveScenario.failed"
+            return "failed"
+        } finally {
+            busy = false
+            savingScenario = false
         }
     }
 </script>
@@ -3097,6 +3139,10 @@
                         oninput={onSliderInput}
                         oncommit={onSliderCommit}
                         onscenario={onScenarioPick}
+                        onsavescenario={onSaveScenario}
+                        {savingScenario}
+                        {saveScenarioError}
+                        ondismisssaveerror={() => (saveScenarioError = null)}
                         {busy}
                         {stagedScenario}
                         onehub={setEHubOpen}
