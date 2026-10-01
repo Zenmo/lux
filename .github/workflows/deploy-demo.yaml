@@ -5,8 +5,14 @@ on:
         branches:
             - main
             - pr-deploy
+        paths-ignore:
+            - 'docs/**'
+            - '**.md'
     pull_request:
         types: [ opened, synchronize, reopened ]
+        paths-ignore:
+            - 'docs/**'
+            - '**.md'
 
 # One in-flight deploy per branch/PR; a newer push cancels the older.
 concurrency:
