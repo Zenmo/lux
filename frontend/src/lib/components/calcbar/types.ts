@@ -28,6 +28,7 @@ export interface CalcBarViewProps {
     staged: number
     /** The engine is running. The button must be disabled while it is. */
     busy: boolean
+    blocked: boolean
     /** `rc.calc.aria` — the accessible name of the button. */
     ariaLabel: string
     /** Run the engine. One call, no arguments: the app owns what that means. */
