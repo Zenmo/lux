@@ -82,6 +82,7 @@
         yearFlowsOption,
         yearFlowSeries,
         hasYearFlows,
+        hasYearFlowsDaily,
         yearFlowsZoomable,
         timeBarRoom,
         assetFlowLabel,
@@ -330,6 +331,24 @@
     )
     /** The year was asked for and there is no asset-flow series to answer it with. */
     const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
+    let yearQuarterHours = $state(false)
+    const canSwitchYearResolution = $derived(
+        sel.chart === "profielen"
+            && profIsYear
+            && profHasSeries
+            && (profPage === "consprod"
+                ? yearZoomable && hasYearFlowsDaily(data.assetFlows)
+                : profPage === "imexp"
+                  && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
+    )
+    const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
+    const panelHeading = (label: string): string =>
+        yearDaily ? `${label} · ${t("rc.prof.dailyAverages")}` : label
+    $effect(() => {
+        if (!canSwitchYearResolution && yearQuarterHours) {
+            yearQuarterHours = false
+        }
+    })
     const windowWord = $derived.by<string>(() => {
         if (!sel.period) {
             return t("common.year").toLowerCase()
@@ -1271,6 +1290,7 @@
                 kind,
                 chartRange,
                 kind === "production",
+                yearDaily,
             )
         }
         const w0 = profWeekStartH
@@ -1832,9 +1852,11 @@
         exportOpen = false
     })
 
+    let toolsWidth = $state(0)
     const hasTools = $derived(
         hasPointerTools
             || canLockY
+            || canSwitchYearResolution
             || csvAction != null
             || chartInfo != null
             || canShadows
@@ -1903,9 +1925,16 @@
            the per-connection split switch there is none, and the CSS says so in one `:has()` rather than
            this file guessing at what each chart renders first — get it wrong there and a lone ⓘ button
            lands on top of an empty-state heading. -->
-        <div class="rc-canvas">
+        <div
+            class="rc-canvas"
+            style:--rc-tools-w={hasTools ? `${toolsWidth}px` : null}
+        >
             {#if hasTools}
-                <div class="rc-tools" data-testid="rc-tools">
+                <div
+                    class="rc-tools"
+                    data-testid="rc-tools"
+                    bind:clientWidth={toolsWidth}
+                >
                     {#if hasPointerTools}
                         <span
                             class="rc-modes"
@@ -1958,6 +1987,20 @@
                             onclick={() => (yLock = !yLock)}
                         >
                             {@html icon("ylock", 15)}
+                        </button>
+                    {/if}
+                    {#if canSwitchYearResolution}
+                        <button
+                            type="button"
+                            class="rc-tool"
+                            data-testid="prof-quarter-hour-toggle"
+                            aria-pressed={yearQuarterHours}
+                            title={t("rc.tool.quarterHours")}
+                            aria-label={t("rc.tool.quarterHours")}
+                            onclick={() =>
+                                (yearQuarterHours = !yearQuarterHours)}
+                        >
+                            {@html icon("clock", 15)}
                         </button>
                     {/if}
                     {#if canShadows}
@@ -2072,7 +2115,7 @@
                             {#if panelHas("dem")}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.consumption")}
+                                        {panelHeading(t("common.consumption"))}
                                     </p>
                                     <!-- ONE TIME BAR FOR THE PAIR. On the year profile this panel is the FOLLOWER (`bar: false`,
                    charts.ts yearFlowsOption): no slider under it, and its axis is whatever the supply panel's
@@ -2106,7 +2149,7 @@
                             {#if panelHas("sol")}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.production")}
+                                        {panelHeading(t("common.production"))}
                                     </p>
                                     <ChartPanel
                                         build={() => profPair?.sol}
@@ -2133,7 +2176,9 @@
                         {#if profPage === "imexp" && panelHas("net")}
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
-                                    {t("results.prof.carrier.net")}
+                                    {panelHeading(
+                                        t("results.prof.carrier.net"),
+                                    )}
                                 </p>
                                 {#if profPage === "imexp" && sel.period === "jaar"}
                                     <ChartPanel
@@ -2142,6 +2187,7 @@
                                                 data,
                                                 data.netLoad,
                                                 chartRange,
+                                                yearDaily,
                                             )}
                                         height={chartH("net")}
                                         label={`${t("results.prof.carrier.net")} ${windowWord}`}
@@ -2776,6 +2822,7 @@
         > .rc-panel__h {
         min-height: 26px;
         align-items: center;
+        padding-right: calc(var(--rc-tools-w, 0px) + 8px);
     }
     .rc-body {
         display: flex;

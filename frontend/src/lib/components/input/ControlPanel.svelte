@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
     // ── Z1 — the LEFT COLUMN: three stacked blocks — a SCENARIO radio list (each row with an info
     // button), four TYPE buttons (Electricity / Heat / Transport / E-hub) with a page pager below them,
     // and a tinted CONTEXT CARD whose body is that page's sliders. Scenario and type share one panel
@@ -9,24 +9,35 @@
     // Colour is never the only cue: the selected scenario has a filled dot AND a bold label; the active
     // type button has a fill AND a border AND bold text AND its own icon shape. Everything must still
     // read in greyscale.
+    import type { Snippet } from "svelte"
     import Slider from "./Slider.svelte"
     import Checkbox from "../common/Checkbox.svelte"
     import Dropdown from "../common/Dropdown.svelte"
     import InfoPopover from "../common/InfoPopover.svelte"
-    import SegmentedControl from "../common/SegmentedControl.svelte"
+    import SegmentedControl, {
+        type SegOption,
+    } from "../common/SegmentedControl.svelte"
     import TypeTabs from "../common/TypeTabs.svelte"
     import TypeCard from "../common/TypeCard.svelte"
     import PagerControl from "../common/PagerControl.svelte"
     import { untrack } from "svelte"
-    import { t, tf } from "../../i18n/labels"
+    import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
+    import type { InputTab } from "../../render-options"
+    import type {
+        CustomGcEntry,
+        CustomGcKind,
+        CustomGcSettings,
+    } from "../../customGc.svelte"
 
     let {
+        /** The `GET /catalog` payload as parsed JSON — a plain object, not the Kotlin `CatalogResponse`. */
         catalog,
         /** Project override for the Electricity tab only; see `overridePages` below. */
         inputTabs = undefined,
-        sliderValues = $bindable(),
+        sliderValues = $bindable({}),
         oninput,
+        oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
         onscenario,
         onsavescenario = undefined,
         savingScenario = false,
@@ -46,7 +57,6 @@
         other three types — leaving the tab no longer takes the hub down (issue #155). */
         ehubConfigured = false,
         /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
-        oncommit = undefined, // a value is final: a slider released, a checkbox or dropdown changed (App applies it)
         ehubCard = undefined,
         /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
         ehubTitle = "ENERGY HUB",
@@ -57,6 +67,35 @@
         customGcSettings = null,
         customGcDrawing = null,
         oncustomgccommit = undefined,
+    }: {
+        catalog: any
+        inputTabs?: { electricity?: InputTab }
+        sliderValues?: Record<string, number>
+        oninput?: (id: string, value: number) => void
+        oncommit?: (id: string, value: number) => void
+        onscenario?: (scenarioUUID: string) => void
+        onsavescenario?: (name: string, overwrite: boolean) => Promise<"saved" | "exists" | "failed">
+        savingScenario?: boolean
+        saveScenarioError?: LabelKey | null
+        ondismisssaveerror?: () => void
+        busy?: boolean
+        stagedScenario?: string | null
+        onehub?: (on: boolean) => void
+        ehubOpen?: boolean
+        ehubConfigured?: boolean
+        ehubCard?: Snippet
+        ehubTitle?: string
+        onaddcustomgc?: (kind: CustomGcKind) => void
+        onremovecustomgc?: () => void
+        onremoveallcustomgc?: () => void
+        customGcAssets?: CustomGcEntry[]
+        customGcSettings?: CustomGcSettings | null
+        /** Only `mode` and `kind` are read here; it is what App derives while a polygon is being drawn. */
+        customGcDrawing?: {
+            mode: "ADD" | "REMOVE"
+            kind: CustomGcKind | null
+        } | null
+        oncustomgccommit?: (id: string, value: number) => void
     } = $props()
 
     const drawingKind = $derived(
@@ -65,21 +104,21 @@
 
     // The contracted capacity only does anything while curtailment is on — it is the ceiling the curtailment
     // management feeds back to — so the row is shown only then, per kind.
-    const CURTAILMENT_GATED = {
+    const CURTAILMENT_GATED: Record<string, string> = {
         customGCSolarfarmContractedCapacity_kW: "customGCSolarfarmCurtailment",
         customGCWindfarmContractedCapacity_MW: "customGCWindfarmCurtailment",
     }
-    const customGcControlShown = (def) => {
+    const customGcControlShown = (def: any) => {
         const toggle = CURTAILMENT_GATED[def.id]
         return !toggle || !!customGcValues[toggle]
     }
 
-    let customGcValues = $state({})
+    let customGcValues = $state<Record<string, number>>({})
     $effect(() => {
         if (!customGcSettings) {
             return
         }
-        const next = {}
+        const next: Record<string, number> = {}
         for (const def of customGcSettings.controls ?? []) {
             next[def.id] = def.value
         }
@@ -91,7 +130,7 @@
     let activeTab = $state(catalog.tabs?.[0]?.id)
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
-        if (!catalog.tabs?.some((t) => t.id === activeTab)) {
+        if (!catalog.tabs?.some((t: any) => t.id === activeTab)) {
             activeTab = catalog.tabs?.[0]?.id
         }
     })
@@ -99,23 +138,24 @@
       and `activeTab` keeps remembering which SLIDER type to return to when the hub is left. */
     const ehubSelected = $derived(!!onehub && ehubOpen)
     const current = $derived(
-        catalog.tabs?.find((tab) => tab.id === activeTab) ?? catalog.tabs?.[0],
+        catalog.tabs?.find((tab: any) => tab.id === activeTab)
+            ?? catalog.tabs?.[0],
     )
 
     // --- The four TYPE buttons -------------------------------------------------------------------------------
     // The catalog labels the third tab "Mobiliteit"; the UI calls it "Transport" instead — overridden here in
     // the view, catalog label kept as fallback.
-    const TYPE_LABEL_KEY = {
+    const TYPE_LABEL_KEY: Record<string, LabelKey> = {
         electricity: "controls.type.electricity",
         warmte: "controls.type.heat",
         mobility: "controls.type.transport",
     }
-    const typeLabel = (tab) =>
+    const typeLabel = (tab: any) =>
         TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label
     // What TypeTabs draws: the catalog's own tabs, then the E-hub, whose id is not a catalog tab at all.
     // A tab's id IS its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide.
     const typeTabs = $derived([
-        ...(catalog.tabs ?? []).map((tab) => ({
+        ...(catalog.tabs ?? []).map((tab: any) => ({
             id: tab.id,
             type: tab.id,
             label: typeLabel(tab),
@@ -139,7 +179,7 @@
     ])
     const activeType = $derived(ehubSelected ? "ehub" : activeTab)
     /** One click router for the row: the E-hub is App's to open, the other three are a page change here. */
-    function pickTypeTab(id) {
+    function pickTypeTab(id: string) {
         if (id === "ehub") {
             onehub?.(true)
         } else {
@@ -154,7 +194,7 @@
     // A page the app doesn't have real data for yet renders as a placeholder rather than being hidden or
     // faked. `PLACEHOLDER_PAGES` below is keyed by group id, so the day the catalog actually serves that
     // group, the real page takes its place automatically.
-    const PLACEHOLDER_PAGES = {
+    const PLACEHOLDER_PAGES: Record<string, any[]> = {
         mobility: [
             {
                 id: "mob_companies2",
@@ -174,7 +214,7 @@
     }
     // Sub-headings shown above a run of sliders inside a page; presentation-only, keyed by group id. A
     // heading only labels controls that are already served — it never implies a control that isn't there.
-    const PAGE_SECTION_TITLE = {
+    const PAGE_SECTION_TITLE: Record<string, string> = {
         get el_collective() {
             return t("controls.section.regional")
         },
@@ -202,8 +242,7 @@
 
     // Flat id -> slider def map, built once from the catalog.
     const sliderDefs = $derived.by(() => {
-        /** @type {Record<string, any>} */
-        const out = {}
+        const out: Record<string, any> = {}
         for (const tab of catalog.tabs ?? []) {
             for (const g of tab.groups ?? []) {
                 for (const s of g.sliders ?? []) {
@@ -265,7 +304,7 @@
             real.length === 0
                 ? []
                 : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
-                      (p) => !real.some((g) => g.id === p.id),
+                      (p: any) => !real.some((g: any) => g.id === p.id),
                   )
         const base = extra.length ? [...real, ...extra] : real
         return customGcPage ? [...base, customGcPage] : base
@@ -307,7 +346,7 @@
     // group lives on the electricity tab, so bring the rail there first — leaving the hub type if that is
     // what is showing. The jump to the page itself is the effect below, which can only run once
     // `pagesInCurrentTab` has been recomputed for the new tab; hence two effects rather than one.
-    let switchedTabForCustomGcId = $state(null)
+    let switchedTabForCustomGcId = $state<string | null>(null)
     $effect(() => {
         const id = customGcSettings?.id ?? null
         if (id === switchedTabForCustomGcId) {
@@ -317,7 +356,7 @@
         if (!id) {
             return
         }
-        if (!catalog.tabs?.some((tab) => tab.id === ELECTRICITY_TAB_ID)) {
+        if (!catalog.tabs?.some((tab: any) => tab.id === ELECTRICITY_TAB_ID)) {
             return
         }
         if (ehubSelected) {
@@ -329,8 +368,8 @@
         }
     })
 
-    let pageIndexBeforeCustomGc = $state(null)
-    let shownCustomGcPageId = $state(null)
+    let pageIndexBeforeCustomGc = $state<number | null>(null)
+    let shownCustomGcPageId = $state<string | null>(null)
     $effect(() => {
         const id = customGcPage?.id ?? null
         const lastIndex = Math.max(0, pagesInCurrentTab.length - 1)
@@ -354,7 +393,7 @@
     })
 
     /** Picking one of the three slider types also LEAVES the hub, when the hub was the chosen type. */
-    function pickType(id) {
+    function pickType(id: string) {
         activeTab = id
         pageIndex = 0
         if (ehubSelected) {
@@ -368,12 +407,12 @@
     // you left them", so it gets a sentinel that is deliberately not a UUID and is never posted.
     const CUSTOM_SCENARIO = "(custom)"
     const scenarioMetas = $derived(catalog.scenarios ?? [])
-    const scenarioLabel = (meta) =>
+    const scenarioLabel = (meta: any) =>
         langState.current === "en"
             ? meta.scenarioNameEnglish
             : meta.scenarioNameDutch
     const scenarioOptions = $derived([
-        ...scenarioMetas.map((meta) => ({
+        ...scenarioMetas.map((meta: any) => ({
             value: meta.scenarioUUID,
             label: scenarioLabel(meta),
         })),
@@ -384,7 +423,7 @@
     const selectedScenario = $derived(
         stagedScenario
             ?? scenarioMetas.find(
-                (m) => m.scenarioUUID === catalog.scenarioUUID,
+                (m: any) => m.scenarioUUID === catalog.scenarioUUID,
             )?.scenarioUUID
             ?? CUSTOM_SCENARIO,
     )
@@ -398,8 +437,8 @@
     // MEASURED rather than a fixed pixel height: a long scenario name wraps to a second line (`white-space:
     // normal` on the column labels), so the rows are not all the same height and neither is any five of them.
     const MAX_SCENARIO_ROWS = 5
-    let scenarioListEl = $state(null)
-    let scenarioListMax = $state(null)
+    let scenarioListEl = $state<HTMLElement | null>(null)
+    let scenarioListMax = $state<string | null>(null)
 
     $effect(() => {
         const rowCount = scenarioOptions.length // re-measure when the list changes, labels included (language)
@@ -434,8 +473,8 @@
     const SCENARIO_NAME_MAX = 60
     let namingScenario = $state(false)
     let scenarioName = $state("")
-    let scenarioNameEl = $state(null)
-    let confirmOverwrite = $state(null)
+    let scenarioNameEl = $state<HTMLInputElement | null>(null)
+    let confirmOverwrite = $state<string | null>(null)
 
     $effect(() => {
         if (namingScenario && scenarioNameEl) {
@@ -457,12 +496,12 @@
         }
     })
 
-    function portal(node) {
+    function portal(node: HTMLElement) {
         document.body.appendChild(node)
         return { destroy: () => node.remove() }
     }
 
-    function focusOnMount(node) {
+    function focusOnMount(node: HTMLElement) {
         node.focus()
     }
 
@@ -492,7 +531,7 @@
     const infoTexts = $derived(catalog.infoTexts ?? {})
 
     /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
-    const infoOf = (what) => ({ what, read: "", source: "" })
+    const infoOf = (what: string) => ({ what, read: "", source: "" })
     /** Text for the Custom scenario's info popover (previously shown as a note under the scenario list).
       Kept as three joined string-table rows rather than raw HTML, since bolding "Custom" would mean
       injecting markup into a translated string. */
@@ -500,18 +539,18 @@
         `${t("controls.customNote")}${t("controls.custom")}.`
     /** Scenario help: the scenario's own served info text, else the placeholder. Custom is not a served
       scenario and gets the note above instead. */
-    function scenarioInfo(uuid, label) {
+    function scenarioInfo(uuid: string, label: string) {
         if (uuid === CUSTOM_SCENARIO) {
             return infoOf(customNote())
         }
-        const meta = scenarioMetas.find((m) => m.scenarioUUID === uuid)
+        const meta = scenarioMetas.find((m: any) => m.scenarioUUID === uuid)
         const own =
             langState.current === "en"
                 ? meta?.scenarioInfoEnglish
                 : meta?.scenarioInfoDutch
         return infoOf(own ?? tf("controls.info.scenario", { name: label }))
     }
-    function sliderInfo(def) {
+    function sliderInfo(def: any) {
         // A disabled slider's own `disabledReason` (why it's shown but inert) takes priority over the
         // generic help text — that's the question a locked control actually raises.
         if (def.disabled && def.disabledReason) {
@@ -526,7 +565,7 @@
 
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
-{#snippet scenarioInfoBtn(opt)}
+{#snippet scenarioInfoBtn(opt: SegOption)}
     {#if opt.value === CUSTOM_SCENARIO && selectedScenario === CUSTOM_SCENARIO && onsavescenario}
         <button
             type="button"

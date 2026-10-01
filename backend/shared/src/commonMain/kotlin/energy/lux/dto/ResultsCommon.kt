@@ -182,6 +182,7 @@ data class AssetFlowDto(
     val series_kW: List<Double>? = null,
     val resolution_h: Double? = null,
     val full: Boolean? = null,
+    val dailySeries_kW: List<Double>? = null,
 )
 
 /**

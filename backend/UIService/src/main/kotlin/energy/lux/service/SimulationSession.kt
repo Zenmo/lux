@@ -192,6 +192,7 @@ constructor(
                 timeParameters = builder.timeParametersDto(em),
                 kpis = builder.rapidRunResultsKpisDto(rapidRunData),
                 yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+                yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
                 summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
                 winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
                 sankey = builder.sankeyDto(rapidRunData),
@@ -290,6 +291,7 @@ constructor(
             timeParameters = builder.timeParametersDto(em),
             kpis = builder.rapidRunResultsKpisDto(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
             winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
             sankey = builder.sankeyDto(rapidRunData),
@@ -338,6 +340,7 @@ constructor(
                 engineVersion = ENGINE_VERSION,
                 timeParameters = builder.timeParametersDto(em),
                 yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
+                yearBalanceDaily_kW = builder.nodeYearBalanceDailyDto(gridNode),
                 netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
                 co2 = builder.nodeCo2Dto(em, gridNode),
             ) to gridNode
