@@ -17,13 +17,13 @@ public class GridBatterySlider implements I_InputDefImplementation {
 
     @Override
     public String getDutchDescription() {
-        return "Met deze schuif kun je instellen hoe groot de buurtbatterij is. "
+        return "Met deze schuif kun je instellen hoe groot de netbatterij is. "
                 + "Deze batterij probeert het profiel van het gehele model vlak te trekken.";
     }
 
     @Override
     public String getEnglishDescription() {
-        return "With this slider you can set the size of the neighbourhood battery. "
+        return "With this slider you can set the size of the grid battery. "
                 + "This battery tries to flatten the profile of the entire model.";
     }
 
@@ -31,8 +31,8 @@ public class GridBatterySlider implements I_InputDefImplementation {
     public InputDef getInputDef() {
         return new InputDef(
                 ElectricitySliderIds.GRID_BATTERIES_MWH,
-                "Buurtbatterij capaciteit",
-                "Neighbourhood battery capacity",
+                "Netbatterij",
+                "Grid battery",
                 "el_collective",
                 0,
                 1000,

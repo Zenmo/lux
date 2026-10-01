@@ -3966,8 +3966,8 @@ export const LABELS = {
         en: "Wind park",
     },
     "customgc.add.battery": {
-        nl: "Buurtbatterij",
-        en: "Grid battery",
+        nl: "Batterij",
+        en: "Battery",
     },
     "customgc.delete": {
         nl: "Verwijderen",
@@ -4034,8 +4034,8 @@ export const LABELS = {
         en: "SETTINGS - WIND PARK",
     },
     "customgc.page.BATTERY": {
-        nl: "INSTELLINGEN - BUURTBATTERIJ",
-        en: "SETTINGS - GRID BATTERY",
+        nl: "INSTELLINGEN - BATTERIJ",
+        en: "SETTINGS - BATTERY",
     },
     "customgc.readout.name": {
         nl: "Naam",
