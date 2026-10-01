@@ -106,11 +106,9 @@
     let {
         logos = [],
         chartSelection = undefined,
+        chartSelectionByDataset = undefined,
         inputTabs = undefined,
     }: import("./render-options").LuxRenderOptions = $props()
-
-    // svelte-ignore state_referenced_locally -- read once, not meant to change at runtime
-    configureResults({ chartSelection })
 
     initTheme()
     initLang()
@@ -178,6 +176,16 @@
         return list[0]?.id ?? ""
     }
     let dataset = $state("")
+    // The charts the results offer: the project's chart selection, with the open dataset's own on top.
+    // Opening another dataset builds the screen anew, so the results menu follows it.
+    $effect.pre(() => {
+        configureResults({
+            chartSelection: {
+                ...chartSelection,
+                ...chartSelectionByDataset?.[dataset],
+            },
+        })
+    })
     getDatasets()
         .then((list) => {
             datasetList = list

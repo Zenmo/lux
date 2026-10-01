@@ -27,5 +27,6 @@
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy"}]}
+    chartSelectionByDataset={{ Demo_Woonwijk: { economic: [] } }}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
 />

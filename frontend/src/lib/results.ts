@@ -4,7 +4,8 @@
 //   • Energy always puts the profiles chart first.
 //
 // Everything below is data: screens are registry-driven, never hardcoded markup. A project overrides
-// `CHART_SELECTION` by calling `configureResults({ chartSelection })` once (see App.svelte).
+// `CHART_SELECTION` through `configureResults({ chartSelection })`. App.svelte calls it with the project's
+// selection, and again whenever another dataset opens, since a dataset can have a selection of its own.
 //
 // `available` marks whether the engine already serializes data for that chart; charts that don't yet render
 // an honest "no data yet" state instead. This file is the single source of truth for what the panel shows.
@@ -231,8 +232,11 @@ const DEFAULT_CHART_SELECTION: Readonly<
 export let CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> =
     DEFAULT_CHART_SELECTION
 
+/** Which charts each category offers, in menu order. A category with an empty list is hidden. */
+export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
+
 export interface ConfigureResultsOptions {
-    chartSelection?: Partial<Record<ResultsMode, readonly string[]>>
+    chartSelection?: ChartSelection
 }
 
 /** Merges a project's chart-selection override onto the defaults (full replacement per mode) and
