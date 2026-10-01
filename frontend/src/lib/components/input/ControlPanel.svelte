@@ -221,14 +221,7 @@
             },
         ],
     }
-    // Sub-headings shown above a run of sliders inside a page; presentation-only, keyed by group id. A
-    // heading only labels controls that are already served — it never implies a control that isn't there.
-    const PAGE_SECTION_TITLE: Record<string, string> = {
-        get el_collective() {
-            return t("controls.section.regional")
-        },
-    }
-    // Which catalog group holds the "Lokaal" add/remove-asset buttons, in the normal (non-override)
+    // Which catalog group holds the add/remove-asset buttons, in the normal (non-override)
     // layout. Only `defaultPages` reads this. The markup itself checks `page.localAssets` instead, so a
     // page that isn't a catalog group at all — see `overridePages` — can host the buttons too.
     const LOCAL_ASSETS_GROUP = "el_collective"
@@ -957,12 +950,6 @@
                         </p>{/if}
                 </div>
             {:else}
-                <!-- Sub-heading above the served controls, when this page has one. -->
-                {#if PAGE_SECTION_TITLE[page.id]}
-                    <p class="z1-section" data-testid="z1-section">
-                        {PAGE_SECTION_TITLE[page.id]}
-                    </p>
-                {/if}
                 {#each page.sliders ?? [] as served (served.id)}
                     {@const def = localized(served)}
                     {#if SLIDER_SECTION_KEY[def.id]}
