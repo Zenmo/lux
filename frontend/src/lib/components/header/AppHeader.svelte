@@ -1,8 +1,11 @@
-<script>
+<script lang="ts">
+    import type { Component } from "svelte"
     import Logo from "./Logo.svelte"
     import LanguageSwitch from "./LanguageSwitch.svelte"
     import ThemeToggle from "./ThemeToggle.svelte"
-    import SegmentedControl from "../common/SegmentedControl.svelte"
+    import SegmentedControl, {
+        type SegOption,
+    } from "../common/SegmentedControl.svelte"
     import SunClock from "../../map/SunClock.svelte"
     import { t } from "../../i18n/labels"
 
@@ -22,6 +25,19 @@
         dataset = $bindable(),
         viewDim = $bindable(),
         basemap = $bindable(),
+    }: {
+        logoHeight: number
+        logos: Component<{ height: number }>[]
+        /** One flag per logo: a logo that doesn't fit is dropped without leaving a gap. */
+        showLogos: boolean[]
+        showZenmo: boolean
+        headerWrap: boolean
+        datasets: SegOption[]
+        dims: SegOption[]
+        basemaps: SegOption[]
+        dataset?: string
+        viewDim?: string
+        basemap?: string
     } = $props()
 </script>
 

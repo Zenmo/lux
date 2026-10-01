@@ -1,18 +1,34 @@
-<script>
+<script lang="ts">
     // Generic, catalog-driven dropdown for ENUM-kind sliders (laadstrategie). Renders ANY discrete choice from its
     // metadata (label + def.options[]) — no per-control code. The value is the INDEX into def.options (a number, so
     // it flows through the same numeric POST channel as every other control). When value falls OUTSIDE the option
     // range the engine reports a "gemengde" (mixed) fleet — AnyLogic's "Gevarieerd" — shown here as a disabled,
     // non-selectable current value (DESIGN.md: state also carried by text, not colour alone).
     // `value` is the index via $bindable; `oninput(id, index)` fires on change, which for a choice is also the commit.
-    let { def, value = $bindable(), oninput, disabled = false } = $props()
+    //
+    // `def` is structural, not the catalog's own class — same reasoning as Checkbox's.
+    let {
+        def,
+        value = $bindable(),
+        oninput,
+        disabled = false,
+    }: {
+        def: {
+            readonly id: string
+            readonly label: string
+            readonly options?: readonly string[]
+        }
+        value?: number
+        oninput?: (id: string, value: number) => void
+        disabled?: boolean
+    } = $props()
 
     const options = $derived(def.options ?? [])
     const idx = $derived(Number(value))
     const isMixed = $derived(!(idx >= 0 && idx < options.length))
 
-    function handle(e) {
-        value = parseInt(e.target.value, 10)
+    function handle(e: Event) {
+        value = parseInt((e.target as HTMLSelectElement).value, 10)
         oninput?.(def.id, value)
     }
 </script>

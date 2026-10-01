@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
     // THE LEGEND, as a window that folds out from the results section. It used to be a button in the header
     // opening a popover; the legend explains the map, so it lives beside the map now.
     //

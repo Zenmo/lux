@@ -74,6 +74,7 @@ export interface UiData {
     scenario: string
     kpis: KpiRows
     yearBalance_kW?: number[]
+    yearBalanceDaily_kW?: number[]
     summerWeek?: WeekSlice
     winterWeek?: WeekSlice
     sankey?: SankeyData

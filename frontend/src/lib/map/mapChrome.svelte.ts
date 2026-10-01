@@ -18,22 +18,49 @@
 // MapView to call `publishLegend(legendGroups)` / `publishSun(sunNow, phase)` directly and drop both
 // mounts; whoever owns MapView next can do that in three lines without touching anything here.
 
-/** @typedef {{ title: string, note?: string, rows: ReadonlyArray<object> }} LegendGroup */
+import type { sunAtHour } from "./solar.js"
+
+/** One LEGENDA row: the shape/colour cues plus the words. Absent fields are simply not drawn. */
+export type MapLegendRow = {
+    label: string
+    /** 'square' (default) | 'dot' | 'ring' | 'line' — the shape cue, never colour alone */
+    shape?: "square" | "dot" | "ring" | "line"
+    color?: string
+    count?: number
+    /** The class number drawn on the building. Null marks the "no value" row: a dash where a class shows its number. */
+    rank?: number | null
+    /** Outline width in px — the non-colour cue that grows with the rank. Null/absent = no width bar on this row. */
+    lineWidth?: number | null
+    dashed?: boolean
+    opacity?: number
+    note?: string
+}
+
+/** One LEGENDA group as MapView computes it — the same array the floating panel used to render. */
+export type LegendGroup = {
+    title: string
+    note?: string
+    demoId?: string
+    rows: ReadonlyArray<MapLegendRow>
+}
+
+/** sunAtHour()'s result: the moment (hour/step/calendar) plus elevation/azimuth. */
+export type SunInfo = ReturnType<typeof sunAtHour>
 
 export const mapChrome = $state({
     /** The legend groups MapView computes — same array the floating panel used to render. */
-    legendGroups: [],
+    legendGroups: [] as LegendGroup[],
     /** sunAtHour() for the loaded area: the moment plus elevation/azimuth. Null until the map is up. */
-    sun: null,
+    sun: null as SunInfo | null,
     /** The phase row name from sunLight.js (`sun.phase.night` … `sun.phase.day`). */
     phase: "",
 })
 
-export function publishLegend(groups) {
+export function publishLegend(groups?: LegendGroup[] | null) {
     mapChrome.legendGroups = groups ?? []
 }
 
-export function publishSun(sun, phase) {
+export function publishSun(sun?: SunInfo | null, phase?: string) {
     mapChrome.sun = sun ?? null
     mapChrome.phase = phase ?? ""
 }

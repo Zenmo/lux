@@ -43,6 +43,7 @@
         "@sveltejs/vite-plugin-svelte": "^7.2.0",
         "@tailwindcss/vite": "^4.3.2",
         "@types/node": "^24.13.3",
+        "@types/three": "^0.185.4",
         "prettier": "^3.9.6",
         "prettier-plugin-curly": "^0.4.1",
         "prettier-plugin-svelte": "^4.1.1",
