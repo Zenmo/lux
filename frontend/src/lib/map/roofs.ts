@@ -43,6 +43,7 @@
 // requested, which is what keeps flicker and battery drain away.
 import maplibregl from "maplibre-gl"
 import { getBuildings3d } from "../api.js"
+import type { Buildings3dResponse } from "lux-shared"
 
 // three.js is heavy (~600 kB) and only needed for 3D+, so it is lazy-loaded (its own chunk) the first
 // time someone picks 3D+. That keeps the app's first paint light.
@@ -419,8 +420,11 @@ const MIN_SURFACE_M2 = 0.01
  * Returns `{ group, mesh, pandIds, vertPand, anchor }`, or `null` if this area has no 3D — 3D+ then falls
  * back cleanly to the MapLibre extrusion, exactly as it did for a missing GLB.
  */
-function buildGeometry(payload: any) {
-    const buildings = payload?.buildings ?? []
+function buildGeometry(payload: Buildings3dResponse | null) {
+    if (!payload) {
+        return null
+    }
+    const buildings = payload.buildingArray
     if (!buildings.length) {
         return null
     }
@@ -451,7 +455,7 @@ function buildGeometry(payload: any) {
 
     let fanFallbacks = 0
     for (const building of buildings) {
-        const surfaces = building?.surfaces ?? []
+        const surfaces = building.surfaceArray
         if (!surfaces.length) {
             continue
         }
@@ -469,7 +473,8 @@ function buildGeometry(payload: any) {
             //
             // The height comes from the RAW ring: `toLocal` subtracts SINK_M to avoid z-fighting, and that is a
             // drawing trick with no business being in a building height.
-            for (const point of surface.outer ?? []) {
+            const points = surface.pointArray
+            for (const point of points) {
                 if (point[2] > top) {
                     top = point[2]
                 }
@@ -477,7 +482,7 @@ function buildGeometry(payload: any) {
             // To local metres first, only then triangulate: that way the split happens in a space where both
             // axes share a unit. In degrees x is squeezed ~1.6x relative to y at this latitude, which skews the
             // angles the ear clipping decides on.
-            const outer = toLocal(surface.outer ?? [])
+            const outer = toLocal(points)
             if (outer.length < 3) {
                 continue
             }
@@ -490,9 +495,9 @@ function buildGeometry(payload: any) {
             // HOLES. A roof surface with installations on it arrives as outline + openings; without them it
             // would be paved over. `pts` is the outline followed by each hole, because that is the order the ear
             // clipper returns its indices in.
-            const holes = (surface.holes ?? [])
+            const holes = surface.ringArray
                 .map(toLocal)
-                .filter((hole: number[][]) => hole.length >= 3)
+                .filter((hole) => hole.length >= 3)
             const pts = holes.length ? [...outer, ...holes.flat()] : outer
             const triangles = triangulate(outer, holes)
             if (!triangles) {

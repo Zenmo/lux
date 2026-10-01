@@ -6,7 +6,12 @@ import {
     capacitySharingRequestFromJs,
     type CapacitySharingPostResponse,
 } from "lux-shared"
-import type { Dataset, DatasetList, GeoResponse } from "lux-shared"
+import type {
+    Buildings3dResponse,
+    Dataset,
+    DatasetList,
+    GeoResponse,
+} from "lux-shared"
 
 const API_BASE = (
     import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080"
@@ -97,17 +102,13 @@ export async function getGeo(dataset: string): Promise<GeoResponse> {
 /**
  * LoD2.2 building shells for the 3D view (`GET /buildings-3d`) — a SIBLING of `/geo`, not part of it.
  *
- * Deliberately not fetched with the rest of the map data. This runs to megabytes on a large model and the
- * 3D view is off by default, so it is read the first time someone switches to it and never on a plain
- * dataset switch. `lib/map/roofs.js` is the only caller.
- *
- * Returns `{ anchorLat, anchorLon, buildings: [{ id, surfaces }] }`. Each surface is
- * `{ outer, holes }` — an outline plus any openings in it, both as rings of `[lat, lon, height_m]`.
- * Holes are usually empty and never decorative: a roof measured without them is overstated. The anchor
- * is the model's scene origin — see the server-side DTO for why the payload carries one.
+ * Deliberately not fetched with the rest of the map data: it runs to megabytes on a large model and the
+ * 3D view is off by default, so it is read the first time someone switches to it.
  */
-export async function getBuildings3d(dataset: string) {
-    return JSON.parse((await client.fetchBuildings3d(dataset)).toJsonString())
+export async function getBuildings3d(
+    dataset: string,
+): Promise<Buildings3dResponse> {
+    return client.fetchBuildings3d(dataset)
 }
 
 /**
