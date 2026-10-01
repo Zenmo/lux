@@ -23,7 +23,6 @@
 <div class="stale-pill" aria-hidden="true">
     <strong class="stale-pill__what">{t("rc.stale.title")}</strong>
     <span class="stale-pill__why">{tf("rc.stale.why", { n: count })}</span>
-    <span class="stale-pill__hint">{t("rc.stale.hint")}</span>
 </div>
 
 <span class="stale-badge" aria-hidden="true">
@@ -54,15 +53,19 @@
 </span>
 
 <style>
-    /* The veil lies over the whole result card, with the card's own rounded bottom corners. */
+    /* The veil lies over the whole result card, with the card's own rounded corners. */
     .stale-veil {
         position: absolute;
         inset: 0;
         z-index: 2;
-        border-radius: 0 0 14px 14px;
+        /* corner-audit: exempt — it follows the card's plain rounded corners. */
+        border-radius: 14px;
         background: color-mix(in srgb, var(--lux-text-faint) 35%, transparent);
         pointer-events: none;
         transition: opacity 220ms ease;
+    }
+    :global(.rc-band--scope + .stale-host) .stale-veil {
+        border-radius: 0 0 14px 14px;
     }
     :global(.stale-host[data-stale="yes"] .rc-result) {
         transition: border-color 220ms ease;
@@ -104,12 +107,6 @@
         line-height: 1.35;
         color: var(--lux-text-muted);
     }
-    .stale-pill__hint {
-        font-size: var(--lux-text-xs);
-        line-height: 1.3;
-        color: var(--lux-text-faint);
-        font-style: italic;
-    }
 
     /* CENTRED, where PR #167 had it right-aligned (issue #213). On the top edge and not inside the card
      for the reason that design gives: a label inside the card either covers its tools or pushes the
@@ -126,7 +123,7 @@
         padding: 3px var(--lux-space-2);
         border: 1px dashed currentColor;
         border-radius: var(--lux-radius-sm);
-        /* Its own ground, not a transparent one: it straddles the seam with the header card above it. */
+        /* Its own ground, not a transparent one: it straddles the top edge of the card. */
         background: var(--lux-surface);
         box-shadow: var(--lux-shadow-1);
         color: var(--lux-warning-fg);

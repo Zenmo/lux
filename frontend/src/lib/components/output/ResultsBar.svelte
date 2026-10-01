@@ -878,7 +878,8 @@
         font-family: var(--lux-font-heading);
         background: var(--lux-surface);
         border: 1px solid var(--lux-border);
-        border-radius: 14px 14px 0 0;
+        /* corner-audit: exempt — the results column keeps plain rounded corners. */
+        border-radius: 14px;
         overflow: hidden;
         /* LOAD-BEARING. Both screens put this bar in a flex COLUMN (the results column, and the chart board
        of the Bedrijfsportaal), and `overflow: hidden` costs a flex item its automatic minimum size — so
@@ -896,6 +897,10 @@
         background: var(--lux-surface-2);
         border-bottom: 1px solid var(--lux-border);
     }
+    /* With the menu folded, the card's own border closes the bar. */
+    .rc-bar:last-child {
+        border-bottom: 0;
+    }
     /* `.rc-bar .rc-tab`, not a bare `.rc-tab`: the button reset above has more weight than one class. */
     .rc-bar .rc-tab {
         position: relative;
@@ -910,6 +915,7 @@
         padding: 5px 2px 6px;
         border: 1px solid transparent;
         border-bottom: 0;
+        /* corner-audit: exempt — a tab rounds both top corners and opens onto the menu below. */
         border-radius: 10px 10px 0 0;
         color: var(--lux-text-muted);
         transition:
@@ -966,7 +972,6 @@
     /* ---- the menu, opened in the flow ------------------------------------------------------------------------ */
     .rc-panelbox {
         padding: 10px;
-        border-bottom: 1px solid var(--lux-border);
     }
     .rc-rows {
         display: flex;

@@ -1861,8 +1861,8 @@ export const LABELS = {
         en: "estimated feed-in {kW} kW",
     },
     "chart.ldc.axisDuration": {
-        nl: "duur",
-        en: "duration",
+        nl: "Duur",
+        en: "Duration",
     },
     "chart.ldc.tooltipDuration": {
         nl: "{hours} onder deze belasting",
@@ -4551,10 +4551,6 @@ export const LABELS = {
     "rc.stale.why": {
         nl: "{n} wijziging(en) nog niet gesimuleerd — deze grafieken tonen het laatst gesimuleerde jaar.",
         en: "{n} change(s) not calculated yet — these charts show the last calculated year.",
-    },
-    "rc.stale.hint": {
-        nl: "Wijs het beeld aan om het scherp te zien",
-        en: "Point at the picture to see it sharp",
     },
     /** What a screen reader hears the moment the picture goes stale; the veil and the label are colour and shape only. */
     "rc.stale.status": {

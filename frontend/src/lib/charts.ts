@@ -717,10 +717,6 @@ function dayStamp(hour: number): string {
     const cal = calAt(hour)
     return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]}`
 }
-export function yearHandleLabel(hour: number): string {
-    const cal = calAt(hour)
-    return `${cal.day} ${MONTHS()[cal.month]}`
-}
 
 /**
  * The net-load line beside the two fills. It is also the series the tooltip quotes.
@@ -953,11 +949,7 @@ export function timeBarOption(
                     color: cssVar("--lux-surface-2"),
                     borderColor: cssVar("--lux-border-strong"),
                 },
-                labelFormatter: yearHandleLabel,
-                textStyle: {
-                    color: cssVar("--lux-text-faint"),
-                    fontSize: chartFontSize(),
-                },
+                showDetail: false,
             },
         ],
     }

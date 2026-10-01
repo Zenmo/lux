@@ -220,7 +220,20 @@
         padding: 0;
         color: inherit;
     }
-    /* ---- the banners, welded into the slab ---------------------------------------------------------------------- */
+    /* The menu is a card of its own, with a gap between it and the chart card below. */
+    .rc > :global(.rc-top) {
+        margin-bottom: var(--lux-space-3);
+    }
+    .rc :global(.rc-result) {
+        border-top: 1px solid var(--lux-border);
+        /* corner-audit: exempt — the same plain rounded corners as the menu card. */
+        border-radius: 14px;
+    }
+    .rc-band--scope + :global(.stale-host) :global(.rc-result) {
+        border-top: 0;
+        border-radius: 0 0 14px 14px;
+    }
+    /* ---- the banners ------------------------------------------------------------------------------------------------ */
     .rc-band {
         display: flex;
         align-items: center;
@@ -240,11 +253,15 @@
         display: inline-flex;
     }
     /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
-     sits on the panel's own surface. The way into the portal is the only interactive thing in it. */
+     sits on the panel's own surface. The way into the portal is the only interactive thing in it. It is the
+     top strip of the chart card. */
     .rc-band--scope {
         background: var(--lux-surface-2);
         color: var(--lux-text);
         gap: var(--lux-space-2);
+        border-top: 1px solid var(--lux-border);
+        /* corner-audit: exempt — the same plain rounded corners as the menu card. */
+        border-radius: 14px 14px 0 0;
     }
     .rc-scope__what {
         flex: 1 1 auto;
