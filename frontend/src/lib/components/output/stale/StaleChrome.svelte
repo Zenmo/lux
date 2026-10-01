@@ -11,7 +11,7 @@
     //   this module      (#213)  → about the PICTURE: "what you are reading is older"   (on the charts)
     //
     // The screen-reader message lives here rather than in the face, because the face carries its signal
-    // in a grey layer and a border, and that is nothing to a screen reader.
+    // in a pale layer and a border, and that is nothing to a screen reader.
     import type { Snippet } from "svelte"
     import StaleVeilBadge from "./StaleVeilBadge.svelte"
     import { t } from "../../../i18n/labels"

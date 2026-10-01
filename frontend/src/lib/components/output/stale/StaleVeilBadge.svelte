@@ -1,8 +1,8 @@
 <script lang="ts">
-    // THE FACE (issue #213) — a grey veil at rest, PR #167's badge under the pointer.
+    // THE FACE (issue #213) — a pale veil at rest, PR #167's badge under the pointer.
     //
-    // AT REST a semi-transparent grey layer lies over the outdated picture and blurs it slightly, with one
-    // pill on it saying what is wrong.
+    // AT REST a pale, blurring layer lies over the outdated picture, with one pill on it saying what is
+    // wrong. It is the same layer that lies over the sliders in filter mode.
     //
     // UNDER THE POINTER (or with the keyboard anywhere inside) the layer goes and the picture is
     // completely clear — nothing is blocked off, hidden or switched off, which was the ask in #140 — and
@@ -53,16 +53,16 @@
 </span>
 
 <style>
-    /* The veil lies over the whole result card, with the card's own rounded corners. */
+    /* The veil lies over the whole result card, with the card's own rounded corners. Its colour and blur
+     are the same as the layer over the sliders in filter mode. */
     .stale-veil {
         position: absolute;
         inset: 0;
         z-index: 2;
         /* corner-audit: exempt — it follows the card's plain rounded corners. */
         border-radius: 14px;
-        background: color-mix(in srgb, var(--lux-text-faint) 35%, transparent);
-        /* A light blur, a little lighter than the layer over the sliders while the filter is open. */
-        backdrop-filter: blur(1px);
+        background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
+        backdrop-filter: blur(2px);
         pointer-events: none;
         transition: opacity 220ms ease;
     }
