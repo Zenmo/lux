@@ -23,10 +23,7 @@ public class HeatInputs {
     private static final long AIRCO_RNG_SEED = 20240701L;
     private LoaderRandom aircoRng;
 
-    public HeatInputs() {
-    }
-
-    public void initialize(EnergyModel em) {
+    public HeatInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.aircoRng = new LoaderRandom.Seeded(AIRCO_RNG_SEED);
         }

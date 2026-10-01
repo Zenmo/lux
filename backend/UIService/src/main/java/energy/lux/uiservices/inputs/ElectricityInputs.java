@@ -21,10 +21,7 @@ public class ElectricityInputs {
     private static final long REGION_RNG_SEED = 20240701L;
     private LoaderRandom regionRng;
 
-    public ElectricityInputs() {
-    }
-
-    public void initialize(EnergyModel em) {
+    public ElectricityInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.cookingRng = new LoaderRandom.Seeded(COOKING_RNG_SEED);
         }

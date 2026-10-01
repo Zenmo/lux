@@ -6,7 +6,6 @@ import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.ScenarioManager;
-import energy.lux.uplux.UserScenarioRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,21 +13,17 @@ import java.util.Map;
 import java.util.UUID;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-@lombok.Builder
 public class InputCatalog {
-    @lombok.NonNull
-    private final ProjectSettings project;
-    @lombok.Builder.Default
-    private final ScenarioManager scenarios = new ScenarioManager();
-    @lombok.Builder.Default
-    private final MainInterfaceInputs mainInterface = new MainInterfaceInputs();
-    @lombok.Builder.Default
-    private final CompanyInputs company = new CompanyInputs();
+    protected final ProjectSettings project;
+    protected final ScenarioManager scenarios;
+    protected final MainInterfaceInputs mainInterface;
+    protected final CompanyInputs company;
 
-    public InputCatalog initialize(EnergyModel em, UserScenarioRepository userScenarioRepository) {
-        this.scenarios.initialize(em, this.project, userScenarioRepository);
-        this.mainInterface.initialize(em);
-        return this;
+    public InputCatalog(ProjectSettings project, ScenarioManager scenarios, MainInterfaceInputs mainInterface, CompanyInputs company) {
+        this.project = project;
+        this.scenarios = scenarios;
+        this.mainInterface = mainInterface;
+        this.company = company;
     }
 
     public ScenarioManager scenarios() {

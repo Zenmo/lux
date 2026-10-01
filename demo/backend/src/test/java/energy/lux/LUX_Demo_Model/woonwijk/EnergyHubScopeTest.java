@@ -16,6 +16,7 @@ import energy.lux.loader.Loader;
 import energy.lux.mapper.CatalogMapper;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -53,7 +54,7 @@ public class EnergyHubScopeTest {
                 .db(new DataReaderWoonwijk())
                 .build()
                 .loadAndBuild();
-        modelCatalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(em, null);
+        modelCatalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
 
         List<String> houses = new ArrayList<>();
         for (GCHouse house : em.Houses) {

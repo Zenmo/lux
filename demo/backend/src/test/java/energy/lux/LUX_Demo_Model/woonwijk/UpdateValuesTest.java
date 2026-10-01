@@ -14,6 +14,7 @@ import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.Loader;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ public class UpdateValuesTest {
                 .db(new DataReaderWoonwijk())
                 .build()
                 .loadAndBuild();
-        catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(em, null);
+        catalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
     }
 
     @Test

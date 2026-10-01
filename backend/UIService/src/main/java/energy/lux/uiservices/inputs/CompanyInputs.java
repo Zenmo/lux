@@ -30,7 +30,7 @@ import java.util.Set;
  * One instance serves every company connection: the definitions hold no connection, the caller passes the
  * one whose screen is open.
  */
-public final class CompanyInputs {
+public class CompanyInputs {
     private static final double SAVINGS_MIN = -50;
     private static final double SAVINGS_MAX = 50;
     /**
@@ -82,7 +82,7 @@ public final class CompanyInputs {
     }
 
     /// The InputDefinitions
-    private static List<InputDef> gridInputs() {
+    protected List<InputDef> gridInputs() {
         return List.of(
                 new InputDef(
                         "sl_GCCapacityCompany",
@@ -124,7 +124,7 @@ public final class CompanyInputs {
         );
     }
 
-    private static List<InputDef> electricityInputs() {
+    protected List<InputDef> electricityInputs() {
         return List.of(
                 new InputDef(
                         "sl_rooftopPVCompany",
@@ -171,7 +171,7 @@ public final class CompanyInputs {
         );
     }
 
-    private static List<InputDef> heatInputs() {
+    protected List<InputDef> heatInputs() {
         return List.of(
                 new InputDef(
                         "rb_heatingTypePrivateUI",
@@ -202,7 +202,7 @@ public final class CompanyInputs {
         );
     }
 
-    private static List<InputDef> mobilityInputs() {
+    protected List<InputDef> mobilityInputs() {
         List<InputDef> out = new ArrayList<>();
         out.add(
                 new InputDef(

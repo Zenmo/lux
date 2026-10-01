@@ -37,6 +37,7 @@ import energy.lux.mapper.CatalogMapper;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.customgc.CustomGcKind;
 import energy.lux.uiservices.customgc.CustomGcService;
 
@@ -350,7 +351,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomSolarParkRaisesTheCollectiveSlidersFloorAndItsReading() {
-        InputCatalog catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null);
+        InputCatalog catalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel);
         double minBefore = collectiveSlider(catalog, "large_scale_pv_ha").getMin();
         double valueBefore = collectiveSlider(catalog, "large_scale_pv_ha").getValue();
 
@@ -366,7 +367,7 @@ public class CustomGcTest {
 
     @Test
     void aCustomBatteryRaisesTheCollectiveBatterySlidersFloor() {
-        InputCatalog catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null);
+        InputCatalog catalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel);
         double minBefore = collectiveSlider(catalog, "grid_batteries_mwh").getMin();
 
         service.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
@@ -495,7 +496,7 @@ public class CustomGcTest {
     }
 
     private static SimulationSession session() {
-        return new SimulationSession(energyModel, InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null),
+        return new SimulationSession(energyModel, InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel),
                 "businesspark", "Bedrijventerrein");
     }
 

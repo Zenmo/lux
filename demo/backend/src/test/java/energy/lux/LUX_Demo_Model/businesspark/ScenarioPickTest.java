@@ -15,6 +15,7 @@ import energy.lux.loader.User;
 import energy.lux.service.SimulationSession;
 import energy.lux.service.ValuesResult;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.scenarios.I_Scenario;
 
 import java.util.Map;
@@ -69,7 +70,7 @@ public class ScenarioPickTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        InputCatalog catalog = InputCatalog.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().initialize(energyModel, null);
+        InputCatalog catalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel);
         energyModel.f_runRapidSimulation();
         return new SimulationSession(energyModel, catalog, "businesspark", "Bedrijventerrein");
     }

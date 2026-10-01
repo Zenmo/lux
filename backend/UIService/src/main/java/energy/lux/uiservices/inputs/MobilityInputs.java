@@ -37,10 +37,7 @@ public class MobilityInputs {
             "Slim laden: Netbewust"
     );
 
-    public MobilityInputs() {
-    }
-
-    public void initialize(EnergyModel em) {
+    public MobilityInputs(EnergyModel em) {
         if (!em.Houses.isEmpty()) {
             this.privateParkingSliderRng = new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
         }
