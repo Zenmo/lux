@@ -1437,15 +1437,8 @@
         pdWinter: "rc.short.peakDayOfftake",
         pdZomer: "rc.short.peakDayFeedin",
     }
-    // One size smaller than the band it came from: this is a sub-line under a title now, not a paragraph of its
-    // own. Same ladder, same last rung — when even the smallest size still wraps past two lines, the six long
-    // names fall back to their short forms.
-    const SENT_STEPS = [
-        { px: 12, short: false },
-        { px: 11.5, short: false },
-        { px: 11, short: false },
-        { px: 11, short: true },
-    ] as const
+
+    const SENT_STEPS = [{ short: false }, { short: true }] as const
     let sentStep = $state(0)
     let sentEl = $state<HTMLElement | undefined>(undefined)
     interface SentTok {
@@ -1904,7 +1897,6 @@
                     <span
                         class="rc-sub"
                         bind:this={sentEl}
-                        style={`font-size:${SENT_STEPS[Math.min(sentStep, SENT_STEPS.length - 1)].px}px`}
                         data-preview={previewing ? "yes" : "no"}
                         title={sentTitle}
                         aria-label={sentTitle}
@@ -2703,11 +2695,12 @@
         font: 700 var(--lux-text-base)/1.2 var(--lux-font-heading);
         color: var(--lux-accent);
     }
-    /* The sub-line carries the whole "what you are looking at" sentence, so it has to wrap and be measured
-     — the inline font-size on the element is the shrink ladder's own doing. */
+    /* The sub-line carries the whole "what you are looking at" sentence, so it has to wrap and be measured.
+     The size is the scale's floor and stays there: SENT_STEPS makes it fit by shortening words. */
     .rc-sub {
         display: block;
         min-width: 0;
+        font-size: var(--lux-text-xs);
         line-height: 1.45;
         color: var(--lux-text-muted);
         white-space: normal;

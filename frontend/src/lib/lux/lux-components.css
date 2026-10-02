@@ -198,7 +198,7 @@
     letter-spacing: 0.01em;
 }
 .lux-sectionlabel {
-    font: 700 11px/1 var(--lux-font-body);
+    font: 700 var(--lux-text-xs)/1 var(--lux-font-body);
     letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--lux-text-faint);
@@ -250,9 +250,10 @@
     border: 1px solid var(--lux-border-strong);
     background: transparent;
     color: var(--lux-text-faint);
-    font:
-        italic 700 12px/1 Georgia,
-        serif;
+    /* The glyph is a letter, so it is one of the two Holon faces like every other letter here — the
+     italic serif "i" this used to borrow from Georgia was the one non-Holon family left in the
+     system. Italic is synthesised (HOLONline2 ships upright only), which is what an oblique ⓘ wants. */
+    font: italic 700 var(--lux-text-xs)/1 var(--lux-font-body);
     cursor: pointer;
     transition:
         color var(--lux-transition),
