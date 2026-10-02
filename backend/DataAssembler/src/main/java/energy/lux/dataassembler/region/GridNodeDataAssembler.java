@@ -97,8 +97,8 @@ public class GridNodeDataAssembler {
 		try (CsvSource r = CsvSource.open(neighbourhoodsFile)) {
 			while (r.next()) {
 				if (!RegionDataAssembler.inSelection(nbhCodes, r.raw("codering"))) continue;
-				String id = r.raw("voedingsgebied_id");
-				if (id != null && !id.isEmpty()) ids.add(id);
+				String id = r.text("voedingsgebied_id");
+				if (id != null) ids.add(id);
 			}
 		}
 		return ids;
