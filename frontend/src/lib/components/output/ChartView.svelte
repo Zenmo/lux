@@ -133,7 +133,6 @@
         gridCurveRows,
         gridMasksFor,
         periodShape,
-        fixedWeeksOf,
         fixedDayIndex,
         type BarSpec,
     } from "../../resultsData"
@@ -220,7 +219,6 @@
     const co2Carriers = $derived<string[]>(
         (data.co2?.carriers ?? []).map((c) => c.carrier ?? ""),
     )
-    const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
 
     /**
      * What this card is actually drawing, for a chart whose view may have pages. On Profiles this is always
@@ -253,7 +251,7 @@
     })
 
     const winFull = $derived(
-        sel.period ? resolveWin(sel.period, bal, timeStep, fixedWeeks) : null,
+        sel.period ? resolveWin(sel.period, bal, timeStep) : null,
     )
     // the reported range is in the axis's own units (hours of the year for the year chart)
     const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
@@ -282,12 +280,7 @@
         }
         const dir = profShape.side === "summer" ? "feedin" : "delivery"
         if (profShape.fixed) {
-            const w = resolveWin(
-                profShape.week ?? "",
-                bal,
-                timeStep,
-                fixedWeeks,
-            )
+            const w = resolveWin(profShape.week ?? "", bal, timeStep)
             return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
         }
         const ws = resolveWin(
@@ -322,7 +315,7 @@
      */
     const profWeekStartH = $derived.by<number>(() => {
         const w = profShape.week
-            ? resolveWin(profShape.week, bal, timeStep, fixedWeeks)
+            ? resolveWin(profShape.week, bal, timeStep)
             : null
         return w ? w.from * timeStep : 0
     })

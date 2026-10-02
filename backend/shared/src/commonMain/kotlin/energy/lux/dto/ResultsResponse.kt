@@ -19,7 +19,6 @@ data class ResultsResponse(
     val winterWeek: WeekSliceDto? = null,
     val sankey: SankeyDto? = null,
     val netLoad: NetLoadDto? = null,
-    val batteries: BatteriesDto? = null,
     val co2: Co2Dto? = null,
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto> = emptyList(),

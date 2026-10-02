@@ -34,7 +34,6 @@ class ResultsMapper(
             winterWeek = rapidRunData?.let { builder.weekSliceDto(it.am_winterWeekProductionAccumulators_kW, it.am_winterWeekConsumptionAccumulators_kW, it.am_assetFlowsWinterWeek_kW, it) },
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) },
-            batteries = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.batteriesDto(rr, tp) } },
             co2 = rapidRunData?.let { builder.co2Dto(energyModel, it) },
             costs = rapidRunData?.takeIf { energyModel.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(energyModel, it) },
             assetFlows = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.assetFlowsDto(rr, tp) } } ?: emptyList(),

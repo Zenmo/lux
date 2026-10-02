@@ -39,7 +39,6 @@ data class ResultsData(
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
     val netLoad: NetLoad = NetLoad(),
-    val batteries: Batteries? = null,
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
@@ -112,8 +111,8 @@ sealed interface ResultsScope {
      * The fields of [ResultsData] this scope cannot produce, so the results column can strike the charts that
      * need them through. Field names, not chart names: the frontend registry maps charts to fields.
      *
-     * An absent block is not the same statement: `batteries` is null at every scope in a scenario without
-     * batteries, and that is a real answer.
+     * An absent block says something else. For example, `costs` is null at model scope when the dataset has no
+     * economic data. That is a real answer.
      *
      * A getter, like [kind]: the list follows from the type, so it is not on the wire, and the frontend reads
      * it off the decoded object.
@@ -127,7 +126,7 @@ sealed interface ResultsScope {
             is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
-                "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
+                "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
                 "gto", "gridConnections", "connectionCosts", "totalCosts",
             )
         }
@@ -276,32 +275,6 @@ data class NetLoad(
     val peakFeedin_kW: Double? = null,
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
-)
-
-/** ChartBatteries — one week slice (peak week when the assets carry flows, otherwise the fixed week). */
-@JsExport
-@Serializable
-data class BatteryWeek(
-    val label: String? = null,
-    val weekStart_h: Double? = null,
-    val soc_fr: Array<Double>? = null,
-    val balance_kW: Array<Double>? = null,
-    val deliveryCapacity_kW: Array<Double>? = null,
-    val feedinCapacity_kW: Array<Double>? = null,
-)
-
-@JsExport
-@Serializable
-data class Batteries(
-    val capacity_MWh: Double? = null,
-    val socYear_fr: Array<Double>? = null,
-    val socResolution_h: Double? = null,
-    val cyclesTotal: Double? = null,
-    val cyclesSummerWeek: Double? = null,
-    val cyclesWinterWeek: Double? = null,
-    val lifetime_yr: Double? = null,
-    val summerWeek: BatteryWeek? = null,
-    val winterWeek: BatteryWeek? = null,
 )
 
 /** ChartCO2 — one carrier's monthly emissions and its year total, in kg. */

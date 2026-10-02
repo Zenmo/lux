@@ -71,31 +71,6 @@ data class NetLoadDto(
 
 @JsExport
 @Serializable
-data class BatteryWeekDto(
-    val label: String? = null,
-    val weekStart_h: Double? = null,
-    val soc_fr: List<Double>? = null,
-    val balance_kW: List<Double>? = null,
-    val deliveryCapacity_kW: List<Double>? = null,
-    val feedinCapacity_kW: List<Double>? = null,
-)
-
-@JsExport
-@Serializable
-data class BatteriesDto(
-    val capacity_MWh: Double? = null,
-    val cyclesTotal: Double? = null,
-    val cyclesSummerWeek: Double? = null,
-    val cyclesWinterWeek: Double? = null,
-    val lifetime_yr: Double? = null,
-    val socYear_fr: List<Double>? = null,
-    val socResolution_h: Double? = null,
-    val summerWeek: BatteryWeekDto? = null,
-    val winterWeek: BatteryWeekDto? = null,
-)
-
-@JsExport
-@Serializable
 data class Co2CarrierDto(
     val carrier: String? = null,
     val monthly_kg: List<Double>? = null,

@@ -24,7 +24,6 @@ object ResultsDataMapper {
         winterWeek = weekSlice(results.winterWeek),
         sankey = sankey(results.sankey),
         netLoad = netLoad(results.netLoad),
-        batteries = batteries(results.batteries),
         co2 = co2(results.co2),
         costs = costs(results.costs),
         assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
@@ -105,27 +104,6 @@ object ResultsDataMapper {
         kW = dto?.kW?.toTypedArray(),
         hours = dto?.hours ?: 0.0,
     )
-
-    private fun batteries(dto: BatteriesDto?): Batteries? {
-        if (dto == null) return null
-        return Batteries(
-            capacity_MWh = dto.capacity_MWh,
-            cyclesTotal = dto.cyclesTotal,
-            cyclesSummerWeek = dto.cyclesSummerWeek,
-            cyclesWinterWeek = dto.cyclesWinterWeek,
-            lifetime_yr = dto.lifetime_yr,
-            summerWeek = dto.summerWeek?.let(::batteryWeek),
-            winterWeek = dto.winterWeek?.let(::batteryWeek),
-        )
-    }
-
-    private fun batteryWeek(dto: BatteryWeekDto?): BatteryWeek? {
-        if (dto == null) return null
-        return BatteryWeek(
-            label = dto.label ?: "",
-            soc_fr = dto.soc_fr?.toTypedArray(),
-        )
-    }
 
     private fun co2(dto: Co2Dto?): Co2Totals? {
         if (dto == null) return null

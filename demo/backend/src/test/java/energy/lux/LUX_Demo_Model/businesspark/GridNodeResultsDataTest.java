@@ -97,7 +97,7 @@ public class GridNodeResultsDataTest {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
 
         for (String field : new String[] {
-            "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
+            "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
             "gto", "gridConnections", "connectionCosts", "totalCosts",
         }) {
             assertTrue(Arrays.asList(results.getScope().getNotApplicable()).contains(field),

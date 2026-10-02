@@ -115,7 +115,6 @@ class ClientRoundTripTest {
             assertEquals(8759.75, result.netLoad.total.hours)
             assertEquals(400.0, result.netLoad.contractedDeliveryCapacity_kW)
             assertTrue(result.netLoad.deliveryCapacityKnown)
-            assertNull(result.batteries)
             assertEquals(0, result.gridConnections.size)
         } finally {
             client.close()

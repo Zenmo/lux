@@ -9,7 +9,6 @@ import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
 import energy.lux.engine.J_LoadDurationCurves
 import energy.lux.engine.datastructures.ZeroAccumulator
-import energy.lux.engine.datastructures.ZeroTimeSeries
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
@@ -246,114 +245,6 @@ class ResultsBuilder {
             feedinCapacityKnown = true,
             peakDelivery_kW = accumulator?.let { finiteOrNull(maxOf(0.0, it.maxPower_kW)) },
             peakFeedin_kW = accumulator?.let { finiteOrNull(maxOf(0.0, -it.minPower_kW)) },
-        )
-    }
-
-    fun batteriesDto(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): BatteriesDto {
-        val capacity_MWh = rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh
-        if (!(capacity_MWh > 0)) {
-            return BatteriesDto(
-                capacity_MWh = finiteOrNull(capacity_MWh),
-                cyclesTotal = 0.0,
-                cyclesSummerWeek = 0.0,
-                cyclesWinterWeek = 0.0,
-                lifetime_yr = null,
-                socYear_fr = null,
-                socResolution_h = null,
-                summerWeek = null,
-                winterWeek = null,
-            )
-        }
-        val socTimeSeries = rapidRunData.batteriesSOCts_fr
-        val socYear = socTimeSeries.timeSeries?.toList()
-        val socResolution = finiteOrNull(socTimeSeries.signalResolution_h)
-        val cyclesTotal = finiteOrNull(rapidRunData.totalBatteryCycles)
-        val cyclesSummer = finiteOrNull(rapidRunData.summerWeekBatteryCycles)
-        val cyclesWinter = finiteOrNull(rapidRunData.winterWeekBatteryCycles)
-        val lifetime = finiteOrNull(RapidRunSerializer.BatteryRainflow().f_calculateBatteryLifetime_yr(rapidRunData, socTimeSeries.timeSeries))
-        val summerWeek = batteryWeekDto(rapidRunData, timeParameters, socTimeSeries, true)
-        val winterWeek = batteryWeekDto(rapidRunData, timeParameters, socTimeSeries, false)
-        return BatteriesDto(
-            capacity_MWh = finiteOrNull(capacity_MWh),
-            cyclesTotal = cyclesTotal,
-            cyclesSummerWeek = cyclesSummer,
-            cyclesWinterWeek = cyclesWinter,
-            lifetime_yr = lifetime,
-            socYear_fr = socYear,
-            socResolution_h = socResolution,
-            summerWeek = summerWeek,
-            winterWeek = winterWeek,
-        )
-    }
-
-    private fun batteryWeekDto(
-        rapidRunData: J_RapidRunData,
-        timeParameters: J_TimeParameters,
-        socTimeSeries: ZeroTimeSeries,
-        isSummerWeek: Boolean,
-    ): BatteryWeekDto {
-        val label: String?
-        val weekStart_h: Double?
-        val soc_fr: List<Double>?
-        val balance_kW: List<Double>?
-        if (rapidRunData.storeTotalAssetFlows) {
-            val peakTime_h: Double
-            val peak_kW: Double
-            if (isSummerWeek) {
-                peakTime_h = rapidRunData.getLowestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY)
-                peak_kW = -1.0 * rapidRunData.getLowestBalance_kW(OL_EnergyCarriers.ELECTRICITY)
-            } else {
-                peakTime_h = rapidRunData.getHighestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY)
-                peak_kW = rapidRunData.getHighestBalance_kW(OL_EnergyCarriers.ELECTRICITY)
-            }
-            val peakWeekStart_h = rapidRunData.getPeakWeekStart_h(peakTime_h)
-            val dateTimeString = RapidRunSerializer.f_getDateTimeFromHour(peakTime_h, timeParameters.startYear)
-            label = if (isSummerWeek) {
-                if (peak_kW > 0) "Hoogste invoeding op: $dateTimeString" else "Laagste afname op: $dateTimeString"
-            } else {
-                if (peak_kW > 0) "Hoogste afname op: $dateTimeString" else "Laagste invoeding op: $dateTimeString"
-            }
-            weekStart_h = finiteOrNull(peakWeekStart_h)
-            val socSlice = RapidRunSerializer.sliceSeries(
-                socTimeSeries.timeSeries,
-                socTimeSeries.signalResolution_h,
-                socTimeSeries.duration,
-                peakWeekStart_h,
-                peakWeekStart_h + 24 * 7,
-            )
-            soc_fr = socSlice?.toList()
-            val balanceAccumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-            val balanceSlice = balanceAccumulator?.let {
-                RapidRunSerializer.sliceSeries(
-                    it.timeSeries_kW,
-                    it.signalResolution_h,
-                    it.duration,
-                    peakWeekStart_h,
-                    peakWeekStart_h + 24 * 7,
-                )
-            }
-            balance_kW = balanceSlice?.toList()
-        } else {
-            var start_h = (if (isSummerWeek) timeParameters.startOfSummerWeek_h else timeParameters.startOfWinterWeek_h) - timeParameters.runStartTime_h
-            if (start_h < 0) start_h += 8760.0
-            label = null
-            weekStart_h = finiteOrNull(start_h)
-            val weekSoc = if (isSummerWeek) rapidRunData.ts_summerWeekBatteriesSOC_fr else rapidRunData.ts_winterWeekBatteriesSOC_fr
-            soc_fr = weekSoc?.timeSeries?.toList()
-            val weekBalance = (if (isSummerWeek) rapidRunData.am_summerWeekBalanceAccumulators_kW else rapidRunData.am_winterWeekBalanceAccumulators_kW)?.get(OL_EnergyCarriers.ELECTRICITY)
-            balance_kW = weekBalance?.timeSeries_kW?.toList()
-        }
-        val deliveryAccumulator = if (isSummerWeek) rapidRunData.acc_summerWeekDeliveryCapacity_kW else rapidRunData.acc_winterWeekDeliveryCapacity_kW
-        val feedinAccumulator = if (isSummerWeek) rapidRunData.acc_summerWeekFeedinCapacity_kW else rapidRunData.acc_winterWeekFeedinCapacity_kW
-        val deliveryCapacity = deliveryAccumulator?.timeSeries_kW?.toList()
-        val feedinCapacity = feedinAccumulator?.timeSeries_kW?.toList()
-        return BatteryWeekDto(
-            label = label,
-            weekStart_h = weekStart_h,
-            soc_fr = soc_fr,
-            balance_kW = balance_kW,
-            deliveryCapacity_kW = deliveryCapacity,
-            feedinCapacity_kW = feedinCapacity,
         )
     }
 

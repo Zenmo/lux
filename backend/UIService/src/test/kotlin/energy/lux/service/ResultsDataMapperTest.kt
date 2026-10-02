@@ -52,13 +52,6 @@ class ResultsDataMapperTest {
             feedinCapacityKnown = false,
             peakDelivery_kW = 9.0,
         ),
-        batteries = BatteriesDto(
-            capacity_MWh = 2.5,
-            cyclesTotal = 120.0,
-            lifetime_yr = null,
-            summerWeek = BatteryWeekDto(label = "piekweek", soc_fr = listOf(0.5)),
-            winterWeek = null,
-        ),
         co2 = Co2Dto(
             carriers = listOf(Co2CarrierDto(carrier = "ELECTRICITY", monthly_kg = listOf(1.0, 2.0), total_kg = 3.0)),
         ),
@@ -118,9 +111,6 @@ class ResultsDataMapperTest {
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
-        assertEquals(2.5, results.batteries?.capacity_MWh)
-        assertEquals("piekweek", results.batteries?.summerWeek?.label)
-        assertNull(results.batteries?.winterWeek)
         assertEquals("ELECTRICITY", results.co2?.carriers?.single()?.carrier)
         assertEquals(3.0, results.co2?.carriers?.single()?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
@@ -158,7 +148,6 @@ class ResultsDataMapperTest {
         assertEquals(0, results.assetFlows.size)
         assertEquals(0, results.carrierBalances.size)
         assertNull(results.timeParameters.startYear)
-        assertNull(results.batteries)
         assertNull(results.co2)
         assertNull(results.costs)
         assertNull(results.gto)
