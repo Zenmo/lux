@@ -29,6 +29,18 @@ data class ResultsResponse(
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
 ) {
+    /** JS interop */
+    val gridConnectionsArray get() = gridConnections.toTypedArray()
+
+    /** JS interop */
+    val gridNodesArray get() = gridNodes.toTypedArray()
+
+    /** JS interop */
+    val assetFlowsArray get() = assetFlows.toTypedArray()
+
+    /** JS interop */
+    val carrierBalancesArray get() = carrierBalances.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 

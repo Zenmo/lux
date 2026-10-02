@@ -26,6 +26,15 @@ data class CapacitySharingState(
     val hasContracts: Boolean = false,
     val flows: List<CapacitySharingFlowPair> = emptyList(),
 ) {
+    /** JS interop */
+    val controlsArray get() = controls.toTypedArray()
+
+    /** JS interop */
+    val contractsArray get() = contracts.toTypedArray()
+
+    /** JS interop */
+    val flowsArray get() = flows.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
@@ -52,7 +61,10 @@ data class CapacitySharingControl(
     val defaultBoolean: Boolean? = null,
     val unit: String? = null,
     val options: List<String> = emptyList(),
-)
+) {
+    /** JS interop */
+    val optionsArray get() = options.toTypedArray()
+}
 
 /**
  * One contract this session created: who receives, who sends, and in which direction. The two 24-hour
@@ -69,7 +81,13 @@ data class CapacitySharingContract(
     val weekendDistinction: Boolean,
     val weekCapacities_kW: List<Double> = emptyList(),
     val weekendCapacities_kW: List<Double> = emptyList(),
-)
+) {
+    /** JS interop */
+    val weekCapacitiesKwArray get() = weekCapacities_kW.toTypedArray()
+
+    /** JS interop */
+    val weekendCapacitiesKwArray get() = weekendCapacities_kW.toTypedArray()
+}
 
 /**
  * What one connection's capacity looks like before and after sharing. `defaultContracted*` is the
@@ -92,7 +110,19 @@ data class CapacityPicture(
     val sharedDeliveryWeekend_kW: List<Double> = emptyList(),
     val sharedFeedinWeek_kW: List<Double> = emptyList(),
     val sharedFeedinWeekend_kW: List<Double> = emptyList(),
-)
+) {
+    /** JS interop */
+    val sharedDeliveryWeekKwArray get() = sharedDeliveryWeek_kW.toTypedArray()
+
+    /** JS interop */
+    val sharedDeliveryWeekendKwArray get() = sharedDeliveryWeekend_kW.toTypedArray()
+
+    /** JS interop */
+    val sharedFeedinWeekKwArray get() = sharedFeedinWeek_kW.toTypedArray()
+
+    /** JS interop */
+    val sharedFeedinWeekendKwArray get() = sharedFeedinWeekend_kW.toTypedArray()
+}
 
 /** The capacity pictures of one contract's two parties. */
 @JsExport

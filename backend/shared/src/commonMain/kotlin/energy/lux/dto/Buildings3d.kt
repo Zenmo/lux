@@ -30,6 +30,9 @@ data class Buildings3dResponse(
     val anchorLon: Double,
     val buildings: List<Building3d>,
 ) {
+    /** JS interop */
+    val buildingsArray get() = buildings.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
@@ -39,7 +42,10 @@ data class Building3d(
     /** `GIS_Building.p_id` — the BAG pand id, the same key `GeoBuilding.id` uses. */
     val id: String?,
     val surfaces: List<Surface3d> = emptyList(),
-)
+) {
+    /** JS interop */
+    val surfacesArray get() = surfaces.toTypedArray()
+}
 
 /**
  * One flat face of a building: its outline, plus any holes in it.
@@ -63,4 +69,10 @@ data class Surface3d(
      * the first building checked, and roof area is what the PV calculation reads.
      */
     val holes: List<List<List<Double>>> = emptyList(),
-)
+) {
+    /** JS interop */
+    val pointsArray get() = outer.map { it.toTypedArray() }.toTypedArray()
+
+    /** JS interop */
+    val ringsArray get() = holes.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
+}

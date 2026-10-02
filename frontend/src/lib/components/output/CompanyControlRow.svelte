@@ -3,7 +3,7 @@
     import Checkbox from "../common/Checkbox.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import InfoPopover from "../common/InfoPopover.svelte"
-    import type { CompanyControl } from "../../company"
+    import type { CompanyControl } from "lux-shared"
 
     // The annotations this row used to carry — the refused option's reason, a checkbox's bounds source and
     // the source-function audit line — are gone with the second round of feedback: the rail is a place to set
@@ -75,10 +75,10 @@
                         oncommit(control.id, selectedValue)
                     }
                 }}
-                options={(control.options ?? []).map((optionLabel, index) => ({
+                options={control.optionsArray.map((optionLabel, index) => ({
                     value: index,
                     label: optionLabel,
-                    disabled: (control.disabledOptions ?? []).includes(index),
+                    disabled: control.disabledOptionsArray.includes(index),
                     testid: "company-radio-option",
                 }))}
             />

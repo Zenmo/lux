@@ -1,5 +1,10 @@
 import { setUiMode } from "./uimode.svelte"
 import { t, tf, type LabelKey } from "./i18n/labels"
+import type {
+    CustomGcEntry,
+    CustomGcResponse,
+    CustomGcSettings,
+} from "lux-shared"
 
 export type CustomGcKind = "SOLARFARM" | "WINDFARM" | "BATTERY"
 
@@ -8,33 +13,6 @@ export type DrawPhase = "polygon" | "transformer"
 export interface Vertex {
     readonly lat: number
     readonly lng: number
-}
-
-export interface CustomGcEntry {
-    readonly id: string
-    readonly kind: CustomGcKind
-    readonly name: string
-}
-
-export interface CustomGcControl {
-    readonly id: string
-    readonly label: string
-    readonly kind: "SLIDER" | "CHECKBOX" | "ENUM"
-    readonly unit: string
-    readonly min: number
-    readonly max: number
-    readonly step: number
-    readonly value: number
-    readonly options?: readonly string[]
-}
-
-export interface CustomGcSettings {
-    readonly id: string
-    readonly kind: CustomGcKind
-    readonly name: string
-    readonly gridNodeId: string | null
-    readonly readouts: Readonly<Record<string, number>>
-    readonly controls: readonly CustomGcControl[]
 }
 
 export interface CustomGcState {
@@ -180,19 +158,12 @@ export function previewRing(): Vertex[] {
         : []
 }
 
-export function applyServerState(
-    payload: {
-        assets?: readonly CustomGcEntry[]
-        settings?: CustomGcSettings | null
-    } | null,
-): void {
+export function applyServerState(payload: CustomGcResponse | null): void {
     if (!payload) {
         return
     }
-    customGcState.assets = [...(payload.assets ?? [])]
-    if (payload.settings !== undefined) {
-        customGcState.settings = payload.settings
-    }
+    customGcState.assets = payload.assetsArray
+    customGcState.settings = payload.settings ?? null
 }
 
 export function isCustomAsset(gcId: string | null | undefined): boolean {

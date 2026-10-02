@@ -29,7 +29,7 @@
         ensure,
         sameSel,
     } from "../../resultsBar"
-    import { ctxOf, nodeTypeName, type UiData } from "../../resultsUi"
+    import { ctxOf, nodeTypeName, type ResultsView } from "../../resultsUi"
 
     let {
         data,
@@ -41,7 +41,7 @@
         hubCoopId = null,
         onportal = undefined,
     }: {
-        data: UiData
+        data: ResultsView
         busy?: boolean
         highlightId?: string | null
         scenarioName?: string | null

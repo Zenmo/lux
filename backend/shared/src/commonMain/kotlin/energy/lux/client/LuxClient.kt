@@ -94,6 +94,7 @@ abstract class LuxClient<T : RapidRunResult>(
      *
      * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see
      * [fetchCoopResultsData] for why. Both may be empty; a scenario UUID alone is a scenario change.
+     * Callers that already hold a [ValuesRequest] use [postValuesRequest] instead.
      */
     suspend fun postValues(
         dataset: String,
@@ -101,13 +102,19 @@ abstract class LuxClient<T : RapidRunResult>(
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
         coopId: String? = null,
-    ): ResultsResponse {
-        val payload = ValuesRequest(scenarioUUID, valuesMap(controlIds, values), coopId).toJsonString()
+    ): ResultsResponse =
+        postValuesRequest(dataset, ValuesRequest(scenarioUUID, valuesMap(controlIds, values), coopId))
+
+    /**
+     * The same write as [postValues], for a request the caller built itself — the frontend does, because
+     * its `id -> value` record does not cross the Kotlin/JS boundary as a `Map`.
+     */
+    suspend fun postValuesRequest(dataset: String, request: ValuesRequest): ResultsResponse {
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
             contentType(ContentType.Application.Json)
-            setBody(payload)
+            setBody(request.toJsonString())
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
@@ -121,7 +128,11 @@ abstract class LuxClient<T : RapidRunResult>(
         values: Array<Double> = emptyArray(),
         coopId: String? = null,
     ): ValuesAppliedResponse =
-        postWithoutRecompute(dataset, ValuesRequest(values = valuesMap(controlIds, values), coopId = coopId))
+        applyValuesRequest(dataset, ValuesRequest(values = valuesMap(controlIds, values), coopId = coopId))
+
+    /** The same write as [applyValues], for a request the caller built itself. */
+    suspend fun applyValuesRequest(dataset: String, request: ValuesRequest): ValuesAppliedResponse =
+        postWithoutRecompute(dataset, request)
 
     /**
      * Apply a scenario without recomputing the year, and return the slider standings it left behind.
@@ -407,8 +418,16 @@ abstract class LuxClient<T : RapidRunResult>(
                 activeDays = tripActiveDays?.toList(),
             )
         }
-        return postCompany(dataset, CompanyRequest(id = id, tripConfig = tripConfig))
+        return applyCompanyTripConfigRequest(dataset, id, tripConfig)
     }
+
+    /** The same write as [applyCompanyTripConfig], for a request the caller built itself. */
+    suspend fun applyCompanyTripConfigRequest(
+        dataset: String,
+        id: String,
+        request: TripConfigRequest,
+    ): CompanyUpdateResponse =
+        postCompany(dataset, CompanyRequest(id = id, tripConfig = request))
 
     private suspend fun postCompany(dataset: String, request: CompanyRequest): CompanyUpdateResponse {
         val response = http.request("$baseUrl/company") {
@@ -443,7 +462,7 @@ abstract class LuxClient<T : RapidRunResult>(
      * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
      *
      * Takes the whole [CapacitySharingRequest] instead of one parameter per field. From JavaScript,
-     * build it with `capacitySharingRequestFromJs` (see `shared/jsMain`), which reads a plain object —
+     * build it with `createCapacitySharingRequest` (see `shared/jsMain`), which reads a plain object —
      * a plain object passed straight in would not survive the Kotlin/JS boundary.
      *
      * Unlike the other POST methods, this one does NOT throw when the engine rejects the request

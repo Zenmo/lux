@@ -26,7 +26,8 @@
         type Sel,
         type DimCtx,
     } from "../../resultsBar"
-    import { ctxOf, type UiData } from "../../resultsUi"
+    import type { ResultsMode } from "../../results"
+    import { ctxOf, type ResultsView } from "../../resultsUi"
 
     /**
      * WHAT THE BOARD OPENS ON: four pictures in a 2x2, as rows of partial selections.
@@ -50,7 +51,7 @@
         busy = false,
         opening = OPENING_BOARD,
     }: {
-        data: UiData
+        data: ResultsView
         busy?: boolean
         /** Which charts the board opens on: one array per ROW, one entry per card in it. */
         opening?: readonly (readonly Partial<Sel>[])[]

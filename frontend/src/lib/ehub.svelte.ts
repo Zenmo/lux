@@ -12,6 +12,13 @@
 // Nothing branches on a control literal; the panel renders the registry. Every visible word is a labels-data.mjs key.
 
 import type { LabelKey } from "./i18n/labels"
+import { createCapacitySharingRequest } from "lux-shared"
+import type {
+    CapacitySharingContract,
+    CapacitySharingControl,
+    CapacitySharingFlowPair,
+    CapacitySharingRequest,
+} from "lux-shared"
 
 /** Which of the two states of the configurator a control belongs to (`f_setTab(HUB)` / `f_setTab(NFATO)`). */
 export type EHubTab = "HUB" | "NFATO"
@@ -145,52 +152,6 @@ export function ehubCoverage(): {
 }
 
 /**
- * The `/capacity-sharing` control metadata (one row per live `gr_nfatoSettings` control), as the engine
- * serves it. Sliders and the radio carry `defaultNumeric` (the source's DefaultValueCodes); the checkbox
- * carries `defaultBoolean` — one key with two types was the weak typing this endpoint migrated away from.
- */
-export interface CapacitySharingControl {
-    readonly id: string
-    readonly kind: "slider" | "checkbox" | "radio"
-    readonly column: "week" | "weekend" | "none"
-    readonly sourceLabel: string
-    readonly min?: number
-    readonly max?: number
-    readonly step?: number
-    readonly defaultNumeric?: number
-    readonly defaultBoolean?: boolean
-    readonly unit?: string
-    readonly options?: readonly string[]
-}
-
-/** What one connection's capacity looks like before and after sharing (`CapacitySharingCatalog.capacityPicture`). */
-export interface CapacityPicture {
-    readonly id: string
-    readonly ownerID: string | null
-    readonly defaultContractedDelivery_kW: number
-    readonly defaultContractedFeedin_kW: number
-    readonly contractedDelivery_kW: number
-    readonly contractedFeedin_kW: number
-    readonly currentSharedDelivery_kW: number
-    readonly currentSharedFeedin_kW: number
-    readonly hasContract: boolean
-    readonly sharedDeliveryWeek_kW: readonly number[]
-    readonly sharedDeliveryWeekend_kW: readonly number[]
-    readonly sharedFeedinWeek_kW: readonly number[]
-    readonly sharedFeedinWeekend_kW: readonly number[]
-}
-
-export interface CapacitySharingContract {
-    readonly receivingId: string
-    readonly sendingId: string
-    readonly deliveryOrFeedin: number
-    readonly mode: string
-    readonly weekendDistinction: boolean
-    readonly weekCapacities_kW: readonly number[]
-    readonly weekendCapacities_kW: readonly number[]
-}
-
-/**
  * `tabEHub`'s whole state, in the source's own vocabulary.
  *
  *  - `phase` — where the hub configuration stands. IDLE = no hub; SELECTING = `OL_UIMode.EHUBSELECTION` (pick the
@@ -217,7 +178,7 @@ export interface EHubState {
     values: Record<string, number | boolean>
     controls: CapacitySharingControl[]
     contracts: CapacitySharingContract[]
-    flows: { receiving: CapacityPicture; sending: CapacityPicture }[]
+    flows: CapacitySharingFlowPair[]
     hasContracts: boolean
     /** A refusal to show: {key, detail}. `detail` carries the engine's own sentence when there is one. */
     error: { key: LabelKey; detail?: string } | null
@@ -264,8 +225,8 @@ export const WEEKEND_DISTINCTION = "cb_capacitySharingWeekendDistinction"
 export const DIRECTION = "rb_capacitySharingDeliveryOrFeedin"
 
 /** The POST body of `button_confirmCapacitySharingContract`, assembled from the control values. */
-export function contractRequest(): Record<string, unknown> {
-    return {
+export function contractRequest(): CapacitySharingRequest {
+    return createCapacitySharingRequest({
         action: "create",
         receivingId: ehubState.recievingGC,
         sendingId: ehubState.sendingGC,
@@ -277,7 +238,7 @@ export function contractRequest(): Record<string, unknown> {
         weekendStart_h: numValue("sl_capacitySharingWeekendStartTime", 8),
         weekendEnd_h: numValue("sl_capacitySharingWeekendEndTime", 20),
         weekendCapacity_kW: numValue("sl_capacitySharingWeekendCapacity", 100),
-    }
+    })
 }
 
 /**

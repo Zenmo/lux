@@ -1,9 +1,9 @@
 <script lang="ts">
     import { t } from "../../i18n/labels"
     import { fmt1 } from "../../format.js"
-    import type { CompanyDoc } from "../../company"
+    import type { CompanyResponse } from "lux-shared"
 
-    let { doc }: { doc: CompanyDoc | null } = $props()
+    let { doc }: { doc: CompanyResponse | null } = $props()
 
     // JUST THE TABLE. It used to bring its own `lux-panel` and the coverage sentence with it, because it
     // stood alone in the portal's header; it sits inside the "Geselecteerde aansluiting" card now, which is

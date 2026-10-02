@@ -33,7 +33,7 @@
         viewOptionsFor,
         viewOptId,
     } from "../../resultsBar"
-    import type { UiData } from "../../resultsUi"
+    import type { ResultsView } from "../../resultsUi"
 
     let {
         sel,
@@ -55,7 +55,8 @@
         committed: Sel
         ctx: DimCtx
         /** The payload -- read only to decide which key figures the search has somewhere to send you to. */
-        data: UiData
+        data: ResultsView
+        scopeDead?: ReadonlySet<string>
         /** The series on the picture in front of the reader, so the search can offer them as rows. */
         legendRows?: ReadonlyArray<{
             label: string

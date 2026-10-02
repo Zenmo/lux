@@ -20,6 +20,12 @@ data class CatalogResponse(
     val settings: CatalogSettings,
     val tabs: List<CatalogTab>,
 ) {
+    /** JS interop */
+    val scenariosArray get() = scenarios.toTypedArray()
+
+    /** JS interop */
+    val tabsArray get() = tabs.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
@@ -29,7 +35,10 @@ data class CatalogTab(
     val id: String,
     val label: String,
     val groups: List<CatalogGroup>,
-)
+) {
+    /** JS interop */
+    val groupsArray get() = groups.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -37,7 +46,10 @@ data class CatalogGroup(
     val id: String,
     val label: String,
     val sliders: List<CatalogSlider>,
-)
+) {
+    /** JS interop */
+    val slidersArray get() = sliders.toTypedArray()
+}
 
 /** The three input kinds the catalog serves (`InputType` on the engine side). */
 @JsExport
@@ -72,7 +84,13 @@ data class CatalogSlider(
     val infoEnglish: String? = null,
     val disabledOptions: List<Int> = emptyList(),
     val optionReason: String? = null,
-)
+) {
+    /** JS interop */
+    val optionsArray get() = options.toTypedArray()
+
+    /** JS interop */
+    val disabledOptionsArray get() = disabledOptions.toTypedArray()
+}
 
 /**
  * The `settings` block of `GET /catalog`. Time values are read off the live model; the rest off
@@ -91,4 +109,16 @@ data class CatalogSettings(
     val resultsUISelectedChartTypes_Sustainability: List<String>,
     val activeMapOverlayTypes: List<String>,
     val source: Map<String, String>,
-)
+) {
+    /** JS interop */
+    val energyChartTypesArray get() = resultsUISelectedChartTypes_Energy.toTypedArray()
+
+    /** JS interop */
+    val economicChartTypesArray get() = resultsUISelectedChartTypes_Economic.toTypedArray()
+
+    /** JS interop */
+    val sustainabilityChartTypesArray get() = resultsUISelectedChartTypes_Sustainability.toTypedArray()
+
+    /** JS interop */
+    val activeMapOverlayTypesArray get() = activeMapOverlayTypes.toTypedArray()
+}

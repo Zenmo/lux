@@ -19,7 +19,7 @@
     import { icon } from "../../resultsIcons"
     import { chartById } from "../../results"
     import type { Sel, DimCtx } from "../../resultsBar"
-    import type { UiData } from "../../resultsUi"
+    import type { ResultsView } from "../../resultsUi"
 
     let {
         card,
@@ -35,7 +35,7 @@
         onremove,
     }: {
         card: { uid: string; sel: Sel; wide: boolean }
-        data: UiData
+        data: ResultsView
         ctx: DimCtx
         busy?: boolean
         /** Where this card sits on the WHOLE board, and how many are on it. */

@@ -23,25 +23,35 @@
     import { untrack } from "svelte"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
-    import type { InputTab } from "../../render-options"
-    import type {
-        CustomGcEntry,
-        CustomGcKind,
-        CustomGcSettings,
-    } from "../../customGc.svelte"
     import {
+        CatalogInputKind,
         ElectricitySliderIds as _ElectricitySliderIds,
         HeatSliderIds as _HeatSliderIds,
         MobilitySliderIds as _MobilitySliderIds,
     } from "lux-shared"
+    import type {
+        CatalogResponse,
+        CatalogSlider,
+        CatalogTab,
+        CustomGcControl,
+        CustomGcEntry,
+        CustomGcSettings,
+        ScenarioMetaData,
+    } from "lux-shared"
+    import type { InputTab } from "../../render-options"
+    import type { CustomGcKind } from "../../customGc.svelte"
 
     const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
     const HeatSliderIds = _HeatSliderIds.getInstance()
     const MobilitySliderIds = _MobilitySliderIds.getInstance()
 
     let {
-        /** The `GET /catalog` payload as parsed JSON — a plain object, not the Kotlin `CatalogResponse`. */
+        /** The `GET /catalog` DTO. */
         catalog,
+        /** The scenario the session is on; null = Custom. */
+        scenarioUUID = null,
+        /** Model-derived bounds from the last standings, by slider id. */
+        sliderRanges = {},
         /** Project override for the Electricity tab only; see `overridePages` below. */
         inputTabs = undefined,
         sliderValues = $bindable({}),
@@ -77,7 +87,9 @@
         customGcDrawing = null,
         oncustomgccommit = undefined,
     }: {
-        catalog: any
+        catalog: CatalogResponse
+        scenarioUUID?: string | null
+        sliderRanges?: Readonly<Record<string, readonly [number, number]>>
         inputTabs?: { electricity?: InputTab }
         sliderValues?: Record<string, number>
         oninput?: (id: string, value: number) => void
@@ -107,6 +119,10 @@
         oncustomgccommit?: (id: string, value: number) => void
     } = $props()
 
+    /** The catalog's own tabs and scenarios as native arrays. */
+    const tabs = $derived(catalog.tabsArray)
+    const scenarioMetas = $derived(catalog.scenariosArray)
+
     const drawingKind = $derived(
         customGcDrawing?.mode === "ADD" ? customGcDrawing.kind : null,
     )
@@ -117,7 +133,7 @@
         customGCSolarfarmContractedCapacity_kW: "customGCSolarfarmCurtailment",
         customGCWindfarmContractedCapacity_MW: "customGCWindfarmCurtailment",
     }
-    const customGcControlShown = (def: any) => {
+    const customGcControlShown = (def: CustomGcControl) => {
         const toggle = CURTAILMENT_GATED[def.id]
         return !toggle || !!customGcValues[toggle]
     }
@@ -128,7 +144,7 @@
             return
         }
         const next: Record<string, number> = {}
-        for (const def of customGcSettings.controls ?? []) {
+        for (const def of customGcSettings.controlsArray) {
             next[def.id] = def.value
         }
         customGcValues = next
@@ -136,19 +152,18 @@
 
     // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
     // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
-    let activeTab = $state(catalog.tabs?.[0]?.id)
+    let activeTab = $state(catalog.tabsArray[0]?.id)
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
-        if (!catalog.tabs?.some((t: any) => t.id === activeTab)) {
-            activeTab = catalog.tabs?.[0]?.id
+        if (!tabs.some((t) => t.id === activeTab)) {
+            activeTab = tabs[0]?.id
         }
     })
     /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
       and `activeTab` keeps remembering which SLIDER type to return to when the hub is left. */
     const ehubSelected = $derived(!!onehub && ehubOpen)
     const current = $derived(
-        catalog.tabs?.find((tab: any) => tab.id === activeTab)
-            ?? catalog.tabs?.[0],
+        tabs.find((tab) => tab.id === activeTab) ?? tabs[0],
     )
 
     // --- The four TYPE buttons -------------------------------------------------------------------------------
@@ -159,12 +174,12 @@
         warmte: "controls.type.heat",
         mobility: "controls.type.transport",
     }
-    const typeLabel = (tab: any) =>
+    const typeLabel = (tab: CatalogTab) =>
         TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label
     // What TypeTabs draws: the catalog's own tabs, then the E-hub, whose id is not a catalog tab at all.
     // A tab's id IS its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide.
     const typeTabs = $derived([
-        ...(catalog.tabs ?? []).map((tab: any) => ({
+        ...tabs.map((tab) => ({
             id: tab.id,
             type: tab.id,
             label: typeLabel(tab),
@@ -264,9 +279,9 @@
     }
 
     let radioWarnings = $state<Record<string, boolean>>({})
-    const isDisplayOnlyOption = (def: any, index: number) =>
-        (def.disabledOptions ?? []).includes(index)
-    function pickRadio(def: any, index: number) {
+    const isDisplayOnlyOption = (def: CatalogSlider, index: number) =>
+        def.disabledOptionsArray.includes(index)
+    function pickRadio(def: CatalogSlider, index: number) {
         if (isDisplayOnlyOption(def, index)) {
             radioWarnings[def.id] = true
             return
@@ -279,7 +294,7 @@
     }
 
     const ELECTRICITY_TAB_ID = "electricity"
-    const CUSTOM_GC_PAGE_TITLE = {
+    const CUSTOM_GC_PAGE_TITLE: Record<string, (() => string) | undefined> = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
         WINDFARM: () => t("customgc.page.WINDFARM"),
         BATTERY: () => t("customgc.page.BATTERY"),
@@ -299,16 +314,20 @@
 
     // Flat id -> slider def map, built once from the catalog.
     const sliderDefs = $derived.by(() => {
-        const out: Record<string, any> = {}
-        for (const tab of catalog.tabs ?? []) {
-            for (const g of tab.groups ?? []) {
-                for (const s of g.sliders ?? []) {
+        const out: Record<string, CatalogSlider> = {}
+        for (const tab of tabs) {
+            for (const g of tab.groupsArray) {
+                for (const s of g.slidersArray) {
                     out[s.id] = s
                 }
             }
         }
         return out
     })
+
+    /** The bounds a slider actually offers: the model-derived range when the engine reported one. */
+    const minOf = (def: CatalogSlider) => sliderRanges[def.id]?.[0] ?? def.min
+    const maxOf = (def: CatalogSlider) => sliderRanges[def.id]?.[1] ?? def.max
 
     // The number of controls (sliders) to put on a page inside a tab.
     // This only kicks in if the default control collection is overridden in the project.
@@ -362,12 +381,17 @@
     // yet served, plus the custom-GC settings page when one applies. This is what every tab uses, unless
     // `overridePages` above replaces it.
     const defaultPages = $derived.by(() => {
-        const real = current?.groups ?? []
+        // Native arrays: the template reads `page.sliders` with `{#each}`.
+        const real = (current?.groupsArray ?? []).map((g) => ({
+            id: g.id,
+            label: g.label,
+            sliders: g.slidersArray,
+        }))
         const extra =
-            !real.some((g: any) => !isRegionGroup(g.id))
+            !real.some((g) => !isRegionGroup(g.id))
                 ? []
                 : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
-                      (p: any) => !real.some((g: any) => g.id === p.id),
+                      (p) => !real.some((g) => g.id === p.id),
                   )
         const base = extra.length ? [...real, ...extra] : real
         // Copy only the group that hosts the buttons, not every page: a placeholder page's label and text
@@ -427,7 +451,7 @@
         if (!id) {
             return
         }
-        if (!catalog.tabs?.some((tab: any) => tab.id === ELECTRICITY_TAB_ID)) {
+        if (!tabs.some((tab) => tab.id === ELECTRICITY_TAB_ID)) {
             return
         }
         if (ehubSelected) {
@@ -477,25 +501,23 @@
     // back. "Custom" is NOT one of them: the engine has nothing to apply for it, it just means "the sliders as
     // you left them", so it gets a sentinel that is deliberately not a UUID and is never posted.
     const CUSTOM_SCENARIO = "(custom)"
-    const scenarioMetas = $derived(catalog.scenarios ?? [])
-    const scenarioLabel = (meta: any) =>
+    const scenarioLabel = (meta: ScenarioMetaData) =>
         langState.current === "en"
             ? meta.scenarioNameEnglish
             : meta.scenarioNameDutch
     const scenarioOptions = $derived([
-        ...scenarioMetas.map((meta: any) => ({
+        ...scenarioMetas.map((meta) => ({
             value: meta.scenarioUUID,
             label: scenarioLabel(meta),
         })),
         { value: CUSTOM_SCENARIO, label: t("controls.custom") },
     ])
-    // The served scenario travels as its own UUID (`catalog.scenarioUUID`), which is null once the session is
+    // The served scenario travels as its own UUID (App's `scenarioUUID`), which is null once the session is
     // Custom — the state the sentinel stands for, and the one a UUID this list does not carry falls back to.
     const selectedScenario = $derived(
         stagedScenario
-            ?? scenarioMetas.find(
-                (m: any) => m.scenarioUUID === catalog.scenarioUUID,
-            )?.scenarioUUID
+            ?? scenarioMetas.find((m) => m.scenarioUUID === scenarioUUID)
+                ?.scenarioUUID
             ?? CUSTOM_SCENARIO,
     )
 
@@ -613,21 +635,23 @@
         if (uuid === CUSTOM_SCENARIO) {
             return infoOf(customNote())
         }
-        const meta = scenarioMetas.find((m: any) => m.scenarioUUID === uuid)
+        const meta = scenarioMetas.find((m) => m.scenarioUUID === uuid)
         const own =
             langState.current === "en"
                 ? meta?.scenarioInfoEnglish
                 : meta?.scenarioInfoDutch
         return infoOf(own ?? tf("controls.info.scenario", { name: label }))
     }
-    function sliderInfo(def: any) {
+    function sliderInfo(def: CatalogSlider) {
         // A disabled slider's own `disabledReason` (why it's shown but inert) takes priority over the
         // generic help text — that's the question a locked control actually raises.
         if (def.disabled && def.disabledReason) {
             return infoOf(def.disabledReason)
         }
         const own = langState.current === "en" ? def.infoEnglish : def.infoDutch
-        return infoOf(own ?? tf("controls.info.slider", { name: def.label }))
+        const label =
+            langState.current === "en" ? def.labelEnglish : def.labelDutch
+        return infoOf(own ?? tf("controls.info.slider", { name: label }))
     }
     /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
       Dropdown print. */
@@ -880,35 +904,36 @@
             {busy}
         >
             {#if page.custom}
+                {@const readouts = page.custom.readouts.asJsReadonlyMapView()}
+                {@const areaHa = readouts.get("area_ha")}
+                {@const installedKw = readouts.get("installedCapacity_kW")}
                 <dl class="z1-readouts" data-testid="customgc-readouts">
                     <div class="z1-readout">
                         <dt>{t("customgc.readout.name")}</dt>
                         <dd>{page.custom.name}</dd>
                     </div>
-                    {#if page.custom.readouts?.area_ha !== undefined}
+                    {#if areaHa !== undefined}
                         <div class="z1-readout">
                             <dt>{t("customgc.readout.area")}</dt>
                             <dd>
-                                {(
-                                    Math.round(
-                                        page.custom.readouts.area_ha * 10,
-                                    ) / 10
-                                ).toLocaleString("nl-NL")} ha
+                                {(Math.round(areaHa * 10) / 10).toLocaleString(
+                                    "nl-NL",
+                                )} ha
                             </dd>
                         </div>
                     {/if}
-                    {#if page.custom.readouts?.installedCapacity_kW !== undefined}
+                    {#if installedKw !== undefined}
                         <div class="z1-readout">
                             <dt>{t("customgc.readout.installed")}</dt>
                             <dd>
-                                {Math.round(
-                                    page.custom.readouts.installedCapacity_kW,
-                                ).toLocaleString("nl-NL")} kW
+                                {Math.round(installedKw).toLocaleString(
+                                    "nl-NL",
+                                )} kW
                             </dd>
                         </div>
                     {/if}
                 </dl>
-                {#each page.custom.controls ?? [] as def (def.id)}
+                {#each page.custom.controlsArray as def (def.id)}
                     {#if customGcControlShown(def)}
                         <div class="z1-ctl">
                             <div class="z1-ctl-main">
@@ -922,6 +947,7 @@
                                 {:else if def.kind === "ENUM"}
                                     <Dropdown
                                         {def}
+                                        options={def.optionsArray}
                                         bind:value={customGcValues[def.id]}
                                         oninput={oncustomgccommit}
                                         disabled={busy}
@@ -958,7 +984,7 @@
                         </p>
                     {/if}
                     <div class="z1-ctl">
-                        {#if def.kind === "CHECKBOX"}
+                        {#if def.kind === CatalogInputKind.CHECKBOX}
                             <div class="z1-ctl-main">
                                 <Checkbox
                                     {def}
@@ -973,7 +999,7 @@
                                     info={sliderInfo(def)}
                                 />
                             </div>
-                        {:else if def.kind === "ENUM" && ENUM_LAYOUT[def.id] === "radio"}
+                        {:else if def.kind === CatalogInputKind.ENUM && ENUM_LAYOUT[def.id] === "radio"}
                             <div class="z1-ctl-main">
                                 <div class="z1-radio-label">{def.label}</div>
                                 <SegmentedControl
@@ -985,7 +1011,7 @@
                                     value={sliderValues[def.id]}
                                     disabled={busy || !!def.disabled}
                                     onselect={(index) => pickRadio(def, index)}
-                                    options={(def.options ?? []).map(
+                                    options={def.optionsArray.map(
                                         (label: string, index: number) => ({
                                             value: index,
                                             label,
@@ -1015,10 +1041,11 @@
                                     info={sliderInfo(def)}
                                 />
                             </div>
-                        {:else if def.kind === "ENUM"}
+                        {:else if def.kind === CatalogInputKind.ENUM}
                             <div class="z1-ctl-main">
                                 <Dropdown
                                     {def}
+                                    options={def.optionsArray}
                                     bind:value={sliderValues[def.id]}
                                     oninput={oncommit}
                                     disabled={busy || !!def.disabled}
@@ -1034,6 +1061,8 @@
                             <div class="z1-ctl-main">
                                 <Slider
                                     {def}
+                                    min={minOf(def)}
+                                    max={maxOf(def)}
                                     bind:value={sliderValues[def.id]}
                                     {oninput}
                                     {oncommit}

@@ -207,18 +207,21 @@ export function loadedOverlays(
 }
 
 /**
- * `catalog.settings.activeMapOverlayTypes` — the raw JSON — to the enum values this frontend knows.
+ * `catalog.settings.activeMapOverlayTypes` — the DTO's native array — to the enum values this frontend
+ * knows.
  *
  * The backend serves `ProjectSettings.active_map_overlay_types()`, a `List<String>` nothing checks against
  * `OL_MapOverlayTypes`, so a typo or a value from a newer engine arrives as an ordinary string. Unknown and
  * duplicate entries are dropped HERE rather than at the render site: one place decides what the project asked
  * for, and `loadedOverlays()` never has to reason about strings that are not overlays.
  *
- * Returns null when there is no usable list at all (block absent, not an array, or nothing recognisable) — the
- * signal `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
+ * Returns null when there is no usable list at all (block absent or nothing recognisable) — the signal
+ * `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
-export function parseActiveMapOverlayTypes(raw: unknown): MapOverlay[] | null {
-    if (!Array.isArray(raw)) {
+export function parseActiveMapOverlayTypes(
+    raw: readonly string[] | null | undefined,
+): MapOverlay[] | null {
+    if (!raw) {
         return null
     }
     const seen = new Set<MapOverlay>()

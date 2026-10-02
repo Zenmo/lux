@@ -9,6 +9,7 @@
 // Flip a row to 'engine' the moment the field is served — nothing else in this file has to change.
 
 import type { LabelKey } from "./i18n/labels"
+import type { ResultsGridConnectionDto } from "lux-shared"
 
 export const FILTER_IDS = [
     // --- original filter set ---
@@ -274,25 +275,6 @@ export interface GcFacts {
     readonly regionId: string | null
 }
 
-/** Raw `/results.gridConnections[]` row (the six scalars are absent for an inactive connection). */
-export interface ResultsGcRow {
-    id: string
-    active?: boolean
-    type?: string | null
-    produced_MWh?: number | null
-    consumed_MWh?: number | null
-    import_MWh?: number | null
-    export_MWh?: number | null
-    peakDelivery_kW?: number | null
-    peakFeedin_kW?: number | null
-    energyLabel?: string | null
-    eigenOprit?: boolean | null
-    detailed?: boolean | null
-    vehicleCount?: number | null
-    evCount?: number | null
-}
-
-/** The engine grid-connection class names this frontend distinguishes. */
 /**
  * Can this connection be part of an energy hub?
  *
@@ -312,7 +294,7 @@ export const GC_TYPE_HOUSE = "GCHouse"
 export const GC_TYPE_UTILITY = "GCUtility"
 
 export interface FactsInput {
-    readonly rows: readonly ResultsGcRow[]
+    readonly rows: readonly ResultsGridConnectionDto[]
     /** gcId → engine building id */
     readonly buildingOf: ReadonlyMap<string, string>
     /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */
@@ -327,9 +309,10 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
     const toNumber = (value: number | null | undefined): number =>
         typeof value === "number" && Number.isFinite(value) ? value : 0
     return input.rows.map((row) => {
-        const buildingId = input.buildingOf.get(row.id) ?? null
+        const id = row.id ?? ""
+        const buildingId = input.buildingOf.get(id) ?? null
         return {
-            id: row.id,
+            id,
             active: row.active !== false,
             type: row.type ?? "",
             produced_MWh: toNumber(row.produced_MWh),
@@ -339,12 +322,12 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
             peakDelivery_kW: toNumber(row.peakDelivery_kW),
             peakFeedin_kW: toNumber(row.peakFeedin_kW),
             buildingId,
-            loopId: input.geoIds.has(row.id) ? input.loopOf(row.id) : null,
-            hasGisObject: buildingId != null || input.geoIds.has(row.id),
+            loopId: input.geoIds.has(id) ? input.loopOf(id) : null,
+            hasGisObject: buildingId != null || input.geoIds.has(id),
             detailed: typeof row.detailed === "boolean" ? row.detailed : null,
             vehicleCount: toNumber(row.vehicleCount),
             evCount: toNumber(row.evCount),
-            regionId: input.regionOf?.get(row.id) ?? null,
+            regionId: input.regionOf?.get(id) ?? null,
         }
     })
 }
