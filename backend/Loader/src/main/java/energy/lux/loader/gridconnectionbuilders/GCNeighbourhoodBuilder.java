@@ -53,6 +53,7 @@ public class GCNeighbourhoodBuilder {
 			GCNBH.p_nbServices = nbhData.nbOfCompanyLocationsGI() + nbhData.nbOfCompanyLocationsHJ() + nbhData.nbOfCompanyLocationsKL() + nbhData.nbOfCompanyLocationsMN() + nbhData.nbOfCompanyLocationsOQ() + nbhData.nbOfCompanyLocationsRU();
 			GCNBH.p_nbCompaniesTotal = GCNBH.p_nbAgriculture + GCNBH.p_nbIndustry + GCNBH.p_nbServices;
 			GCNBH.p_municipalityCode = nbhData.municipalityCode();
+			GCNBH.regionScenarioData = nbhData.regionScenarioData();
 
 
 			if (nbhData.polygon() != null) {
@@ -77,6 +78,7 @@ public class GCNeighbourhoodBuilder {
 			}
 			GCNBH.p_parentNodeHeatID = parentNodeHeatID;
 
+			//Add energy assets
 			f_addEnergyAssetsToGCNBH(GCNBH, nbhData, energyAssetCreator, avgcData, energyModel);
 		}
 	}
