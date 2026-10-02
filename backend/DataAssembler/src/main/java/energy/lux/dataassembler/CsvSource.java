@@ -49,6 +49,12 @@ public final class CsvSource implements AutoCloseable {
 		return v.isEmpty() ? null : v;
 	}
 
+	/** Null for a blank cell, an absent column and "n.a." alike: raw() for a value that is a name, not a number. */
+	public String text(String column) {
+		String s = raw(column);
+		return (s == null || s.equalsIgnoreCase(NOT_AVAILABLE)) ? null : s;
+	}
+
 	/** Null for a blank cell, an absent column, "n.a." and the -99999 missing marker alike. */
 	public Double number(String column) {
 		String s = raw(column);

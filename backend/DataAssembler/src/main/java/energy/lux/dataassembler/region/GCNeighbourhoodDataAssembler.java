@@ -148,7 +148,7 @@ public class GCNeighbourhoodDataAssembler {
 
 		row.put("nbofmotorcycles", CsvSource.format(r.number("motorfietsen")));
 		row.put("nbofpublicchargingpoints", CsvSource.format(r.number("aantal_publieke_laadpalen")));
-		row.put("gridnode_id", r.raw("voedingsgebied_id"));
+		row.put("gridnode_id", r.text("voedingsgebied_id"));
 
 		row.put("nbofcompanylocationstotal", CsvSource.format(r.number("bedrijfsvestigingen_totaal")));
 		row.put("nbofcompanylocationsa", CsvSource.format(r.number("a_landbouw_bosbouw_en_visserij")));
