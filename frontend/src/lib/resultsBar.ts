@@ -202,7 +202,6 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     aansluitingen: "totals",
     netbelasting: "grid",
     sankey: "flows",
-    batteries: "storage",
     balans: "balance",
     apparaten: "devices",
     gto: "gta",
@@ -416,7 +415,6 @@ export function carrierChoicesFor(
                 lock: null,
             }
         case "netbelasting":
-        case "batteries":
         case "balans":
         case "apparaten":
         case "gto":
@@ -473,16 +471,6 @@ export function periodChoicesFor(
             return {
                 opts: optsFromIds(
                     ["jaar", "seizoen", "dagnacht", "weekweekend"],
-                    PERIOD_OPTS,
-                ),
-                lock: null,
-            }
-        case "batteries":
-            return {
-                opts: optsFromIds(
-                    context.storeTotalAssetFlows
-                        ? ["jaar", "pwWinter", "pwZomer"]
-                        : ["jaar", "wZomer", "wWinter"],
                     PERIOD_OPTS,
                 ),
                 lock: null,

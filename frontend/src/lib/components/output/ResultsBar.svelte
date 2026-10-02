@@ -346,27 +346,6 @@
                 when: () => capFeed != null && capFeed > 0,
             },
             {
-                labelKey: "results.bat.capacity",
-                chart: "batteries",
-                view: null,
-                whereKey: "results.chart.batteries",
-                when: () => (data.batteries?.capacity_MWh ?? 0) > 0,
-            },
-            {
-                labelKey: "results.bat.cycles",
-                chart: "batteries",
-                view: null,
-                whereKey: "results.chart.batteries",
-                when: () => (data.batteries?.capacity_MWh ?? 0) > 0,
-            },
-            {
-                labelKey: "common.lifetime",
-                chart: "batteries",
-                view: null,
-                whereKey: "results.chart.batteries",
-                when: () => (data.batteries?.capacity_MWh ?? 0) > 0,
-            },
-            {
                 labelKey: "results.gto.delivery",
                 chart: "gto",
                 view: null,

@@ -59,11 +59,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.netbelasting.read",
         source: "info.netbelasting.source",
     },
-    batteries: {
-        what: "info.batteries.what",
-        read: "info.batteries.read",
-        source: "info.batteries.source",
-    },
     co2: {
         what: "info.co2.what",
         read: "info.co2.read",

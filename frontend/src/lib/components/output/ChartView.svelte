@@ -65,9 +65,6 @@
         daySeriesOption,
         sankeyOption,
         netLoadOption,
-        batterySocOption,
-        batteryWeekLoadOption,
-        batteryCapacityText,
         co2MonthlyOption,
         co2PieOption,
         co2TotalKg,
@@ -106,7 +103,6 @@
         type WeekSlice,
         type TotalsCarrier,
         type CostsData,
-        type BatteryMode,
         type MemberSeries,
     } from "../../charts.js"
     import { fmtMWh, fmt1, fmt1f, fmt2f, fmtEur } from "../../format.js"
@@ -634,25 +630,7 @@
         sel.chart === "sankey" ? flowLegendRows(data.sankey) : [],
     )
 
-    // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
-    const batMode = $derived<BatteryMode>(
-        sel.period === "pwZomer" || sel.period === "wZomer"
-            ? "zomer"
-            : sel.period === "pwWinter" || sel.period === "wWinter"
-              ? "winter"
-              : "jaar",
-    )
-    const batCycles = $derived.by<number | null | undefined>(() => {
-        const b = data.batteries
-        if (!b) {
-            return null
-        }
-        return batMode === "jaar"
-            ? b.cyclesTotal
-            : batMode === "zomer"
-              ? b.cyclesSummerWeek
-              : b.cyclesWinterWeek
-    })
+    // ---- Balans / co2 / costs ------------------------------------------------------------------------------
     const co2Effective = $derived<string>(
         sel.carrier
             && (sel.carrier === "Totaal" || co2Carriers.includes(sel.carrier))
@@ -883,32 +861,6 @@
                 })
             }
             return rows
-        }
-        if (
-            c === "batteries"
-            && data.batteries
-            && (data.batteries.capacity_MWh ?? 0) > 0
-        ) {
-            const cap = batteryCapacityText(data.batteries.capacity_MWh)
-            return [
-                {
-                    label: t("results.bat.capacity"),
-                    value: cap.value,
-                    unit: cap.unit,
-                    featured: true,
-                },
-                {
-                    label: t("results.bat.cycles"),
-                    value: fmt1f(batCycles),
-                    featured: true,
-                },
-                {
-                    label: t("common.lifetime"),
-                    value: fmt2f(data.batteries.lifetime_yr),
-                    unit: t("results.unit.year"),
-                    featured: true,
-                },
-            ]
         }
         if (c === "gto" && data.gto) {
             const sv = gtoSaving(data.gto)
@@ -1602,7 +1554,6 @@
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
-        batteries: 0.38,
         heatmap: 0.6,
     }
     // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
@@ -2338,40 +2289,6 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
-                {:else if sel.chart === "batteries"}
-                    {#if !data.batteries || !((data.batteries.capacity_MWh ?? 0) > 0)}
-                        <div class="rc-empty">
-                            <p class="rc-empty__title">
-                                {t("results.bat.emptyTitle")}
-                            </p>
-                            <p class="rc-empty__note">
-                                {t("results.bat.emptyNote")}
-                            </p>
-                        </div>
-                    {:else}
-                        <ChartPanel
-                            build={() =>
-                                batterySocOption(data.batteries, batMode)}
-                            height={chartH("batteries")}
-                            label={`${t("chart.batteries.soc")} ${windowWord}`}
-                        />
-                        {#if batMode !== "jaar"}
-                            <p class="rc-note">
-                                {t("results.bat.weekLoadCaption")}
-                            </p>
-                            <ChartPanel
-                                build={() =>
-                                    batteryWeekLoadOption(
-                                        batMode === "zomer"
-                                            ? data.batteries?.summerWeek
-                                            : data.batteries?.winterWeek,
-                                        data.netLoad,
-                                    )}
-                                height={chartH("batteries")}
-                                label={`${t("asset.storageElectric")} ${windowWord}`}
-                            />
-                        {/if}
-                    {/if}
                 {:else if sel.chart === "balans"}
                     {#if sel.view === "maand"}
                         <ChartPanel

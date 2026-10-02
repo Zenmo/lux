@@ -90,11 +90,6 @@ export const LABELS = {
         nl: "Stromen",
         en: "Flows",
     },
-    /** remake — OL_ChartTypes.BATTERY */
-    "results.chart.batteries": {
-        nl: "Opslag",
-        en: "Storage",
-    },
     /** remake — OL_ChartTypes.GTO */
     "results.chart.gto": {
         nl: "GTO",
@@ -1221,18 +1216,6 @@ export const LABELS = {
         nl: "AnyLogic ChartNetbelasting. Faithful: dezelfde ELECTRICITY-balansreeks als de jaarbalans, via de geporte J_LoadDurationCurves; ≤2000 punten met behoud van de eindpunten (de pieken).",
         en: "AnyLogic ChartNetbelasting. Faithful: the same ELECTRICITY balance series as the year balance, through the ported J_LoadDurationCurves; ≤2000 points keeping the end points (the peaks).",
     },
-    "info.batteries.what": {
-        nl: "De laadtoestand (SOC) van alle batterijen in het gebied samen: over het jaar en in de piekweken, met de totale capaciteit, het aantal laadcycli en een geschatte levensduur.",
-        en: "The state of charge (SOC) of all batteries in the area together: over the year and in the peak weeks, with the total capacity, the number of charge cycles and an estimated lifetime.",
-    },
-    "info.batteries.read": {
-        nl: "SOC = opgeslagen energie gedeeld door de totale batterijcapaciteit (0–100%). De week-weergaven tonen de week rond de hoogste invoedingspiek (zomer) resp. afnamepiek (winter), met het netto vermogen en de capaciteitsgrens van de aansluiting. Cycli = geladen energie ÷ capaciteit. Zonder batterijen in het scenario is deze kaart leeg — dat is correct.",
-        en: "SOC = stored energy divided by the total battery capacity (0–100%). The week views show the week around the highest feed-in peak (summer) and the highest offtake peak (winter) respectively, with the net power and the capacity limit of the connection. Cycles = charged energy ÷ capacity. Without batteries in the scenario this card is empty — that is correct.",
-    },
-    "info.batteries.source": {
-        nl: "AnyLogic ChartBatteries. Faithful: SOC-reeksen, piekweek-keuze, cycli en het datumlabel zijn exacte engine-waarden/-logica; de levensduur is de rainflow-berekening verbatim geport, inclusief de bewuste bug-compatibiliteit (deling door de rainflow-cyclustelling, niet door de jaarcycli). Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartBatteries. Faithful: SOC series, peak-week choice, cycles and the date label are exact engine values/logic; the lifetime is the rainflow calculation ported verbatim, including the deliberate bug compatibility (dividing by the rainflow cycle count, not by the year cycles). Colours are the LUX palette.",
-    },
     "info.co2.what": {
         nl: "De CO₂-uitstoot die het gebied veroorzaakt door energie-import: per maand en per energiedrager, met het jaartotaal in ton.",
         en: "The CO₂ emissions the area causes through energy import: per month and per energy carrier, with the year total in tonnes.",
@@ -1560,10 +1543,6 @@ export const LABELS = {
         nl: "geschat",
         en: "estimated",
     },
-    "common.lifetime": {
-        nl: "Levensduur",
-        en: "Lifetime",
-    },
     "common.view": {
         nl: "Weergave",
         en: "View",
@@ -1872,30 +1851,6 @@ export const LABELS = {
         nl: "u",
         en: "h",
     },
-    "chart.batteries.soc": {
-        nl: "Batterij SOC",
-        en: "Battery SOC",
-    },
-    "chart.batteries.peakDelivery": {
-        nl: "Piek leveringscapaciteit",
-        en: "Peak delivery capacity",
-    },
-    "chart.batteries.peakDeliveryEst": {
-        nl: "Geschatte piek leveringscapaciteit",
-        en: "Estimated peak delivery capacity",
-    },
-    "chart.batteries.peakFeedin": {
-        nl: "Piek terugleveringscapaciteit",
-        en: "Peak feed-in capacity",
-    },
-    "chart.batteries.peakFeedinEst": {
-        nl: "Geschatte piek terugleveringscapaciteit",
-        en: "Estimated peak feed-in capacity",
-    },
-    "chart.batteries.netPower": {
-        nl: "Netto vermogen",
-        en: "Net power",
-    },
     "chart.axis.netEur": {
         nl: "€ netto",
         en: "€ net",
@@ -2087,14 +2042,6 @@ export const LABELS = {
     "results.net.view.weekWeekend": {
         nl: "Week / weekend",
         en: "Week / weekend",
-    },
-    "results.bat.mode.winterWeek": {
-        nl: "Winterweek",
-        en: "Winter week",
-    },
-    "results.bat.mode.summerWeek": {
-        nl: "Zomerweek",
-        en: "Summer week",
     },
     "results.radio.notBuiltTitle": {
         nl: "Nog niet gebouwd - {what}",
@@ -2440,58 +2387,6 @@ export const LABELS = {
     "results.net.maxDelivery": {
         nl: "Max levering",
         en: "Max delivery",
-    },
-    "results.bat.emptyTitle": {
-        nl: "Geen batterijcapaciteit in dit scenario.",
-        en: "No battery capacity in this scenario.",
-    },
-    "results.bat.emptyNote": {
-        nl: "Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien.",
-        en: "Pick a scenario with batteries (e.g. “2030: Solution” or “Neighbourhood battery”) to see state of charge, cycles and lifetime.",
-    },
-    "results.bat.capacity": {
-        nl: "Batterijcapaciteit",
-        en: "Battery capacity",
-    },
-    "results.bat.cycles": {
-        nl: "Cycli",
-        en: "Cycles",
-    },
-    "results.bat.overYear": {
-        nl: "over het jaar",
-        en: "over the year",
-    },
-    "results.bat.inSummerPeakWeek": {
-        nl: "in de zomerpiekweek",
-        en: "in the summer peak week",
-    },
-    "results.bat.inWinterPeakWeek": {
-        nl: "in de winterpiekweek",
-        en: "in the winter peak week",
-    },
-    "results.bat.lifetimeContext": {
-        nl: "rainflow-schatting (li-ion)",
-        en: "rainflow estimate (li-ion)",
-    },
-    "results.bat.socCaption": {
-        nl: "Laadtoestand (SOC) van alle batterijen samen, over het jaar.",
-        en: "State of charge (SOC) of all batteries together, over the year.",
-    },
-    "results.bat.fixedWeek": {
-        nl: "Vaste representatieve week.",
-        en: "Fixed representative week.",
-    },
-    "results.bat.periodGroup": {
-        nl: "Periode batterijen",
-        en: "Battery period",
-    },
-    "results.bat.weekLoadCaption": {
-        nl: "Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat).",
-        en: "Net grid load in the same week, with the capacity limit (dashed = estimated).",
-    },
-    "results.bat.yearLoadNote": {
-        nl: "De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”.",
-        en: "The net year load is on the card “Net electricity balance (year)”.",
     },
     "results.co2.emptyTitle": {
         nl: "Geen actieve energiedragers met import in dit scenario.",
@@ -2873,10 +2768,6 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.batteries": {
-        nl: "Batterijen",
-        en: "Batteries",
-    },
     "results.chartTitle.balans": {
         nl: "Netto elektriciteitsbalans (jaar)",
         en: "Net electricity balance (year)",
@@ -2932,10 +2823,6 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
-    },
-    "results.chartNote.batteries": {
-        nl: "Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario.",
-        en: "State of charge (SOC) over the year and the peak weeks, with capacity, charge cycles and estimated lifetime. Empty without batteries in the scenario.",
     },
     "results.chartNote.balans": {
         nl: "Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul).",
