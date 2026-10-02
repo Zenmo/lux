@@ -344,7 +344,6 @@
         "houses-line",
         "houses-sel",
         "houses-ext",
-        "sel-gc",
         "grid-nodes",
     ]
     // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
@@ -352,9 +351,9 @@
     // basemap swap re-inserts the raster under them, not over them.
     const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
     const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
-    // The two point layers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
+    // The transformer points must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
     // added after them and would otherwise cover them.
-    const MARKER_LAYERS = ["sel-gc", "grid-nodes"]
+    const MARKER_LAYERS = ["grid-nodes"]
 
     // Minimal inline style: a flat LUX background so 'load' fires immediately (independent of the network);
     // the raster basemap and layers arrive async on top of it.
@@ -787,51 +786,16 @@
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
     }
 
-    // Selection on the map: the object colours, and a ring sits on top of it.
-    // selection = { pandid, pandids:[...], gcIds:[...], activeGcId, nodeId }.
+    // Selection on the map: the object itself colours. selection = { pandid, pandids:[...], gcIds:[...],
+    // activeGcId, nodeId }.
     //
-    // Two cues, not one — they don't mean the same thing:
+    // COLOUR says WHICH OBJECT is selected — the building (2D fill, 3D extrusion, and 3D+ roof) and the
+    // transformer node. One selection colour for both: `--lux-map-selected`. Which ADDRESS within the
+    // selection is open is shown by the right-hand panel.
     //
-    //   COLOUR says WHICH OBJECT is selected. The object itself colours — the building (2D fill, 3D
-    //   extrusion, and 3D+ roof) and the transformer node. One selection colour for both: `--lux-map-selected`.
-    //
-    //   THE RING (`sel-gc`) says WHICH ADDRESS is active. A circle with a transparent fill and an accent
-    //   border, one per connection of the selected building: radius 8 + border 3 for the active address, 5
-    //   + 1.6 for the rest. Colour can't carry this — a building is one shape even with five connections in
-    //   it, so a coloured polygon has nowhere to put `activeGcId`. The ring is the only place on the map
-    //   that shows it; the right-hand panel is the other.
-    //
-    // The two overlap on purpose: the shape underneath is the SELECTION, the ring on top is the ADDRESS
-    // within that selection.
-    //
-    // Colourblind rule: colour never carries this alone. The building keeps its thick outline, the
-    // transformer grows and gets a thicker halo, and the ring is shape by definition — needed because an
-    // active map layer's class-1 viridis colour (#fde725) sits close to this selection yellow (#ffff00),
-    // and shape is what tells them apart.
-    /** The rings: one point per connection of the selected building, `active` = 1 for the open address. */
-    function selGcFC(): LooseFC {
-        const ids = new Set(selection?.gcIds ?? [])
-        if (!ids.size) {
-            return { type: "FeatureCollection", features: [] }
-        }
-        const active = selection?.activeGcId ?? null
-        return {
-            type: "FeatureCollection",
-            features: (geo?.connectionsArray ?? [])
-                .filter((conn) => ids.has(String(conn.id)))
-                .map((conn) => ({
-                    type: "Feature",
-                    geometry: {
-                        type: "Point",
-                        coordinates: [conn.lon, conn.lat],
-                    },
-                    properties: {
-                        id: conn.id,
-                        active: conn.id === active ? 1 : 0,
-                    },
-                })),
-        }
-    }
+    // Colourblind rule: colour never carries this alone. The building keeps its thick outline and the
+    // transformer grows and gets a thicker halo — needed because an active map layer's class-1 viridis
+    // colour (#fde725) sits close to this selection yellow (#ffff00), and shape is what tells them apart.
     const selColor = () => dv("--lux-map-selected")
     /** A FILTER selection can cover multiple buildings; a single building click counts as a list of one. */
     function selPandIds() {
@@ -886,22 +850,11 @@
                 tok("--lux-accent-strong", "#6cc5c9"),
             )
         }
-        // The rings have their own source: which connections are in it depends on the selection, not the
-        // buildings. `line-color` above and `circle-stroke-color` here both read --lux-accent-strong, which
-        // differs per theme — retokenize() re-sets both through this path.
         if (map.getLayer("gis-asset-sel-fill")) {
             map.setFilter("gis-asset-sel-fill", isSelAsset())
         }
         if (map.getLayer("nbh-sel-fill")) {
             map.setFilter("nbh-sel-fill", isSelAsset())
-        }
-        geojsonSource("sel-gc")?.setData(selGcFC())
-        if (map.getLayer("sel-gc")) {
-            map.setPaintProperty(
-                "sel-gc",
-                "circle-stroke-color",
-                tok("--lux-accent-strong", "#6cc5c9"),
-            )
         }
         // The extrusion and the transformer node share their paint property with the map layer, so they go
         // through the same helper — the paint half, without re-uploading the sources.
@@ -2133,26 +2086,6 @@
                 "fill-extrusion-opacity": 0.9,
             },
         })
-        // Connections of the selected building: one ring per address, a thicker ring for the active address.
-        // Sits above the extrusion so it stays readable in 3D too; the coloured fill underneath is unaffected
-        // (see the selection block above — colour = selection, ring = address).
-        map.addSource("sel-gc", { type: "geojson", data: selGcFC() })
-        map.addLayer({
-            id: "sel-gc",
-            type: "circle",
-            source: "sel-gc",
-            paint: {
-                "circle-radius": ["case", ["==", ["get", "active"], 1], 8, 5],
-                "circle-color": "rgba(0,0,0,0)",
-                "circle-stroke-width": [
-                    "case",
-                    ["==", ["get", "active"], 1],
-                    3,
-                    1.6,
-                ],
-                "circle-stroke-color": tok("--lux-accent-strong", "#6cc5c9"),
-            },
-        })
         // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
         map.addLayer({
             id: "grid-nodes",
@@ -2942,17 +2875,6 @@
               ? 1
               : 0,
     )
-    // And how many RINGS are there? Not `gcIds.length` — a ring is only drawn for connections that actually
-    // exist in `geo.connections` (with a coordinate), so count exactly what `selGcFC()` builds.
-    const legendSelRingCount = $derived.by(() => {
-        const ids = new Set(selection?.gcIds ?? [])
-        if (!ids.size) {
-            return 0
-        }
-        return (geo?.connectionsArray ?? []).filter((conn) =>
-            ids.has(String(conn.id)),
-        ).length
-    })
 
     // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
     // The list isn't written by hand — it's read from the map style's own sources
@@ -3125,18 +3047,6 @@
                 color: "var(--lux-map-selected)",
                 count: legendSelCount,
                 note: t("map.legend.selectionNote"),
-            })
-        }
-        // The ring is a SECOND row, not another swatch on the same row: it counts something different
-        // (addresses, not buildings) and means something different (which address is open, not which object
-        // is selected).
-        if (legendSelRingCount) {
-            base.push({
-                label: t("map.legend.selectionRing"),
-                shape: "ring",
-                color: "var(--lux-accent-strong)",
-                count: legendSelRingCount,
-                note: t("map.legend.selectionRingNote"),
             })
         }
         // The building-type rows only apply when no building layer is on. With a layer on, the buildings take

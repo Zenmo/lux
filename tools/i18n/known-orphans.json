@@ -312,6 +312,13 @@
       "keys": [
         "map.legend.gcNoBuilding"
       ]
+    },
+    {
+      "reason": "2 Oct 2026: the ring layer `sel-gc` is off the map. Selecting a building drew one circle per grid connection in it — a thicker one for the open address — and these two rows were its legend line and that line's note. The ring was the only place on the map that showed WHICH address of a multi-address building is open; the right-hand panel shows it too, and that is now the only place. The selection itself is unaffected: the building still colours (`--lux-map-selected`) and keeps its thick outline, so the colourblind rule still holds without the ring. Kept rather than deleted from labels-data.mjs because the Dutch column is frozen (tools/i18n/nl-freeze.json): dropping a row needs its own approved `freeze-nl.mjs --write` commit, and this is a map decision, not a text one.",
+      "keys": [
+        "map.legend.selectionRing",
+        "map.legend.selectionRingNote"
+      ]
     }
   ]
 }
