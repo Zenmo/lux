@@ -42,7 +42,17 @@ import energy.lux.loader.utils.PBLUtil;
 
 public class DataReader implements AutoCloseable {
 
-    public static final Path GENERIC_DATA_DIR = Path.of("backend/Loader/data");
+    public static final Path GENERIC_DATA_DIR = resolveGenericDataDir();
+
+    //Relative to the working directory, which every runX task sets to its repo root: lux2's own root, or a
+    //project repo's root that has lux2 checked out as its lux2/ submodule.
+    private static Path resolveGenericDataDir() {
+        Path inLux2 = Path.of("backend", "Loader", "data");
+        if (Files.isDirectory(inLux2)) return inLux2;
+        Path inProject = Path.of("lux2", "backend", "Loader", "data");
+        if (Files.isDirectory(inProject)) return inProject;
+        return inLux2;
+    }
 
     // Expected sheet name in the profiles Excel workbook.
     //private static final String PROFILES_SHEET = "profiles_2025";
