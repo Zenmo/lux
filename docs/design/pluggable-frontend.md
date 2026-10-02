@@ -64,9 +64,10 @@ sliders, scoped to one dataset.
 
 Three things about v1 do not generalise, and this design has to fix them rather than extend them:
 
-1. **`configureResults()` is a module-level global.** `results.ts` exports a mutable `CHART_SELECTION`
-   plus two memoisation `Map`s, written once from `App.svelte` at component init behind a
-   `svelte-ignore state_referenced_locally`. It cannot vary per dataset, let alone per selection.
+1. **`configureResults()` is still a module-level global.** `results.ts` exports a mutable
+   `CHART_SELECTION` plus two memoisation `Map`s. #332 (merged) made the call reactive and added
+   `chartSelectionByDataset`, so per-dataset variance now works — but selection still isn't a derived
+   value in a shared context, and nothing below dataset (coop, grid node) can vary it yet.
 2. **`inputTabs` is hardcoded to one tab id.** `ControlPanel`'s `overridePages` reads
    `inputTabs?.["electricity"]` literally. That was deliberate (prove one tab), but it is not a
    mechanism yet.
@@ -323,10 +324,13 @@ editing the library. Blocks R3, R9, R7, R8.
 `labels?: Record<Lang, Record<string, string>>` to `LuxRenderOptions` merged over the table at init,
 so a project can be bilingual for its own strings. Library strings stay closed and type-checked.
 
-**B2 — `configureResults()` is a module global.** Mutable `CHART_SELECTION` + two memo `Map`s, written
-once. Blocks R6's per-context half outright.
-*Fix:* move selection into the config context as `$derived`; drop the memo caches (the computation is
-a filter over ~15 rows) or key them by `(mode, selection)` rather than `mode`.
+**B2 — `configureResults()` is a module global.** Mutable `CHART_SELECTION` + two memo `Map`s. #332
+(merged) closed the dataset-level gap with `chartSelectionByDataset`, re-applied reactively — good
+enough to unblock R6 at the dataset grain. Still blocks R6's finer grain (coop, grid node), and leaves
+the underlying state a mutable global rather than `$derived`.
+*Fix:* move selection into the config context as `$derived`, generalised to `LuxContext` (§6.2) rather
+than a dataset-keyed record; drop the memo caches (the computation is a filter over ~15 rows) or key
+them by `(mode, selection)` rather than `mode`.
 
 **B3 — Tab identity is closed to four literals.** `ControlPanel.TYPE_LABEL_KEY` covers
 `electricity | warmte | mobility`; `TypeIcon.svelte` is an if-chain over `warmte | mobility | ehub`
