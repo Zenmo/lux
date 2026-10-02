@@ -34,11 +34,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.kpiSummary.read",
         source: "info.kpiSummary.source",
     },
-    balans: {
-        what: "info.balans.what",
-        read: "info.balans.read",
-        source: "info.balans.source",
-    },
     profielen: {
         what: "info.profielen.what",
         read: "info.profielen.read",

@@ -120,11 +120,6 @@ export const LABELS = {
         nl: "CO2 Uitstoot",
         en: "CO2 emissions",
     },
-    /** lux2 — ChartBalans has no OL_ChartTypes entry in the remake (folded into BAR_TOTALS there) */
-    "results.chart.balans": {
-        nl: "Balans",
-        en: "Balance",
-    },
     /** lux2 — the asset-flow breakdown this frontend added on top of ChartProfielen */
     "results.chart.apparaten": {
         nl: "Apparaten",
@@ -1156,18 +1151,6 @@ export const LABELS = {
         nl: "AnyLogic ChartKPISummary. Faithful: dezelfde getallen en dezelfde balansformule die de parity-harness tegen de golden master controleert (tolerantie 1e-6).",
         en: "AnyLogic ChartKPISummary. Faithful: the same numbers and the same balance formula that the parity harness checks against the golden master (tolerance 1e-6).",
     },
-    "info.balans.what": {
-        nl: "De netto-elektriciteitsstroom over de gebiedsgrens, per kwartier over het hele jaar (35.040 stappen).",
-        en: "The net electricity flow across the area boundary, per quarter-hour over the whole year (35,040 steps).",
-    },
-    "info.balans.read": {
-        nl: "Onder nul = teruglevering aan het net (overschot). Boven nul = afname van het net (tekort). De jaarintegraal van de kromme is gelijk aan export − import.",
-        en: "Below zero = feed-in to the grid (surplus). Above zero = offtake from the grid (shortfall). The year integral of the curve equals export − import.",
-    },
-    "info.balans.source": {
-        nl: "AnyLogic ChartBalans. Faithful: de ruwe kwartier-balansreeks uit de engine; in de grafiek per 3 uur gebucket op de grootste |waarde|, zodat de piekrichting behouden blijft.",
-        en: "AnyLogic ChartBalans. Faithful: the raw quarter-hour balance series from the engine; in the chart bucketed per 3 hours on the largest |value|, so the peak direction is preserved.",
-    },
     "info.profielen.what": {
         nl: "Productie versus verbruik over een representatieve zomer- en winterweek (672 kwartieren per week), desgewenst ingezoomd op één dag.",
         en: "Production versus consumption over a representative summer and winter week (672 quarter-hours per week), zoomed in on a single day if you want.",
@@ -1951,18 +1934,6 @@ export const LABELS = {
     },
 
     // --- Results panel — radio chains, banners, captions, KPI cards --------------------------
-    "results.balans.mode.year": {
-        nl: "Jaar",
-        en: "Year",
-    },
-    "results.balans.mode.month": {
-        nl: "Maand",
-        en: "Month",
-    },
-    "results.balans.periodGroup": {
-        nl: "Balans-periode",
-        en: "Balance period",
-    },
     "results.prof.group.period": {
         nl: "Periode",
         en: "Period",
@@ -2175,14 +2146,6 @@ export const LABELS = {
     "export.sheet.node": {
         nl: "Trafo {id}",
         en: "Transformer {id}",
-    },
-    "results.balans.perQuarter": {
-        nl: "Per kwartier (35.040 stappen).",
-        en: "Per quarter-hour (35,040 steps).",
-    },
-    "results.balans.perMonth": {
-        nl: "Per maand (MWh):",
-        en: "Per month (MWh):",
     },
     "results.key.belowZero": {
         nl: "Onder nul = teruglevering",
@@ -2768,10 +2731,6 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.balans": {
-        nl: "Netto elektriciteitsbalans (jaar)",
-        en: "Net electricity balance (year)",
-    },
     "results.chartTitle.apparaten": {
         nl: "Apparaten",
         en: "Devices",
@@ -2823,10 +2782,6 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
-    },
-    "results.chartNote.balans": {
-        nl: "Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul).",
-        en: "Per quarter-hour over the year: feed-in (below zero) vs. offtake (above zero).",
     },
     "results.chartNote.apparaten": {
         nl: "Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.",
@@ -4092,14 +4047,6 @@ export const LABELS = {
     },
 
     // --- Chart download names — the id in the PNG file name and the download aria-label ---------------------------
-    "chart.name.monthBalance": {
-        nl: "maandbalans",
-        en: "month balance",
-    },
-    "chart.name.yearBalance": {
-        nl: "jaarbalans",
-        en: "year balance",
-    },
     "common.on": {
         nl: "aan",
         en: "on",
@@ -4233,10 +4180,6 @@ export const LABELS = {
     "rc.view.heatmap": {
         nl: "Heatmap",
         en: "Heatmap",
-    },
-    "rc.view.perQuarter": {
-        nl: "Jaar (kwartier)",
-        en: "Year (quarter-hour)",
     },
     "rc.view.perMonth": {
         nl: "Maandtotalen",

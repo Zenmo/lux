@@ -76,7 +76,6 @@
         capexOpexKpis,
         connectionCostsOption,
         totalCostsOption,
-        monthlyBalanceOption,
         assetFlowsOption,
         hasAssetFlows,
         weekDaySlice,
@@ -597,8 +596,7 @@
             && !profYearGap
             && (!profYearPanels || yearZoomable),
     )
-    const balansYear = $derived(sel.chart === "balans" && sel.view !== "maand")
-    const yearWindowed = $derived((profZoomable && profIsYear) || balansYear)
+    const yearWindowed = $derived(profZoomable && profIsYear)
     const yearRange = $derived(liveRange ?? chartRange)
     // Reading a whole year of values per time step is slow, so it waits until a month or less is on screen.
     const READ_MAX_SPAN_H = 31 * 24
@@ -630,7 +628,7 @@
         sel.chart === "sankey" ? flowLegendRows(data.sankey) : [],
     )
 
-    // ---- Balans / co2 / costs ------------------------------------------------------------------------------
+    // ---- CO2 / costs ---------------------------------------------------------------------------------------
     const co2Effective = $derived<string>(
         sel.carrier
             && (sel.carrier === "Totaal" || co2Carriers.includes(sel.carrier))
@@ -742,7 +740,7 @@
             dataAction = canExportProfiles ? () => (exportOpen = true) : null
         } else if (sel.chart === "aansluitingen") {
             dataAction = isAreaScope ? exportGcCsv : exportQuarterHourCsv
-        } else if (sel.chart === "balans" || sel.view === "heatmap") {
+        } else if (sel.view === "heatmap") {
             dataAction = exportQuarterHourCsv
         } else if (drawn && card) {
             dataAction = () => {
@@ -1546,7 +1544,6 @@
         return []
     })
     const FIXED_R: Readonly<Record<string, number>> = {
-        balans: 0.52,
         apparaten: 0.52,
         gto: 0.5,
         gelijktijdigheid: 0.45,
@@ -2289,42 +2286,6 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
-                {:else if sel.chart === "balans"}
-                    {#if sel.view === "maand"}
-                        <ChartPanel
-                            build={() =>
-                                monthlyBalanceOption(
-                                    data.yearBalance_kW,
-                                    timeStep,
-                                )}
-                            height={chartH("balans")}
-                            label={t("chart.name.monthBalance")}
-                        />
-                    {:else}
-                        <ChartPanel
-                            build={() =>
-                                yearBalanceOption(
-                                    data,
-                                    data.netLoad,
-                                    chartRange,
-                                )}
-                            height={chartH("balans")}
-                            label={t("chart.name.yearBalance")}
-                            zoomable
-                            xWindow={yearRange}
-                            reading={yearReading}
-                            onwindow={onYearWindow}
-                            onplot={(e) => (barEdges = e)}
-                        />
-                        <TimeBar
-                            hours={8760}
-                            range={yearRange}
-                            shadow={data.yearBalanceDaily_kW ?? []}
-                            edges={barEdges}
-                            realtime={false}
-                            onrange={(r) => (chartRange = r)}
-                        />
-                    {/if}
                 {:else if sel.chart === "apparaten"}
                     {#if !hasAssetFlows(data.assetFlows)}
                         <div class="rc-empty">

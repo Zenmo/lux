@@ -11,8 +11,6 @@ const PATHS: Readonly<Record<string, string>> = {
     totals: '<path d="M3 20.6h18"/><rect x="4.6" y="11" width="3.8" height="7.8" rx="0.8" fill="currentColor" stroke="none"/><rect x="10.1" y="5.4" width="3.8" height="13.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="15.6" y="14.2" width="3.8" height="4.6" rx="0.8" fill="currentColor" stroke="none"/>',
     grid: '<path d="M6.4 21 10.4 4.6M17.6 21 13.6 4.6M10.4 4.6h3.2"/><path d="M5 9h14M4 14h16"/><path d="m8.6 14 6.8 7M15.4 14l-6.8 7"/>',
     flows: '<rect x="2.6" y="5" width="2.6" height="14" rx="0.9" fill="currentColor" stroke="none"/><path d="M5.8 8.4c5.6 0 6.2-3 11.4-3M5.8 15.6c5.6 0 6.2 3 11.4 3"/><path d="m15.2 3.4 2.6 2-2.6 2M15.2 14.6l2.6 2-2.6 2"/><rect x="19.4" y="3.6" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="19.4" y="14.8" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/>',
-    balance:
-        '<path d="M12 4.4v14.2M8.4 20h7.2M4.6 8.2h14.8"/><path d="M2.4 9.6q2.4 4 4.8 0M16.8 9.6q2.4 4 4.8 0"/><path d="M4.8 8.2v1.4M19.2 8.2v1.4"/>',
     devices:
         '<rect x="4" y="2.8" width="16" height="18.4" rx="2.4"/><path d="M4 8.2h16"/><circle cx="7.6" cy="5.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="10.8" cy="5.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="12" cy="14.8" r="4"/>',
     simultaneity:

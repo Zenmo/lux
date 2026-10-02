@@ -78,7 +78,6 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
         icon: "duration",
     },
     heatmap: { id: "heatmap", labelKey: "rc.view.heatmap", icon: "heatmap" },
-    jaar: { id: "jaar", labelKey: "rc.view.perQuarter", icon: "cal-year" },
     maand: { id: "maand", labelKey: "rc.view.perMonth", icon: "cal-month" },
     verdeling: { id: "verdeling", labelKey: "rc.view.pie", icon: "pie" },
 }
@@ -202,7 +201,6 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     aansluitingen: "totals",
     netbelasting: "grid",
     sankey: "flows",
-    balans: "balance",
     apparaten: "devices",
     gto: "gta",
     gelijktijdigheid: "simultaneity",
@@ -237,10 +235,6 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
                 : []
         case "netbelasting":
             return optsFromIds(["duurkromme", "heatmap"], VIEW_OPTS)
-        case "balans":
-            return context.fullYear
-                ? optsFromIds(["jaar", "maand"], VIEW_OPTS)
-                : []
         // BOTH READINGS, WHATEVER THE DRAGER SAYS -- the Weergave list leads the carrier here rather than
         // hanging off it, so the pie is reachable from wherever the reader is standing and `carrierChoicesFor`
         // answers for Totaal once it is picked. What still empties the list is the DATA, never the selection:
@@ -415,7 +409,6 @@ export function carrierChoicesFor(
                 lock: null,
             }
         case "netbelasting":
-        case "balans":
         case "apparaten":
         case "gto":
         case "gelijktijdigheid":
