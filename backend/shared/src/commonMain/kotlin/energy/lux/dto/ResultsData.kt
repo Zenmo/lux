@@ -44,7 +44,6 @@ data class ResultsData(
     val assetFlows: Array<AssetFlow> = emptyArray(),
     /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
-    val gto: GtoTotals? = null,
     /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
     /**
@@ -121,13 +120,12 @@ sealed interface ResultsScope {
         get() = when (this) {
             // The original draws connection and total costs at GRIDCONNECTION scope only.
             is ModelScope -> arrayOf("connectionCosts", "totalCosts")
-            // GTO compares a group's individual peaks with its collective peak; for one connection they are equal.
-            is ConnectionScope -> arrayOf("gto", "gridConnections")
+            is ConnectionScope -> arrayOf("gridConnections")
             is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
-                "gto", "gridConnections", "connectionCosts", "totalCosts",
+                "gridConnections", "connectionCosts", "totalCosts",
             )
         }
 
@@ -355,9 +353,8 @@ data class TotalCosts(
 /**
  * The cost block of a scope. `tariffsAvailable` is false where the project has no grid-operator tariff engine.
  *
- * `energy` and `capexOpex` exist at every scope. [connection] and [total] are the mirror image of the GTO
- * asymmetry: the original draws them at GRIDCONNECTION scope only, so they are null everywhere else and the
- * scope block names them in `notApplicable`.
+ * `energy` and `capexOpex` exist at every scope. The original draws [connection] and [total] at GRIDCONNECTION
+ * scope only, so they are null everywhere else and the scope block names them in `notApplicable`.
  */
 @JsExport
 @Serializable
@@ -402,23 +399,6 @@ data class CarrierBalance(
     val carrier: String = "",
     val series_kW: Array<Double> = emptyArray(),
     val resolution_h: Double? = null,
-)
-
-/** ChartGTO — the group transport requirement against the sum of the individual peaks. */
-@JsExport
-@Serializable
-data class GtoTotals(
-    val hasOriginalRun: Boolean = false,
-    val scope: String = "",
-    val memberCount: Int = 0,
-    val gtoDelivery_kW: Double? = null,
-    val gtoFeedin_kW: Double? = null,
-    val peakIndividualDelivery_kW: Double? = null,
-    val peakIndividualFeedin_kW: Double? = null,
-    val peakCollectiveDelivery_kW: Double? = null,
-    val peakCollectiveFeedin_kW: Double? = null,
-    val contractedDelivery_kW: Double? = null,
-    val contractedFeedin_kW: Double? = null,
 )
 
 /** One grid connection, as the results column needs it: identity plus the six per-scope totals. */

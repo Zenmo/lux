@@ -152,7 +152,7 @@ class ClientRoundTripTest {
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
             assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)
-            assertEquals(listOf("gto", "gridConnections"), readGc.scope.notApplicable.toList())
+            assertEquals(listOf("gridConnections"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }

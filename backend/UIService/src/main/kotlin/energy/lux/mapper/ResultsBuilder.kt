@@ -3,7 +3,6 @@ package energy.lux.mapper
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
-import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
@@ -493,49 +492,6 @@ class ResultsBuilder {
             )
         }
         return balances
-    }
-
-    fun modelGtoDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): GtoDto {
-        var sumDelivery = 0.0
-        var sumFeedin = 0.0
-        var members = 0
-        for (gridConnection in energyModel.c_gridConnections) {
-            val connectionRapidRun = gridConnection.rapidRunData ?: continue
-            sumDelivery += connectionRapidRun.peakDelivery_kW
-            sumFeedin += connectionRapidRun.peakFeedin_kW
-            members++
-        }
-        val connectionMetaData = rapidRunData.connectionMetaData
-        return GtoDto(
-            hasOriginalRun = false,
-            scope = "MODEL",
-            gtoDelivery_kW = finiteOrNull(RapidRunSerializer.groupContractDelivery_kW(rapidRunData, timeParameters)),
-            gtoFeedin_kW = finiteOrNull(RapidRunSerializer.groupContractFeedin_kW(rapidRunData, timeParameters)),
-            memberCount = members,
-            peakIndividualDelivery_kW = finiteOrNull(sumDelivery),
-            peakIndividualFeedin_kW = finiteOrNull(sumFeedin),
-            peakCollectiveDelivery_kW = finiteOrNull(rapidRunData.peakDelivery_kW),
-            peakCollectiveFeedin_kW = finiteOrNull(rapidRunData.peakFeedin_kW),
-            contractedDelivery_kW = connectionMetaData?.let { finiteOrNull(it.contractedDeliveryCapacity_kW) },
-            contractedFeedin_kW = connectionMetaData?.let { finiteOrNull(it.contractedFeedinCapacity_kW) },
-        )
-    }
-
-    fun coopGtoDto(coop: EnergyCoop, rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters): GtoDto {
-        val connectionMetaData = rapidRunData.connectionMetaData
-        return GtoDto(
-            hasOriginalRun = coop.v_originalRapidRunData != null,
-            scope = "COOP",
-            gtoDelivery_kW = finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(rapidRunData, timeParameters)),
-            gtoFeedin_kW = finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(rapidRunData, timeParameters)),
-            memberCount = null,
-            peakIndividualDelivery_kW = finiteOrNull(coop.v_cumulativeIndividualPeakDelivery_kW),
-            peakIndividualFeedin_kW = finiteOrNull(coop.v_cumulativeIndividualPeakFeedin_kW),
-            peakCollectiveDelivery_kW = finiteOrNull(rapidRunData.peakDelivery_kW),
-            peakCollectiveFeedin_kW = finiteOrNull(rapidRunData.peakFeedin_kW),
-            contractedDelivery_kW = connectionMetaData?.let { finiteOrNull(it.contractedDeliveryCapacity_kW) },
-            contractedFeedin_kW = connectionMetaData?.let { finiteOrNull(it.contractedFeedinCapacity_kW) },
-        )
     }
 
     fun gridConnectionDto(gridConnection: GridConnection): ResultsGridConnectionDto {

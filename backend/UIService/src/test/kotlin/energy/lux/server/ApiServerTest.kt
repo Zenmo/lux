@@ -82,7 +82,7 @@ class ApiServerTest {
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":1234.5"), body)
         assertTrue(body.contains("\"yearBalance_kW\":[10.0,-5.0]"), body)
         // encodeDefaults: an absent block is on the wire as an explicit null, not a missing key.
-        assertTrue(body.contains("\"gto\":null"), body)
+        assertTrue(body.contains("\"co2\":null"), body)
     }
 
     @Test

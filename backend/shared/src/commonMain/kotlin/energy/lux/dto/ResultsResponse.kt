@@ -23,7 +23,6 @@ data class ResultsResponse(
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto> = emptyList(),
     val carrierBalances: List<CarrierBalanceDto> = emptyList(),
-    val gto: GtoDto? = null,
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
 ) {

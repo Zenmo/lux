@@ -28,7 +28,6 @@ object ResultsDataMapper {
         costs = costs(results.costs),
         assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
-        gto = gto(results.gto),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
         members = members,
     )
@@ -187,23 +186,6 @@ object ResultsDataMapper {
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
         resolution_h = dto.resolution_h,
     )
-
-    private fun gto(dto: GtoDto?): GtoTotals? {
-        if (dto == null) return null
-        return GtoTotals(
-            hasOriginalRun = dto.hasOriginalRun ?: false,
-            scope = dto.scope ?: "",
-            memberCount = dto.memberCount ?: 0,
-            gtoDelivery_kW = dto.gtoDelivery_kW,
-            gtoFeedin_kW = dto.gtoFeedin_kW,
-            peakIndividualDelivery_kW = dto.peakIndividualDelivery_kW,
-            peakIndividualFeedin_kW = dto.peakIndividualFeedin_kW,
-            peakCollectiveDelivery_kW = dto.peakCollectiveDelivery_kW,
-            peakCollectiveFeedin_kW = dto.peakCollectiveFeedin_kW,
-            contractedDelivery_kW = dto.contractedDelivery_kW,
-            contractedFeedin_kW = dto.contractedFeedin_kW,
-        )
-    }
 
     private fun gridConnection(dto: ResultsGridConnectionDto): GridConnectionSummary = GridConnectionSummary(
         id = dto.id ?: "",

@@ -174,22 +174,6 @@ data class CarrierBalanceDto(
 
 @JsExport
 @Serializable
-data class GtoDto(
-    val hasOriginalRun: Boolean? = null,
-    val scope: String? = null,
-    val gtoDelivery_kW: Double? = null,
-    val gtoFeedin_kW: Double? = null,
-    val memberCount: Int? = null,
-    val peakIndividualDelivery_kW: Double? = null,
-    val peakIndividualFeedin_kW: Double? = null,
-    val peakCollectiveDelivery_kW: Double? = null,
-    val peakCollectiveFeedin_kW: Double? = null,
-    val contractedDelivery_kW: Double? = null,
-    val contractedFeedin_kW: Double? = null,
-)
-
-@JsExport
-@Serializable
 data class ScopeKpisDto(
     val produced_MWh: Double? = null,
     val consumed_MWh: Double? = null,

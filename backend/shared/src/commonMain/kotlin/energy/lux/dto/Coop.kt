@@ -24,7 +24,6 @@ data class CoopResponse(
     val memberCount: Int? = null,
     val activeMemberCount: Int? = null,
     val kpis: ScopeKpisDto? = null,
-    val gto: GtoDto? = null,
     val sankey: SankeyDto? = null,
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,

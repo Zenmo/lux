@@ -83,7 +83,6 @@ class ResultsDataMapperTest {
             CarrierBalanceDto(carrier = "ELECTRICITY", series_kW = listOf(10.0, -5.0, 0.0), resolution_h = 0.25),
             CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
         ),
-        gto = GtoDto(scope = "MODEL", memberCount = 7, gtoDelivery_kW = 900.0),
         gridConnections = listOf(
             ResultsGridConnectionDto(id = "GC-1", scope = "GRIDCONNECTION", active = true, type = "Company", peakDelivery_kW = 42.0),
             ResultsGridConnectionDto(id = "GC-2", scope = "GRIDCONNECTION", active = false),
@@ -131,7 +130,6 @@ class ResultsDataMapperTest {
         assertEquals(listOf(10.0, -5.0, 0.0), results.carrierBalances[0].series_kW.toList())
         assertEquals(0.25, results.carrierBalances[0].resolution_h)
         assertEquals(24.0, results.carrierBalances[1].resolution_h)
-        assertEquals(7, results.gto?.memberCount)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
         assertEquals(42.0, results.gridConnections[0].peakDelivery_kW)
         assertNull(results.gridConnections[1].peakDelivery_kW)
@@ -150,7 +148,6 @@ class ResultsDataMapperTest {
         assertNull(results.timeParameters.startYear)
         assertNull(results.co2)
         assertNull(results.costs)
-        assertNull(results.gto)
         assertNull(results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.netLoad.total.kW)
         assertEquals(0.0, results.netLoad.total.hours)
@@ -162,8 +159,8 @@ class ResultsDataMapperTest {
         val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
-        // A single connection cannot answer GTO, and carries no connection table.
-        assertEquals(listOf("gto", "gridConnections"), results.scope.notApplicable.toList())
+        // A single connection carries no connection table.
+        assertEquals(listOf("gridConnections"), results.scope.notApplicable.toList())
     }
 
     @Test

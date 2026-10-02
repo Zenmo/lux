@@ -1,9 +1,7 @@
 package energy.lux.uiservices.results;
-import static com.anylogic.engine.Utilities.roundToInt;
 
 import tools.jackson.databind.ObjectMapper;
 import energy.lux.engine.*;
-import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.*;
 import energy.lux.engine.gridconnections.*;
@@ -105,9 +103,6 @@ public final class RapidRunSerializer {
         // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
         // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
         root.putAll(scopeBlocks(em, r));
-        // GTO at model scope, which reads the whole area as one group. It has the same shape as the coop block
-        // on /coop, so the chart has data as soon as the results panel opens.
-        root.put("gto", modelGtoOf(em, r, em.p_timeParameters));
 
         List<Object> gcs = new ArrayList<>();
         for (GridConnection gc : em.c_gridConnections) {
@@ -158,10 +153,8 @@ public final class RapidRunSerializer {
      * <ul>
      *   <li>{@code kpis} — model scope reads the {@code EnergyModel.v_*} fields; a GridConnection has no such
      *       fields and its equivalents come off {@code r} (see {@link #rapidRunKpis}).</li>
-     *   <li>{@code gto} — {@link #modelGtoOf} sums the individual peaks of every GridConnection in the model,
-     *       so it is meaningful for the area and for a coop, and degenerate for a single connection.</li>
      *   <li>{@code connection}/{@code total} costs — the original defines those at GRIDCONNECTION scope only
-     *       ({@link #gcCostsOf}), which is the mirror image of the same asymmetry.</li>
+     *       ({@link #gcCostsOf}).</li>
      * </ul>
      *
      * @param em the model, for catalogue constants only
@@ -239,75 +232,6 @@ public final class RapidRunSerializer {
         m.put("detailed", gc.p_owner != null ? Boolean.valueOf(gc.p_owner.p_detailedCompany) : null);
         m.put("vehicleCount", gc.c_vehicleAssets.size());
         m.put("evCount", gc.c_electricVehicles.size());
-    }
-
-    /**
-     * G5-B1 — the MODEL-scope {@code gto} block, the same nine fields {@link #coopDetailMap} emits for a
-     * selection coop, computed over the whole area. ChartGTO's headless case
-     * ({@code ChartGTO/Functions.java} f_setGTOBarChart_noOriginalRapidRun r.163-216) needs four quantities per
-     * direction, and all four are readable from the model's own rapid-run data:
-     *
-     * <ul>
-     *   <li>the GTO itself (group transport requirement) — the load-duration curve read at the source's own
-     *       index, VERBATIM from {@code EnergyCoop.f_getGroupContractDeliveryCapacity_kW} (EnergyCoop.java:811)
-     *       and {@code f_getGroupContractFeedinCapacity_kW} (:822). Those two are pure functions of
-     *       (rapidRunData, timeParameters) — they read no coop state — so reading them over the model's curve is
-     *       the same arithmetic on a bigger group, not a new formula. Copied rather than called because they are
-     *       instance methods on {@link EnergyCoop} and the frozen-physics rule forbids reshaping ported code;
-     *       the copy carries the source lines it came from.</li>
-     *   <li>the SUM of the individual peaks — the loop of {@code f_getCumulativeIndividualGCValues}
-     *       (EnergyCoop.java:859-860) over the members, here over every ACTIVE connection of the model
-     *       (an inactive connection has no {@code v_rapidRunData}).</li>
-     *   <li>the COLLECTIVE peak and the contracted capacity — straight off the model's own rapid-run data,
-     *       exactly as the coop block reads them off the coop's.</li>
-     * </ul>
-     *
-     * <p>{@code hasOriginalRun} is faithfully {@code false}: the model scope has no
-     * {@code v_originalRapidRunData} baseline, which is precisely the "noOriginalRapidRun" case the chart draws.
-     */
-    private Map<String, Object> modelGtoOf(EnergyModel em, J_RapidRunData r, J_TimeParameters tp) {
-        Map<String, Object> gto = new LinkedHashMap<>();
-        gto.put("hasOriginalRun", false);
-        gto.put("scope", "MODEL");
-        putD(gto, "gtoDelivery_kW", groupContractDelivery_kW(r, tp));
-        putD(gto, "gtoFeedin_kW", groupContractFeedin_kW(r, tp));
-        double sumDelivery = 0, sumFeedin = 0;
-        int members = 0;
-        for (GridConnection gc : em.c_gridConnections) {
-            J_RapidRunData gr = gc.getRapidRunData();
-            if (gr == null) continue; // inactive: no rapid-run results, same skip the coop loop makes
-            sumDelivery += gr.getPeakDelivery_kW();
-            sumFeedin += gr.getPeakFeedin_kW();
-            members++;
-        }
-        gto.put("memberCount", members);
-        putD(gto, "peakIndividualDelivery_kW", sumDelivery);
-        putD(gto, "peakIndividualFeedin_kW", sumFeedin);
-        putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
-        putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
-        putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
-        putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
-        return gto;
-    }
-
-    /** VERBATIM copy of {@code EnergyCoop.f_getGroupContractDeliveryCapacity_kW} (EnergyCoop.java:811-820). */
-    public static double groupContractDelivery_kW(J_RapidRunData r, J_TimeParameters tp) {
-        com.anylogic.engine.analysis.DataSet curve = r.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
-        int arraySize = curve.size();
-        if (arraySize < 8760 / tp.getTimeStep_h()) {
-            return 0.0; // "less than a full year long" — the source traces and returns zero
-        }
-        return Math.max(0, curve.getY(roundToInt(0.25 * 35 / tp.getTimeStep_h())));
-    }
-
-    /** VERBATIM copy of {@code EnergyCoop.f_getGroupContractFeedinCapacity_kW} (EnergyCoop.java:822-831). */
-    public static double groupContractFeedin_kW(J_RapidRunData r, J_TimeParameters tp) {
-        com.anylogic.engine.analysis.DataSet curve = r.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
-        int arraySize = curve.size();
-        if (arraySize < 8760 / tp.getTimeStep_h()) {
-            return 0.0;
-        }
-        return -Math.min(0, curve.getY(arraySize - roundToInt(0.25 * 35 / tp.getTimeStep_h())));
     }
 
     /** L4.4 — compact per-node summary (map coloring): id/topology + the node's own rapid-run scalars. */

@@ -98,7 +98,7 @@ public class GridNodeResultsDataTest {
 
         for (String field : new String[] {
             "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
-            "gto", "gridConnections", "connectionCosts", "totalCosts",
+            "gridConnections", "connectionCosts", "totalCosts",
         }) {
             assertTrue(Arrays.asList(results.getScope().getNotApplicable()).contains(field),
                     field + " is not answerable at node scope and has to say so");
