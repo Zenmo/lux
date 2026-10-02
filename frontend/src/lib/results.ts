@@ -114,16 +114,6 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.gto",
     },
-    {
-        id: "gelijktijdigheid",
-        titleKey: "results.chartTitle.gelijktijdigheid",
-        labelKey: "results.chart.gelijktijdigheid",
-        mode: "energy",
-        chartType: null,
-        source: "ChartGelijktijdigheid",
-        available: true,
-        noteKey: "results.chartNote.gelijktijdigheid",
-    },
 
     // --- Financial ---
     {
@@ -184,14 +174,7 @@ export const CHARTS: readonly ChartDef[] = [
 const DEFAULT_CHART_SELECTION: Readonly<
     Record<ResultsMode, readonly string[]>
 > = {
-    energy: [
-        "profielen",
-        "aansluitingen",
-        "netbelasting",
-        "sankey",
-        "gto",
-        "gelijktijdigheid",
-    ],
+    energy: ["profielen", "aansluitingen", "netbelasting", "sankey", "gto"],
     economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
     sustainability: ["co2"],
 } as const

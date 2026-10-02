@@ -79,7 +79,6 @@
         hasAssetFlows,
         weekDaySlice,
         gtoOption,
-        gelijktijdigheidOption,
         gtoSaving,
         seriesName,
         weekMembersOption,
@@ -1544,7 +1543,6 @@
     })
     const FIXED_R: Readonly<Record<string, number>> = {
         gto: 0.5,
-        gelijktijdigheid: 0.45,
         co2: 0.5,
         energyCosts: 0.5,
         connectionCosts: 0.5,
@@ -2293,25 +2291,6 @@
                             height={chartH("gto")}
                             label="GTO"
                         />
-                    {/if}
-                {:else if sel.chart === "gelijktijdigheid"}
-                    {#if !data.gelijktijdigheid}
-                        <p class="rc-empty__note">
-                            {t("results.gelijk.empty")}
-                        </p>
-                    {:else}
-                        <ChartPanel
-                            build={() =>
-                                gelijktijdigheidOption(data.gelijktijdigheid)}
-                            height={chartH("gelijktijdigheid")}
-                            label={t("results.chartTitle.gelijktijdigheid")}
-                        />
-                        <p class="rc-note">
-                            {t("results.gelijk.note")}
-                            {#if data.gelijktijdigheid.batteryPresent}{t(
-                                    "results.gelijk.battery",
-                                )}{/if}
-                        </p>
                     {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}

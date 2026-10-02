@@ -2553,9 +2553,9 @@ export function dayFlowsOption(
     )
 }
 
-// ── GTO and gelijktijdigheid ─────────────────────────────────────────────────────────────────────────────────
-// The engine serializes both at MODEL scope (`/results.gto` and `/results.gelijktijdigheid`), with the same
-// keys as the coop block on `/coop` — one builder serves both scopes.
+// ── GTO ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// The engine sends GTO at model scope (`/results.gto`) with the same keys as the coop block on `/coop`.
+// One builder serves both scopes.
 
 /** `/results.gto` payload shape. */
 export interface GtoData {
@@ -2570,15 +2570,6 @@ export interface GtoData {
     peakCollectiveFeedin_kW?: number | null
     contractedDelivery_kW?: number | null
     contractedFeedin_kW?: number | null
-}
-
-/** `/results.gelijktijdigheid` payload shape. */
-export interface GelijktijdigheidData {
-    productionTotal_MWh?: number | null
-    import_MWh?: number | null
-    export_MWh?: number | null
-    totalCustomerDelivery_MWh?: number | null
-    batteryPresent?: boolean
 }
 
 const num = (value: number | null | undefined): number =>
@@ -2681,92 +2672,6 @@ export function gtoOption(gto: GtoData | null | undefined) {
                 data: feedin,
                 itemStyle: { color: cssVar("--dv-pv"), decal: decal(1) },
                 barMaxWidth: 40,
-            },
-        ],
-    }
-}
-
-/**
- * The year's electricity balance as bars — generation, import, export and customer delivery.
- * `totalCustomerDelivery_MWh` is genuinely 0 in this mode (its accumulator is only filled on the live-step
- * path, never on the rapid-run path), so it is shown with that explanation rather than hidden.
- */
-export function gelijktijdigheidOption(
-    gelijk: GelijktijdigheidData | null | undefined,
-) {
-    const gelijkSafe = gelijk ?? {}
-    const rows = [
-        {
-            label: t("common.generation"),
-            value: num(gelijkSafe.productionTotal_MWh),
-            color: cssVar("--dv-pv"),
-        },
-        {
-            label: t("common.import"),
-            value: num(gelijkSafe.import_MWh),
-            color: cssVar("--dv-cat-4"),
-        },
-        {
-            label: t("common.export"),
-            value: num(gelijkSafe.export_MWh),
-            color: cssVar("--dv-cat-2"),
-        },
-        {
-            label: t("chart.gelijk.customerDelivery"),
-            value: num(gelijkSafe.totalCustomerDelivery_MWh),
-            color: cssVar("--dv-cat-6"),
-        },
-    ]
-    const mwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: {
-            left: Y_NAME_ROOM,
-            right: 20,
-            top: 20,
-            bottom: 24,
-            containLabel: true,
-        },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (point: { name: string; value: number }) =>
-                `${point.name}: ${mwh(point.value)}`,
-        },
-        xAxis: {
-            type: "category",
-            data: rows.map((row) => row.label),
-            ...axisBase(),
-            splitLine: { show: false },
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                interval: 0,
-            },
-        },
-        yAxis: {
-            type: "value",
-            min: 0,
-            ...yUnit(
-                t("chart.axis.mwhPerYear"),
-                labelRoomFor(Math.max(...rows.map((row) => row.value)), nlInt),
-            ),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: nlInt,
-            },
-        },
-        series: [
-            {
-                type: "bar",
-                barMaxWidth: 56,
-                data: rows.map((row, i) => ({
-                    value: row.value,
-                    itemStyle: { color: row.color, decal: decal(i) },
-                })),
             },
         ],
     }

@@ -79,11 +79,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.gto.read",
         source: "info.gto.source",
     },
-    gelijktijdigheid: {
-        what: "info.gelijktijdigheid.what",
-        read: "info.gelijktijdigheid.read",
-        source: "info.gelijktijdigheid.source",
-    },
     sankey: {
         what: "info.sankey.what",
         read: "info.sankey.read",

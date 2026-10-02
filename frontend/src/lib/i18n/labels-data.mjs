@@ -120,11 +120,6 @@ export const LABELS = {
         nl: "CO2 Uitstoot",
         en: "CO2 emissions",
     },
-    /** lux2 — ChartGelijktijdigheid has no OL_ChartTypes entry */
-    "results.chart.gelijktijdigheid": {
-        nl: "Gelijktijdigheid",
-        en: "Coincidence",
-    },
     /** lux2 — KPISUMMARY is in no remake mode list; the tiles live in the always-on strip */
     "results.chart.kpiSummary": {
         nl: "Kengetallen",
@@ -1254,18 +1249,6 @@ export const LABELS = {
         nl: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: de negen getallen komen uit het /results.gto-blok van de engine, in de model-scope waarin het gebied één groep is. Er is op modelniveau geen baseline-run, dus de vergelijking met een “originele” run die het origineel dan toont, bestaat hier niet — precies het geval dat deze grafiek tekent.",
         en: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: the nine numbers come from the engine's /results.gto block, in the model scope where the area is one group. There is no baseline run at model level, so the comparison with an “original” run that the original then shows does not exist here — exactly the case this chart draws.",
     },
-    "info.gelijktijdigheid.what": {
-        nl: "De elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de eigen opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.",
-        en: "The electricity balance over the year: generation, import and export side by side — how much of the own generation lands inside the area at the same moment and how much goes onto the grid.",
-    },
-    "info.gelijktijdigheid.read": {
-        nl: "Vergelijk de opwek-staaf met de export-staaf: wat niet geëxporteerd wordt, is in het gebied zelf gebruikt op het moment dat het werd opgewekt. Klantlevering staat getrouw op 0 — zie de bronregel hieronder.",
-        en: "Compare the generation bar with the export bar: what is not exported was used inside the area at the moment it was generated. Customer delivery faithfully reads 0 — see the source line below.",
-    },
-    "info.gelijktijdigheid.source": {
-        nl: "AnyLogic ChartGelijktijdigheid (f_setElectricityBalanceChartYear). Faithful: de vier jaartotalen en de batterij-vlag komen uit het /results.gelijktijdigheid-blok. De teller “klantlevering” vult de engine alleen in het live-stappad en nooit in de jaarloop (EnergyCoop.java:793); die 0 is bewaard brongedrag, geen ontbrekende meting.",
-        en: "AnyLogic ChartGelijktijdigheid (f_setElectricityBalanceChartYear). Faithful: the four year totals and the battery flag come from the /results.gelijktijdigheid block. The counter “customer delivery” is only filled by the engine on the live step path and never in the year loop (EnergyCoop.java:793); that 0 is preserved source behaviour, not a missing measurement.",
-    },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "The yearly energy flows from source to consumption per carrier: self-consumption, import per carrier and export.",
@@ -1476,10 +1459,6 @@ export const LABELS = {
     "common.consumption": {
         nl: "Verbruik",
         en: "Consumption",
-    },
-    "common.generation": {
-        nl: "Opwek",
-        en: "Generation",
     },
     "common.import": {
         nl: "Import",
@@ -1864,10 +1843,6 @@ export const LABELS = {
     "chart.gto.contracted": {
         nl: "Gecontracteerd",
         en: "Contracted",
-    },
-    "chart.gelijk.customerDelivery": {
-        nl: "Klantlevering",
-        en: "Customer delivery",
     },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
@@ -2458,18 +2433,6 @@ export const LABELS = {
         nl: "{pct} % minder dan de som van de losse pieken",
         en: "{pct} % less than the sum of the individual peaks",
     },
-    "results.gelijk.empty": {
-        nl: "Geen gelijktijdigheid-blok in deze payload.",
-        en: "No coincidence block in this payload.",
-    },
-    "results.gelijk.note": {
-        nl: "Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.",
-        en: "Customer delivery is faithfully 0 here: the engine only fills that counter on the live step path, never in the year loop (EnergyCoop.java:793). That is preserved source behaviour, not a missing measurement.",
-    },
-    "results.gelijk.battery": {
-        nl: "Er is een batterij actief in dit scenario.",
-        en: "A battery is active in this scenario.",
-    },
     "results.conn.noTariffsTitle": {
         nl: "Geen nettarieven voor de netbeheerder van dit gebied.",
         en: "No grid tariffs for the grid operator of this area.",
@@ -2702,10 +2665,6 @@ export const LABELS = {
         nl: "GTO — groepstransportopgave",
         en: "GTO — group transport requirement",
     },
-    "results.chartTitle.gelijktijdigheid": {
-        nl: "Gelijktijdigheid",
-        en: "Coincidence",
-    },
     "results.chartTitle.capexOpex": {
         nl: "CAPEX & OPEX",
         en: "CAPEX & OPEX",
@@ -2749,10 +2708,6 @@ export const LABELS = {
     "results.chartNote.gto": {
         nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.",
         en: "How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and feed-in.",
-    },
-    "results.chartNote.gelijktijdigheid": {
-        nl: "Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.",
-        en: "Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid.",
     },
     "results.chartNote.capexOpex": {
         nl: "Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.",

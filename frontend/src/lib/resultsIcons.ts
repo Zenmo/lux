@@ -13,8 +13,6 @@ const PATHS: Readonly<Record<string, string>> = {
     flows: '<rect x="2.6" y="5" width="2.6" height="14" rx="0.9" fill="currentColor" stroke="none"/><path d="M5.8 8.4c5.6 0 6.2-3 11.4-3M5.8 15.6c5.6 0 6.2 3 11.4 3"/><path d="m15.2 3.4 2.6 2-2.6 2M15.2 14.6l2.6 2-2.6 2"/><rect x="19.4" y="3.6" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="19.4" y="14.8" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/>',
     devices:
         '<rect x="4" y="2.8" width="16" height="18.4" rx="2.4"/><path d="M4 8.2h16"/><circle cx="7.6" cy="5.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="10.8" cy="5.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="12" cy="14.8" r="4"/>',
-    simultaneity:
-        '<circle cx="8.8" cy="12" r="6"/><circle cx="15.2" cy="12" r="6"/><path fill="currentColor" fill-opacity="0.34" stroke="none" d="M12 6.9a6 6 0 0 0 0 10.2 6 6 0 0 0 0-10.2Z"/>',
     gta: '<path d="M3.2 4.8h17.6"/><path d="M7 4.8v4M12 4.8v4M17 4.8v4"/><circle cx="7" cy="12.4" r="2.4"/><circle cx="12" cy="12.4" r="2.4"/><circle cx="17" cy="12.4" r="2.4"/><path d="M7 14.8v4.4M12 14.8v4.4M17 14.8v4.4"/>',
     capex: '<path d="M2.8 9.4 12 4.2l9.2 5.2"/><path d="M5.8 11.4v6.4M10 11.4v6.4M14 11.4v6.4M18.2 11.4v6.4"/><path d="M3.4 20.2h17.2"/>',
     connection:
