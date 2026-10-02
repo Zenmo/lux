@@ -234,20 +234,22 @@
 
     // Voltage encoding, colourblind-safe: colour + width + dash together carry the voltage class.
     // [voltage V, label, colour token, width, dash]. Values live in dataviz-tokens.css palette 2; width and
-    // dash are the companion cues that rescue the two deuteranopia collapses inside this ramp.
+    // dash are the companion cues that rescue the two deuteranopia collapses inside this ramp. The widths
+    // are hairlines on purpose — cables cross every building, so they read as a network over the map and
+    // not as a layer of their own.
     /** [voltage V, label, colour token, width, dash] */
     type VoltageClass = [number, string, string, number, number[] | null]
     const VCLASS: VoltageClass[] = [
-        [0, t("map.vclass.unknown"), "--dv-vclass-unknown", 1.0, [2, 4]],
-        [3000, "3 kV", "--dv-vclass-3kv", 1.5, null],
-        [10000, "10 kV", "--dv-vclass-10kv", 2.0, null],
-        [20000, "20 kV", "--dv-vclass-20kv", 2.5, null],
-        [30000, "30 kV", "--dv-vclass-30kv", 2.8, null],
-        [50000, "50 kV", "--dv-vclass-50kv", 3.0, [10, 4]],
-        [110000, "110 kV", "--dv-vclass-110kv", 3.5, [10, 4]],
-        [150000, "150 kV", "--dv-vclass-150kv", 4.0, [10, 4]],
-        [220000, "220 kV", "--dv-vclass-220kv", 5.0, [16, 6]],
-        [380000, "380 kV", "--dv-vclass-380kv", 6.0, [16, 6]],
+        [0, t("map.vclass.unknown"), "--dv-vclass-unknown", 0.8, [2, 4]],
+        [3000, "3 kV", "--dv-vclass-3kv", 1.0, null],
+        [10000, "10 kV", "--dv-vclass-10kv", 1.3, null],
+        [20000, "20 kV", "--dv-vclass-20kv", 1.6, null],
+        [30000, "30 kV", "--dv-vclass-30kv", 2.0, null],
+        [50000, "50 kV", "--dv-vclass-50kv", 2.2, [10, 4]],
+        [110000, "110 kV", "--dv-vclass-110kv", 2.6, [10, 4]],
+        [150000, "150 kV", "--dv-vclass-150kv", 3.0, [10, 4]],
+        [220000, "220 kV", "--dv-vclass-220kv", 3.6, [16, 6]],
+        [380000, "380 kV", "--dv-vclass-380kv", 4.2, [16, 6]],
     ]
     // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
     // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
@@ -1010,7 +1012,7 @@
                 },
                 paint: {
                     "line-color": dv("--dv-marker-attach"),
-                    "line-width": 1.2,
+                    "line-width": 1.0,
                     "line-opacity": 0.7,
                     "line-dasharray": [1, 2],
                 },
