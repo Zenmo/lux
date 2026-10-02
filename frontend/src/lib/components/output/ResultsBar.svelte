@@ -346,20 +346,6 @@
                 when: () => capFeed != null && capFeed > 0,
             },
             {
-                labelKey: "results.gto.delivery",
-                chart: "gto",
-                view: null,
-                whereKey: "results.chart.gto",
-                when: () => !!data.gto,
-            },
-            {
-                labelKey: "results.gto.saving",
-                chart: "gto",
-                view: null,
-                whereKey: "results.chart.gto",
-                when: () => !!data.gto,
-            },
-            {
                 labelKey: "results.costs.importCosts",
                 chart: "energyCosts",
                 view: null,

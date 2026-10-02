@@ -211,7 +211,6 @@ const Y_NAME_ROOM = Y_NAME_AIR - Y_NAME_PAD + Y_NAME_BOX
 const nameGapFor = (labelRoom: number): number =>
     labelRoom + Y_NAME_AIR - Y_NAME_PAD
 const withNameRoom = (labelRoom: number): number => labelRoom + Y_NAME_ROOM
-/** The tick-label format those two axes use, named so the measurement and the axis cannot drift apart. */
 const nlInt = (value: number): string =>
     value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
 function yUnit(name: string, labelRoom: number) {
@@ -226,17 +225,6 @@ function yUnit(name: string, labelRoom: number) {
         },
     }
 }
-/**
- * The same pair, for the two grids that size their own margin (`containLabel`).
- *
- * There the label room is not a number in this file — ECharts measures the drawn labels and grows the
- * margin to fit them — so a static `nameGap` cannot be right: too small and the word lands on the numbers,
- * too large and it falls off the left edge of the canvas. Measuring the widest label the axis can draw
- * gives the same number ECharts will arrive at, close enough to place the word against.
- *
- * `max` is the top of the data, and a tick label is a round number at or below it, so its formatted width
- * is an upper bound on every tick — which is the direction that is safe to be wrong in.
- */
 let measureCtx: CanvasRenderingContext2D | null | undefined
 function textWidth(text: string): number {
     if (measureCtx === undefined) {
@@ -250,9 +238,6 @@ function textWidth(text: string): number {
 }
 /** ECharts' own gap between the tick labels of a value axis and its line. */
 const AXIS_LABEL_GAP = 8
-/** The tick-label room of a value axis whose grid measures itself, as `yUnit`'s second argument wants it. */
-const labelRoomFor = (max: number, format: (value: number) => string): number =>
-    textWidth(format(max)) + AXIS_LABEL_GAP
 
 /**
  * THE UNIT, PULLED UP AGAINST THE NUMBERS IT NAMES (Auke).
@@ -278,8 +263,7 @@ const labelRoomFor = (max: number, format: (value: number) => string): number =>
  * the canvas it slides the whole grid inwards to rescue it. That is left on deliberately — it is the net
  * under this arithmetic, and once the arithmetic is right it has nothing to do.
  *
- * A `containLabel` grid is left alone: there the margin is ECharts' to size, and the two axes that sit in
- * one already measure themselves where they are built (`labelRoomFor`).
+ * A `containLabel` grid is left alone: there the margin is ECharts' to size.
  */
 export function fitYUnits<T>(option: T): T {
     const opt = option as unknown as Record<string, unknown>
@@ -2553,146 +2537,8 @@ export function dayFlowsOption(
     )
 }
 
-// ── GTO ──────────────────────────────────────────────────────────────────────────────────────────────────────
-// The engine sends GTO at model scope (`/results.gto`) with the same keys as the coop block on `/coop`.
-// One builder serves both scopes.
-
-/** `/results.gto` payload shape. */
-export interface GtoData {
-    hasOriginalRun?: boolean
-    scope?: string
-    memberCount?: number
-    gtoDelivery_kW?: number | null
-    gtoFeedin_kW?: number | null
-    peakIndividualDelivery_kW?: number | null
-    peakIndividualFeedin_kW?: number | null
-    peakCollectiveDelivery_kW?: number | null
-    peakCollectiveFeedin_kW?: number | null
-    contractedDelivery_kW?: number | null
-    contractedFeedin_kW?: number | null
-}
-
 const num = (value: number | null | undefined): number =>
     typeof value === "number" && Number.isFinite(value) ? value : 0
-
-/**
- * GTO: four quantities side by side, per direction (offtake / feed-in) — the group assignment (GTO), the sum
- * of individual peaks, the coincident peak, and the contracted capacity. The difference between the first two
- * IS the point of the chart: how much capacity is saved by contracting the connections as one group.
- */
-export function gtoOption(gto: GtoData | null | undefined) {
-    const gtoSafe = gto ?? {}
-    const cats = [
-        t("chart.gto.group"),
-        t("chart.gto.sumIndividual"),
-        t("chart.gto.coincidentPeak"),
-        t("chart.gto.contracted"),
-    ]
-    const delivery = [
-        num(gtoSafe.gtoDelivery_kW),
-        num(gtoSafe.peakIndividualDelivery_kW),
-        num(gtoSafe.peakCollectiveDelivery_kW),
-        num(gtoSafe.contractedDelivery_kW),
-    ]
-    const feedin = [
-        num(gtoSafe.gtoFeedin_kW),
-        num(gtoSafe.peakIndividualFeedin_kW),
-        num(gtoSafe.peakCollectiveFeedin_kW),
-        num(gtoSafe.contractedFeedin_kW),
-    ]
-    const kw = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} kW`
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: {
-            left: Y_NAME_ROOM,
-            right: 20,
-            top: 30,
-            bottom: 30,
-            containLabel: true,
-        },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (
-                params: Array<{
-                    seriesName: string
-                    value: number
-                    axisValue: string
-                }>,
-            ) =>
-                `${params[0]?.axisValue ?? ""}<br/>`
-                + params
-                    .map((point) => `${point.seriesName}: ${kw(point.value)}`)
-                    .join("<br/>"),
-        },
-        xAxis: {
-            type: "category",
-            data: cats,
-            ...axisBase(),
-            splitLine: { show: false },
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                interval: 0,
-            },
-        },
-        yAxis: {
-            type: "value",
-            min: 0,
-            ...yUnit(
-                "kW",
-                labelRoomFor(Math.max(...delivery, ...feedin), nlInt),
-            ),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: nlInt,
-            },
-        },
-        series: [
-            {
-                name: "afname",
-                type: "bar",
-                data: delivery,
-                itemStyle: { color: cssVar("--dv-cat-4"), decal: decal(0) },
-                barMaxWidth: 40,
-            },
-            {
-                name: "teruglevering",
-                type: "bar",
-                data: feedin,
-                itemStyle: { color: cssVar("--dv-pv"), decal: decal(1) },
-                barMaxWidth: 40,
-            },
-        ],
-    }
-}
-
-/**
- * The reading that makes the GTO chart worth having: how many kW (and %) the group assignment saves versus
- * the sum of the individual peaks. Positive = a saving from coincidence.
- */
-export function gtoSaving(gto: GtoData | null | undefined): {
-    kW: number
-    pct: number
-} {
-    const gtoSafe = gto ?? {}
-    const individual = num(gtoSafe.peakIndividualDelivery_kW)
-    const group = num(gtoSafe.gtoDelivery_kW)
-    return {
-        kW: individual - group,
-        pct: individual > 0 ? (1 - group / individual) * 100 : 0,
-    }
-}
 
 // ==============================================================================================================
 // PROFIELEN and TOTALEN, as two thin re-readings of blocks the payload already carries (the week slices, and

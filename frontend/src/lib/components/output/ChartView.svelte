@@ -78,8 +78,6 @@
         totalCostsOption,
         hasAssetFlows,
         weekDaySlice,
-        gtoOption,
-        gtoSaving,
         seriesName,
         weekMembersOption,
         dayMembersOption,
@@ -190,19 +188,12 @@
     )
     // The two cost charts of one connection say it in their own branch below.
     const scopeGap = $derived<{ title: LabelKey; note: LabelKey } | null>(
-        !scopeDead.has(sel.chart)
-            ? null
-            : scopeKind === "node"
-              ? {
-                    title: "rc.scopeDead.nodeTitle",
-                    note: "rc.scopeDead.nodeNote",
-                }
-              : sel.chart === "gto"
-                ? {
-                      title: "rc.scopeDead.groupTitle",
-                      note: "rc.scopeDead.groupNote",
-                  }
-                : null,
+        scopeDead.has(sel.chart) && scopeKind === "node"
+            ? {
+                  title: "rc.scopeDead.nodeTitle",
+                  note: "rc.scopeDead.nodeNote",
+              }
+            : null,
     )
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
@@ -850,38 +841,6 @@
                 })
             }
             return rows
-        }
-        if (c === "gto" && data.gto) {
-            const sv = gtoSaving(data.gto)
-            return [
-                {
-                    label: t("results.gto.delivery"),
-                    value: fmt1f(data.gto.gtoDelivery_kW),
-                    unit: "kW",
-                    featured: true,
-                },
-                {
-                    label: t("chart.gto.sumIndividual"),
-                    value: fmt1f(data.gto.peakIndividualDelivery_kW),
-                    unit: "kW",
-                    featured: true,
-                },
-                {
-                    label: t("chart.gto.coincidentPeak"),
-                    value: fmt1f(data.gto.peakCollectiveDelivery_kW),
-                    unit: "kW",
-                    featured: true,
-                },
-                {
-                    label: t("results.gto.saving"),
-                    value: fmt1f(sv.kW),
-                    unit: "kW",
-                    delta: tf("results.gto.savingContext", {
-                        pct: fmt1f(sv.pct),
-                    }),
-                    featured: true,
-                },
-            ]
         }
         if (c === "co2" && co2Carriers.length > 0) {
             const kilograms = co2TotalKg(data.co2, co2Effective)
@@ -1535,7 +1494,6 @@
         return []
     })
     const FIXED_R: Readonly<Record<string, number>> = {
-        gto: 0.5,
         co2: 0.5,
         energyCosts: 0.5,
         connectionCosts: 0.5,
@@ -2275,16 +2233,6 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
-                {:else if sel.chart === "gto"}
-                    {#if !data.gto}
-                        <p class="rc-empty__note">{t("results.gto.empty")}</p>
-                    {:else}
-                        <ChartPanel
-                            build={() => gtoOption(data.gto)}
-                            height={chartH("gto")}
-                            label="GTO"
-                        />
-                    {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}
                         <p class="rc-empty__note">{t("results.co2.noData")}</p>

@@ -235,8 +235,6 @@
         "results.capex.lifetimeTotal",
         "results.capex.lifetimeCatalogue",
         "results.capex.overLifetime",
-        "results.gto.deliveryContext",
-        "results.gto.members",
         "results.conn.notAGc",
         "results.conn.loading",
         "results.conn.loadError"

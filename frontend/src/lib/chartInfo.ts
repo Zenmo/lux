@@ -74,11 +74,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.totalCosts.read",
         source: "info.totalCosts.source",
     },
-    gto: {
-        what: "info.gto.what",
-        read: "info.gto.read",
-        source: "info.gto.source",
-    },
     sankey: {
         what: "info.sankey.what",
         read: "info.sankey.read",

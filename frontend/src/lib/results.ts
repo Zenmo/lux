@@ -104,16 +104,6 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.sankey",
     },
-    {
-        id: "gto",
-        titleKey: "results.chartTitle.gto",
-        labelKey: "results.chart.gto",
-        mode: "energy",
-        chartType: "GTO",
-        source: "ChartGTO",
-        available: true,
-        noteKey: "results.chartNote.gto",
-    },
 
     // --- Financial ---
     {
@@ -174,7 +164,7 @@ export const CHARTS: readonly ChartDef[] = [
 const DEFAULT_CHART_SELECTION: Readonly<
     Record<ResultsMode, readonly string[]>
 > = {
-    energy: ["profielen", "aansluitingen", "netbelasting", "sankey", "gto"],
+    energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
     economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
     sustainability: ["co2"],
 } as const
@@ -222,7 +212,6 @@ export function chartById(id: string): ChartDef | undefined {
  * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
  */
 const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
-    gto: ["gto"],
     connectionCosts: ["connectionCosts"],
     totalCosts: ["totalCosts"],
     // Both of these are the `sankey` block: Flows IS it, and Totals draws its carrier bars from it. The

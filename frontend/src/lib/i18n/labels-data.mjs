@@ -90,11 +90,6 @@ export const LABELS = {
         nl: "Stromen",
         en: "Flows",
     },
-    /** remake — OL_ChartTypes.GTO */
-    "results.chart.gto": {
-        nl: "GTO",
-        en: "GTO",
-    },
     /** remake — OL_ChartTypes.ENERGY_COSTS */
     "results.chart.energyCosts": {
         nl: "Energie kosten",
@@ -1237,18 +1232,6 @@ export const LABELS = {
         nl: "AnyLogic ChartTotalCosts. Faithful: de sommatie (inclusief volgorde) is verbatim; vereist het ENEXIS-tariefblad, dus niet beschikbaar in de woonwijk (LIANDER) — zoals het origineel. Kleuren zijn het LUX-palet in plaats van mediumSeaGreen/deepPink/darkOrange.",
         en: "AnyLogic ChartTotalCosts. Faithful: the summation (including its order) is verbatim; it needs the ENEXIS tariff sheet, so it is not available in the residential area (LIANDER) — as in the original. Colours are the LUX palette instead of mediumSeaGreen/deepPink/darkOrange.",
     },
-    "info.gto.what": {
-        nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (de groepstransportopgave, GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en voor teruglevering.",
-        en: "How much transport capacity the area needs as ONE group (the group transport task, GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and for feed-in.",
-    },
-    "info.gto.read": {
-        nl: "De GTO is de opgave die uit de duurkromme van de groep volgt. Het verschil met “som losse pieken” is de winst door gelijktijdigheid: niet iedereen piekt op hetzelfde moment, dus de groep heeft minder aansluitvermogen nodig dan de leden bij elkaar opgeteld.",
-        en: "The GTO is the requirement that follows from the load-duration curve of the group. The difference with “sum of individual peaks” is the gain from coincidence: not everyone peaks at the same moment, so the group needs less connection capacity than its members added up.",
-    },
-    "info.gto.source": {
-        nl: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: de negen getallen komen uit het /results.gto-blok van de engine, in de model-scope waarin het gebied één groep is. Er is op modelniveau geen baseline-run, dus de vergelijking met een “originele” run die het origineel dan toont, bestaat hier niet — precies het geval dat deze grafiek tekent.",
-        en: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: the nine numbers come from the engine's /results.gto block, in the model scope where the area is one group. There is no baseline run at model level, so the comparison with an “original” run that the original then shows does not exist here — exactly the case this chart draws.",
-    },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "The yearly energy flows from source to consumption per carrier: self-consumption, import per carrier and export.",
@@ -1828,22 +1811,6 @@ export const LABELS = {
         nl: "MWh/jaar",
         en: "MWh/year",
     },
-    "chart.gto.group": {
-        nl: "GTO (groep)",
-        en: "GTO (group)",
-    },
-    "chart.gto.sumIndividual": {
-        nl: "Som losse pieken",
-        en: "Sum of individual peaks",
-    },
-    "chart.gto.coincidentPeak": {
-        nl: "Gelijktijdige piek",
-        en: "Coincident peak",
-    },
-    "chart.gto.contracted": {
-        nl: "Gecontracteerd",
-        en: "Contracted",
-    },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
     "period.year.note": {
@@ -2409,30 +2376,6 @@ export const LABELS = {
         nl: "/jaar",
         en: "/year",
     },
-    "results.gto.empty": {
-        nl: "Geen GTO-blok in deze payload.",
-        en: "No GTO block in this payload.",
-    },
-    "results.gto.delivery": {
-        nl: "GTO afname",
-        en: "GTO offtake",
-    },
-    "results.gto.deliveryContext": {
-        nl: "groepsopgave uit de duurkromme",
-        en: "group requirement from the load-duration curve",
-    },
-    "results.gto.members": {
-        nl: "{n} aansluitingen",
-        en: "{n} grid connections",
-    },
-    "results.gto.saving": {
-        nl: "Winst door gelijktijdigheid",
-        en: "Gain from coincidence",
-    },
-    "results.gto.savingContext": {
-        nl: "{pct} % minder dan de som van de losse pieken",
-        en: "{pct} % less than the sum of the individual peaks",
-    },
     "results.conn.noTariffsTitle": {
         nl: "Geen nettarieven voor de netbeheerder van dit gebied.",
         en: "No grid tariffs for the grid operator of this area.",
@@ -2661,10 +2604,6 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.gto": {
-        nl: "GTO — groepstransportopgave",
-        en: "GTO — group transport requirement",
-    },
     "results.chartTitle.capexOpex": {
         nl: "CAPEX & OPEX",
         en: "CAPEX & OPEX",
@@ -2704,10 +2643,6 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
-    },
-    "results.chartNote.gto": {
-        nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.",
-        en: "How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and feed-in.",
     },
     "results.chartNote.capexOpex": {
         nl: "Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.",
@@ -4280,14 +4215,6 @@ export const LABELS = {
     "rc.timeBar": {
         nl: "Tijdbalk",
         en: "Time bar",
-    },
-    "rc.scopeDead.groupTitle": {
-        nl: "Deze grafiek is alleen beschikbaar voor: een groep aansluitingen.",
-        en: "This chart is available only for: a group of connections.",
-    },
-    "rc.scopeDead.groupNote": {
-        nl: "Kies het hele gebied, of een pand met meerdere aansluitingen.",
-        en: "Choose the whole area, or a building with several connections.",
     },
     "rc.scopeDead.nodeTitle": {
         nl: "Deze grafiek is niet beschikbaar voor een netstation.",
