@@ -76,7 +76,6 @@
         capexOpexKpis,
         connectionCostsOption,
         totalCostsOption,
-        assetFlowsOption,
         hasAssetFlows,
         weekDaySlice,
         gtoOption,
@@ -1544,7 +1543,6 @@
         return []
     })
     const FIXED_R: Readonly<Record<string, number>> = {
-        apparaten: 0.52,
         gto: 0.5,
         gelijktijdigheid: 0.45,
         co2: 0.5,
@@ -2286,23 +2284,6 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
-                {:else if sel.chart === "apparaten"}
-                    {#if !hasAssetFlows(data.assetFlows)}
-                        <div class="rc-empty">
-                            <p class="rc-empty__title">
-                                {t("results.apparaten.emptyTitle")}
-                            </p>
-                            <p class="rc-empty__note">
-                                {t("results.apparaten.emptyNote")}
-                            </p>
-                        </div>
-                    {:else}
-                        <ChartPanel
-                            build={() => assetFlowsOption(data.assetFlows)}
-                            height={chartH("apparaten")}
-                            label={t("results.chartTitle.apparaten")}
-                        />
-                    {/if}
                 {:else if sel.chart === "gto"}
                     {#if !data.gto}
                         <p class="rc-empty__note">{t("results.gto.empty")}</p>

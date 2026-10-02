@@ -201,7 +201,6 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     aansluitingen: "totals",
     netbelasting: "grid",
     sankey: "flows",
-    apparaten: "devices",
     gto: "gta",
     gelijktijdigheid: "simultaneity",
     capexOpex: "capex",
@@ -409,7 +408,6 @@ export function carrierChoicesFor(
                 lock: null,
             }
         case "netbelasting":
-        case "apparaten":
         case "gto":
         case "gelijktijdigheid":
             return { opts: [carrierOpt("ELECTRICITY")], lock: "ELECTRICITY" }

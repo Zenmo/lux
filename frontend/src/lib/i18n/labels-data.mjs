@@ -120,11 +120,6 @@ export const LABELS = {
         nl: "CO2 Uitstoot",
         en: "CO2 emissions",
     },
-    /** lux2 — the asset-flow breakdown this frontend added on top of ChartProfielen */
-    "results.chart.apparaten": {
-        nl: "Apparaten",
-        en: "Devices",
-    },
     /** lux2 — ChartGelijktijdigheid has no OL_ChartTypes entry */
     "results.chart.gelijktijdigheid": {
         nl: "Gelijktijdigheid",
@@ -1163,18 +1158,6 @@ export const LABELS = {
         nl: 'AnyLogic ChartProfielen. Faithful: de kwartier-reeksen komen rechtstreeks uit de engine; de dag-inzoom is zuivere herindexering van die reeks. Nog NIET gebouwd: "Alle energiedragers" — gemeten in de payload heeft alleen elektriciteit een tijdreeks, de andere dragers hebben alleen jaartotalen en maandwaarden, dus er is niets per kwartier om per drager te stapelen.',
         en: 'AnyLogic ChartProfielen. Faithful: the quarter-hour series come straight from the engine; the day zoom is pure re-indexing of that series. NOT built yet: "All energy carriers" — measured in the payload, only electricity has a time series, the other carriers have only year totals and monthly values, so there is nothing per quarter-hour to stack per carrier.',
     },
-    "info.apparaten.what": {
-        nl: "De elektriciteitsstromen uitgesplitst per apparaat: het jaartotaal (MWh) van elk actief elektrisch apparaat, gesplitst in verbruik en opwek/teruglevering.",
-        en: "The electricity flows broken down per device: the year total (MWh) of every active electrical device, split into consumption and generation/feed-in.",
-    },
-    "info.apparaten.read": {
-        nl: "Elke staaf is het jaartotaal van één apparaatstroom (bv. basisverbruik, opladen EVs, opwek zon/wind). Links de verbruikers, aparte kleur voor opwek/teruglevering. Alleen elektrische stromen — net als de elektriciteits-uitsplitsing van het origineel.",
-        en: "Each bar is the year total of one device flow (e.g. base load, EV charging, solar/wind generation). Consumers on the left, a separate colour for generation/feed-in. Electrical flows only — just like the electricity breakdown of the original.",
-    },
-    "info.apparaten.source": {
-        nl: "AnyLogic ChartProfielen (f_addElectricityFlows_Year). Faithful: de jaartotalen komen uit de per-apparaat-accumulatoren van de engine (am_assetFlowsAccumulators_kW); de labels en de verbruik/opwek-indeling zijn de UI_Results-constanten verbatim. Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartProfielen (f_addElectricityFlows_Year). Faithful: the year totals come from the engine's per-device accumulators (am_assetFlowsAccumulators_kW); the labels and the consumption/generation split are the UI_Results constants verbatim. Colours are the LUX palette.",
-    },
     "info.aansluitingen.what": {
         nl: "Per grid-aansluiting (GridConnection): productie, verbruik, import en export over het jaar, met de piekvermogens.",
         en: "Per grid connection (GridConnection): production, consumption, import and export over the year, with the peak powers.",
@@ -1866,10 +1849,6 @@ export const LABELS = {
         nl: "MWh/jaar",
         en: "MWh/year",
     },
-    "chart.series.supply": {
-        nl: "opwek/teruglevering",
-        en: "generation/feed-in",
-    },
     "chart.gto.group": {
         nl: "GTO (groep)",
         en: "GTO (group)",
@@ -2230,18 +2209,6 @@ export const LABELS = {
     "results.apparaten.emptyNote": {
         nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen.",
         en: "There are no active electrical device flows to break down.",
-    },
-    "results.apparaten.caption1": {
-        nl: "Jaartotaal per apparaat (MWh):",
-        en: "Year total per device (MWh):",
-    },
-    "results.apparaten.caption2": {
-        nl: "en",
-        en: "and",
-    },
-    "results.apparaten.caption3": {
-        nl: ", uitgesplitst uit de elektriciteitsstromen.",
-        en: ", broken out of the electricity flows.",
     },
     "results.tot.legendEmpty": {
         nl: "geen {dir} voor deze drager",
@@ -2731,10 +2698,6 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.apparaten": {
-        nl: "Apparaten",
-        en: "Devices",
-    },
     "results.chartTitle.gto": {
         nl: "GTO — groepstransportopgave",
         en: "GTO — group transport requirement",
@@ -2782,10 +2745,6 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
-    },
-    "results.chartNote.apparaten": {
-        nl: "Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.",
-        en: "The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows.",
     },
     "results.chartNote.gto": {
         nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.",

@@ -39,11 +39,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.profielen.read",
         source: "info.profielen.source",
     },
-    apparaten: {
-        what: "info.apparaten.what",
-        read: "info.apparaten.read",
-        source: "info.apparaten.source",
-    },
     aansluitingen: {
         what: "info.aansluitingen.what",
         read: "info.aansluitingen.read",
