@@ -46,7 +46,6 @@ data class ResultsData(
     /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
     val gto: GtoTotals? = null,
-    val gelijktijdigheid: SimultaneityTotals? = null,
     /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
     /**
@@ -129,7 +128,7 @@ sealed interface ResultsScope {
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
-                "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
+                "gto", "gridConnections", "connectionCosts", "totalCosts",
             )
         }
 
@@ -447,17 +446,6 @@ data class GtoTotals(
     val peakCollectiveFeedin_kW: Double? = null,
     val contractedDelivery_kW: Double? = null,
     val contractedFeedin_kW: Double? = null,
-)
-
-/** ChartGelijktijdigheid — the four year totals plus the battery flag. */
-@JsExport
-@Serializable
-data class SimultaneityTotals(
-    val productionTotal_MWh: Double? = null,
-    val import_MWh: Double? = null,
-    val export_MWh: Double? = null,
-    val totalCustomerDelivery_MWh: Double? = null,
-    val batteryPresent: Boolean = false,
 )
 
 /** One grid connection, as the results column needs it: identity plus the six per-scope totals. */

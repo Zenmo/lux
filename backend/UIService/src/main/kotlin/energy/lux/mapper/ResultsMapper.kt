@@ -40,7 +40,6 @@ class ResultsMapper(
             assetFlows = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.assetFlowsDto(rr, tp) } } ?: emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gto = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.modelGtoDto(energyModel, rr, tp) } },
-            gelijktijdigheid = rapidRunData?.let { builder.modelGelijktijdigheidDto(it) },
             gridConnections = energyModel.c_gridConnections.map { builder.gridConnectionDto(it) },
             gridNodes = energyModel.pop_gridNodes.map { builder.gridNodeDto(it) },
         )
@@ -136,7 +135,6 @@ class ResultsMapper(
                 activeMemberCount = members.count { it.v_isActive },
                 kpis = builder.scopeKpisDto(rapidRunData),
                 gto = builder.coopGtoDto(coop, rapidRunData, timeParameters),
-                gelijktijdigheid = builder.coopGelijktijdigheidDto(coop, rapidRunData),
                 sankey = builder.sankeyDto(rapidRunData),
                 summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
                 winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),

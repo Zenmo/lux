@@ -91,7 +91,6 @@ class ResultsDataMapperTest {
             CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
         ),
         gto = GtoDto(scope = "MODEL", memberCount = 7, gtoDelivery_kW = 900.0),
-        gelijktijdigheid = GelijktijdigheidDto(import_MWh = 500.0, batteryPresent = true),
         gridConnections = listOf(
             ResultsGridConnectionDto(id = "GC-1", scope = "GRIDCONNECTION", active = true, type = "Company", peakDelivery_kW = 42.0),
             ResultsGridConnectionDto(id = "GC-2", scope = "GRIDCONNECTION", active = false),
@@ -143,7 +142,6 @@ class ResultsDataMapperTest {
         assertEquals(0.25, results.carrierBalances[0].resolution_h)
         assertEquals(24.0, results.carrierBalances[1].resolution_h)
         assertEquals(7, results.gto?.memberCount)
-        assertTrue(results.gelijktijdigheid?.batteryPresent == true)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
         assertEquals(42.0, results.gridConnections[0].peakDelivery_kW)
         assertNull(results.gridConnections[1].peakDelivery_kW)
@@ -164,7 +162,6 @@ class ResultsDataMapperTest {
         assertNull(results.co2)
         assertNull(results.costs)
         assertNull(results.gto)
-        assertNull(results.gelijktijdigheid)
         assertNull(results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.netLoad.total.kW)
         assertEquals(0.0, results.netLoad.total.hours)

@@ -30,7 +30,6 @@ object ResultsDataMapper {
         assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
         gto = gto(results.gto),
-        gelijktijdigheid = simultaneity(results.gelijktijdigheid),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
         members = members,
     )
@@ -225,17 +224,6 @@ object ResultsDataMapper {
             peakCollectiveFeedin_kW = dto.peakCollectiveFeedin_kW,
             contractedDelivery_kW = dto.contractedDelivery_kW,
             contractedFeedin_kW = dto.contractedFeedin_kW,
-        )
-    }
-
-    private fun simultaneity(dto: GelijktijdigheidDto?): SimultaneityTotals? {
-        if (dto == null) return null
-        return SimultaneityTotals(
-            productionTotal_MWh = dto.productionTotal_MWh,
-            import_MWh = dto.import_MWh,
-            export_MWh = dto.export_MWh,
-            totalCustomerDelivery_MWh = dto.totalCustomerDelivery_MWh,
-            batteryPresent = dto.batteryPresent ?: false,
         )
     }
 

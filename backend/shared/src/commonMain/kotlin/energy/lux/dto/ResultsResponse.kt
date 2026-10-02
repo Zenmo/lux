@@ -25,7 +25,6 @@ data class ResultsResponse(
     val assetFlows: List<AssetFlowDto> = emptyList(),
     val carrierBalances: List<CarrierBalanceDto> = emptyList(),
     val gto: GtoDto? = null,
-    val gelijktijdigheid: GelijktijdigheidDto? = null,
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
 ) {

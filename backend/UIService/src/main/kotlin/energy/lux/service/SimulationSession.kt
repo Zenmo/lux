@@ -203,7 +203,6 @@ constructor(
                 assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
                 gto = null,
-                gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
                 gridConnections = emptyList(),
             )
         }
@@ -302,7 +301,6 @@ constructor(
             assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gto = gtoWithCoopScope,
-            gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
             gridConnections = emptyList(),
         )
         return resultsResponse to memberSlices

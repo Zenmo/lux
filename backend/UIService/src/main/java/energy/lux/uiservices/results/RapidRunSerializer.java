@@ -106,11 +106,9 @@ public final class RapidRunSerializer {
         // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
         // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
         root.putAll(scopeBlocks(em, r));
-        // G5-B1: ChartGTO + ChartGelijktijdigheid at MODEL scope (the whole area read as one group). The coop
-        // scope of both blocks already exists on /coop; these two keys are the same shapes for the area, so the
-        // two charts have data the moment the results panel opens, without a selection.
+        // GTO at model scope, which reads the whole area as one group. It has the same shape as the coop block
+        // on /coop, so the chart has data as soon as the results panel opens.
         root.put("gto", modelGtoOf(em, r, em.p_timeParameters));
-        root.put("gelijktijdigheid", modelGelijktijdigheidOf(r));
 
         List<Object> gcs = new ArrayList<>();
         for (GridConnection gc : em.c_gridConnections) {
@@ -313,26 +311,6 @@ public final class RapidRunSerializer {
             return 0.0;
         }
         return -Math.min(0, curve.getY(arraySize - roundToInt(0.25 * 35 / tp.getTimeStep_h())));
-    }
-
-    /**
-     * G5-B1 — the MODEL-scope {@code gelijktijdigheid} block: the four totals + the battery flag that
-     * ChartGelijktijdigheid's {@code f_setElectricityBalanceChartYear} (r.487-542) plots, read off the model's
-     * own rapid-run data. Same keys as the coop block so one frontend builder serves both scopes.
-     *
-     * <p>{@code totalCustomerDelivery_MWh} is faithfully {@code 0} here for the same reason it is 0 for a
-     * selection coop (EnergyCoop.java:793 "we have no customers and only members"): the customer-delivery
-     * accumulator is only ever filled on the live-step path, never on the rapid-run path. Preserved, not repaired.
-     */
-    private Map<String, Object> modelGelijktijdigheidOf(J_RapidRunData r) {
-        Map<String, Object> gt = new LinkedHashMap<>();
-        putD(gt, "productionTotal_MWh", r.getTotalElectricityProduced_MWh());
-        putD(gt, "import_MWh", r.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY));
-        putD(gt, "export_MWh", r.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY));
-        putD(gt, "totalCustomerDelivery_MWh", 0.0);
-        gt.put("batteryPresent",
-                r.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW));
-        return gt;
     }
 
     /** L4.4 — compact per-node summary (map coloring): id/topology + the node's own rapid-run scalars. */

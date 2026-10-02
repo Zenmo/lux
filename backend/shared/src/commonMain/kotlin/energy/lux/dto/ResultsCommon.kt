@@ -215,16 +215,6 @@ data class GtoDto(
 
 @JsExport
 @Serializable
-data class GelijktijdigheidDto(
-    val productionTotal_MWh: Double? = null,
-    val import_MWh: Double? = null,
-    val export_MWh: Double? = null,
-    val totalCustomerDelivery_MWh: Double? = null,
-    val batteryPresent: Boolean? = null,
-)
-
-@JsExport
-@Serializable
 data class ScopeKpisDto(
     val produced_MWh: Double? = null,
     val consumed_MWh: Double? = null,

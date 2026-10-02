@@ -647,24 +647,6 @@ class ResultsBuilder {
         )
     }
 
-    fun modelGelijktijdigheidDto(rapidRunData: J_RapidRunData): GelijktijdigheidDto =
-        GelijktijdigheidDto(
-            productionTotal_MWh = finiteOrNull(rapidRunData.totalElectricityProduced_MWh),
-            import_MWh = finiteOrNull(rapidRunData.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY)),
-            export_MWh = finiteOrNull(rapidRunData.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY)),
-            totalCustomerDelivery_MWh = 0.0,
-            batteryPresent = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW) != null,
-        )
-
-    fun coopGelijktijdigheidDto(coop: EnergyCoop, rapidRunData: J_RapidRunData): GelijktijdigheidDto =
-        GelijktijdigheidDto(
-            productionTotal_MWh = finiteOrNull(rapidRunData.totalElectricityProduced_MWh),
-            import_MWh = finiteOrNull(rapidRunData.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY)),
-            export_MWh = finiteOrNull(rapidRunData.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY)),
-            totalCustomerDelivery_MWh = coop.v_totalCustomerDelivery_MWh,
-            batteryPresent = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW) != null,
-        )
-
     fun gridConnectionDto(gridConnection: GridConnection): ResultsGridConnectionDto {
         val connectionRapidRun = gridConnection.rapidRunData
         return ResultsGridConnectionDto(
