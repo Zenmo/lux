@@ -71,7 +71,6 @@
 
     .name {
         font-size: var(--lux-text-sm);
-        font-weight: 600;
         color: var(--lux-text);
         cursor: pointer;
     }
