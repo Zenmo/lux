@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1108,
-  "digest": "52d929852964c9f3470c47511ac2220198e000ca5e342dac980aa4d773b1e558",
+  "rowCount": 1109,
+  "digest": "6e84d3c25390a0a45ab667877031e3f6537eff901cde072815e6d9dbb1128e86",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -1022,6 +1022,7 @@
     "rc.view.imexp": "42191ef46da3531a19b5ff2ee2674f74331bc8149ec28209325264a1af893971",
     "rc.view.consprod": "07061b6f90c4e6bacb9b7906c6bd2fba1a3861a5bc6ccd2179a7794dfa7e4990",
     "rc.view.selfcons": "a11d6bda0f2bcb5b41f2b92610f7383b89b7ca13af6c8a92f7ec4ff3ab3cb501",
+    "rc.view.apparaten": "68347f1fa346ecc73180edcd7c6478f5444dd5a6b591a8ff6ad4ea7ae7610462",
     "rc.view.duurkromme": "42a5144e6db5fd700346eeae65cac04d28ca98981fc6e12fbb7a839901336f91",
     "rc.view.heatmap": "3aa6826d7f10108934990920e3cba79a07a53dbd440a39314cd5ce9d6c2d6504",
     "rc.view.perQuarter": "8e137391f768be27ea79ad2366d858a1f8e5d236fde89004fe1e741bc7441825",

@@ -69,7 +69,7 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
     },
     apparaten: {
         id: "apparaten",
-        labelKey: "results.chart.apparaten",
+        labelKey: "rc.view.apparaten",
         icon: "devices",
     },
     duurkromme: {

@@ -4335,6 +4335,10 @@ export const LABELS = {
         nl: "Zelfconsumptie",
         en: "Self-consumption",
     },
+    "rc.view.apparaten": {
+        nl: "Apparaten",
+        en: "Devices",
+    },
     "rc.view.duurkromme": {
         nl: "Duurkromme",
         en: "Duration curve",
