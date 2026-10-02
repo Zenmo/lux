@@ -10,8 +10,7 @@
 // rule — just a net quantity instead of the largest individual flow. The "Max value" scale is unaffected
 // by this: its own reference is derived from the same net series either way.
 //
-// The fixed days-per-month table intentionally has no leap-year logic (February is always 28), matching
-// `monthlyBalanceBuckets` in charts.ts.
+// The fixed days-per-month table intentionally has no leap-year logic (February is always 28).
 
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"

@@ -104,56 +104,6 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.sankey",
     },
-    {
-        id: "batteries",
-        titleKey: "results.chartTitle.batteries",
-        labelKey: "results.chart.batteries",
-        mode: "energy",
-        chartType: "BATTERY",
-        source: "ChartBatteries",
-        available: true,
-        noteKey: "results.chartNote.batteries",
-    },
-    {
-        id: "balans",
-        titleKey: "results.chartTitle.balans",
-        labelKey: "results.chart.balans",
-        mode: "energy",
-        chartType: null,
-        source: "ChartBalans",
-        available: true,
-        noteKey: "results.chartNote.balans",
-    },
-    {
-        id: "apparaten",
-        titleKey: "results.chartTitle.apparaten",
-        labelKey: "results.chart.apparaten",
-        mode: "energy",
-        chartType: null,
-        source: "ChartProfielen",
-        available: true,
-        noteKey: "results.chartNote.apparaten",
-    },
-    {
-        id: "gto",
-        titleKey: "results.chartTitle.gto",
-        labelKey: "results.chart.gto",
-        mode: "energy",
-        chartType: "GTO",
-        source: "ChartGTO",
-        available: true,
-        noteKey: "results.chartNote.gto",
-    },
-    {
-        id: "gelijktijdigheid",
-        titleKey: "results.chartTitle.gelijktijdigheid",
-        labelKey: "results.chart.gelijktijdigheid",
-        mode: "energy",
-        chartType: null,
-        source: "ChartGelijktijdigheid",
-        available: true,
-        noteKey: "results.chartNote.gelijktijdigheid",
-    },
 
     // --- Financial ---
     {
@@ -214,17 +164,7 @@ export const CHARTS: readonly ChartDef[] = [
 const DEFAULT_CHART_SELECTION: Readonly<
     Record<ResultsMode, readonly string[]>
 > = {
-    energy: [
-        "profielen",
-        "aansluitingen",
-        "netbelasting",
-        "sankey",
-        "batteries",
-        "balans",
-        "apparaten",
-        "gto",
-        "gelijktijdigheid",
-    ],
+    energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
     economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
     sustainability: ["co2"],
 } as const
@@ -272,7 +212,6 @@ export function chartById(id: string): ChartDef | undefined {
  * Charts absent from this table draw from blocks every scope has, so no scope can switch them off.
  */
 const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
-    gto: ["gto"],
     connectionCosts: ["connectionCosts"],
     totalCosts: ["totalCosts"],
     // Both of these are the `sankey` block: Flows IS it, and Totals draws its carrier bars from it. The

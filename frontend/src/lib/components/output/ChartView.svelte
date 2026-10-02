@@ -65,9 +65,6 @@
         daySeriesOption,
         sankeyOption,
         netLoadOption,
-        batterySocOption,
-        batteryWeekLoadOption,
-        batteryCapacityText,
         co2MonthlyOption,
         co2PieOption,
         co2TotalKg,
@@ -79,13 +76,8 @@
         capexOpexKpis,
         connectionCostsOption,
         totalCostsOption,
-        monthlyBalanceOption,
-        assetFlowsOption,
         hasAssetFlows,
         weekDaySlice,
-        gtoOption,
-        gelijktijdigheidOption,
-        gtoSaving,
         seriesName,
         weekMembersOption,
         dayMembersOption,
@@ -106,7 +98,6 @@
         type WeekSlice,
         type TotalsCarrier,
         type CostsData,
-        type BatteryMode,
         type MemberSeries,
     } from "../../charts.js"
     import { fmtMWh, fmt1, fmt1f, fmt2f, fmtEur } from "../../format.js"
@@ -140,7 +131,6 @@
         gridCurveRows,
         gridMasksFor,
         periodShape,
-        fixedWeeksOf,
         fixedDayIndex,
         type BarSpec,
     } from "../../resultsData"
@@ -198,19 +188,12 @@
     )
     // The two cost charts of one connection say it in their own branch below.
     const scopeGap = $derived<{ title: LabelKey; note: LabelKey } | null>(
-        !scopeDead.has(sel.chart)
-            ? null
-            : scopeKind === "node"
-              ? {
-                    title: "rc.scopeDead.nodeTitle",
-                    note: "rc.scopeDead.nodeNote",
-                }
-              : sel.chart === "gto"
-                ? {
-                      title: "rc.scopeDead.groupTitle",
-                      note: "rc.scopeDead.groupNote",
-                  }
-                : null,
+        scopeDead.has(sel.chart) && scopeKind === "node"
+            ? {
+                  title: "rc.scopeDead.nodeTitle",
+                  note: "rc.scopeDead.nodeNote",
+              }
+            : null,
     )
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
@@ -227,7 +210,6 @@
     const co2Carriers = $derived<string[]>(
         (data.co2?.carriers ?? []).map((c) => c.carrier ?? ""),
     )
-    const fixedWeeks = $derived(fixedWeeksOf(data.batteries))
 
     /**
      * What this card is actually drawing, for a chart whose view may have pages. On Profiles this is always
@@ -260,7 +242,7 @@
     })
 
     const winFull = $derived(
-        sel.period ? resolveWin(sel.period, bal, timeStep, fixedWeeks) : null,
+        sel.period ? resolveWin(sel.period, bal, timeStep) : null,
     )
     // the reported range is in the axis's own units (hours of the year for the year chart)
     const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
@@ -289,12 +271,7 @@
         }
         const dir = profShape.side === "summer" ? "feedin" : "delivery"
         if (profShape.fixed) {
-            const w = resolveWin(
-                profShape.week ?? "",
-                bal,
-                timeStep,
-                fixedWeeks,
-            )
+            const w = resolveWin(profShape.week ?? "", bal, timeStep)
             return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
         }
         const ws = resolveWin(
@@ -329,7 +306,7 @@
      */
     const profWeekStartH = $derived.by<number>(() => {
         const w = profShape.week
-            ? resolveWin(profShape.week, bal, timeStep, fixedWeeks)
+            ? resolveWin(profShape.week, bal, timeStep)
             : null
         return w ? w.from * timeStep : 0
     })
@@ -601,8 +578,7 @@
             && !profYearGap
             && (!profYearPanels || yearZoomable),
     )
-    const balansYear = $derived(sel.chart === "balans" && sel.view !== "maand")
-    const yearWindowed = $derived((profZoomable && profIsYear) || balansYear)
+    const yearWindowed = $derived(profZoomable && profIsYear)
     const yearRange = $derived(liveRange ?? chartRange)
     // Reading a whole year of values per time step is slow, so it waits until a month or less is on screen.
     const READ_MAX_SPAN_H = 31 * 24
@@ -634,25 +610,7 @@
         sel.chart === "sankey" ? flowLegendRows(data.sankey) : [],
     )
 
-    // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
-    const batMode = $derived<BatteryMode>(
-        sel.period === "pwZomer" || sel.period === "wZomer"
-            ? "zomer"
-            : sel.period === "pwWinter" || sel.period === "wWinter"
-              ? "winter"
-              : "jaar",
-    )
-    const batCycles = $derived.by<number | null | undefined>(() => {
-        const b = data.batteries
-        if (!b) {
-            return null
-        }
-        return batMode === "jaar"
-            ? b.cyclesTotal
-            : batMode === "zomer"
-              ? b.cyclesSummerWeek
-              : b.cyclesWinterWeek
-    })
+    // ---- CO2 / costs ---------------------------------------------------------------------------------------
     const co2Effective = $derived<string>(
         sel.carrier
             && (sel.carrier === "Totaal" || co2Carriers.includes(sel.carrier))
@@ -764,7 +722,7 @@
             dataAction = canExportProfiles ? () => (exportOpen = true) : null
         } else if (sel.chart === "aansluitingen") {
             dataAction = isAreaScope ? exportGcCsv : exportQuarterHourCsv
-        } else if (sel.chart === "balans" || sel.view === "heatmap") {
+        } else if (sel.view === "heatmap") {
             dataAction = exportQuarterHourCsv
         } else if (drawn && card) {
             dataAction = () => {
@@ -883,64 +841,6 @@
                 })
             }
             return rows
-        }
-        if (
-            c === "batteries"
-            && data.batteries
-            && (data.batteries.capacity_MWh ?? 0) > 0
-        ) {
-            const cap = batteryCapacityText(data.batteries.capacity_MWh)
-            return [
-                {
-                    label: t("results.bat.capacity"),
-                    value: cap.value,
-                    unit: cap.unit,
-                    featured: true,
-                },
-                {
-                    label: t("results.bat.cycles"),
-                    value: fmt1f(batCycles),
-                    featured: true,
-                },
-                {
-                    label: t("common.lifetime"),
-                    value: fmt2f(data.batteries.lifetime_yr),
-                    unit: t("results.unit.year"),
-                    featured: true,
-                },
-            ]
-        }
-        if (c === "gto" && data.gto) {
-            const sv = gtoSaving(data.gto)
-            return [
-                {
-                    label: t("results.gto.delivery"),
-                    value: fmt1f(data.gto.gtoDelivery_kW),
-                    unit: "kW",
-                    featured: true,
-                },
-                {
-                    label: t("chart.gto.sumIndividual"),
-                    value: fmt1f(data.gto.peakIndividualDelivery_kW),
-                    unit: "kW",
-                    featured: true,
-                },
-                {
-                    label: t("chart.gto.coincidentPeak"),
-                    value: fmt1f(data.gto.peakCollectiveDelivery_kW),
-                    unit: "kW",
-                    featured: true,
-                },
-                {
-                    label: t("results.gto.saving"),
-                    value: fmt1f(sv.kW),
-                    unit: "kW",
-                    delta: tf("results.gto.savingContext", {
-                        pct: fmt1f(sv.pct),
-                    }),
-                    featured: true,
-                },
-            ]
         }
         if (c === "co2" && co2Carriers.length > 0) {
             const kilograms = co2TotalKg(data.co2, co2Effective)
@@ -1587,15 +1487,10 @@
         return []
     })
     const FIXED_R: Readonly<Record<string, number>> = {
-        balans: 0.52,
-        apparaten: 0.52,
-        gto: 0.5,
-        gelijktijdigheid: 0.45,
         co2: 0.5,
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
-        batteries: 0.38,
         heatmap: 0.6,
     }
     // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
@@ -2330,122 +2225,6 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
-                {:else if sel.chart === "batteries"}
-                    {#if !data.batteries || !((data.batteries.capacity_MWh ?? 0) > 0)}
-                        <div class="rc-empty">
-                            <p class="rc-empty__title">
-                                {t("results.bat.emptyTitle")}
-                            </p>
-                            <p class="rc-empty__note">
-                                {t("results.bat.emptyNote")}
-                            </p>
-                        </div>
-                    {:else}
-                        <ChartPanel
-                            build={() =>
-                                batterySocOption(data.batteries, batMode)}
-                            height={chartH("batteries")}
-                            label={`${t("chart.batteries.soc")} ${windowWord}`}
-                        />
-                        {#if batMode !== "jaar"}
-                            <p class="rc-note">
-                                {t("results.bat.weekLoadCaption")}
-                            </p>
-                            <ChartPanel
-                                build={() =>
-                                    batteryWeekLoadOption(
-                                        batMode === "zomer"
-                                            ? data.batteries?.summerWeek
-                                            : data.batteries?.winterWeek,
-                                        data.netLoad,
-                                    )}
-                                height={chartH("batteries")}
-                                label={`${t("asset.storageElectric")} ${windowWord}`}
-                            />
-                        {/if}
-                    {/if}
-                {:else if sel.chart === "balans"}
-                    {#if sel.view === "maand"}
-                        <ChartPanel
-                            build={() =>
-                                monthlyBalanceOption(
-                                    data.yearBalance_kW,
-                                    timeStep,
-                                )}
-                            height={chartH("balans")}
-                            label={t("chart.name.monthBalance")}
-                        />
-                    {:else}
-                        <ChartPanel
-                            build={() =>
-                                yearBalanceOption(
-                                    data,
-                                    data.netLoad,
-                                    chartRange,
-                                )}
-                            height={chartH("balans")}
-                            label={t("chart.name.yearBalance")}
-                            zoomable
-                            xWindow={yearRange}
-                            reading={yearReading}
-                            onwindow={onYearWindow}
-                            onplot={(e) => (barEdges = e)}
-                        />
-                        <TimeBar
-                            hours={8760}
-                            range={yearRange}
-                            shadow={data.yearBalanceDaily_kW ?? []}
-                            edges={barEdges}
-                            realtime={false}
-                            onrange={(r) => (chartRange = r)}
-                        />
-                    {/if}
-                {:else if sel.chart === "apparaten"}
-                    {#if !hasAssetFlows(data.assetFlows)}
-                        <div class="rc-empty">
-                            <p class="rc-empty__title">
-                                {t("results.apparaten.emptyTitle")}
-                            </p>
-                            <p class="rc-empty__note">
-                                {t("results.apparaten.emptyNote")}
-                            </p>
-                        </div>
-                    {:else}
-                        <ChartPanel
-                            build={() => assetFlowsOption(data.assetFlows)}
-                            height={chartH("apparaten")}
-                            label={t("results.chartTitle.apparaten")}
-                        />
-                    {/if}
-                {:else if sel.chart === "gto"}
-                    {#if !data.gto}
-                        <p class="rc-empty__note">{t("results.gto.empty")}</p>
-                    {:else}
-                        <ChartPanel
-                            build={() => gtoOption(data.gto)}
-                            height={chartH("gto")}
-                            label="GTO"
-                        />
-                    {/if}
-                {:else if sel.chart === "gelijktijdigheid"}
-                    {#if !data.gelijktijdigheid}
-                        <p class="rc-empty__note">
-                            {t("results.gelijk.empty")}
-                        </p>
-                    {:else}
-                        <ChartPanel
-                            build={() =>
-                                gelijktijdigheidOption(data.gelijktijdigheid)}
-                            height={chartH("gelijktijdigheid")}
-                            label={t("results.chartTitle.gelijktijdigheid")}
-                        />
-                        <p class="rc-note">
-                            {t("results.gelijk.note")}
-                            {#if data.gelijktijdigheid.batteryPresent}{t(
-                                    "results.gelijk.battery",
-                                )}{/if}
-                        </p>
-                    {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}
                         <p class="rc-empty__note">{t("results.co2.noData")}</p>

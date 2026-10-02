@@ -97,8 +97,8 @@ public class GridNodeResultsDataTest {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
 
         for (String field : new String[] {
-            "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
-            "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
+            "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
+            "gridConnections", "connectionCosts", "totalCosts",
         }) {
             assertTrue(Arrays.asList(results.getScope().getNotApplicable()).contains(field),
                     field + " is not answerable at node scope and has to say so");

@@ -90,16 +90,6 @@ export const LABELS = {
         nl: "Stromen",
         en: "Flows",
     },
-    /** remake — OL_ChartTypes.BATTERY */
-    "results.chart.batteries": {
-        nl: "Opslag",
-        en: "Storage",
-    },
-    /** remake — OL_ChartTypes.GTO */
-    "results.chart.gto": {
-        nl: "GTO",
-        en: "GTO",
-    },
     /** remake — OL_ChartTypes.ENERGY_COSTS */
     "results.chart.energyCosts": {
         nl: "Energie kosten",
@@ -124,21 +114,6 @@ export const LABELS = {
     "results.chart.co2": {
         nl: "CO2 Uitstoot",
         en: "CO2 emissions",
-    },
-    /** lux2 — ChartBalans has no OL_ChartTypes entry in the remake (folded into BAR_TOTALS there) */
-    "results.chart.balans": {
-        nl: "Balans",
-        en: "Balance",
-    },
-    /** lux2 — the asset-flow breakdown this frontend added on top of ChartProfielen */
-    "results.chart.apparaten": {
-        nl: "Apparaten",
-        en: "Devices",
-    },
-    /** lux2 — ChartGelijktijdigheid has no OL_ChartTypes entry */
-    "results.chart.gelijktijdigheid": {
-        nl: "Gelijktijdigheid",
-        en: "Coincidence",
     },
     /** lux2 — KPISUMMARY is in no remake mode list; the tiles live in the always-on strip */
     "results.chart.kpiSummary": {
@@ -1161,18 +1136,6 @@ export const LABELS = {
         nl: "AnyLogic ChartKPISummary. Faithful: dezelfde getallen en dezelfde balansformule die de parity-harness tegen de golden master controleert (tolerantie 1e-6).",
         en: "AnyLogic ChartKPISummary. Faithful: the same numbers and the same balance formula that the parity harness checks against the golden master (tolerance 1e-6).",
     },
-    "info.balans.what": {
-        nl: "De netto-elektriciteitsstroom over de gebiedsgrens, per kwartier over het hele jaar (35.040 stappen).",
-        en: "The net electricity flow across the area boundary, per quarter-hour over the whole year (35,040 steps).",
-    },
-    "info.balans.read": {
-        nl: "Onder nul = teruglevering aan het net (overschot). Boven nul = afname van het net (tekort). De jaarintegraal van de kromme is gelijk aan export − import.",
-        en: "Below zero = feed-in to the grid (surplus). Above zero = offtake from the grid (shortfall). The year integral of the curve equals export − import.",
-    },
-    "info.balans.source": {
-        nl: "AnyLogic ChartBalans. Faithful: de ruwe kwartier-balansreeks uit de engine; in de grafiek per 3 uur gebucket op de grootste |waarde|, zodat de piekrichting behouden blijft.",
-        en: "AnyLogic ChartBalans. Faithful: the raw quarter-hour balance series from the engine; in the chart bucketed per 3 hours on the largest |value|, so the peak direction is preserved.",
-    },
     "info.profielen.what": {
         nl: "Productie versus verbruik over een representatieve zomer- en winterweek (672 kwartieren per week), desgewenst ingezoomd op één dag.",
         en: "Production versus consumption over a representative summer and winter week (672 quarter-hours per week), zoomed in on a single day if you want.",
@@ -1184,18 +1147,6 @@ export const LABELS = {
     "info.profielen.source": {
         nl: 'AnyLogic ChartProfielen. Faithful: de kwartier-reeksen komen rechtstreeks uit de engine; de dag-inzoom is zuivere herindexering van die reeks. Nog NIET gebouwd: "Alle energiedragers" — gemeten in de payload heeft alleen elektriciteit een tijdreeks, de andere dragers hebben alleen jaartotalen en maandwaarden, dus er is niets per kwartier om per drager te stapelen.',
         en: 'AnyLogic ChartProfielen. Faithful: the quarter-hour series come straight from the engine; the day zoom is pure re-indexing of that series. NOT built yet: "All energy carriers" — measured in the payload, only electricity has a time series, the other carriers have only year totals and monthly values, so there is nothing per quarter-hour to stack per carrier.',
-    },
-    "info.apparaten.what": {
-        nl: "De elektriciteitsstromen uitgesplitst per apparaat: het jaartotaal (MWh) van elk actief elektrisch apparaat, gesplitst in verbruik en opwek/teruglevering.",
-        en: "The electricity flows broken down per device: the year total (MWh) of every active electrical device, split into consumption and generation/feed-in.",
-    },
-    "info.apparaten.read": {
-        nl: "Elke staaf is het jaartotaal van één apparaatstroom (bv. basisverbruik, opladen EVs, opwek zon/wind). Links de verbruikers, aparte kleur voor opwek/teruglevering. Alleen elektrische stromen — net als de elektriciteits-uitsplitsing van het origineel.",
-        en: "Each bar is the year total of one device flow (e.g. base load, EV charging, solar/wind generation). Consumers on the left, a separate colour for generation/feed-in. Electrical flows only — just like the electricity breakdown of the original.",
-    },
-    "info.apparaten.source": {
-        nl: "AnyLogic ChartProfielen (f_addElectricityFlows_Year). Faithful: de jaartotalen komen uit de per-apparaat-accumulatoren van de engine (am_assetFlowsAccumulators_kW); de labels en de verbruik/opwek-indeling zijn de UI_Results-constanten verbatim. Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartProfielen (f_addElectricityFlows_Year). Faithful: the year totals come from the engine's per-device accumulators (am_assetFlowsAccumulators_kW); the labels and the consumption/generation split are the UI_Results constants verbatim. Colours are the LUX palette.",
     },
     "info.aansluitingen.what": {
         nl: "Per grid-aansluiting (GridConnection): productie, verbruik, import en export over het jaar, met de piekvermogens.",
@@ -1220,18 +1171,6 @@ export const LABELS = {
     "info.netbelasting.source": {
         nl: "AnyLogic ChartNetbelasting. Faithful: dezelfde ELECTRICITY-balansreeks als de jaarbalans, via de geporte J_LoadDurationCurves; ≤2000 punten met behoud van de eindpunten (de pieken).",
         en: "AnyLogic ChartNetbelasting. Faithful: the same ELECTRICITY balance series as the year balance, through the ported J_LoadDurationCurves; ≤2000 points keeping the end points (the peaks).",
-    },
-    "info.batteries.what": {
-        nl: "De laadtoestand (SOC) van alle batterijen in het gebied samen: over het jaar en in de piekweken, met de totale capaciteit, het aantal laadcycli en een geschatte levensduur.",
-        en: "The state of charge (SOC) of all batteries in the area together: over the year and in the peak weeks, with the total capacity, the number of charge cycles and an estimated lifetime.",
-    },
-    "info.batteries.read": {
-        nl: "SOC = opgeslagen energie gedeeld door de totale batterijcapaciteit (0–100%). De week-weergaven tonen de week rond de hoogste invoedingspiek (zomer) resp. afnamepiek (winter), met het netto vermogen en de capaciteitsgrens van de aansluiting. Cycli = geladen energie ÷ capaciteit. Zonder batterijen in het scenario is deze kaart leeg — dat is correct.",
-        en: "SOC = stored energy divided by the total battery capacity (0–100%). The week views show the week around the highest feed-in peak (summer) and the highest offtake peak (winter) respectively, with the net power and the capacity limit of the connection. Cycles = charged energy ÷ capacity. Without batteries in the scenario this card is empty — that is correct.",
-    },
-    "info.batteries.source": {
-        nl: "AnyLogic ChartBatteries. Faithful: SOC-reeksen, piekweek-keuze, cycli en het datumlabel zijn exacte engine-waarden/-logica; de levensduur is de rainflow-berekening verbatim geport, inclusief de bewuste bug-compatibiliteit (deling door de rainflow-cyclustelling, niet door de jaarcycli). Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartBatteries. Faithful: SOC series, peak-week choice, cycles and the date label are exact engine values/logic; the lifetime is the rainflow calculation ported verbatim, including the deliberate bug compatibility (dividing by the rainflow cycle count, not by the year cycles). Colours are the LUX palette.",
     },
     "info.co2.what": {
         nl: "De CO₂-uitstoot die het gebied veroorzaakt door energie-import: per maand en per energiedrager, met het jaartotaal in ton.",
@@ -1292,30 +1231,6 @@ export const LABELS = {
     "info.totalCosts.source": {
         nl: "AnyLogic ChartTotalCosts. Faithful: de sommatie (inclusief volgorde) is verbatim; vereist het ENEXIS-tariefblad, dus niet beschikbaar in de woonwijk (LIANDER) — zoals het origineel. Kleuren zijn het LUX-palet in plaats van mediumSeaGreen/deepPink/darkOrange.",
         en: "AnyLogic ChartTotalCosts. Faithful: the summation (including its order) is verbatim; it needs the ENEXIS tariff sheet, so it is not available in the residential area (LIANDER) — as in the original. Colours are the LUX palette instead of mediumSeaGreen/deepPink/darkOrange.",
-    },
-    "info.gto.what": {
-        nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (de groepstransportopgave, GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en voor teruglevering.",
-        en: "How much transport capacity the area needs as ONE group (the group transport task, GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and for feed-in.",
-    },
-    "info.gto.read": {
-        nl: "De GTO is de opgave die uit de duurkromme van de groep volgt. Het verschil met “som losse pieken” is de winst door gelijktijdigheid: niet iedereen piekt op hetzelfde moment, dus de groep heeft minder aansluitvermogen nodig dan de leden bij elkaar opgeteld.",
-        en: "The GTO is the requirement that follows from the load-duration curve of the group. The difference with “sum of individual peaks” is the gain from coincidence: not everyone peaks at the same moment, so the group needs less connection capacity than its members added up.",
-    },
-    "info.gto.source": {
-        nl: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: de negen getallen komen uit het /results.gto-blok van de engine, in de model-scope waarin het gebied één groep is. Er is op modelniveau geen baseline-run, dus de vergelijking met een “originele” run die het origineel dan toont, bestaat hier niet — precies het geval dat deze grafiek tekent.",
-        en: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: the nine numbers come from the engine's /results.gto block, in the model scope where the area is one group. There is no baseline run at model level, so the comparison with an “original” run that the original then shows does not exist here — exactly the case this chart draws.",
-    },
-    "info.gelijktijdigheid.what": {
-        nl: "De elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de eigen opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.",
-        en: "The electricity balance over the year: generation, import and export side by side — how much of the own generation lands inside the area at the same moment and how much goes onto the grid.",
-    },
-    "info.gelijktijdigheid.read": {
-        nl: "Vergelijk de opwek-staaf met de export-staaf: wat niet geëxporteerd wordt, is in het gebied zelf gebruikt op het moment dat het werd opgewekt. Klantlevering staat getrouw op 0 — zie de bronregel hieronder.",
-        en: "Compare the generation bar with the export bar: what is not exported was used inside the area at the moment it was generated. Customer delivery faithfully reads 0 — see the source line below.",
-    },
-    "info.gelijktijdigheid.source": {
-        nl: "AnyLogic ChartGelijktijdigheid (f_setElectricityBalanceChartYear). Faithful: de vier jaartotalen en de batterij-vlag komen uit het /results.gelijktijdigheid-blok. De teller “klantlevering” vult de engine alleen in het live-stappad en nooit in de jaarloop (EnergyCoop.java:793); die 0 is bewaard brongedrag, geen ontbrekende meting.",
-        en: "AnyLogic ChartGelijktijdigheid (f_setElectricityBalanceChartYear). Faithful: the four year totals and the battery flag come from the /results.gelijktijdigheid block. The counter “customer delivery” is only filled by the engine on the live step path and never in the year loop (EnergyCoop.java:793); that 0 is preserved source behaviour, not a missing measurement.",
     },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
@@ -1528,10 +1443,6 @@ export const LABELS = {
         nl: "Verbruik",
         en: "Consumption",
     },
-    "common.generation": {
-        nl: "Opwek",
-        en: "Generation",
-    },
     "common.import": {
         nl: "Import",
         en: "Import",
@@ -1559,10 +1470,6 @@ export const LABELS = {
     "common.estimated": {
         nl: "geschat",
         en: "estimated",
-    },
-    "common.lifetime": {
-        nl: "Levensduur",
-        en: "Lifetime",
     },
     "common.view": {
         nl: "Weergave",
@@ -1872,30 +1779,6 @@ export const LABELS = {
         nl: "u",
         en: "h",
     },
-    "chart.batteries.soc": {
-        nl: "Batterij SOC",
-        en: "Battery SOC",
-    },
-    "chart.batteries.peakDelivery": {
-        nl: "Piek leveringscapaciteit",
-        en: "Peak delivery capacity",
-    },
-    "chart.batteries.peakDeliveryEst": {
-        nl: "Geschatte piek leveringscapaciteit",
-        en: "Estimated peak delivery capacity",
-    },
-    "chart.batteries.peakFeedin": {
-        nl: "Piek terugleveringscapaciteit",
-        en: "Peak feed-in capacity",
-    },
-    "chart.batteries.peakFeedinEst": {
-        nl: "Geschatte piek terugleveringscapaciteit",
-        en: "Estimated peak feed-in capacity",
-    },
-    "chart.batteries.netPower": {
-        nl: "Netto vermogen",
-        en: "Net power",
-    },
     "chart.axis.netEur": {
         nl: "€ netto",
         en: "€ net",
@@ -1927,30 +1810,6 @@ export const LABELS = {
     "chart.axis.mwhPerYear": {
         nl: "MWh/jaar",
         en: "MWh/year",
-    },
-    "chart.series.supply": {
-        nl: "opwek/teruglevering",
-        en: "generation/feed-in",
-    },
-    "chart.gto.group": {
-        nl: "GTO (groep)",
-        en: "GTO (group)",
-    },
-    "chart.gto.sumIndividual": {
-        nl: "Som losse pieken",
-        en: "Sum of individual peaks",
-    },
-    "chart.gto.coincidentPeak": {
-        nl: "Gelijktijdige piek",
-        en: "Coincident peak",
-    },
-    "chart.gto.contracted": {
-        nl: "Gecontracteerd",
-        en: "Contracted",
-    },
-    "chart.gelijk.customerDelivery": {
-        nl: "Klantlevering",
-        en: "Customer delivery",
     },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
@@ -1996,18 +1855,6 @@ export const LABELS = {
     },
 
     // --- Results panel — radio chains, banners, captions, KPI cards --------------------------
-    "results.balans.mode.year": {
-        nl: "Jaar",
-        en: "Year",
-    },
-    "results.balans.mode.month": {
-        nl: "Maand",
-        en: "Month",
-    },
-    "results.balans.periodGroup": {
-        nl: "Balans-periode",
-        en: "Balance period",
-    },
     "results.prof.group.period": {
         nl: "Periode",
         en: "Period",
@@ -2087,14 +1934,6 @@ export const LABELS = {
     "results.net.view.weekWeekend": {
         nl: "Week / weekend",
         en: "Week / weekend",
-    },
-    "results.bat.mode.winterWeek": {
-        nl: "Winterweek",
-        en: "Winter week",
-    },
-    "results.bat.mode.summerWeek": {
-        nl: "Zomerweek",
-        en: "Summer week",
     },
     "results.radio.notBuiltTitle": {
         nl: "Nog niet gebouwd - {what}",
@@ -2229,14 +2068,6 @@ export const LABELS = {
         nl: "Trafo {id}",
         en: "Transformer {id}",
     },
-    "results.balans.perQuarter": {
-        nl: "Per kwartier (35.040 stappen).",
-        en: "Per quarter-hour (35,040 steps).",
-    },
-    "results.balans.perMonth": {
-        nl: "Per maand (MWh):",
-        en: "Per month (MWh):",
-    },
     "results.key.belowZero": {
         nl: "Onder nul = teruglevering",
         en: "Below zero = feed-in",
@@ -2320,18 +2151,6 @@ export const LABELS = {
     "results.apparaten.emptyNote": {
         nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen.",
         en: "There are no active electrical device flows to break down.",
-    },
-    "results.apparaten.caption1": {
-        nl: "Jaartotaal per apparaat (MWh):",
-        en: "Year total per device (MWh):",
-    },
-    "results.apparaten.caption2": {
-        nl: "en",
-        en: "and",
-    },
-    "results.apparaten.caption3": {
-        nl: ", uitgesplitst uit de elektriciteitsstromen.",
-        en: ", broken out of the electricity flows.",
     },
     "results.tot.legendEmpty": {
         nl: "geen {dir} voor deze drager",
@@ -2440,58 +2259,6 @@ export const LABELS = {
     "results.net.maxDelivery": {
         nl: "Max levering",
         en: "Max delivery",
-    },
-    "results.bat.emptyTitle": {
-        nl: "Geen batterijcapaciteit in dit scenario.",
-        en: "No battery capacity in this scenario.",
-    },
-    "results.bat.emptyNote": {
-        nl: "Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien.",
-        en: "Pick a scenario with batteries (e.g. “2030: Solution” or “Neighbourhood battery”) to see state of charge, cycles and lifetime.",
-    },
-    "results.bat.capacity": {
-        nl: "Batterijcapaciteit",
-        en: "Battery capacity",
-    },
-    "results.bat.cycles": {
-        nl: "Cycli",
-        en: "Cycles",
-    },
-    "results.bat.overYear": {
-        nl: "over het jaar",
-        en: "over the year",
-    },
-    "results.bat.inSummerPeakWeek": {
-        nl: "in de zomerpiekweek",
-        en: "in the summer peak week",
-    },
-    "results.bat.inWinterPeakWeek": {
-        nl: "in de winterpiekweek",
-        en: "in the winter peak week",
-    },
-    "results.bat.lifetimeContext": {
-        nl: "rainflow-schatting (li-ion)",
-        en: "rainflow estimate (li-ion)",
-    },
-    "results.bat.socCaption": {
-        nl: "Laadtoestand (SOC) van alle batterijen samen, over het jaar.",
-        en: "State of charge (SOC) of all batteries together, over the year.",
-    },
-    "results.bat.fixedWeek": {
-        nl: "Vaste representatieve week.",
-        en: "Fixed representative week.",
-    },
-    "results.bat.periodGroup": {
-        nl: "Periode batterijen",
-        en: "Battery period",
-    },
-    "results.bat.weekLoadCaption": {
-        nl: "Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat).",
-        en: "Net grid load in the same week, with the capacity limit (dashed = estimated).",
-    },
-    "results.bat.yearLoadNote": {
-        nl: "De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”.",
-        en: "The net year load is on the card “Net electricity balance (year)”.",
     },
     "results.co2.emptyTitle": {
         nl: "Geen actieve energiedragers met import in dit scenario.",
@@ -2608,42 +2375,6 @@ export const LABELS = {
     "results.unit.perYear": {
         nl: "/jaar",
         en: "/year",
-    },
-    "results.gto.empty": {
-        nl: "Geen GTO-blok in deze payload.",
-        en: "No GTO block in this payload.",
-    },
-    "results.gto.delivery": {
-        nl: "GTO afname",
-        en: "GTO offtake",
-    },
-    "results.gto.deliveryContext": {
-        nl: "groepsopgave uit de duurkromme",
-        en: "group requirement from the load-duration curve",
-    },
-    "results.gto.members": {
-        nl: "{n} aansluitingen",
-        en: "{n} grid connections",
-    },
-    "results.gto.saving": {
-        nl: "Winst door gelijktijdigheid",
-        en: "Gain from coincidence",
-    },
-    "results.gto.savingContext": {
-        nl: "{pct} % minder dan de som van de losse pieken",
-        en: "{pct} % less than the sum of the individual peaks",
-    },
-    "results.gelijk.empty": {
-        nl: "Geen gelijktijdigheid-blok in deze payload.",
-        en: "No coincidence block in this payload.",
-    },
-    "results.gelijk.note": {
-        nl: "Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.",
-        en: "Customer delivery is faithfully 0 here: the engine only fills that counter on the live step path, never in the year loop (EnergyCoop.java:793). That is preserved source behaviour, not a missing measurement.",
-    },
-    "results.gelijk.battery": {
-        nl: "Er is een batterij actief in dit scenario.",
-        en: "A battery is active in this scenario.",
     },
     "results.conn.noTariffsTitle": {
         nl: "Geen nettarieven voor de netbeheerder van dit gebied.",
@@ -2873,26 +2604,6 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.batteries": {
-        nl: "Batterijen",
-        en: "Batteries",
-    },
-    "results.chartTitle.balans": {
-        nl: "Netto elektriciteitsbalans (jaar)",
-        en: "Net electricity balance (year)",
-    },
-    "results.chartTitle.apparaten": {
-        nl: "Apparaten",
-        en: "Devices",
-    },
-    "results.chartTitle.gto": {
-        nl: "GTO — groepstransportopgave",
-        en: "GTO — group transport requirement",
-    },
-    "results.chartTitle.gelijktijdigheid": {
-        nl: "Gelijktijdigheid",
-        en: "Coincidence",
-    },
     "results.chartTitle.capexOpex": {
         nl: "CAPEX & OPEX",
         en: "CAPEX & OPEX",
@@ -2932,26 +2643,6 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
-    },
-    "results.chartNote.batteries": {
-        nl: "Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario.",
-        en: "State of charge (SOC) over the year and the peak weeks, with capacity, charge cycles and estimated lifetime. Empty without batteries in the scenario.",
-    },
-    "results.chartNote.balans": {
-        nl: "Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul).",
-        en: "Per quarter-hour over the year: feed-in (below zero) vs. offtake (above zero).",
-    },
-    "results.chartNote.apparaten": {
-        nl: "Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.",
-        en: "The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows.",
-    },
-    "results.chartNote.gto": {
-        nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.",
-        en: "How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and feed-in.",
-    },
-    "results.chartNote.gelijktijdigheid": {
-        nl: "Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.",
-        en: "Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid.",
     },
     "results.chartNote.capexOpex": {
         nl: "Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.",
@@ -4205,14 +3896,6 @@ export const LABELS = {
     },
 
     // --- Chart download names — the id in the PNG file name and the download aria-label ---------------------------
-    "chart.name.monthBalance": {
-        nl: "maandbalans",
-        en: "month balance",
-    },
-    "chart.name.yearBalance": {
-        nl: "jaarbalans",
-        en: "year balance",
-    },
     "common.on": {
         nl: "aan",
         en: "on",
@@ -4335,6 +4018,10 @@ export const LABELS = {
         nl: "Zelfconsumptie",
         en: "Self-consumption",
     },
+    "rc.view.apparaten": {
+        nl: "Apparaten",
+        en: "Devices",
+    },
     "rc.view.duurkromme": {
         nl: "Duurkromme",
         en: "Duration curve",
@@ -4342,10 +4029,6 @@ export const LABELS = {
     "rc.view.heatmap": {
         nl: "Heatmap",
         en: "Heatmap",
-    },
-    "rc.view.perQuarter": {
-        nl: "Jaar (kwartier)",
-        en: "Year (quarter-hour)",
     },
     "rc.view.perMonth": {
         nl: "Maandtotalen",
@@ -4532,14 +4215,6 @@ export const LABELS = {
     "rc.timeBar": {
         nl: "Tijdbalk",
         en: "Time bar",
-    },
-    "rc.scopeDead.groupTitle": {
-        nl: "Deze grafiek is alleen beschikbaar voor: een groep aansluitingen.",
-        en: "This chart is available only for: a group of connections.",
-    },
-    "rc.scopeDead.groupNote": {
-        nl: "Kies het hele gebied, of een pand met meerdere aansluitingen.",
-        en: "Choose the whole area, or a building with several connections.",
     },
     "rc.scopeDead.nodeTitle": {
         nl: "Deze grafiek is niet beschikbaar voor een netstation.",

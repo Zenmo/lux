@@ -172,9 +172,6 @@ constructor(
     /**
      * One grid connection. The eight scope-agnostic blocks over `gc.getRapidRunData()`, plus the KPI block
      * computed off that same object and the connection/total cost pair the original defines only here.
-     *
-     * GTO is left out on purpose rather than emitted as zero: it compares the sum of a group's individual
-     * peaks against its collective peak, and for a group of one those are the same number by definition.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
         val results = synchronized(this) {
@@ -197,13 +194,10 @@ constructor(
                 winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
                 sankey = builder.sankeyDto(rapidRunData),
                 netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
-                batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
                 co2 = builder.co2Dto(em, rapidRunData),
                 costs = builder.gcCostsDto(em, rapidRunData),
                 assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
-                gto = null,
-                gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
                 gridConnections = emptyList(),
             )
         }
@@ -268,8 +262,7 @@ constructor(
 
     /**
      * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
-     * paths so the two cannot drift — they differ only in who owns the coop's lifetime. GTO is the point of
-     * this scope, so unlike a single connection it is emitted.
+     * paths so the two cannot drift — they differ only in who owns the coop's lifetime.
      */
     private fun resultsOfCoop(
         coop: EnergyCoop,
@@ -278,11 +271,6 @@ constructor(
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
-        val gto = if (timeParameters != null) builder.coopGtoDto(coop, rapidRunData, timeParameters) else null
-        val gtoWithCoopScope = gto?.copy(
-            scope = "COOP",
-            memberCount = members.size,
-        )
         val memberSlices = memberSlices(members)
 
         val resultsResponse = ResultsResponse(
@@ -296,13 +284,10 @@ constructor(
             winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
-            batteries = if (timeParameters != null) builder.batteriesDto(rapidRunData, timeParameters) else null,
             co2 = builder.co2Dto(em, rapidRunData),
             costs = builder.modelCostsDto(em, rapidRunData),
             assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
-            gto = gtoWithCoopScope,
-            gelijktijdigheid = builder.modelGelijktijdigheidDto(rapidRunData),
             gridConnections = emptyList(),
         )
         return resultsResponse to memberSlices
