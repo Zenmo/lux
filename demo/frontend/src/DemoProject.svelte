@@ -27,6 +27,10 @@
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy"}]}
-    chartSelectionByDataset={{ Demo_Woonwijk: { economic: [] } }}
+    chartSelectionByDataset={{
+        Demo_Woonwijk: { energy: ["profielen", "aansluitingen", "netbelasting", "sankey"], economic: [] },
+        Demo_Bedrijventerrein: { energy: ["profielen", "aansluitingen", "netbelasting", "sankey"], economic: [] },
+        Demo_Regio: { energy: ["profielen", "aansluitingen", "netbelasting", "sankey"], economic: [] },
+    }}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
 />
