@@ -1,11 +1,7 @@
 package energy.lux.engine.dataclasses;
 
 import static com.anylogic.engine.Utilities.*;
-import static com.anylogic.engine.UtilitiesArray.*;
-import static com.anylogic.engine.UtilitiesCollection.*;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.optionlists.OL_Days;
 import java.time.*;
@@ -17,6 +13,8 @@ import java.util.*;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public final class J_TimeParameters {
     //// Time parameters:
+    // The engine's hours count from jan 1st 00:00 in the Netherlands
+    private final ZoneId timeZone = ZoneId.of("Europe/Amsterdam");
     private final double timeStep_h;
     private final int startYear;
     private final double[] monthStartHours;
@@ -181,6 +179,46 @@ public final class J_TimeParameters {
     //// Time Parameter getters
     public double getTimeStep_h() {
         return timeStep_h;
+    }
+
+    /**
+     * Hours as a duration, without truncating fractional steps to whole seconds.
+     */
+    public static Duration durationOfHours(double hours) {
+        return Duration.ofNanos(Math.round(hours * 3_600_000_000_000L));
+    }
+
+    /**
+     * Midnight jan 1st of the start year, in the zone the engine's hours count from.
+     */
+    public Instant startOfYear() {
+        return Year.of(startYear).atMonth(1).atDay(1).atStartOfDay(timeZone).toInstant();
+    }
+
+    /**
+     * @param hourOfYear hours since jan 1st 00:00 of the start year, like {@code t_h}
+     */
+    public Instant instantOfHourOfYear(double hourOfYear) {
+        return startOfYear().plus(durationOfHours(hourOfYear));
+    }
+
+    /**
+     * The instant of a live-simulation step: the run start plus the elapsed steps.
+     *
+     * @param timeStepsElapsed steps since the run start, like {@code v_timeStepsElapsed}
+     */
+    public Instant instantOfTimeStep(int timeStepsElapsed) {
+        return instantOfHourOfYear(runStartTime_h + timeStepsElapsed * timeStep_h);
+    }
+
+    /**
+     * The simulation step as a duration.
+     *
+     * <p>Not part of the serialized model: it is derived from {@code timeStep_h}.
+     */
+    @JsonIgnore
+    public Duration getTimeStep() {
+        return durationOfHours(timeStep_h);
     }
 
     // Static methods

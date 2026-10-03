@@ -8,6 +8,7 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.optionlists.OL_Days;
+import java.time.Instant;
 import java.util.*;
 
 /**
@@ -95,6 +96,13 @@ public final class J_TimeVariables {
 
     public boolean isLastTimeStepOfDay() {
         return isLastTimeStepOfDay;
+    }
+
+    /**
+     * The current model time ({@code t_h}, hours since jan 1st) as an instant.
+     */
+    public Instant getInstant(J_TimeParameters timeParameters) {
+        return timeParameters.instantOfHourOfYear(t_h);
     }
 
     public Date getDate(Experiment experiment, J_TimeParameters timeParameters) {

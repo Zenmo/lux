@@ -29,18 +29,30 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+
+        val gitHubPackagesUserName = "erikvv"
+        // token with no special privileges, just to read a public package
+        val gitHubPackagesToken = listOf(
+            "github",
+            "pat",
+            "11AANKZZI03L0gJOmv0NFP",
+            "Zg6LweIfRMLJv7pYkNg1a70F1DHchMLvlftrxpqDp1AB3FULMDL0JvJcZyK",
+        ).joinToString("_")
+
         maven {
             url = uri("https://maven.pkg.github.com/zenmo/lux-data-portal")
             content { includeGroup("com.zenmo") }
             credentials {
-                username = "erikvv"
-                // token with no special privileges, just to read a public package
-                password = listOf(
-                    "github",
-                    "pat",
-                    "11AANKZZI03L0gJOmv0NFP",
-                    "Zg6LweIfRMLJv7pYkNg1a70F1DHchMLvlftrxpqDp1AB3FULMDL0JvJcZyK",
-                ).joinToString("_")
+                username = gitHubPackagesUserName
+                password = gitHubPackagesToken
+            }
+        }
+        maven {
+            url = uri("https://maven.pkg.github.com/zenmo/uplux")
+            content { includeGroup("energy.lux") }
+            credentials {
+                username = gitHubPackagesUserName
+                password = gitHubPackagesToken
             }
         }
         exclusiveContent {

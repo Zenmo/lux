@@ -15,6 +15,7 @@ import energy.lux.dto.DurationCurve
 import energy.lux.dto.GroupContract
 import energy.lux.dto.GroupContractDirection
 import energy.lux.dto.GroupContractValues
+import energy.lux.dto.LiveSpeedRequest
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
@@ -27,6 +28,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.server.createServer
+import energy.lux.service.FakeLiveSession
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -39,7 +41,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import kotlin.time.Duration.Companion.milliseconds
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -59,6 +63,25 @@ class ClientRoundTripTest {
             assertEquals(10.0, result.totalEnergyConsumed_MWh)
             assertEquals(4.0, result.totalEnergyProduced_MWh)
         } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    @Test
+    fun ktorClientControlsTheLiveSimulation() {
+        val session = FakeLiveSession()
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val speed = await { client.setLiveSpeed("businesspark", LiveSpeedRequest(24.milliseconds)) }
+            assertEquals(24.milliseconds, speed.realTimePerSimulatedDay)
+
+            assertTrue(await { client.startLive("businesspark") }.running)
+            val paused = await { client.pauseLive("businesspark") }
+            assertFalse(paused.running)
+        } finally {
+            session.liveSimulation.pause()
             client.close()
             server.stop()
         }

@@ -21,6 +21,8 @@ import energy.lux.dto.DatasetList
 import energy.lux.dto.EnergyHubRequest
 import energy.lux.dto.EnergyHubState
 import energy.lux.dto.GeoResponse
+import energy.lux.dto.LiveSpeedRequest
+import energy.lux.dto.LiveState
 import energy.lux.dto.TripConfigRequest
 import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
@@ -589,6 +591,46 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(Buildings3dResponse.serializer(), response.bodyAsText())
+    }
+
+    /** See [energy.lux.endpoints.LiveStartEndpoint]. */
+    suspend fun startLive(dataset: String): LiveState = putLive(dataset, "start")
+
+    /** See [energy.lux.endpoints.LivePauseEndpoint]. */
+    suspend fun pauseLive(dataset: String): LiveState = putLive(dataset, "pause")
+
+    /** See [energy.lux.endpoints.LiveSpeedEndpoint]. */
+    suspend fun setLiveSpeed(dataset: String, request: LiveSpeedRequest): LiveState =
+        putLive(dataset, "speed") {
+            contentType(ContentType.Application.Json)
+            setBody(request.toJsonString())
+        }
+
+    /** See [energy.lux.endpoints.LiveStateEndpoint]. */
+    suspend fun fetchLiveState(dataset: String): LiveState {
+        val response = http.request("$baseUrl/live/state") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(LiveState.serializer(), response.bodyAsText())
+    }
+
+    private suspend fun putLive(
+        dataset: String,
+        action: String,
+        block: HttpRequestBuilder.() -> Unit = {},
+    ): LiveState {
+        val response = http.request("$baseUrl/live/$action") {
+            method = HttpMethod.Put
+            parameter("dataset", dataset)
+            block()
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(LiveState.serializer(), response.bodyAsText())
     }
 
     fun close() {
