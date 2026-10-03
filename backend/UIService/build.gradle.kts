@@ -18,6 +18,8 @@ dependencies {
 
     implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
 
+    implementation(libs.kotlinx.coroutines.core)
+
     implementation(platform(libs.http4k.bom))
     implementation(libs.http4k.core)
     implementation(libs.http4k.server.netty)
