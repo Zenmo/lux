@@ -273,6 +273,23 @@ public class GridConnection extends Agent implements I_AssetOwner {
     }
 
     public void f_resetStates(J_TimeVariables timeVariables) {
+        v_rapidRunData.resetAccumulators(
+                v_liveData.activeEnergyCarriers,
+                v_liveData.activeConsumptionEnergyCarriers,
+                // f_initializeAccumulators();
+                v_liveData.activeProductionEnergyCarriers
+        );
+        f_resetLiveStates(timeVariables);
+    }
+
+    /**
+     * Reset every state a fresh live year starts from: transient flows, GC-specific variables, asset
+     * counters and storage SOCs, management, charging sessions and activity trackers.
+     *
+     * <p>The rapid-run accumulators are not touched: a live restart must not wipe the results column.
+     * {@link #f_resetStates} is the rapid-run reset and resets those first, then calls this.
+     */
+    public void f_resetLiveStates(J_TimeVariables timeVariables) {
         fm_currentProductionFlows_kW.clear();
         fm_currentConsumptionFlows_kW.clear();
         fm_currentBalanceFlows_kW.clear();
@@ -282,13 +299,6 @@ public class GridConnection extends Agent implements I_AssetOwner {
         // are reset at calculateEnergyBalance, so they possibly could all be removed, ~Luc 20/03/26)
         v_previousPowerElectricity_kW = 0;
         v_previousPowerHeat_kW = 0;
-
-        v_rapidRunData.resetAccumulators(
-                v_liveData.activeEnergyCarriers,
-                v_liveData.activeConsumptionEnergyCarriers,
-                // f_initializeAccumulators();
-                v_liveData.activeProductionEnergyCarriers
-        );
         // Reset specific variables/collections in specific GC types (GCProduction, GConversion, etc.)
         f_resetSpecificGCStates();
         // Reset other classes

@@ -1743,6 +1743,32 @@ public class EnergyModel extends Agent {
         c_pausedGridConnections.forEach(GC -> GC.v_liveData.resetLiveDatasets());
     }
 
+    /**
+     * Rewind the live simulation to Jan 1 00:00 of the model year and put every asset back into the state
+     * a rapid run starts from, without running one.
+     *
+     * <p>Next to the clock and the live ring buffers, this resets every grid connection's asset, management,
+     * charging and activity-tracker state — more than the graceful year wrap {@link #f_loopSimulation} does.
+     * The rapid-run data the results column reads is not touched: {@link GridConnection#f_resetLiveStates}
+     * exists for that split.
+     *
+     * <p>The loop counter moves, so live positions (loop, step) keep increasing across a restart.
+     */
+    public void f_restartLiveSimulation() {
+        pauseSimulation();
+        v_liveSimLoopCount++;
+        v_timeStepsElapsed = 0;
+        p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
+        c_gridConnections.forEach(gc -> gc.f_resetLiveStates(p_timeVariables));
+        c_subGridConnections.forEach(gc -> gc.f_resetLiveStates(p_timeVariables));
+        pop_gridNodes.forEach(gn -> gn.f_resetStates(p_timeParameters));
+        pop_gridNodes.forEach(GridNode::f_clearLiveDataSets);
+        pop_connectionOwners.forEach(ConnectionOwner::f_resetStates);
+        c_profiles.forEach(p -> p.updateValue(p_timeParameters.getRunStartTime_h()));
+        c_forecasts.forEach(p -> p.initializeForecast(p_timeParameters.getRunStartTime_h()));
+        f_clearAllLiveDatasets();
+    }
+
     public ArrayList<GridConnection> f_getAllGridConnections() {
         ArrayList<GridConnection> copyOfGridConnectionList = new ArrayList<>(c_gridConnections);
         copyOfGridConnectionList.addAll(c_pausedGridConnections);

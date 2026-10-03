@@ -443,6 +443,24 @@ public class GridNode extends Agent {
         // acc_annualElectricityBalance_kW.reset();
     }
 
+    /**
+     * Empty the node's live ring buffers. A live restart must not leave the previous year's samples in
+     * them: they carry the old time axis, so a stream would otherwise show two overlapping years.
+     *
+     * <p>The buffers are created lazily by {@link #f_initializeGridnode}, hence the null guards.
+     */
+    void f_clearLiveDataSets() {
+        if (data_liveLoad_kW != null) {
+            data_liveLoad_kW.reset();
+        }
+        if (data_liveCapacitySupply_kW != null) {
+            data_liveCapacitySupply_kW.reset();
+        }
+        if (data_liveCapacityDemand_kW != null) {
+            data_liveCapacityDemand_kW.reset();
+        }
+    }
+
     void f_calculateKPIs() {
         // Calcs nighttime
         v_nighttimeImport_MWh = v_totalImport_MWh - v_daytimeExcessImport_MWh;

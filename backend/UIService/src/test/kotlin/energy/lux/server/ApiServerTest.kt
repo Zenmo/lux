@@ -16,14 +16,17 @@ import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.service.FixtureSession
+import energy.lux.service.ManualScheduler
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
 import energy.lux.service.ValuesResult
 import energy.lux.service.testSession
 import energy.lux.service.testSessionService
+import energy.lux.service.tickingSession
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.OPTIONS
 import org.http4k.core.Method.POST
+import org.http4k.core.Method.PUT
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
@@ -806,6 +809,60 @@ class ApiServerTest {
         assertTrue(write.bodyString().contains("unknown coop"), write.bodyString())
     }
 
+    @Test
+    fun liveStateAnswersThePausedClock() {
+        val handler = createHandler(liveSessionService())
+
+        val response = handler(Request(GET, "/live/state?dataset=businesspark"))
+
+        assertEquals(OK, response.status)
+        val body = response.bodyString()
+        assertTrue(body.contains("\"running\":false"), body)
+        assertTrue(body.contains("\"speedSecondsPerDay\":5.0"), body)
+        assertTrue(body.contains("\"timeStamp\":\"2025-12-31T23:00:00Z\""), body)
+        assertTrue(body.contains("\"timeStep\":\"PT15M\""), body)
+        assertTrue(body.contains("\"loop\":0"), body)
+    }
+
+    @Test
+    fun liveStartPauseAndRestartAnswerTheState() {
+        val handler = createHandler(liveSessionService())
+
+        val started = handler(Request(PUT, "/live/start?dataset=businesspark"))
+        assertEquals(OK, started.status)
+        assertTrue(started.bodyString().contains("\"running\":true"), started.bodyString())
+
+        val paused = handler(Request(PUT, "/live/pause?dataset=businesspark"))
+        assertEquals(OK, paused.status)
+        assertTrue(paused.bodyString().contains("\"running\":false"), paused.bodyString())
+
+        val restarted = handler(Request(PUT, "/live/restart?dataset=businesspark"))
+        assertEquals(OK, restarted.status)
+        assertTrue(restarted.bodyString().contains("\"loop\":1"), restarted.bodyString())
+    }
+
+    @Test
+    fun liveSpeedSetsThePaceAndRejectsNonsense() {
+        val handler = createHandler(liveSessionService())
+
+        val set = handler(Request(PUT, "/live/speed?dataset=businesspark&secondsPerDay=1.5"))
+        assertEquals(OK, set.status)
+        assertTrue(set.bodyString().contains("\"speedSecondsPerDay\":1.5"), set.bodyString())
+
+        for (query in listOf("", "&secondsPerDay=0", "&secondsPerDay=-1", "&secondsPerDay=fast")) {
+            val bad = handler(Request(PUT, "/live/speed?dataset=businesspark$query"))
+            assertEquals(BAD_REQUEST, bad.status, bad.bodyString())
+        }
+    }
+
+    @Test
+    fun liveEndpointsRequireADataset() {
+        val handler = createHandler(liveSessionService())
+
+        assertEquals(BAD_REQUEST, handler(Request(GET, "/live/state")).status)
+        assertEquals(BAD_REQUEST, handler(Request(PUT, "/live/start")).status)
+    }
+
     /**
      * A session that answers the capacity-sharing read and writes from fixtures. A bare [EnergyModel]
      * has no live connection metadata, so the real picture builder cannot run here — the contract
@@ -828,4 +885,13 @@ class ApiServerTest {
 
     private fun sessionsWith(session: FixtureSession) =
         testSessionService(session.em, session = session)
+
+    /**
+     * A registry around one ticking session whose ticks never fire on their own: the live control
+     * tests drive the clock through the endpoints, not through wall-clock time.
+     */
+    private fun liveSessionService(): SessionRegistry {
+        val session = tickingSession(liveScheduler = ManualScheduler())
+        return testSessionService(session.em, session = session)
+    }
 }
