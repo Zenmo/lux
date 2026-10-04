@@ -1744,7 +1744,7 @@
     {#if chartDef}
         <header class="rc-head">
             <span class="rc-headmark" aria-hidden="true">
-                {@html icon(chartIconOf(sel.chart, sel.mode), 22)}
+                {@html icon(chartIconOf(sel.chart), 22)}
             </span>
             <span class="rc-heads">
                 <h2 class="rc-title">
