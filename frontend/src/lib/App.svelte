@@ -56,6 +56,7 @@
         parkingOrdinalOfBuilding,
     } from "./overlays"
     import { buildingTypeOf } from "./map/buildingTypes"
+    import { assetConnectionsOf } from "./map/assetTypes"
     import {
         registerMapClickHandler,
         dispatchMapClick,
@@ -488,6 +489,14 @@
     const onMapBackground = (lngLat?: { lng: number; lat: number } | null) =>
         dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
+    // The legend window over the map. It starts open, and the legend button in the top bar hides and shows
+    // it. On a narrow window the panels lie over the map instead of beside it; there the legend would start
+    // on top of them, so it starts hidden.
+    let legendOpen = $state(
+        typeof matchMedia !== "function"
+            || matchMedia("(min-width: 1024px)").matches,
+    )
+
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
     // Which overlays this project offers comes from `catalog.settings.activeMapOverlayTypes` — only those
@@ -659,7 +668,11 @@
         return ratio / cap
     }
 
-    // What the map should paint: rank per building (+ per transformer node) and which ranks exist.
+    /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
+    const assetConnections = $derived(assetConnectionsOf(geo))
+
+    // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
+    // layers that apply to assets) and which ranks exist.
     // Thresholds come from lib/overlays.ts; colours are decided separately by the
     // style-guide table lib/map/overlayPalette.ts (read by both the map and the legend) — this block only
     // produces the list of ranks in use.
@@ -684,11 +697,12 @@
                 buildingTypes,
             }
         }
-        // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
-        // colour a connection without a building as a dot — removed in #157.)
+        // ranks = per BAG building, nodeRanks = per transformer node, assetRanks = per loose asset. (Another
+        // table, connRanks, used to colour a connection without a building as a dot — removed in #157.)
         const ranks: Record<string, number> = {},
             ranksInUse = new Set<number>(),
-            nodeRanks: Record<string, number> = {}
+            nodeRanks: Record<string, number> = {},
+            assetRanks: Record<string, number> = {}
 
         if (id === "GRID_NEIGHBOURS") {
             // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
@@ -720,8 +734,15 @@
                     nodeRanks[String(node.id)] = rankByRing.get(ring)!
                 }
             }
-            // Which SUBMV node corresponds to each rank — both legends name that node directly, read here
-            // rather than reverse-engineered from nodeRanks (which by now also holds the ring's transformers).
+            // A loose asset takes the colour of the ring its transformer is on.
+            for (const asset of assetConnections) {
+                const ring = ringOfNode(asset.parentId ?? null)
+                if (ring) {
+                    assetRanks[String(asset.id)] = rankByRing.get(ring)!
+                }
+            }
+            // Which SUBMV node corresponds to each rank — the legend makes one row per ring from this, rather
+            // than reverse-engineering the rings from nodeRanks (which also holds the ring's transformers).
             const ringByRank: Record<number, string> = {}
             for (const [rid, rank] of rankByRing) {
                 ringByRank[rank] = rid
@@ -731,6 +752,7 @@
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
+                assetRanks,
                 ringByRank,
             }
         }
@@ -768,7 +790,21 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+            // A loose asset takes the class of the transformer it hangs from.
+            for (const asset of assetConnections) {
+                const ratio = ratioByNode.get(asset.parentId ?? "") ?? null
+                const bucket = bucketOf(ratio, buckets)
+                if (bucket) {
+                    assetRanks[String(asset.id)] = bucket.rank
+                }
+            }
+            return {
+                id,
+                ranks,
+                rankList: [...ranksInUse],
+                nodeRanks,
+                assetRanks,
+            }
         }
 
         // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
@@ -850,7 +886,21 @@
                 ranks[pandid] = bucket.rank
             }
         }
-        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+        // Under Elektr. consumptie a loose asset takes the class of its own yearly use. One without a year
+        // run yet has no class. Under PV opwek the assets keep their own colour.
+        if (id === "ELECTRICITY_CONSUMPTION") {
+            for (const asset of assetConnections) {
+                const assetId = String(asset.id)
+                const bucket = bucketOf(
+                    gcRows.get(assetId)?.consumed_MWh,
+                    buckets,
+                )
+                if (bucket) {
+                    assetRanks[assetId] = bucket.rank
+                }
+            }
+        }
+        return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
     })
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
@@ -1668,6 +1718,16 @@
 
     const customGcModeActive = $derived(customGcState.mode !== null)
 
+    // The legend needs a map to explain, and room to stand. While an asset is being placed, or the members
+    // of an energy hub are being picked, an instruction band stands at the top of the map and the legend
+    // makes way for it. It comes back afterwards.
+    const legendAvailable = $derived(
+        !!geo
+            && !portalOpen
+            && !customGcModeActive
+            && ehubState.phase !== "SELECTING",
+    )
+
     const customGcSettings = $derived(
         isCustomAsset(selectedGcId)
             && customGcState.settings?.id === selectedGcId
@@ -2087,6 +2147,8 @@
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
         loading = true
         error = null
+        // The selected building belongs to the previous project, so it goes with the rest of the selection.
+        buildingSel = null
         selectedGcId = null
         scopeSel = null
         // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
@@ -2865,12 +2927,14 @@
     bind:dataset
     bind:viewDim
     bind:basemap
+    bind:legendOpen
+    {legendAvailable}
     blocked={customGcModeActive}
 />
 
 <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
-     legend folded against the top-right edge beside the results rail, and Kaartlagen and Gebouwlagen
-     bottom-left. None has anything to act on without a map, or under the portal. -->
+     legend window top-right beside the results rail, and the layer button bottom-right. None has anything
+     to act on without a map, or under the portal. -->
 {#if geo && !portalOpen}
     <MapLayersControl
         overlay={mapOverlay as MapOverlay}
@@ -2894,7 +2958,10 @@
             onclick={toggleFilterPanel}
         />
     {/if}
-    <MapLegendWindow />
+    <MapLegendWindow
+        open={legendOpen && legendAvailable}
+        onclose={() => (legendOpen = false)}
+    />
 {/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
