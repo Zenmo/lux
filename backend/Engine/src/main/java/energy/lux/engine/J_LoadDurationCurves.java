@@ -109,6 +109,15 @@ public class J_LoadDurationCurves implements Serializable {
         // double[] annualElectricityBalanceTimeSeries_kW =
         // acc_annualElectricityBalance_kW.getTimeSeries();
         boolean replaceSummerWinterWithPeaks = true;
+        // The peak weeks start where every other peak week starts, so they are always a full week
+        double duration_h = arraySize * timeStep_h;
+        int weekSize = roundToInt(J_PeakWindows.WEEK_h / timeStep_h);
+        int summerWeekStart = roundToInt(
+                J_PeakWindows.getWindowStart_h(minIndex * timeStep_h, J_PeakWindows.WEEK_h, duration_h) / timeStep_h
+        );
+        int winterWeekStart = roundToInt(
+                J_PeakWindows.getWindowStart_h(maxIndex * timeStep_h, J_PeakWindows.WEEK_h, duration_h) / timeStep_h
+        );
 
         for (int i = 0; i < arraySize; i++) {
             if (!firstRun) {
@@ -118,12 +127,12 @@ public class J_LoadDurationCurves implements Serializable {
 
             if (replaceSummerWinterWithPeaks) {
                 // peak weeks
-                if (i >= (minIndex - roundToInt(84 / timeStep_h)) && i < (minIndex + roundToInt(84 / timeStep_h))) {
+                if (i >= summerWeekStart && i < summerWeekStart + weekSize) {
                     netLoadArraySummerweek_kW[i_summer] = -netLoadArrayAnnual_kW[i];
                     i_summer++;
                 }
 
-                if (i >= (maxIndex - roundToInt(84 / timeStep_h)) && i < (maxIndex + roundToInt(84 / timeStep_h))) {
+                if (i >= winterWeekStart && i < winterWeekStart + weekSize) {
                     netLoadArrayWinterweek_kW[i_winter] = -netLoadArrayAnnual_kW[i];
                     i_winter++;
                 }
