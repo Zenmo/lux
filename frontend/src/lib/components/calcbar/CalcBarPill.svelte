@@ -43,7 +43,7 @@
     <span class="cb-pill__ic" aria-hidden="true">
         {#if busy}<span class="cb-spinner"></span>{:else}{@html icon(
                 "play",
-                18,
+                22,
             )}{/if}
     </span>
     <span class="cb-pill__label">{shown}</span>
@@ -54,13 +54,14 @@
 </button>
 
 <style>
+    /* Large on purpose: this is the one button that runs the model, and it floats over the map. */
     .cb-pill {
         position: relative;
         display: inline-flex;
         align-items: center;
         gap: var(--lux-space-2);
-        min-height: 36px;
-        padding: 5px 16px 5px 12px;
+        min-height: 48px;
+        padding: 8px 24px 8px 18px;
         background: var(--lux-accent-fill);
         color: var(--lux-on-accent);
         border: 0;
@@ -82,21 +83,26 @@
         display: inline-flex;
         flex: none;
     }
+    /* The label may shorten to an ellipsis: on a narrow window the dock is narrower than the longest
+     "busy" sentence, and the full text stays in the tooltip and for screen readers. */
     .cb-pill__label {
-        font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
+        min-width: 0;
+        overflow: hidden;
+        font: 800 var(--lux-text-lg)/1.2 var(--lux-font-heading);
         letter-spacing: 0.02em;
         white-space: nowrap;
+        text-overflow: ellipsis;
     }
     /* The count IS the state here, so it carries the same weight the slab gives its whole note: a
      filled disc that inverts the pill's colours, plus the ring below — never hue alone. */
     .cb-pill__count {
         flex: none;
-        min-width: 22px;
-        padding: 1px 6px;
+        min-width: 28px;
+        padding: 1px 8px;
         border-radius: var(--lux-radius-full);
         background: var(--lux-on-accent);
         color: var(--lux-accent-fill);
-        font: 800 var(--lux-text-xs)/1.6 var(--lux-font-heading);
+        font: 800 var(--lux-text-base)/1.6 var(--lux-font-heading);
         text-align: center;
     }
     .cb-pill[data-state="stale"] {
@@ -111,8 +117,8 @@
     }
     .cb-spinner {
         flex: none;
-        width: 16px;
-        height: 16px;
+        width: 20px;
+        height: 20px;
         border: 2px solid var(--lux-on-accent);
         border-top-color: transparent;
         border-radius: var(--lux-radius-full);
