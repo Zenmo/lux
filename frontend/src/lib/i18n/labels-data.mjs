@@ -298,11 +298,7 @@ export const LABELS = {
     },
 
     // --- Multi-GC building click (remake: f_selectBuilding / gr_multipleBuildingInfo, spec §8) ----------------
-    /** remake — f_selectBuilding, >1 GC: "Pand met " + N + " adressen: " + b.p_id */
-    "map.building.multiTitle": {
-        nl: "Pand met {n} adressen: {id}",
-        en: "Building with {n} addresses: {id}",
-    },
+    /** What a screen reader calls the pop-up; it is not shown on screen. */
     "map.building.pickerHint": {
         nl: "Kies een adres, of bekijk het pandtotaal.",
         en: "Pick an address, or view the building total.",
@@ -312,39 +308,15 @@ export const LABELS = {
         nl: "Alle adressen samen",
         en: "All addresses together",
     },
-    /** remake — verbatim status text of index 0 (source spelling "addressen" kept) */
-    "map.building.accumulatedStatus": {
-        nl: "Je kijkt naar de som van alle {n} addressen in dit pand",
-        en: "You are looking at the sum of all {n} addresses in this building",
-    },
-    /** remake — button_nextBuilding */
-    "map.building.next": {
-        nl: "Volgend adres",
-        en: "Next address",
-    },
-    /** remake — button_previousBuilding */
-    "map.building.previous": {
-        nl: "Vorig adres",
-        en: "Previous address",
-    },
     /** remake — f_switchSelectedGCInBuilding status text, "has address" branch */
     "map.building.viewingConnection": {
         nl: "Je kijkt naar: de aansluiting van {address}",
         en: "You are looking at: the grid connection of {address}",
     },
-    /** remake — f_switchSelectedGCInBuilding status text, fallback branch */
-    "map.building.viewingNth": {
-        nl: "Je kijkt naar het {k}e adres in het geselecteerde pand",
-        en: "You are looking at address no. {k} in the selected building",
-    },
     /** remake — f_selectBuilding address fallback */
     "map.building.unknownAddress": {
         nl: "Onbekend adres",
         en: "Unknown address",
-    },
-    "map.building.notInEngine": {
-        nl: "geen engine-aansluiting",
-        en: "no engine connection",
     },
     "map.building.close": {
         nl: "Sluiten",
@@ -360,10 +332,6 @@ export const LABELS = {
     "results.scope.buildingPrefix": {
         nl: "pand : ",
         en: "building : ",
-    },
-    "scope.coop.members": {
-        nl: "{n} aansluitingen samengeteld door de engine",
-        en: "{n} grid connections aggregated by the engine",
     },
 
     // --- GC filter / group select (remake: gr_filterInterface, spec §6; OL_FilterOptionsGC) -------------------
@@ -4089,8 +4057,8 @@ export const LABELS = {
     /* remake — the scope band above the column: WHAT these numbers describe, and the way into that
      connection's own portal. */
     "rc.scope.connection": {
-        nl: "Aansluiting {id}",
-        en: "Connection {id}",
+        nl: "Aansluiting {name}",
+        en: "Connection {name}",
     },
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",

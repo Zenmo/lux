@@ -382,6 +382,30 @@
     const showPicker = $derived(
         !!buildingSel && buildingSel.knownIds.length > 1,
     )
+    /** The buttons of the building pop-up: one per connection that can be selected, by its name. */
+    const pickerEntries = $derived.by(() => {
+        const entries = (buildingSel?.connIds ?? [])
+            .map((id, position) => ({
+                id,
+                index: position + 1,
+                name: String(gcRows.get(id)?.name || id),
+            }))
+            .filter((entry) => gcIds.has(entry.id))
+        // Two connections with the same name are told apart by their id.
+        const nameCount = new Map<string, number>()
+        for (const entry of entries) {
+            nameCount.set(entry.name, (nameCount.get(entry.name) ?? 0) + 1)
+        }
+        return entries
+            .map((entry) =>
+                (nameCount.get(entry.name) ?? 0) > 1
+                    ? { ...entry, name: `${entry.name} (${entry.id})` }
+                    : entry,
+            )
+            .sort((entryA, entryB) =>
+                entryA.name.localeCompare(entryB.name, "nl", { numeric: true }),
+            )
+    })
 
     function applyBuildingIndex(index: number) {
         if (!buildingSel) {
@@ -1694,7 +1718,10 @@
     })
     const awaitingGcName = $derived(
         customGcState.assets.find((a) => a.id === selectedGcId)?.name
-            ?? tf("rc.scope.connection", { id: selectedGcId ?? "" }),
+            ?? tf("rc.scope.connection", {
+                name:
+                    gcRows.get(selectedGcId ?? "")?.name || selectedGcId || "",
+            }),
     )
 
     $effect(() => {
@@ -3034,11 +3061,7 @@
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
     >
         <GcPicker
-            pandid={buildingSel.pandid}
-            entries={buildingSel.connIds.map((id: string) => ({
-                id,
-                known: gcIds.has(id),
-            }))}
+            entries={pickerEntries}
             index={buildingSel.index}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
@@ -3056,7 +3079,7 @@
             <div class="min-w-0">
                 <div class="text-xs text-faint">{t("common.connection")}</div>
                 <div class="break-all font-heading text-sm font-semibold">
-                    {selectedGc.id}
+                    {selectedGc.name || selectedGc.id}
                 </div>
             </div>
             <button
