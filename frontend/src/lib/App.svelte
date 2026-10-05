@@ -302,6 +302,8 @@
         }
     }
     function onMapSelectNode(id: string) {
+        // The connection that was selected before is no longer the selection, so it loses its highlight.
+        selectedGcId = null
         scopeSel = { type: "node", id }
     }
 
