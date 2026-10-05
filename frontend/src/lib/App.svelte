@@ -49,7 +49,7 @@
         bucketOf,
         overlayDef,
         loadedOverlays,
-        parseActiveMapOverlayTypes,
+        resolveBuildingOverlays,
         ordinalOf,
         isCategorical,
         ENERGY_LABEL_ORDER,
@@ -100,6 +100,8 @@
         logos = [],
         chartSelection = undefined,
         chartSelectionByDataset = undefined,
+        buildingOverlays = undefined,
+        buildingOverlaysByDataset = undefined,
         inputTabs = undefined,
     }: import("./render-options").LuxRenderOptions = $props()
 
@@ -490,10 +492,12 @@
 
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
-    // Which overlays this project offers comes from `catalog.settings.activeMapOverlayTypes` — only those
-    // get a button in the picker.
+    // Which overlays this project offers, and so which get a button in the picker: the project's own list,
+    // per dataset where it has one. Falls back to what the backend still serves — see resolveBuildingOverlays.
     const activeOverlayTypes = $derived(
-        parseActiveMapOverlayTypes(
+        resolveBuildingOverlays(
+            buildingOverlays,
+            buildingOverlaysByDataset?.[dataset],
             catalog?.settings?.activeMapOverlayTypesArray,
         ),
     )
