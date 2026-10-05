@@ -119,11 +119,8 @@ public final class J_TimeParameters {
         return runEndTime_h - runStartTime_h;
     }
 
-    public double getCalendarWeekStart_h(double time_h) {
-        double day = Math.floor((runStartTime_h + time_h) / 24);
-        double daysSinceMonday = (day + dayOfWeek1jan - 1) % 7;
-        double start_h = (day - daysSinceMonday) * 24 - runStartTime_h;
-        return Math.max(0, Math.min(start_h, getRunDuration_h() - 24 * 7));
+    public double getPeakWeekStart_h(double peakTime_h) {
+        return Math.max(0, Math.min(peakTime_h - 24 * 3.5, getRunDuration_h() - 24 * 7));
     }
 
     public double getCalendarDayStart_h(double time_h) {

@@ -967,11 +967,17 @@ public class J_RapidRunData {
     }
 
     public double getPeakWeekStart_h(double peakTime_h) {
-        return this.timeParameters.getCalendarWeekStart_h(peakTime_h);
-    }
-
-    public double getPeakDayStart_h(double peakTime_h) {
-        return this.timeParameters.getCalendarDayStart_h(peakTime_h);
+        double duration_h = am_totalBalanceAccumulators_kW
+            .get(OL_EnergyCarriers.ELECTRICITY)
+            // Take random balance accumulator for sim duration
+            .getDuration();
+        return min(
+                duration_h - 7 * 24,
+                max(
+                // return start of week hour, capped between 0 and simDuration_h - 7*24
+                0,
+                peakTime_h - 3.5 * 24)
+        );
     }
 
     public ZeroTimeSeries getBatteriesSOCts_fr() {

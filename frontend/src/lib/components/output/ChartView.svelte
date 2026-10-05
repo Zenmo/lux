@@ -259,29 +259,22 @@
         return to - from >= 2 ? { from, samples: to - from } : winFull
     })
     const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
-    const perDay = $derived(Math.round(24 / timeStep))
     const profShape = $derived(periodShape(sel.period))
     const profWeek = $derived<WeekSlice | undefined>(
         profShape.side === "summer" ? data.summerWeek : data.winterWeek,
     )
-    const profDayIdx = $derived.by<number>(() => {
+    const profDayStart_h = $derived.by<number>(() => {
         if (!profShape.day) {
             return 0
         }
-        const dir = profShape.side === "summer" ? "feedin" : "delivery"
         if (profShape.fixed) {
+            const dir = profShape.side === "summer" ? "feedin" : "delivery"
             const w = resolveWin(profShape.week ?? "", bal, timeStep)
-            return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
+            return w ? fixedDayIndex(bal, timeStep, w.from, dir) * 24 : 0
         }
         const ws = resolveWin(profShape.week ?? "", bal, timeStep, data.peaks)
         const ds = resolveWin(sel.period ?? "", bal, timeStep, data.peaks)
-        if (ws == null || ds == null) {
-            return 0
-        }
-        return Math.max(
-            0,
-            Math.min(6, Math.round((ds.from - ws.from) / perDay)),
-        )
+        return ws && ds ? (ds.from - ws.from) * timeStep : 0
     })
     const profIsDay = $derived(profShape.day)
     const profWeekStartH = $derived.by<number>(() => {
@@ -372,13 +365,13 @@
     const sliceMean = (
         arr: number[] | null | undefined,
         day: boolean,
-        dayIdx: number,
+        dayStart_h: number,
     ): number => {
         let a = arr ?? []
         if (day) {
             const s = weekDaySlice(
                 { production_kW: a, consumption_kW: a },
-                dayIdx,
+                dayStart_h,
             )
             a = s.production_kW ?? []
         }
@@ -388,10 +381,10 @@
         return a.reduce((x, y) => x + y, 0) / a.length
     }
     const consMean = $derived(
-        sliceMean(profWeek?.consumption_kW, profIsDay, profDayIdx),
+        sliceMean(profWeek?.consumption_kW, profIsDay, profDayStart_h),
     )
     const prodMean = $derived(
-        sliceMean(profWeek?.production_kW, profIsDay, profDayIdx),
+        sliceMean(profWeek?.production_kW, profIsDay, profDayStart_h),
     )
 
     // ---- per-connection split (multi-GC selection) --------------------------------------------------------
@@ -1231,16 +1224,22 @@
         const w0 = profWeekStartH
         if (splitOn) {
             return profIsDay
-                ? dayMembersOption(profMembers, profDayIdx, kind, w0, xWindow)
+                ? dayMembersOption(
+                      profMembers,
+                      profDayStart_h,
+                      kind,
+                      w0,
+                      xWindow,
+                  )
                 : weekMembersOption(profMembers, kind, w0, xWindow)
         }
         if (weekFlowsOn) {
             return profIsDay
-                ? dayFlowsOption(profWeek, profDayIdx, kind, w0, xWindow)
+                ? dayFlowsOption(profWeek, profDayStart_h, kind, w0, xWindow)
                 : weekFlowsOption(profWeek, kind, w0, xWindow)
         }
         return profIsDay
-            ? daySeriesOption(profWeek, profDayIdx, kind, w0, xWindow)
+            ? daySeriesOption(profWeek, profDayStart_h, kind, w0, xWindow)
             : weekSeriesOption(profWeek, kind, w0, xWindow)
     }
 

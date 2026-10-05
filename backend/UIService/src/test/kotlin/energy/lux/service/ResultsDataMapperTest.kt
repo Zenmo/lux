@@ -278,7 +278,7 @@ class ResultsDataMapperTest {
     }
 
     @Test
-    fun thePeakWeekIsTheCalendarWeekOfThePeakCutFromTheYear() {
+    fun thePeakWeekIsCentredOnThePeakAndCutFromTheYear() {
         val timeParameters = J_TimeParameters(1.0, 2025, 0.0, 8760.0, 18, 49)
         val rapidRunData = J_RapidRunData(timeParameters, true)
         rapidRunData.assetsMetaData = J_AssetsMetaData()
@@ -300,25 +300,33 @@ class ResultsDataMapperTest {
         }
         val balance = MutableList(8760) { 0.0 }
         val friday17January_0900 = 16 * 24 + 9
-        val sunday30March_1200 = 88 * 24 + 12
+        val wednesday31December_1400 = 364 * 24 + 14
         balance[friday17January_0900] = 500.0
-        balance[sunday30March_1200] = -900.0
+        balance[wednesday31December_1400] = -900.0
 
         val builder = ResultsBuilder()
         val peaks = builder.peakPeriodsDto(balance, timeParameters)!!
-        assertEquals(12 * 24.0, peaks.offtakeWeek_h)
+        val monday13January_2100 = 12 * 24 + 21.0
+        val lastWeekOfTheYear = 8760 - 168.0
+        assertEquals(monday13January_2100, peaks.offtakeWeek_h)
         assertEquals(16 * 24.0, peaks.offtakeDay_h)
-        assertEquals(82 * 24.0, peaks.feedinWeek_h)
-        assertEquals(88 * 24.0, peaks.feedinDay_h)
+        assertEquals(lastWeekOfTheYear, peaks.feedinWeek_h)
+        assertEquals(364 * 24.0, peaks.feedinDay_h)
 
         val winter = builder.winterWeekDto(rapidRunData, peaks)
         val consumptionFlow = winter.flows.single { it.category == "fixedConsumptionElectric_kW" }.series_kW!!
         assertEquals(168, consumptionFlow.size)
-        assertEquals(12 * 24.0, consumptionFlow.first())
-        assertEquals(12 * 24.0 + 167, consumptionFlow.last())
-        assertEquals(2 * 12 * 24.0, winter.consumption_kW?.first())
-        assertEquals(12 * 24.0, winter.production_kW?.first())
+        assertEquals(monday13January_2100, consumptionFlow.first())
+        assertEquals(monday13January_2100 + 167, consumptionFlow.last())
+        assertEquals(2 * monday13January_2100, winter.consumption_kW?.first())
+        assertEquals(monday13January_2100, winter.production_kW?.first())
         assertEquals(4, winter.flows.size)
+
+        val summer = builder.summerWeekDto(rapidRunData, peaks)
+        val productionFlow = summer.flows.single { it.category == "pvProductionElectric_kW" }.series_kW!!
+        assertEquals(168, productionFlow.size)
+        assertEquals(lastWeekOfTheYear, productionFlow.first())
+        assertEquals(8759.0, productionFlow.last())
     }
 
     /**

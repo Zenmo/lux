@@ -6,7 +6,7 @@
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
   "rowCount": 1028,
-  "digest": "6a7ecb07f478050e7734d87fe315d1299b5a8a926c8c4b4a12d583afb35d1829",
+  "digest": "603490907ae0c85adcad08717913a696a8133080fbcbee510671dff7750b7ced",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -249,7 +249,7 @@
     "info.profielen.source": "6c6d08693afef215afd2e30210d7ea69e057313532c74f43620c819384dc7948",
     "info.aansluitingen.what": "8d29f3be669e263d18ffa1806d7d9c5d86c9a4db5172f152f185becffb646e2d",
     "info.aansluitingen.read": "824bae7fe8771fd7755f4270b5f8a4d651e39a21678fcf70e7505f8f61c9bf4a",
-    "info.aansluitingen.source": "bdc864be8f79a8d6f7110a96aeb01bd94877c323e7d4e05896606fecf72be97b",
+    "info.aansluitingen.source": "585c7736e38c8de8140689be7838fb661351c5a7c4db9c28ef41970b4dbcde4a",
     "info.netbelasting.what": "e43aa62e7ff27741951f84ef6076ea196f3a667bf95eeb281a43889fe42fb6d8",
     "info.netbelasting.read": "27f6e88005d5642c766f3a54cff64f7f302a7cb48f26abcd5c94ccc74878cdfb",
     "info.netbelasting.source": "8f454c97f077ee5252dceba0f29c3480ef4e414c1363753f63acb60fe506cc99",

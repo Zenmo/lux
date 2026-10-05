@@ -2514,10 +2514,10 @@ export function weekFlowsOption(
     )
 }
 
-/** The same stack over one of the week's seven days — same slicing rule as weekDaySlice. */
+/** The same stack over one day of the week slice — same slicing rule as weekDaySlice. */
 export function dayFlowsOption(
     week: WeekSlice | undefined | null,
-    dayIndex: number,
+    dayStart_h: number,
     kind: "consumption" | "production",
     startHour = 0,
     range?: { min: number; max: number } | null,
@@ -2525,10 +2525,10 @@ export function dayFlowsOption(
     const picked = weekFlowSeries(week, kind).map((flow) => {
         const values = flow.series_kW || []
         const perDay = Math.max(1, Math.round(values.length / 7))
-        const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
+        const from = Math.round((dayStartInWeek(dayStart_h) / 24) * perDay)
         return { ...flow, series_kW: values.slice(from, from + perDay) }
     })
-    const origin = dayOrigin(startHour, dayIndex)
+    const origin = dayOrigin(startHour, dayStart_h)
     return stackedFlowOption(
         picked,
         (values) => dayXY(values, origin),
@@ -2708,19 +2708,19 @@ export function weekMembersOption(
     return stackedMembersOption(members, kind, xy, weekAxis(startHour, range))
 }
 
-/** The same stack over one of the week's seven days — the day-zoom counterpart, same slicing as daySeriesOption. */
+/** The same stack over one day of the week slice — the day-zoom counterpart, same slicing as daySeriesOption. */
 export function dayMembersOption(
     members: readonly MemberSeries[],
-    dayIndex: number,
+    dayStart_h: number,
     kind: "consumption" | "production",
     startHour = 0,
     range?: { min: number; max: number } | null,
 ) {
     const sliced = members.map((member) => ({
         ...member,
-        week: weekDaySlice(member.week, dayIndex),
+        week: weekDaySlice(member.week, dayStart_h),
     }))
-    const origin = dayOrigin(startHour, dayIndex)
+    const origin = dayOrigin(startHour, dayStart_h)
     return stackedMembersOption(
         sliced,
         kind,
@@ -3276,16 +3276,19 @@ export function periodSplitOption(buckets: readonly PeriodBucket[]) {
 // A week slice is 7 equal days (672 quarter-hours = 7×96), so pulling out one day is pure re-indexing: no
 // interpolation, no aggregation, the same quarter-hour values.
 
-/** One day (0-based, clamped to 0..6) from a 7-day week slice. Pure re-indexing. */
+const dayStartInWeek = (dayStart_h: number): number =>
+    Math.max(0, Math.min(dayStart_h, 6 * 24))
+
+/** The 24 hours that start `dayStart_h` hours into a 7-day week slice, kept inside the week. Pure re-indexing. */
 export function weekDaySlice(
     week: WeekSlice | undefined | null,
-    dayIndex: number,
+    dayStart_h: number,
 ): WeekSlice {
     const production = week?.production_kW || []
     const consumption = week?.consumption_kW || []
     const len = Math.max(production.length, consumption.length)
     const perDay = Math.max(1, Math.round(len / 7))
-    const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
+    const from = Math.round((dayStartInWeek(dayStart_h) / 24) * perDay)
     const to = from + perDay
     return {
         production_kW: production.slice(from, to),
@@ -3323,9 +3326,9 @@ function dayAxis(
     return windowAxis(startHour, 24, range)
 }
 
-/** Which hour of the year day `dayIndex` of a week slice starts at. Same clamp as weekDaySlice. */
-function dayOrigin(weekStartHour: number, dayIndex: number): number {
-    return weekStartHour + Math.max(0, Math.min(dayIndex, 6)) * 24
+/** Which hour of the year the day that starts `dayStart_h` hours into a week slice starts at. */
+function dayOrigin(weekStartHour: number, dayStart_h: number): number {
+    return weekStartHour + dayStartInWeek(dayStart_h)
 }
 
 /**
@@ -3346,9 +3349,9 @@ function dayXY(
 /** Production vs. consumption over one day — the day counterpart of weekOption, same shape convention. */
 export function dayOption(
     week: WeekSlice | undefined | null,
-    dayIndex: number,
+    dayStart_h: number,
 ) {
-    const slice = weekDaySlice(week, dayIndex)
+    const slice = weekDaySlice(week, dayStart_h)
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -3386,15 +3389,15 @@ export function dayOption(
 /** One series over one day — the day counterpart of weekSeriesOption (Consumptie on top, Productie below). */
 export function daySeriesOption(
     week: WeekSlice | undefined | null,
-    dayIndex: number,
+    dayStart_h: number,
     kind: "consumption" | "production",
     startHour = 0,
     range?: { min: number; max: number } | null,
 ) {
     const isProd = kind === "production"
-    const slice = weekDaySlice(week, dayIndex)
+    const slice = weekDaySlice(week, dayStart_h)
     const color = cssVar(isProd ? "--dv-cat-1" : "--dv-cat-4")
-    const origin = dayOrigin(startHour, dayIndex)
+    const origin = dayOrigin(startHour, dayStart_h)
     return {
         animation: false,
         textStyle: chartTextStyle(),

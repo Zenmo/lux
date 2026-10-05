@@ -167,9 +167,9 @@ class ResultsBuilder {
         val highest_h = highest * timeParameters.timeStep_h
         val lowest_h = lowest * timeParameters.timeStep_h
         return PeakPeriodsDto(
-            offtakeWeek_h = timeParameters.getCalendarWeekStart_h(highest_h),
+            offtakeWeek_h = timeParameters.getPeakWeekStart_h(highest_h),
             offtakeDay_h = timeParameters.getCalendarDayStart_h(highest_h),
-            feedinWeek_h = timeParameters.getCalendarWeekStart_h(lowest_h),
+            feedinWeek_h = timeParameters.getPeakWeekStart_h(lowest_h),
             feedinDay_h = timeParameters.getCalendarDayStart_h(lowest_h),
         )
     }
