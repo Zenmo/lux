@@ -305,21 +305,6 @@
             tok("--lux-accent-strong", "#6cc5c9"),
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
-    // Transformer radius: normal, and selected (+4 px — the shape cue alongside the selection colour).
-    const GN_RADIUS = [
-        "match",
-        ["get", "type"],
-        "HVMV",
-        9,
-        6,
-    ] as ExpressionSpecification
-    const GN_RADIUS_SEL = [
-        "match",
-        ["get", "type"],
-        "HVMV",
-        13,
-        10,
-    ] as ExpressionSpecification
 
     // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
     // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
@@ -347,15 +332,16 @@
         "houses-sel",
         "houses-ext",
         "grid-nodes",
+        "grid-nodes-line",
     ]
     // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
     // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
     // basemap swap re-inserts the raster under them, not over them.
     const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
     const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
-    // The transformer points must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
+    // The transformers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
     // added after them and would otherwise cover them.
-    const MARKER_LAYERS = ["grid-nodes"]
+    const MARKER_LAYERS = ["grid-nodes", "grid-nodes-line"]
 
     // Minimal inline style: a flat LUX background so 'load' fires immediately (independent of the network);
     // the raster basemap and layers arrive async on top of it.
@@ -408,7 +394,8 @@
         applySun()
     }
 
-    // GeoJSON sources: transformer nodes (points) + building footprints.
+    // GeoJSON sources: transformer nodes + building footprints. A transformer is drawn as the shape the
+    // engine gives it.
     function nodeFC(geo: GeoResponse | null): LooseFC {
         const nodeRanks = overlayPaint?.nodeRanks ?? null
         return {
@@ -418,6 +405,7 @@
             // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
             features: (geo?.gridNodesArray ?? [])
                 .filter((node) => node.type !== "SUBMV")
+                .filter((node) => (node.pointsArray?.length ?? 0) > 2)
                 .map((node) => {
                     const props: Record<string, any> = {
                         id: node.id,
@@ -427,11 +415,17 @@
                     if (rank) {
                         props.ovl = rank
                     }
+                    // The engine's shape is an open ring; repeating the first corner closes the outline.
+                    const ring = (node.pointsArray ?? []).map(([lat, lon]) => [
+                        lon,
+                        lat,
+                    ])
+                    ring.push(ring[0])
                     return {
                         type: "Feature",
                         geometry: {
-                            type: "Point",
-                            coordinates: [node.lon, node.lat],
+                            type: "Polygon",
+                            coordinates: [ring],
                         },
                         properties: props,
                     }
@@ -760,19 +754,14 @@
                 : gnTypeColor()
             map.setPaintProperty(
                 "grid-nodes",
-                "circle-color",
+                "fill-color",
                 withSel(isSelNode(), selColor(), nodeBase),
             )
-            // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
-            // map layer already colours these nodes too (colourblind rule).
+            // The selected transformer gets a thicker outline: a shape cue alongside colour, since a map
+            // layer already colours these nodes too (colourblind rule).
             map.setPaintProperty(
-                "grid-nodes",
-                "circle-radius",
-                withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS),
-            )
-            map.setPaintProperty(
-                "grid-nodes",
-                "circle-stroke-width",
+                "grid-nodes-line",
+                "line-width",
                 withSel(isSelNode(), 3.5, 2),
             )
         }
@@ -2088,16 +2077,23 @@
                 "fill-extrusion-opacity": 0.9,
             },
         })
-        // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
+        // Transformers stay on top: HVMV accent-strong, rest accent-fill (a map layer recolours).
         map.addLayer({
             id: "grid-nodes",
-            type: "circle",
+            type: "fill",
             source: "grid-nodes",
             paint: {
-                "circle-radius": GN_RADIUS,
-                "circle-color": gnTypeColor(),
-                "circle-stroke-width": 2,
-                "circle-stroke-color": tok("--lux-surface", "#1d1d1b"),
+                "fill-color": gnTypeColor(),
+            },
+        })
+        map.addLayer({
+            id: "grid-nodes-line",
+            type: "line",
+            source: "grid-nodes",
+            layout: { "line-join": "round" },
+            paint: {
+                "line-width": 2,
+                "line-color": tok("--lux-surface", "#1d1d1b"),
             },
         })
 
@@ -2576,10 +2572,10 @@
         if (!map) {
             return
         }
-        if (map.getLayer("grid-nodes")) {
+        if (map.getLayer("grid-nodes-line")) {
             map.setPaintProperty(
-                "grid-nodes",
-                "circle-stroke-color",
+                "grid-nodes-line",
+                "line-color",
                 tok("--lux-surface", "#1d1d1b"),
             )
         }

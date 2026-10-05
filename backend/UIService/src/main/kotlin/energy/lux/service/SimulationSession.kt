@@ -879,18 +879,24 @@ constructor(
     private fun geoPayload(): GeoResponse {
         val regionOfGc = LinkedHashMap<String, String>()
         val regions = regionObjects(regionOfGc)
+        // A grid node is on the map through its GIS object: the place and the shape are the object's.
         val nodes = ArrayList<GeoGridNode>()
-        for (n: GridNode in em.pop_gridNodes) {
-            if (n.p_latitude == 0.0 && n.p_longitude == 0.0) continue
-            nodes.add(
-                GeoGridNode(
-                    id = n.p_gridNodeID,
-                    type = n.p_nodeType?.toString(),
-                    lat = n.p_latitude,
-                    lon = n.p_longitude,
-                    parentId = n.p_parentNodeID,
-                ),
-            )
+        for (obj: GIS_Object in em.pop_GIS_Objects) {
+            if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
+            if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
+            val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
+            for (n: GridNode in obj.containedGridNodes) {
+                nodes.add(
+                    GeoGridNode(
+                        id = n.p_gridNodeID,
+                        type = n.p_nodeType?.toString(),
+                        lat = obj.p_latitude,
+                        lon = obj.p_longitude,
+                        parentId = n.p_parentNodeID,
+                        polygon = ring,
+                    ),
+                )
+            }
         }
         val conns = ArrayList<GeoConnection>()
         for (gc: GridConnection in em.c_gridConnections) {

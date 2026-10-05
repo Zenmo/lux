@@ -304,6 +304,34 @@ class ApiServerTest {
     }
 
     @Test
+    fun geoServesGridNodesThroughTheirMapObject() {
+        // A grid node is on the map where its map object is, with that object's shape. A grid node without
+        // a map object is not on the map.
+        val em = EnergyModel()
+
+        val shown = em.add_pop_gridNodes()
+        shown.p_gridNodeID = "GN-SHOWN"
+        val shape = em.add_pop_GIS_Objects()
+        shape.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        shape.p_latitude = 52.0
+        shape.p_longitude = 4.0
+        shape.p_GISRegion_coords = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
+        shape.containedGridNodes.add(shown)
+        shown.gisObject = shape
+
+        val unplaced = em.add_pop_gridNodes()
+        unplaced.p_gridNodeID = "GN-UNPLACED"
+        unplaced.p_latitude = 52.0
+        unplaced.p_longitude = 4.0
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+
+        assertTrue(body.contains("GN-SHOWN"))
+        assertTrue(body.contains("\"polygon\":[[52.1,4.0],[51.9,4.1],[51.9,3.9]]"), "the shape travels with the node")
+        assertTrue(!body.contains("GN-UNPLACED"), "a grid node without a map object is not drawn")
+    }
+
+    @Test
     fun getScopeWithoutIdIsBadRequest() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
