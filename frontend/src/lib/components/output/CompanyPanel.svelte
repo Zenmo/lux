@@ -160,8 +160,8 @@
     interface RailStack {
         readonly id: string
         readonly labelKey: LabelKey
-        /** A `TypeIcon` id — the main screen's own four type glyphs, so a Warmte block reads the same on both. */
-        readonly icon: "warmte" | "electricity" | "mobility" | "ehub"
+        /** A `TypeIcon` id. Warmte, Elektriciteit and Transport use the main screen's own glyphs. */
+        readonly icon: "warmte" | "electricity" | "mobility" | "connection"
         readonly ids: readonly string[]
         readonly vehicles?: readonly VehicleBlock[]
     }
@@ -226,7 +226,7 @@
         {
             id: "aansluiting",
             labelKey: "company.stack.connection",
-            icon: "ehub",
+            icon: "connection",
             ids: [
                 "sl_GCCapacityCompany",
                 "sl_GCCapacityCompany_Feedin",
@@ -296,8 +296,8 @@
     // ── The four TYPE TABS ──────────────────────────────────────────────────────────────────────────────────
     // Elektriciteit · Warmte · Transport · Aansluiting, drawn by the main screen's own TypeTabs/TypeCard, so
     // this rail picks a subject the way the main screen does — right down to the tint of the page and the
-    // colour of the button. The fourth slot is the main screen's E-hub slot; here it is the connection's own
-    // three controls, so it wears that slot's look under its own word.
+    // colour of the button. The fourth slot is the main screen's E-hub slot. Here it holds the connection's own
+    // three controls, so it has that slot's colours, but its own word and icon.
     //
     // A stack the server serves nothing for is not offered: an empty page explains nothing. That is the same
     // filter the folded version used to decide whether to draw the card at all.

@@ -13,7 +13,7 @@
     export interface TypeTab {
         /** What `onpick` hands back — the caller's own id for this tab. */
         readonly id: string
-        /** Which of the four looks it wears (icon + colour): electricity | warmte | mobility | ehub. */
+        /** Which look it wears (icon + colour): electricity | warmte | mobility | ehub | connection. */
         readonly type: string
         readonly label: string
         /** Rendered, but announced as unavailable — never hidden (a missing button explains nothing). */
@@ -170,7 +170,8 @@
     .type[data-type="mobility"] .type__icon {
         color: var(--lux-type-transport);
     }
-    .type[data-type="ehub"] .type__icon {
+    .type[data-type="ehub"] .type__icon,
+    .type[data-type="connection"] .type__icon {
         color: var(--lux-accent);
     }
 
@@ -192,7 +193,8 @@
     .type[data-type="mobility"][aria-selected="true"] {
         background: var(--lux-type-transport);
     }
-    .type[data-type="ehub"][aria-selected="true"] {
+    .type[data-type="ehub"][aria-selected="true"],
+    .type[data-type="connection"][aria-selected="true"] {
         background: var(--lux-type-ehub);
     }
 </style>
