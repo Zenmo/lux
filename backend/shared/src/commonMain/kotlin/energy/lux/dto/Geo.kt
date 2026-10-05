@@ -57,6 +57,7 @@ data class GeoConnection(
     val active: Boolean? = null,
     /** Rings as `[lat, lon]` pairs. */
     val polygons: List<List<List<Double>>> = emptyList(),
+    val installedPVPower_kW: Double? = null,
 ) {
     /** JS interop */
     val ringsArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
@@ -74,6 +75,7 @@ data class GeoBuilding(
     /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
+    val installedPVPower_kW: Double = 0.0,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()

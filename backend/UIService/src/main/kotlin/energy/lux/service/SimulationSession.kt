@@ -907,6 +907,7 @@ constructor(
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
+                    installedPVPower_kW = if (shapes.isEmpty()) null else gc.v_liveAssetsMetaData.totalInstalledPVPower_kW,
                 ),
             )
         }
@@ -1040,6 +1041,7 @@ constructor(
                     roofSurfaceArea_m2 = b.p_roofSurfaceArea_m2,
                     polygon = ring,
                     gridConnectionIds = gcIds,
+                    installedPVPower_kW = b.f_getInstalledPVPower_kW(),
                 ),
             )
         }
