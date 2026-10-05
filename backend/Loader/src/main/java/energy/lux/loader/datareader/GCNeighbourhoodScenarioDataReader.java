@@ -36,7 +36,9 @@ public class GCNeighbourhoodScenarioDataReader {
 		try (RowReader r = DataReader.openRowFile(dataDir, GCNEIGHBOURHOODSCENARIOS_DATA_FILE_NAME_PREFIX + project.project_name())) {
 			while (r.next()) {
 				String code = r.getString("nbhcode");
-				if (code == null || code.isEmpty()) continue;
+				if (code == null || code.isEmpty()) {
+					continue;
+				}
 				byNeighbourhood.put(code, parseRow(r));
 			}
 		}
@@ -115,7 +117,9 @@ public class GCNeighbourhoodScenarioDataReader {
 			Map<Integer, Map<OL_VehicleType, VehicleFleetData>> perYear = new LinkedHashMap<>();
 			for (int year : EV_PROJECTION_YEARS) {
 				Map<OL_VehicleType, VehicleFleetData> perVehicleType = new EnumMap<>(OL_VehicleType.class);
-				for (OL_VehicleType vehicleType : new OL_VehicleType[]{OL_VehicleType.CAR, OL_VehicleType.VAN, OL_VehicleType.TRUCK}) perVehicleType.put(vehicleType, fleet(r, scenario, year, vehicleType));
+				for (OL_VehicleType vehicleType : new OL_VehicleType[]{OL_VehicleType.CAR, OL_VehicleType.VAN, OL_VehicleType.TRUCK}) {
+					perVehicleType.put(vehicleType, fleet(r, scenario, year, vehicleType));
+				}
 				perYear.put(year, perVehicleType);
 			}
 			projection.put(scenario, perYear);

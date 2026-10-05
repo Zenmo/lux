@@ -6,12 +6,12 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.loader.temporary.LoaderRandom;
-import energy.lux.uiservices.engineinterfaces.electricity.HouseholdBatteriesSlider;
-import energy.lux.uiservices.engineinterfaces.electricity.HouseholdCookingSlider;
-import energy.lux.uiservices.engineinterfaces.electricity.HouseholdPVSlider;
-import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsSliders;
-import energy.lux.uiservices.engineinterfaces.mobility.HouseholdPrivateEVSlider;
-import energy.lux.uiservices.engineinterfaces.mobility.PublicChargerSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.households.HouseholdBatteriesSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.households.HouseholdCookingSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.households.HouseholdPVSlider;
+import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
+import energy.lux.uiservices.engineinterfaces.mobility.households.HouseholdPrivateEVSlider;
+import energy.lux.uiservices.engineinterfaces.mobility.households.PublicChargerSlider;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
 import java.util.UUID;
@@ -91,7 +91,7 @@ public class Scenario2030Solution implements I_Scenario {
         HouseholdCookingSlider.setElectricCooking(energyModel, ELECTRIC_COOKING_PCT, getActiveHouses(energyModel.f_getAllGridConnections()), new LoaderRandom.Seeded(COOKING_RNG_SEED));
         energyModel.f_updateActiveAssetsMetaData();
 
-        HeatingSystemsSliders.setHeatingClamped(energyModel, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, HEAT_PUMP_PCT);
+        HeatingSystemsUtil.setHeatingClamped(energyModel, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, HEAT_PUMP_PCT);
         energyModel.f_updateActiveAssetsMetaData();
 
         HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(energyModel, PRIVATE_EV_PCT, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedVehiclesPrivateParking, new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED));

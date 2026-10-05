@@ -5,6 +5,7 @@ import energy.lux.loader.User;
 import energy.lux.server.ApiServerKt;
 import energy.lux.service.SessionRegistry;
 import energy.lux.uiservices.ProjectSettings;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.scenarios.UserSavedScenarioUtil;
 import energy.lux.uplux.UserScenarioRepository;
 
@@ -19,18 +20,8 @@ import java.util.List;
  */
 public final class RunCatalogServer {
 
-    // Writes the region model's own CSVs from the NL-wide sources before the server starts. Off by default:
-    // it overwrites the generated files in the region project's data folder and nothing reads them yet.
-    private static final boolean CREATE_REGION_MODEL_DATA = false;
-
     public static void main(String[] args) {
         int publicPort = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-
-        if (CREATE_REGION_MODEL_DATA) {
-            ProjectSettings region = energy.lux.LUX_Demo_Model.region.ProjectSettingsBuilder.getProjectSettings();
-            energy.lux.dataassembler.region.RegionDataAssembler.builder().build()
-                    .assembleData(region.start_year(), region.dataPath(), region.project_name(), energy.lux.LUX_Demo_Model.region.ProjectSettingsBuilder.getSelectedRegions());
-        }
 
         SessionRegistry sessions = createSessionService();
 
@@ -55,24 +46,42 @@ public final class RunCatalogServer {
         UserScenarioRepository regionScenarios = UserSavedScenarioUtil.f_getUserScenarioRepository(regionUser, region);
 
         List<SessionRegistry.DatasetSpec> datasets = new ArrayList<>();
-        datasets.add(new SessionRegistry.DatasetSpec(businesspark, businessparkScenarios, () ->
-                Loader.builder()
+        datasets.add(new SessionRegistry.DatasetSpec(
+                businesspark,
+                () -> Loader.builder()
                         .project(businesspark)
                         .user(businessparkUser)
                         .db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark())
-                        .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark()).build()
+                        .zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark())
+                        .build(),
+                InputCatalogFactory.builder()
+                        .project(businesspark)
+                        .userScenarioRepository(businessparkScenarios)
+                        .build()
         ));
-        datasets.add(new SessionRegistry.DatasetSpec(woonwijk, woonwijkScenarios, () ->
-                Loader.builder()
+        datasets.add(new SessionRegistry.DatasetSpec(
+                woonwijk,
+                () -> Loader.builder()
                         .project(woonwijk)
                         .user(woonwijkUser)
-                        .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk()).build()
+                        .db(new energy.lux.LUX_Demo_Model.woonwijk.DataReaderWoonwijk())
+                        .build(),
+                InputCatalogFactory.builder()
+                        .project(woonwijk)
+                        .userScenarioRepository(woonwijkScenarios)
+                        .build()
         ));
-        datasets.add(new SessionRegistry.DatasetSpec(region, regionScenarios, () ->
-                Loader.builder()
+        datasets.add(new SessionRegistry.DatasetSpec(
+                region,
+                () -> Loader.builder()
                         .project(region)
                         .user(regionUser)
-                        .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion()).build()
+                        .db(new energy.lux.LUX_Demo_Model.region.DataReaderRegion())
+                        .build(),
+                InputCatalogFactory.builder()
+                        .project(region)
+                        .userScenarioRepository(regionScenarios)
+                        .build()
         ));
 
         SessionRegistry sessions = new SessionRegistry(datasets);

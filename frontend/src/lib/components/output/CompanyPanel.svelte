@@ -54,20 +54,14 @@
     import CalculateBar from "../calcbar/CalculateBar.svelte"
     import ThemeToggle from "../header/ThemeToggle.svelte"
     import LanguageSwitch from "../header/LanguageSwitch.svelte"
-    import {
-        applyCompanyValue,
-        applyTripConfig,
-        getCompany,
-    } from "../../api.js"
+    import { client } from "../../client.js"
+    import { createTripConfigRequest } from "lux-shared"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
     import { fmt1 } from "../../format.js"
-    import {
-        allControls,
-        type CompanyDoc,
-        type CompanyControl,
-    } from "../../company"
-    import type { UiData } from "../../resultsUi"
+    import { allControls } from "../../company"
+    import type { CompanyControl, CompanyResponse } from "lux-shared"
+    import type { ResultsView } from "../../resultsUi"
 
     let {
         dataset,
@@ -90,7 +84,7 @@
          * the map has selected, so App's `resultsScope` is already `{kind:'gc', id}` for exactly this one and
          * `results` is its `ResultsData`.
          */
-        results?: UiData | null
+        results?: ResultsView | null
         /** The year is running. The controls are disabled meanwhile, as on the main screen. */
         busy?: boolean
         /**
@@ -107,7 +101,7 @@
         onrun?: () => Promise<void> | void
     } = $props()
 
-    let doc = $state<CompanyDoc | null>(null)
+    let doc = $state<CompanyResponse | null>(null)
     let err = $state<string | null>(null)
     let rejected = $state<string | null>(null) // the engine refused a value (e.g. contract > physical)
     let loading = $state(false)
@@ -287,10 +281,17 @@
     function scenarioInfo(index: number): string | undefined {
         const texts =
             langState.current === "en"
-                ? scenarioCtl?.optionInfoEnglish
-                : scenarioCtl?.optionInfoDutch
+                ? scenarioCtl?.optionInfosEnglishArray
+                : scenarioCtl?.optionInfosDutchArray
         return texts?.[index]
     }
+
+    /** A control's label in the language on screen. */
+    const labelOf = (c: CompanyControl): string =>
+        langState.current === "en" ? c.labelEnglish : c.labelDutch
+    /** A control's served ⓘ text in the language on screen; undefined when it has none. */
+    const infoOf = (c: CompanyControl): string | undefined =>
+        (langState.current === "en" ? c.infoEnglish : c.infoDutch) ?? undefined
 
     // ── The four TYPE TABS ──────────────────────────────────────────────────────────────────────────────────
     // Elektriciteit · Warmte · Transport · Aansluiting, drawn by the main screen's own TypeTabs/TypeCard, so
@@ -343,7 +344,7 @@
     )
 
     /** The knobs, from the server's own numbers. */
-    function syncValues(d: CompanyDoc | null) {
+    function syncValues(d: CompanyResponse | null) {
         const v: Record<string, number> = {}
         for (const c of allControls(d)) {
             if (c.served && typeof c.value === "number") {
@@ -374,8 +375,9 @@
         }
         const my = ++seq
         loading = true
-        getCompany(ds, id)
-            .then((c: CompanyDoc) => {
+        client
+            .fetchCompany(ds, id)
+            .then((c: CompanyResponse) => {
                 if (my !== seq) {
                     return
                 }
@@ -411,7 +413,7 @@
     }
 
     /** Redraw from a catalogue the server just sent, if it is still the connection on screen. */
-    function show(gc: string, c: CompanyDoc | undefined) {
+    function show(gc: string, c: CompanyResponse | undefined) {
         if (c && gc === gcId) {
             doc = c
             syncValues(c)
@@ -425,7 +427,7 @@
     async function refused(gc: string, e: unknown) {
         rejected = e instanceof Error ? e.message : String(e)
         try {
-            show(gc, await getCompany(dataset, gc))
+            show(gc, await client.fetchCompany(dataset, gc))
         } catch {
             /* keep what we have */
         }
@@ -441,7 +443,7 @@
         onedit?.(`${gc}:${id}`)
         try {
             const res = await send(() =>
-                applyCompanyValue(dataset, gc, id, value),
+                client.applyCompanyValue(dataset, gc, id, value),
             )
             show(gc, res.company)
         } catch (e: unknown) {
@@ -534,7 +536,11 @@
         onedit?.(`${gc}:trips:${vehicleType}`)
         try {
             const res = await send(() =>
-                applyTripConfig(dataset, gc, { vehicleType, ...payload }),
+                client.applyCompanyTripConfigRequest(
+                    dataset,
+                    gc,
+                    createTripConfigRequest({ vehicleType, ...payload }),
+                ),
             )
             show(gc, res.company)
             tripMsg = tf("company.trip.applied", {
@@ -554,7 +560,11 @@
         onedit?.(`${gc}:trips`)
         try {
             const res = await send(() =>
-                applyTripConfig(dataset, gc, { reset: true }),
+                client.applyCompanyTripConfigRequest(
+                    dataset,
+                    gc,
+                    createTripConfigRequest({ reset: true }),
+                ),
             )
             show(gc, res.company)
             tripMsg = tf("company.trip.reset", {
@@ -711,7 +721,7 @@
                     data-testid="company-error-ok"
                     onclick={() => (rejected = null)}
                 >
-                    {okCtl.label}
+                    {labelOf(okCtl)}
                 </button>
             {/if}
         </div>
@@ -788,7 +798,7 @@
                                             .value,
                                     )}
                             >
-                                {#each doc.ownedConnections as o (o.id)}
+                                {#each doc.ownedConnectionsArray as o (o.id)}
                                     <option value={o.id}>{o.label}</option>
                                 {/each}
                             </select>
@@ -818,7 +828,7 @@
                                 <SegmentedControl
                                     as="radio"
                                     layout="column"
-                                    ariaLabel={scenarioCtl.label}
+                                    ariaLabel={labelOf(scenarioCtl)}
                                     testid="company-radio"
                                     value={values[scenarioCtl.id]
                                         ?? scenarioCtl.value
@@ -826,14 +836,14 @@
                                     disabled={busy}
                                     onselect={(v) =>
                                         onControlCommit(scenarioCtl.id, v)}
-                                    options={(scenarioCtl.options ?? []).map(
+                                    options={scenarioCtl.optionsArray.map(
                                         (o, i) => ({
                                             value: i,
                                             label: o,
-                                            disabled: (
-                                                scenarioCtl.disabledOptions
-                                                ?? []
-                                            ).includes(i),
+                                            disabled:
+                                                scenarioCtl.disabledOptionsArray.includes(
+                                                    i,
+                                                ),
                                             testid: "company-radio-option",
                                         }),
                                     )}
@@ -881,7 +891,8 @@
                                 {#each rows as c (c.id)}
                                     <CompanyControlRow
                                         control={c}
-                                        label={c.label}
+                                        label={labelOf(c)}
+                                        infoText={infoOf(c)}
                                         value={values[c.id] ?? c.value ?? 0}
                                         disabled={busy}
                                         oninput={onControlInput}
@@ -921,7 +932,7 @@
                                                         ? t(
                                                               "company.trip.noVehicles",
                                                           )
-                                                        : openCtl.label}
+                                                        : labelOf(openCtl)}
                                                     onclick={() =>
                                                         openTrips(openCtl)}
                                                 >
@@ -941,7 +952,8 @@
                                             {#each vrows as c (c.id)}
                                                 <CompanyControlRow
                                                     control={c}
-                                                    label={shortLabel(c.label)}
+                                                    label={shortLabel(labelOf(c))}
+                                                    infoText={infoOf(c)}
                                                     value={values[c.id]
                                                         ?? c.value
                                                         ?? 0}
@@ -974,7 +986,7 @@
                         resetAvailable={!!(
                             tripResetCtl?.served && tripResetCtl.value
                         )}
-                        resetLabel={tripResetCtl?.label ?? ""}
+                        resetLabel={tripResetCtl ? labelOf(tripResetCtl) : ""}
                         working={busy || tripPosting}
                         message={tripMsg}
                         onconfirm={confirmTrips}

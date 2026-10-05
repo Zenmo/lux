@@ -7,7 +7,6 @@ import energy.lux.dto.CatalogSettings
 import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
-import energy.lux.uiservices.inputs.InfoTexts
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
@@ -46,10 +45,17 @@ object CatalogMapper {
         // collective, with collective ALWAYS last.
         GroupDef("el_households", "electricity", "Elektriciteit", "Huizen"),
         GroupDef("el_companies", "electricity", "Elektriciteit", "Bedrijven"),
+        GroupDef("el_region_savings", "electricity", "Elektriciteit", "Besparing"),
+        GroupDef("el_region_production", "electricity", "Elektriciteit", "Zon en wind"),
+        GroupDef("el_region_flex", "electricity", "Elektriciteit", "Flex"),
         GroupDef("el_collective", "electricity", "Elektriciteit", "Collectief"),
         // Heat tab (appears as soon as one of its groups is filled).
         GroupDef("wm_households", "warmte", "Warmte", "Woningen"),
         GroupDef("wm_companies", "warmte", "Warmte", "Bedrijven"),
+        GroupDef("wm_region_households", "warmte", "Warmte", "Huishoudens"),
+        GroupDef("wm_region_companies", "warmte", "Warmte", "Bedrijven en instanties"),
+        GroupDef("wm_region_industry", "warmte", "Warmte", "Industrie"),
+        GroupDef("wm_region_agriculture", "warmte", "Warmte", "Agricultuur"),
         // Mobility — ADD-ORDER of f_initializeMobilityPages. The two company vehicle-mix pages carry the
         // SAME name on purpose: the layout below counts how many groups on a tab share a name and appends
         // "(i/n)" as soon as there is more than one, so a project that fills only one of them keeps the
@@ -59,6 +65,8 @@ object CatalogMapper {
         GroupDef("mob_companies1", "mobility", "Mobiliteit", "Bedrijven - algemeen"),
         GroupDef("mob_companies2", "mobility", "Mobiliteit", "Bedrijven - voertuigmix"),
         GroupDef("mob_companies3", "mobility", "Mobiliteit", "Bedrijven - voertuigmix"),
+        GroupDef("mob_region_households", "mobility", "Mobiliteit", "Huishoudens"),
+        GroupDef("mob_region_companies", "mobility", "Mobiliteit", "Bedrijven en instanties"),
     )
 
     /**
@@ -123,7 +131,6 @@ object CatalogMapper {
             scenarioUUID = scenarioUUID,
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
-            infoTexts = InfoTexts.all(),
             tabs = tabs,
         )
     }
@@ -141,7 +148,8 @@ object CatalogMapper {
         val raw = d.reader()?.read(em, gcs) ?: Double.NaN
         return CatalogSlider(
             id = d.id(),
-            label = d.label(),
+            labelDutch = d.labelDutch(),
+            labelEnglish = d.labelEnglish(),
             group = d.group(),
             min = liveRange?.get(0) ?: d.min(),
             max = liveRange?.get(1) ?: d.max(),
@@ -157,9 +165,10 @@ object CatalogMapper {
             value = if (raw.isFinite()) raw else d.defaultValue(),
             disabled = d.disabled(),
             disabledReason = d.disabledReason(),
-            // The info-icon wiring of the remake tab XMLs — the KEY only, so the text is not duplicated
-            // per input (the frontend looks it up in the root infoTexts).
-            infoKey = InfoTexts.infoKey(d.id()),
+            infoDutch = d.infoDutch(),
+            infoEnglish = d.infoEnglish(),
+            disabledOptions = d.disabledOptions(),
+            optionReason = d.optionReason(),
         )
     }
 

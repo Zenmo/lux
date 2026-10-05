@@ -6,7 +6,6 @@ import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.ScenarioManager;
-import energy.lux.uplux.UserScenarioRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,38 +13,17 @@ import java.util.Map;
 import java.util.UUID;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
-public final class InputCatalog {
-    private final ScenarioManager scenarios;
-    private final MainInterfaceInputs mainInterface;
-    private final CompanyInputs company;
-    private final ProjectSettings project;
+public class InputCatalog {
+    protected final ProjectSettings project;
+    protected final ScenarioManager scenarios;
+    protected final MainInterfaceInputs mainInterface;
+    protected final CompanyInputs company;
 
-    private InputCatalog(
-            ScenarioManager scenarios,
-            MainInterfaceInputs mainInterface,
-            CompanyInputs company,
-            ProjectSettings project
-    ) {
+    public InputCatalog(ProjectSettings project, ScenarioManager scenarios, MainInterfaceInputs mainInterface, CompanyInputs company) {
+        this.project = project;
         this.scenarios = scenarios;
         this.mainInterface = mainInterface;
         this.company = company;
-        this.project = project;
-    }
-
-    /**
-     * Build the catalog for a loaded model.
-     */
-    public static InputCatalog forProject(
-            EnergyModel em,
-            ProjectSettings project,
-            UserScenarioRepository userScenarioRepository
-    ) {
-        return new InputCatalog(
-                new ScenarioManager(project, userScenarioRepository, em),
-                new MainInterfaceInputs(em),
-                new CompanyInputs(),
-                project
-        );
     }
 
     public ScenarioManager scenarios() {

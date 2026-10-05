@@ -25,6 +25,8 @@ export interface WeekFlow {
 }
 interface YearBalanceData {
     yearBalance_kW?: number[] | null
+    yearBalanceDaily_kW?: number[] | null
+    timeParameters?: { timeStep_h?: number | null }
 }
 export interface SankeyData {
     selfConsumed_MWh?: number | null
@@ -57,28 +59,6 @@ export interface NetLoadData {
     peakFeedin_kW?: number | null
 }
 export type NetLoadMode = "jaar" | "seizoen" | "dagnacht" | "week"
-/** One week slice from the serializer: the peak week when storeTotalAssetFlows is on, otherwise a fixed week. */
-export interface BatteryWeek {
-    label?: string | null
-    weekStart_h?: number | null
-    soc_fr?: number[] | null
-    balance_kW?: number[] | null
-    deliveryCapacity_kW?: number[] | null
-    feedinCapacity_kW?: number[] | null
-}
-export interface BatteriesData {
-    capacity_MWh?: number | null
-    socYear_fr?: number[] | null
-    socResolution_h?: number | null
-    cyclesTotal?: number | null
-    cyclesSummerWeek?: number | null
-    cyclesWinterWeek?: number | null
-    lifetime_yr?: number | null
-    summerWeek?: BatteryWeek | null
-    winterWeek?: BatteryWeek | null
-}
-/** ChartBatteries' period choice; "live" does not exist headless. */
-export type BatteryMode = "jaar" | "winter" | "zomer"
 /** One carrier from the CO2 serializer block: a monthly series plus a year total, in kg. */
 export interface Co2Carrier {
     carrier?: string
@@ -231,7 +211,6 @@ const Y_NAME_ROOM = Y_NAME_AIR - Y_NAME_PAD + Y_NAME_BOX
 const nameGapFor = (labelRoom: number): number =>
     labelRoom + Y_NAME_AIR - Y_NAME_PAD
 const withNameRoom = (labelRoom: number): number => labelRoom + Y_NAME_ROOM
-/** The tick-label format those two axes use, named so the measurement and the axis cannot drift apart. */
 const nlInt = (value: number): string =>
     value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
 function yUnit(name: string, labelRoom: number) {
@@ -246,17 +225,6 @@ function yUnit(name: string, labelRoom: number) {
         },
     }
 }
-/**
- * The same pair, for the two grids that size their own margin (`containLabel`).
- *
- * There the label room is not a number in this file — ECharts measures the drawn labels and grows the
- * margin to fit them — so a static `nameGap` cannot be right: too small and the word lands on the numbers,
- * too large and it falls off the left edge of the canvas. Measuring the widest label the axis can draw
- * gives the same number ECharts will arrive at, close enough to place the word against.
- *
- * `max` is the top of the data, and a tick label is a round number at or below it, so its formatted width
- * is an upper bound on every tick — which is the direction that is safe to be wrong in.
- */
 let measureCtx: CanvasRenderingContext2D | null | undefined
 function textWidth(text: string): number {
     if (measureCtx === undefined) {
@@ -270,9 +238,6 @@ function textWidth(text: string): number {
 }
 /** ECharts' own gap between the tick labels of a value axis and its line. */
 const AXIS_LABEL_GAP = 8
-/** The tick-label room of a value axis whose grid measures itself, as `yUnit`'s second argument wants it. */
-const labelRoomFor = (max: number, format: (value: number) => string): number =>
-    textWidth(format(max)) + AXIS_LABEL_GAP
 
 /**
  * THE UNIT, PULLED UP AGAINST THE NUMBERS IT NAMES (Auke).
@@ -298,8 +263,7 @@ const labelRoomFor = (max: number, format: (value: number) => string): number =>
  * the canvas it slides the whole grid inwards to rescue it. That is left on deliberately — it is the net
  * under this arithmetic, and once the arithmetic is right it has nothing to do.
  *
- * A `containLabel` grid is left alone: there the margin is ECharts' to size, and the two axes that sit in
- * one already measure themselves where they are built (`labelRoomFor`).
+ * A `containLabel` grid is left alone: there the margin is ECharts' to size.
  */
 export function fitYUnits<T>(option: T): T {
     const opt = option as unknown as Record<string, unknown>
@@ -405,74 +369,16 @@ function axisExtent(
     if (pinnedMin != null && pinnedMax != null) {
         return { min: pinnedMin, max: pinnedMax }
     }
-
-    const off = ((opt.legend as Record<string, unknown> | undefined)?.selected
-        ?? {}) as Record<string, boolean>
-    const series = (Array.isArray(opt.series) ? opt.series : []) as Array<
-        Record<string, unknown>
-    >
-    const stacks = new Map<string, Map<number, number>>()
-    let min = Infinity
-    let max = -Infinity
-
-    const hold = (value: unknown): void => {
-        const y = Number(value)
-        if (!Number.isFinite(y)) {
-            return
-        }
-        if (y < min) {
-            min = y
-        }
-        if (y > max) {
-            max = y
-        }
-    }
-
-    for (const one of series) {
-        if (!one || Number(one.yAxisIndex ?? 0) !== index) {
-            continue
-        }
-        if (off[String(one.name)] === false) {
-            continue
-        }
-        if (!Array.isArray(one.data)) {
-            continue
-        }
-        const stack = typeof one.stack === "string" ? one.stack : null
-        const running = stack
-            ? (stacks.get(stack) ?? new Map<number, number>())
-            : null
-        if (stack && running) {
-            stacks.set(stack, running)
-        }
-        one.data.forEach((point: unknown, i: number) => {
-            let x = i
-            let y: unknown = point
-            if (Array.isArray(point)) {
-                x = Number(point[0])
-                y = point[1]
-            } else if (point && typeof point === "object") {
-                y = (point as Record<string, unknown>).value
-            }
-            const value = Number(y)
-            if (!Number.isFinite(value)) {
-                return
-            }
-            if (!running) {
-                hold(value)
-                return
-            }
-            const sum = (running.get(x) ?? 0) + value
-            running.set(x, sum)
-            hold(sum)
-        })
-    }
-    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    const extent = drawnYExtent(opt, null, [], index)
+    if (!extent) {
         return null
     }
     // A pinned end IS the top tick and is measured as it stands; a measured one is only where the data stops,
     // so it is rounded up the way the axis will round it.
-    return { min: pinnedMin ?? niceCeil(min), max: pinnedMax ?? niceCeil(max) }
+    return {
+        min: pinnedMin ?? niceCeil(extent.min),
+        max: pinnedMax ?? niceCeil(extent.max),
+    }
 }
 
 /** Up to the next round number, the way an axis ends: 4823.7 -> 5000, -18200 -> -20000, 0.42 -> 0.5. */
@@ -483,6 +389,166 @@ function niceCeil(value: number): number {
     }
     const step = Math.pow(10, Math.floor(Math.log10(size)))
     return Math.sign(value) * Math.ceil(size / step) * step
+}
+
+// ---- the y range of what is on screen ---------------------------------------------------------------------------
+
+type XWindow = { min: number; max: number }
+export type YRange = { min: number; max: number; interval: number }
+
+/** The x range a builder pinned on its axis, or null when it left the axis to the data. */
+export function pinnedXWindow(option: unknown): XWindow | null {
+    const opt = option as Record<string, unknown> | null | undefined
+    const xAxis = opt?.xAxis
+    const axis = (Array.isArray(xAxis) ? xAxis[0] : xAxis) as
+        Record<string, unknown> | undefined
+    return typeof axis?.min === "number" && typeof axis?.max === "number"
+        ? { min: axis.min, max: axis.max }
+        : null
+}
+
+/** The first index at or past `x`, in points sorted by x. */
+function firstIndexFrom(points: unknown[], x: number): number {
+    let low = 0
+    let high = points.length
+    while (low < high) {
+        const middle = (low + high) >> 1
+        if (Number((points[middle] as unknown[])[0]) < x) {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    return low
+}
+
+/** The last index at or before `x`, in points sorted by x. */
+function lastIndexTo(points: unknown[], x: number): number {
+    let low = 0
+    let high = points.length
+    while (low < high) {
+        const middle = (low + high) >> 1
+        if (Number((points[middle] as unknown[])[0]) <= x) {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    return low - 1
+}
+
+/**
+ * The lowest and highest point the series on one y-axis draw, between two x values or over all their data.
+ *
+ * Stacked series are summed per x, positive and negative values each on their own, the way ECharts stacks
+ * them. A series switched off in the legend does not count. Inside a window, the point just past each end
+ * counts too, because the line runs on to it.
+ */
+export function drawnYExtent(
+    option: unknown,
+    window: XWindow | null,
+    hidden: readonly string[] = [],
+    axisIndex = 0,
+): { min: number; max: number } | null {
+    const opt = (option ?? {}) as Record<string, unknown>
+    const off = ((opt.legend as Record<string, unknown> | undefined)?.selected
+        ?? {}) as Record<string, boolean>
+    const series = (Array.isArray(opt.series) ? opt.series : []) as Array<
+        Record<string, unknown>
+    >
+    const stacks = new Map<string, Map<number, number>>()
+    let min = Infinity
+    let max = -Infinity
+    for (const one of series) {
+        if (!one || Number(one.yAxisIndex ?? 0) !== axisIndex) {
+            continue
+        }
+        const name = String(one.name)
+        if (off[name] === false || hidden.includes(name)) {
+            continue
+        }
+        const points = one.data
+        if (!Array.isArray(points) || points.length === 0) {
+            continue
+        }
+        let from = 0
+        let to = points.length - 1
+        if (window && Array.isArray(points[0])) {
+            from = Math.max(0, firstIndexFrom(points, window.min) - 1)
+            to = Math.min(to, lastIndexTo(points, window.max) + 1)
+        }
+        const stack = typeof one.stack === "string" ? one.stack : null
+        for (let i = from; i <= to; i++) {
+            const point: unknown = points[i]
+            let x = i
+            let y: unknown = point
+            if (Array.isArray(point)) {
+                x = Number(point[0])
+                y = point[1]
+            } else if (point && typeof point === "object") {
+                y = (point as Record<string, unknown>).value
+            }
+            let value = Number(y)
+            if (y == null || !Number.isFinite(value)) {
+                continue
+            }
+            if (stack) {
+                const key = `${stack}${value < 0 ? "-" : "+"}`
+                let sums = stacks.get(key)
+                if (!sums) {
+                    sums = new Map()
+                    stacks.set(key, sums)
+                }
+                value += sums.get(x) ?? 0
+                sums.set(x, value)
+            }
+            if (value < min) {
+                min = value
+            }
+            if (value > max) {
+                max = value
+            }
+        }
+    }
+    return Number.isFinite(min) && Number.isFinite(max) ? { min, max } : null
+}
+
+/** Takes the float noise off a product, so 3 * 0.1 is 0.3 and not 0.30000000000000004. */
+const roundOff = (value: number): number => Number(value.toPrecision(12))
+
+/**
+ * A round y range around what a chart draws, the way ECharts rounds an axis it scales itself. Zero is always
+ * on it. About five steps of 1, 2, 3 or 5 times a power of ten, and each end on the first step past the data,
+ * so the highest point keeps only a little room above it.
+ */
+export function niceYRange(extent: {
+    min: number
+    max: number
+}): YRange | null {
+    const low = Math.min(0, extent.min)
+    const high = Math.max(0, extent.max)
+    const rough = (high - low) / 5
+    if (!(rough > 0) || !Number.isFinite(rough)) {
+        return null
+    }
+    const power = 10 ** Math.floor(Math.log10(rough))
+    const fraction = rough / power
+    const step =
+        fraction < 1.5
+            ? 1
+            : fraction < 2.5
+              ? 2
+              : fraction < 4
+                ? 3
+                : fraction < 7
+                  ? 5
+                  : 10
+    const interval = roundOff(step * power)
+    return {
+        min: roundOff(Math.floor(roundOff(low / interval)) * interval),
+        max: roundOff(Math.ceil(roundOff(high / interval)) * interval),
+        interval,
+    }
 }
 function tooltipBase() {
     return {
@@ -683,8 +749,10 @@ function timeXAxis(
     )
     const from = range ? Math.max(min, range.min) : min
     const to = range ? Math.min(max, range.max) : max
-    const values = tickValues(from, to, axisSpec.interval)
     const base = axisBase()
+    // A pan moves the window without rebuilding the chart, so ticks are kept for one window on either side.
+    const span = to - from
+    const values = tickValues(from - span, to + span, axisSpec.interval)
     return {
         type: "value",
         min,
@@ -708,68 +776,96 @@ export function timeStamp(hour: number): string {
     const cal = calAt(hour)
     return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]} ${pad2(cal.hour)}:${pad2(cal.minute)}`
 }
-export function yearHandleLabel(hour: number): string {
+/** A day as words, for a tooltip head over daily averages. */
+function dayStamp(hour: number): string {
     const cal = calAt(hour)
-    return `${cal.day} ${MONTHS()[cal.month]}`
+    return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]}`
 }
 
 /**
- * Split a signed series at its zero crossings, so the two clamped halves never share a stretch of x.
- *
- * Without this, two neighbouring samples of opposite sign would have both fills drawn over the whole gap
- * between them — e.g. the afname half running +700 → 0 across it while the teruglevering half runs 0 → -3000
- * across that same stretch, so a hover between them could show both at once. Inserting the point where the
- * line actually crosses zero gives each half its own sub-interval: left of the crossing only one is non-zero,
- * right of it only the other, and they touch at exactly one x. The net line is built from the same list, so
- * all three series share one set of x values and one axis pointer lands on all of them.
- */
-function withZeroCrossings(
-    points: ReadonlyArray<readonly [number, number]>,
-): Array<[number, number]> {
-    const out: Array<[number, number]> = []
-    for (let i = 0; i < points.length; i++) {
-        const [x, y] = points[i]
-        out.push([x, y])
-        const next = points[i + 1]
-        if (!next) {
-            continue
-        }
-        const [x2, y2] = next
-        // Strictly opposite signs only: a sample that already IS zero is the crossing, and needs no help.
-        if ((y < 0 && y2 > 0) || (y > 0 && y2 < 0)) {
-            out.push([x + (x2 - x) * (y / (y - y2)), 0])
-        }
-    }
-    return out
-}
-
-/**
- * The net-load line over the two clamped halves. It carries the SAME numbers as the fills — above zero it
- * runs along the top of the afname area, below zero along the bottom of the teruglevering one — but as ONE
- * continuous trace, so the balance can be followed straight through zero instead of being read off two fills
- * that each stop at the axis. It is also the series the tooltip quotes: the only one of the three that holds
- * the true value at every x.
+ * The net-load line beside the two fills. It is also the series the tooltip quotes.
  */
 function netLineSeries(
     points: ReadonlyArray<readonly [number, number]>,
     width: number,
+    z = 3,
 ) {
     return {
         name: seriesName.net(),
         type: "line",
         showSymbol: false,
-        z: 3,
-        data: points.map(([x, y]) => [x, y]),
+        z,
+        data: points,
         lineStyle: { width, color: cssVar("--dv-net"), opacity: 0.9 },
     }
 }
 
-// No `sampling: 'lttb'` on the three balance series: lttb re-samples each series SEPARATELY on its own y
-// values and hands the tooltip the sampled point, so a bucket covering a deep export hour could return the
-// zero-crossing instead of the trough. Both builders already downsample in JS before ECharts sees the data
-// (the year one to 3h buckets keyed on the largest |value|, preserving the sign extreme), so lttb would be a
-// second, conflicting reducer on top of a deliberate first one — dropped so the drawn line, the crossings and
-// the quoted tooltip value agree.
+/**
+ * ECharts crashes on a visual map made of two open-ended pieces, and a zero-wide piece makes it swap the
+ * colours. A thin band next to zero avoids both.
+ */
+const ZERO_BAND_KW = 0.001
+
+/**
+ * The export fill, the import fill and the net line of a balance chart, all over the same values. The visual
+ * maps colour each fill only on its own side of zero.
+ */
+function balanceSeries(
+    points: ReadonlyArray<readonly [number, number]>,
+    fillWidth: number,
+    netWidth: number,
+    netZ = 3,
+) {
+    const green = cssVar("--dv-batt")
+    const red = cssVar("--dv-cap")
+    return {
+        visualMap: [
+            {
+                show: false,
+                type: "piecewise",
+                seriesIndex: 0,
+                dimension: 1,
+                pieces: [
+                    { lt: 0, color: green },
+                    { gte: 0, lte: ZERO_BAND_KW, color: "transparent" },
+                ],
+                outOfRange: { color: "transparent" },
+            },
+            {
+                show: false,
+                type: "piecewise",
+                seriesIndex: 1,
+                dimension: 1,
+                pieces: [
+                    { gte: -ZERO_BAND_KW, lte: 0, color: "transparent" },
+                    { gt: 0, color: red },
+                ],
+                outOfRange: { color: "transparent" },
+            },
+        ],
+        series: [
+            {
+                name: seriesName.feedin(),
+                type: "line",
+                showSymbol: false,
+                data: points,
+                lineStyle: { width: fillWidth },
+                areaStyle: { opacity: 0.55 },
+                ...FADE_ON_FOCUS,
+            },
+            {
+                name: seriesName.offtake(),
+                type: "line",
+                showSymbol: false,
+                data: points,
+                lineStyle: { width: fillWidth },
+                areaStyle: { opacity: 0.5 },
+                ...FADE_ON_FOCUS,
+            },
+            { ...netLineSeries(points, netWidth, netZ), ...FADE_ON_FOCUS },
+        ],
+    }
+}
 
 /**
  * The name every toggleable series carries, in one place.
@@ -859,63 +955,90 @@ function netAt(
     )
 }
 
-const TIME_BAR_HEIGHT = 24
-const TIME_BAR_BOTTOM = 6
 const AXIS_LABEL_ROOM = 26
-const plotBottom = (hasTimeBar: boolean): number =>
-    hasTimeBar
-        ? AXIS_LABEL_ROOM + TIME_BAR_BOTTOM + TIME_BAR_HEIGHT
-        : AXIS_LABEL_ROOM
 
-export function timeBarRoom(
-    option: { dataZoom?: unknown } | null | undefined,
-): number {
-    const zooms = option?.dataZoom
-    const hasBar =
-        Array.isArray(zooms)
-        && zooms.some((zoom) => (zoom as { type?: string })?.type === "slider")
-    return hasBar ? TIME_BAR_BOTTOM + TIME_BAR_HEIGHT : 0
+// Hovering a chart shows its values but highlights nothing, so the colours stay still under the pointer.
+const HOVER_READS_ONLY = { axisPointer: { triggerEmphasis: false } } as const
+// Only a legend row highlights a series. The other series then fade back.
+const FADE_ON_FOCUS = {
+    silent: true,
+    emphasis: { focus: "series" },
+    blur: { areaStyle: { opacity: 0.12 }, lineStyle: { opacity: 0.12 } },
+} as const
+
+export const TIME_BAR_HEIGHT = 24
+/** The time bar under a year view. `edges` line its handles up with the plot area of the chart above it. */
+export function timeBarOption(
+    hours: number,
+    shadow: readonly number[],
+    shadowStep_h: number,
+    edges: { left: number; right: number },
+    realtime: boolean,
+) {
+    const accent = cssVar("--lux-accent-fill")
+    return {
+        animation: false,
+        grid: { left: edges.left, right: edges.right, top: 0, bottom: 0 },
+        xAxis: { type: "value", min: 0, max: hours, show: false },
+        yAxis: { type: "value", show: false },
+        series: [
+            {
+                type: "line",
+                silent: true,
+                showSymbol: false,
+                lineStyle: { opacity: 0 },
+                data: shadow.map(
+                    (value, i) => [i * shadowStep_h, value] as [number, number],
+                ),
+            },
+        ],
+        dataZoom: [
+            {
+                type: "slider",
+                xAxisIndex: 0,
+                filterMode: "none",
+                realtime,
+                left: edges.left,
+                right: edges.right,
+                top: 4,
+                height: TIME_BAR_HEIGHT,
+                borderColor: cssVar("--lux-border"),
+                backgroundColor: "transparent",
+                fillerColor: accent + "22",
+                dataBackground: {
+                    lineStyle: { color: cssVar("--lux-border"), width: 0.5 },
+                    areaStyle: { color: cssVar("--lux-surface-2") },
+                },
+                handleStyle: {
+                    color: cssVar("--lux-surface-2"),
+                    borderColor: cssVar("--lux-border-strong"),
+                },
+                showDetail: false,
+            },
+        ],
+    }
 }
 
 // Net electricity balance over the year. Green below 0 = teruglevering, red above 0 = afname (also stated in
-// axis + tooltip so it is not colour-only). 35040 pts → 3h buckets keyed on the largest |value| (below), which
-// is the only downsampling this chart does; see the note on netLineSeries for why lttb is not stacked on top.
+// axis + tooltip so it is not colour-only). `daily` draws the engine's daily averages instead of every time step.
+// `range` is the stretch of the year on screen, set by the time bar under the chart.
 export function yearBalanceOption(
     data: YearBalanceData,
     caps?: NetLoadData,
     range?: { min: number; max: number } | null,
+    daily = false,
 ) {
-    // Downsample 35040 quarter-hourly points to ~2920 (one per 3h bucket = the largest-|magnitude| value, so the
-    // sign extreme the green/red visualMap keys on is preserved). x-ordered; keeps the option small + fast.
-    const source = data.yearBalance_kW || []
-    const bucket = 12 // 12 × 0.25h = 3h
-    const pairs: Array<[number, number]> = []
-    for (
-        let bucketStart = 0;
-        bucketStart < source.length;
-        bucketStart += bucket
-    ) {
-        let peak = 0,
-            seen = false
-        for (
-            let sampleIndex = bucketStart;
-            sampleIndex < Math.min(bucketStart + bucket, source.length);
-            sampleIndex++
-        ) {
-            const sample = source[sampleIndex]
-            if (!seen || Math.abs(sample) > Math.abs(peak)) {
-                peak = sample
-                seen = true
-            }
-        }
-        if (seen) {
-            pairs.push([bucketStart * 0.25, peak])
-        }
-    }
-    const points = withZeroCrossings(pairs)
-    const netSeries = netLineSeries(points, 1)
-    const netName = netSeries.name
-    const green = cssVar("--dv-batt") // #009988 teal/green (Tol Vibrant, colourblind-safe)
+    const resolution = daily
+        ? HOURS_PER_DAY
+        : data.timeParameters?.timeStep_h || 0.25
+    const source =
+        (daily ? data.yearBalanceDaily_kW : data.yearBalance_kW) || []
+    const points = source.map(
+        (value, i) => [i * resolution, value] as [number, number],
+    )
+    // Over a whole year the net line is a dense band. Drawn under the fills, it lets their colours show.
+    const balanceParts = balanceSeries(points, 0.6, 1, 1)
+    const netName = seriesName.net()
     const red = cssVar("--dv-cap") // #cc3311
     // Contracted-capacity envelope (same source/style as ChartNetbelasting): +offtake / -feedin, dashed =
     // estimated. Meaning via SHAPE (dashed line) + label, not colour alone.
@@ -977,45 +1100,9 @@ export function yearBalanceOption(
             left: withNameRoom(60),
             right: 16,
             top: 12,
-            bottom: plotBottom(true),
+            bottom: AXIS_LABEL_ROOM,
         },
-        // Draggable period selector (no wheel-zoom, so it doesn't hijack page scroll); dragging inside pans once zoomed in.
-        dataZoom: [
-            {
-                type: "slider",
-                xAxisIndex: 0,
-                height: TIME_BAR_HEIGHT,
-                bottom: TIME_BAR_BOTTOM,
-                borderColor: cssVar("--lux-border"),
-                backgroundColor: "transparent",
-                fillerColor: green + "22",
-                dataBackground: {
-                    lineStyle: { color: cssVar("--lux-border"), width: 0.5 },
-                    areaStyle: { color: cssVar("--lux-surface-2") },
-                },
-                selectedDataBackground: {
-                    lineStyle: { color: green, width: 0.5 },
-                    areaStyle: { color: green + "33" },
-                },
-                handleStyle: {
-                    color: cssVar("--lux-surface"),
-                    borderColor: cssVar("--lux-accent"),
-                },
-                moveHandleStyle: { color: cssVar("--lux-accent") },
-                textStyle: {
-                    color: cssVar("--lux-text-faint"),
-                    fontSize: chartFontSize(),
-                },
-                labelFormatter: yearHandleLabel,
-            },
-            {
-                type: "inside",
-                xAxisIndex: 0,
-                zoomOnMouseWheel: false,
-                moveOnMouseWheel: false,
-                moveOnMouseMove: true,
-            },
-        ],
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => `${Math.round(value)} kW`,
@@ -1023,44 +1110,23 @@ export function yearBalanceOption(
                 params: Array<{ seriesName?: string; value: [number, number] }>,
             ) => {
                 const hour = params[0].value[0]
-                // params[0] would be the feedin half, clamped to 0 above the axis — every import hour would read "0 kW".
-                // netAt reads the net line instead, which holds the true value on both sides of zero.
                 const kW = netAt(params, netName)
                 const direction = t(kW < 0 ? "common.feedin" : "common.offtake")
-                const day = Math.floor(hour / 24) + 1
                 return tf("chart.balans.tooltip", {
-                    day,
-                    time: `${String(Math.floor(hour % 24)).padStart(2, "0")}:00`,
+                    when: daily
+                        ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
+                        : timeStamp(hour),
                     kW: Math.round(kW),
                     dir: direction,
                 })
             },
         },
-        xAxis: timeXAxis(0, 8760, range),
+        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? 8760, range),
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
-        series: [
-            // Two clamped area series instead of a visualMap (which crashes on a line): below-zero = teruglevering
-            // (green), above-zero = afname (red). Meaning is carried by position (above/below zero) + tooltip text +
-            // caption, not colour alone (DESIGN.md §0.3).
-            {
-                name: seriesName.feedin(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.min(y, 0)]),
-                lineStyle: { width: 0.6, color: green },
-                areaStyle: { color: green, opacity: 0.55 },
-            },
-            {
-                name: seriesName.offtake(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.max(y, 0)]),
-                lineStyle: { width: 0.6, color: red },
-                areaStyle: { color: red, opacity: 0.5 },
-            },
-            netSeries,
-            decorSeries([zeroLine, ...capData]),
-        ],
+        // Meaning is carried by position (above/below zero) + tooltip text + caption, not colour alone
+        // (DESIGN.md §0.3).
+        visualMap: balanceParts.visualMap,
+        series: [...balanceParts.series, decorSeries([zeroLine, ...capData])],
     }
 }
 
@@ -1371,6 +1437,15 @@ export function netLoadOption(
         })
     }
 
+    // The axis ends where the longest curve ends, on a whole hour: 8760 h for a whole year.
+    const durationMax = Math.ceil(
+        Math.max(
+            0,
+            ...series.map(
+                (curve) => curve.data[curve.data.length - 1]?.[0] ?? 0,
+            ),
+        ),
+    )
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -1405,6 +1480,7 @@ export function netLoadOption(
         xAxis: {
             type: "value",
             min: 0,
+            max: durationMax > 0 ? durationMax : undefined,
             name: t("chart.ldc.axisDuration"),
             nameLocation: "middle",
             nameGap: 22,
@@ -1413,10 +1489,12 @@ export function netLoadOption(
                 fontSize: chartFontSize(),
             },
             ...axisBase(),
+            axisTick: { show: false, customValues: durationTicks(durationMax) },
             axisLabel: {
                 color: cssVar("--lux-text-faint"),
                 fontSize: chartFontSize(),
                 formatter: (value: number) => uur(value),
+                customValues: durationTicks(durationMax),
             },
         },
         yAxis: { type: "value", ...yUnit("kW", 64), ...axisBase() },
@@ -1424,217 +1502,26 @@ export function netLoadOption(
     }
 }
 
-// Compact hour label for the duration axis: "6.3k u" above a thousand, else "512 u".
+// Round hours along the duration axis, and its end itself: 0, 2.000, 4.000, 6.000, 8.760.
+function durationTicks(max: number): number[] {
+    if (!(max > 0)) {
+        return [0]
+    }
+    const rough = max / 5
+    const power = 10 ** Math.floor(Math.log10(rough))
+    const step =
+        [1, 2, 2.5, 5, 10].map((n) => n * power).find((s) => s >= rough)
+        ?? 10 * power
+    const ticks: number[] = []
+    for (let hour = 0; hour <= max - step / 2; hour += step) {
+        ticks.push(hour)
+    }
+    return [...ticks, max]
+}
+
+// Whole hours, for the duration axis and its tooltip: "6.300 u".
 function uur(hour: number): string {
-    const suffix = t("chart.ldc.hourSuffix")
-    return hour >= 1000
-        ? `${(hour / 1000).toFixed(1)}k ${suffix}`
-        : `${Math.round(hour)} ${suffix}`
-}
-
-// ---- ChartBatteries (L5.1) ------------------------------------------------------------------------------------
-
-// Battery SOC. Year = the quarter-hourly SOC series; summer/winter = the peak-week slice (summer around the
-// highest feed-in, winter around the highest offtake). Y = SOC fraction 0..1, labelled as %.
-export function batterySocOption(
-    batteries: BatteriesData | undefined | null,
-    mode: BatteryMode = "jaar",
-) {
-    const data = batteries || {}
-    const batt = cssVar("--dv-batt")
-    let pairs: Array<[number, number]>
-    let xMax: number
-    let interval: number
-    let xFormatter: (hour: number) => string
-    if (mode === "jaar") {
-        const resolution = data.socResolution_h || 0.25
-        const source = data.socYear_fr || []
-        // Keep both the min and max point per 3h bucket so SOC excursions don't get averaged away — same
-        // reasoning as the year-balance chart's 3h bucketing above.
-        const bucket = Math.max(1, Math.round(3 / resolution))
-        pairs = []
-        for (
-            let bucketStart = 0;
-            bucketStart < source.length;
-            bucketStart += bucket
-        ) {
-            let lowIndex = bucketStart,
-                highIndex = bucketStart
-            for (
-                let sampleIndex = bucketStart;
-                sampleIndex < Math.min(bucketStart + bucket, source.length);
-                sampleIndex++
-            ) {
-                if (source[sampleIndex] < source[lowIndex]) {
-                    lowIndex = sampleIndex
-                }
-                if (source[sampleIndex] > source[highIndex]) {
-                    highIndex = sampleIndex
-                }
-            }
-            const first = Math.min(lowIndex, highIndex),
-                second = Math.max(lowIndex, highIndex)
-            pairs.push([first * resolution, source[first]])
-            if (second !== first) {
-                pairs.push([second * resolution, source[second]])
-            }
-        }
-        xMax = 8760
-        interval = 730
-        xFormatter = (hour) => MONTHS()[Math.round(hour / 730) % 12] || ""
-    } else {
-        const week = mode === "zomer" ? data.summerWeek : data.winterWeek
-        const soc = week?.soc_fr || []
-        // x-step from the series length: the slice is always exactly 7*24 h, so 168/length is the true signal
-        // resolution (0.25 h for quarter-hourly data).
-        const weekRes = soc.length ? 168 / soc.length : 0.25
-        pairs = soc.map((value, i) => [i * weekRes, value])
-        xMax = 168
-        interval = 24
-        xFormatter = (hour) =>
-            hour >= 168 ? "" : `d${Math.round(hour / 24) + 1}`
-    }
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(52), right: 16, top: 14, bottom: 26 },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (params: Array<{ value: [number, number] }>) => {
-                const point = params[0]
-                return `${uur(point.value[0])}: SOC ${Math.round(point.value[1] * 100)}%`
-            },
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            max: xMax,
-            interval,
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: xFormatter,
-            },
-        },
-        yAxis: {
-            type: "value",
-            min: 0,
-            max: 1,
-            ...yUnit("SOC", 52),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) => `${Math.round(value * 100)}%`,
-            },
-        },
-        series: [
-            {
-                name: t("chart.batteries.soc"),
-                type: "line",
-                showSymbol: false,
-                sampling: "lttb",
-                data: pairs,
-                lineStyle: { width: 1.4, color: batt },
-                areaStyle: { color: batt, opacity: 0.25 },
-            },
-        ],
-    }
-}
-
-// Net grid load in the battery peak week: the net-power line plus the delivery/feed-in capacity envelope.
-// Dashed = estimated, matching the other capacity charts.
-export function batteryWeekLoadOption(
-    week: BatteryWeek | undefined | null,
-    caps?: NetLoadData,
-) {
-    const weekData = week || {}
-    const net = cssVar("--dv-net")
-    const cap = cssVar("--dv-cap")
-    const deliveryKnown = caps?.deliveryCapacityKnown ?? false
-    const feedinKnown = caps?.feedinCapacityKnown ?? false
-    const deliveryLabel = t(
-        deliveryKnown
-            ? "chart.batteries.peakDelivery"
-            : "chart.batteries.peakDeliveryEst",
-    )
-    const feedinLabel = t(
-        feedinKnown
-            ? "chart.batteries.peakFeedin"
-            : "chart.batteries.peakFeedinEst",
-    )
-    // x-step per series from its length — slices always cover exactly 168 h, see batterySocOption.
-    const toXY = (values: number[] | null | undefined) => {
-        const safeValues = values || []
-        const resolution = safeValues.length ? 168 / safeValues.length : 0.25
-        return safeValues.map(
-            (value, i) => [i * resolution, value] as [number, number],
-        )
-    }
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(60), right: 16, top: 26, bottom: 26 },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            max: 168,
-            interval: 24,
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (hour: number) =>
-                    hour >= 168 ? "" : `d${Math.round(hour / 24) + 1}`,
-            },
-        },
-        yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
-        // Series order: the capacity envelope first, then the (thicker) net-power line on top.
-        series: [
-            {
-                name: deliveryLabel,
-                type: "line",
-                showSymbol: false,
-                data: toXY(weekData.deliveryCapacity_kW),
-                lineStyle: {
-                    width: 1,
-                    color: cap,
-                    type: deliveryKnown ? "solid" : "dashed",
-                },
-            },
-            {
-                name: feedinLabel,
-                type: "line",
-                showSymbol: false,
-                data: toXY(weekData.feedinCapacity_kW),
-                lineStyle: {
-                    width: 1,
-                    color: cap,
-                    type: feedinKnown ? "solid" : "dashed",
-                },
-            },
-            {
-                name: t("chart.batteries.netPower"),
-                type: "line",
-                showSymbol: false,
-                sampling: "lttb",
-                data: toXY(weekData.balance_kW),
-                lineStyle: { width: 2.2, color: net },
-            },
-        ],
-    }
+    return `${nlInt(Math.round(hour))} ${t("chart.ldc.hourSuffix")}`
 }
 
 // ---- ChartCO2 (L5.2) --------------------------------------------------------------------------------------------
@@ -2191,139 +2078,6 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
     }
 }
 
-// Battery capacity display: unit scaling kWh (<1 MWh) / MWh / GWh (>1000 MWh), then rounding — >100 whole
-// number, >10 one decimal, else two decimals.
-export function batteryCapacityText(cap_MWh: number | null | undefined): {
-    value: string
-    unit: string
-} {
-    let amount = cap_MWh ?? 0
-    let unit = "MWh"
-    if (amount < 1) {
-        unit = "kWh"
-        amount = amount * 1000
-    } else if (amount < 1000) {
-        unit = "MWh"
-    } else if (amount > 1000) {
-        unit = "GWh"
-        amount = amount / 1000
-    }
-    amount = Math.max(0, amount)
-    const value =
-        amount > 100
-            ? String(Math.round(amount))
-            : amount > 10
-              ? amount.toFixed(1).replace(".", ",")
-              : amount.toFixed(2).replace(".", ",")
-    return { value, unit }
-}
-
-// ---- L5.5 maandweergave (ChartBalans) ---------------------------------------------------------------------------
-
-// Monthly net-electricity balance: the year balance series (35,040 quarter-hour points) is aggregated
-// client-side into 12 month buckets — feed-in (balance < 0) and offtake (balance >= 0) separately, in kWh,
-// then /1000 to MWh. February is always 28 days; this does not account for leap years. Colours: feed-in
-// --dv-batt (green), offtake --dv-cap (red), matching the year-balance envelope — meaning via position/legend,
-// not colour alone.
-const BALANS_MONTHS = monthsShort
-export function monthlyBalanceBuckets(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-): { export_MWh: number[]; import_MWh: number[] } {
-    const balance = yearBalance_kW || []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const daysPerMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-    const exp = new Array<number>(12).fill(0)
-    const imp = new Array<number>(12).fill(0)
-    let stepsInPreviousMonths = 0
-    for (let month = 0; month < 12; month++) {
-        const stepsInThisMonth = Math.round(
-            (daysPerMonth[month] * 24) / resolution,
-        )
-        for (
-            let step = stepsInPreviousMonths;
-            step < stepsInPreviousMonths + stepsInThisMonth;
-            step++
-        ) {
-            const value = balance[step]
-            if (value == null) {
-                continue
-            } // defensive guard for a partial run
-            if (value < 0) {
-                exp[month] += -value * resolution
-            } else {
-                imp[month] += value * resolution
-            }
-        }
-        stepsInPreviousMonths += stepsInThisMonth
-    }
-    return {
-        export_MWh: exp.map((value) => value / 1000),
-        import_MWh: imp.map((value) => value / 1000),
-    }
-}
-
-export function monthlyBalanceOption(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-) {
-    const monthly = monthlyBalanceBuckets(yearBalance_kW, timeStep_h)
-    const green = cssVar("--dv-batt")
-    const red = cssVar("--dv-cap")
-    const mwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(60), right: 16, top: 28, bottom: 26 },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => mwh(value),
-        },
-        xAxis: {
-            type: "category",
-            data: BALANS_MONTHS(),
-            ...axisBase(),
-            splitLine: { show: false },
-        },
-        yAxis: {
-            type: "value",
-            min: 0,
-            ...yUnit("MWh", 60),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
-            },
-        },
-        series: [
-            {
-                name: "teruglevering",
-                type: "bar",
-                data: monthly.export_MWh,
-                itemStyle: { color: green, decal: decal(0) },
-                barMaxWidth: 18,
-            },
-            {
-                name: "afname",
-                type: "bar",
-                data: monthly.import_MWh,
-                itemStyle: { color: red, decal: decal(1) },
-                barMaxWidth: 18,
-            },
-        ],
-    }
-}
-
 // ---- L5.5 apparaten-uitsplitsing (ChartProfielen) ---------------------------------------------------------------
 
 /** One asset-flow entry from the serializer: its enum name plus the year total (MWh). */
@@ -2336,6 +2090,7 @@ export interface AssetFlow {
     resolution_h?: number | null
     /** `J_RapidRunData.storeTotalAssetFlows` — the engine stored the full profile, not daily averages. */
     full?: boolean
+    dailySeries_kW?: number[] | null
 }
 
 // The device display labels, one string-table key per enum value.
@@ -2443,108 +2198,6 @@ export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
     )
 }
 
-// Device breakdown: horizontal bars of the year total (MWh) per active electrical device, split into
-// consumption and generation/feed-in. Category order follows the serializer's enum order. Two series keep the
-// legend tidy; colours are --dv-cat-4 for consumption, --dv-pv for generation.
-export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
-    const electric = (flows || []).filter(
-        (flow) => flow.category && ASSET_FLOW_ELECTRIC.has(flow.category),
-    )
-    const cats = electric.map((flow) => flow.category as string)
-    const labels = cats.map((cat) => assetFlowLabel(cat))
-    const consumeColor = cssVar("--dv-cat-4")
-    const supplyColor = cssVar("--dv-pv")
-    // yAxis category: bars run top-to-bottom in serializer order, so reverse the array — ECharts draws the
-    // first category at the bottom.
-    const idx = cats.map((_, i) => i).reverse()
-    const yLabels = idx.map((i) => labels[i])
-    const consumeData = idx.map((i) =>
-        ASSET_FLOW_CONSUMPTION.has(cats[i])
-            ? Math.abs(electric[i].integral_MWh ?? 0)
-            : null,
-    )
-    const supplyData = idx.map((i) =>
-        ASSET_FLOW_CONSUMPTION.has(cats[i])
-            ? null
-            : Math.abs(electric[i].integral_MWh ?? 0),
-    )
-    const mwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: 8, right: 20, top: 28, bottom: 24, containLabel: true },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (
-                params: Array<{
-                    seriesName: string
-                    value: number | null
-                    axisValue: string
-                }>,
-            ) => {
-                const point = params.find(
-                    (candidate) => candidate.value != null,
-                )
-                return point
-                    ? `${point.axisValue}<br/>${point.seriesName}: ${mwh(point.value as number)}`
-                    : ""
-            },
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            name: t("chart.axis.mwhPerYear"),
-            nameLocation: "middle",
-            nameGap: 26,
-            nameTextStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
-            },
-        },
-        yAxis: {
-            type: "category",
-            data: yLabels,
-            ...axisBase(),
-            splitLine: { show: false },
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        series: [
-            {
-                name: "verbruik",
-                type: "bar",
-                data: consumeData,
-                itemStyle: { color: consumeColor, decal: decal(0) },
-                barMaxWidth: 16,
-            },
-            {
-                name: t("chart.series.supply"),
-                type: "bar",
-                data: supplyData,
-                itemStyle: { color: supplyColor, decal: decal(1) },
-                barMaxWidth: 16,
-            },
-        ],
-    }
-}
-
 // ── THE YEAR PROFILE ─────────────────────────────────────────────────────────────────────────────────────────
 // Consumption and production over the whole year, stacked per asset-flow category — the same categories the
 // device-breakdown bars total up, drawn as a time series instead of one number each.
@@ -2552,9 +2205,9 @@ export function assetFlowsOption(flows: AssetFlow[] | null | undefined) {
 // WHERE THE RESOLUTION COMES FROM. `J_RapidRunData.storeTotalAssetFlows` decides how the engine kept these
 // accumulators: 0.25 h (35 040 samples) when it is on, 24 h daily averages (365) when it is off. The payload
 // carries both the flag (`full`) and the measured `resolution_h`, and this file draws whichever it is given.
-// The ZOOM follows from that and nothing else: at 24 h there is no finer picture to zoom into, so the chart
-// ships no time bar and the panel's zoom tool stays away. `yearFlowsZoomable` is that one decision, exported
-// so the panel and the chart cannot disagree about it.
+// The ZOOM follows from that and nothing else: at 24 h there is no finer picture to zoom into, so the view
+// gets no time bar and no zoom. `yearFlowsZoomable` is that one decision, exported so the panel and the chart
+// cannot disagree about it.
 
 /** The categories one side of the year profile draws, in serializer (enum ordinal) order. */
 export function yearFlowSeries(
@@ -2628,84 +2281,39 @@ function yearFlowResolution(picked: AssetFlow[]): number {
     return 8760 / longest
 }
 
-/** How many samples to collapse into one drawn point, given how wide a stretch is on screen. */
-const YEAR_TARGET_POINTS = 2200
-function yearBucket(
-    samples: number,
-    resolution: number,
-    range?: { min: number; max: number } | null,
-): number {
-    // The bucket follows the ZOOM, not the data: at full-year view a quarter-hourly series is 35 040 samples
-    // and is collapsed ~16:1, and as the reader narrows the time bar the same code hands back finer buckets
-    // until, about a fortnight in, it is drawing the raw quarter-hours. That is what makes the zoom worth
-    // offering — a fixed bucket would let you magnify a smooth line and never reach the profile underneath.
-    const visible = range
-        ? Math.max(1, Math.round((range.max - range.min) / resolution))
-        : samples
-    return Math.max(1, Math.ceil(visible / YEAR_TARGET_POINTS))
+const HOURS_PER_DAY = 24
+
+/** Does the payload carry the engine's daily averages for the year profile? */
+export function hasYearFlowsDaily(
+    flows: AssetFlow[] | null | undefined,
+): boolean {
+    const all = [
+        ...yearFlowSeries(flows, "consumption"),
+        ...yearFlowSeries(flows, "production"),
+    ]
+    return (
+        all.length > 0
+        && all.every((flow) => (flow.dailySeries_kW?.length ?? 0) > 0)
+    )
 }
 
 /**
- * Mean per bucket, NOT peak. On a stack the parts have to keep summing to the whole: taking each series'
- * own extreme inside a bucket would pick a different quarter-hour per series and draw a total that never
- * happened. (The net-balance year chart does take the extreme — it is one signed line, where preserving the
- * sign extreme is the point, and there is no total to break.)
- */
-function bucketMean(
-    source: readonly number[],
-    bucket: number,
-): Array<[number, number]> {
-    if (bucket <= 1) {
-        return source.map((value, i) => [i, value] as [number, number])
-    }
-    const out: Array<[number, number]> = []
-    for (
-        let bucketStart = 0;
-        bucketStart < source.length;
-        bucketStart += bucket
-    ) {
-        const bucketEnd = Math.min(bucketStart + bucket, source.length)
-        let sum = 0
-        for (
-            let sampleIndex = bucketStart;
-            sampleIndex < bucketEnd;
-            sampleIndex++
-        ) {
-            sum += source[sampleIndex]
-        }
-        out.push([bucketStart, sum / (bucketEnd - bucketStart)])
-    }
-    return out
-}
-
-/**
- * One side of the year profile. `range` is the stretch the time bar is showing, in hours.
- *
- * `bar` says whether THIS panel draws the time bar, and that is the whole one-control rule:
- *  - `bar: true`  — the panel carries the slider, so its axis stays the whole year and the slider windows it.
- *    `range` then only picks the bucket, and the slider's own background keeps showing the whole year.
- *  - `bar: false` — the panel is a FOLLOWER of the other one's slider: no bar of its own, and `range` is the
- *    axis, so the two stacks are always over the same stretch of the year instead of drifting apart.
- * Consumptie/Productie used to give each of its two panels a bar; they moved independently and said different
- * things about the same year. The supply panel keeps the bar, the demand panel follows it.
+ * One side of the year profile. `range` is the stretch of the year on screen, set by the time bar under the
+ * view; it is the axis, so both sides always show the same stretch. `daily` draws the engine's daily averages
+ * instead of the values per time step.
  */
 export function yearFlowsOption(
     flows: AssetFlow[] | null | undefined,
     kind: "consumption" | "production",
     range?: { min: number; max: number } | null,
-    bar = true,
+    daily = false,
 ) {
     const picked = yearFlowSeries(flows, kind)
-    const resolution = yearFlowResolution(picked)
-    const samples = Math.max(
-        ...picked.map((flow) => flow.series_kW?.length ?? 0),
-        1,
-    )
-    const bucket = yearBucket(samples, resolution, range)
-    const zoomable =
-        bar && picked.length > 0 && picked.every((flow) => flow.full === true)
+    const resolution = daily ? HOURS_PER_DAY : yearFlowResolution(picked)
+    const seriesOf = (flow: AssetFlow): number[] =>
+        (daily ? flow.dailySeries_kW : flow.series_kW) || []
+    const samples = Math.max(...picked.map((flow) => seriesOf(flow).length), 1)
     const hours = samples * resolution
-    const accent = cssVar("--lux-accent-fill")
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2713,46 +2321,10 @@ export function yearFlowsOption(
             left: withNameRoom(60),
             right: 16,
             top: 12,
-            bottom: plotBottom(zoomable),
+            bottom: AXIS_LABEL_ROOM,
         },
-        // The time bar exists only where there is something finer to reach — see the header note.
-        dataZoom: zoomable
-            ? [
-                  {
-                      type: "slider",
-                      xAxisIndex: 0,
-                      height: TIME_BAR_HEIGHT,
-                      bottom: TIME_BAR_BOTTOM,
-                      borderColor: cssVar("--lux-border"),
-                      backgroundColor: "transparent",
-                      fillerColor: accent + "22",
-                      dataBackground: {
-                          lineStyle: {
-                              color: cssVar("--lux-border"),
-                              width: 0.5,
-                          },
-                          areaStyle: { color: cssVar("--lux-surface-2") },
-                      },
-                      handleStyle: {
-                          color: cssVar("--lux-surface-2"),
-                          borderColor: cssVar("--lux-border-strong"),
-                      },
-                      labelFormatter: yearHandleLabel,
-                      textStyle: {
-                          color: cssVar("--lux-text-faint"),
-                          fontSize: chartFontSize(),
-                      },
-                  },
-                  {
-                      type: "inside",
-                      xAxisIndex: 0,
-                      zoomOnMouseWheel: false,
-                      moveOnMouseWheel: false,
-                      moveOnMouseMove: true,
-                  },
-              ]
-            : undefined,
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             formatter: (
@@ -2769,8 +2341,11 @@ export function yearFlowsOption(
                     (sum, point) => sum + (point.value?.[1] ?? 0),
                     0,
                 )
-                const when = params[0]?.value?.[0]
-                const head = `${timeStamp(when ?? 0)} — <b>${Math.round(total)} kW</b>`
+                const when = params[0]?.value?.[0] ?? 0
+                const stamp = daily
+                    ? `${dayStamp(when)} (${t("chart.dailyAverage")})`
+                    : timeStamp(when)
+                const head = `${stamp} — <b>${Math.round(total)} kW</b>`
                 return [
                     head,
                     ...rows
@@ -2782,30 +2357,19 @@ export function yearFlowsOption(
                 ].join("<br/>")
             },
         },
-        // A follower has no bar to window it, so the WINDOW is its axis; the panel that owns the bar keeps the
-        // whole year and lets the handles do the windowing. Both halves are handed the same `range`, so both
-        // label to the same precision either way.
-        xAxis: timeXAxis(
-            !bar && range ? range.min : 0,
-            !bar && range ? range.max : hours,
-            range,
-        ),
+        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? hours, range),
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
         series: picked.map((flow) => ({
             name: assetFlowLabel(flow.category as string),
             type: "line",
             stack: "flow",
-            data: bucketMean(flow.series_kW || [], bucket).map(
-                ([bucketStart, value]) =>
-                    [bucketStart * resolution, Math.abs(value)] as [
-                        number,
-                        number,
-                    ],
+            data: seriesOf(flow).map(
+                (value, i) => [i * resolution, value] as [number, number],
             ),
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the per-connection stack
             areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
-            emphasis: { focus: "series" },
+            ...FADE_ON_FOCUS,
         })),
     }
 }
@@ -2856,6 +2420,7 @@ function stackedFlowOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             formatter: (
@@ -2896,7 +2461,7 @@ function stackedFlowOption(
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the other two stacks
             areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
-            emphasis: { focus: "series" },
+            ...FADE_ON_FOCUS,
         })),
     }
 }
@@ -2972,241 +2537,8 @@ export function dayFlowsOption(
     )
 }
 
-// ── GTO and gelijktijdigheid ─────────────────────────────────────────────────────────────────────────────────
-// The engine serializes both at MODEL scope (`/results.gto` and `/results.gelijktijdigheid`), with the same
-// keys as the coop block on `/coop` — one builder serves both scopes.
-
-/** `/results.gto` payload shape. */
-export interface GtoData {
-    hasOriginalRun?: boolean
-    scope?: string
-    memberCount?: number
-    gtoDelivery_kW?: number | null
-    gtoFeedin_kW?: number | null
-    peakIndividualDelivery_kW?: number | null
-    peakIndividualFeedin_kW?: number | null
-    peakCollectiveDelivery_kW?: number | null
-    peakCollectiveFeedin_kW?: number | null
-    contractedDelivery_kW?: number | null
-    contractedFeedin_kW?: number | null
-}
-
-/** `/results.gelijktijdigheid` payload shape. */
-export interface GelijktijdigheidData {
-    productionTotal_MWh?: number | null
-    import_MWh?: number | null
-    export_MWh?: number | null
-    totalCustomerDelivery_MWh?: number | null
-    batteryPresent?: boolean
-}
-
 const num = (value: number | null | undefined): number =>
     typeof value === "number" && Number.isFinite(value) ? value : 0
-
-/**
- * GTO: four quantities side by side, per direction (offtake / feed-in) — the group assignment (GTO), the sum
- * of individual peaks, the coincident peak, and the contracted capacity. The difference between the first two
- * IS the point of the chart: how much capacity is saved by contracting the connections as one group.
- */
-export function gtoOption(gto: GtoData | null | undefined) {
-    const gtoSafe = gto ?? {}
-    const cats = [
-        t("chart.gto.group"),
-        t("chart.gto.sumIndividual"),
-        t("chart.gto.coincidentPeak"),
-        t("chart.gto.contracted"),
-    ]
-    const delivery = [
-        num(gtoSafe.gtoDelivery_kW),
-        num(gtoSafe.peakIndividualDelivery_kW),
-        num(gtoSafe.peakCollectiveDelivery_kW),
-        num(gtoSafe.contractedDelivery_kW),
-    ]
-    const feedin = [
-        num(gtoSafe.gtoFeedin_kW),
-        num(gtoSafe.peakIndividualFeedin_kW),
-        num(gtoSafe.peakCollectiveFeedin_kW),
-        num(gtoSafe.contractedFeedin_kW),
-    ]
-    const kw = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} kW`
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: {
-            left: Y_NAME_ROOM,
-            right: 20,
-            top: 30,
-            bottom: 30,
-            containLabel: true,
-        },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (
-                params: Array<{
-                    seriesName: string
-                    value: number
-                    axisValue: string
-                }>,
-            ) =>
-                `${params[0]?.axisValue ?? ""}<br/>`
-                + params
-                    .map((point) => `${point.seriesName}: ${kw(point.value)}`)
-                    .join("<br/>"),
-        },
-        xAxis: {
-            type: "category",
-            data: cats,
-            ...axisBase(),
-            splitLine: { show: false },
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                interval: 0,
-            },
-        },
-        yAxis: {
-            type: "value",
-            min: 0,
-            ...yUnit(
-                "kW",
-                labelRoomFor(Math.max(...delivery, ...feedin), nlInt),
-            ),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: nlInt,
-            },
-        },
-        series: [
-            {
-                name: "afname",
-                type: "bar",
-                data: delivery,
-                itemStyle: { color: cssVar("--dv-cat-4"), decal: decal(0) },
-                barMaxWidth: 40,
-            },
-            {
-                name: "teruglevering",
-                type: "bar",
-                data: feedin,
-                itemStyle: { color: cssVar("--dv-pv"), decal: decal(1) },
-                barMaxWidth: 40,
-            },
-        ],
-    }
-}
-
-/**
- * The year's electricity balance as bars — generation, import, export and customer delivery.
- * `totalCustomerDelivery_MWh` is genuinely 0 in this mode (its accumulator is only filled on the live-step
- * path, never on the rapid-run path), so it is shown with that explanation rather than hidden.
- */
-export function gelijktijdigheidOption(
-    gelijk: GelijktijdigheidData | null | undefined,
-) {
-    const gelijkSafe = gelijk ?? {}
-    const rows = [
-        {
-            label: t("common.generation"),
-            value: num(gelijkSafe.productionTotal_MWh),
-            color: cssVar("--dv-pv"),
-        },
-        {
-            label: t("common.import"),
-            value: num(gelijkSafe.import_MWh),
-            color: cssVar("--dv-cat-4"),
-        },
-        {
-            label: t("common.export"),
-            value: num(gelijkSafe.export_MWh),
-            color: cssVar("--dv-cat-2"),
-        },
-        {
-            label: t("chart.gelijk.customerDelivery"),
-            value: num(gelijkSafe.totalCustomerDelivery_MWh),
-            color: cssVar("--dv-cat-6"),
-        },
-    ]
-    const mwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: {
-            left: Y_NAME_ROOM,
-            right: 20,
-            top: 20,
-            bottom: 24,
-            containLabel: true,
-        },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (point: { name: string; value: number }) =>
-                `${point.name}: ${mwh(point.value)}`,
-        },
-        xAxis: {
-            type: "category",
-            data: rows.map((row) => row.label),
-            ...axisBase(),
-            splitLine: { show: false },
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                interval: 0,
-            },
-        },
-        yAxis: {
-            type: "value",
-            min: 0,
-            ...yUnit(
-                t("chart.axis.mwhPerYear"),
-                labelRoomFor(Math.max(...rows.map((row) => row.value)), nlInt),
-            ),
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: nlInt,
-            },
-        },
-        series: [
-            {
-                type: "bar",
-                barMaxWidth: 56,
-                data: rows.map((row, i) => ({
-                    value: row.value,
-                    itemStyle: { color: row.color, decal: decal(i) },
-                })),
-            },
-        ],
-    }
-}
-
-/**
- * The reading that makes the GTO chart worth having: how many kW (and %) the group assignment saves versus
- * the sum of the individual peaks. Positive = a saving from coincidence.
- */
-export function gtoSaving(gto: GtoData | null | undefined): {
-    kW: number
-    pct: number
-} {
-    const gtoSafe = gto ?? {}
-    const individual = num(gtoSafe.peakIndividualDelivery_kW)
-    const group = num(gtoSafe.gtoDelivery_kW)
-    return {
-        kW: individual - group,
-        pct: individual > 0 ? (1 - group / individual) * 100 : 0,
-    }
-}
 
 // ==============================================================================================================
 // PROFIELEN and TOTALEN, as two thin re-readings of blocks the payload already carries (the week slices, and
@@ -3235,6 +2567,7 @@ export function weekSeriesOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => `${Math.round(value)} kW`,
@@ -3305,6 +2638,7 @@ function stackedMembersOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             // Ten stacked bands would otherwise print ten rows over the chart. The total is the number the reader
@@ -3355,7 +2689,7 @@ function stackedMembersOption(
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // see the note above: fills only, no band edge
             areaStyle: { color: gcColor(i), opacity: 1 },
-            emphasis: { focus: "series" },
+            ...FADE_ON_FOCUS,
         })),
     }
 }
@@ -4066,6 +3400,7 @@ export function daySeriesOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => `${Math.round(value)} kW`,
@@ -4110,15 +3445,11 @@ export function windowBalanceOption(
     // and the points can be counted in hours of the year and name real dates, instead of counting "d1..d7" from
     // the left edge of whatever week the peak scan picked.
     const startHour = from * resolution
-    const points = withZeroCrossings(
-        slice.map(
-            (value, i) =>
-                [startHour + i * resolution, value] as [number, number],
-        ),
+    const points = slice.map(
+        (value, i) => [startHour + i * resolution, value] as [number, number],
     )
-    const netSeries = netLineSeries(points, 1.2)
-    const netName = netSeries.name
-    const green = cssVar("--dv-batt")
+    const balanceParts = balanceSeries(points, 0.8, 1.2)
+    const netName = seriesName.net()
     const red = cssVar("--dv-cap")
     const isDay = hours <= 24.01
     const xAxis = isDay
@@ -4175,6 +3506,7 @@ export function windowBalanceOption(
         textStyle: chartTextStyle(),
         grid: { left: withNameRoom(60), right: 16, top: 16, bottom: 26 },
         legend: { show: false },
+        ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
             formatter: (
@@ -4186,24 +3518,9 @@ export function windowBalanceOption(
         },
         xAxis,
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
+        visualMap: balanceParts.visualMap,
         series: [
-            {
-                name: seriesName.feedin(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.min(y, 0)]),
-                lineStyle: { width: 0.8, color: green },
-                areaStyle: { color: green, opacity: 0.55 },
-            },
-            {
-                name: seriesName.offtake(),
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.max(y, 0)]),
-                lineStyle: { width: 0.8, color: red },
-                areaStyle: { color: red, opacity: 0.5 },
-            },
-            netSeries,
+            ...balanceParts.series,
             decorSeries([
                 {
                     yAxis: 0,

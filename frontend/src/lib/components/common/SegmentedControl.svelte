@@ -1,4 +1,23 @@
-<script>
+<script module lang="ts">
+    /** One choice in the strip. `value` is whatever `value` is compared against — a string, or a slot index. */
+    export type SegOption = {
+        value: any
+        label: string
+        /** the engine cannot serve it — not clickable */
+        disabled?: boolean
+        /** the original has it, this app does not yet — still clickable */
+        notBuilt?: boolean
+        /** glyph name, see the `glyph` snippet below */
+        icon?: string
+        /** the icon IS the segment: the label moves into a screen-reader-only span and (through `title`) into
+         *  the tooltip — never thrown away */
+        hideLabel?: boolean
+        title?: string
+        testid?: string
+    }
+</script>
+
+<script lang="ts">
     /**
      * THE choice list — one control for every "pick exactly one of these" in the app: a connected box of
      * square choices. Anything genuinely independent on/off (a checkbox) stays a checkbox instead.
@@ -33,38 +52,9 @@
      *       'ghost'            — header's dataset icons: no track, each option is its own icon button.
      */
 
-    /**
-     * @typedef {object} SegOption
-     * @property {any}     value      what `value` is compared against (a string, or a slot index)
-     * @property {string}  label
-     * @property {boolean} [disabled] the engine cannot serve it — not clickable
-     * @property {boolean} [notBuilt] the original has it, this app does not yet — still clickable
-     * @property {string}  [icon]     glyph name, see the `glyph` snippet below
-     * @property {boolean} [hideLabel] the icon IS the segment: the label moves into a screen-reader-only
-     *                                 span and (through `title`) into the tooltip — never thrown away
-     * @property {string}  [title]
-     * @property {string}  [testid]
-     */
-
+    import type { Snippet } from "svelte"
     import { t } from "../../i18n/labels"
 
-    /**
-     * @type {{
-     *   options?: SegOption[],
-     *   value?: any,
-     *   ariaLabel?: string,
-     *   as?: 'tabs' | 'radio' | 'multi',
-     *   layout?: 'row' | 'wrap' | 'column',
-     *   size?: 'md' | 'sm',
-     *   controls?: string,
-     *   idPrefix?: string,
-     *   onselect?: (value: any) => void,
-     *   disabled?: boolean,
-     *   testid?: string,
-     *   after?: import('svelte').Snippet<[SegOption]>,
-     *   variant?: 'boxed' | 'light' | 'ghost',
-     * }}
-     */
     let {
         /** [{ value, label, disabled?, notBuilt?, icon?, title?, testid? }] */
         options = [],
@@ -95,13 +85,28 @@
         testid = undefined,
         /** snippet(option) rendered beside each segment, inside the box (e.g. an ⓘ button) */
         after = undefined,
+    }: {
+        options?: SegOption[]
+        value?: any
+        ariaLabel?: string
+        as?: "tabs" | "radio" | "multi"
+        layout?: "row" | "wrap" | "column"
+        size?: "md" | "sm"
+        controls?: string
+        idPrefix?: string
+        onselect?: (value: any) => void
+        disabled?: boolean
+        testid?: string
+        after?: Snippet<[SegOption]>
+        variant?: "boxed" | "light" | "ghost"
     } = $props()
 
     const tabs = $derived(as === "tabs")
     const multi = $derived(as === "multi")
-    const isOn = (v) => (Array.isArray(value) ? value.includes(v) : value === v)
+    const isOn = (v: any) =>
+        Array.isArray(value) ? value.includes(v) : value === v
 
-    function pick(opt) {
+    function pick(opt: SegOption) {
         if (opt.disabled) {
             return
         }
@@ -113,14 +118,18 @@
     }
 
     /** Roving focus, same keys as lib/tablist.ts but working for role=radio too, so this file stays self-contained. */
-    function roving(node) {
+    function roving(node: HTMLElement) {
         // A multi-select group is NOT a roving set: every toggle stays in the Tab order, as toggles should be.
         if (node.dataset.multi === "true") {
             return { destroy() {} }
         }
         const items = () =>
-            Array.from(node.querySelectorAll('[role="tab"],[role="radio"]'))
-        const chosen = (el) =>
+            Array.from(
+                node.querySelectorAll<HTMLElement>(
+                    '[role="tab"],[role="radio"]',
+                ),
+            )
+        const chosen = (el: HTMLElement) =>
             el.getAttribute("aria-selected") === "true"
             || el.getAttribute("aria-checked") === "true"
         function applyTabindex() {
@@ -133,9 +142,9 @@
                 el.tabIndex = i === sel ? 0 : -1
             })
         }
-        function onKeydown(e) {
+        function onKeydown(e: KeyboardEvent) {
             const list = items()
-            const i = list.indexOf(document.activeElement)
+            const i = list.indexOf(document.activeElement as HTMLElement)
             if (i < 0) {
                 return
             }
@@ -186,7 +195,7 @@
        · region  — the region area choice.
      All four share one drawing language: 24x24 box, no fill, currentColor stroke at 2, so they inherit
      the segment's ink and its chosen/unchosen state without a rule of their own. -->
-{#snippet glyph(name)}
+{#snippet glyph(name: string)}
     {#if name === "lock"}
         <svg
             viewBox="0 0 24 24"

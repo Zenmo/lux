@@ -5,9 +5,13 @@ on:
     branches: [main]
     paths-ignore:
       - 'lux-vault/**'
+      - 'docs/**'
+      - '**.md'
   pull_request:
     paths-ignore:
       - 'lux-vault/**'
+      - 'docs/**'
+      - '**.md'
 
 # One in-flight run per branch; a newer push cancels the older.
 concurrency:

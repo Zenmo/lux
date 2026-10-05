@@ -19,18 +19,16 @@ object ResultsDataMapper {
         timeParameters = timeParameters(results.timeParameters),
         kpis = kpis(results.kpis),
         yearBalance_kW = results.yearBalance_kW?.toTypedArray() ?: emptyArray(),
+        yearBalanceDaily_kW = results.yearBalanceDaily_kW?.toTypedArray() ?: emptyArray(),
         peaks = peaks(results.peaks),
         summerWeek = weekSlice(results.summerWeek),
         winterWeek = weekSlice(results.winterWeek),
         sankey = sankey(results.sankey),
         netLoad = netLoad(results.netLoad),
-        batteries = batteries(results.batteries),
         co2 = co2(results.co2),
         costs = costs(results.costs),
         assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
-        gto = gto(results.gto),
-        gelijktijdigheid = simultaneity(results.gelijktijdigheid),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
         members = members,
     )
@@ -114,27 +112,6 @@ object ResultsDataMapper {
         hours = dto?.hours ?: 0.0,
     )
 
-    private fun batteries(dto: BatteriesDto?): Batteries? {
-        if (dto == null) return null
-        return Batteries(
-            capacity_MWh = dto.capacity_MWh,
-            cyclesTotal = dto.cyclesTotal,
-            cyclesSummerWeek = dto.cyclesSummerWeek,
-            cyclesWinterWeek = dto.cyclesWinterWeek,
-            lifetime_yr = dto.lifetime_yr,
-            summerWeek = dto.summerWeek?.let(::batteryWeek),
-            winterWeek = dto.winterWeek?.let(::batteryWeek),
-        )
-    }
-
-    private fun batteryWeek(dto: BatteryWeekDto?): BatteryWeek? {
-        if (dto == null) return null
-        return BatteryWeek(
-            label = dto.label ?: "",
-            soc_fr = dto.soc_fr?.toTypedArray(),
-        )
-    }
-
     private fun co2(dto: Co2Dto?): Co2Totals? {
         if (dto == null) return null
         return Co2Totals(
@@ -209,6 +186,7 @@ object ResultsDataMapper {
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
         resolution_h = dto.resolution_h,
         full = dto.full ?: false,
+        dailySeries_kW = dto.dailySeries_kW?.toTypedArray() ?: emptyArray(),
     )
 
     private fun carrierBalance(dto: CarrierBalanceDto): CarrierBalance = CarrierBalance(
@@ -216,34 +194,6 @@ object ResultsDataMapper {
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
         resolution_h = dto.resolution_h,
     )
-
-    private fun gto(dto: GtoDto?): GtoTotals? {
-        if (dto == null) return null
-        return GtoTotals(
-            hasOriginalRun = dto.hasOriginalRun ?: false,
-            scope = dto.scope ?: "",
-            memberCount = dto.memberCount ?: 0,
-            gtoDelivery_kW = dto.gtoDelivery_kW,
-            gtoFeedin_kW = dto.gtoFeedin_kW,
-            peakIndividualDelivery_kW = dto.peakIndividualDelivery_kW,
-            peakIndividualFeedin_kW = dto.peakIndividualFeedin_kW,
-            peakCollectiveDelivery_kW = dto.peakCollectiveDelivery_kW,
-            peakCollectiveFeedin_kW = dto.peakCollectiveFeedin_kW,
-            contractedDelivery_kW = dto.contractedDelivery_kW,
-            contractedFeedin_kW = dto.contractedFeedin_kW,
-        )
-    }
-
-    private fun simultaneity(dto: GelijktijdigheidDto?): SimultaneityTotals? {
-        if (dto == null) return null
-        return SimultaneityTotals(
-            productionTotal_MWh = dto.productionTotal_MWh,
-            import_MWh = dto.import_MWh,
-            export_MWh = dto.export_MWh,
-            totalCustomerDelivery_MWh = dto.totalCustomerDelivery_MWh,
-            batteryPresent = dto.batteryPresent ?: false,
-        )
-    }
 
     private fun gridConnection(dto: ResultsGridConnectionDto): GridConnectionSummary = GridConnectionSummary(
         id = dto.id ?: "",

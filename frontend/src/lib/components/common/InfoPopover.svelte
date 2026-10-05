@@ -9,10 +9,8 @@
     // measured below that minimum.
     import { tick } from "svelte"
     import type { InfoText } from "../../chartInfo.js"
-    import { CONTROL_INFO } from "../../chartInfo.js"
     import type { LabelKey } from "../../i18n/labels.js"
     import { LABELS, t, tf } from "../../i18n/labels.js"
-    import { LANGS } from "../../i18n/lang.svelte"
 
     let { title = "", info }: { title?: string; info: InfoText } = $props()
 
@@ -26,20 +24,7 @@
         Object.prototype.hasOwnProperty.call(LABELS, text)
     const say = (text: string): string => (isKey(text) ? t(text) : text)
 
-    // The engine serves no help text for some sliders; ControlPanel then hands in the placeholder row, and
-    // the slider's real explanation comes from `CONTROL_INFO` (lib/chartInfo.ts) instead. THE ENGINE STILL
-    // WINS: the table row is only substituted when the text handed in IS that placeholder, so a served
-    // `infoTexts` entry is never overruled.
-    const isPlaceholder = (text: string, name: string): boolean =>
-        LANGS.some(
-            (lang) => text === tf("controls.info.slider", { name }, lang),
-        )
-
-    const whatText = $derived.by(() => {
-        const shown = info.what ? say(info.what) : ""
-        const own = CONTROL_INFO[title]
-        return own && shown && isPlaceholder(shown, title) ? t(own) : shown
-    })
+    const whatText = $derived(info.what ? say(info.what) : "")
 
     let open = $state(false)
     let button = $state<HTMLButtonElement | undefined>(undefined)
@@ -119,7 +104,7 @@
     onclick={toggle}
     aria-expanded={open}
     aria-label={tf("info.button.explain", { title })}
-    class="grid h-6 w-6 shrink-0 place-items-center cursor-pointer rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open
+    class="grid h-6 w-6 shrink-0 place-items-center cursor-pointer rounded-full text-faint transition hover:border-accent hover:text-accent {open
         ? 'border-accent text-accent'
         : ''}"
 >

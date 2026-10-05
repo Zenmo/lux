@@ -34,20 +34,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.kpiSummary.read",
         source: "info.kpiSummary.source",
     },
-    balans: {
-        what: "info.balans.what",
-        read: "info.balans.read",
-        source: "info.balans.source",
-    },
     profielen: {
         what: "info.profielen.what",
         read: "info.profielen.read",
         source: "info.profielen.source",
-    },
-    apparaten: {
-        what: "info.apparaten.what",
-        read: "info.apparaten.read",
-        source: "info.apparaten.source",
     },
     aansluitingen: {
         what: "info.aansluitingen.what",
@@ -58,11 +48,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         what: "info.netbelasting.what",
         read: "info.netbelasting.read",
         source: "info.netbelasting.source",
-    },
-    batteries: {
-        what: "info.batteries.what",
-        read: "info.batteries.read",
-        source: "info.batteries.source",
     },
     co2: {
         what: "info.co2.what",
@@ -89,46 +74,9 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.totalCosts.read",
         source: "info.totalCosts.source",
     },
-    gto: {
-        what: "info.gto.what",
-        read: "info.gto.read",
-        source: "info.gto.source",
-    },
-    gelijktijdigheid: {
-        what: "info.gelijktijdigheid.what",
-        read: "info.gelijktijdigheid.read",
-        source: "info.gelijktijdigheid.source",
-    },
     sankey: {
         what: "info.sankey.what",
         read: "info.sankey.read",
         source: "info.sankey.source",
     },
-}
-
-/**
- * Fallback ⓘ text for the sliders the engine itself doesn't supply help text for.
- *
- * Keyed on the control's display name rather than an id: the engine serves most sliders' help text
- * directly (GET /catalog → `infoTexts`), and InfoPopover receives that text already resolved, never
- * the slider's id — only its name, which the catalog always serves in Dutch. The engine's text still
- * wins; InfoPopover only falls back to this register when it is handed the placeholder.
- */
-export const CONTROL_INFO: Readonly<Record<string, LabelKey>> = {
-    // --- The 9 sliders the engine's info-icon wiring (InfoTexts.BY_SLIDER) has no entry for -----------------
-    "Woningen op warmtenet (HT)":
-        "controls.info.slider.householdHtDistrictHeating",
-    "Woningen op warmtenet (LT)":
-        "controls.info.slider.householdLtDistrictHeating",
-    "Bedrijven met gasketel": "controls.info.slider.companyGasBurner",
-    "Bedrijven met hybride warmtepomp":
-        "controls.info.slider.companyHybridHeatpump",
-    "Bedrijven met warmtepomp (elektrisch)":
-        "controls.info.slider.companyHeatPump",
-    "Bedrijven op warmtenet (HT)":
-        "controls.info.slider.companyDistrictHeating",
-    "Bedrijven met e-boiler": "controls.info.slider.companyEboiler",
-    "Bedrijven met overige warmte (Custom)":
-        "controls.info.slider.companyCustomHeating",
-    "Slim laden bedrijfs-EVs": "controls.info.slider.companySpreadCharging",
 }

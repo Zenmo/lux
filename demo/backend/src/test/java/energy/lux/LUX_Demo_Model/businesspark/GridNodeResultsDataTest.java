@@ -19,6 +19,7 @@ import energy.lux.loader.User;
 import energy.lux.service.ResultsScopeRequest;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.inputs.InputCatalog;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.results.RapidRunSerializer;
 
 import java.util.Arrays;
@@ -96,8 +97,8 @@ public class GridNodeResultsDataTest {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
 
         for (String field : new String[] {
-            "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
-            "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
+            "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
+            "gridConnections", "connectionCosts", "totalCosts",
         }) {
             assertTrue(Arrays.asList(results.getScope().getNotApplicable()).contains(field),
                     field + " is not answerable at node scope and has to say so");
@@ -161,7 +162,7 @@ public class GridNodeResultsDataTest {
     private static SimulationSession session() {
         return new SimulationSession(
                 energyModel,
-                InputCatalog.forProject(energyModel, ProjectSettingsBuilder.getProjectSettings(), null),
+                InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel),
                 "businesspark", "Bedrijventerrein");
     }
 }

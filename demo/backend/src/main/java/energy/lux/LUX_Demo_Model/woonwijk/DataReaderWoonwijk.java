@@ -37,7 +37,9 @@ public class DataReaderWoonwijk extends DataReader {
             adjustedYearlyElectricityConsumption_kWh = yearlyElectricityConsumption_kWh + kWhVariation;
             
             // Prevent electricity from becoming negative
-            if (adjustedYearlyElectricityConsumption_kWh < 0) adjustedYearlyElectricityConsumption_kWh = yearlyElectricityConsumption_kWh;
+            if (adjustedYearlyElectricityConsumption_kWh < 0) {
+                adjustedYearlyElectricityConsumption_kWh = yearlyElectricityConsumption_kWh;
+            }
         }
 
         return adjustedYearlyElectricityConsumption_kWh;
@@ -46,7 +48,7 @@ public class DataReaderWoonwijk extends DataReader {
 
 
     @Override
-    protected void setChargingstation_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readChargingstationData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
                 c_chargingstation_data.add(ChargingstationData.builder()
@@ -75,7 +77,7 @@ public class DataReaderWoonwijk extends DataReader {
     }
 
     @Override
-    protected void setCustomProfiles_data(Path dataDir, LoaderProjectSettings project) throws IOException {
+    protected void readCustomProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (ColumnReader r = openColumnFile(dataDir, "CustomProfiles_Demo_Woonwijk", "custom_profiles")) {
             c_customProfiles_data.add(CustomProfileData.builder()
                     .customProfileID("school")

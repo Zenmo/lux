@@ -117,7 +117,7 @@
         margin: 0;
         padding: var(--lux-space-3) var(--lux-space-4);
         border-bottom: 1px solid var(--lux-border);
-        font: 700 var(--lux-text-xs)/1.2 var(--lux-font-display);
+        font: var(--lux-text-xs)/1.2 var(--lux-font-display);
         letter-spacing: 0.07em;
         text-transform: uppercase;
         color: var(--card-accent);

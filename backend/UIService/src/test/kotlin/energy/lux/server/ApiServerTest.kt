@@ -14,6 +14,7 @@ import energy.lux.dto.ValuesRequest
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
+import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -52,7 +53,7 @@ class ApiServerTest {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
             datasets = listOf(
-                SessionRegistry.DatasetSpec(settings, null) { error("unused") },
+                SessionRegistry.DatasetSpec(settings, { error("unused") }, InputCatalogFactory.builder().project(settings).build()),
             ),
             initialSessions = mapOf("businesspark" to testSession(EnergyModel())),
         )
@@ -81,7 +82,7 @@ class ApiServerTest {
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":1234.5"), body)
         assertTrue(body.contains("\"yearBalance_kW\":[10.0,-5.0]"), body)
         // encodeDefaults: an absent block is on the wire as an explicit null, not a missing key.
-        assertTrue(body.contains("\"batteries\":null"), body)
+        assertTrue(body.contains("\"co2\":null"), body)
     }
 
     @Test
@@ -380,7 +381,6 @@ class ApiServerTest {
                 activeMapOverlayTypes = listOf("DEFAULT"),
                 source = mapOf("timeStep_h" to "model", "isPublicModel" to "project"),
             ),
-            infoTexts = mapOf("curtailment" to "Met deze knop kun je curtailment aan of uit zetten."),
             tabs = listOf(
                 energy.lux.dto.CatalogTab(
                     id = "electricity",
@@ -392,7 +392,8 @@ class ApiServerTest {
                             sliders = listOf(
                                 energy.lux.dto.CatalogSlider(
                                     id = "household_rooftop_pv_pct",
-                                    label = "Zonnepanelen",
+                                    labelDutch = "Zonnepanelen",
+                                    labelEnglish = "Solar panels",
                                     group = "el_households",
                                     min = 10.0,
                                     max = 100.0,
@@ -400,7 +401,8 @@ class ApiServerTest {
                                     unit = "%",
                                     kind = energy.lux.dto.CatalogInputKind.SLIDER,
                                     value = 42.0,
-                                    infoKey = "householdRooftopPV",
+                                    infoDutch = "Met deze schuif kun je instellen...",
+                                    infoEnglish = "With this slider you can set...",
                                 )
                             ),
                         )
@@ -411,9 +413,7 @@ class ApiServerTest {
         val energyModel = EnergyModel()
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
-            energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().build(), null
-            ),
+            InputCatalogFactory.builder().project(energy.lux.uiservices.ProjectSettings.builder().build()).build().createInputCatalog(energyModel),
             "businesspark", "test",
         ) {
             override fun getCatalog(coopId: String?): energy.lux.dto.CatalogResponse = catalog
@@ -432,7 +432,8 @@ class ApiServerTest {
         assertTrue(body.contains("\"sliders\""), body)
         assertTrue(body.contains("household_rooftop_pv_pct"), body)
         assertTrue(body.contains("\"settings\""), body)
-        assertTrue(body.contains("\"infoTexts\""), body)
+        assertTrue(body.contains("\"infoDutch\":\"Met deze schuif kun je instellen...\""), body)
+        assertTrue(body.contains("\"infoEnglish\":\"With this slider you can set...\""), body)
         assertTrue(body.contains("\"source\""), body)
     }
 
@@ -520,7 +521,8 @@ class ApiServerTest {
                         energy.lux.dto.CompanyControl(
                             id = "sl_GCCapacityCompany",
                             kind = "slider",
-                            label = "Contr. capaciteit (af.)",
+                            labelDutch = "Contr. capaciteit (af.)",
+                            labelEnglish = "Contr. capacity (offtake)",
                             served = true,
                         )
                     ),
@@ -529,9 +531,7 @@ class ApiServerTest {
         )
         val session = object : energy.lux.service.SimulationSession(
             energyModel,
-            energy.lux.uiservices.inputs.InputCatalog.forProject(
-                energyModel, energy.lux.uiservices.ProjectSettings.builder().build(), null
-            ),
+            InputCatalogFactory.builder().project(energy.lux.uiservices.ProjectSettings.builder().build()).build().createInputCatalog(energyModel),
             "businesspark", "test",
         ) {
             override fun getCompany(id: String): energy.lux.dto.CompanyResponse = company

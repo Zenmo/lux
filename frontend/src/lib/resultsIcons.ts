@@ -11,15 +11,8 @@ const PATHS: Readonly<Record<string, string>> = {
     totals: '<path d="M3 20.6h18"/><rect x="4.6" y="11" width="3.8" height="7.8" rx="0.8" fill="currentColor" stroke="none"/><rect x="10.1" y="5.4" width="3.8" height="13.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="15.6" y="14.2" width="3.8" height="4.6" rx="0.8" fill="currentColor" stroke="none"/>',
     grid: '<path d="M6.4 21 10.4 4.6M17.6 21 13.6 4.6M10.4 4.6h3.2"/><path d="M5 9h14M4 14h16"/><path d="m8.6 14 6.8 7M15.4 14l-6.8 7"/>',
     flows: '<rect x="2.6" y="5" width="2.6" height="14" rx="0.9" fill="currentColor" stroke="none"/><path d="M5.8 8.4c5.6 0 6.2-3 11.4-3M5.8 15.6c5.6 0 6.2 3 11.4 3"/><path d="m15.2 3.4 2.6 2-2.6 2M15.2 14.6l2.6 2-2.6 2"/><rect x="19.4" y="3.6" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="19.4" y="14.8" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/>',
-    storage:
-        '<rect x="2.6" y="6.8" width="16.4" height="10.4" rx="2.2"/><rect x="19.9" y="10" width="1.9" height="4" rx="0.8" fill="currentColor" stroke="none"/><rect x="5" y="9.2" width="3" height="5.6" rx="0.7" fill="currentColor" stroke="none"/><rect x="9.4" y="9.2" width="3" height="5.6" rx="0.7" fill="currentColor" stroke="none"/>',
-    balance:
-        '<path d="M12 4.4v14.2M8.4 20h7.2M4.6 8.2h14.8"/><path d="M2.4 9.6q2.4 4 4.8 0M16.8 9.6q2.4 4 4.8 0"/><path d="M4.8 8.2v1.4M19.2 8.2v1.4"/>',
     devices:
         '<rect x="4" y="2.8" width="16" height="18.4" rx="2.4"/><path d="M4 8.2h16"/><circle cx="7.6" cy="5.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="10.8" cy="5.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="12" cy="14.8" r="4"/>',
-    simultaneity:
-        '<circle cx="8.8" cy="12" r="6"/><circle cx="15.2" cy="12" r="6"/><path fill="currentColor" fill-opacity="0.34" stroke="none" d="M12 6.9a6 6 0 0 0 0 10.2 6 6 0 0 0 0-10.2Z"/>',
-    gta: '<path d="M3.2 4.8h17.6"/><path d="M7 4.8v4M12 4.8v4M17 4.8v4"/><circle cx="7" cy="12.4" r="2.4"/><circle cx="12" cy="12.4" r="2.4"/><circle cx="17" cy="12.4" r="2.4"/><path d="M7 14.8v4.4M12 14.8v4.4M17 14.8v4.4"/>',
     capex: '<path d="M2.8 9.4 12 4.2l9.2 5.2"/><path d="M5.8 11.4v6.4M10 11.4v6.4M14 11.4v6.4M18.2 11.4v6.4"/><path d="M3.4 20.2h17.2"/>',
     connection:
         '<path d="M9 2.8v5.2M15 2.8v5.2"/><path d="M5.8 8h12.4v2.6a6.2 6.2 0 0 1-12.4 0V8Z"/><path d="M12 16.8v4.4"/>',
@@ -88,12 +81,17 @@ const PATHS: Readonly<Record<string, string>> = {
     daynight:
         '<path d="M2.6 19.6h18.8"/><path d="M5 19.6a5.4 5.4 0 0 1 10.8 0"/><path d="M20.6 13.4a4.4 4.4 0 0 1-5.6-5.6 4.4 4.4 0 1 0 5.6 5.6Z"/>',
 
-    read: '<path d="M6.4 3.4v13.2l3.2-3.1 2.1 4.9 2.6-1.1-2-4.7h4.4Z"/><path d="M20.2 3.6v16.8"/>',
-    zoom: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/><path d="M7.6 10.6h6"/><path d="M10.6 7.6v6"/>',
-    pan: '<path d="M3.4 12h17.2"/><path d="m7.2 8.2-3.8 3.8 3.8 3.8"/><path d="m16.8 8.2 3.8 3.8-3.8 3.8"/>',
     // Shared y-axis: two mismatched bars between one floor and one ceiling — the ceiling is the point.
     ylock: '<path d="M3.4 5.2h17.2M3.4 20.6h17.2"/><rect x="6.2" y="10.4" width="4.8" height="10.2" rx="0.8" fill="currentColor" stroke="none"/><rect x="13" y="14.8" width="4.8" height="5.8" rx="0.8" fill="currentColor" stroke="none"/>',
+    // Quarter-hour values: a clock at a quarter past.
+    clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 6.6V12h4.6"/>',
     search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
+    chevron: '<path d="m6.4 9.4 5.6 5.6 5.6-5.6"/>',
+    // Export: an arrow down into a tray. The data and the photo choice each have their own mark.
+    download:
+        '<path d="M12 3.6v11.2"/><path d="m7.4 10.4 4.6 4.6 4.6-4.6"/><path d="M4.4 15.6v3a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-3"/>',
+    table: '<rect x="3.6" y="4.6" width="16.8" height="14.8" rx="1.8"/><path d="M3.6 9.6h16.8M3.6 14.6h16.8M9.6 4.6v14.8"/>',
+    image: '<rect x="3.6" y="4.6" width="16.8" height="14.8" rx="1.8"/><circle cx="9" cy="9.8" r="1.6"/><path d="m4.4 18.4 5.2-5 3.4 3.2 2.6-2.4 4.6 4.2"/>',
     check: '<path d="m4.6 12.4 5 5.2 9.8-11"/>',
     close: '<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>',
 
@@ -109,9 +107,6 @@ const PATHS: Readonly<Record<string, string>> = {
     narrow: '<rect x="3.2" y="6" width="7.8" height="12" rx="1.8"/><rect x="13" y="6" width="7.8" height="12" rx="1.8"/>',
     // Six dots: the one glyph everything draggable in every toolkit wears.
     grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
-    export: '<path d="M12 3.4v11.2"/><path d="m7.8 7.6 4.2-4.2 4.2 4.2"/><path d="M4.6 14.2v4.2a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-4.2"/>',
-    // A grid of cells with an arrow leaving it — told apart from the plain `export` arrow by shape.
-    sheet: '<rect x="3.2" y="4" width="12.8" height="16" rx="1.8"/><path d="M3.2 9.2h12.8M3.2 14.4h12.8M9.6 4v16"/><path d="M18 11.2v8.6"/><path d="m15.2 17 2.8 2.8 2.8-2.8"/>',
 }
 
 export function icon(name: string, size = 20): string {

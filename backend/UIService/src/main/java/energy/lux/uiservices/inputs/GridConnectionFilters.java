@@ -159,6 +159,16 @@ public final class GridConnectionFilters {
         return List.of(getSliderSolarFarm(gridConnections), getSliderWindFarm(gridConnections));
     }
 
+    /** A company dashboard control acts on exactly one connection: the one whose screen is open. */
+    public static GridConnection getSingle(List<GridConnection> gridConnections) {
+        if (gridConnections.size() != 1) {
+            throw new IllegalArgumentException(
+                    "a company control acts on exactly one grid connection, not " + gridConnections.size()
+            );
+        }
+        return gridConnections.get(0);
+    }
+
     public static GridConnection getById(List<GridConnection> gridConnections, String gridConnectionID) {
         if (gridConnectionID == null) {
             return null;

@@ -90,16 +90,6 @@ export const LABELS = {
         nl: "Stromen",
         en: "Flows",
     },
-    /** remake — OL_ChartTypes.BATTERY */
-    "results.chart.batteries": {
-        nl: "Opslag",
-        en: "Storage",
-    },
-    /** remake — OL_ChartTypes.GTO */
-    "results.chart.gto": {
-        nl: "GTO",
-        en: "GTO",
-    },
     /** remake — OL_ChartTypes.ENERGY_COSTS */
     "results.chart.energyCosts": {
         nl: "Energie kosten",
@@ -124,21 +114,6 @@ export const LABELS = {
     "results.chart.co2": {
         nl: "CO2 Uitstoot",
         en: "CO2 emissions",
-    },
-    /** lux2 — ChartBalans has no OL_ChartTypes entry in the remake (folded into BAR_TOTALS there) */
-    "results.chart.balans": {
-        nl: "Balans",
-        en: "Balance",
-    },
-    /** lux2 — the asset-flow breakdown this frontend added on top of ChartProfielen */
-    "results.chart.apparaten": {
-        nl: "Apparaten",
-        en: "Devices",
-    },
-    /** lux2 — ChartGelijktijdigheid has no OL_ChartTypes entry */
-    "results.chart.gelijktijdigheid": {
-        nl: "Gelijktijdigheid",
-        en: "Coincidence",
     },
     /** lux2 — KPISUMMARY is in no remake mode list; the tiles live in the always-on strip */
     "results.chart.kpiSummary": {
@@ -758,20 +733,6 @@ export const LABELS = {
         nl: "Groepeer bedrijven, verken GTO's en collectieve assets",
         en: "Group companies, explore GTOs and collective assets",
     },
-    /** remake — gr_scenarioLoadingButton, main text + subtitle */
-    "ehub.loadScenario.title": {
-        nl: "Scenario laden",
-        en: "Load scenario",
-    },
-    "ehub.loadScenario.subtitle": {
-        nl: "Laad een opgeslagen scenario in",
-        en: "Load a saved scenario",
-    },
-    /** remake — the source shows exactly this message when there are no saves; here that is the permanent reason */
-    "ehub.loadScenario.note": {
-        nl: "Er zijn nog geen scenario's opgeslagen. Opslaan en laden loopt in het origineel via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios); die laag is niet geport, dus de knop kan niets laden.",
-        en: "No scenarios have been saved yet. In the original, saving and loading runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios); that layer has not been ported, so the button has nothing to load.",
-    },
     /** remake — txt_capacitySharing + im_capacitySharing */
     "ehub.capacitySharing.header": {
         nl: "Capaciteitsdeling",
@@ -847,15 +808,6 @@ export const LABELS = {
     "ehub.dashboard.exit": {
         nl: "Terug naar Hoofdscherm",
         en: "Back to Main Screen",
-    },
-    /** remake — gr_saveAndLoadScenarios (save/load panel) */
-    "ehub.dashboard.saveLoad": {
-        nl: "Bewaar een scenario",
-        en: "Save a scenario",
-    },
-    "ehub.dashboard.saveLoad.note": {
-        nl: "Scenario’s opslaan en laden hangt aan AnyLogic-gebruikersbestanden; niet geport, dus uitgeschakeld.",
-        en: "Saving and loading scenarios hangs off AnyLogic user files; not ported, so disabled.",
     },
 
     // gr_nfatoSettings — the capacity-sharing modal
@@ -1087,11 +1039,6 @@ export const LABELS = {
         nl: "{n} van {total} met data",
         en: "{n} of {total} with data",
     },
-    /** lux2 — heading of the overflow row: charts that do not fit the original's six header buttons */
-    "results.overflow.title": {
-        nl: "Past niet in de zes knoppen van het origineel",
-        en: "Does not fit the six buttons of the original",
-    },
     /** lux2 — why the overflow row exists, stated on screen instead of dropped into the console */
     "results.overflow.note": {
         nl: "Het origineel heeft precies zes grafiekknoppen per soort en laat alles daarboven vallen. Die zes staan hierboven; wat er niet in past staat hier, zodat geen enkele grafiek onbereikbaar is.",
@@ -1189,18 +1136,6 @@ export const LABELS = {
         nl: "AnyLogic ChartKPISummary. Faithful: dezelfde getallen en dezelfde balansformule die de parity-harness tegen de golden master controleert (tolerantie 1e-6).",
         en: "AnyLogic ChartKPISummary. Faithful: the same numbers and the same balance formula that the parity harness checks against the golden master (tolerance 1e-6).",
     },
-    "info.balans.what": {
-        nl: "De netto-elektriciteitsstroom over de gebiedsgrens, per kwartier over het hele jaar (35.040 stappen).",
-        en: "The net electricity flow across the area boundary, per quarter-hour over the whole year (35,040 steps).",
-    },
-    "info.balans.read": {
-        nl: "Onder nul = teruglevering aan het net (overschot). Boven nul = afname van het net (tekort). De jaarintegraal van de kromme is gelijk aan export − import.",
-        en: "Below zero = feed-in to the grid (surplus). Above zero = offtake from the grid (shortfall). The year integral of the curve equals export − import.",
-    },
-    "info.balans.source": {
-        nl: "AnyLogic ChartBalans. Faithful: de ruwe kwartier-balansreeks uit de engine; in de grafiek per 3 uur gebucket op de grootste |waarde|, zodat de piekrichting behouden blijft.",
-        en: "AnyLogic ChartBalans. Faithful: the raw quarter-hour balance series from the engine; in the chart bucketed per 3 hours on the largest |value|, so the peak direction is preserved.",
-    },
     "info.profielen.what": {
         nl: "Productie versus verbruik over een representatieve zomer- en winterweek (672 kwartieren per week), desgewenst ingezoomd op één dag.",
         en: "Production versus consumption over a representative summer and winter week (672 quarter-hours per week), zoomed in on a single day if you want.",
@@ -1212,18 +1147,6 @@ export const LABELS = {
     "info.profielen.source": {
         nl: 'AnyLogic ChartProfielen. Faithful: de kwartier-reeksen komen rechtstreeks uit de engine; de dag-inzoom is zuivere herindexering van die reeks. Nog NIET gebouwd: "Alle energiedragers" — gemeten in de payload heeft alleen elektriciteit een tijdreeks, de andere dragers hebben alleen jaartotalen en maandwaarden, dus er is niets per kwartier om per drager te stapelen.',
         en: 'AnyLogic ChartProfielen. Faithful: the quarter-hour series come straight from the engine; the day zoom is pure re-indexing of that series. NOT built yet: "All energy carriers" — measured in the payload, only electricity has a time series, the other carriers have only year totals and monthly values, so there is nothing per quarter-hour to stack per carrier.',
-    },
-    "info.apparaten.what": {
-        nl: "De elektriciteitsstromen uitgesplitst per apparaat: het jaartotaal (MWh) van elk actief elektrisch apparaat, gesplitst in verbruik en opwek/teruglevering.",
-        en: "The electricity flows broken down per device: the year total (MWh) of every active electrical device, split into consumption and generation/feed-in.",
-    },
-    "info.apparaten.read": {
-        nl: "Elke staaf is het jaartotaal van één apparaatstroom (bv. basisverbruik, opladen EVs, opwek zon/wind). Links de verbruikers, aparte kleur voor opwek/teruglevering. Alleen elektrische stromen — net als de elektriciteits-uitsplitsing van het origineel.",
-        en: "Each bar is the year total of one device flow (e.g. base load, EV charging, solar/wind generation). Consumers on the left, a separate colour for generation/feed-in. Electrical flows only — just like the electricity breakdown of the original.",
-    },
-    "info.apparaten.source": {
-        nl: "AnyLogic ChartProfielen (f_addElectricityFlows_Year). Faithful: de jaartotalen komen uit de per-apparaat-accumulatoren van de engine (am_assetFlowsAccumulators_kW); de labels en de verbruik/opwek-indeling zijn de UI_Results-constanten verbatim. Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartProfielen (f_addElectricityFlows_Year). Faithful: the year totals come from the engine's per-device accumulators (am_assetFlowsAccumulators_kW); the labels and the consumption/generation split are the UI_Results constants verbatim. Colours are the LUX palette.",
     },
     "info.aansluitingen.what": {
         nl: "Per grid-aansluiting (GridConnection): productie, verbruik, import en export over het jaar, met de piekvermogens.",
@@ -1248,18 +1171,6 @@ export const LABELS = {
     "info.netbelasting.source": {
         nl: "AnyLogic ChartNetbelasting. Faithful: dezelfde ELECTRICITY-balansreeks als de jaarbalans, via de geporte J_LoadDurationCurves; ≤2000 punten met behoud van de eindpunten (de pieken).",
         en: "AnyLogic ChartNetbelasting. Faithful: the same ELECTRICITY balance series as the year balance, through the ported J_LoadDurationCurves; ≤2000 points keeping the end points (the peaks).",
-    },
-    "info.batteries.what": {
-        nl: "De laadtoestand (SOC) van alle batterijen in het gebied samen: over het jaar en in de piekweken, met de totale capaciteit, het aantal laadcycli en een geschatte levensduur.",
-        en: "The state of charge (SOC) of all batteries in the area together: over the year and in the peak weeks, with the total capacity, the number of charge cycles and an estimated lifetime.",
-    },
-    "info.batteries.read": {
-        nl: "SOC = opgeslagen energie gedeeld door de totale batterijcapaciteit (0–100%). De week-weergaven tonen de kalenderweek (maandag tot maandag) met de hoogste invoedingspiek (zomer) resp. afnamepiek (winter), met het netto vermogen en de capaciteitsgrens van de aansluiting. Cycli = geladen energie ÷ capaciteit. Zonder batterijen in het scenario is deze kaart leeg — dat is correct.",
-        en: "SOC = stored energy divided by the total battery capacity (0–100%). The week views show the calendar week (Monday to Monday) with the highest feed-in peak (summer) and the highest offtake peak (winter) respectively, with the net power and the capacity limit of the connection. Cycles = charged energy ÷ capacity. Without batteries in the scenario this card is empty — that is correct.",
-    },
-    "info.batteries.source": {
-        nl: "AnyLogic ChartBatteries. Faithful: SOC-reeksen, piekweek-keuze, cycli en het datumlabel zijn exacte engine-waarden/-logica; de levensduur is de rainflow-berekening verbatim geport, inclusief de bewuste bug-compatibiliteit (deling door de rainflow-cyclustelling, niet door de jaarcycli). Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartBatteries. Faithful: SOC series, peak-week choice, cycles and the date label are exact engine values/logic; the lifetime is the rainflow calculation ported verbatim, including the deliberate bug compatibility (dividing by the rainflow cycle count, not by the year cycles). Colours are the LUX palette.",
     },
     "info.co2.what": {
         nl: "De CO₂-uitstoot die het gebied veroorzaakt door energie-import: per maand en per energiedrager, met het jaartotaal in ton.",
@@ -1321,30 +1232,6 @@ export const LABELS = {
         nl: "AnyLogic ChartTotalCosts. Faithful: de sommatie (inclusief volgorde) is verbatim; vereist het ENEXIS-tariefblad, dus niet beschikbaar in de woonwijk (LIANDER) — zoals het origineel. Kleuren zijn het LUX-palet in plaats van mediumSeaGreen/deepPink/darkOrange.",
         en: "AnyLogic ChartTotalCosts. Faithful: the summation (including its order) is verbatim; it needs the ENEXIS tariff sheet, so it is not available in the residential area (LIANDER) — as in the original. Colours are the LUX palette instead of mediumSeaGreen/deepPink/darkOrange.",
     },
-    "info.gto.what": {
-        nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (de groepstransportopgave, GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en voor teruglevering.",
-        en: "How much transport capacity the area needs as ONE group (the group transport task, GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and for feed-in.",
-    },
-    "info.gto.read": {
-        nl: "De GTO is de opgave die uit de duurkromme van de groep volgt. Het verschil met “som losse pieken” is de winst door gelijktijdigheid: niet iedereen piekt op hetzelfde moment, dus de groep heeft minder aansluitvermogen nodig dan de leden bij elkaar opgeteld.",
-        en: "The GTO is the requirement that follows from the load-duration curve of the group. The difference with “sum of individual peaks” is the gain from coincidence: not everyone peaks at the same moment, so the group needs less connection capacity than its members added up.",
-    },
-    "info.gto.source": {
-        nl: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: de negen getallen komen uit het /results.gto-blok van de engine, in de model-scope waarin het gebied één groep is. Er is op modelniveau geen baseline-run, dus de vergelijking met een “originele” run die het origineel dan toont, bestaat hier niet — precies het geval dat deze grafiek tekent.",
-        en: "AnyLogic ChartGTO (f_setGTOBarChart_noOriginalRapidRun). Faithful: the nine numbers come from the engine's /results.gto block, in the model scope where the area is one group. There is no baseline run at model level, so the comparison with an “original” run that the original then shows does not exist here — exactly the case this chart draws.",
-    },
-    "info.gelijktijdigheid.what": {
-        nl: "De elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de eigen opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.",
-        en: "The electricity balance over the year: generation, import and export side by side — how much of the own generation lands inside the area at the same moment and how much goes onto the grid.",
-    },
-    "info.gelijktijdigheid.read": {
-        nl: "Vergelijk de opwek-staaf met de export-staaf: wat niet geëxporteerd wordt, is in het gebied zelf gebruikt op het moment dat het werd opgewekt. Klantlevering staat getrouw op 0 — zie de bronregel hieronder.",
-        en: "Compare the generation bar with the export bar: what is not exported was used inside the area at the moment it was generated. Customer delivery faithfully reads 0 — see the source line below.",
-    },
-    "info.gelijktijdigheid.source": {
-        nl: "AnyLogic ChartGelijktijdigheid (f_setElectricityBalanceChartYear). Faithful: de vier jaartotalen en de batterij-vlag komen uit het /results.gelijktijdigheid-blok. De teller “klantlevering” vult de engine alleen in het live-stappad en nooit in de jaarloop (EnergyCoop.java:793); die 0 is bewaard brongedrag, geen ontbrekende meting.",
-        en: "AnyLogic ChartGelijktijdigheid (f_setElectricityBalanceChartYear). Faithful: the four year totals and the battery flag come from the /results.gelijktijdigheid block. The counter “customer delivery” is only filled by the engine on the live step path and never in the year loop (EnergyCoop.java:793); that 0 is preserved source behaviour, not a missing measurement.",
-    },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "The yearly energy flows from source to consumption per carrier: self-consumption, import per carrier and export.",
@@ -1376,6 +1263,10 @@ export const LABELS = {
     "common.close": {
         nl: "Sluiten",
         en: "Close",
+    },
+    "common.ok": {
+        nl: "OK",
+        en: "OK",
     },
 
     // --- Shared words — months, directions, units used by several screens --------------------
@@ -1552,10 +1443,6 @@ export const LABELS = {
         nl: "Verbruik",
         en: "Consumption",
     },
-    "common.generation": {
-        nl: "Opwek",
-        en: "Generation",
-    },
     "common.import": {
         nl: "Import",
         en: "Import",
@@ -1583,10 +1470,6 @@ export const LABELS = {
     "common.estimated": {
         nl: "geschat",
         en: "estimated",
-    },
-    "common.lifetime": {
-        nl: "Levensduur",
-        en: "Lifetime",
     },
     "common.view": {
         nl: "Weergave",
@@ -1801,8 +1684,12 @@ export const LABELS = {
         en: "estimated feed-in cap {kW} kW",
     },
     "chart.balans.tooltip": {
-        nl: "dag {day}, {time}<br/>{kW} kW ({dir})",
-        en: "day {day}, {time}<br/>{kW} kW ({dir})",
+        nl: "{when}<br/>{kW} kW ({dir})",
+        en: "{when}<br/>{kW} kW ({dir})",
+    },
+    "chart.dailyAverage": {
+        nl: "daggemiddelde",
+        en: "daily average",
     },
     "chart.series.production": {
         nl: "productie",
@@ -1881,8 +1768,8 @@ export const LABELS = {
         en: "estimated feed-in {kW} kW",
     },
     "chart.ldc.axisDuration": {
-        nl: "duur",
-        en: "duration",
+        nl: "Duur",
+        en: "Duration",
     },
     "chart.ldc.tooltipDuration": {
         nl: "{hours} onder deze belasting",
@@ -1891,30 +1778,6 @@ export const LABELS = {
     "chart.ldc.hourSuffix": {
         nl: "u",
         en: "h",
-    },
-    "chart.batteries.soc": {
-        nl: "Batterij SOC",
-        en: "Battery SOC",
-    },
-    "chart.batteries.peakDelivery": {
-        nl: "Piek leveringscapaciteit",
-        en: "Peak delivery capacity",
-    },
-    "chart.batteries.peakDeliveryEst": {
-        nl: "Geschatte piek leveringscapaciteit",
-        en: "Estimated peak delivery capacity",
-    },
-    "chart.batteries.peakFeedin": {
-        nl: "Piek terugleveringscapaciteit",
-        en: "Peak feed-in capacity",
-    },
-    "chart.batteries.peakFeedinEst": {
-        nl: "Geschatte piek terugleveringscapaciteit",
-        en: "Estimated peak feed-in capacity",
-    },
-    "chart.batteries.netPower": {
-        nl: "Netto vermogen",
-        en: "Net power",
     },
     "chart.axis.netEur": {
         nl: "€ netto",
@@ -1947,30 +1810,6 @@ export const LABELS = {
     "chart.axis.mwhPerYear": {
         nl: "MWh/jaar",
         en: "MWh/year",
-    },
-    "chart.series.supply": {
-        nl: "opwek/teruglevering",
-        en: "generation/feed-in",
-    },
-    "chart.gto.group": {
-        nl: "GTO (groep)",
-        en: "GTO (group)",
-    },
-    "chart.gto.sumIndividual": {
-        nl: "Som losse pieken",
-        en: "Sum of individual peaks",
-    },
-    "chart.gto.coincidentPeak": {
-        nl: "Gelijktijdige piek",
-        en: "Coincident peak",
-    },
-    "chart.gto.contracted": {
-        nl: "Gecontracteerd",
-        en: "Contracted",
-    },
-    "chart.gelijk.customerDelivery": {
-        nl: "Klantlevering",
-        en: "Customer delivery",
     },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
@@ -2016,18 +1855,6 @@ export const LABELS = {
     },
 
     // --- Results panel — radio chains, banners, captions, KPI cards --------------------------
-    "results.balans.mode.year": {
-        nl: "Jaar",
-        en: "Year",
-    },
-    "results.balans.mode.month": {
-        nl: "Maand",
-        en: "Month",
-    },
-    "results.balans.periodGroup": {
-        nl: "Balans-periode",
-        en: "Balance period",
-    },
     "results.prof.group.period": {
         nl: "Periode",
         en: "Period",
@@ -2108,14 +1935,6 @@ export const LABELS = {
         nl: "Week / weekend",
         en: "Week / weekend",
     },
-    "results.bat.mode.winterWeek": {
-        nl: "Winterweek",
-        en: "Winter week",
-    },
-    "results.bat.mode.summerWeek": {
-        nl: "Zomerweek",
-        en: "Summer week",
-    },
     "results.radio.notBuiltTitle": {
         nl: "Nog niet gebouwd - {what}",
         en: "Not built yet - {what}",
@@ -2132,14 +1951,6 @@ export const LABELS = {
         nl: "Kerngetallen tonen",
         en: "Show key figures",
     },
-    "results.export.tableCsv": {
-        nl: "Download de (gefilterde) tabel als CSV",
-        en: "Download the (filtered) table as CSV",
-    },
-    "results.export.quarterCsv": {
-        nl: "Download de 35.040 kwartierwaarden als CSV",
-        en: "Download the 35,040 quarter-hour values as CSV",
-    },
     "results.export.monthCsv": {
         nl: "Download de maandtotalen als CSV",
         en: "Download the monthly totals as CSV",
@@ -2148,10 +1959,33 @@ export const LABELS = {
     // --- The Profielen Excel export (remake: ChartProfielen's gr_exportMenu) -------------------------------
     // Menu labels are verbatim from that group's Level.level.xml; column headers from f_getProfileTypeName
     // and f_getEnergyDataObjectExportMap.
-    /** lux2 — the toolbar button */
-    "export.tool": {
-        nl: "Exporteer profielen naar Excel",
-        en: "Export profiles to Excel",
+    "export.menu": {
+        nl: "Exporteren",
+        en: "Export",
+    },
+    "export.asData": {
+        nl: "Exporteer als data",
+        en: "Export as data",
+    },
+    "export.asPhoto": {
+        nl: "Exporteer als foto",
+        en: "Export as photo",
+    },
+    "export.col.from": {
+        nl: "Van",
+        en: "From",
+    },
+    "export.col.to": {
+        nl: "Naar",
+        en: "To",
+    },
+    "export.col.value": {
+        nl: "Waarde",
+        en: "Value",
+    },
+    "export.col.name": {
+        nl: "Naam",
+        en: "Name",
     },
     /** remake — txt_configureExport, in sentence case to match the rest of this UI */
     "export.title": {
@@ -2233,14 +2067,6 @@ export const LABELS = {
     "export.sheet.node": {
         nl: "Trafo {id}",
         en: "Transformer {id}",
-    },
-    "results.balans.perQuarter": {
-        nl: "Per kwartier (35.040 stappen).",
-        en: "Per quarter-hour (35,040 steps).",
-    },
-    "results.balans.perMonth": {
-        nl: "Per maand (MWh):",
-        en: "Per month (MWh):",
     },
     "results.key.belowZero": {
         nl: "Onder nul = teruglevering",
@@ -2325,18 +2151,6 @@ export const LABELS = {
     "results.apparaten.emptyNote": {
         nl: "Er zijn geen actieve elektrische apparaatstromen om uit te splitsen.",
         en: "There are no active electrical device flows to break down.",
-    },
-    "results.apparaten.caption1": {
-        nl: "Jaartotaal per apparaat (MWh):",
-        en: "Year total per device (MWh):",
-    },
-    "results.apparaten.caption2": {
-        nl: "en",
-        en: "and",
-    },
-    "results.apparaten.caption3": {
-        nl: ", uitgesplitst uit de elektriciteitsstromen.",
-        en: ", broken out of the electricity flows.",
     },
     "results.tot.legendEmpty": {
         nl: "geen {dir} voor deze drager",
@@ -2445,58 +2259,6 @@ export const LABELS = {
     "results.net.maxDelivery": {
         nl: "Max levering",
         en: "Max delivery",
-    },
-    "results.bat.emptyTitle": {
-        nl: "Geen batterijcapaciteit in dit scenario.",
-        en: "No battery capacity in this scenario.",
-    },
-    "results.bat.emptyNote": {
-        nl: "Kies een scenario met batterijen (bv. “2030: Oplossing” of “Buurtbatterij”) om laadtoestand, cycli en levensduur te zien.",
-        en: "Pick a scenario with batteries (e.g. “2030: Solution” or “Neighbourhood battery”) to see state of charge, cycles and lifetime.",
-    },
-    "results.bat.capacity": {
-        nl: "Batterijcapaciteit",
-        en: "Battery capacity",
-    },
-    "results.bat.cycles": {
-        nl: "Cycli",
-        en: "Cycles",
-    },
-    "results.bat.overYear": {
-        nl: "over het jaar",
-        en: "over the year",
-    },
-    "results.bat.inSummerPeakWeek": {
-        nl: "in de zomerpiekweek",
-        en: "in the summer peak week",
-    },
-    "results.bat.inWinterPeakWeek": {
-        nl: "in de winterpiekweek",
-        en: "in the winter peak week",
-    },
-    "results.bat.lifetimeContext": {
-        nl: "rainflow-schatting (li-ion)",
-        en: "rainflow estimate (li-ion)",
-    },
-    "results.bat.socCaption": {
-        nl: "Laadtoestand (SOC) van alle batterijen samen, over het jaar.",
-        en: "State of charge (SOC) of all batteries together, over the year.",
-    },
-    "results.bat.fixedWeek": {
-        nl: "Vaste representatieve week.",
-        en: "Fixed representative week.",
-    },
-    "results.bat.periodGroup": {
-        nl: "Periode batterijen",
-        en: "Battery period",
-    },
-    "results.bat.weekLoadCaption": {
-        nl: "Netto belasting net in dezelfde week, met de capaciteitsgrens (gestreept = geschat).",
-        en: "Net grid load in the same week, with the capacity limit (dashed = estimated).",
-    },
-    "results.bat.yearLoadNote": {
-        nl: "De netto jaarbelasting staat in de kaart “Netto elektriciteitsbalans (jaar)”.",
-        en: "The net year load is on the card “Net electricity balance (year)”.",
     },
     "results.co2.emptyTitle": {
         nl: "Geen actieve energiedragers met import in dit scenario.",
@@ -2613,42 +2375,6 @@ export const LABELS = {
     "results.unit.perYear": {
         nl: "/jaar",
         en: "/year",
-    },
-    "results.gto.empty": {
-        nl: "Geen GTO-blok in deze payload.",
-        en: "No GTO block in this payload.",
-    },
-    "results.gto.delivery": {
-        nl: "GTO afname",
-        en: "GTO offtake",
-    },
-    "results.gto.deliveryContext": {
-        nl: "groepsopgave uit de duurkromme",
-        en: "group requirement from the load-duration curve",
-    },
-    "results.gto.members": {
-        nl: "{n} aansluitingen",
-        en: "{n} grid connections",
-    },
-    "results.gto.saving": {
-        nl: "Winst door gelijktijdigheid",
-        en: "Gain from coincidence",
-    },
-    "results.gto.savingContext": {
-        nl: "{pct} % minder dan de som van de losse pieken",
-        en: "{pct} % less than the sum of the individual peaks",
-    },
-    "results.gelijk.empty": {
-        nl: "Geen gelijktijdigheid-blok in deze payload.",
-        en: "No coincidence block in this payload.",
-    },
-    "results.gelijk.note": {
-        nl: "Klantlevering is hier getrouw 0: de engine vult die teller alleen in het live-stappad, nooit in de jaarloop (EnergyCoop.java:793). Dat is bewaard gedrag van de bron, geen ontbrekende meting.",
-        en: "Customer delivery is faithfully 0 here: the engine only fills that counter on the live step path, never in the year loop (EnergyCoop.java:793). That is preserved source behaviour, not a missing measurement.",
-    },
-    "results.gelijk.battery": {
-        nl: "Er is een batterij actief in dit scenario.",
-        en: "A battery is active in this scenario.",
     },
     "results.conn.noTariffsTitle": {
         nl: "Geen nettarieven voor de netbeheerder van dit gebied.",
@@ -2878,26 +2604,6 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.batteries": {
-        nl: "Batterijen",
-        en: "Batteries",
-    },
-    "results.chartTitle.balans": {
-        nl: "Netto elektriciteitsbalans (jaar)",
-        en: "Net electricity balance (year)",
-    },
-    "results.chartTitle.apparaten": {
-        nl: "Apparaten",
-        en: "Devices",
-    },
-    "results.chartTitle.gto": {
-        nl: "GTO — groepstransportopgave",
-        en: "GTO — group transport requirement",
-    },
-    "results.chartTitle.gelijktijdigheid": {
-        nl: "Gelijktijdigheid",
-        en: "Coincidence",
-    },
     "results.chartTitle.capexOpex": {
         nl: "CAPEX & OPEX",
         en: "CAPEX & OPEX",
@@ -2937,26 +2643,6 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
-    },
-    "results.chartNote.batteries": {
-        nl: "Laadtoestand (SOC) over jaar en piekweken, met capaciteit, laadcycli en geschatte levensduur. Leeg zonder batterijen in het scenario.",
-        en: "State of charge (SOC) over the year and the peak weeks, with capacity, charge cycles and estimated lifetime. Empty without batteries in the scenario.",
-    },
-    "results.chartNote.balans": {
-        nl: "Per kwartier over het jaar: teruglevering (onder nul) vs. afname (boven nul).",
-        en: "Per quarter-hour over the year: feed-in (below zero) vs. offtake (above zero).",
-    },
-    "results.chartNote.apparaten": {
-        nl: "Per apparaat het jaartotaal (MWh): verbruik en opwek/teruglevering, uitgesplitst uit de elektriciteitsstromen.",
-        en: "The year total per device (MWh): consumption and generation/feed-in, broken out of the electricity flows.",
-    },
-    "results.chartNote.gto": {
-        nl: "Hoeveel transportcapaciteit het gebied als ÉÉN groep nodig heeft (GTO), naast de som van de losse pieken, de gelijktijdige piek en de gecontracteerde capaciteit — voor afname en teruglevering.",
-        en: "How much transport capacity the area needs as ONE group (GTO), next to the sum of the individual peaks, the coincident peak and the contracted capacity — for offtake and feed-in.",
-    },
-    "results.chartNote.gelijktijdigheid": {
-        nl: "Elektriciteitsbalans over het jaar: opwek, import en export naast elkaar — hoeveel van de opwek gelijktijdig in het gebied zelf terechtkomt en hoeveel het net op gaat.",
-        en: "Electricity balance over the year: generation, import and export side by side — how much of the generation lands inside the area at the same moment and how much goes onto the grid.",
     },
     "results.chartNote.capexOpex": {
         nl: "Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.",
@@ -3645,135 +3331,7 @@ export const LABELS = {
         en: "Peak feed-in",
     },
 
-    // --- Energy hub — the on-device scenario slots and the pipes button ----------------------
-    "ehub.slots.tabSave": {
-        nl: "Bewaar een scenario",
-        en: "Save a scenario",
-    },
-    "ehub.slots.tabLoad": {
-        nl: "Laad een scenario in",
-        en: "Load a scenario",
-    },
-    "ehub.slots.nameHint": {
-        nl: "Geef je scenario een naam en klik rechts op het icoontje",
-        en: "Give your scenario a name and click the icon on the right",
-    },
-    "ehub.slots.namePlaceholder": {
-        nl: "bijvoorbeeld: veel wind, weinig zon",
-        en: "for example: lots of wind, little sun",
-    },
-    "ehub.slots.overwrite": {
-        nl: "Overschrijf",
-        en: "Overwrite",
-    },
-    "ehub.slots.save": {
-        nl: "Bewaar",
-        en: "Save",
-    },
-    "ehub.slots.overwriteNote": {
-        nl: "Er staat al een scenario met deze naam op dit apparaat; bewaren zet dat over.",
-        en: "A scenario with this name is already on this device; saving overwrites it.",
-    },
-    "ehub.slots.pickHint": {
-        nl: "Selecteer een scenario in de keuzelijst en klik op het icoontje",
-        en: "Select a scenario from the list and click the icon",
-    },
-    "ehub.slots.none": {
-        nl: "Geen Saves Beschikbaar",
-        en: "No saves available",
-    },
-    "ehub.slots.load": {
-        nl: "Laad",
-        en: "Load",
-    },
-    "ehub.slots.meta": {
-        nl: '{when} · {sliders} · bewaard toen het scenario "{scenario}" aanstond',
-        en: '{when} · {sliders} · saved while the scenario "{scenario}" was on',
-    },
-    "ehub.slots.unknownScenario": {
-        nl: "onbekend",
-        en: "unknown",
-    },
-    "ehub.slots.confirmDelete": {
-        nl: "Zeker? Klik nog één keer om te verwijderen",
-        en: "Sure? Click once more to delete",
-    },
-    "ehub.slots.delete": {
-        nl: "Verwijder van dit apparaat",
-        en: "Delete from this device",
-    },
-    "ehub.slots.empty": {
-        nl: "Er zijn nog geen scenario's opgeslagen.",
-        en: "No scenarios have been saved yet.",
-    },
-    "ehub.slots.ok": {
-        nl: "Gelukt:",
-        en: "Done:",
-    },
-    "ehub.slots.failed": {
-        nl: "Niet gelukt:",
-        en: "Failed:",
-    },
-    "ehub.slots.disconnected": {
-        nl: "De schuiven staan nog niet op het scherm, dus er is nu niets om te bewaren of in te laden.",
-        en: "The sliders are not on the screen yet, so there is nothing to save or load right now.",
-    },
-    "ehub.slots.honesty": {
-        nl: "Deze scenario's staan alleen in deze browser, op dit apparaat: ze gaan niet naar de rekenmachine, ze staan niet op een andere computer en ze zijn weg als je de browsergegevens wist. Een scenario bewaart de schuiven en de naam van het scenario dat aanstond — niet de leden van de hub, niet de contracten en niet de stand van de simulatie.",
-        en: "These scenarios live only in this browser, on this device: they do not go to the engine, they are not on another computer, and they are gone once you clear the browser data. A scenario stores the sliders and the name of the scenario that was on — not the members of the hub, not the contracts and not the state of the simulation.",
-    },
-    "ehub.slots.original": {
-        nl: 'In het origineel loopt dit via AnyLogic-gebruikersbestanden (f_saveScenario / f_initializeUserSavedScenarios) en haalt "laden" een heel bewaard model terug; die laag is niet geport. Wat hier staat is dus iets kleiners: het zet alleen de schuiven terug.',
-        en: 'In the original this runs through AnyLogic user files (f_saveScenario / f_initializeUserSavedScenarios) and "load" brings back a whole saved model; that layer is not ported. What is here is therefore something smaller: it only puts the sliders back.',
-    },
-    "ehub.slots.slider": {
-        nl: "{n} schuif",
-        en: "{n} slider",
-    },
-    "ehub.slots.sliders": {
-        nl: "{n} schuiven",
-        en: "{n} sliders",
-    },
-    "ehub.slots.saved": {
-        nl: 'Bewaard als "{name}" — {sliders}, {when}.',
-        en: 'Saved as "{name}" — {sliders}, {when}.',
-    },
-    "ehub.slots.setCount": {
-        nl: "{applied} van de {sliders} gezet",
-        en: "{applied} of the {sliders} set",
-    },
-    "ehub.slots.skippedMissing": {
-        nl: "{n} overgeslagen — niet meer aangeboden door de rekenmachine ({names})",
-        en: "{n} skipped — no longer offered by the engine ({names})",
-    },
-    "ehub.slots.skippedRange": {
-        nl: "{n} overgeslagen — de bewaarde waarde valt buiten het bereik van nu ({names})",
-        en: "{n} skipped — the saved value falls outside today's range ({names})",
-    },
-    "ehub.slots.tailRecomputed": {
-        nl: " De rekenmachine rekent het jaar opnieuw. Het scenariovakje hierboven volgt de rekenmachine, niet het slot.",
-        en: " The engine recomputes the year. The scenario box above follows the engine, not the slot.",
-    },
-    "ehub.slots.tailNothing": {
-        nl: " Er is niets naar de rekenmachine gestuurd, dus er is ook niets herrekend.",
-        en: " Nothing was sent to the engine, so nothing was recomputed either.",
-    },
-    "ehub.slots.loaded": {
-        nl: 'Geladen uit "{name}": {parts}.{tail}',
-        en: 'Loaded from "{name}": {parts}.{tail}',
-    },
-    "ehub.slots.deleted": {
-        nl: '"{name}" staat niet meer op dit apparaat.',
-        en: '"{name}" is no longer on this device.',
-    },
-    "ehub.slots.noneOnDevice": {
-        nl: "nog niets op dit apparaat",
-        en: "nothing on this device yet",
-    },
-    "ehub.slots.countOnDevice": {
-        nl: "{n} op dit apparaat",
-        en: "{n} on this device",
-    },
+    // --- Energy hub — the pipes button ----------------------
     "ehub.pipes": {
         nl: "Leidingen",
         en: "Pipes",
@@ -3781,10 +3339,6 @@ export const LABELS = {
     "ehub.pipesNote": {
         nl: "staat nu in het Lagen-menu linksonder",
         en: "now sits in the Layers menu at the bottom left",
-    },
-    "ehub.blockedExtra": {
-        nl: "Wat de knop hier nu wél doet: de schuiven bewaren en terugzetten in deze browser, op dit apparaat.",
-        en: "What the button here does do: save and restore the sliders in this browser, on this device.",
     },
 
     // --- CAPEX asset dialog — the 15 check-box captions, verbatim from the original dialog ------------------------
@@ -3882,14 +3436,6 @@ export const LABELS = {
     },
 
     // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
-    "chart.download.title": {
-        nl: "Download deze grafiek als PNG-afbeelding",
-        en: "Download this chart as a PNG image",
-    },
-    "chart.download.aria": {
-        nl: "Download grafiek {label} als afbeelding",
-        en: "Download chart {label} as an image",
-    },
     "seg.notBuilt": {
         nl: "nog niet gebouwd",
         en: "not built yet",
@@ -4050,7 +3596,7 @@ export const LABELS = {
         en: "kiss & ride",
     },
 
-    // --- Left rail (ControlPanel), onboarding splash and the scenario-slot messages -------------------------------
+    // --- Left rail (ControlPanel) and onboarding splash -------------------------------
     "controls.type.electricity": {
         nl: "Elektriciteit",
         en: "Electricity",
@@ -4075,13 +3621,33 @@ export const LABELS = {
         nl: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.',
         en: 'In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears.',
     },
-    "controls.section.regional": {
-        nl: "Regionaal niveau",
-        en: "Regional level",
-    },
     "controls.section.local": {
-        nl: "Lokaal niveau - Individuele assets toevoegen",
-        en: "Local level - adding individual assets",
+        nl: "Individuele assets toevoegen",
+        en: "Adding individual assets",
+    },
+    "controls.section.solar": {
+        nl: "Zon",
+        en: "Solar",
+    },
+    "controls.section.wind": {
+        nl: "Wind",
+        en: "Wind",
+    },
+    "controls.section.savings": {
+        nl: "Besparing (in % t.o.v. huidige energievraag)",
+        en: "Savings (in % of current energy demand)",
+    },
+    "controls.section.heatSupply": {
+        nl: "Warmte-aanbod",
+        en: "Heat supply",
+    },
+    "controls.section.personalCars": {
+        nl: "Personenwagens",
+        en: "Passenger cars",
+    },
+    "controls.section.companyVehicles": {
+        nl: "Bedrijfswagens",
+        en: "Company vehicles",
     },
 
     "customgc.add.solarpark": {
@@ -4093,8 +3659,8 @@ export const LABELS = {
         en: "Wind park",
     },
     "customgc.add.battery": {
-        nl: "Buurtbatterij",
-        en: "Grid battery",
+        nl: "Batterij",
+        en: "Battery",
     },
     "customgc.delete": {
         nl: "Verwijderen",
@@ -4124,9 +3690,17 @@ export const LABELS = {
         nl: "Kies een locatie op de kaart",
         en: "Pick a location on the map",
     },
-    "customgc.pick.transformer": {
-        nl: "Kies een trafo op de kaart",
-        en: "Pick a substation on the map",
+    "customgc.pick.transformer.SOLARFARM": {
+        nl: "Selecteer een trafostation waar je het zonnepark op wilt aansluiten",
+        en: "Select the substation you want to connect the solar park to",
+    },
+    "customgc.pick.transformer.WINDFARM": {
+        nl: "Selecteer een trafostation waar je de windmolen op wilt aansluiten",
+        en: "Select the substation you want to connect the wind turbine to",
+    },
+    "customgc.pick.transformer.BATTERY": {
+        nl: "Selecteer een trafostation waar je de batterij op wilt aansluiten",
+        en: "Select the substation you want to connect the battery to",
     },
     "customgc.draw.needMore": {
         nl: "Teken je locatie op de kaart. Kies nog minimaal {n} hoekpunten.",
@@ -4161,8 +3735,8 @@ export const LABELS = {
         en: "SETTINGS - WIND PARK",
     },
     "customgc.page.BATTERY": {
-        nl: "INSTELLINGEN - BUURTBATTERIJ",
-        en: "SETTINGS - GRID BATTERY",
+        nl: "INSTELLINGEN - BATTERIJ",
+        en: "SETTINGS - BATTERY",
     },
     "customgc.readout.name": {
         nl: "Naam",
@@ -4208,6 +3782,38 @@ export const LABELS = {
         nl: "Custom",
         en: "Custom",
     },
+    "controls.saveScenario.busy": {
+        nl: "Opslaan…",
+        en: "Saving…",
+    },
+    "controls.saveScenario.nameLabel": {
+        nl: "Naam van het scenario",
+        en: "Scenario name",
+    },
+    "controls.saveScenario.confirm": {
+        nl: "Opslaan",
+        en: "Save",
+    },
+    "controls.saveScenario.cancel": {
+        nl: "Annuleren",
+        en: "Cancel",
+    },
+    "controls.saveScenario.exists": {
+        nl: 'Er bestaat al een opgeslagen scenario met de naam "{name}". Weet je zeker dat je het wilt overschrijven?',
+        en: 'A saved scenario named "{name}" already exists. Are you sure you want to overwrite it?',
+    },
+    "controls.saveScenario.overwrite": {
+        nl: "Overschrijven",
+        en: "Overwrite",
+    },
+    "controls.saveScenario.failed": {
+        nl: "Het scenario kon niet worden opgeslagen.",
+        en: "The scenario could not be saved.",
+    },
+    "controls.saveScenario.noUser": {
+        nl: "Het scenario kon niet worden opgeslagen: er is geen gebruiker ingelogd.",
+        en: "The scenario could not be saved: no user is logged in.",
+    },
     "controls.typeAria": {
         nl: "Type",
         en: "Type",
@@ -4247,34 +3853,6 @@ export const LABELS = {
     "onboarding.cta": {
         nl: "Aan de slag",
         en: "Get started",
-    },
-    "slots.err.noStorage": {
-        nl: "Deze browser wil niets opslaan (privémodus of vol). Er is niets bewaard.",
-        en: "This browser will not store anything (private mode or full). Nothing was saved.",
-    },
-    "slots.err.noName": {
-        nl: "Geef het scenario eerst een naam.",
-        en: "Give the scenario a name first.",
-    },
-    "slots.err.notLoadedSave": {
-        nl: "De schuiven zijn nog niet geladen, dus er is niets om te bewaren.",
-        en: "The sliders have not loaded yet, so there is nothing to save.",
-    },
-    "slots.err.noSliders": {
-        nl: "Er staan nog geen schuiven op het scherm, dus er is niets om te bewaren.",
-        en: "There are no sliders on the screen yet, so there is nothing to save.",
-    },
-    "slots.err.full": {
-        nl: "Er passen {max} scenario's op dit apparaat. Verwijder er eerst een.",
-        en: "{max} scenarios fit on this device. Delete one first.",
-    },
-    "slots.err.notLoadedLoad": {
-        nl: "De schuiven zijn nog niet geladen, dus er is niets om in te laden.",
-        en: "The sliders have not loaded yet, so there is nothing to load.",
-    },
-    "slots.err.gone": {
-        nl: "Dat scenario staat niet meer op dit apparaat.",
-        en: "That scenario is no longer on this device.",
     },
     "onboarding.pitch.a": {
         nl: "Sleep aan zon, wind, batterijen en vraag — en zie een ",
@@ -4317,58 +3895,7 @@ export const LABELS = {
         en: "Moving a slider by hand sets the scenario to ",
     },
 
-    // --- The ⓘ texts the engine does not serve -----------------------------------------------------------------
-    // Rows here back the sliders the engine sends no help text for. Those sliders fall back to the "not built
-    // yet" placeholder; these are their real texts. Which row belongs to which slider is registered in
-    // frontend/src/lib/chartInfo.ts (CONTROL_INFO), so the orphan checker doesn't flag them.
-    // The engine keeps precedence: InfoPopover only reads these when the text handed in IS the placeholder.
-    // Register what the thing IS and what moving it DOES — never how it's implemented.
-    "controls.info.slider.householdHtDistrictHeating": {
-        nl: "Met deze schuif stel je in welk deel van de woningen verwarmt via een warmtenet op hoge temperatuur. Dat gaat zowel over het verwarmen van de ruimtes als over warm water: de woning krijgt er een afleverset voor, in plaats van een eigen ketel of warmtepomp.",
-        en: "This slider sets what share of the homes is heated through a high-temperature heat network. That covers both space heating and hot water: the home gets a delivery set for it instead of its own boiler or heat pump.",
-    },
-    "controls.info.slider.householdLtDistrictHeating": {
-        nl: "Deze regel laat zien welk deel van de woningen vandaag op een warmtenet op lage temperatuur zit. Hij is niet te verzetten: het oorspronkelijke model kan dit type niet bouwen, dus hem omhoog zetten zou de verwarming uit die woningen halen zonder er iets voor terug te zetten.",
-        en: "This row shows what share of the homes is on a low-temperature heat network today. It cannot be moved: the original model cannot build this type, so raising it would take the heating out of those homes without putting anything back.",
-    },
-    "controls.info.slider.companyGasBurner": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt met een gasketel. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen.",
-        en: "This slider sets what share of the companies heats with a gas boiler. That covers space heating, the demand for hot water and any heat used in business processes.",
-    },
-    "controls.info.slider.companyHybridHeatpump": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt met een hybride warmtepomp: een warmtepomp met een gasbrander ernaast. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen.",
-        en: "This slider sets what share of the companies heats with a hybrid heat pump: a heat pump with a gas burner alongside it. That covers space heating, the demand for hot water and any heat used in business processes.",
-    },
-    "controls.info.slider.companyHeatPump": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt met een elektrische warmtepomp. Dat gaat over het verwarmen van de ruimtes, de vraag naar warm water en eventuele bedrijfsprocessen; die warmte komt dan uit stroom in plaats van uit gas.",
-        en: "This slider sets what share of the companies heats with an electric heat pump. That covers space heating, the demand for hot water and any heat used in business processes; that heat then comes from electricity instead of from gas.",
-    },
-    "controls.info.slider.companyDistrictHeating": {
-        nl: "Met deze schuif stel je in welk deel van de bedrijven verwarmt via een warmtenet op hoge temperatuur. Is er voor dat net geen warmtebron ingesteld, dan telt de geleverde warmte als import van buiten het gebied.",
-        en: "This slider sets what share of the companies is heated through a high-temperature heat network. If no heat source is set for that network, the delivered heat counts as import from outside the area.",
-    },
-    "controls.info.slider.companyEboiler": {
-        nl: "Deze regel hoort bij bedrijven die verwarmen met een elektrische boiler. Hij is niet te verzetten: ook in het oorspronkelijke model doet deze schuif niets, en hem hier werkend maken zou een rekenregel verzinnen die nergens bestaat.",
-        en: "This row belongs to companies that heat with an electric boiler. It cannot be moved: in the original model this slider does nothing either, and making it work here would invent a calculation that exists nowhere.",
-    },
-    "controls.info.slider.companyCustomHeating": {
-        nl: "Deze regel laat zien welk deel van de bedrijven verwarmt met een eigen, samengesteld systeem: meerdere warmtebronnen naast elkaar, of een andere ingewikkelde situatie. Zo'n systeem is niet door één ander systeem te vervangen, dus deze regel is wel af te lezen maar niet te verzetten.",
-        en: "This row shows what share of the companies heats with its own, composite system: several heat sources side by side, or another complicated situation. Such a system cannot be swapped for one single other system, so this row can be read but not moved.",
-    },
-    "controls.info.slider.companySpreadCharging": {
-        nl: "Zet je dit aan, dan laden de voertuigen van alle bedrijven in het gebied slim: ze laden zo hard als er nog ruimte is binnen de aansluiting, in plaats van meteen op vol vermogen. Zou de accu daardoor niet op tijd vol zijn, dan wordt aan het eind alsnog op vol vermogen geladen.",
-        en: "Switch this on and the vehicles of every company in the area charge smartly: they charge as hard as there is still room within the connection, instead of going to full power straight away. If the battery would then not be full in time, it still charges at full power at the end.",
-    },
-
     // --- Chart download names — the id in the PNG file name and the download aria-label ---------------------------
-    "chart.name.monthBalance": {
-        nl: "maandbalans",
-        en: "month balance",
-    },
-    "chart.name.yearBalance": {
-        nl: "jaarbalans",
-        en: "year balance",
-    },
     "common.on": {
         nl: "aan",
         en: "on",
@@ -4465,26 +3992,6 @@ export const LABELS = {
         nl: "Zoeken",
         en: "Search",
     },
-    "rc.panel.mode": {
-        nl: "Kies soort",
-        en: "Choose mode",
-    },
-    "rc.panel.chart": {
-        nl: "Kies grafiek",
-        en: "Choose chart",
-    },
-    "rc.panel.view": {
-        nl: "Kies weergave",
-        en: "Choose view",
-    },
-    "rc.panel.carrier": {
-        nl: "Kies drager",
-        en: "Choose carrier",
-    },
-    "rc.panel.period": {
-        nl: "Kies periode",
-        en: "Choose period",
-    },
     "rc.page.group": {
         nl: "Pagina binnen Full Simulation",
         en: "Page within Full Simulation",
@@ -4511,6 +4018,10 @@ export const LABELS = {
         nl: "Zelfconsumptie",
         en: "Self-consumption",
     },
+    "rc.view.apparaten": {
+        nl: "Apparaten",
+        en: "Devices",
+    },
     "rc.view.duurkromme": {
         nl: "Duurkromme",
         en: "Duration curve",
@@ -4518,10 +4029,6 @@ export const LABELS = {
     "rc.view.heatmap": {
         nl: "Heatmap",
         en: "Heatmap",
-    },
-    "rc.view.perQuarter": {
-        nl: "Jaar (kwartier)",
-        en: "Year (quarter-hour)",
     },
     "rc.view.perMonth": {
         nl: "Maandtotalen",
@@ -4575,18 +4082,6 @@ export const LABELS = {
         nl: "{dim} wijzigen — nu {value}",
         en: "Change {dim} — now {value}",
     },
-    "rc.cell.change": {
-        nl: "{dim}: {value} — wijzigen",
-        en: "{dim}: {value} — change",
-    },
-    "rc.cell.locked": {
-        nl: "{dim}: {value} — vast voor {chart}",
-        en: "{dim}: {value} — fixed for {chart}",
-    },
-    "rc.cell.off": {
-        nl: "{dim}: niet van toepassing op {chart}",
-        en: "{dim}: does not apply to {chart}",
-    },
     "rc.opt.notAvailable": {
         nl: "Niet beschikbaar",
         en: "Not available",
@@ -4625,10 +4120,6 @@ export const LABELS = {
     "rc.mode.dead": {
         nl: "{label} — niet beschikbaar: nog geen grafieken met data",
         en: "{label} — not available: no charts with data yet",
-    },
-    "rc.search.title": {
-        nl: "Alles doorzoeken",
-        en: "Search everything",
     },
     "rc.search.placeholder": {
         nl: "Typ om te filteren…",
@@ -4712,10 +4203,6 @@ export const LABELS = {
         nl: "{n} wijziging(en) nog niet gesimuleerd — deze grafieken tonen het laatst gesimuleerde jaar.",
         en: "{n} change(s) not calculated yet — these charts show the last calculated year.",
     },
-    "rc.stale.hint": {
-        nl: "Wijs het beeld aan om het scherp te zien",
-        en: "Point at the picture to see it sharp",
-    },
     /** What a screen reader hears the moment the picture goes stale; the veil and the label are colour and shape only. */
     "rc.stale.status": {
         nl: "Let op: de getoonde resultaten zijn verouderd. Simuleer het jaar om ze bij te werken.",
@@ -4725,29 +4212,33 @@ export const LABELS = {
         nl: "{label} — niet beschikbaar",
         en: "{label} — not available",
     },
-    "rc.tool.group": {
-        nl: "Wat de muis in de grafiek doet",
-        en: "What the pointer does on the chart",
+    "rc.timeBar": {
+        nl: "Tijdbalk",
+        en: "Time bar",
     },
-    "rc.tool.read": {
-        nl: "Aflezen — waarden lezen door over de grafiek te bewegen",
-        en: "Read — read values by hovering over the chart",
+    "rc.scopeDead.nodeTitle": {
+        nl: "Deze grafiek is niet beschikbaar voor een netstation.",
+        en: "This chart is not available for a grid station.",
     },
-    "rc.tool.zoom": {
-        nl: "Zoomen — sleep naar rechts om in te zoomen, naar links om uit te zoomen; dubbelklik voor het hele bereik",
-        en: "Zoom — drag right to zoom in, left to zoom out; double-click for the whole range",
-    },
-    "rc.tool.pan": {
-        nl: "Verschuiven — sleep de grafiek door de tijd",
-        en: "Pan — drag the chart through time",
+    "rc.scopeDead.nodeNote": {
+        nl: "Een netstation meet alleen de netto stroom erdoorheen. Kies een aansluiting of het hele gebied.",
+        en: "A grid station only measures the net flow through it. Choose a connection or the whole area.",
     },
     "rc.tool.ylock": {
         nl: "Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek",
         en: "Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak",
     },
+    "rc.tool.quarterHours": {
+        nl: "Kwartierwaarden",
+        en: "Quarter-hour values",
+    },
     "rc.tool.shadows": {
         nl: "Schaduwen op de kaart — te zien tijdens het afspelen op {speed} of langzamer",
         en: "Shadows on the map — shown while the year plays at {speed} or slower",
+    },
+    "rc.prof.dailyAverages": {
+        nl: "daggemiddelden",
+        en: "daily averages",
     },
     "rc.prof.noCarrierSeries": {
         nl: "Geen tijdreeks voor {carrier}",

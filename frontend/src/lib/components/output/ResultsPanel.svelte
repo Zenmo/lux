@@ -1,3 +1,8 @@
+<script module lang="ts">
+    // The column opens on Live the first time the model opens, and on the year after that.
+    let openedBefore = false
+</script>
+
 <script lang="ts">
     // -- THE RESULTS COLUMN -----------------------------------------------------------------------------------
     // The right-hand column of the main dashboard, and now only the joinery: a menu bar that decides WHAT you
@@ -16,18 +21,15 @@
     import ResultsBar from "./ResultsBar.svelte"
     import StaleChrome from "./stale/StaleChrome.svelte"
     import { t, tf } from "../../i18n/labels"
-    import { chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
     import {
         DEFAULT_SEL,
         type Sel,
         type DimCtx,
         ensure,
-        pick,
         sameSel,
-        chartOptions,
     } from "../../resultsBar"
-    import { ctxOf, nodeTypeName, type UiData } from "../../resultsUi"
+    import { ctxOf, nodeTypeName, type ResultsView } from "../../resultsUi"
 
     let {
         data,
@@ -39,7 +41,7 @@
         hubCoopId = null,
         onportal = undefined,
     }: {
-        data: UiData
+        data: ResultsView
         busy?: boolean
         highlightId?: string | null
         scenarioName?: string | null
@@ -68,10 +70,6 @@
     const isAreaScope = $derived(scopeKind === "model")
     const scopeId = $derived<string>(data.scope?.id ?? "")
     const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
-    /** Charts this scope structurally cannot answer -- struck through, exactly like a chart with no data yet. */
-    const scopeDead = $derived<ReadonlySet<string>>(
-        chartsNotApplicable(data.scope?.notApplicable ?? []),
-    )
     // The hub's total is named after the hub, without a count. A count would also include the hub's own solar,
     // wind and battery connections, which are not buildings the user picked.
     const isHubScope = $derived(
@@ -94,8 +92,12 @@
     const ctx = $derived<DimCtx>(ctxOf(data))
 
     // ---- the selection this column is standing on ------------------------------------------------------------
-    let sel = $state<Sel>({ ...DEFAULT_SEL })
-    let committed = $state<Sel>({ ...DEFAULT_SEL })
+    const startSel: Sel = openedBefore
+        ? DEFAULT_SEL
+        : { ...DEFAULT_SEL, period: "live" }
+    openedBefore = true
+    let sel = $state<Sel>({ ...startSel })
+    let committed = $state<Sel>({ ...startSel })
     const previewing = $derived(!sameSel(sel, committed))
 
     $effect(() => {
@@ -107,26 +109,6 @@
         const c2 = ensure(committed, c)
         if (!sameSel(c2, committed)) {
             committed = c2
-        }
-    })
-
-    // Clicking a building while looking at GTO would otherwise leave the column parked on a chart this scope
-    // cannot answer. Step to the mode's first live chart instead -- the selection follows the scope, and the
-    // struck-through button stays visible so it is clear WHY it moved.
-    $effect(() => {
-        const dead = scopeDead
-        if (!dead.has(sel.chart) && !dead.has(committed.chart)) {
-            return
-        }
-        const alive = chartOptions(sel.mode, dead).find((c) => !c.dead)
-        if (!alive) {
-            return
-        }
-        if (dead.has(sel.chart)) {
-            sel = pick("chart", alive.id, sel, ctx)
-        }
-        if (dead.has(committed.chart)) {
-            committed = pick("chart", alive.id, committed, ctx)
         }
     })
 
@@ -150,7 +132,6 @@
         {committed}
         {ctx}
         {data}
-        {scopeDead}
         {legendRows}
         onpreview={(next) => (sel = next)}
         oncommit={(next) => {
@@ -239,7 +220,20 @@
         padding: 0;
         color: inherit;
     }
-    /* ---- the banners, welded into the slab ---------------------------------------------------------------------- */
+    /* The menu is a card of its own, with a gap between it and the chart card below. */
+    .rc > :global(.rc-top) {
+        margin-bottom: var(--lux-space-3);
+    }
+    .rc :global(.rc-result) {
+        border-top: 1px solid var(--lux-border);
+        /* corner-audit: exempt — the same plain rounded corners as the menu card. */
+        border-radius: 14px;
+    }
+    .rc-band--scope + :global(.stale-host) :global(.rc-result) {
+        border-top: 0;
+        border-radius: 0 0 14px 14px;
+    }
+    /* ---- the banners ------------------------------------------------------------------------------------------------ */
     .rc-band {
         display: flex;
         align-items: center;
@@ -259,11 +253,15 @@
         display: inline-flex;
     }
     /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
-     sits on the panel's own surface. The way into the portal is the only interactive thing in it. */
+     sits on the panel's own surface. The way into the portal is the only interactive thing in it. It is the
+     top strip of the chart card. */
     .rc-band--scope {
         background: var(--lux-surface-2);
         color: var(--lux-text);
         gap: var(--lux-space-2);
+        border-top: 1px solid var(--lux-border);
+        /* corner-audit: exempt — the same plain rounded corners as the menu card. */
+        border-radius: 14px 14px 0 0;
     }
     .rc-scope__what {
         flex: 1 1 auto;

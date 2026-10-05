@@ -20,4 +20,18 @@ object ElectricitySliderIds {
     const val COMPANY_ROOFTOP_PV_PCT = "company_rooftop_pv_pct"
     const val COMPANY_DEMAND_REDUCTION_PCT = "company_demand_reduction_pct"
     const val COMPANY_CURTAILMENT = "company_curtailment"
+
+    const val REGION_HOUSEHOLD_ROOFTOP_PV_PCT = "region_household_rooftop_pv_pct"
+    const val REGION_HOUSEHOLD_ELECTRICITY_SAVINGS_PCT = "region_household_electricity_savings_pct"
+    const val REGION_COMPANY_ROOFTOP_PV_PCT = "region_company_rooftop_pv_pct"
+    const val REGION_COMPANY_ELECTRICITY_SAVINGS_PCT = "region_company_electricity_savings_pct"
+    const val REGION_INDUSTRY_ELECTRICITY_SAVINGS_PCT = "region_industry_electricity_savings_pct"
+    const val REGION_AGRICULTURE_ELECTRICITY_SAVINGS_PCT = "region_agriculture_electricity_savings_pct"
+    const val REGION_SOLARFIELDS_HA = "region_solarfields_ha"
+    const val REGION_WIND_SMALL_NB = "region_wind_small_nb"
+    const val REGION_WIND_MEDIUM_NB = "region_wind_medium_nb"
+    const val REGION_WIND_LARGE_NB = "region_wind_large_nb"
+    const val REGION_GRID_BATTERIES_MWH = "region_grid_batteries_mwh"
+    const val REGION_CURTAILMENT = "region_curtailment"
+    const val REGION_EMS = "region_ems"
 }

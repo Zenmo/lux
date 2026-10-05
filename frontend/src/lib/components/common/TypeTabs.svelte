@@ -130,6 +130,7 @@
     .type__label {
         text-align: center;
         overflow-wrap: anywhere;
+        font-weight: normal;
     }
     /* "There is something in here" — visible from any other tab, with a ring so it reads on the active
      fill as well as on the groove. The word behind it is .type__sr, never colour alone. */

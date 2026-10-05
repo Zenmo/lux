@@ -41,6 +41,14 @@ public interface LoaderRandom {
     /** Uniform double in [0, 1) (AnyLogic {@code random}). */
     double random();
 
+    default <T> T getRandom(java.util.List<T> list) {
+        return list.get(uniformDiscr(0, list.size() - 1));
+    }
+
+    default <T> T removeRandom(java.util.List<T> list) {
+        return list.remove(uniformDiscr(0, list.size() - 1));
+    }
+
     /** The default seed used by {@link Seeded}, kept equal to the compat shim's engine RNG seed. */
     long DEFAULT_SEED = 20240101L;
 
@@ -55,7 +63,9 @@ public interface LoaderRandom {
         public Seeded(long seed) { this.rng = new java.util.Random(seed); }
 
         @Override public int uniformDiscr(int min, int max) {
-            if (max < min) throw new IllegalArgumentException("uniformDiscr: max < min (" + max + " < " + min + ")");
+            if (max < min) {
+                throw new IllegalArgumentException("uniformDiscr: max < min (" + max + " < " + min + ")");
+            }
             return min + rng.nextInt(max - min + 1);
         }
         @Override public boolean randomTrue(double p) { return rng.nextDouble() < p; }

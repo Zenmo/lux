@@ -34,6 +34,7 @@ class ResultsDataMapperTest {
             modelSelfSufficiency_fr = null,
         ),
         yearBalance_kW = listOf(10.0, -5.0, 0.0),
+        yearBalanceDaily_kW = listOf(2.5, -1.0),
         peaks = PeakPeriodsDto(
             offtakeWeek_h = 288.0, offtakeDay_h = 384.0, feedinWeek_h = 1992.0, feedinDay_h = 2136.0,
         ),
@@ -53,13 +54,6 @@ class ResultsDataMapperTest {
             deliveryCapacityKnown = true,
             feedinCapacityKnown = false,
             peakDelivery_kW = 9.0,
-        ),
-        batteries = BatteriesDto(
-            capacity_MWh = 2.5,
-            cyclesTotal = 120.0,
-            lifetime_yr = null,
-            summerWeek = BatteryWeekDto(label = "piekweek", soc_fr = listOf(0.5)),
-            winterWeek = null,
         ),
         co2 = Co2Dto(
             carriers = listOf(Co2CarrierDto(carrier = "ELECTRICITY", monthly_kg = listOf(1.0, 2.0), total_kg = 3.0)),
@@ -84,6 +78,7 @@ class ResultsDataMapperTest {
                 series_kW = listOf(10.0, 20.0),
                 resolution_h = 0.25,
                 full = true,
+                dailySeries_kW = listOf(15.0),
             ),
             AssetFlowDto(category = "evChargingPower_kW", integral_MWh = 12.0),
         ),
@@ -91,8 +86,6 @@ class ResultsDataMapperTest {
             CarrierBalanceDto(carrier = "ELECTRICITY", series_kW = listOf(10.0, -5.0, 0.0), resolution_h = 0.25),
             CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
         ),
-        gto = GtoDto(scope = "MODEL", memberCount = 7, gtoDelivery_kW = 900.0),
-        gelijktijdigheid = GelijktijdigheidDto(import_MWh = 500.0, batteryPresent = true),
         gridConnections = listOf(
             ResultsGridConnectionDto(id = "GC-1", scope = "GRIDCONNECTION", active = true, type = "Company", peakDelivery_kW = 42.0),
             ResultsGridConnectionDto(id = "GC-2", scope = "GRIDCONNECTION", active = false),
@@ -111,6 +104,7 @@ class ResultsDataMapperTest {
         assertEquals(1234.5, results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.kpis.modelSelfSufficiency_fr)
         assertEquals(listOf(10.0, -5.0, 0.0), results.yearBalance_kW.toList())
+        assertEquals(listOf(2.5, -1.0), results.yearBalanceDaily_kW.toList())
         assertEquals(288.0, results.peaks.offtakeWeek_h)
         assertEquals(384.0, results.peaks.offtakeDay_h)
         assertEquals(1992.0, results.peaks.feedinWeek_h)
@@ -123,9 +117,6 @@ class ResultsDataMapperTest {
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
-        assertEquals(2.5, results.batteries?.capacity_MWh)
-        assertEquals("piekweek", results.batteries?.summerWeek?.label)
-        assertNull(results.batteries?.winterWeek)
         assertEquals("ELECTRICITY", results.co2?.carriers?.single()?.carrier)
         assertEquals(3.0, results.co2?.carriers?.single()?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
@@ -138,14 +129,14 @@ class ResultsDataMapperTest {
         assertEquals(listOf(10.0, 20.0), results.assetFlows[0].series_kW.toList())
         assertEquals(0.25, results.assetFlows[0].resolution_h)
         assertTrue(results.assetFlows[0].full)
+        assertEquals(listOf(15.0), results.assetFlows[0].dailySeries_kW.toList())
         assertEquals(0, results.assetFlows[1].series_kW.size)
         assertFalse(results.assetFlows[1].full)
+        assertEquals(0, results.assetFlows[1].dailySeries_kW.size)
         assertEquals(listOf("ELECTRICITY", "METHANE"), results.carrierBalances.map { it.carrier })
         assertEquals(listOf(10.0, -5.0, 0.0), results.carrierBalances[0].series_kW.toList())
         assertEquals(0.25, results.carrierBalances[0].resolution_h)
         assertEquals(24.0, results.carrierBalances[1].resolution_h)
-        assertEquals(7, results.gto?.memberCount)
-        assertTrue(results.gelijktijdigheid?.batteryPresent == true)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
         assertEquals(42.0, results.gridConnections[0].peakDelivery_kW)
         assertNull(results.gridConnections[1].peakDelivery_kW)
@@ -157,15 +148,13 @@ class ResultsDataMapperTest {
 
         assertNull(results.scenarioUUID)
         assertEquals(0, results.yearBalance_kW.size)
+        assertEquals(0, results.yearBalanceDaily_kW.size)
         assertEquals(0, results.gridConnections.size)
         assertEquals(0, results.assetFlows.size)
         assertEquals(0, results.carrierBalances.size)
         assertNull(results.timeParameters.startYear)
-        assertNull(results.batteries)
         assertNull(results.co2)
         assertNull(results.costs)
-        assertNull(results.gto)
-        assertNull(results.gelijktijdigheid)
         assertNull(results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.netLoad.total.kW)
         assertEquals(0.0, results.netLoad.total.hours)
@@ -177,8 +166,8 @@ class ResultsDataMapperTest {
         val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
-        // A single connection cannot answer GTO, and carries no connection table.
-        assertEquals(listOf("gto", "gridConnections"), results.scope.notApplicable.toList())
+        // A single connection carries no connection table.
+        assertEquals(listOf("gridConnections"), results.scope.notApplicable.toList())
     }
 
     @Test
@@ -259,6 +248,33 @@ class ResultsDataMapperTest {
         assertEquals(1, resultsData.summerWeek.flows.size)
         assertEquals(168, resultsData.summerWeek.flows[0].series_kW.size)
         assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
+    }
+
+    @Test
+    fun theEngineMakesTheDailyAverages() {
+        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        val rapidRunData = J_RapidRunData(timeParameters, true)
+        rapidRunData.assetsMetaData = J_AssetsMetaData()
+        rapidRunData.initializeAccumulators(
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
+            java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
+        )
+        val flowAcc = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        flowAcc.setTimeStep_h(1.0)
+        flowAcc.addStep(100.0)
+        flowAcc.addStep(200.0)
+        val balanceAcc = rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        balanceAcc.setTimeStep_h(1.0)
+        repeat(24) { balanceAcc.addStep(-48.0) }
+        repeat(24) { balanceAcc.addStep(12.0) }
+
+        val builder = ResultsBuilder()
+        val flowDaily = builder.assetFlowsDto(rapidRunData, timeParameters).single().dailySeries_kW
+        assertEquals(listOf(12.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), flowDaily)
+        assertEquals(listOf(-48.0, 12.0, 0.0, 0.0, 0.0, 0.0, 0.0), builder.yearBalanceDailyDto(rapidRunData))
+        assertNull(builder.yearBalanceDailyDto(null))
     }
 
     @Test

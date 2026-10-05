@@ -1,5 +1,6 @@
 package energy.lux.engine.gridconnections;
 
+import energy.lux.engine.dataclasses.RegionScenarioData;
 import energy.lux.engine.energyassets.J_EAConversionGasCHP;
 import energy.lux.engine.energyassets.J_EAProduction;
 import java.util.ArrayList;
@@ -27,4 +28,7 @@ public class GCNeighborhood extends GridConnection {
     //Potentials
     public double rooftopPVPotentialHouseholds_kW;
     public double rooftopPVPotentialCompanies_kW;
+
+    //Scenario information
+    public RegionScenarioData regionScenarioData;
 }

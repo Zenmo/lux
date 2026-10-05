@@ -3,6 +3,7 @@ package energy.lux.loader.gridconnectionbuilders;
 import java.util.*;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.gis.GIS_Object;
@@ -21,6 +22,7 @@ import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
 
 import static com.anylogic.engine.Utilities.traceln;
+import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static com.anylogic.engine.UtilitiesCollection.sum;
 
 public class GCNeighbourhoodBuilder {
@@ -29,6 +31,12 @@ public class GCNeighbourhoodBuilder {
 	}
 
 	public void f_createGCNeighbourhoods(List<GCNeighbourhoodData> gcNeighbourhoodDataList, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, J_AVGC_data avgcData, EnergyModel energyModel) {
+		//Check if there are gcnbh, else there might be a heatnode created for nothing.
+		if (gcNeighbourhoodDataList.isEmpty()) {
+			return;
+		}
+		//All GCNBH should get a parentnode heat. Get it, if it does not exist yet, create a default one.
+		String parentNodeHeatID = getDefaultHeatGridNodeID(energyAssetCreator, energyModel);
 
 		for (GCNeighbourhoodData nbhData : gcNeighbourhoodDataList) {
 
@@ -45,6 +53,7 @@ public class GCNeighbourhoodBuilder {
 			GCNBH.p_nbServices = nbhData.nbOfCompanyLocationsGI() + nbhData.nbOfCompanyLocationsHJ() + nbhData.nbOfCompanyLocationsKL() + nbhData.nbOfCompanyLocationsMN() + nbhData.nbOfCompanyLocationsOQ() + nbhData.nbOfCompanyLocationsRU();
 			GCNBH.p_nbCompaniesTotal = GCNBH.p_nbAgriculture + GCNBH.p_nbIndustry + GCNBH.p_nbServices;
 			GCNBH.p_municipalityCode = nbhData.municipalityCode();
+			GCNBH.regionScenarioData = nbhData.regionScenarioData();
 
 
 			if (nbhData.polygon() != null) {
@@ -67,11 +76,21 @@ public class GCNeighbourhoodBuilder {
 			} else {
 				System.out.println("Warning - no 50kV/13kV transformer link for neighborhood " + nbhData.neighbourhoodcode() + ", p_parentNodeElectricID left unset");
 			}
+			GCNBH.p_parentNodeHeatID = parentNodeHeatID;
 
+			//Add energy assets
 			f_addEnergyAssetsToGCNBH(GCNBH, nbhData, energyAssetCreator, avgcData, energyModel);
 		}
 	}
 
+
+	protected String getDefaultHeatGridNodeID(EnergyAssetCreator energyAssetCreator, EnergyModel energyModel) {
+		GridNode heatGridNode = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+		if (heatGridNode == null) {
+			heatGridNode = energyAssetCreator.f_createDefaultHeatGridNode(energyModel);
+		}
+		return heatGridNode.p_gridNodeID;
+	}
 
 	protected void f_addEnergyAssetsToGCNBH(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//ELECTRICITY BASE LOAD
@@ -456,20 +475,24 @@ public class GCNeighbourhoodBuilder {
 		));
 	}
 
-
-	//Een leeg bronveld komt hier als null binnen; voor deze berekeningen telt dat als niets, niet als een fout
-	private static int orZero(Integer v) { return v == null ? 0 : v; }
-
-	private static double orZero(Double v) { return v == null ? 0.0 : v; }
-
 	protected void addRooftopPV(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Households
 		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacityHouses_kW()), avgcData.defaultPVOrientation(), energyModel);
-		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialHouses_kW();
+		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialHouses_kW() != null ? nbhData.rooftopSolarPotentialHouses_kW() :
+											    Math.max(estimateRooftopPVPotentialHouseholds_kW(nbhData.nbOfHouseholds(), avgcData), orZero(nbhData.rooftopSolarInstalledCapacityHouses_kW()));
 
 		//Companies
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", nbhData.rooftopSolarInstalledCapacityCompanies_kW(), avgcData.defaultPVOrientation(), energyModel);
-		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialCompanies_kW();
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", orZero(nbhData.rooftopSolarInstalledCapacityCompanies_kW()), avgcData.defaultPVOrientation(), energyModel);
+		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialCompanies_kW() != null ? nbhData.rooftopSolarPotentialCompanies_kW() :
+											   Math.max(estimateRooftopPVPotentialCompanies_kW(nbhData.nbOfCompanyLocationsTotal(), avgcData), orZero(nbhData.rooftopSolarInstalledCapacityCompanies_kW()));
+	}
+
+	protected double estimateRooftopPVPotentialHouseholds_kW(int nbOfHouseholds, J_AVGC_data avgcData) {
+		return nbOfHouseholds * avgcData.avgHousePVInstallationPower_kWp();
+	}
+
+	protected double estimateRooftopPVPotentialCompanies_kW(int nbOfCompanyLocations, J_AVGC_data avgcData) {
+		return nbOfCompanyLocations * avgcData.avgUtilityPVPower_kWp();
 	}
 
 
@@ -497,4 +520,8 @@ public class GCNeighbourhoodBuilder {
 	protected void createCHPPlants(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Not functional yet.
 	}
+
+	private static int orZero(Integer v) { return v == null ? 0 : v; }
+
+	private static double orZero(Double v) { return v == null ? 0.0 : v; }
 }

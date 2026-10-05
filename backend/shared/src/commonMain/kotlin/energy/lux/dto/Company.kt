@@ -29,6 +29,12 @@ data class CompanyResponse(
     val groups: List<CompanyControlGroup> = emptyList(),
     val coverage: CompanyControlCoverage = CompanyControlCoverage(),
 ) {
+    /** JS interop */
+    val ownedConnectionsArray get() = ownedConnections.toTypedArray()
+
+    /** JS interop */
+    val groupsArray get() = groups.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
@@ -63,7 +69,10 @@ data class CompanyControlGroup(
     val id: String,
     val label: String,
     val controls: List<CompanyControl> = emptyList(),
-)
+) {
+    /** JS interop */
+    val controlsArray get() = controls.toTypedArray()
+}
 
 /**
  * Live/blocked counters over the screen's controls. `total` is the denominator the port audits against
@@ -92,7 +101,8 @@ data class CompanyControlCoverage(
 data class CompanyControl(
     val id: String,
     val kind: String,
-    val label: String,
+    val labelDutch: String,
+    val labelEnglish: String,
     val served: Boolean,
     val reason: String? = null,
     val unit: String? = null,
@@ -109,6 +119,10 @@ data class CompanyControl(
     val optionInfoDutch: List<String> = emptyList(),
     /** [optionInfoDutch] in English. */
     val optionInfoEnglish: List<String> = emptyList(),
+    /** The ⓘ text of this control. */
+    val infoDutch: String? = null,
+    /** [infoDutch] in English. */
+    val infoEnglish: String? = null,
     /** Whether a vehicle slider's range came from the project's scenario record or the live fleet. */
     val boundsSource: String? = null,
     /** Does this connection have a per-company scenario record at all? (scenario radio only) */
@@ -119,7 +133,19 @@ data class CompanyControl(
     val vehicleCount: Int? = null,
     /** The stored week grid for that class, or null when none was configured. */
     val stored: StoredTripConfig? = null,
-)
+) {
+    /** JS interop */
+    val optionsArray get() = options.toTypedArray()
+
+    /** JS interop */
+    val disabledOptionsArray get() = disabledOptions.toTypedArray()
+
+    /** JS interop */
+    val optionInfosDutchArray get() = optionInfoDutch.toTypedArray()
+
+    /** JS interop */
+    val optionInfosEnglishArray get() = optionInfoEnglish.toTypedArray()
+}
 
 /** One saved trip configuration, as the server hands it back for the dialog to re-render. */
 @JsExport
@@ -129,7 +155,13 @@ data class StoredTripConfig(
     val weeklyTravelDistance_km: Double = 0.0,
     val dailyDistinctionEnabled: Boolean = false,
     val activeDays: List<String> = emptyList(),
-)
+) {
+    /** JS interop */
+    val matrixArray get() = matrix.map { it.toTypedArray() }.toTypedArray()
+
+    /** JS interop */
+    val activeDaysArray get() = activeDays.toTypedArray()
+}
 
 /**
  * Request body of `POST /company`: ONE change to connection [id]. Either a control ([inputId] with its

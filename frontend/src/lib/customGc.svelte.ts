@@ -1,5 +1,10 @@
 import { setUiMode } from "./uimode.svelte"
-import { t, tf } from "./i18n/labels"
+import { t, tf, type LabelKey } from "./i18n/labels"
+import type {
+    CustomGcEntry,
+    CustomGcResponse,
+    CustomGcSettings,
+} from "lux-shared"
 
 export type CustomGcKind = "SOLARFARM" | "WINDFARM" | "BATTERY"
 
@@ -8,33 +13,6 @@ export type DrawPhase = "polygon" | "transformer"
 export interface Vertex {
     readonly lat: number
     readonly lng: number
-}
-
-export interface CustomGcEntry {
-    readonly id: string
-    readonly kind: CustomGcKind
-    readonly name: string
-}
-
-export interface CustomGcControl {
-    readonly id: string
-    readonly label: string
-    readonly kind: "SLIDER" | "CHECKBOX" | "ENUM"
-    readonly unit: string
-    readonly min: number
-    readonly max: number
-    readonly step: number
-    readonly value: number
-    readonly options?: readonly string[]
-}
-
-export interface CustomGcSettings {
-    readonly id: string
-    readonly kind: CustomGcKind
-    readonly name: string
-    readonly gridNodeId: string | null
-    readonly readouts: Readonly<Record<string, number>>
-    readonly controls: readonly CustomGcControl[]
 }
 
 export interface CustomGcState {
@@ -135,12 +113,23 @@ export function finishPolygon(): boolean {
     return true
 }
 
+const PICK_TRANSFORMER_PROMPT_BY_KIND: Record<CustomGcKind, LabelKey> = {
+    SOLARFARM: "customgc.pick.transformer.SOLARFARM",
+    WINDFARM: "customgc.pick.transformer.WINDFARM",
+    BATTERY: "customgc.pick.transformer.BATTERY",
+}
+
 export function promptText(): string {
     if (customGcState.mode === "REMOVE") {
         return t("customgc.remove.prompt")
     }
     if (customGcState.phase === "transformer") {
-        return t("customgc.pick.transformer")
+        if (!customGcState.kind) {
+            throw new Error(
+                "a substation is being picked, but no asset kind is set",
+            )
+        }
+        return t(PICK_TRANSFORMER_PROMPT_BY_KIND[customGcState.kind])
     }
     if (isSingleClick(customGcState.kind)) {
         return t("customgc.pick.location")
@@ -169,19 +158,12 @@ export function previewRing(): Vertex[] {
         : []
 }
 
-export function applyServerState(
-    payload: {
-        assets?: readonly CustomGcEntry[]
-        settings?: CustomGcSettings | null
-    } | null,
-): void {
+export function applyServerState(payload: CustomGcResponse | null): void {
     if (!payload) {
         return
     }
-    customGcState.assets = [...(payload.assets ?? [])]
-    if (payload.settings !== undefined) {
-        customGcState.settings = payload.settings
-    }
+    customGcState.assets = payload.assetsArray
+    customGcState.settings = payload.settings ?? null
 }
 
 export function isCustomAsset(gcId: string | null | undefined): boolean {

@@ -96,10 +96,9 @@
       ]
     },
     {
-      "reason": "Died on main during the night of 26-27 Jul, before this sweep. `ehub.panel.open` named the duplicate Energiehub button in the app header, removed in commit 7d44ff6 (the fourth type button in the left rail is the one way in now). `ehub.dashboard.saveLoad.note` said saving and loading scenarios was not ported; commit 334e228 built the on-device slots, so the sentence is no longer true and the panel says what it really does instead. Both rows are kept rather than deleted because the wording is reviewed text.",
+      "reason": "Died on main during the night of 26-27 Jul, before this sweep. `ehub.panel.open` named the duplicate Energiehub button in the app header, removed in commit 7d44ff6 (the fourth type button in the left rail is the one way in now). The row is kept rather than deleted because the wording is reviewed text.",
       "keys": [
-        "ehub.panel.open",
-        "ehub.dashboard.saveLoad.note"
+        "ehub.panel.open"
       ]
     },
     {
@@ -167,9 +166,6 @@
         "results.chart.noEngineData",
         "results.co2.contextAll",
         "results.co2.contextCarrier",
-        "results.balans.mode.year",
-        "results.balans.mode.month",
-        "results.balans.periodGroup",
         "results.prof.group.period",
         "results.prof.group.carrier",
         "results.prof.group.resolution",
@@ -186,15 +182,11 @@
         "results.tot.period.weekWeekend",
         "results.tot.gap.carrier",
         "results.tot.gap.partialYear",
-        "results.bat.mode.winterWeek",
-        "results.bat.mode.summerWeek",
         "results.radio.notBuiltTitle",
         "results.radioarea.empty",
         "results.kpi.hide",
         "results.kpi.show",
         "results.export.monthCsv",
-        "results.balans.perQuarter",
-        "results.balans.perMonth",
         "results.key.belowZero",
         "results.key.aboveZero",
         "results.key.feedin",
@@ -214,9 +206,6 @@
         "results.prof.dayName",
         "results.prof.consumptionCaption",
         "results.prof.productionCaption",
-        "results.apparaten.caption1",
-        "results.apparaten.caption2",
-        "results.apparaten.caption3",
         "results.tot.legendEmpty",
         "results.tot.hours",
         "results.tot.shareNote",
@@ -236,14 +225,6 @@
         "results.net.sortedCaption",
         "results.net.maxOfftake",
         "results.net.maxDelivery",
-        "results.bat.overYear",
-        "results.bat.inSummerPeakWeek",
-        "results.bat.inWinterPeakWeek",
-        "results.bat.lifetimeContext",
-        "results.bat.socCaption",
-        "results.bat.fixedWeek",
-        "results.bat.periodGroup",
-        "results.bat.yearLoadNote",
         "results.co2.carrierGroup",
         "results.co2.showPie",
         "results.co2.showMonthly",
@@ -254,20 +235,16 @@
         "results.capex.lifetimeTotal",
         "results.capex.lifetimeCatalogue",
         "results.capex.overLifetime",
-        "results.gto.deliveryContext",
-        "results.gto.members",
         "results.conn.notAGc",
         "results.conn.loading",
         "results.conn.loadError"
       ]
     },
     {
-      "reason": "The blocked-controls disclosure was taken out of the Energy-hub card. `ehub.coverage` was its summary line, `ehub.blocked.header` its heading and `ehub.blockedExtra` the note under each switched-off control; the markup is gone while three of its rules survive unused in the same file's style block (frontend/src/lib/components/input/EHubCard.svelte:611-617, which svelte-check reports as unused CSS selectors). `ehub.slots.honesty` is a single dropped paragraph rather than a dropped screen: it was the note saying the scenario slots live only in this browser, and the other 31 rows of `ehub.slots.*` are all still read. 26 Aug 2026.",
+      "reason": "The blocked-controls disclosure was taken out of the Energy-hub card. `ehub.coverage` was its summary line and `ehub.blocked.header` its heading; the markup is gone while three of its rules survive unused in the same file's style block (frontend/src/lib/components/input/EHubCard.svelte, which svelte-check reports as unused CSS selectors). 26 Aug 2026.",
       "keys": [
         "ehub.coverage",
-        "ehub.blocked.header",
-        "ehub.slots.honesty",
-        "ehub.blockedExtra"
+        "ehub.blocked.header"
       ]
     },
     {
@@ -314,6 +291,13 @@
       "reason": "Issue #157 (Auke), merged into main after the results-menu redesign: the grey dots for grid connections without a building are off the map, and this row was their legend line. The dots were the layer conns-fallback in MapView.svelte — one per /geo connection that fell inside no BAG footprint — and they claimed something the engine does not say: \"inside a footprint\" was measured against the STATIC geojson field conn_ids, while the building->connection join comes from the engine (/geo.buildings[].gridConnectionIds, the pandConns block in App.svelte). Measured against the live engine, not assumed: on the business park the old code drew 12 dots, and all 12 are connections the engine reports INSIDE a building (the engine knows them under numeric ids the geojson does not carry); the legend row itself said 16, because unlike the layer it never excluded the GIS assets. The layer went, and the legend row had to go with it — a legend that promises a symbol the map never draws is worse than a shorter legend, the same reason the three net-station rows died on 20 Aug. Kept rather than deleted from labels.ts because the Dutch column is frozen (tools/i18n/nl-freeze.json): dropping a row needs its own approved freeze-nl.mjs --write commit, and this change is a map decision, not a text decision. NOTE for that text pass: map.legend.selectionNote still says the chosen object may be a \"stip\", which after this change can only mean the transformer dot.",
       "keys": [
         "map.legend.gcNoBuilding"
+      ]
+    },
+    {
+      "reason": "2 Oct 2026: the ring layer `sel-gc` is off the map. Selecting a building drew one circle per grid connection in it — a thicker one for the open address — and these two rows were its legend line and that line's note. The ring was the only place on the map that showed WHICH address of a multi-address building is open; the right-hand panel shows it too, and that is now the only place. The selection itself is unaffected: the building still colours (`--lux-map-selected`) and keeps its thick outline, so the colourblind rule still holds without the ring. Kept rather than deleted from labels-data.mjs because the Dutch column is frozen (tools/i18n/nl-freeze.json): dropping a row needs its own approved `freeze-nl.mjs --write` commit, and this is a map decision, not a text one.",
+      "keys": [
+        "map.legend.selectionRing",
+        "map.legend.selectionRingNote"
       ]
     }
   ]

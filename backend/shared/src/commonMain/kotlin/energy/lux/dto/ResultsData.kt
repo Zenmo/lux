@@ -34,19 +34,17 @@ data class ResultsData(
     val kpis: ResultsKpis = ResultsKpis(),
     /** The full-year net ELECTRICITY balance, one sample per time step (+ = offtake, − = feed-in). */
     val yearBalance_kW: Array<Double> = emptyArray(),
+    val yearBalanceDaily_kW: Array<Double> = emptyArray(),
     val peaks: PeakPeriods = PeakPeriods(),
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
     val netLoad: NetLoad = NetLoad(),
-    val batteries: Batteries? = null,
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
     /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
-    val gto: GtoTotals? = null,
-    val gelijktijdigheid: SimultaneityTotals? = null,
     /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
     /**
@@ -122,8 +120,8 @@ sealed interface ResultsScope {
      * The fields of [ResultsData] this scope cannot produce, so the results column can strike the charts that
      * need them through. Field names, not chart names: the frontend registry maps charts to fields.
      *
-     * An absent block is not the same statement: `batteries` is null at every scope in a scenario without
-     * batteries, and that is a real answer.
+     * An absent block says something else. For example, `costs` is null at model scope when the dataset has no
+     * economic data. That is a real answer.
      *
      * A getter, like [kind]: the list follows from the type, so it is not on the wire, and the frontend reads
      * it off the decoded object.
@@ -132,13 +130,12 @@ sealed interface ResultsScope {
         get() = when (this) {
             // The original draws connection and total costs at GRIDCONNECTION scope only.
             is ModelScope -> arrayOf("connectionCosts", "totalCosts")
-            // GTO compares a group's individual peaks with its collective peak; for one connection they are equal.
-            is ConnectionScope -> arrayOf("gto", "gridConnections")
+            is ConnectionScope -> arrayOf("gridConnections")
             is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
-                "summerWeek", "winterWeek", "sankey", "assetFlows", "batteries", "costs",
-                "gto", "gelijktijdigheid", "gridConnections", "connectionCosts", "totalCosts",
+                "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
+                "gridConnections", "connectionCosts", "totalCosts",
             )
         }
 
@@ -288,32 +285,6 @@ data class NetLoad(
     val requiredBatteryCapacity_kWh: Double? = null,
 )
 
-/** ChartBatteries — one week slice (peak week when the assets carry flows, otherwise the fixed week). */
-@JsExport
-@Serializable
-data class BatteryWeek(
-    val label: String? = null,
-    val weekStart_h: Double? = null,
-    val soc_fr: Array<Double>? = null,
-    val balance_kW: Array<Double>? = null,
-    val deliveryCapacity_kW: Array<Double>? = null,
-    val feedinCapacity_kW: Array<Double>? = null,
-)
-
-@JsExport
-@Serializable
-data class Batteries(
-    val capacity_MWh: Double? = null,
-    val socYear_fr: Array<Double>? = null,
-    val socResolution_h: Double? = null,
-    val cyclesTotal: Double? = null,
-    val cyclesSummerWeek: Double? = null,
-    val cyclesWinterWeek: Double? = null,
-    val lifetime_yr: Double? = null,
-    val summerWeek: BatteryWeek? = null,
-    val winterWeek: BatteryWeek? = null,
-)
-
 /** ChartCO2 — one carrier's monthly emissions and its year total, in kg. */
 @JsExport
 @Serializable
@@ -392,9 +363,8 @@ data class TotalCosts(
 /**
  * The cost block of a scope. `tariffsAvailable` is false where the project has no grid-operator tariff engine.
  *
- * `energy` and `capexOpex` exist at every scope. [connection] and [total] are the mirror image of the GTO
- * asymmetry: the original draws them at GRIDCONNECTION scope only, so they are null everywhere else and the
- * scope block names them in `notApplicable`.
+ * `energy` and `capexOpex` exist at every scope. The original draws [connection] and [total] at GRIDCONNECTION
+ * scope only, so they are null everywhere else and the scope block names them in `notApplicable`.
  */
 @JsExport
 @Serializable
@@ -426,6 +396,7 @@ data class AssetFlow(
      * it is what the results column gates zooming on. They cannot disagree unless the engine changes.
      */
     val full: Boolean = false,
+    val dailySeries_kW: Array<Double> = emptyArray(),
 )
 
 /**
@@ -438,34 +409,6 @@ data class CarrierBalance(
     val carrier: String = "",
     val series_kW: Array<Double> = emptyArray(),
     val resolution_h: Double? = null,
-)
-
-/** ChartGTO — the group transport requirement against the sum of the individual peaks. */
-@JsExport
-@Serializable
-data class GtoTotals(
-    val hasOriginalRun: Boolean = false,
-    val scope: String = "",
-    val memberCount: Int = 0,
-    val gtoDelivery_kW: Double? = null,
-    val gtoFeedin_kW: Double? = null,
-    val peakIndividualDelivery_kW: Double? = null,
-    val peakIndividualFeedin_kW: Double? = null,
-    val peakCollectiveDelivery_kW: Double? = null,
-    val peakCollectiveFeedin_kW: Double? = null,
-    val contractedDelivery_kW: Double? = null,
-    val contractedFeedin_kW: Double? = null,
-)
-
-/** ChartGelijktijdigheid — the four year totals plus the battery flag. */
-@JsExport
-@Serializable
-data class SimultaneityTotals(
-    val productionTotal_MWh: Double? = null,
-    val import_MWh: Double? = null,
-    val export_MWh: Double? = null,
-    val totalCustomerDelivery_MWh: Double? = null,
-    val batteryPresent: Boolean = false,
 )
 
 /** One grid connection, as the results column needs it: identity plus the six per-scope totals. */

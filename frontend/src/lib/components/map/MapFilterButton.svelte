@@ -11,11 +11,13 @@
     let {
         open = false,
         count = 0,
+        blocked = false,
         onclick,
     }: {
         open?: boolean
         /** how many connections the selection holds; shown while the panel is open */
         count?: number
+        blocked?: boolean
         onclick?: () => void
     } = $props()
 </script>
@@ -23,6 +25,8 @@
 <button
     type="button"
     class="mfb"
+    class:lux-blocked={blocked}
+    disabled={blocked}
     {onclick}
     aria-pressed={open}
     data-testid="filter-button"
@@ -79,7 +83,7 @@
             left: var(--lux-dock-left-clear);
         }
     }
-    .mfb:hover {
+    .mfb:hover:not(:disabled) {
         background: var(--lux-accent-fill-hover);
         box-shadow: var(--lux-shadow-3);
         transform: translateY(-1px);
@@ -110,7 +114,7 @@
         border-radius: var(--lux-radius-full);
         background: var(--lux-accent-fill);
         color: var(--lux-on-accent);
-        font-size: 11px;
+        font-size: var(--lux-text-xs);
         font-weight: 700;
         line-height: 1;
     }

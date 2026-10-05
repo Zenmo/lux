@@ -12,10 +12,8 @@
         WEEKEND_DISTINCTION,
         ehubState,
     } from "../../ehub.svelte"
-    import type {
-        CapacitySharingControl,
-        EHubControlDef,
-    } from "../../ehub.svelte"
+    import type { EHubControlDef } from "../../ehub.svelte"
+    import type { CapacitySharingControl } from "lux-shared"
     import { EHUB_CONTROLS } from "../../ehub.svelte"
 
     let {
@@ -33,7 +31,7 @@
         EHUB_CONTROLS.find((def) => def.id === id)
     const labelOf = (control: CapacitySharingControl): string => {
         const def = defOf(control.id)
-        return def ? t(def.labelKey) : control.sourceLabel
+        return def ? t(def.labelKey) : (control.sourceLabel ?? "")
     }
 
     const weekendOn = $derived(ehubState.values[WEEKEND_DISTINCTION] === true)
@@ -141,7 +139,7 @@
                 ariaLabel={t("ehub.nfato.direction")}
                 value={num(DIRECTION, 2)}
                 onselect={(value) => (ehubState.values[DIRECTION] = value)}
-                options={(direction.options ?? []).map((_opt, index) => ({
+                options={direction.optionsArray.map((_opt, index) => ({
                     value: index,
                     label: t(DIRECTION_KEYS[index] ?? "ehub.nfato.direction"),
                 }))}

@@ -1,8 +1,9 @@
-<script>
+<script lang="ts">
+    import type {ProjectLogo} from "../../render-options"
     import Logo from "./Logo.svelte"
     import LanguageSwitch from "./LanguageSwitch.svelte"
     import ThemeToggle from "./ThemeToggle.svelte"
-    import SegmentedControl from "../common/SegmentedControl.svelte"
+    import SegmentedControl, {type SegOption,} from "../common/SegmentedControl.svelte"
     import SunClock from "../../map/SunClock.svelte"
     import { t } from "../../i18n/labels"
 
@@ -22,6 +23,21 @@
         dataset = $bindable(),
         viewDim = $bindable(),
         basemap = $bindable(),
+        blocked = false,
+    }: {
+        logoHeight: number
+        logos: ProjectLogo[]
+        /** One flag per logo: a logo that doesn't fit is dropped without leaving a gap. */
+        showLogos: boolean[]
+        showZenmo: boolean
+        headerWrap: boolean
+        datasets: SegOption[]
+        dims: SegOption[]
+        basemaps: SegOption[]
+        dataset?: string
+        viewDim?: string
+        basemap?: string
+        blocked?: boolean
     } = $props()
 </script>
 
@@ -31,6 +47,7 @@
 <header
     class="sticky inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-0 lg:fixed lg:gap-4 lg:px-6"
     class:is-wrapping={headerWrap}
+    class:lux-blocked={blocked}
     style="min-height:{logoHeight + 1}px"
 >
     <h1 class="flex">
@@ -77,17 +94,33 @@
     <!-- Project logo(s), then Zenmo — the last children of the bar. Zenmo drops first on a narrow window,
          or unconditionally once there are more than 2 project logos; project logos then drop last index
          first. A dropped logo isn't in the DOM, so it leaves no gap. -->
-    {#each logos as LogoComponent, i (i)}
+    {#each logos as logo, i (i)}
         {#if showLogos[i]}
-            <div class="flex" data-headbar="logo-{i}">
-                <LogoComponent height={logoHeight} />
-            </div>
+            {#if logo.href}
+                <a
+                        class="flex"
+                        data-headbar="logo-{i}"
+                        href={logo.href}
+                        target="_blank"
+                        rel="noopener"
+                >
+                    <logo.component height={logoHeight}/>
+                </a>
+            {:else}
+                <div class="flex" data-headbar="logo-{i}">
+                    <logo.component height={logoHeight}/>
+                </div>
+            {/if}
         {/if}
     {/each}
     {#if showZenmo}
-        <div class="flex" data-headbar="zenmo">
-            <Logo brand="zenmo" height={logoHeight} />
-        </div>
+        <a class="flex"
+           href="https://zenmo.com"
+           target="_blank"
+           rel="noopener"
+           data-headbar="zenmo">
+            <Logo brand="zenmo" height={logoHeight}/>
+        </a>
     {/if}
 </header>
 

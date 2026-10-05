@@ -25,7 +25,9 @@ class CsvColumnReader implements ColumnReader {
     CsvColumnReader(Path file) throws IOException {
         try (BufferedReader reader = new BufferedReader(new FileReader(file.toFile(), StandardCharsets.UTF_8))) {
             String headerLine = reader.readLine();
-            if (headerLine == null) return;
+            if (headerLine == null) {
+                return;
+            }
 
             for (String h : headerLine.split(",")) {
                 String header = h.trim();
@@ -36,7 +38,9 @@ class CsvColumnReader implements ColumnReader {
 
             String line;
             while ((line = reader.readLine()) != null) {
-                if (line.isBlank()) continue;
+                if (line.isBlank()) {
+                    continue;
+                }
                 String[] parts = line.split(",", headers.size());
                 for (int i = 0; i < headers.size(); i++) {
                     String val = (i < parts.length) ? parts[i].trim() : "";
@@ -65,14 +69,18 @@ class CsvColumnReader implements ColumnReader {
     @Override
     public List<Double> readColumn(String header) {
         List<Double> col = doubleColumns.get(header);
-        if (col == null) throw new RuntimeException("Column '" + header + "' not found");
+        if (col == null) {
+            throw new RuntimeException("Column '" + header + "' not found");
+        }
         return col;
     }
 
     @Override
     public List<String> readStringColumn(String header) {
         List<String> col = stringColumns.get(header);
-        if (col == null) throw new RuntimeException("Column '" + header + "' not found");
+        if (col == null) {
+            throw new RuntimeException("Column '" + header + "' not found");
+        }
         return col;
     }
 

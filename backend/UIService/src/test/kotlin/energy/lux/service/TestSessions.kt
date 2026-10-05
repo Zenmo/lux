@@ -4,6 +4,7 @@ import energy.lux.dto.ResultsData
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.inputs.InputCatalogFactory
 
 fun testSession(
     energyModel: EnergyModel,
@@ -11,7 +12,7 @@ fun testSession(
     label: String = "test",
 ): SimulationSession {
     val settings = ProjectSettings.builder().build()
-    val catalog = InputCatalog.forProject(energyModel, settings, null)
+    val catalog = InputCatalogFactory.builder().project(settings).build().createInputCatalog(energyModel)
     return SimulationSession(energyModel, catalog, dataset, label)
 }
 
@@ -40,7 +41,7 @@ class FixtureSession(
     energyModel: EnergyModel = EnergyModel(),
 ) : SimulationSession(
     energyModel,
-    InputCatalog.forProject(energyModel, ProjectSettings.builder().build(), null),
+    InputCatalogFactory.builder().project(ProjectSettings.builder().build()).build().createInputCatalog(energyModel),
     "businesspark",
     "test",
 ) {

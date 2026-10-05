@@ -30,11 +30,6 @@ dependencies {
     implementation("energy.lux:DataAssembler:local")
     implementation("energy.lux:UIService:local")
 
-    // ZormCompanyBuilderBusinesspark overrides getSurveys, which returns com.zenmo.zummon.companysurvey.Survey.
-    // Declared here rather than exported from :Loader as `api` — this is a fat jar bundling kotlinx-serialization,
-    // and putting it on UIService's compile classpath breaks its serialization plugin ("core version is unknown").
-    implementation("com.zenmo:vallum:main-940-696bd74:all")
-
     // ParityHarness builds its diff documents with ObjectMapper/ObjectNode directly.
     implementation("tools.jackson.core:jackson-databind:3.2.2")
 
@@ -113,6 +108,27 @@ tasks.register<JavaExec>("runWoonwijkScenarios") {
     workingDir = repoRoot
     group = "application"
     mainClass.set("energy.lux.LUX_Demo_Model.woonwijk.RunWoonwijkScenarios")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runDataAssemblerRegionModel") {
+    workingDir = repoRoot
+    group = "application"
+    mainClass.set("energy.lux.LUX_Demo_Model.region.RunDataAssemblerRegionModel")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runDataAssemblerResidentialModel") {
+    workingDir = repoRoot
+    group = "application"
+    mainClass.set("energy.lux.LUX_Demo_Model.woonwijk.RunDataAssemblerResidentialModel")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
+tasks.register<JavaExec>("runDataAssemblerBusinessparkModel") {
+    workingDir = repoRoot
+    group = "application"
+    mainClass.set("energy.lux.LUX_Demo_Model.businesspark.RunDataAssemblerBusinessparkModel")
     classpath = sourceSets["main"].runtimeClasspath
 }
 

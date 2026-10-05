@@ -1,6 +1,8 @@
 package energy.lux.loader;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -26,22 +28,11 @@ import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.loader.datarecords.DHWProfileData;
 import energy.lux.loader.temporary.LoaderRandom;
 
 /**
- * The loader's energy-asset leaves: every {@code f_add*} / {@code f_create*} that attaches an ENERGY ASSET (or
- * its profile) to an already-built GridConnection, called from the builders in
- * {@code energy.lux.loader.gridconnectionbuilders}.
- *
- * <p><b>STATELESS.</b> The class holds no fields. Whatever a method needs — {@code energyModel},
- * {@code avgcData}, {@code random} — is passed as an argument, and only to the methods that actually use it, so
- * each signature states its own dependencies. {@code J_TimeParameters} is never passed: it is read from
- * {@code energyModel.p_timeParameters}. Callers own the shared state instead (remaining totals, project
- * settings), which is what keeps these leaves project-agnostic.
- *
- * <p><b>RNG:</b> {@link #f_addFuelVehicle} (PETROLEUM_FUEL CAR branch only), {@link #f_addBuildingHeatModel}
- * (NONE/UNKNOWN insulation) and {@link #f_getDHWProfile} (non-empty pool) draw from the {@code random} stream
- * handed in. Call order is fixed by the callers and must not be reordered here.
+ * Support class that contains helper functions that create energy assets from inputs. Overridable in the Loader.
  */
 public class EnergyAssetCreator {
 
@@ -371,14 +362,11 @@ public class EnergyAssetCreator {
         parentGC.p_BuildingThermalAsset = new J_EABuilding(parentGC, maxPowerHeat_kW, lossFactor_WpK, energyModel.p_timeParameters, initialTemp_degC, heatCapacity_JpK, solarAbsorptionFactor_m2);
     }
 
-    /** f_addHotWaterDemand (Functions.java:3278): DHW as a HEAT demand. Pool profile via f_getDHWProfile (null
-     *  for Woonwijk -&gt; empty pool) -&gt; the default_house_hot_water_demand_fr J_EAConsumption (HEAT). Returns
-     *  peak consumption kW (fed into the heating-asset sizing). double return in the source. */
-    public double f_addHotWaterDemand(GridConnection GC, double yearlyHWD_kWh, int numberOfResidents, EnergyModel energyModel, LoaderRandom random) {
+    public double f_addHotWaterDemand(GridConnection GC, double yearlyHWD_kWh, int numberOfResidents, EnergyModel energyModel, LoaderRandom random, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         if (yearlyHWD_kWh <= 0) {
             throw new RuntimeException("Trying to create a DHW asset, without specifying the yearly energy consumption");
         }
-        J_ProfilePointer pp = f_getDHWProfile(numberOfResidents, energyModel, random);
+        J_ProfilePointer pp = f_getDHWProfile(numberOfResidents, energyModel, random, map_nrOfResidentsToDHWProfiles_data);
         if (pp == null) {
             pp = energyModel.f_findProfile("default_house_hot_water_demand_fr");
             J_EAConsumption profile = new J_EAConsumption(GC, OL_EnergyAssetType.HOT_WATER_CONSUMPTION, "default_house_hot_water_demand_fr", yearlyHWD_kWh, OL_EnergyCarriers.HEAT, energyModel.p_timeParameters, pp);
@@ -389,22 +377,19 @@ public class EnergyAssetCreator {
         }
     }
 
-    /**
-     * f_getDHWProfile (Functions.java:5221). Woonwijk's DHW pool is EMPTY: f_setDHWProfile_data is
-     * {@code ExcludeFromBuild=true} AND commented out at its only call site in f_readDatabase_Demo_Woonwijk
-     * (line 216) — the same faithful-off pattern as CHARGERPROFILES. So {@code map_nrOfResidentsToDHWProfiles_data}
-     * is never keyed, and the engine-side {@code map_nrOfResidentsToDHWprofiles} is only ever filled BY the
-     * (unreachable) first branch — both stay empty, the source draws NO rng, and returns null so hot water falls
-     * back to default_house_hot_water_demand_fr. The pool-hit first branch (loader-map pick +
-     * f_createProfilePointer + DHWProfileData) is deferred as unreachable-while-the-DHW-read-is-disabled; the
-     * engine-map branch below is kept verbatim (empty -&gt; skipped).
-     */
-    public J_ProfilePointer f_getDHWProfile(int numberOfResidents, EnergyModel energyModel, LoaderRandom random) {
-        if (energyModel.map_nrOfResidentsToDHWprofiles.containsKey(numberOfResidents)
-                && energyModel.map_nrOfResidentsToDHWprofiles.get(numberOfResidents).size() > 0) {
-            List<J_ProfilePointer> assignedProfiles = energyModel.map_nrOfResidentsToDHWprofiles.get(numberOfResidents);
-            int randomIndex = random.uniformDiscr(0, assignedProfiles.size() - 1);
-            return assignedProfiles.get(randomIndex);
+    public J_ProfilePointer f_getDHWProfile(int numberOfResidents, EnergyModel energyModel, LoaderRandom random, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
+        List<DHWProfileData> unassignedProfiles = map_nrOfResidentsToDHWProfiles_data.getOrDefault(numberOfResidents, List.of());
+        if (!unassignedProfiles.isEmpty()) {
+            DHWProfileData dhwProfile = random.removeRandom(unassignedProfiles);
+            double offset_h = energyModel.p_timeParameters.getHoursSinceMondayAt1jan_h();
+            J_ProfilePointer ppDHWProfile = EngineProfileBuilder.f_createProfilePointer(dhwProfile.DHWProfileID(), dhwProfile.getArgumentsArray(), dhwProfile.getValuesArray(), dhwProfile.profileUnits(), offset_h, energyModel.p_timeParameters);
+            energyModel.map_nrOfResidentsToDHWprofiles.computeIfAbsent(numberOfResidents, k -> new ArrayList<>()).add(ppDHWProfile);
+            energyModel.f_addProfile(ppDHWProfile);
+            return ppDHWProfile;
+        }
+        List<J_ProfilePointer> assignedProfiles = energyModel.map_nrOfResidentsToDHWprofiles.getOrDefault(numberOfResidents, List.of());
+        if (!assignedProfiles.isEmpty()) {
+            return random.getRandom(assignedProfiles);
         }
         return null;
     }
@@ -520,7 +505,7 @@ public class EnergyAssetCreator {
         throw new RuntimeException("HeatingType is CUSTOM. You must override the function: f_addCustomHeatAsset!");
     }
 
-    protected GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
+    public GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
         GridNode GN_heat = energyModel.add_pop_gridNodes();
         GN_heat.energyModel = energyModel;
         GN_heat.onCreate();

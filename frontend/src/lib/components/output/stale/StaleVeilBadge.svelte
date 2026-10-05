@@ -1,14 +1,12 @@
 <script lang="ts">
-    // THE FACE (issue #213) — PR #167's veil at rest, PR #167's badge under the pointer.
+    // THE FACE (issue #213) — a pale veil at rest, PR #167's badge under the pointer.
     //
-    // AT REST the outdated picture is DESATURATED and slightly dimmed, with one pill over it saying
-    // what is wrong. Desaturating rather than only dimming is the whole idea: the COLOURS of the
-    // series are what a reader recognises a fresh chart by, and dimming alone would make the chart
-    // harder to read without saying why.
+    // AT REST a pale, blurring layer lies over the outdated picture, with one pill on it saying what is
+    // wrong. It is the same layer that lies over the sliders in filter mode.
     //
-    // UNDER THE POINTER (or with the keyboard anywhere inside) the picture comes back completely
-    // sharp — nothing is blocked off, hidden or switched off, which was the ask in #140 — and the
-    // quieter of the two signals takes over: the amber card border and a centred "Verouderd" label on
+    // UNDER THE POINTER (or with the keyboard anywhere inside) the layer goes and the picture is
+    // completely clear — nothing is blocked off, hidden or switched off, which was the ask in #140 — and
+    // the quieter of the two signals takes over: the amber card border and a centred "Verouderd" label on
     // its top edge. The pill goes at the same moment; by then it has been read, and it would only sit
     // in front of the chart it is talking about.
     //
@@ -19,12 +17,12 @@
     let { count = 0 }: { count?: number } = $props()
 </script>
 
-<!-- Both overlays are announcements, not controls: `aria-hidden` because StaleChrome already states
-     this once for a screen reader, and `pointer-events: none` so neither can swallow a click. -->
+<!-- The overlays are announcements, not controls: `aria-hidden` because StaleChrome already states
+     this once for a screen reader, and `pointer-events: none` so none can swallow a click. -->
+<div class="stale-veil" aria-hidden="true"></div>
 <div class="stale-pill" aria-hidden="true">
     <strong class="stale-pill__what">{t("rc.stale.title")}</strong>
     <span class="stale-pill__why">{tf("rc.stale.why", { n: count })}</span>
-    <span class="stale-pill__hint">{t("rc.stale.hint")}</span>
 </div>
 
 <span class="stale-badge" aria-hidden="true">
@@ -55,19 +53,29 @@
 </span>
 
 <style>
-    /* The veil. `filter` and not `opacity`: opacity would fade the chart as evenly as the text around
-     it, while it is the series colours that have to carry the difference. */
-    :global(.stale-host[data-stale="yes"] .rc-result) {
-        filter: grayscale(0.62) opacity(0.66);
-        transition:
-            filter 220ms ease,
-            border-color 220ms ease;
+    /* The veil lies over the whole result card, with the card's own rounded corners. Its colour and blur
+     are the same as the layer over the sliders in filter mode. */
+    .stale-veil {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        /* corner-audit: exempt — it follows the card's plain rounded corners. */
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
+        backdrop-filter: blur(2px);
+        pointer-events: none;
+        transition: opacity 220ms ease;
     }
-    /* Sharp again, and now the amber line the badge belongs to. Only the colour of the existing border
+    :global(.rc-band--scope + .stale-host) .stale-veil {
+        border-radius: 0 0 14px 14px;
+    }
+    :global(.stale-host[data-stale="yes"] .rc-result) {
+        transition: border-color 220ms ease;
+    }
+    /* Clear again, and now the amber line the badge belongs to. Only the colour of the existing border
      changes; width and radius stay, so nothing shifts. */
     :global(.stale-host[data-stale="yes"]:hover .rc-result),
     :global(.stale-host[data-stale="yes"]:focus-within .rc-result) {
-        filter: none;
         border-color: var(--lux-warning-fg);
     }
 
@@ -101,16 +109,10 @@
         line-height: 1.35;
         color: var(--lux-text-muted);
     }
-    .stale-pill__hint {
-        font-size: var(--lux-text-xs);
-        line-height: 1.3;
-        color: var(--lux-text-faint);
-        font-style: italic;
-    }
 
     /* CENTRED, where PR #167 had it right-aligned (issue #213). On the top edge and not inside the card
-     for the reason that design gives: the read/zoom/pan buttons (`.rc-tools`) sit at the top of the
-     card, and a label landing there either covers them or pushes the header down. */
+     for the reason that design gives: a label inside the card either covers its tools or pushes the
+     header down. */
     .stale-badge {
         position: absolute;
         top: -11px;
@@ -123,7 +125,7 @@
         padding: 3px var(--lux-space-2);
         border: 1px dashed currentColor;
         border-radius: var(--lux-radius-sm);
-        /* Its own ground, not a transparent one: it straddles the seam with the header card above it. */
+        /* Its own ground, not a transparent one: it straddles the top edge of the card. */
         background: var(--lux-surface);
         box-shadow: var(--lux-shadow-1);
         color: var(--lux-warning-fg);
@@ -135,7 +137,9 @@
         transition: opacity 180ms ease;
     }
 
-    /* The handover: pill out, badge in, at the moment the picture goes sharp. */
+    /* The handover: veil and pill out, badge in. */
+    :global(.stale-host[data-stale="yes"]:hover) .stale-veil,
+    :global(.stale-host[data-stale="yes"]:focus-within) .stale-veil,
     :global(.stale-host[data-stale="yes"]:hover) .stale-pill,
     :global(.stale-host[data-stale="yes"]:focus-within) .stale-pill {
         opacity: 0;
@@ -151,6 +155,7 @@
         :global(.stale-host[data-stale="yes"] .rc-result) {
             transition: none;
         }
+        .stale-veil,
         .stale-pill,
         .stale-badge {
             transition: none;

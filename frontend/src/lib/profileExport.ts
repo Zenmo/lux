@@ -13,12 +13,11 @@
 
 import writeXlsxFile from "write-excel-file/browser"
 import type { Row, SheetData } from "write-excel-file/browser"
-import { getResultsData } from "./api.js"
+import { client } from "./client.js"
 import { assetFlowLabel } from "./charts.js"
-import type { AssetFlow } from "./charts.js"
 import { t, tf } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
-import type { UiData } from "./resultsUi"
+import type { ResultsView } from "./resultsUi"
 
 /** kWh integrates each sample over its own resolution; kW is the raw accumulator value. */
 export type ExportUnit = "kWh" | "kW"
@@ -96,7 +95,7 @@ function isDaily(resolution_h: number): boolean {
 }
 
 /** The run's own time step, which is also the resolution of `yearBalance_kW`. */
-function timeStepOf(data: UiData): number {
+function timeStepOf(data: ResultsView): number {
     const step = data.timeParameters?.timeStep_h
     return step && step > 0 ? step : 0.25
 }
@@ -105,7 +104,7 @@ function timeStepOf(data: UiData): number {
  * Every carrier with a year series. ELECTRICITY falls back to `yearBalance_kW`, because a transformer's results
  * carry no `carrierBalances`.
  */
-function carrierSeries(data: UiData): Map<string, ExportSeries> {
+function carrierSeries(data: ResultsView): Map<string, ExportSeries> {
     const found = new Map<string, ExportSeries>()
     for (const balance of data.carrierBalances ?? []) {
         const values = balance.series_kW ?? []
@@ -133,9 +132,9 @@ function carrierSeries(data: UiData): Map<string, ExportSeries> {
 }
 
 /** Every electrical asset flow the payload carries a year series for. */
-function flowSeries(data: UiData): Map<string, ExportSeries> {
+function flowSeries(data: ResultsView): Map<string, ExportSeries> {
     const found = new Map<string, ExportSeries>()
-    for (const flow of (data.assetFlows ?? []) as AssetFlow[]) {
+    for (const flow of data.assetFlows) {
         const values = flow.series_kW ?? []
         if (
             !flow.category
@@ -157,7 +156,7 @@ function flowSeries(data: UiData): Map<string, ExportSeries> {
 }
 
 /** Rows the payload cannot answer are listed disabled, not dropped: a scenario without wind should say so. */
-export function exportOptions(data: UiData): ExportOptions {
+export function exportOptions(data: ResultsView): ExportOptions {
     const carriers = carrierSeries(data)
     const flows = flowSeries(data)
     return {
@@ -215,7 +214,7 @@ function dateText(startYear: number, hoursElapsed: number): string {
  *
  * A connection reads `Aansluiting <id>`, not the original's `<ownerID>, <address>`: this payload has neither.
  */
-export function sheetName(data: UiData): string {
+export function sheetName(data: ResultsView): string {
     const kind = data.scope?.kind ?? "model"
     const id = data.scope?.id ?? ""
     const raw =
@@ -259,7 +258,7 @@ export function exportFileName(now: Date = new Date()): string {
 
 /** The picked series in the original's column order: carriers first, then electrical flows. */
 function pickedSeries(
-    data: UiData,
+    data: ResultsView,
     selection: ReadonlySet<string>,
 ): ExportSeries[] {
     const carriers = carrierSeries(data)
@@ -290,7 +289,7 @@ function columnHeader(series: ExportSeries, unit: ExportUnit): string {
 
 /** One sheet, as rows. Empty when nothing is picked, so the dialog never offers a blank file. */
 export function buildSheet(
-    data: UiData,
+    data: ResultsView,
     selection: ReadonlySet<string>,
     unit: ExportUnit,
 ): SheetData {
@@ -395,10 +394,10 @@ async function memberSheets(
         const member = perMember.members[index]
         onProgress?.(index + 1, total)
         try {
-            const memberData = (await getResultsData(perMember.dataset, {
-                kind: "gc",
-                id: member.id,
-            })) as unknown as UiData
+            const memberData = await client.fetchConnectionResultsData(
+                perMember.dataset,
+                member.id,
+            )
             const sheet = buildSheet(memberData, selection, unit)
             if (sheet.length > 0) {
                 sheets.push({
@@ -421,7 +420,7 @@ async function memberSheets(
  * With [perMember] the book opens on the group total, then a sheet per connection — the original's order.
  */
 export async function downloadProfileWorkbook(
-    data: UiData,
+    data: ResultsView,
     selection: ReadonlySet<string>,
     unit: ExportUnit,
     perMember: PerMemberExport | null = null,

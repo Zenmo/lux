@@ -14,21 +14,31 @@ data class ResultsResponse(
     val timeParameters: TimeParametersDto? = null,
     val kpis: ResultsKpisDto? = null,
     val yearBalance_kW: List<Double>? = null,
+    val yearBalanceDaily_kW: List<Double>? = null,
     val peaks: PeakPeriodsDto? = null,
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,
     val sankey: SankeyDto? = null,
     val netLoad: NetLoadDto? = null,
-    val batteries: BatteriesDto? = null,
     val co2: Co2Dto? = null,
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto> = emptyList(),
     val carrierBalances: List<CarrierBalanceDto> = emptyList(),
-    val gto: GtoDto? = null,
-    val gelijktijdigheid: GelijktijdigheidDto? = null,
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
 ) {
+    /** JS interop */
+    val gridConnectionsArray get() = gridConnections.toTypedArray()
+
+    /** JS interop */
+    val gridNodesArray get() = gridNodes.toTypedArray()
+
+    /** JS interop */
+    val assetFlowsArray get() = assetFlows.toTypedArray()
+
+    /** JS interop */
+    val carrierBalancesArray get() = carrierBalances.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 

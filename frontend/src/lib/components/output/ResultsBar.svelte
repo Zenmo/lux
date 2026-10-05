@@ -1,35 +1,22 @@
 <script lang="ts">
-    // -- THE MENU BAR: WHAT AM I LOOKING AT ------------------------------------------------------------------
-    // Four cells and a search box: Soort, Grafiek, Drager, Periode. Press one and its options open in the flow
-    // underneath; hover an option and the picture behind changes to show it; click and it stays. Leave the list
-    // without clicking and the picture goes back. That preview-then-commit is the whole idea of this component,
-    // and it is why it does NOT own the selection: `sel` is what is being previewed, `committed` is what was
-    // chosen, and both live with whoever owns the picture.
+    // -- THE MENU OF THE RESULTS COLUMN ------------------------------------------------------------------------
+    // One tab per category and one tab for the search. A category tab opens the menu under it. The menu has a
+    // row for each choice: chart, view, carrier and period. Resting on an option for half a second previews it
+    // in the picture behind. A click keeps it. Leaving the menu without a click puts the picture back.
     //
-    // WHICH OPTIONS EXIST is `resultsBar.ts`; WHAT THEY ARE CALLED is `resultsCells.ts`; this file is the
-    // affordance in between, and holds only what is genuinely the bar's own: which cell is open, what is typed
-    // in the search box, and where the keyboard is.
+    // This component does not own the selection. `sel` is what is previewed and `committed` is what was
+    // chosen. Both live with whoever owns the picture: the results column, or the Bedrijfsportaal's board
+    // (issue #197).
     //
-    // TWO SCREENS USE IT (issue #197). The results column changes what the column is showing; the
-    // Bedrijfsportaal's chart board changes what the focused card is showing. Same bar, same option
-    // combinations, because the reader is choosing the same thing.
+    // WHICH OPTIONS EXIST is `resultsBar.ts`; WHAT THEY ARE CALLED is `resultsCells.ts`.
     import { tick } from "svelte"
     import { servedAssetKeys } from "../../capexAssets"
     import { t, tf, type LabelKey } from "../../i18n/labels"
-    import { chartById, reachableCharts } from "../../results"
+    import { chartById, reachableCharts, type ResultsMode } from "../../results"
     import { icon } from "../../resultsIcons"
+    import { chartIconOf, optLabel } from "../../resultsCells"
     import {
-        cellAria,
-        cellHow,
-        cellIcon,
-        cellValue,
-        optLabel,
-    } from "../../resultsCells"
-    import {
-        DIM_ORDER,
         DIM_WORD,
-        DIM_PANEL,
-        MODE_OFF,
         type Dim,
         type Sel,
         type DimCtx,
@@ -37,6 +24,7 @@
         pick,
         pickPage,
         pickViewPage,
+        returnToMode,
         sameSel,
         modeOptions,
         stateOf,
@@ -45,20 +33,16 @@
         viewOptionsFor,
         viewOptId,
     } from "../../resultsBar"
-    import type { ResultsMode } from "../../results"
-    import type { UiData } from "../../resultsUi"
-
-    const EMPTY: ReadonlySet<string> = new Set()
+    import type { ResultsView } from "../../resultsUi"
 
     let {
         sel,
         committed,
         ctx,
         data,
-        scopeDead = EMPTY,
         legendRows = [],
         shortcuts = true,
-        modesOff = MODE_OFF,
+        startOpen = false,
         extra = undefined,
         onpreview,
         oncommit,
@@ -67,11 +51,11 @@
     }: {
         /** What is being previewed right now -- the hovered option, or `committed` when nothing is hovered. */
         sel: Sel
-        /** What the reader actually chose. The ticks and the `on` states are read off this, never off `sel`. */
+        /** What the reader actually chose. The ticks and the selected tab are read off this, never off `sel`. */
         committed: Sel
         ctx: DimCtx
         /** The payload -- read only to decide which key figures the search has somewhere to send you to. */
-        data: UiData
+        data: ResultsView
         scopeDead?: ReadonlySet<string>
         /** The series on the picture in front of the reader, so the search can offer them as rows. */
         legendRows?: ReadonlyArray<{
@@ -79,28 +63,26 @@
             colorVar?: string
             cls?: string
         }>
-        /** Ctrl+K opens this bar's search. Off for a second bar on the same screen. */
+        /** Ctrl+K and "/" open this bar's search. Off for a second bar on the same screen. */
         shortcuts?: boolean
+        startOpen?: boolean
+        /** One more cell at the end of the row. The chart board's add and close buttons live here. */
+        extra?: import("svelte").Snippet | undefined
         /** Show this selection (a hover). */
         onpreview: (next: Sel) => void
         /** Land on this selection (a click). */
         oncommit: (next: Sel) => void
-        /** Put `committed` back (the pointer left the list). */
+        /** Put `committed` back (the pointer left the menu). */
         onrestore: () => void
         /** The bar changed height -- whatever is underneath may need re-fitting. */
         onlayout?: (() => void) | undefined
-        /**
-         * One more cell at the end of the row. The chart board's `+` lives here rather than beside the bar:
-         * adding a chart is the fifth thing you do with these four dimensions, not a separate control.
-         */
-        extra?: import("svelte").Snippet | undefined
-        /** Which Soort buttons are out of service on THIS screen; `MODE_OFF` unless the screen decides otherwise. */
-        modesOff?: ReadonlySet<ResultsMode>
     } = $props()
 
-    let openDim = $state<Dim | "search" | null>(null)
+    const uid = $props.id()
+    // svelte-ignore state_referenced_locally -- only where the menu starts
+    let panel = $state<"menu" | "search" | null>(startOpen ? "menu" : null)
     let barEl = $state<HTMLDivElement | undefined>(undefined)
-    const chartDef = $derived(chartById(sel.chart))
+    let searchInput = $state<HTMLInputElement | undefined>(undefined)
 
     // The payload reads the SEARCH index needs to know whether a key figure exists to jump to. What the search
     // offers must not depend on which chart happens to be on screen, so they come off `data` and not off the
@@ -119,205 +101,147 @@
 
     // ---- preview-then-commit -----------------------------------------------------------------------------
 
-    function preview(dim: Dim, id: string): void {
-        const next = pick(dim, id, sel, ctx, modesOff)
+    // A pointer that only passes over an option on its way somewhere else must not change the picture.
+    const PREVIEW_DELAY_MS = 500
+    let previewTimer: ReturnType<typeof setTimeout> | undefined
+    function cancelPreview(): void {
+        clearTimeout(previewTimer)
+    }
+    $effect(() => cancelPreview)
+    function preview(next: Sel): void {
         if (!sameSel(next, sel)) {
             onpreview(next)
         }
     }
+    function previewLater(next: () => Sel): void {
+        cancelPreview()
+        previewTimer = setTimeout(() => preview(next()), PREVIEW_DELAY_MS)
+    }
     function restore(): void {
+        cancelPreview()
         if (!sameSel(sel, committed)) {
             onrestore()
         }
     }
-    /**
-     * PICKING AN OPTION DOES NOT CLOSE THE PANEL (Auke).
-     *
-     * It used to: click an option and the list folded shut under your hand. That reads as a dialog you have
-     * been dismissed from, and it costs a reopen every time the answer is “not that one either” — which is
-     * most of what choosing between readings of a picture is. So a click commits, the picture behind changes,
-     * the tick moves to what was chosen, and the list stays open.
-     *
-     * THE CELL IS THE SWITCH, and the only one: pressing the same cell again closes the panel
-     * (`onCellClick`). Escape and a click outside the bar still close it too — neither is picking an option.
-     */
-    function commitOption(dim: Dim, id: string): void {
-        oncommit(pick(dim, id, sel, ctx, modesOff))
+    // Picking an option does not close the menu. The reader can try the next option straight away.
+    function commit(next: Sel): void {
+        cancelPreview()
+        oncommit(next)
         onlayout?.()
-    }
-    /**
-     * A CHART IS PICKED IN TWO BREATHS NOW, OR ONE (issue #154).
-     *
-     * Weergave lost its cell on the bar, so the views of the chart you just picked are the second section of
-     * this same panel: the click commits the chart — the picture behind changes at once, on the view `ensure`
-     * resolves for it — and the view row underneath is what you read next.
-     *
-     * It used to close the panel when that row would be empty, and asked `viewsFor` whether it would be. That
-     * was the wrong list: the row is drawn from `viewOptionsFor`, and Profielen's two readings —
-     * Consumptie/Productie and Import/Export — live there and in `viewsFor` do not, so picking Profielen shut
-     * the panel in the reader's face with its two rows never seen. Nothing here closes the panel any more, so
-     * there is no list left to ask.
-     */
-    function commitChart(id: string): void {
-        oncommit(pick("chart", id, sel, ctx))
-        onlayout?.()
-    }
-    /**
-     * A Weergave row names a view and, where the view has pages, the page inside it — so hovering and clicking
-     * one moves both halves at once. Otherwise the same preview-then-commit as every other option.
-     */
-    function previewViewPage(view: string | null, page: string | null): void {
-        const next = pickViewPage(view, page, sel, ctx)
-        if (!sameSel(next, sel)) {
-            onpreview(next)
-        }
-    }
-    function commitViewPage(view: string | null, page: string | null): void {
-        oncommit(pickViewPage(view, page, sel, ctx))
-        onlayout?.()
-    }
-    function openPanel(dim: Dim | "search"): void {
-        restore()
-        openDim = dim
-        if (dim === "search") {
-            searchQ = ""
-            searchHi = 0
-        }
-        onlayout?.()
-    }
-    function closePanel(): void {
-        openDim = null
-        onlayout?.()
-    }
-    function onCellClick(dim: Dim | "search"): void {
-        if (dim !== "search" && stateOf(dim, sel, ctx) !== "free") {
-            return
-        }
-        if (openDim === dim) {
-            restore()
-            closePanel()
-            return
-        }
-        openPanel(dim)
     }
 
-    // ---- the panels ----------------------------------------------------------------------------------------
-    const paneOpts = $derived.by<
-        Array<{
-            id: string
-            label: string
-            iconName: string
-            on: boolean
-            dead: boolean
-            overflow: boolean
-        }>
-    >(() => {
-        if (openDim === null || openDim === "search") {
+    // ---- the tabs ------------------------------------------------------------------------------------------
+    const tabs = $derived(modeOptions())
+    const isTabOn = (mode: ResultsMode): boolean =>
+        panel !== "search" && committed.mode === mode
+
+    // The last choice made in each category. Coming back to a category opens on it.
+    const lastByMode: Partial<Record<ResultsMode, Sel>> = {}
+    $effect(() => {
+        lastByMode[committed.mode] = { ...committed }
+    })
+
+    function onTabClick(mode: ResultsMode): void {
+        restore()
+        if (isTabOn(mode)) {
+            panel = panel === "menu" ? null : "menu"
+        } else {
+            oncommit(returnToMode(mode, lastByMode[mode], committed, ctx))
+            panel = "menu"
+        }
+        onlayout?.()
+    }
+    function openSearch(): void {
+        restore()
+        panel = "search"
+        searchQ = ""
+        searchHi = 0
+        onlayout?.()
+        tick().then(() => searchInput?.focus())
+    }
+    function closePanel(): void {
+        restore()
+        panel = null
+        onlayout?.()
+    }
+    function onSearchTabClick(): void {
+        if (panel === "search") {
+            closePanel()
+        } else {
+            openSearch()
+        }
+    }
+
+    // ---- the menu ------------------------------------------------------------------------------------------
+    interface MenuOpt {
+        id: string
+        label: string
+        iconName: string
+        on: boolean
+        dead: boolean
+        next: () => Sel
+    }
+    interface MenuRow {
+        dim: Dim
+        opts: MenuOpt[]
+    }
+    // Built from `sel`, so the rows under a previewed chart show what that chart offers. A row is only drawn
+    // when it holds a real choice; a fixed carrier or period is still named in the chart's sub-line.
+    const rows = $derived.by<MenuRow[]>(() => {
+        if (panel !== "menu") {
             return []
         }
-        if (openDim === "mode") {
-            return modeOptions(modesOff).map((m) => ({
-                id: m.id,
-                label: t(m.labelKey),
-                iconName: m.icon,
-                on: committed.mode === m.id,
-                dead: m.dead,
-                overflow: false,
-            }))
+        const sameChart = committed.chart === sel.chart
+        const out: MenuRow[] = [
+            {
+                dim: "chart",
+                opts: chartOptions(sel.mode).map((c) => ({
+                    id: c.id,
+                    label: t(c.labelKey),
+                    iconName: c.icon,
+                    on: committed.chart === c.id,
+                    dead: c.dead,
+                    next: () => pick("chart", c.id, sel, ctx),
+                })),
+            },
+        ]
+        const views = viewOptionsFor(sel, ctx)
+        if (views.length > 1) {
+            const here = sameChart ? viewOptId(committed) : null
+            out.push({
+                dim: "view",
+                opts: views.map((o) => ({
+                    id: o.id,
+                    label: o.labelKeys.map((k) => t(k)).join(" - "),
+                    iconName: o.icon,
+                    on: here === o.id,
+                    dead: o.dead,
+                    next: () => pickViewPage(o.view, o.page, sel, ctx),
+                })),
+            })
         }
-        if (openDim === "chart") {
-            return chartOptions(sel.mode, scopeDead).map((c) => ({
-                id: c.id,
-                label: t(c.labelKey),
-                iconName: c.icon,
-                on: committed.chart === c.id,
-                dead: c.dead,
-                overflow: c.overflow,
-            }))
+        for (const dim of ["carrier", "period"] as const) {
+            if (stateOf(dim, sel, ctx) !== "free") {
+                continue
+            }
+            const current =
+                dim === "carrier" ? committed.carrier : committed.period
+            out.push({
+                dim,
+                opts: optionsOf(dim, sel, ctx).map((o) => ({
+                    id: o.id,
+                    label: optLabel(o),
+                    iconName: o.icon,
+                    on: sameChart && current === o.id,
+                    dead: optDead(dim, o.id),
+                    next: () => pick(dim, o.id, sel, ctx),
+                })),
+            })
         }
-        const cur =
-            openDim === "view"
-                ? committed.view
-                : openDim === "carrier"
-                  ? committed.carrier
-                  : committed.period
-        const dim = openDim
-        return optionsOf(dim, sel, ctx).map((o) => ({
-            id: o.id,
-            label: optLabel(o),
-            iconName: o.icon,
-            on: cur === o.id,
-            dead: optDead(dim, o.id),
-            overflow: false,
-        }))
+        return out
     })
-    const paneHeading = $derived.by<string>(() => {
-        if (openDim === null || openDim === "search") {
-            return ""
-        }
-        let h = t(DIM_PANEL[openDim])
-        if (openDim === "chart") {
-            h +=
-                " — "
-                + t(
-                    sel.mode === "energy"
-                        ? "results.mode.energy"
-                        : sel.mode === "economic"
-                          ? "results.mode.economic"
-                          : "results.mode.sustainability",
-                )
-        }
-        if (openDim === "view" && chartDef) {
-            h += " — " + t(chartDef.labelKey)
-        }
-        return h
-    })
-    const paneOverflowAt = $derived(paneOpts.findIndex((o) => o.overflow))
-    /**
-     * THE SECOND SECTION OF THE CHART PANEL — the views of the chart the reader is standing on.
-     *
-     * Built from `sel`, not from `committed`, and that is the point: hovering a chart above previews it, and
-     * this row follows, so you can see what a chart offers to read it AS before choosing it. Both sections
-     * share one hover fence in the markup (`.rc-secs`), so walking down from a hovered chart into its views
-     * does not snap the preview back — click a view there and chart plus view commit together.
-     *
-     * Empty for every chart that offers no view at all; the markup then renders nothing, and `commitChart`
-     * has already closed the panel.
-     *
-     * ONE BUTTON PER THING YOU CAN BE LOOKING AT. Profielen's two readings — the consumption/production pair
-     * and the net import/export line — are the whole list now: two rows, "Consumptie/Productie" and
-     * "Import/Export", named by themselves because that chart has no view left to qualify them with (Live
-     * became a period). A chart that does have views still names both halves, joined here the way
-     * `paneHeading` joins its two.
-     */
-    const viewOpts = $derived.by<
-        Array<{
-            id: string
-            view: string | null
-            page: string | null
-            label: string
-            iconName: string
-            on: boolean
-            dead: boolean
-        }>
-    >(() => {
-        if (openDim !== "chart") {
-            return []
-        }
-        const here = viewOptId(sel)
-        return viewOptionsFor(sel, ctx).map((o) => ({
-            id: o.id,
-            view: o.view,
-            page: o.page,
-            label: o.labelKeys.map((k) => t(k)).join(" - "),
-            iconName: o.icon,
-            on: here === o.id,
-            dead: o.dead,
-        }))
-    })
-    const viewHeading = $derived(
-        t(DIM_PANEL.view) + (chartDef ? " — " + t(chartDef.labelKey) : ""),
-    )
+    const deadLabel = (dim: Dim, label: string): string =>
+        tf(dim === "carrier" ? "rc.opt.noData" : "rc.opt.deadView", { label })
 
     // ---- search ------------------------------------------------------------------------------------------------
     let searchQ = $state("")
@@ -340,8 +264,6 @@
         when: () => boolean
     }
     const kfHomes = $derived.by<KfHome[]>(() => {
-        const capsOk =
-            (capDel != null && capDel > 0) || (capFeed != null && capFeed > 0)
         // A grid node has no Consumptie/Productie page (issue #149), so the search must not send the reader to
         // the figures that live on it.
         const hasConsProdPage = () => !ctx.netOnly
@@ -424,41 +346,6 @@
                 when: () => capFeed != null && capFeed > 0,
             },
             {
-                labelKey: "results.bat.capacity",
-                chart: "batteries",
-                view: null,
-                whereKey: "results.chart.batteries",
-                when: () => (data.batteries?.capacity_MWh ?? 0) > 0,
-            },
-            {
-                labelKey: "results.bat.cycles",
-                chart: "batteries",
-                view: null,
-                whereKey: "results.chart.batteries",
-                when: () => (data.batteries?.capacity_MWh ?? 0) > 0,
-            },
-            {
-                labelKey: "common.lifetime",
-                chart: "batteries",
-                view: null,
-                whereKey: "results.chart.batteries",
-                when: () => (data.batteries?.capacity_MWh ?? 0) > 0,
-            },
-            {
-                labelKey: "results.gto.delivery",
-                chart: "gto",
-                view: null,
-                whereKey: "results.chart.gto",
-                when: () => !!data.gto,
-            },
-            {
-                labelKey: "results.gto.saving",
-                chart: "gto",
-                view: null,
-                whereKey: "results.chart.gto",
-                when: () => !!data.gto,
-            },
-            {
                 labelKey: "results.costs.importCosts",
                 chart: "energyCosts",
                 view: null,
@@ -532,26 +419,26 @@
         if (!def || !def.available || !def.mode) {
             return false
         }
-        // The scope's own veto belongs HERE, at the one place the search row is built — a scope veto that the
-        // selector honours but the search does not would let search reach a chart the scope can't answer.
-        if (scopeDead.has(chartId)) {
-            return false
-        }
         return reachableCharts(def.mode).some((c) => c.id === chartId)
     }
     const searchItems = $derived.by<SearchItem[]>(() => {
         const items: SearchItem[] = []
-        for (const c of chartOptions(sel.mode, scopeDead)) {
-            if (c.dead) {
+        for (const m of tabs) {
+            if (m.dead) {
                 continue
             }
-            items.push({
-                label: t(c.labelKey),
-                type: t("rc.search.typeChart"),
-                iconName: c.icon,
-                on: committed.chart === c.id,
-                act: () => commitOption("chart", c.id),
-            })
+            for (const c of chartOptions(m.id)) {
+                if (c.dead) {
+                    continue
+                }
+                items.push({
+                    label: `${t(m.labelKey)} · ${t(c.labelKey)}`,
+                    type: t("rc.search.typeChart"),
+                    iconName: c.icon,
+                    on: committed.chart === c.id,
+                    act: () => goTo(c.id, null, undefined),
+                })
+            }
         }
         for (const h of viewHomes) {
             if (!reachableAvailable(h.chart)) {
@@ -575,10 +462,10 @@
             items.push({
                 label: t(h.labelKey),
                 type: tf("rc.search.typeKf", { where: t(h.whereKey) }),
-                iconName: chartOptions(
+                iconName: chartIconOf(
+                    h.chart,
                     chartById(h.chart)?.mode ?? sel.mode,
-                    scopeDead,
-                ).find((c) => c.id === h.chart)?.icon,
+                ),
                 on:
                     committed.chart === h.chart
                     && (!h.view || committed.view === h.view)
@@ -602,12 +489,9 @@
         }
         return items.filter((it) => it.label.toLowerCase().includes(q))
     })
-    const searchShown = $derived(searchItems)
-    // THE ONE PICK THAT STILL CLOSES. The search is not a setting on the bar but a jump to somewhere else,
-    // and the query typed to get there means nothing once you have arrived — so it closes behind you, where
-    // an option in a panel now stays put.
+    // The search is a jump to somewhere else, so it closes behind you once you arrive.
     function commitSearch(i: number): void {
-        const it = searchShown[i]
+        const it = searchItems[i]
         if (!it) {
             return
         }
@@ -615,131 +499,127 @@
         closePanel()
     }
 
-    // ---- global listeners: outside click closes, Ctrl+K opens search ------------------------------------------
+    // ---- global listeners: outside click closes, Ctrl+K and "/" open the search --------------------------------
+    const isTyping = (target: EventTarget | null): boolean => {
+        const el = target instanceof HTMLElement ? target : null
+        return (
+            !!el
+            && (el.isContentEditable
+                || el.tagName === "INPUT"
+                || el.tagName === "TEXTAREA"
+                || el.tagName === "SELECT")
+        )
+    }
     $effect(() => {
         const onDown = (e: PointerEvent): void => {
-            if (!openDim) {
+            if (!panel) {
                 return
             }
             if (barEl && e.target instanceof Node && barEl.contains(e.target)) {
                 return
             }
-            restore()
             closePanel()
         }
         const onKey = (e: KeyboardEvent): void => {
             if (!shortcuts) {
                 return
             }
-            if (
+            const ctrlK =
                 (e.ctrlKey || e.metaKey)
                 && !e.altKey
-                && (e.key === "k" || e.key === "K")
-            ) {
-                e.preventDefault()
-                if (openDim === "search") {
-                    ;(
-                        barEl?.querySelector(
-                            ".rc-input",
-                        ) as HTMLInputElement | null
-                    )?.focus()
-                } else {
-                    openPanel("search")
-                    tick().then(() =>
-                        (
-                            barEl?.querySelector(
-                                ".rc-input",
-                            ) as HTMLInputElement | null
-                        )?.focus(),
-                    )
-                }
+                && (e.key.toLowerCase() === "k" || e.code === "KeyK")
+            const slash =
+                e.key === "/"
+                && !e.ctrlKey
+                && !e.metaKey
+                && !e.altKey
+                && !isTyping(e.target)
+            if (!ctrlK && !slash) {
+                return
+            }
+            e.preventDefault()
+            if (panel === "search") {
+                searchInput?.focus()
+            } else {
+                openSearch()
             }
         }
         document.addEventListener("pointerdown", onDown)
-        document.addEventListener("keydown", onKey)
+        document.addEventListener("keydown", onKey, { capture: true })
         return () => {
             document.removeEventListener("pointerdown", onDown)
-            document.removeEventListener("keydown", onKey)
+            document.removeEventListener("keydown", onKey, { capture: true })
         }
     })
+    function moveFocus(
+        e: KeyboardEvent,
+        list: HTMLElement[],
+        current: HTMLElement,
+        back: readonly string[],
+        forward: readonly string[],
+    ): void {
+        const i = list.indexOf(current)
+        let next: HTMLElement | undefined
+        if (forward.includes(e.key)) {
+            next = list[(i + 1) % list.length]
+        } else if (back.includes(e.key)) {
+            next = list[(i + list.length - 1) % list.length]
+        } else if (e.key === "Home") {
+            next = list[0]
+        } else if (e.key === "End") {
+            next = list[list.length - 1]
+        }
+        if (!next) {
+            return
+        }
+        e.preventDefault()
+        list.forEach((el) => (el.tabIndex = el === next ? 0 : -1))
+        next.focus()
+    }
     function onTopKeydown(e: KeyboardEvent): void {
-        if (e.key === "Escape" && openDim) {
+        if (e.key === "Escape" && panel) {
             e.preventDefault()
-            restore()
             closePanel()
             return
         }
-        const cell = (e.target as HTMLElement).closest?.(".rc-cell")
-        if (cell && barEl) {
-            const cells = Array.from(
-                barEl.querySelectorAll<HTMLButtonElement>(".rc-cell"),
+        const target = e.target as HTMLElement
+        const tab = target.closest?.<HTMLElement>(".rc-tab")
+        if (tab && barEl) {
+            moveFocus(
+                e,
+                Array.from(barEl.querySelectorAll<HTMLElement>(".rc-tab")),
+                tab,
+                ["ArrowLeft"],
+                ["ArrowRight"],
             )
-            const i = cells.indexOf(cell as HTMLButtonElement)
-            let n: HTMLButtonElement | undefined
-            if (e.key === "ArrowRight") {
-                n = cells[(i + 1) % cells.length]
-            } else if (e.key === "ArrowLeft") {
-                n = cells[(i + cells.length - 1) % cells.length]
-            } else if (e.key === "Home") {
-                n = cells[0]
-            } else if (e.key === "End") {
-                n = cells[cells.length - 1]
-            }
-            if (n) {
-                e.preventDefault()
-                cells.forEach((c) => (c.tabIndex = c === n ? 0 : -1))
-                n.focus()
-            }
             return
         }
-        if (
-            openDim === "search"
-            && (e.target as HTMLElement).classList?.contains("rc-input")
-        ) {
+        if (panel === "search" && target.classList?.contains("rc-input")) {
+            const n = Math.max(1, searchItems.length)
             if (e.key === "ArrowDown") {
                 e.preventDefault()
-                searchHi = (searchHi + 1) % Math.max(1, searchShown.length)
+                searchHi = (searchHi + 1) % n
             } else if (e.key === "ArrowUp") {
                 e.preventDefault()
-                searchHi =
-                    (searchHi - 1 + Math.max(1, searchShown.length))
-                    % Math.max(1, searchShown.length)
+                searchHi = (searchHi - 1 + n) % n
             } else if (e.key === "Enter") {
                 e.preventDefault()
                 commitSearch(searchHi)
             }
             return
         }
-        if (openDim && openDim !== "search") {
-            const opt = (e.target as HTMLElement).closest?.("[data-opt]")
-            if (opt && barEl) {
-                const list = Array.from(
-                    barEl.querySelectorAll<HTMLButtonElement>("[data-opt]"),
-                )
-                const j = list.indexOf(opt as HTMLButtonElement)
-                let nx: HTMLButtonElement | undefined
-                if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-                    nx = list[(j + 1) % list.length]
-                } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                    nx = list[(j + list.length - 1) % list.length]
-                } else if (e.key === "Home") {
-                    nx = list[0]
-                } else if (e.key === "End") {
-                    nx = list[list.length - 1]
-                }
-                if (nx) {
-                    e.preventDefault()
-                    list.forEach((f) => (f.tabIndex = -1))
-                    nx.tabIndex = 0
-                    nx.focus()
-                }
-            }
+        const opt = target.closest?.<HTMLElement>("[data-opt]")
+        if (panel === "menu" && opt && barEl) {
+            moveFocus(
+                e,
+                Array.from(barEl.querySelectorAll<HTMLElement>("[data-opt]")),
+                opt,
+                ["ArrowLeft", "ArrowUp"],
+                ["ArrowRight", "ArrowDown"],
+            )
         }
     }
-    function onOptsLeave(): void {
-        restore()
-    }
-    function onOptsFocusOut(e: FocusEvent): void {
+    function onRowsFocusOut(e: FocusEvent): void {
         const to = e.relatedTarget as HTMLElement | null
         if (!to || !to.closest?.("[data-opt]")) {
             restore()
@@ -755,81 +635,86 @@
 >
     <div
         class="rc-bar"
+        class:is-folded={panel === null}
         role="toolbar"
         aria-label={t("results.header.modeGroup")}
         data-testid="rc-bar"
     >
-        {#each DIM_ORDER as d (d)}
-            {@const how = cellHow(d, sel, ctx)}
+        {#each tabs as m (m.id)}
+            {@const on = isTabOn(m.id)}
             <button
                 type="button"
-                class="rc-cell"
-                class:is-open={openDim === d}
-                data-dim={d}
-                data-how={how}
-                aria-haspopup={how === "free" ? "true" : undefined}
-                aria-expanded={how === "free" ? openDim === d : undefined}
-                aria-disabled={how !== "free" ? "true" : undefined}
-                aria-label={cellAria(d, sel, ctx)}
-                title={cellAria(d, sel, ctx)}
-                tabindex={d === "mode" ? 0 : -1}
-                onclick={() => onCellClick(d)}
+                class="rc-tab"
+                class:is-on={on}
+                data-mode={m.id}
+                aria-current={on ? "true" : undefined}
+                aria-expanded={on ? panel === "menu" : undefined}
+                aria-controls={on && panel === "menu"
+                    ? `${uid}-menu`
+                    : undefined}
+                aria-disabled={m.dead ? "true" : undefined}
+                aria-label={m.dead
+                    ? tf("rc.mode.dead", { label: t(m.labelKey) })
+                    : t(m.labelKey)}
+                title={t(m.labelKey)}
+                tabindex={on ? 0 : -1}
+                onclick={() => {
+                    if (!m.dead) {
+                        onTabClick(m.id)
+                    }
+                }}
             >
-                <span class="rc-cell__ic">
-                    {#if how !== "off"}{@html cellIcon(
-                            d,
-                            sel,
-                            ctx,
-                            scopeDead,
-                        )}{/if}
+                <span class="rc-tab__ic">{@html icon(m.icon, 20)}</span>
+                <span class="rc-tab__word">
+                    {t(m.labelKey)}
+                    {#if on}
+                        <span
+                            class="rc-tab__chev"
+                            class:is-open={panel === "menu"}
+                            aria-hidden="true"
+                        >
+                            {@html icon("chevron", 12)}
+                        </span>
+                    {/if}
                 </span>
-                <span class="rc-cell__word">{t(DIM_WORD[d])}</span>
             </button>
         {/each}
         <button
             type="button"
-            class="rc-cell rc-cell--search"
-            class:is-open={openDim === "search"}
-            data-dim="search"
-            aria-haspopup="true"
-            aria-expanded={openDim === "search"}
+            class="rc-tab rc-tab--search"
+            class:is-on={panel === "search"}
+            data-mode="search"
+            aria-expanded={panel === "search"}
             aria-label={t("rc.search.tip")}
             title={t("rc.search.tip")}
-            tabindex="0"
-            onclick={() => onCellClick("search")}
+            tabindex={panel === "search" ? 0 : -1}
+            onclick={onSearchTabClick}
         >
-            <span class="rc-cell__ic">{@html icon("search", 20)}</span>
-            <span class="rc-cell__word">{t(DIM_WORD.search)}</span>
+            <span class="rc-tab__ic">{@html icon("search", 20)}</span>
+            <span class="rc-tab__word">{t(DIM_WORD.search)}</span>
         </button>
         {@render extra?.()}
     </div>
 
-    {#if openDim && openDim !== "search"}
-        <div class="rc-panelbox">
-            <div class="rc-pane">
-                <h3 class="rc-pane__h">{paneHeading}</h3>
-                <!-- ONE HOVER FENCE AROUND BOTH SECTIONS (issue #154). `restore()` on leaving is what undoes a
-               hover preview, and the Chart panel now has a SECOND section under the first: fencing each
-               section on its own would snap the preview back the moment the pointer crossed the gap between
-               them, which is exactly the move "pick a chart, then pick how to read it" is made of. -->
-                <div
-                    class="rc-secs"
-                    role="presentation"
-                    onmouseleave={onOptsLeave}
-                    onfocusout={onOptsFocusOut}
-                >
+    {#if panel === "menu"}
+        <div class="rc-panelbox" id={`${uid}-menu`}>
+            <!-- One hover fence around all rows, so moving from a previewed chart down to its views does not
+                 put the picture back on the way. -->
+            <div
+                class="rc-rows"
+                role="presentation"
+                onmouseleave={restore}
+                onfocusout={onRowsFocusOut}
+            >
+                {#each rows as row (row.dim)}
                     <div
                         class="rc-opts"
                         role="listbox"
                         tabindex="-1"
-                        aria-label={paneHeading}
+                        aria-label={t(DIM_WORD[row.dim])}
+                        data-dim={row.dim}
                     >
-                        {#each paneOpts as o, i (o.id)}
-                            {#if i === paneOverflowAt && paneOverflowAt > 0}
-                                <h4 class="rc-pane__sub rc-pane__sub--overflow">
-                                    {t("results.overflow.title")}
-                                </h4>
-                            {/if}
+                        {#each row.opts as o (o.id)}
                             <button
                                 type="button"
                                 class="rc-opt"
@@ -839,49 +724,31 @@
                                 aria-selected={o.on}
                                 aria-disabled={o.dead ? "true" : undefined}
                                 aria-label={o.dead
-                                    ? tf(
-                                          openDim === "mode"
-                                              ? "rc.mode.dead"
-                                              : openDim === "carrier"
-                                                ? "rc.opt.noData"
-                                                : "rc.opt.deadView",
-                                          { label: o.label },
-                                      )
+                                    ? deadLabel(row.dim, o.label)
                                     : o.label}
                                 title={o.dead
                                     ? t("rc.opt.notAvailable")
                                     : o.label}
                                 tabindex="-1"
                                 onmouseenter={() => {
-                                    if (
-                                        !o.dead
-                                        && openDim
-                                        && openDim !== "search"
-                                    ) {
-                                        preview(openDim, o.id)
+                                    if (!o.dead) {
+                                        previewLater(o.next)
                                     }
                                 }}
-                                onfocus={() => {
+                                onmouseleave={cancelPreview}
+                                onfocus={(e) => {
                                     if (
                                         !o.dead
-                                        && openDim
-                                        && openDim !== "search"
+                                        && e.currentTarget.matches(
+                                            ":focus-visible",
+                                        )
                                     ) {
-                                        preview(openDim, o.id)
+                                        preview(o.next())
                                     }
                                 }}
                                 onclick={() => {
-                                    if (
-                                        o.dead
-                                        || !openDim
-                                        || openDim === "search"
-                                    ) {
-                                        return
-                                    }
-                                    if (openDim === "chart") {
-                                        commitChart(o.id)
-                                    } else {
-                                        commitOption(openDim, o.id)
+                                    if (!o.dead) {
+                                        commit(o.next())
                                     }
                                 }}
                             >
@@ -898,146 +765,73 @@
                             </button>
                         {/each}
                     </div>
-                    <!-- WEERGAVE, WHERE IT BELONGS: under the chart it belongs to. It was a cell of its own on the
-                 bar, switched off on every chart that offers no view — which is most of them.
-
-                 Drawn only when there is more than one row: one option is not a choice, the same rule the
-                 bar's own cells follow (`stateOf`). A grid node's Profielen is the first chart to have a
-                 single reading (issue #149), and a list of one would be a control that does nothing. -->
-                    {#if openDim === "chart" && viewOpts.length > 1}
-                        <h4
-                            class="rc-pane__sub rc-pane__sub--views"
-                            data-testid="rc-view-section"
-                        >
-                            {viewHeading}
-                        </h4>
-                        <div
-                            class="rc-opts"
-                            role="listbox"
-                            tabindex="-1"
-                            aria-label={viewHeading}
-                        >
-                            {#each viewOpts as o (o.id)}
-                                <button
-                                    type="button"
-                                    class="rc-opt"
-                                    role="option"
-                                    data-opt={o.id}
-                                    data-off={o.dead ? "yes" : undefined}
-                                    aria-selected={o.on}
-                                    aria-disabled={o.dead ? "true" : undefined}
-                                    aria-label={o.dead
-                                        ? tf("rc.opt.deadView", {
-                                              label: o.label,
-                                          })
-                                        : o.label}
-                                    title={o.dead
-                                        ? t("rc.opt.notAvailable")
-                                        : o.label}
-                                    tabindex="-1"
-                                    onmouseenter={() => {
-                                        if (!o.dead) {
-                                            previewViewPage(o.view, o.page)
-                                        }
-                                    }}
-                                    onfocus={() => {
-                                        if (!o.dead) {
-                                            previewViewPage(o.view, o.page)
-                                        }
-                                    }}
-                                    onclick={() => {
-                                        if (!o.dead) {
-                                            commitViewPage(o.view, o.page)
-                                        }
-                                    }}
-                                >
-                                    <span class="rc-opt__ic">
-                                        {@html icon(o.iconName, 20)}
-                                    </span>
-                                    <span class="rc-opt__w">
-                                        {o.label}{#if o.on}<span
-                                                class="rc-opt__check"
-                                            >
-                                                {@html icon("check", 12)}
-                                            </span>{/if}
-                                    </span>
-                                </button>
-                            {/each}
-                        </div>
-                    {/if}
-                </div>
+                {/each}
             </div>
         </div>
-    {:else if openDim === "search"}
-        <div class="rc-panelbox">
-            <div class="rc-pane" data-kind="search">
-                <h3 class="rc-pane__h">{t("rc.search.title")}</h3>
-                <div class="rc-field">
-                    {@html icon("search", 16)}
-                    <input
-                        class="rc-input"
-                        type="text"
-                        role="combobox"
-                        aria-expanded="true"
-                        aria-autocomplete="list"
-                        aria-controls="rc-slist"
-                        aria-label={t("rc.search.aria")}
-                        placeholder={t("rc.search.placeholder")}
-                        autocomplete="off"
-                        spellcheck="false"
-                        bind:value={searchQ}
-                        oninput={() => (searchHi = 0)}
-                    />
-                </div>
-                <h4 class="rc-pane__sub">{t("rc.search.results")}</h4>
-                <div
-                    class="rc-slist"
-                    id="rc-slist"
-                    role="listbox"
-                    aria-label={t("rc.search.results")}
-                >
-                    {#if searchShown.length === 0}
-                        <p class="rc-snone">{t("rc.search.none")}</p>
-                    {:else}
-                        {#each searchShown as it, i (it.type + it.label)}
-                            <div
-                                class="rc-srow"
-                                role="option"
-                                tabindex="-1"
-                                data-hi={i === searchHi ? "yes" : "no"}
-                                data-committed={it.on ? "yes" : "no"}
-                                aria-selected={i === searchHi}
-                                onmouseenter={() => (searchHi = i)}
-                                onpointerdown={(e) => e.preventDefault()}
-                                onclick={() => commitSearch(i)}
-                                onkeydown={(e) => {
-                                    if (e.key === "Enter") {
-                                        commitSearch(i)
-                                    }
-                                }}
-                            >
-                                <span class="rc-srow__ic">
-                                    {#if it.iconName}{@html icon(
-                                            it.iconName,
-                                            16,
-                                        )}
-                                    {:else}<span
-                                            class="rc-mark {it.cls ?? ''}"
-                                            style={it.colorVar
-                                                ? `background:var(${it.colorVar})`
-                                                : ""}
-                                            aria-hidden="true"
-                                        ></span>{/if}
-                                </span>
-                                <span class="rc-srow__name">{it.label}</span>
-                                <span class="rc-srow__type">{it.type}</span>
-                                <span class="rc-srow__check">
-                                    {#if it.on}{@html icon("check", 13)}{/if}
-                                </span>
-                            </div>
-                        {/each}
-                    {/if}
-                </div>
+    {:else if panel === "search"}
+        <div class="rc-panelbox" data-kind="search">
+            <div class="rc-field">
+                {@html icon("search", 16)}
+                <input
+                    class="rc-input"
+                    type="text"
+                    role="combobox"
+                    aria-expanded="true"
+                    aria-autocomplete="list"
+                    aria-controls={`${uid}-slist`}
+                    aria-label={t("rc.search.aria")}
+                    placeholder={t("rc.search.placeholder")}
+                    autocomplete="off"
+                    spellcheck="false"
+                    bind:this={searchInput}
+                    bind:value={searchQ}
+                    oninput={() => (searchHi = 0)}
+                />
+            </div>
+            <div
+                class="rc-slist"
+                id={`${uid}-slist`}
+                role="listbox"
+                aria-label={t("rc.search.results")}
+            >
+                {#if searchItems.length === 0}
+                    <p class="rc-snone">{t("rc.search.none")}</p>
+                {:else}
+                    {#each searchItems as it, i (it.type + it.label)}
+                        <div
+                            class="rc-srow"
+                            role="option"
+                            tabindex="-1"
+                            data-hi={i === searchHi ? "yes" : "no"}
+                            data-committed={it.on ? "yes" : "no"}
+                            aria-selected={i === searchHi}
+                            onmouseenter={() => (searchHi = i)}
+                            onpointerdown={(e) => e.preventDefault()}
+                            onclick={() => commitSearch(i)}
+                            onkeydown={(e) => {
+                                if (e.key === "Enter") {
+                                    commitSearch(i)
+                                }
+                            }}
+                        >
+                            <span class="rc-srow__ic">
+                                {#if it.iconName}{@html icon(it.iconName, 16)}
+                                {:else}<span
+                                        class="rc-mark {it.cls ?? ''}"
+                                        style={it.colorVar
+                                            ? `background:var(${it.colorVar})`
+                                            : ""}
+                                        aria-hidden="true"
+                                    ></span>{/if}
+                            </span>
+                            <span class="rc-srow__name">{it.label}</span>
+                            <span class="rc-srow__type">{it.type}</span>
+                            <span class="rc-srow__check">
+                                {#if it.on}{@html icon("check", 13)}{/if}
+                            </span>
+                        </div>
+                    {/each}
+                {/if}
             </div>
         </div>
     {/if}
@@ -1045,7 +839,7 @@
 
 <style>
     /* The button reset the column applies to everything inside it -- repeated because Svelte scopes styles
-     per component, and every cell and every option in here is a <button>. */
+     per component, and every tab and every option in here is a <button>. */
     .rc-top button {
         font: inherit;
         cursor: pointer;
@@ -1054,125 +848,135 @@
         padding: 0;
         color: inherit;
     }
-    /* ---- the header card: bar + panel + sentence, welded into the slab top --------------------------------- */
     .rc-top {
         font-family: var(--lux-font-heading);
         background: var(--lux-surface);
         border: 1px solid var(--lux-border);
-        border-radius: 14px 14px 0 0;
+        /* corner-audit: exempt — the results column keeps plain rounded corners. */
+        border-radius: 14px;
         overflow: hidden;
         /* LOAD-BEARING. Both screens put this bar in a flex COLUMN (the results column, and the chart board
        of the Bedrijfsportaal), and `overflow: hidden` costs a flex item its automatic minimum size — so
-       in the portal the 49 px bar was being squeezed to 30 and CLIPPED: the words under the icons were
-       cut off and the bottom of every cell stopped taking clicks, which is a menu bar you cannot use.
-       The bar is the same height on every screen; it never shrinks to make room for the picture. */
+       in the portal the bar was being squeezed and CLIPPED. The bar is the same height on every screen;
+       it never shrinks to make room for the picture. */
         flex: none;
     }
     .rc-bar {
         display: grid;
         grid-auto-flow: column;
         grid-auto-columns: 1fr;
-        gap: 2px;
-        padding: 6px;
+        align-items: end;
+        gap: 4px;
+        padding: 6px 6px 0;
         background: var(--lux-surface-2);
         border-bottom: 1px solid var(--lux-border);
     }
-    /* `.rc-bar .rc-cell`, not a bare `.rc-cell`: the column-wide button reset (`.rc-top button`, above)
-     has higher specificity (one class + one element) than a lone class and would otherwise win,
-     leaving every cell with zero padding/border/background regardless of what's written below — the
-     same trap `.cv .rc-tool` documents in ChartView.svelte. Two classes beats one class + one element. */
-    .rc-bar .rc-cell {
+    /* With the menu folded, the bar has the same room below the tabs as above them. The card's own border
+     closes it. */
+    .rc-bar.is-folded {
+        padding-bottom: 6px;
+        border-bottom: 0;
+    }
+    /* `.rc-bar .rc-tab`, not a bare `.rc-tab`: the button reset above has more weight than one class. */
+    .rc-bar .rc-tab {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 2px;
-        min-height: 44px;
+        min-height: 46px;
         min-width: 0;
-        padding: 5px 1px;
-        border-radius: var(--lux-radius-sm);
+        margin-bottom: -1px;
+        padding: 5px 2px 6px;
+        border: 1px solid transparent;
+        border-bottom: 0;
+        /* corner-audit: exempt — a tab rounds both top corners and opens onto the menu below. */
+        border-radius: 10px 10px 0 0;
         color: var(--lux-text-muted);
         transition:
             background var(--lux-transition),
-            color var(--lux-transition),
-            box-shadow var(--lux-transition);
+            color var(--lux-transition);
     }
-    .rc-bar .rc-cell:hover {
-        background: var(--lux-surface);
+    .rc-bar .rc-tab:hover {
+        background: color-mix(in srgb, var(--lux-surface) 55%, transparent);
         color: var(--lux-text);
     }
-    /* Active tab: white card lifted out of the grey track, same pair of cues as the header's segmented
-     controls (fill swap + weight), just no accent fill here — the icon/label colour carries it instead. */
-    .rc-bar .rc-cell.is-open {
+    /* The selected tab has the same surface as the menu or chart under it, and covers the line between
+     them. Like a selected browser tab, it reads as one piece with what it opened. */
+    .rc-bar .rc-tab.is-on {
+        z-index: 1;
         background: var(--lux-surface);
+        border-color: var(--lux-border);
         color: var(--lux-accent-strong);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
     }
-    .rc-cell.is-open .rc-cell__word {
-        font-weight: 800;
+    /* Folded, a tab is a button of its own, with the bar visible above and below it. */
+    .rc-bar.is-folded .rc-tab {
+        margin-bottom: 0;
+        border-bottom: 1px solid transparent;
+        /* corner-audit: exempt — the same plain rounded corners as the tab when the menu is open. */
+        border-radius: 10px;
     }
-    .rc-bar .rc-cell[data-how="locked"] {
+    .rc-bar.is-folded .rc-tab.is-on {
+        border-color: var(--lux-border);
+    }
+    .rc-bar .rc-tab[aria-disabled="true"] {
         cursor: not-allowed;
-        color: var(--lux-text-faint);
-        border-bottom: 3px dashed var(--lux-border-strong);
+        opacity: 0.5;
     }
-    .rc-bar .rc-cell[data-how="locked"]:hover {
-        background: none;
-        color: var(--lux-text-faint);
-    }
-    .rc-bar .rc-cell[data-how="off"] {
-        cursor: not-allowed;
-        color: var(--lux-text-faint);
-        opacity: 0.72;
-    }
-    .rc-bar .rc-cell[data-how="off"]:hover {
-        background: none;
-        color: var(--lux-text-faint);
-    }
-    .rc-cell[data-how="off"] .rc-cell__ic {
-        width: 20px;
-        height: 20px;
-    }
-    .rc-cell__ic {
+    .rc-tab__ic {
         display: inline-flex;
     }
-    .rc-cell__word {
+    .rc-tab__word {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        max-width: 100%;
         font-size: var(--lux-text-xs);
         font-weight: 600;
         line-height: 1.15;
-        max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    .rc-cell:focus-visible {
+    .rc-tab.is-on .rc-tab__word {
+        font-weight: 800;
+    }
+    .rc-tab__chev {
+        display: inline-flex;
+        flex: none;
+        transition: transform var(--lux-transition);
+    }
+    .rc-tab__chev.is-open {
+        transform: rotate(180deg);
+    }
+    .rc-tab:focus-visible {
         outline: 2px solid var(--lux-focus);
         outline-offset: -3px;
     }
 
-    /* ---- the option panel, opened in the flow --------------------------------------------------------------- */
+    /* ---- the menu, opened in the flow ------------------------------------------------------------------------ */
     .rc-panelbox {
         padding: 10px;
-        border-bottom: 1px solid var(--lux-border);
     }
-    .rc-pane__h {
-        margin: 0 0 8px;
-        font: 700 var(--lux-text-xs)/1 var(--lux-font-heading);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--lux-text-faint);
+    .rc-rows {
+        display: flex;
+        flex-direction: column;
     }
-    /* Horizontal pills (icon, label, trailing check when chosen) — matching the left panel's chip
-     language — instead of the old icon-over-label mini-cards. Each sizes to its own content and the
-     row wraps, so a long label never has to break mid-word inside a fixed-width card. */
+    /* A thin rule between two rows, bled out to the panel's own edges. */
+    .rc-rows > .rc-opts + .rc-opts {
+        margin: 8px -10px 0;
+        padding: 8px 10px 0;
+        border-top: 1px solid var(--lux-border);
+    }
+    /* Horizontal pills (icon, label, trailing check when chosen). Each sizes to its own content and the row
+     wraps, so a long label never has to break mid-word. */
     .rc-opts {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
     }
-    /* `.rc-opts .rc-opt`, not a bare `.rc-opt` — same specificity trap as `.rc-bar .rc-cell` above: the
-     column-wide button reset otherwise wins and every unselected chip renders with zero border/padding/
-     background, leaving only `[aria-selected='true']` (two classes' worth of specificity) looking right. */
+    /* `.rc-opts .rc-opt`, not a bare `.rc-opt`: same reason as `.rc-bar .rc-tab` above. */
     .rc-opts .rc-opt {
         display: flex;
         flex: fit-content;
@@ -1182,7 +986,7 @@
         gap: 6px;
         padding: 6px 12px;
         border: 1px solid var(--lux-border);
-        /* corner-audit: exempt — a small pill chip, same flat-corner direction as the tab groove above. */
+        /* corner-audit: exempt — a small pill chip. */
         border-radius: 7px;
         background: var(--lux-surface);
         color: var(--lux-text-muted);
@@ -1240,28 +1044,6 @@
     .rc-opt[data-off="yes"] .rc-opt__w {
         text-decoration: line-through;
     }
-    .rc-pane__sub {
-        margin: 10px 0 4px;
-        font: 700 var(--lux-text-xs)/1 var(--lux-font-heading);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--lux-text-faint);
-    }
-    /* Bled out of `.rc-panelbox`'s own 10px padding the same way `.rc-slist` is below, so the rule touches
-     the panel's true left/right edge. */
-    .rc-pane__sub--overflow {
-        flex-basis: 100%;
-        margin: 10px -10px 4px;
-        padding: 6px 10px 0;
-        border-top: 1px dashed var(--lux-border-strong);
-    }
-    /* The Weergave section of the Chart panel. A solid rule rather than the overflow row's dashed one: that
-     one marks charts the six-slot rule pushed out, this one starts a second question. */
-    .rc-pane__sub--views {
-        margin: 10px -10px 4px;
-        padding: 8px 10px 0;
-        border-top: 1px solid var(--lux-border);
-    }
 
     /* ---- the search pane -------------------------------------------------------------------------------------- */
     .rc-field {
@@ -1302,7 +1084,7 @@
         display: flex;
         flex-direction: column;
         scrollbar-width: thin;
-        margin: 0 -10px;
+        margin: 8px -10px 0;
     }
     .rc-srow {
         display: grid;
@@ -1311,7 +1093,7 @@
         gap: 8px;
         min-height: 30px;
         /* left padding is 3px short of the right, so the border-left below makes up the difference and
-       the row's text still lines up under the heading above it */
+       the row's text still lines up with the search field above it */
         padding: 4px 10px 4px 7px;
         border-left: 3px solid transparent;
         font-size: var(--lux-text-sm);
@@ -1361,9 +1143,4 @@
         font-size: var(--lux-text-xs);
         color: var(--lux-text-faint);
     }
-
-    /* ---- the sentence, which is the chart's sub-line: see `.rc-sub` in the result card ----------------------- */
-
-    /* `.rc-calc` stood here — the full-width slab that ran the engine. It is the Pill under the header
-     now; its styling went with it to components/calcbar/CalcBarPill.svelte. */
 </style>

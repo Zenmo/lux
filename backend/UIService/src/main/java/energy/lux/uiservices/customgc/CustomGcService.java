@@ -167,7 +167,7 @@ public final class CustomGcService {
         battery.f_setBatteryManagement(new J_BatteryManagementSelfConsumptionGridNode(battery, energyModel.p_timeParameters));
 
         GIS_Object area = createAndLinkGisObject(energyModel, battery, id, OL_GISObjectType.BATTERY,
-                GISUtil.calculateSquareCoordinates(lat, lon, BATTERY_AREA_M2), "Buurtbatterij " + batteryNumber);
+                GISUtil.calculateSquareCoordinates(lat, lon, BATTERY_AREA_M2), "Batterij " + batteryNumber);
 
         placeOnMap(battery, area);
         return battery;
