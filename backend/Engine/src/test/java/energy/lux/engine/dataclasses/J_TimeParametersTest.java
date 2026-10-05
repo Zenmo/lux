@@ -30,10 +30,17 @@ public class J_TimeParametersTest {
     }
 
     @Test
-    public void thePeakDayIsTheCalendarDayOfThePeak() {
+    public void thePeakDayRunsFromTwelveHoursBeforeThePeakToTwelveHoursAfter() {
         double friday17January_0900 = 16 * 24 + 9;
-        assertEquals(16 * 24.0, year2025.getCalendarDayStart_h(friday17January_0900));
-        double sunday19January_2345 = 18 * 24 + 23.75;
-        assertEquals(18 * 24.0, year2025.getCalendarDayStart_h(sunday19January_2345));
+        double thursday16January_2100 = 15 * 24 + 21;
+        assertEquals(thursday16January_2100, year2025.getPeakDayStart_h(friday17January_0900));
+    }
+
+    @Test
+    public void aPeakInTheFirstOrLastTwelveHoursGetsTheFirstOrLastDayOfTheYear() {
+        double wednesday1January_0500 = 5;
+        assertEquals(0.0, year2025.getPeakDayStart_h(wednesday1January_0500));
+        double wednesday31December_1900 = 364 * 24 + 19;
+        assertEquals(8760 - 24.0, year2025.getPeakDayStart_h(wednesday31December_1900));
     }
 }

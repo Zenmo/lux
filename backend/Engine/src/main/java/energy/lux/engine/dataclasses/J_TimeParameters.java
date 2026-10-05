@@ -120,12 +120,11 @@ public final class J_TimeParameters {
     }
 
     public double getPeakWeekStart_h(double peakTime_h) {
-        return Math.max(0, Math.min(peakTime_h - 24 * 3.5, getRunDuration_h() - 24 * 7));
+        return Math.min(getRunDuration_h() - 7 * 24, Math.max(0, peakTime_h - 3.5 * 24));
     }
 
-    public double getCalendarDayStart_h(double time_h) {
-        double start_h = Math.floor((runStartTime_h + time_h) / 24) * 24 - runStartTime_h;
-        return Math.max(0, Math.min(start_h, getRunDuration_h() - 24));
+    public double getPeakDayStart_h(double peakTime_h) {
+        return Math.min(getRunDuration_h() - 24, Math.max(0, peakTime_h - 0.5 * 24));
     }
 
     public static int getDayIndexFromDay(OL_Days day) {

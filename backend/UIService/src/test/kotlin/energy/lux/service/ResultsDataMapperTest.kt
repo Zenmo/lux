@@ -307,11 +307,13 @@ class ResultsDataMapperTest {
         val builder = ResultsBuilder()
         val peaks = builder.peakPeriodsDto(balance, timeParameters)!!
         val monday13January_2100 = 12 * 24 + 21.0
+        val thursday16January_2100 = 15 * 24 + 21.0
         val lastWeekOfTheYear = 8760 - 168.0
+        val lastDayOfTheYear = 8760 - 24.0
         assertEquals(monday13January_2100, peaks.offtakeWeek_h)
-        assertEquals(16 * 24.0, peaks.offtakeDay_h)
+        assertEquals(thursday16January_2100, peaks.offtakeDay_h)
         assertEquals(lastWeekOfTheYear, peaks.feedinWeek_h)
-        assertEquals(364 * 24.0, peaks.feedinDay_h)
+        assertEquals(lastDayOfTheYear, peaks.feedinDay_h)
 
         val winter = builder.winterWeekDto(rapidRunData, peaks)
         val consumptionFlow = winter.flows.single { it.category == "fixedConsumptionElectric_kW" }.series_kW!!
