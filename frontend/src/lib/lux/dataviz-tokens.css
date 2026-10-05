@@ -180,19 +180,9 @@
     --dv-viridis7-5: #21918c;
     --dv-viridis7-6: #31688e;
     --dv-viridis7-7: #443983;
-    /* Electricity consumption: 6 classes on a gradient from turquoise to dark red. Low use is light and
-     cool, high use is dark and warm, so the order also reads without colour. Two neighbouring classes
-     are at least 12.9 apart for normal vision and 10.8 for colour-blind vision (OKLab distance x100),
-     and the darkest class still stands 2.1:1 against the dark map. */
-    --dv-consumption-overlay-1: #59fce1;
-    --dv-consumption-overlay-2: #49d1f7;
-    --dv-consumption-overlay-3: #6ea1f4;
-    --dv-consumption-overlay-4: #985ee7;
-    --dv-consumption-overlay-5: #ab248a;
-    --dv-consumption-overlay-6: #8c1a29;
-    /* PV generation: the colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6). White
-     means no generation, yellow to red means more and more generation. The white class has a grey outline
-     of its own, so a building without generation stays visible on a light map. */
+    /* PV opwek and Elektr. consumptie, 6 classes each: the colours of the AnyLogic PV legend
+     (rect_mapOverlayLegend_PVProduction1..6). White is the lowest class, yellow to red means more and more.
+     The white class has a grey outline of its own, so a white building stays visible on a light map. */
     --dv-pv-overlay-1: #ffffff;
     --dv-pv-overlay-1-line: #9a9a94;
     --dv-pv-overlay-2: #ffff00;
