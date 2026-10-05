@@ -117,7 +117,9 @@
      was re-checked live at 340px and still sits on one line with room to spare.
      Re-verify visually (not just re-measured) before narrowing further. The right rail keeps
      its shipped 440 px. Three components hardcode the value derived from them (see --lux-dock-*-clear
-     below); the ratio only moves at >=1600 px, where the right rail grows towards the original's ~30 %. ---- */
+     below); the ratio only moves at >=1600 px, where the right rail grows towards the original's ~30 %.
+     From 1280 px window width the left rail is 380 px (widened on request once more); see the media
+     query under this block. ---- */
     --lux-rail-left-w: 340px; /* Z1: scenario + types + the context card with its sliders */
     --lux-rail-right-w: 440px; /* Z2: results tabs */
     --lux-rail-right-w-wide: 600px; /* from 1600px up — the original gives results ~30 % of the window */
@@ -139,7 +141,7 @@
     /* Where a floating panel has to start to clear a rail: gap + rail + gap, from the rail widths
      themselves, so a rail-width change moves every panel with it. (The left one was a literal 402px,
      measured when the left rail was 378px; it had drifted 38px off the rail since the rail became 340.)
-       left  = 12 + 340 + 12 = 364
+       left  = 12 + 340 + 12 = 364   (12 + 380 + 12 = 404 from 1280px window width)
        right = 12 + 440 + 12 = 464   (unchanged below 1700px, where the right rail widens) */
     --lux-dock-left-clear: calc(
         var(--lux-rail-left-w) + 2 * var(--lux-zone-gap)
@@ -302,6 +304,15 @@
     .lux-root,
     [data-theme] {
         --lux-map-controls-top: var(--lux-header-offset);
+    }
+}
+
+/* The left panel is wider where the window has room for it. A narrower window keeps 340px, so the strip
+   of map between the two panels does not get smaller there. */
+@media (min-width: 1280px) {
+    .lux-root,
+    [data-theme] {
+        --lux-rail-left-w: 380px;
     }
 }
 
