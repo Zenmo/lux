@@ -23,8 +23,8 @@ import type { sunAtHour } from "./solar.js"
 /** One LEGENDA row: the shape/colour cues plus the words. Absent fields are simply not drawn. */
 export type MapLegendRow = {
     label: string
-    /** 'square' (default) | 'dot' | 'ring' | 'line' — the shape cue, never colour alone */
-    shape?: "square" | "dot" | "ring" | "line"
+    /** 'square' (default) | 'dot' | 'ring' | 'line' | 'triangle' | 'diamond' — the shape cue, never colour alone */
+    shape?: "square" | "dot" | "ring" | "line" | "triangle" | "diamond"
     color?: string
     count?: number
     /** The class number drawn on the building. Null marks the "no value" row: a dash where a class shows its number. */

@@ -300,7 +300,7 @@
         [
             "match",
             ["get", "type"],
-            "HVMV",
+            ["HVMV", "HVHV"],
             tok("--lux-accent-strong", "#6cc5c9"),
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
@@ -2882,10 +2882,20 @@
         return counts
     })
     // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
-    const legendNodeCount = $derived(
-        (geo?.gridNodesArray ?? []).filter((node) => node.type !== "SUBMV")
-            .length,
-    )
+    // One row per shape and colour on the map: transformers are triangles, stations are diamonds.
+    const legendNodeCounts = $derived.by(() => {
+        const counts = { trafo: 0, mvStation: 0, hvStation: 0 }
+        for (const node of geo?.gridNodesArray ?? []) {
+            if (node.type === "LVLV" || node.type === "MVLV") {
+                counts.trafo++
+            } else if (node.type === "MVMV") {
+                counts.mvStation++
+            } else if (node.type === "HVMV" || node.type === "HVHV") {
+                counts.hvStation++
+            }
+        }
+        return counts
+    })
     // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
     // click, more for a filter selection.
     const legendSelCount = $derived(
@@ -3096,12 +3106,28 @@
                 })
             }
         }
-        if (legendNodeCount) {
+        if (legendNodeCounts.trafo) {
             base.push({
                 label: t("map.legend.trafoByType"),
-                shape: "dot",
-                color: "var(--dv-station-net)",
-                count: legendNodeCount,
+                shape: "triangle",
+                color: "var(--lux-accent-fill)",
+                count: legendNodeCounts.trafo,
+            })
+        }
+        if (legendNodeCounts.mvStation) {
+            base.push({
+                label: t("map.level.mvStation"),
+                shape: "diamond",
+                color: "var(--lux-accent-fill)",
+                count: legendNodeCounts.mvStation,
+            })
+        }
+        if (legendNodeCounts.hvStation) {
+            base.push({
+                label: t("map.legend.hvStation"),
+                shape: "diamond",
+                color: "var(--lux-accent-strong)",
+                count: legendNodeCounts.hvStation,
             })
         }
         out.push({
