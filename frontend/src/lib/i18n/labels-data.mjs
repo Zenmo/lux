@@ -1382,10 +1382,6 @@ export const LABELS = {
         nl: "Dag",
         en: "Day",
     },
-    "common.night": {
-        nl: "Nacht",
-        en: "Night",
-    },
     "common.weekend": {
         nl: "Weekend",
         en: "Weekend",
@@ -1810,36 +1806,6 @@ export const LABELS = {
     "chart.axis.mwhPerYear": {
         nl: "MWh/jaar",
         en: "MWh/year",
-    },
-
-    // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
-    "period.year.note": {
-        nl: "het hele doorgerekende jaar",
-        en: "the whole computed year",
-    },
-    "period.summerWeek.note": {
-        nl: "de week rond de hoogste invoeding (zelfde week als Netbelasting > Per seizoen)",
-        en: "the week around the highest feed-in (the same week as Grid load > Per season)",
-    },
-    "period.winterWeek.note": {
-        nl: "de week rond de hoogste afname (zelfde week als Netbelasting > Per seizoen)",
-        en: "the week around the highest offtake (the same week as Grid load > Per season)",
-    },
-    "period.day.note": {
-        nl: "elke dag van 06:15 t/m 18:00",
-        en: "every day from 06:15 to 18:00",
-    },
-    "period.night.note": {
-        nl: "elke dag van 18:15 t/m 06:00",
-        en: "every day from 18:15 to 06:00",
-    },
-    "period.weekdays.note": {
-        nl: "maandag t/m vrijdag",
-        en: "Monday to Friday",
-    },
-    "period.weekend.note": {
-        nl: "zaterdag en zondag",
-        en: "Saturday and Sunday",
     },
     "chart.totalCosts.energy": {
         nl: "Energiekosten",
