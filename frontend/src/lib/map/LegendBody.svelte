@@ -152,14 +152,15 @@
         height: 3px;
         border-radius: 1px;
     }
+    /* Both as wide as the square swatch too, so every label starts on one line. */
     .mlg__sw--triangle {
-        width: 12px;
-        height: 10px;
+        width: 13px;
+        height: 11px;
         clip-path: polygon(50% 0, 100% 100%, 0 100%);
     }
     .mlg__sw--diamond {
-        width: 12px;
-        height: 12px;
+        width: 13px;
+        height: 13px;
         clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     }
     .mlg__sw--dashed {

@@ -3224,7 +3224,7 @@
             }
             if (legendNodeCounts.hvStation) {
                 base.push({
-                    label: t("map.legend.hvStation"),
+                    label: t("map.level.hvStation"),
                     shape: "diamond",
                     color: "var(--lux-accent-strong)",
                     count: legendNodeCounts.hvStation,
