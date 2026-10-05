@@ -3014,7 +3014,7 @@
             commitFilters([...activeFilters], true)
         }}
         typeCensus={presence.types}
-        total={gcFacts.length}
+        total={presence.total}
         errorText={filterError}
         promptText={filterPrompt}
         awaitingLoop={awaitingGridLoop}

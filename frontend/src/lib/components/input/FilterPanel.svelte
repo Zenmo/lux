@@ -63,7 +63,7 @@
         selectionIds?: readonly string[]
         /** every GC class the engine reports for this dataset, with its count — measured, not assumed */
         typeCensus?: readonly (readonly [string, number])[]
-        /** how many connections the engine serves in total */
+        /** how many connections are switched on */
         total?: number
         /** the verbatim "filter gives no results" error, after a revert */
         errorText?: string | null
