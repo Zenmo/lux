@@ -1731,6 +1731,25 @@ public class EnergyModel extends Agent {
         traceln("The simulation has been looped.");
     }
 
+    /**
+     * Reset the live simulation to the run start (Jan 1st 00:00): live clock, time variables and
+     * every scope's live datasets. The live clock is driven by the service layer, which calls this
+     * when the interface asks to restart; the automatic year-end loop keeps using
+     * {@link #f_loopSimulation}, which resets the same things except the time variables (the next
+     * {@link #f_runTimestep} re-syncs those on its own).
+     *
+     * <p>What a reset does NOT do: asset states (batteries and the like keep their charge across a
+     * reset, same as the automatic loop) and the rapid-run results of the last year run, which the
+     * results column keeps drawing.
+     */
+    public void f_resetLiveSimulation() {
+        v_liveSimLoopCount++;
+        v_timeStepsElapsed = 0;
+        p_timeVariables.updateTimeVariables(0, p_timeParameters);
+        f_clearAllLiveDatasets();
+        traceln("The live simulation has been reset to the run start.");
+    }
+
     void f_clearAllLiveDatasets() {
         // Note: We don't call createNewLiveDataSets on the LiveData, that creates new references which
         // would require the results UI to reload.

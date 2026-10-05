@@ -32,6 +32,11 @@ import energy.lux.uiservices.scenarios.TripConfiguration
  *
  * All calls of the API for a specific [EnergyModel] should go through this class
  * or a subclass of [SimulationSession].
+ *
+ * Every model-touching method runs inside [LiveSimulation.whilePaused] — the same session
+ * monitor as before, plus the handshake that parks the live clock — so a live tick can never
+ * interleave one, however long the operation (a rapid run) or however deeply it rewrites the
+ * model (a scenario apply swapping [em] wholesale).
  */
 open class SimulationSession
 @JvmOverloads
@@ -44,6 +49,15 @@ constructor(
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
     @JvmField val customGcs = CustomGcService()
+
+    /**
+     * This session's live clock: the loop that ticks the live simulation at a constant pace,
+     * its pause/start/reset/speed controls, and the stream subscribers (plan 04).
+     *
+     * Constructed in the base constructor — it only stores the `this` reference and reads
+     * nothing until a control is called, so a subclass still under construction is safe.
+     */
+    @JvmField val live: LiveSimulation = LiveSimulation(this)
 
     private val resultsMapper = ResultsMapper()
 
@@ -75,7 +89,7 @@ constructor(
         request: ValuesRequest,
         recompute: Boolean,
         coopId: String? = null,
-    ): ValuesResult = synchronized(this) {
+    ): ValuesResult = live.whilePaused {
         val requestedScenarioUUID = request.scenarioUUID
         if (!requestedScenarioUUID.isNullOrBlank()) {
             val uuid = UUID.fromString(requestedScenarioUUID)
@@ -108,17 +122,17 @@ constructor(
         }
     }
 
-    open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = synchronized(this) {
+    open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = live.whilePaused {
         val name = request.name.trim()
         require(name.isNotEmpty()) { "a saved scenario needs a name" }
         if (!catalog.scenarios().hasUserScenarioRepository()) {
-            return@synchronized SaveScenarioResponse(saved = false, reason = "noUser")
+            return@whilePaused SaveScenarioResponse(saved = false, reason = "noUser")
         }
         if (!request.overwrite && catalog.scenarios().getUserSavedScenarioByName(name) != null) {
-            return@synchronized SaveScenarioResponse(saved = false, exists = true)
+            return@whilePaused SaveScenarioResponse(saved = false, exists = true)
         }
         val saved = catalog.scenarios().saveUserScenario(name, em)
-            ?: return@synchronized SaveScenarioResponse(saved = false, reason = "failed")
+            ?: return@whilePaused SaveScenarioResponse(saved = false, reason = "failed")
         scenarioUUID = saved.scenarioUUID.toString()
         SaveScenarioResponse(
             saved = true,
@@ -127,10 +141,18 @@ constructor(
         )
     }
 
-    open fun getSimulationResult(): RapidRunResult = DefaultRapidRunResult(
-        totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
-        totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
-    )
+    /**
+     * The two headline totals, read off the model — under the exclusion like every other
+     * model-touching method, so the pair cannot straddle a tick or a recompute.
+     *
+     * See [energy.lux.endpoints.RapidRunResultEndpoint].
+     */
+    open fun getSimulationResult(): RapidRunResult = live.whilePaused {
+        DefaultRapidRunResult(
+            totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
+            totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
+        )
+    }
 
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.
@@ -163,7 +185,7 @@ constructor(
 
     /** The whole area. Built by `resultsMapper`, so this payload is typed. */
     private fun modelResults(): ResultsData {
-        val results = synchronized(this) {
+        val results = live.whilePaused {
             resultsMapper.toResults(em, scenarioUUID)
         }
         return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ModelScope())
@@ -174,7 +196,7 @@ constructor(
      * computed off that same object and the connection/total cost pair the original defines only here.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
-        val results = synchronized(this) {
+        val results = live.whilePaused {
             val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
@@ -213,7 +235,7 @@ constructor(
      * through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
-        val (results, memberSlicesArray) = synchronized(this) {
+        val (results, memberSlicesArray) = live.whilePaused {
             val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
             val members = memberIds.distinct().map {
                 byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -246,7 +268,7 @@ constructor(
      *     interface still believes in after a clear
      */
     private fun namedCoopResults(coopId: String): ResultsData {
-        val (results, memberSlicesArray, memberIds) = synchronized(this) {
+        val (results, memberSlicesArray, memberIds) = live.whilePaused {
             val coop = EnergyHubInputs.getCoopByUid(em, coopId)
                 ?: throw IllegalArgumentException("unknown coop: $coopId")
             val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
@@ -316,7 +338,7 @@ constructor(
      * place, and `J_LoadDurationCurves` copies before sorting.
      */
     private fun nodeResults(gridNodeId: String): ResultsData {
-        val (results, gridNode) = synchronized(this) {
+        val (results, gridNode) = live.whilePaused {
             val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
                 ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
             val timeParameters = em.p_timeParameters
@@ -372,12 +394,12 @@ constructor(
     }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
-    open fun getResults(): ResultsResponse = synchronized(this) {
+    open fun getResults(): ResultsResponse = live.whilePaused {
         resultsMapper.toResults(em, scenarioUUID)
     }
 
     /** See [energy.lux.endpoints.ScopeEndpoint]. */
-    open fun getScope(type: ScopeType, id: String): ScopeResponse = synchronized(this) {
+    open fun getScope(type: ScopeType, id: String): ScopeResponse = live.whilePaused {
         when (type) {
             ScopeType.gc -> resultsMapper.toGcScope(em, id)
             ScopeType.node -> resultsMapper.toNodeScope(em, id)
@@ -385,7 +407,7 @@ constructor(
     }
 
     /** See [energy.lux.endpoints.CoopGetEndpoint] / [energy.lux.endpoints.CoopPostEndpoint]. */
-    open fun getCoop(ids: List<String>): CoopResponse = synchronized(this) {
+    open fun getCoop(ids: List<String>): CoopResponse = live.whilePaused {
         if (ids.isEmpty()) {
             throw IllegalArgumentException("missing ids (query ?ids=a,b or POST body {\"ids\":[...]})")
         }
@@ -397,7 +419,7 @@ constructor(
      *
      * See [energy.lux.endpoints.CapacitySharingGetEndpoint].
      */
-    open fun getCapacitySharing(): CapacitySharingState = synchronized(this) {
+    open fun getCapacitySharing(): CapacitySharingState = live.whilePaused {
         CapacitySharingMapper.state(em)
     }
 
@@ -415,7 +437,7 @@ constructor(
      * @throws CapacityCheckFailedException when the sender's capacity does not fit (answered 422)
      */
     open fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
-        synchronized(this) {
+        live.whilePaused {
             val receiving = CapacitySharingCatalog.requireGc(em, request.receivingId)
             val sending = CapacitySharingCatalog.requireGc(em, request.sendingId)
             val arrays = CapacitySharingEffects.constructCapacitySharingArrays(
@@ -453,7 +475,7 @@ constructor(
      *
      * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
      */
-    open fun clearCapacitySharingContracts(): CapacitySharingMutation = synchronized(this) {
+    open fun clearCapacitySharingContracts(): CapacitySharingMutation = live.whilePaused {
         CapacitySharingEffects.removeAllCapacitySharingContracts(em)
         markCustom()
         em.f_runRapidSimulation()
@@ -463,11 +485,11 @@ constructor(
         )
     }
 
-    open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
+    open fun getCustomGcs(id: String? = null): CustomGcResponse = live.whilePaused {
         customGcResponse(id)
     }
 
-    open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
+    open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = live.whilePaused {
         var touchedId: String? = null
         var applied: List<String> = emptyList()
         when (request.action) {
@@ -540,7 +562,7 @@ constructor(
      * @throws IllegalArgumentException for a blank id ("missing id parameter") or an id this dataset
      * does not carry ("unknown gridConnection: ...").
      */
-    open fun getCompany(id: String): CompanyResponse = synchronized(this) {
+    open fun getCompany(id: String): CompanyResponse = live.whilePaused {
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
@@ -553,7 +575,7 @@ constructor(
      *
      * See [energy.lux.endpoints.CompanyPostEndpoint].
      */
-    open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = synchronized(this) {
+    open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = live.whilePaused {
         val id = request.id
         if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
@@ -626,7 +648,7 @@ constructor(
      * See [energy.lux.endpoints.CatalogEndpoint].
      */
     @JvmOverloads
-    open fun getCatalog(coopId: String? = null): CatalogResponse = synchronized(this) {
+    open fun getCatalog(coopId: String? = null): CatalogResponse = live.whilePaused {
         // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
         // way of looking at the model, so it keeps every page.
         val coop = customCoop()
@@ -701,7 +723,7 @@ constructor(
      * @return the id the interface then names this selection by
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
-    open fun configureFilterCoop(ids: List<String>): String = synchronized(this) {
+    open fun configureFilterCoop(ids: List<String>): String = live.whilePaused {
         val byId = em.f_getAllGridConnections().associateBy { it.p_gridConnectionID }
         val members = ids.distinct().map {
             byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -719,12 +741,12 @@ constructor(
      * one each later `f_updateActiveAssetsMetaData` keeps refreshing. A coop is a scope, not a container,
      * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
      */
-    open fun clearFilterCoop(): Unit = synchronized(this) {
+    open fun clearFilterCoop(): Unit = live.whilePaused {
         removeCustomCoop()
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
-    open fun getEnergyHub(): EnergyHubState = synchronized(this) { energyHubState() }
+    open fun getEnergyHub(): EnergyHubState = live.whilePaused { energyHubState() }
 
     /**
      * Put a hub together from the connections a user picked. Re-configuring replaces the previous hub; the
@@ -732,7 +754,7 @@ constructor(
      *
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
-    open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
+    open fun configureEnergyHub(ids: List<String>): EnergyHubState = live.whilePaused {
         // The old coop comes off first, so the model never carries two. That does mean a refused hub takes
         // the previous one down with it, which is the price of the one-coop rule.
         removeCustomCoop()
@@ -752,7 +774,7 @@ constructor(
      *
      * Only ever because the interface asked; a model swap no longer needs it.
      */
-    open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
+    open fun clearEnergyHub(): EnergyHubState = live.whilePaused {
         removeCustomCoop()
         energyHubState()
     }
@@ -765,13 +787,35 @@ constructor(
         return EnergyHubState(coopId = coop.p_uid)
     }
 
+    // ------------------------------------------------------------------ the live simulation
+
+    /** See [energy.lux.endpoints.LiveStartEndpoint]. */
+    open fun startLiveSimulation(): LiveState = live.start()
+
+    /** See [energy.lux.endpoints.LivePauseEndpoint]. */
+    open fun pauseLiveSimulation(): LiveState = live.pause()
+
+    /** See [energy.lux.endpoints.LiveRestartEndpoint]. */
+    open fun restartLiveSimulation(): LiveState = live.restart()
+
+    /**
+     * See [energy.lux.endpoints.LiveSpeedEndpoint].
+     *
+     * @throws IllegalArgumentException when the number is not positive and finite
+     */
+    open fun setLiveSimulationSpeed(secondsPerSimulatedDay: Double): LiveState =
+        live.setSecondsPerSimulatedDay(secondsPerSimulatedDay)
+
+    /** See [energy.lux.endpoints.LiveStateEndpoint]. */
+    open fun getLiveSimulationState(): LiveState = live.getState()
+
     /** See [energy.lux.endpoints.GeoEndpoint]. */
-    open fun getGeo(): GeoResponse = synchronized(this) {
+    open fun getGeo(): GeoResponse = live.whilePaused {
         geoPayload()
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. */
-    open fun getBuildings3d(): Buildings3dResponse = synchronized(this) {
+    open fun getBuildings3d(): Buildings3dResponse = live.whilePaused {
         buildings3dPayload()
     }
 

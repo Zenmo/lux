@@ -15,6 +15,11 @@ import energy.lux.endpoints.EnergyHubGetEndpoint
 import energy.lux.endpoints.EnergyHubPostEndpoint
 import energy.lux.endpoints.FilterCoopPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
+import energy.lux.endpoints.LivePauseEndpoint
+import energy.lux.endpoints.LiveRestartEndpoint
+import energy.lux.endpoints.LiveSpeedEndpoint
+import energy.lux.endpoints.LiveStartEndpoint
+import energy.lux.endpoints.LiveStateEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ResultsEndpoint
@@ -118,6 +123,11 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, FilterCoopPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ScenarioSavePostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveStartEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LivePauseEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveRestartEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveSpeedEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveStateEndpoint()),
                 orElse bind fallback,
             )
         )
