@@ -460,11 +460,6 @@ export const LABELS = {
         nl: "Selecteer een buurt",
         en: "Select a neighbourhood",
     },
-    /** remake — button_manualFilterSelection turns the forced-click message on with this text */
-    "filter.prompt.manual": {
-        nl: "(De)Selecteer gebouwen",
-        en: "(De)select buildings",
-    },
     /** remake — f_applyFilter error screen when a non-interactive filter returns zero */
     "filter.error.noResults": {
         nl: "Geselecteerde filter geeft geen resultaten. De filter is gedeactiveerd.",

@@ -251,11 +251,6 @@
             {t("filter.button.clearManual")}
         </button>
     </div>
-    {#if manualMode}
-        <p class="fp__prompt" data-testid="filter-manual-hint">
-            {t("filter.prompt.manual")}
-        </p>
-    {/if}
     {#if pickers.manualSelected.length || pickers.manualDeselected.length}
         <p class="fp__hint" data-testid="filter-manual-counts">
             {tf("filter.status.manualCount", {

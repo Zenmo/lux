@@ -54,7 +54,8 @@ export interface FilterDef {
     /** Interactive filters are driven by a map picker and may legally return zero connections — they show
      *  a forced-click prompt instead of the "filter gives no results" error. */
     readonly interactive: boolean
-    /** the forced-click prompt of an interactive filter with an empty picker set */
+    /** the forced-click prompt of an interactive filter with an empty picker set; the manual selection
+     *  has none */
     readonly promptKey: LabelKey | null
     /** one line: what the predicate reads, or exactly which field is missing */
     readonly noteKey: LabelKey
@@ -169,7 +170,7 @@ export const FILTER_REGISTRY: readonly FilterDef[] = [
         origin: "remake",
         dataSource: "engine",
         interactive: true,
-        promptKey: "filter.prompt.manual",
+        promptKey: null,
         noteKey: "filter.option.manual.note",
         threshold: null,
     },
@@ -636,7 +637,6 @@ export function applyFilters(
             }
             selected = out.filter((fact) => !manualDes.has(fact.id))
             if (manualSel.size === 0 && !stacking) {
-                promptKey = def.promptKey
                 canReturnZero = true
             }
         } else if (def.dataSource === "blocked") {

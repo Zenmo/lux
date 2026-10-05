@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1035,
-  "digest": "d515e8b6c2ecf7d63c5f838c52b7854126cebdcc865706700ee2c74d1a9135e9",
+  "rowCount": 1034,
+  "digest": "e132581ccca53b7000cc1ebc0c5fa98bb309a6767e2902b7b6152781c722ac85",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -99,7 +99,6 @@
     "filter.overlay.blockExplanation": "87e018457456c573714f6a4dfea6e17a6ddd5ea521d224cecdc22dedd7ff18cc",
     "filter.prompt.loop": "8ce3ab4718ef0b612a17cdb7557a5d6b0caa534194c71e341c4f19981a9370eb",
     "filter.prompt.neighbourhood": "727940af0b2cee2591b68f5c8c844d024c2dbf08d774ef9452ccd81ce370b1b4",
-    "filter.prompt.manual": "4ff16251f81b52436b66e51758f8f2c71f85df2f72d081b2712f1b241a209fde",
     "filter.error.noResults": "6b6de66436b0788ca1fbcc62dea6994cd94b19da8822e35c2b6692c2bc7891dd",
     "filter.status.loopOne": "d5bd2fa64a3ef0bd7593ff59f1f8b22023d243f7ec91a9a6dfe2e077fec211ae",
     "filter.status.loopMany": "6868f8c3391c932091511a27a3ca262061444c8253b2e190a23efcf82dd5d8a4",
