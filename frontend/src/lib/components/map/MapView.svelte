@@ -29,7 +29,6 @@
         setRoofSun,
         setRoofColors,
         roofHeights,
-        ROOF_LAYER_ID,
     } from "../../map/roofs.js"
     // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
     // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
@@ -339,8 +338,8 @@
     // basemap swap re-inserts the raster under them, not over them.
     const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
     const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
-    // The transformers must always stay on top — see `raiseMarkers()`, since the 3D+ roof layer is
-    // added after them and would otherwise cover them.
+    // The transformers must always stay on top — see `raiseMarkers()`, since other layers are added after
+    // them and would otherwise cover them.
     const MARKER_LAYERS = ["grid-nodes", "grid-nodes-line"]
 
     // Minimal inline style: a flat LUX background so 'load' fires immediately (independent of the network);
@@ -1451,6 +1450,7 @@
                 },
             }
         })
+        raiseMarkers()
     }
     function refreshChargers() {
         geojsonSource("chargers")?.setData(chargersFC(chargers))
@@ -1565,9 +1565,14 @@
             if (!layerClickAllowed("asset")) {
                 return
             }
+            if (transformerTakesClick(e)) {
+                return
+            }
             markNetHit(e) // the background click below must not clear this selection again
             onselect?.(String(id))
         })
+        // The shapes were just added on top of everything; the transformers belong above them.
+        raiseMarkers()
     }
     function refreshGisAssets() {
         if (!map.getSource("gis-assets")) {
@@ -1668,6 +1673,9 @@
             // 'neighbourhood', not 'asset': while a custom GC is being drawn a buurt click does nothing, exactly
             // like a building click. Only the REMOVE mode's own asset shapes stay clickable there.
             if (!layerClickAllowed("neighbourhood")) {
+                return
+            }
+            if (transformerTakesClick(e)) {
                 return
             }
             markNetHit(e) // the background click below must not clear this selection again
@@ -2165,6 +2173,7 @@
                 "circle-stroke-color": tok("--lux-on-accent", "#ffffff"),
             },
         })
+        raiseMarkers()
     }
 
     function refreshDrawing() {
@@ -2189,6 +2198,16 @@
         }
         return (
             (drawing?.phase ?? "polygon") === "transformer" && layer === "node"
+        )
+    }
+
+    /** A click on a transformer selects the transformer, whatever shape lies under it. */
+    function transformerTakesClick(e: maplibregl.MapMouseEvent) {
+        return (
+            layerClickAllowed("node")
+            && !!map.getLayer("grid-nodes")
+            && map.queryRenderedFeatures(e.point, { layers: ["grid-nodes"] })
+                .length > 0
         )
     }
 
@@ -2224,6 +2243,9 @@
                 return
             }
             if (!layerClickAllowed("building")) {
+                return
+            }
+            if (transformerTakesClick(e)) {
                 return
             }
             markNetHit(e)
@@ -2274,19 +2296,19 @@
     // View: 2D (flat), 3D (extrusion + isometric tilt), 3D+ (real LoD2.2 roofs).
     let roofsOn = false
     /**
-     * Puts the point layers back on top after a 3D+ mount.
+     * Puts the point layers back on top, so a transformer is never hidden under another shape.
      *
-     * Why this is needed: the roof layer is `renderingMode: '3d'` and is added at the back of the style
-     * (roofs.js) — deliberately, since ground shapes shouldn't sit over a building. But that also puts the
-     * roofs above the point layers, which need to stay on top. MapLibre draws everything after the first 3D
-     * layer without a depth test, purely in style order, so "on top" here literally means "later in the
-     * list" — without this, the selection ring would disappear under the roof in 3D.
+     * Why this is needed: style order is draw order, and a layer added later lands on top of the ones
+     * before it. The asset shapes, the public chargers and the 3D+ roofs are all added after the point
+     * layers, so each of them calls this once it is on the map. The roof layer is `renderingMode: '3d'`;
+     * MapLibre draws everything after the first 3D layer without a depth test, purely in style order, so
+     * "on top" here literally means "later in the list".
      *
-     * `moveLayer(id)` with no second argument puts a layer at the back; iterating in source order keeps
-     * their relative stacking intact (ring below transformer node).
+     * `moveLayer(id)` with no second argument puts a layer at the back of the list, which is the top of
+     * the map.
      */
     function raiseMarkers() {
-        if (!map || !map.getLayer(ROOF_LAYER_ID)) {
+        if (!map) {
             return
         }
         for (const id of MARKER_LAYERS) {

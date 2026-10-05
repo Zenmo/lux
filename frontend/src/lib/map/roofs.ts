@@ -47,9 +47,7 @@ import type { Buildings3dResponse } from "lux-shared"
 
 // three.js is heavy (~600 kB) and only needed for 3D+, so it is lazy-loaded (its own chunk) the first
 // time someone picks 3D+. That keeps the app's first paint light.
-/** Id of the roof layer. Exported so MapView can tell whether it is mounted (see raiseMarkers). */
-export const ROOF_LAYER_ID = "bag-roofs"
-const LAYER_ID = ROOF_LAYER_ID
+const LAYER_ID = "bag-roofs"
 let curLayer: any = null
 let curDataset: string | null = null
 // Held as `any` on purpose, though @types/three does provide the real module type: typing it makes every
