@@ -1351,7 +1351,10 @@
     // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
     function onFilterMapClick(click: any) {
         if (manualMode) {
-            let ids = clickedConnIds(click)
+            // A connection that is switched off cannot be selected, so a click leaves it out.
+            let ids = clickedConnIds(click).filter((id: string) =>
+                gcIds.has(id),
+            )
             // While a hub is being put together, clicking a house does nothing. The click is dropped here
             // rather than filtered later, so the building never lights up as selected.
             if (hubSelectionMode) {
