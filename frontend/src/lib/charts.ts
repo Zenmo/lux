@@ -1130,63 +1130,6 @@ export function yearBalanceOption(
     }
 }
 
-// Typical-week production vs consumption (672 pts). Series differ by SHAPE: production solid, consumption dashed.
-export function weekOption(week: WeekSlice | undefined | null) {
-    const production = (week?.production_kW || []).map((value, i) => [
-        i * 0.25,
-        value,
-    ])
-    const consumption = (week?.consumption_kW || []).map((value, i) => [
-        i * 0.25,
-        value,
-    ])
-    const days = ["ma", "di", "wo", "do", "vr", "za", "zo"]
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            max: 168,
-            interval: 24,
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (hour: number) =>
-                    days[Math.round(hour / 24) % 7] || "",
-            },
-        },
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: [
-            {
-                name: t("chart.series.production"),
-                type: "line",
-                data: production,
-                showSymbol: false,
-                lineStyle: { width: 1.8, color: cssVar("--dv-cat-1") },
-            },
-            {
-                name: t("chart.series.consumption"),
-                type: "line",
-                data: consumption,
-                showSymbol: false,
-                lineStyle: {
-                    width: 1.8,
-                    color: cssVar("--dv-cat-4"),
-                    type: "dashed",
-                },
-            },
-        ],
-    }
-}
-
 // ChartSankey — the whole-area energy flow diagram. An edge is drawn only when its value exceeds a 0.001 MWh
 // threshold; nodes appear only if an edge touches them. Node ids stay English/internal; the displayed name
 // comes from the string table.
@@ -2545,10 +2488,9 @@ const num = (value: number | null | undefined): number =>
 
 /**
  * PROFIELEN as the original splits it: not one chart with two lines, but TWO stacked charts — "Consumptie"
- * on top, "Productie" under it — over the same representative week `weekOption` plots as a pair. Same numbers,
- * same WeekSlice; only the split is new.
+ * on top, "Productie" under it — over the same week. Same numbers, same WeekSlice; only the split is new.
  * Shape, not colour, keeps them apart when they are read one under the other: productie draws solid,
- * consumptie dashed — exactly the convention weekOption already uses (DESIGN.md §0.3).
+ * consumptie dashed (DESIGN.md §0.3).
  */
 export function weekSeriesOption(
     week: WeekSlice | undefined | null,
@@ -2942,29 +2884,11 @@ export function weekDaySlice(
  * THE AXIS OF A ONE-DAY WINDOW. `startHour` is that day's own start in the year, so the ticks can say WHICH
  * day this is — "wo 12 mrt 06:00" rather than the bare "06:00" the peak-day charts used to print, which told
  * the reader the clock and left the date to the Periode cell three panels away.
- *
- * `null` means the caller cannot say where in the year its day sits — the per-connection panels draw a week
- * slice the payload gives no date for — and then the axis keeps the plain clock it always had. A day with no
- * date is better than a wrong one.
  */
 function dayAxis(
-    startHour: number | null = null,
+    startHour: number,
     range?: { min: number; max: number } | null,
 ) {
-    if (startHour == null) {
-        return {
-            type: "value",
-            min: 0,
-            max: 24,
-            interval: 6,
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (hour: number) => `${pad2(Math.round(hour))}:00`,
-            },
-        }
-    }
     return windowAxis(startHour, 24, range)
 }
 
@@ -2975,57 +2899,17 @@ function dayOrigin(weekStartHour: number, dayIndex: number): number {
 
 /**
  * x-step from the series length: a day slice always covers exactly 24 h, so 24/length is the true resolution.
- * `origin` is the hour of the year this day starts at — see windowAxis; 0 for callers that don't know it.
+ * `origin` is the hour of the year this day starts at — see windowAxis.
  */
 function dayXY(
     values: number[] | null | undefined,
-    origin = 0,
+    origin: number,
 ): Array<[number, number]> {
     const safeValues = values || []
     const resolution = safeValues.length ? 24 / safeValues.length : 0.25
     return safeValues.map(
         (value, i) => [origin + i * resolution, value] as [number, number],
     )
-}
-
-/** Production vs. consumption over one day — the day counterpart of weekOption, same shape convention. */
-export function dayOption(
-    week: WeekSlice | undefined | null,
-    dayIndex: number,
-) {
-    const slice = weekDaySlice(week, dayIndex)
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: dayAxis(),
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: [
-            {
-                name: "productie",
-                type: "line",
-                data: dayXY(slice.production_kW),
-                showSymbol: false,
-                lineStyle: { width: 1.8, color: cssVar("--dv-cat-1") },
-            },
-            {
-                name: "verbruik",
-                type: "line",
-                data: dayXY(slice.consumption_kW),
-                showSymbol: false,
-                lineStyle: {
-                    width: 1.8,
-                    color: cssVar("--dv-cat-4"),
-                    type: "dashed",
-                },
-            },
-        ],
-    }
 }
 
 /** One series over one day — the day counterpart of weekSeriesOption (Consumptie on top, Productie below). */
@@ -3176,83 +3060,6 @@ export function windowBalanceOption(
                 },
                 ...capData,
             ]),
-        ],
-    }
-}
-
-/**
- * One day from the net-electricity balance, from an absolute quarter-hour index. Same sign convention as the
- * year balance: below zero = feed-in, above zero = offtake, meaning via position + tooltip text, not colour.
- */
-export function dayBalanceOption(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-    startIndex: number,
-) {
-    const balance = yearBalance_kW || []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const perDay = Math.round(24 / resolution)
-    const from = Math.max(
-        0,
-        Math.min(startIndex, Math.max(0, balance.length - perDay)),
-    )
-    const points = dayXY(balance.slice(from, from + perDay))
-    const green = cssVar("--dv-batt")
-    const red = cssVar("--dv-cap")
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(60), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (params: Array<{ value: [number, number] }>) => {
-                const hour = params[0].value[0]
-                // both series are clamped; the non-zero one is the true value at this quarter-hour
-                const kW = params.reduce(
-                    (acc, point) =>
-                        Math.abs(point.value[1]) > Math.abs(acc)
-                            ? point.value[1]
-                            : acc,
-                    0,
-                )
-                const hourStr = String(Math.floor(hour)).padStart(2, "0")
-                const minuteStr = String(Math.round((hour % 1) * 60)).padStart(
-                    2,
-                    "0",
-                )
-                return `${hourStr}:${minuteStr}<br/>${Math.round(kW)} kW (${kW < 0 ? "teruglevering" : "afname"})`
-            },
-        },
-        xAxis: dayAxis(),
-        yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
-        series: [
-            {
-                name: "teruglevering",
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.min(y, 0)]),
-                lineStyle: { width: 0.8, color: green },
-                areaStyle: { color: green, opacity: 0.55 },
-                markLine: {
-                    symbol: "none",
-                    silent: true,
-                    lineStyle: {
-                        color: cssVar("--lux-border-strong"),
-                        width: 1,
-                    },
-                    data: [{ yAxis: 0 }],
-                    label: { show: false },
-                },
-            },
-            {
-                name: "afname",
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.max(y, 0)]),
-                lineStyle: { width: 0.8, color: red },
-                areaStyle: { color: red, opacity: 0.5 },
-            },
         ],
     }
 }

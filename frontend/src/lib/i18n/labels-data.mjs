@@ -1692,14 +1692,6 @@ export const LABELS = {
         nl: "daggemiddelde",
         en: "daily average",
     },
-    "chart.series.production": {
-        nl: "productie",
-        en: "production",
-    },
-    "chart.series.consumption": {
-        nl: "verbruik",
-        en: "consumption",
-    },
     "chart.sankey.ownGeneration": {
         nl: "eigen opwek",
         en: "own generation",
