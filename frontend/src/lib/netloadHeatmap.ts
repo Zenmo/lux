@@ -10,8 +10,7 @@
 // rule — just a net quantity instead of the largest individual flow. The "Max value" scale is unaffected
 // by this: its own reference is derived from the same net series either way.
 //
-// The fixed days-per-month table intentionally has no leap-year logic (February is always 28), matching
-// `monthlyBalanceBuckets` in charts.ts.
+// The fixed days-per-month table intentionally has no leap-year logic (February is always 28).
 
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
@@ -478,6 +477,10 @@ export function heatBandsPresent(
 /** How a cell carries its text: the sign (colorblind fallback) or the full value. */
 export type HeatCellText = "sign" | "value"
 
+// --lux-text-xs is the type scale's floor and the whole scale this canvas gets: ECharts cannot read a
+// custom property, so the token is resolved here, and every label in the option below uses it as-is.
+// Nothing derives a smaller size from it (the cell labels and axis ticks used to, at xs-3 and xs-2,
+// which put chart text at 9-10px); a label that will not fit is hidden by heatCellTextFits, not shrunk.
 function chartFont(): number {
     const parsed = parseFloat(cssVar("--lux-text-xs") || "")
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 12
@@ -511,15 +514,20 @@ export function heatCellWidth(widthPx: number): number {
 
 /**
  * Does the requested text still fit in a cell? One rule shared by the option builder and the component,
- * so the component's text-mode toggle is never a dead control. A sign is one character (>= 13px); a value
- * like "-20.3 MW" needs upward of forty.
+ * so the component's text-mode toggle is never a dead control. A sign is one character (>= 14px); a value
+ * like "-20.3 MW" needs upward of fifty-three.
+ *
+ * Both thresholds are measured against --lux-text-xs, which is what chartFont() now returns for cell
+ * labels too. They were 13 and 40 while the labels were drawn at xs-3 (9px); scaled by 12/9 that is
+ * 17 and 53. The sign keeps the tighter 14 because a "+" is far narrower than the ".3 MW" the value
+ * threshold has to clear, and 17 would switch the sign off on panels where it still reads fine.
  */
 export function heatCellTextFits(
     widthPx: number,
     cellText: HeatCellText,
 ): boolean {
     const cellWidth = heatCellWidth(widthPx)
-    return cellText === "value" ? cellWidth >= 40 : cellWidth >= 13
+    return cellText === "value" ? cellWidth >= 53 : cellWidth >= 14
 }
 
 /**
@@ -579,7 +587,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
                 label: {
                     show: showText,
                     color: heatCellTextIsDark(fill) ? "#1d1d1b" : "#ffffff",
-                    fontSize: Math.max(9, fontSize - 3),
+                    fontSize,
                     formatter: () =>
                         cellText === "value"
                             ? `${cell.value_kW < 0 ? "-" : "+"}${fmtCompact(Math.abs(cell.value_kW))}`
@@ -656,8 +664,10 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             axisTick: { show: false },
             axisLabel: {
                 color: faint,
-                fontSize: Math.max(9, fontSize - 2),
-                interval: cellWidth >= 16 ? 0 : 1,
+                fontSize,
+                // Every hour, or every other one. 20, up from 16: the threshold has to clear a
+                // two-digit hour at --lux-text-xs, and these ticks used to be drawn at xs-2.
+                interval: cellWidth >= 20 ? 0 : 1,
             },
             splitArea: { show: false },
         },
@@ -668,7 +678,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             inverse: true,
             axisLine: { lineStyle: { color: border } },
             axisTick: { show: false },
-            axisLabel: { color: faint, fontSize: Math.max(9, fontSize - 2) },
+            axisLabel: { color: faint, fontSize },
             splitArea: { show: false },
         },
         // Required for a heatmap series (see the function doc above); invisible, colors follow the same ramp.

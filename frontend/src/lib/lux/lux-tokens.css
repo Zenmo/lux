@@ -8,12 +8,6 @@
    - .lux-root zonder attribuut = dark (default voor kaart-app).
    ============================================================ */
 
-/* ---- Fonts — the two Holon brand faces (plan letter F2, Auke 26 Jul: "these are our fonts")
-       plus Source Sans 3 for body and UI text (Auke, 27 juli: "er zijn maar drie fonts").
-       Family names below are the binaries' REAL internal names, read from their name table:
-       HolonBLOCK2CAPS (OTTO/CFF, Regular, v1.006) and HOLONline2 (OTTO/CFF, Regular, v1.006).
-       Provenance, hashes and the v1-vs-v2 comparison: fonts/PROVENANCE.txt.
-       The v1 pair (HolonBLOCK.otf 16,960 B / HOLONline.otf 35,956 B) was retired here; git history keeps it. ---- */
 @font-face {
     font-family: "HolonBLOCK2CAPS";
     src: url("fonts/HolonBLOCK2CAPS.otf") format("opentype");
@@ -28,42 +22,23 @@
     font-style: normal;
     font-display: swap;
 }
-/* Source Sans 3, Adobe's variable release (SIL OFL 1.1). ONE file per style covers the whole
-   200-900 weight range, so `font-weight: 200 900` is not a claim about a static face: it tells the
-   browser this binary can render any weight in that span. Only the upright is preloaded in
-   index.html; the italic loads on demand, because the UI hardly uses it. */
-@font-face {
-    font-family: "Source Sans 3";
-    src: url("fonts/SourceSans3VF-Upright.woff2") format("woff2");
-    font-weight: 200 900;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: "Source Sans 3";
-    src: url("fonts/SourceSans3VF-Italic.woff2") format("woff2");
-    font-weight: 200 900;
-    font-style: italic;
-    font-display: swap;
-}
 
 /* ============================================================
    THEMA-ONAFHANKELIJKE TOKENS
    ============================================================ */
 .lux-root,
 [data-theme] {
-    /* Typografie — THREE families since 27 juli, on Auke's ask ("er moeten maar drie fonts zijn:
-     HolonBLOCK, HOLONline en Source Sans 3"): display = HolonBLOCK2CAPS, koppen = HOLONline2,
-     body + UI = Source Sans 3 (Adobe's variable release, SIL OFL 1.1, shipped from fonts/ — no CDN).
-     Before this it was two families and body text was HOLONline2 as well; the brand face is a
-     display letter and was never drawn for long UI text. Mulish is still GONE (letter F2) — it was
-     removed on 26 juli and Source Sans 3 does not bring it back: it is a self-hosted OFL font, not
-     a Google-hosted fallback. The display and heading lines below are unchanged. */
+    /* Typografie — TWO families, the two Holon faces, and there is no third. HOLONline2 carries body
+     and headings both; HolonBLOCK2CAPS is the display letter. No monospace token: nothing in the app
+     set numbers in mono, and a mono stack is by definition a non-Holon face, so it was dropped
+     rather than left standing as an invitation (app.css points Tailwind's `font-mono` at the body
+     font, so a stray utility cannot escape the two faces either).
+     Every UI font-family MUST resolve to one of these two vars — no literal family names in
+     component CSS, no `serif`/`system-ui`/`monospace` keywords beyond the fallback below. */
     --lux-font-display:
         "HolonBLOCK2CAPS", sans-serif; /* alleen grote titels, 3-5 woorden */
     --lux-font-heading: "HOLONline2", sans-serif; /* sectiekoppen */
-    --lux-font-body: "Source Sans 3", sans-serif; /* alle UI- en bodytekst */
-    --lux-font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", monospace;
+    --lux-font-body: "HOLONline2", sans-serif; /* alle UI- en bodytekst */
 
     --lux-text-xs: 12px; /* badges, asissen — NOOIT kleiner dan 12px */
     --lux-text-sm: 13px; /* secundaire regels, metadata */

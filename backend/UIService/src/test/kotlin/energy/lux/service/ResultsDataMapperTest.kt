@@ -52,13 +52,6 @@ class ResultsDataMapperTest {
             feedinCapacityKnown = false,
             peakDelivery_kW = 9.0,
         ),
-        batteries = BatteriesDto(
-            capacity_MWh = 2.5,
-            cyclesTotal = 120.0,
-            lifetime_yr = null,
-            summerWeek = BatteryWeekDto(label = "piekweek", soc_fr = listOf(0.5)),
-            winterWeek = null,
-        ),
         co2 = Co2Dto(
             carriers = listOf(Co2CarrierDto(carrier = "ELECTRICITY", monthly_kg = listOf(1.0, 2.0), total_kg = 3.0)),
         ),
@@ -90,8 +83,6 @@ class ResultsDataMapperTest {
             CarrierBalanceDto(carrier = "ELECTRICITY", series_kW = listOf(10.0, -5.0, 0.0), resolution_h = 0.25),
             CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
         ),
-        gto = GtoDto(scope = "MODEL", memberCount = 7, gtoDelivery_kW = 900.0),
-        gelijktijdigheid = GelijktijdigheidDto(import_MWh = 500.0, batteryPresent = true),
         gridConnections = listOf(
             ResultsGridConnectionDto(id = "GC-1", scope = "GRIDCONNECTION", active = true, type = "Company", peakDelivery_kW = 42.0),
             ResultsGridConnectionDto(id = "GC-2", scope = "GRIDCONNECTION", active = false),
@@ -119,9 +110,6 @@ class ResultsDataMapperTest {
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
-        assertEquals(2.5, results.batteries?.capacity_MWh)
-        assertEquals("piekweek", results.batteries?.summerWeek?.label)
-        assertNull(results.batteries?.winterWeek)
         assertEquals("ELECTRICITY", results.co2?.carriers?.single()?.carrier)
         assertEquals(3.0, results.co2?.carriers?.single()?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
@@ -142,8 +130,6 @@ class ResultsDataMapperTest {
         assertEquals(listOf(10.0, -5.0, 0.0), results.carrierBalances[0].series_kW.toList())
         assertEquals(0.25, results.carrierBalances[0].resolution_h)
         assertEquals(24.0, results.carrierBalances[1].resolution_h)
-        assertEquals(7, results.gto?.memberCount)
-        assertTrue(results.gelijktijdigheid?.batteryPresent == true)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
         assertEquals(42.0, results.gridConnections[0].peakDelivery_kW)
         assertNull(results.gridConnections[1].peakDelivery_kW)
@@ -160,11 +146,8 @@ class ResultsDataMapperTest {
         assertEquals(0, results.assetFlows.size)
         assertEquals(0, results.carrierBalances.size)
         assertNull(results.timeParameters.startYear)
-        assertNull(results.batteries)
         assertNull(results.co2)
         assertNull(results.costs)
-        assertNull(results.gto)
-        assertNull(results.gelijktijdigheid)
         assertNull(results.kpis.totalElectricityConsumed_MWh)
         assertNull(results.netLoad.total.kW)
         assertEquals(0.0, results.netLoad.total.hours)
@@ -176,8 +159,8 @@ class ResultsDataMapperTest {
         val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
-        // A single connection cannot answer GTO, and carries no connection table.
-        assertEquals(listOf("gto", "gridConnections"), results.scope.notApplicable.toList())
+        // A single connection carries no connection table.
+        assertEquals(listOf("gridConnections"), results.scope.notApplicable.toList())
     }
 
     @Test

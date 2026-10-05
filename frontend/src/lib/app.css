@@ -65,13 +65,21 @@
      which is what we want, circles stay circles.) */
     --radius: 4px 0 4px 4px;
 
-    /* Fonts */
+    /* Fonts — the two Holon faces, via the three LUX roles. There is no mono token any more, but
+     `font-mono` and `font-sans` are utilities Tailwind v4 resolves from its OWN defaults when the
+     theme is silent, so dropping the key would not remove them — it would leave them pointing at
+     ui-monospace / system-ui. Pinning both at the body font is what actually makes the two faces
+     inescapable: a stray `font-mono` renders in HOLONline instead of silently leaving the system. */
     --font-display: var(--lux-font-display);
     --font-heading: var(--lux-font-heading);
     --font-body: var(--lux-font-body);
-    --font-mono: var(--lux-font-mono);
+    --font-mono: var(--lux-font-body);
+    --font-sans: var(--lux-font-body);
 
-    /* Type scale — LUX px overrides Tailwind's rem defaults (text-base = 15px, never < 12px). */
+    /* Type scale — LUX px overrides Tailwind's rem defaults (text-base = 15px, never < 12px).
+     12px is a hard floor, not a guideline: there is no step below --lux-text-xs and components must
+     not invent one. Arbitrary sizes (`text-[11px]`, `font-size: 11px`) are the thing this bridge
+     exists to make unnecessary — grep confirms none ship. */
     --text-xs: var(--lux-text-xs);
     --text-sm: var(--lux-text-sm);
     --text-base: var(--lux-text-base);

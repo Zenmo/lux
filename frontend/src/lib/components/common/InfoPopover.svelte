@@ -104,7 +104,7 @@
     onclick={toggle}
     aria-expanded={open}
     aria-label={tf("info.button.explain", { title })}
-    class="grid h-6 w-6 shrink-0 place-items-center cursor-pointer rounded-full border border-border text-faint transition hover:border-accent hover:text-accent {open
+    class="grid h-6 w-6 shrink-0 place-items-center cursor-pointer rounded-full text-faint transition hover:border-accent hover:text-accent {open
         ? 'border-accent text-accent'
         : ''}"
 >

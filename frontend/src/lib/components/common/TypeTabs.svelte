@@ -13,7 +13,7 @@
     export interface TypeTab {
         /** What `onpick` hands back — the caller's own id for this tab. */
         readonly id: string
-        /** Which of the four looks it wears (icon + colour): electricity | warmte | mobility | ehub. */
+        /** Which look it wears (icon + colour): electricity | warmte | mobility | ehub | connection. */
         readonly type: string
         readonly label: string
         /** Rendered, but announced as unavailable — never hidden (a missing button explains nothing). */
@@ -130,6 +130,7 @@
     .type__label {
         text-align: center;
         overflow-wrap: anywhere;
+        font-weight: normal;
     }
     /* "There is something in here" — visible from any other tab, with a ring so it reads on the active
      fill as well as on the groove. The word behind it is .type__sr, never colour alone. */
@@ -169,7 +170,8 @@
     .type[data-type="mobility"] .type__icon {
         color: var(--lux-type-transport);
     }
-    .type[data-type="ehub"] .type__icon {
+    .type[data-type="ehub"] .type__icon,
+    .type[data-type="connection"] .type__icon {
         color: var(--lux-accent);
     }
 
@@ -191,7 +193,8 @@
     .type[data-type="mobility"][aria-selected="true"] {
         background: var(--lux-type-transport);
     }
-    .type[data-type="ehub"][aria-selected="true"] {
+    .type[data-type="ehub"][aria-selected="true"],
+    .type[data-type="connection"][aria-selected="true"] {
         background: var(--lux-type-ehub);
     }
 </style>

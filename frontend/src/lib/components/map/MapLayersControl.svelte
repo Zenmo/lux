@@ -403,15 +403,18 @@
     .lyr {
         --lyr-btn: var(--lux-map-layer-btn);
         --lyr-gap: var(--lux-space-2);
-        /* One step under --lux-text-xs (12px), whose "never smaller" rule is meant for body text; these
-       are picture captions, and each is also its tile's `title`. */
-        --lyr-text: 11px;
-        /* 74 = 66px of text + the tile's 2 * 4px. 66 fits the widest word these labels have,
-       "consumption", at its BOLD 64.2px — the weight the chosen tile takes, so sizing to the regular
-       60.4px would re-wrap it to a third row in a two-row box. */
-        --lyr-tile: 74px;
-        /* 40 + 2 + 27 = 69 of the 70px an 80px strip holds inside its border and padding. */
-        --lyr-line: 13px;
+        /* The type scale's floor, like every other caption. This used to be 11px on the argument that
+       "never smaller than 12px" only governs body text; the scale has no step below --lux-text-xs,
+       so the three numbers under it are sized off the token instead of the exception. */
+        --lyr-text: var(--lux-text-xs);
+        /* 78 = 70px of text + the tile's 2 * 4px. 70 fits the widest word these labels have,
+       "consumption", at its BOLD 70.0px (64.2px at the old 11px, scaled by 12/11) — the weight the
+       chosen tile takes, so sizing to the regular would re-wrap it to a third row in a two-row box. */
+        --lyr-tile: 78px;
+        /* 38 + 2 + 29 = 69 of the 70px an 80px strip holds inside its border and padding — the same
+       1px of slack the 11px layout had. The picture gives up the 2px the taller name row costs;
+       the strip height (--lyr-btn) does not move. */
+        --lyr-line: 14px;
         position: fixed;
         left: var(--lux-space-3);
         bottom: var(--lux-space-3);
@@ -593,12 +596,13 @@
         outline: 2px solid var(--lux-focus);
         outline-offset: -2px;
     }
-    /* 40, down from 44: what the second name row costs, less what --lyr-text gives back. */
+    /* 38: 44 less what the second name row costs, less the 2px that row took again when --lyr-text
+     went up to the 12px floor. Both strips' pictures, so the pitch stays even. */
     .lyr__pic {
         position: relative;
         flex: none;
-        width: 40px;
-        height: 40px;
+        width: 38px;
+        height: 38px;
         overflow: hidden;
         border: 2px solid var(--lux-border);
         border-radius: var(--lux-radius-sm);
@@ -614,8 +618,8 @@
     .lyr__name {
         display: block;
         width: 100%;
-        /* +1px: two 13px line boxes measure 27, not 26, and without the allowance the rounding cuts the
-       descender off the p in "consumptie". */
+        /* +1px: two line boxes round up past 2 * --lyr-line (at 13px they measured 27, not 26), and
+       without the allowance the rounding cuts the descender off the p in "consumptie". */
         height: calc(2 * var(--lyr-line) + 1px);
         overflow: hidden;
         font-size: var(--lyr-text);

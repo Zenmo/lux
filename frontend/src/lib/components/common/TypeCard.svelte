@@ -23,7 +23,7 @@
         id: string
         /** The DOM id of the tab this page belongs to (TypeTabs' `idPrefix`-`id`). */
         labelledBy: string
-        /** Which of the four looks it wears — the same value the tab carries. */
+        /** Which look it wears — the same value the tab carries. */
         type: string
         /** Which page of that type is open, when the type has more than one. */
         page?: string
@@ -102,7 +102,8 @@
         --card-accent: var(--lux-type-transport-strong);
     }
     /* E-hub's pale teal tint, on the same card shell the other three types share. */
-    .card[data-type="ehub"] {
+    .card[data-type="ehub"],
+    .card[data-type="connection"] {
         --card-tint: var(--lux-type-ehub-card);
         --card-hue: var(--lux-type-ehub);
         --card-accent: var(--lux-accent-fill);
@@ -117,7 +118,7 @@
         margin: 0;
         padding: var(--lux-space-3) var(--lux-space-4);
         border-bottom: 1px solid var(--lux-border);
-        font: 700 var(--lux-text-xs)/1.2 var(--lux-font-display);
+        font: var(--lux-text-xs)/1.2 var(--lux-font-display);
         letter-spacing: 0.07em;
         text-transform: uppercase;
         color: var(--card-accent);

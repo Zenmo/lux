@@ -159,21 +159,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.profielen.consprod.pdFeedin.purpose",
         read: "info.profielen.consprod.pd.read",
     },
-    "balans.jaar": {
-        what: "info.balans.jaar.what",
-        purpose: "info.balans.jaar.purpose",
-        read: "info.balans.jaar.read",
-    },
-    "balans.maand": {
-        what: "info.balans.maand.what",
-        purpose: "info.balans.maand.purpose",
-        read: "info.balans.maand.read",
-    },
-    apparaten: {
-        what: "info.apparaten.what",
-        purpose: "info.apparaten.purpose",
-        read: "info.apparaten.read",
-    },
     aansluitingen: {
         what: "info.aansluitingen.what",
         read: "info.aansluitingen.read",
@@ -235,16 +220,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.sankey.purpose",
         read: "info.sankey.read",
     },
-    gto: {
-        what: "info.gto.what",
-        purpose: "info.gto.purpose",
-        read: "info.gto.read",
-    },
-    gelijktijdigheid: {
-        what: "info.gelijktijdigheid.what",
-        purpose: "info.gelijktijdigheid.purpose",
-        read: "info.gelijktijdigheid.read",
-    },
     energyCosts: {
         what: "info.energyCosts.what",
         purpose: "info.energyCosts.purpose",
@@ -275,6 +250,5 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.co2.verdeling.purpose",
         read: "info.co2.verdeling.read",
     },
-    // No entry on purpose: Storage (batteries) has no popover until its texts are written, and the Key figures
-    // chart (kpiSummary) is not in the MVP.
+    // No entry on purpose: the Key figures chart (kpiSummary) is not in the MVP.
 }

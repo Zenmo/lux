@@ -1,5 +1,5 @@
 <script lang="ts">
-    // One icon set for the type tabs and for the header of the card below them. All four icons share a
+    // One icon set for the type tabs and for the header of the card below them. All the icons share a
     // square box. The flame and the car are smaller shapes, so they use a tighter viewBox to look as big as
     // the others.
     //
@@ -54,6 +54,18 @@
         <circle cx="4.6" cy="12" r="2.3" fill="currentColor" stroke="none" />
         <circle cx="19.4" cy="12" r="2.3" fill="currentColor" stroke="none" />
         <circle cx="12" cy="20" r="2.3" fill="currentColor" stroke="none" />
+    </svg>
+{:else if id === "connection"}
+    <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        fill="currentColor"
+        aria-hidden="true"
+    >
+        <path
+            d="M7.75 3.5a1 1 0 0 1 2 0V7h4.5V3.5a1 1 0 0 1 2 0V7H17a1.75 1.75 0 0 1 1.75 1.75v1.75A6.75 6.75 0 0 1 13.4 17.1V20a1.4 1.4 0 0 1-2.8 0v-2.9A6.75 6.75 0 0 1 5.25 10.5V8.75A1.75 1.75 0 0 1 7 7h.75Z"
+        />
     </svg>
 {:else}
     <svg

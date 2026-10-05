@@ -50,25 +50,6 @@ export function periodShape(period: string | null | undefined): PeriodShape {
     return (period && PERIOD_SHAPE[period]) || NO_WEEK
 }
 
-export interface FixedWeeks {
-    summer_h: number | null
-    winter_h: number | null
-}
-export function fixedWeeksOf(
-    batteries:
-        | {
-              summerWeek?: { weekStart_h?: number | null } | null
-              winterWeek?: { weekStart_h?: number | null } | null
-          }
-        | null
-        | undefined,
-): FixedWeeks {
-    return {
-        summer_h: batteries?.summerWeek?.weekStart_h ?? null,
-        winter_h: batteries?.winterWeek?.weekStart_h ?? null,
-    }
-}
-
 export function peakDayStart(
     balance: readonly number[],
     resolution: number,
@@ -130,28 +111,16 @@ export function fixedDayIndex(
     return best
 }
 
+// The server sends no start hour for the engine's fixed weeks. So a fixed week opens on the peak week of its side.
 function fixedWeekStart(
     side: "summer" | "winter",
     balance: readonly number[] | null | undefined,
     resolution: number,
-    fixed: FixedWeeks | null | undefined,
 ): number | null {
-    const series = balance || []
-    const week = Math.round(168 / resolution)
-    const h = side === "summer" ? fixed?.summer_h : fixed?.winter_h
-    if (h == null || !isFinite(h)) {
-        return peakWeekStartIndex(
-            series as number[],
-            resolution,
-            side === "summer" ? "feedin" : "delivery",
-        )
-    }
-    if (series.length < week) {
-        return null
-    }
-    return Math.max(
-        0,
-        Math.min(Math.round(h / resolution), series.length - week),
+    return peakWeekStartIndex(
+        (balance || []) as number[],
+        resolution,
+        side === "summer" ? "feedin" : "delivery",
     )
 }
 
@@ -159,7 +128,6 @@ export function resolveWin(
     period: string,
     balance: readonly number[] | null | undefined,
     resolution: number,
-    fixed?: FixedWeeks | null,
 ): Win | null {
     const series = balance || []
     const week = Math.round(168 / resolution)
@@ -169,7 +137,7 @@ export function resolveWin(
     }
     const shape = periodShape(period)
     if (shape.fixed && shape.side) {
-        const start = fixedWeekStart(shape.side, series, resolution, fixed)
+        const start = fixedWeekStart(shape.side, series, resolution)
         if (start == null) {
             return null
         }

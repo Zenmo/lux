@@ -114,7 +114,7 @@
         border-radius: var(--lux-radius-full);
         background: var(--lux-accent-fill);
         color: var(--lux-on-accent);
-        font-size: 11px;
+        font-size: var(--lux-text-xs);
         font-weight: 700;
         line-height: 1;
     }

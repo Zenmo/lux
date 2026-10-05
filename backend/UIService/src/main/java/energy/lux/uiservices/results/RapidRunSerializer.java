@@ -1,10 +1,7 @@
 package energy.lux.uiservices.results;
-import static com.anylogic.engine.Utilities.roundToDecimal;
-import static com.anylogic.engine.Utilities.roundToInt;
 
 import tools.jackson.databind.ObjectMapper;
 import energy.lux.engine.*;
-import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.*;
 import energy.lux.engine.gridconnections.*;
@@ -106,11 +103,6 @@ public final class RapidRunSerializer {
         // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
         // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
         root.putAll(scopeBlocks(em, r));
-        // G5-B1: ChartGTO + ChartGelijktijdigheid at MODEL scope (the whole area read as one group). The coop
-        // scope of both blocks already exists on /coop; these two keys are the same shapes for the area, so the
-        // two charts have data the moment the results panel opens, without a selection.
-        root.put("gto", modelGtoOf(em, r, em.p_timeParameters));
-        root.put("gelijktijdigheid", modelGelijktijdigheidOf(r));
 
         List<Object> gcs = new ArrayList<>();
         for (GridConnection gc : em.c_gridConnections) {
@@ -161,10 +153,8 @@ public final class RapidRunSerializer {
      * <ul>
      *   <li>{@code kpis} — model scope reads the {@code EnergyModel.v_*} fields; a GridConnection has no such
      *       fields and its equivalents come off {@code r} (see {@link #rapidRunKpis}).</li>
-     *   <li>{@code gto} — {@link #modelGtoOf} sums the individual peaks of every GridConnection in the model,
-     *       so it is meaningful for the area and for a coop, and degenerate for a single connection.</li>
      *   <li>{@code connection}/{@code total} costs — the original defines those at GRIDCONNECTION scope only
-     *       ({@link #gcCostsOf}), which is the mirror image of the same asymmetry.</li>
+     *       ({@link #gcCostsOf}).</li>
      * </ul>
      *
      * @param em the model, for catalogue constants only
@@ -181,8 +171,6 @@ public final class RapidRunSerializer {
         // contract comes from r.connectionMetaData (set on every rapid-run reset, EnergyModel:572), so this
         // works unchanged for the GRIDCONNECTION scope.
         m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
-        // ChartBatteries (L5.1): batterij-SOC (jaar + piekweken), cycli en de rainflow-levensduur.
-        m.put("batteries", batteriesOf(r, em.p_timeParameters));
         // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
         m.put("co2", co2Of(em, r));
         // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): energie- en CAPEX/OPEX-kosten van deze scope.
@@ -244,95 +232,6 @@ public final class RapidRunSerializer {
         m.put("detailed", gc.p_owner != null ? Boolean.valueOf(gc.p_owner.p_detailedCompany) : null);
         m.put("vehicleCount", gc.c_vehicleAssets.size());
         m.put("evCount", gc.c_electricVehicles.size());
-    }
-
-    /**
-     * G5-B1 — the MODEL-scope {@code gto} block, the same nine fields {@link #coopDetailMap} emits for a
-     * selection coop, computed over the whole area. ChartGTO's headless case
-     * ({@code ChartGTO/Functions.java} f_setGTOBarChart_noOriginalRapidRun r.163-216) needs four quantities per
-     * direction, and all four are readable from the model's own rapid-run data:
-     *
-     * <ul>
-     *   <li>the GTO itself (group transport requirement) — the load-duration curve read at the source's own
-     *       index, VERBATIM from {@code EnergyCoop.f_getGroupContractDeliveryCapacity_kW} (EnergyCoop.java:811)
-     *       and {@code f_getGroupContractFeedinCapacity_kW} (:822). Those two are pure functions of
-     *       (rapidRunData, timeParameters) — they read no coop state — so reading them over the model's curve is
-     *       the same arithmetic on a bigger group, not a new formula. Copied rather than called because they are
-     *       instance methods on {@link EnergyCoop} and the frozen-physics rule forbids reshaping ported code;
-     *       the copy carries the source lines it came from.</li>
-     *   <li>the SUM of the individual peaks — the loop of {@code f_getCumulativeIndividualGCValues}
-     *       (EnergyCoop.java:859-860) over the members, here over every ACTIVE connection of the model
-     *       (an inactive connection has no {@code v_rapidRunData}).</li>
-     *   <li>the COLLECTIVE peak and the contracted capacity — straight off the model's own rapid-run data,
-     *       exactly as the coop block reads them off the coop's.</li>
-     * </ul>
-     *
-     * <p>{@code hasOriginalRun} is faithfully {@code false}: the model scope has no
-     * {@code v_originalRapidRunData} baseline, which is precisely the "noOriginalRapidRun" case the chart draws.
-     */
-    private Map<String, Object> modelGtoOf(EnergyModel em, J_RapidRunData r, J_TimeParameters tp) {
-        Map<String, Object> gto = new LinkedHashMap<>();
-        gto.put("hasOriginalRun", false);
-        gto.put("scope", "MODEL");
-        putD(gto, "gtoDelivery_kW", groupContractDelivery_kW(r, tp));
-        putD(gto, "gtoFeedin_kW", groupContractFeedin_kW(r, tp));
-        double sumDelivery = 0, sumFeedin = 0;
-        int members = 0;
-        for (GridConnection gc : em.c_gridConnections) {
-            J_RapidRunData gr = gc.getRapidRunData();
-            if (gr == null) continue; // inactive: no rapid-run results, same skip the coop loop makes
-            sumDelivery += gr.getPeakDelivery_kW();
-            sumFeedin += gr.getPeakFeedin_kW();
-            members++;
-        }
-        gto.put("memberCount", members);
-        putD(gto, "peakIndividualDelivery_kW", sumDelivery);
-        putD(gto, "peakIndividualFeedin_kW", sumFeedin);
-        putD(gto, "peakCollectiveDelivery_kW", r.getPeakDelivery_kW());
-        putD(gto, "peakCollectiveFeedin_kW", r.getPeakFeedin_kW());
-        putD(gto, "contractedDelivery_kW", r.connectionMetaData.getContractedDeliveryCapacity_kW());
-        putD(gto, "contractedFeedin_kW", r.connectionMetaData.getContractedFeedinCapacity_kW());
-        return gto;
-    }
-
-    /** VERBATIM copy of {@code EnergyCoop.f_getGroupContractDeliveryCapacity_kW} (EnergyCoop.java:811-820). */
-    public static double groupContractDelivery_kW(J_RapidRunData r, J_TimeParameters tp) {
-        com.anylogic.engine.analysis.DataSet curve = r.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
-        int arraySize = curve.size();
-        if (arraySize < 8760 / tp.getTimeStep_h()) {
-            return 0.0; // "less than a full year long" — the source traces and returns zero
-        }
-        return Math.max(0, curve.getY(roundToInt(0.25 * 35 / tp.getTimeStep_h())));
-    }
-
-    /** VERBATIM copy of {@code EnergyCoop.f_getGroupContractFeedinCapacity_kW} (EnergyCoop.java:822-831). */
-    public static double groupContractFeedin_kW(J_RapidRunData r, J_TimeParameters tp) {
-        com.anylogic.engine.analysis.DataSet curve = r.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
-        int arraySize = curve.size();
-        if (arraySize < 8760 / tp.getTimeStep_h()) {
-            return 0.0;
-        }
-        return -Math.min(0, curve.getY(arraySize - roundToInt(0.25 * 35 / tp.getTimeStep_h())));
-    }
-
-    /**
-     * G5-B1 — the MODEL-scope {@code gelijktijdigheid} block: the four totals + the battery flag that
-     * ChartGelijktijdigheid's {@code f_setElectricityBalanceChartYear} (r.487-542) plots, read off the model's
-     * own rapid-run data. Same keys as the coop block so one frontend builder serves both scopes.
-     *
-     * <p>{@code totalCustomerDelivery_MWh} is faithfully {@code 0} here for the same reason it is 0 for a
-     * selection coop (EnergyCoop.java:793 "we have no customers and only members"): the customer-delivery
-     * accumulator is only ever filled on the live-step path, never on the rapid-run path. Preserved, not repaired.
-     */
-    private Map<String, Object> modelGelijktijdigheidOf(J_RapidRunData r) {
-        Map<String, Object> gt = new LinkedHashMap<>();
-        putD(gt, "productionTotal_MWh", r.getTotalElectricityProduced_MWh());
-        putD(gt, "import_MWh", r.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY));
-        putD(gt, "export_MWh", r.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY));
-        putD(gt, "totalCustomerDelivery_MWh", 0.0);
-        gt.put("batteryPresent",
-                r.am_assetFlowsAccumulators_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW));
-        return gt;
     }
 
     /** L4.4 — compact per-node summary (map coloring): id/topology + the node's own rapid-run scalars. */
@@ -509,98 +408,6 @@ public final class RapidRunSerializer {
         m.put("growthFactor_fr", growthFactor != null && Double.isFinite(growthFactor) ? growthFactor : null);
         Double batteryCap = flex.getSecond();
         m.put("requiredBatteryCapacity_kWh", batteryCap != null && Double.isFinite(batteryCap) ? batteryCap : null);
-        return m;
-    }
-
-    /**
-     * ChartBatteries (AnyLogic {@code ChartBatteries/Functions.java}) — batterij-laadtoestand + cycli + levensduur:
-     * de jaar-SOC-reeks (f_addSOC_total r.4-7: {@code getBatteriesSOCts_fr()}, alleen bij capaciteit &gt; 0), de
-     * zomer/winter-weekslices (f_addSOC_Week r.17-69 + f_addElectricityGridLoad_Week r.266-366 — zie
-     * {@link #batteryWeekOf}), de cycli-KPI's (f_addBatteryKPIs_total r.195-209 / f_addBatteryKPIs_Week r.175-193)
-     * en de rainflow-levensduur (r.368-454, VERBATIM incl. bug-compat — zie {@link BatteryRainflow}).
-     * Bij capaciteit &le; 0 (bv. "Huidige situatie"): géén reeksen, cycli 0 en levensduur null — exact de guards +
-     * "0"/"-"-teksten van het origineel (r.187-189/203-205/377-379); de lege kaart is dan correct gedrag.
-     * Reeksen RAW uit getTimeSeries()/getTimeSeries_kW() (serializer-conventie), niet het 3-decimalen-getDataSet-pad.
-     */
-    private Map<String, Object> batteriesOf(J_RapidRunData r, J_TimeParameters tp) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        double capacity_MWh = r.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-        putD(m, "capacity_MWh", capacity_MWh);
-        if (!(capacity_MWh > 0)) { // f_addSOC_total-guard (r.4): geen batterijen -> lege, eerlijke staat
-            m.put("cyclesTotal", 0.0);       // t_batteryCycles.setText("0"), r.188/204
-            m.put("cyclesSummerWeek", 0.0);
-            m.put("cyclesWinterWeek", 0.0);
-            m.put("lifetime_yr", null);      // t_batteryLifetime.setText("-"), r.378
-            m.put("socYear_fr", null);
-            m.put("socResolution_h", null);
-            m.put("summerWeek", null);
-            m.put("winterWeek", null);
-            return m;
-        }
-        ZeroTimeSeries socTs = r.getBatteriesSOCts_fr(); // opgeslagen energie / capaciteit, J_RapidRunData:766-775
-        m.put("socYear_fr", socTs.getTimeSeries());
-        putD(m, "socResolution_h", socTs.getSignalResolution_h());
-        putD(m, "cyclesTotal", r.getTotalBatteryCycles());           // f_addBatteryKPIs_total r.201
-        putD(m, "cyclesSummerWeek", r.getSummerWeekBatteryCycles()); // f_addBatteryKPIs_Week r.182 (isSummerWeek)
-        putD(m, "cyclesWinterWeek", r.getWinterWeekBatteryCycles()); // f_addBatteryKPIs_Week r.184
-        // Levensduur ALTIJD op de volledige jaar-SOC-reeks (f_addBatteryLifetime r.374), ook in de week-views.
-        putD(m, "lifetime_yr", new BatteryRainflow().f_calculateBatteryLifetime_yr(r, socTs.getTimeSeries()));
-        m.put("summerWeek", batteryWeekOf(r, tp, socTs, true));
-        m.put("winterWeek", batteryWeekOf(r, tp, socTs, false));
-        return m;
-    }
-
-    /**
-     * Eén batterij-weekslice. Met {@code storeTotalAssetFlows} (headless ALTIJD true, EnergyModel:613) is dit de
-     * f_addSOC_Week r.20-49 / f_addElectricityGridLoad_Week r.286-321-tak: de PIEKWEEK rond de laagste (zomer)
-     * resp. hoogste (winter) elektriciteitsbalans, met het verbatim datumlabel (r.299-312). De capaciteits-
-     * envelopreeksen komen — net als in het origineel (r.315-319) — uit de vaste zomer-/winterweek-accumulatoren;
-     * het origineel herlabelt daarvan alleen de x-as naar de piekweek (pure presentatie, hier overbodig).
-     * De else-tak (vaste week, r.50-67 / r.322-345) is meegeport voor het geval storeTotalAssetFlows ooit false is.
-     */
-    private Map<String, Object> batteryWeekOf(J_RapidRunData r, J_TimeParameters tp, ZeroTimeSeries socTs, boolean isSummerWeek) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        if (r.getStoreTotalAssetFlows()) {
-            double peakTime_h;
-            double peak_kW;
-            if (isSummerWeek) { // r.24-30: zomer = piek-invoeding (laagste balans), winter = piek-afname
-                peakTime_h = r.getLowestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
-                peak_kW = -1 * r.getLowestBalance_kW(OL_EnergyCarriers.ELECTRICITY);
-            } else {
-                peakTime_h = r.getHighestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
-                peak_kW = r.getHighestBalance_kW(OL_EnergyCarriers.ELECTRICITY);
-            }
-            double peakWeekStart_h = r.getPeakWeekStart_h(peakTime_h);
-            // Labeltekst verbatim r.299-312 (tekens: zomer kijkt naar invoeding, winter naar afname).
-            String dateTimeString = f_getDateTimeFromHour(peakTime_h, tp.getStartYear());
-            String label;
-            if (isSummerWeek) {
-                label = peak_kW > 0 ? "Hoogste invoeding op: " + dateTimeString : "Laagste afname op: " + dateTimeString;
-            } else {
-                label = peak_kW > 0 ? "Hoogste afname op: " + dateTimeString : "Laagste invoeding op: " + dateTimeString;
-            }
-            m.put("label", label);
-            putD(m, "weekStart_h", peakWeekStart_h);
-            m.put("soc_fr", sliceSeries(socTs.getTimeSeries(), socTs.getSignalResolution_h(), socTs.getDuration(),
-                    peakWeekStart_h, peakWeekStart_h + 24 * 7)); // r.49: getDataSet(start, peakWeekStart, +24*7)
-            ZeroAccumulator bal = r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
-            m.put("balance_kW", bal == null ? null : sliceSeries(bal.getTimeSeries_kW(), bal.getSignalResolution_h(),
-                    bal.getDuration(), peakWeekStart_h, peakWeekStart_h + 24 * 7)); // r.321: "Netto vermogen"
-        } else {
-            // Vaste-week-tak (r.52-66/r.323-343); de start-offset van het origineel is alleen x-aslabel-presentatie.
-            double weekStart_h = (isSummerWeek ? tp.getStartOfSummerWeek_h() : tp.getStartOfWinterWeek_h()) - tp.getRunStartTime_h();
-            if (weekStart_h < 0) weekStart_h += 8760; // r.53-55/60-62
-            m.put("label", null);
-            putD(m, "weekStart_h", weekStart_h);
-            ZeroTimeSeries weekSoc = isSummerWeek ? r.ts_summerWeekBatteriesSOC_fr : r.ts_winterWeekBatteriesSOC_fr;
-            m.put("soc_fr", weekSoc == null ? null : weekSoc.getTimeSeries());
-            ZeroAccumulator weekBal = (isSummerWeek ? r.am_summerWeekBalanceAccumulators_kW
-                    : r.am_winterWeekBalanceAccumulators_kW).get(OL_EnergyCarriers.ELECTRICITY);
-            m.put("balance_kW", seriesOf(weekBal)); // r.337/343
-        }
-        // Capaciteits-envelop (r.315-319/r.333-340): in BEIDE takken de vaste-week-capaciteitsaccumulatoren.
-        m.put("deliveryCapacity_kW", seriesOf(isSummerWeek ? r.acc_summerWeekDeliveryCapacity_kW : r.acc_winterWeekDeliveryCapacity_kW));
-        m.put("feedinCapacity_kW", seriesOf(isSummerWeek ? r.acc_summerWeekFeedinCapacity_kW : r.acc_winterWeekFeedinCapacity_kW));
         return m;
     }
 
@@ -988,120 +795,6 @@ public final class RapidRunSerializer {
             monthlyPeakElectricityDelivery_kW[currentMonth] = Math.max(monthlyPeakElectricityDelivery_kW[currentMonth], netLoad_kW[i]);
         }
         return monthlyPeakElectricityDelivery_kW;
-    }
-
-    /**
-     * Index-slice [accStartTime_h, accEndTime_h) uit een raw reeks — exact de indexrekenkunde van
-     * {@code ZeroTimeSeries.getDataSet(start, accStart, accEnd)} (ZeroTimeSeries:212-231: roundToInt + clamps),
-     * maar RAW, zonder de 3-decimalen-afronding van dat presentatiepad (serializer-conventie, zie klasse-javadoc).
-     */
-    public static double[] sliceSeries(double[] src, double resolution_h, double duration_h,
-                                        double accStartTime_h, double accEndTime_h) {
-        if (src == null) return null;
-        int startIdx = Math.max(0, roundToInt(accStartTime_h / resolution_h));
-        int endIdx = Math.min(roundToInt(accEndTime_h / resolution_h), roundToInt(duration_h / resolution_h));
-        endIdx = Math.min(endIdx, src.length);   // extra array-guard, wijzigt het origineel-gedrag niet
-        startIdx = Math.min(startIdx, endIdx);
-        return Arrays.copyOfRange(src, startIdx, endIdx);
-    }
-
-    /**
-     * f_getDateTimeFromHour (ChartBatteries r.254-264) VERBATIM — "dd-MM-yyyy HH:mm" bij een uur-van-het-jaar.
-     * Het startjaar komt headless uit J_TimeParameters (het origineel leest het via uI_Results.energyModel).
-     */
-    public static String f_getDateTimeFromHour(double peakTime_h, int startYear) {
-        int dayOfYear = (int) Math.floor(peakTime_h / 24) + 1;
-        int hourOfDay = roundToInt(peakTime_h % 24);
-        java.time.LocalDate date = java.time.LocalDate.ofYearDay(startYear, dayOfYear);
-        java.time.LocalDateTime dateTime = date.atStartOfDay().plusHours(hourOfDay);
-        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
-        return dateTime.format(formatter);
-    }
-
-    /**
-     * De rainflow-levensduurberekening van ChartBatteries (Functions.java r.368-454), VERBATIM geport.
-     * {@code v_cycleCount} is in het origineel een agent-variabele die f_calculateAverageDoD_fr schrijft en
-     * f_calculateBatteryLifetime_yr daarna leest; hier een instantieveld zodat die koppeling exact behouden
-     * blijft (één wegwerp-instantie per aanroep — de HTTP-server kan concurrent serialiseren).
-     * BUG-COMPAT (ijzeren regel): r.386 berekent {@code totalYearlyCycles} maar r.395 deelt door
-     * {@code v_cycleCount} — de dode variabele blijft staan en de deling blijft door de rainflow-telling gaan.
-     * Kan NaN/Infinity opleveren (bv. vlakke SOC: averageDoD = 0/0) — putD maakt daar JSON null van.
-     */
-    public static final class BatteryRainflow {
-        private double v_cycleCount;
-
-        /** f_calculateBatteryLifetime_yr — r.382-398 VERBATIM. */
-        public double f_calculateBatteryLifetime_yr(J_RapidRunData dataObject, double[] arraySoC_fr) {
-            double averageDoD = f_calculateAverageDoD_fr(arraySoC_fr);
-
-            @SuppressWarnings("unused") // dood in het origineel (r.386 vs r.395) — bewust behouden (bug-compat)
-            double totalYearlyCycles = dataObject.getTotalBatteryCycles(); // Defined that total annual energy charged/battery capacity
-
-            // function and parameters (li-ion) are extracted from source:
-            // https://www.researchgate.net/publication/330142356_Optimal_Operational_Planning_of_Scalable_DC_Microgrid_with_Demand_Response_Islanding_and_Battery_Degradation_Cost_Considerations
-            double alpha = -5440.35;
-            double beta = 1191.54;
-
-            double batteryCycleLife_cycles = alpha * Math.log(averageDoD) + beta;
-            double lifetimeBattery_yr = batteryCycleLife_cycles / v_cycleCount;
-            return lifetimeBattery_yr;
-        }
-
-        /** f_calculateAverageDoD_fr — r.400-434 VERBATIM (rainflow-paring van keerpunten). */
-        double f_calculateAverageDoD_fr(double[] arraySoC_fr) {
-            v_cycleCount = 0; // Cycle is NOT defined as amount of chargeEnergy/batteryCapacity; but rather as a count of activities
-            double cumulativeDoD = 0;
-
-            ArrayList<Double> localBatteryTurningPoints_fr = f_calculateTurningPoints(arraySoC_fr);
-
-            while (localBatteryTurningPoints_fr.size() > 2) {
-                boolean hasFoundCycle = false;
-                for (int i = 0; i < localBatteryTurningPoints_fr.size() - 2; i++) {
-
-                    if (Math.abs(localBatteryTurningPoints_fr.get(i + 1) - localBatteryTurningPoints_fr.get(i + 2))
-                            <= Math.abs(localBatteryTurningPoints_fr.get(i) - localBatteryTurningPoints_fr.get(i + 1))) { // abs(Y-Z) <= abs(Z-Y)
-                        cumulativeDoD += Math.abs(localBatteryTurningPoints_fr.get(i + 1) - localBatteryTurningPoints_fr.get(i + 2));
-                        localBatteryTurningPoints_fr.remove(i + 2); // Remove Z first, otherwise order changes
-                        localBatteryTurningPoints_fr.remove(i + 1); // Remove Y
-                        v_cycleCount += 1; // Remove 2 point-> 2lines -> 2 half cycles -> 1 full cycle
-                        hasFoundCycle = true;
-                        break;
-                        // charge or discharge is or is not included in DoD -> TBD; so amountOfCycles could be 0.5 (if we had additional while loop) or 1
-                    }
-                }
-                if (!hasFoundCycle) {
-                    break; // fail safe to prevent stuck in loop
-                }
-            }
-
-            // Add final residual half-cycle
-            if (localBatteryTurningPoints_fr.size() > 1) {
-                cumulativeDoD += Math.abs(localBatteryTurningPoints_fr.get(0) - localBatteryTurningPoints_fr.get(1));
-                v_cycleCount += 0.5;
-            }
-
-            double averageDoD = cumulativeDoD / v_cycleCount;
-            return averageDoD;
-        }
-
-        /** f_calculateTurningPoints — r.436-454 VERBATIM (lokale extrema van de SOC-reeks, op 8 decimalen). */
-        ArrayList<Double> f_calculateTurningPoints(double[] arraySoC_fr) {
-            double[] previousTwoBatterySoC_fr = new double[]{0, 0};
-            ArrayList<Double> batteryTurningPoints_fr = new ArrayList<>();
-
-            for (double SoC_fr : arraySoC_fr) {
-                SoC_fr = roundToDecimal(SoC_fr, 8);
-
-                if (previousTwoBatterySoC_fr[0] >= previousTwoBatterySoC_fr[1] && previousTwoBatterySoC_fr[1] < SoC_fr) {
-                    batteryTurningPoints_fr.add(previousTwoBatterySoC_fr[1]);
-                } else if (previousTwoBatterySoC_fr[0] <= previousTwoBatterySoC_fr[1] && previousTwoBatterySoC_fr[1] > SoC_fr) {
-                    batteryTurningPoints_fr.add(previousTwoBatterySoC_fr[1]);
-                }
-                previousTwoBatterySoC_fr[0] = previousTwoBatterySoC_fr[1];
-                previousTwoBatterySoC_fr[1] = SoC_fr;
-            }
-            return batteryTurningPoints_fr;
-        }
     }
 
     /** Max points emitted per (monotonic) load-duration curve in the UI payload — the peaks (endpoints) are kept. */
