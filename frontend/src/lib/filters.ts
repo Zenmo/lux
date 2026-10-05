@@ -293,6 +293,24 @@ export function canJoinEnergyHub(fact: GcFacts): boolean {
 export const GC_TYPE_HOUSE = "GCHouse"
 export const GC_TYPE_UTILITY = "GCUtility"
 
+// What the filter calls each kind of connection. The engine reports a kind by its own technical name,
+// which means nothing to a user.
+const GC_TYPE_LABELS = new Map<string, LabelKey>([
+    [GC_TYPE_HOUSE, "filter.option.houses"],
+    [GC_TYPE_UTILITY, "filter.option.companies"],
+    ["GCEnergyProduction", "filter.type.energyProduction"],
+    ["GCGridBattery", "filter.type.gridBattery"],
+    ["GCPublicCharger", "filter.type.publicCharger"],
+    ["GCNeighborhood", "filter.type.neighbourhood"],
+    ["GCDistrictHeating", "filter.type.districtHeating"],
+    ["GCEnergyConversion", "filter.type.energyConversion"],
+])
+
+/** The name of a kind of connection. A kind without a name of its own is called "other". */
+export function gcTypeLabelKey(type: string): LabelKey {
+    return GC_TYPE_LABELS.get(type) ?? "filter.type.other"
+}
+
 export interface FactsInput {
     readonly rows: readonly ResultsGridConnectionDto[]
     /** gcId → engine building id */
@@ -463,6 +481,13 @@ export function activeKey(activeFilter: ActiveFilter): string {
     return activeFilter.arg
         ? `${activeFilter.id}:${activeFilter.arg}`
         : activeFilter.id
+}
+
+/** What an active filter is called: a type filter by the name of its type, any other by its own name. */
+export function activeLabelKey(activeFilter: ActiveFilter): LabelKey {
+    return activeFilter.id === "GC_TYPE" && activeFilter.arg
+        ? gcTypeLabelKey(activeFilter.arg)
+        : filterDef(activeFilter.id).labelKey
 }
 
 /** The picker state the interactive filters read (`c_filterSelectedGridLoops`, the two manual collections). */
