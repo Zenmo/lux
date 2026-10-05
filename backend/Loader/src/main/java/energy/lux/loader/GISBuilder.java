@@ -139,9 +139,6 @@ public class GISBuilder {
     public void f_createGISCables(List<CableData> c_cable_data, EnergyModel energyModel){
         //Create cables
         for (CableData dataCable : c_cable_data) {
-            if(dataCable.line().contains("Multi")){ // Still needed???
-		        continue;
-	        }
             GIS_Object gisObject = energyModel.add_pop_GIS_Objects();
 
             gisObject.p_id = dataCable.fid();
