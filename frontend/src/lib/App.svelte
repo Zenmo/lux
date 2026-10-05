@@ -807,6 +807,30 @@
             }
         }
 
+        // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
+        // with the map, so the layer follows the model as it is now and needs no year run.
+        if (id === "PV_PRODUCTION") {
+            for (const building of geo?.buildingsArray ?? []) {
+                const bucket = bucketOf(building.installedPVPower_kW, buckets)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            for (const asset of assetConnections) {
+                const bucket = bucketOf(asset.installedPVPower_kW, buckets)
+                if (bucket) {
+                    assetRanks[String(asset.id)] = bucket.rank
+                }
+            }
+            return {
+                id,
+                ranks,
+                rankList: [...ranksInUse],
+                nodeRanks,
+                assetRanks,
+            }
+        }
+
         // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
         // areas directly from /geo.parkingSpaces; a building gets its class here from the `eigenOprit` field
         // of the homes inside it (loaded from the project's Buildings sheet, column `private_parking`). The
@@ -866,9 +890,8 @@
             return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
-        // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
+        // ELECTRICITY_CONSUMPTION: a building's value is the sum of its connections' yearly totals.
         // It is in MWh for every project type.
-        const field = id === "PV_PRODUCTION" ? "produced_MWh" : "consumed_MWh"
         for (const [pandid, ids] of pandConns) {
             let sum: number | null = null
             for (const gcId of ids) {
@@ -876,7 +899,7 @@
                 if (!row) {
                     continue
                 }
-                sum = (sum ?? 0) + (row[field] ?? 0)
+                sum = (sum ?? 0) + (row.consumed_MWh ?? 0)
             }
             if (sum == null) {
                 continue
@@ -886,18 +909,12 @@
                 ranks[pandid] = bucket.rank
             }
         }
-        // Under Elektr. consumptie a loose asset takes the class of its own yearly use. One without a year
-        // run yet has no class. Under PV opwek the assets keep their own colour.
-        if (id === "ELECTRICITY_CONSUMPTION") {
-            for (const asset of assetConnections) {
-                const assetId = String(asset.id)
-                const bucket = bucketOf(
-                    gcRows.get(assetId)?.consumed_MWh,
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[assetId] = bucket.rank
-                }
+        // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
+        for (const asset of assetConnections) {
+            const assetId = String(asset.id)
+            const bucket = bucketOf(gcRows.get(assetId)?.consumed_MWh, buckets)
+            if (bucket) {
+                assetRanks[assetId] = bucket.rank
             }
         }
         return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
