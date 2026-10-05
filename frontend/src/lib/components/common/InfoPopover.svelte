@@ -1,5 +1,5 @@
 <script lang="ts">
-    // ⓘ button + a 3-level popover (what / how to read it / provenance). Position: fixed, with
+    // ⓘ button + a popover (what / when to use it / how to read it). Position: fixed, with
     // JS-computed coordinates, so the popover is never clipped by the results panel's overflow-scroll.
     // Accessible: button carries aria-expanded, popover is role="dialog"; closes on Escape, outside
     // click, and scroll/resize.
@@ -155,6 +155,16 @@
             </button>
         </div>
         {#if whatText}<p class="text-sm text-text">{whatText}</p>{/if}
+        {#if info.purpose}
+            <div class="mt-3">
+                <div
+                    class="mb-1 text-xs font-semibold uppercase tracking-wide text-accent"
+                >
+                    {t("info.section.purpose")}
+                </div>
+                <p class="text-xs text-muted">{say(info.purpose)}</p>
+            </div>
+        {/if}
         {#if info.read}
             <div class="mt-3">
                 <div
@@ -163,16 +173,6 @@
                     {t("info.section.read")}
                 </div>
                 <p class="text-xs text-muted">{say(info.read)}</p>
-            </div>
-        {/if}
-        {#if info.source}
-            <div class="mt-3 border-t border-border pt-2">
-                <div
-                    class="mb-1 text-xs font-semibold uppercase tracking-wide text-faint"
-                >
-                    {t("info.section.source")}
-                </div>
-                <p class="text-xs text-faint">{say(info.source)}</p>
             </div>
         {/if}
     </div>

@@ -31,7 +31,7 @@
 </script>
 
 {#snippet infoButton()}
-    <InfoPopover title={label} info={{ what: infoText ?? "", read: "", source: "" }} />
+    <InfoPopover title={label} info={{ what: infoText ?? "" }} />
 {/snippet}
 
 {#if control.kind === "slider"}

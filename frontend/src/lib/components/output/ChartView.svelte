@@ -48,7 +48,7 @@
         includedAssetTypes,
         servedAssetKeys,
     } from "../../capexAssets"
-    import { CHART_INFO } from "../../chartInfo.js"
+    import { chartInfoFor } from "../../chartInfo.js"
     import {
         sunClock,
         toggleSun,
@@ -298,7 +298,7 @@
             return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
         }
         const ws = resolveWin(
-            dir === "delivery" ? "pwWinter" : "pwZomer",
+            dir === "delivery" ? "pwOfftake" : "pwFeedin",
             bal,
             timeStep,
         )
@@ -636,9 +636,9 @@
 
     // ---- Batteries / balans / co2 / costs ------------------------------------------------------------------
     const batMode = $derived<BatteryMode>(
-        sel.period === "pwZomer" || sel.period === "wZomer"
+        sel.period === "pwFeedin" || sel.period === "wZomer"
             ? "zomer"
-            : sel.period === "pwWinter" || sel.period === "wWinter"
+            : sel.period === "pwOfftake" || sel.period === "wWinter"
               ? "winter"
               : "jaar",
     )
@@ -1432,10 +1432,10 @@
     const SHORT_KEY: Readonly<Record<string, LabelKey>> = {
         consprod: "rc.short.consprod",
         imexp: "rc.short.imexp",
-        pwWinter: "rc.short.peakWeekOfftake",
-        pwZomer: "rc.short.peakWeekFeedin",
-        pdWinter: "rc.short.peakDayOfftake",
-        pdZomer: "rc.short.peakDayFeedin",
+        pwOfftake: "rc.short.peakWeekOfftake",
+        pwFeedin: "rc.short.peakWeekFeedin",
+        pdOfftake: "rc.short.peakDayOfftake",
+        pdFeedin: "rc.short.peakDayFeedin",
     }
     // One size smaller than the band it came from: this is a sub-line under a title now, not a paragraph of its
     // own. Same ladder, same last rung — when even the smallest size still wraps past two lines, the six long
@@ -1813,7 +1813,15 @@
      * the row has to know in advance whether it would be empty, because an empty toolbar is a gap in the
      * column, not a toolbar.
      */
-    const chartInfo = $derived(chartDef ? CHART_INFO[chartDef.id] : undefined)
+    const chartInfo = $derived(chartDef ? chartInfoFor(sel) : undefined)
+    /** The popover names the view being shown, not the chart's registry title, which may describe another view. */
+    const infoTitle = $derived.by(() => {
+        if (!chartDef) {
+            return ""
+        }
+        const view = sentTitle.replace(/\.$/, "")
+        return view ? `${t(chartDef.labelKey)} – ${view}` : t(chartDef.labelKey)
+    })
 
     /**
      * THE SHADOW SWITCH, offered on Profielen with Periode Live and nowhere else — and only in the results
@@ -1994,7 +2002,7 @@
                         <ExportMenu actions={exportActions} />
                     {/if}
                     {#if chartInfo}<InfoPopover
-                            title={t(chartDef.titleKey)}
+                            title={infoTitle}
                             info={chartInfo}
                         />{/if}
                 </div>
@@ -2447,12 +2455,9 @@
                             height={chartH("gelijktijdigheid")}
                             label={t("results.chartTitle.gelijktijdigheid")}
                         />
-                        <p class="rc-note">
-                            {t("results.gelijk.note")}
-                            {#if data.gelijktijdigheid.batteryPresent}{t(
-                                    "results.gelijk.battery",
-                                )}{/if}
-                        </p>
+                        {#if data.gelijktijdigheid.batteryPresent}
+                            <p class="rc-note">{t("results.gelijk.battery")}</p>
+                        {/if}
                     {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}

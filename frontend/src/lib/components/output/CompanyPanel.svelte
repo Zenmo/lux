@@ -587,8 +587,6 @@
             what:
                 scenarioInfo(opt.value)
                 ?? tf("controls.info.scenario", { name: opt.label }),
-            read: "",
-            source: "",
         }}
     />
 {/snippet}
