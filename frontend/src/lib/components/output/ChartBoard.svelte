@@ -1,3 +1,19 @@
+<script module lang="ts">
+    import type { Sel } from "../../resultsBar"
+
+    interface BoardCard {
+        uid: string
+        sel: Sel
+        /** Two columns instead of one — a row to itself. "Verbreden" on the card sets it. */
+        wide: boolean
+    }
+
+    // The cards outlive the board. Leaving the portal or picking another company builds a new board. It starts
+    // from these cards, so the setup stays while the page is open.
+    let keptCards: BoardCard[] | null = null
+    let seq = 0
+</script>
+
 <script lang="ts">
     // ── THE CHART BOARD ───────────────────────────────────────────────────────────────────────────────────────
     // The Bedrijfsportaal's right-hand side: as many charts as you want to look at, laid out where you put
@@ -19,13 +35,7 @@
     import ChartCard from "./ChartCard.svelte"
     import { t } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
-    import {
-        DEFAULT_SEL,
-        ensure,
-        sameSel,
-        type Sel,
-        type DimCtx,
-    } from "../../resultsBar"
+    import { DEFAULT_SEL, ensure, sameSel, type DimCtx } from "../../resultsBar"
     import type { ResultsMode } from "../../results"
     import { ctxOf, type ResultsView } from "../../resultsUi"
 
@@ -57,13 +67,6 @@
         opening?: readonly (readonly Partial<Sel>[])[]
     } = $props()
 
-    interface BoardCard {
-        uid: string
-        sel: Sel
-        /** Two columns instead of one — a row to itself. "Verbreden" on the card sets it. */
-        wide: boolean
-    }
-
     /**
      * A row is up to MAX_PER_ROW cards; the row's own length is what decides how wide each of them is.
      * TWO, not three: a third card in a row leaves each of them about a third of the board, and these are
@@ -74,7 +77,6 @@
 
     const ctx = $derived<DimCtx>(ctxOf(data))
 
-    let seq = 0
     const uid = (): string => `c${++seq}`
 
     // ── ONE LONG LIST ────────────────────────────────────────────────────────────────────────────────────────
@@ -89,12 +91,16 @@
     // svelte-ignore state_referenced_locally -- what the board OPENS on, once. From here the reader owns it:
     // re-seeding the board because the payload changed would throw away the arrangement they just made.
     let cards = $state<BoardCard[]>(
-        opening.flat().map((seed) => ({
-            uid: uid(),
-            sel: { ...DEFAULT_SEL, ...seed },
-            wide: false,
-        })),
+        keptCards
+            ?? opening.flat().map((seed) => ({
+                uid: uid(),
+                sel: { ...DEFAULT_SEL, ...seed },
+                wide: false,
+            })),
     )
+    $effect(() => {
+        keptCards = $state.snapshot(cards)
+    })
     const cardCount = $derived(cards.length)
 
     /**

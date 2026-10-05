@@ -34,20 +34,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         read: "info.kpiSummary.read",
         source: "info.kpiSummary.source",
     },
-    balans: {
-        what: "info.balans.what",
-        read: "info.balans.read",
-        source: "info.balans.source",
-    },
     profielen: {
         what: "info.profielen.what",
         read: "info.profielen.read",
         source: "info.profielen.source",
-    },
-    apparaten: {
-        what: "info.apparaten.what",
-        read: "info.apparaten.read",
-        source: "info.apparaten.source",
     },
     aansluitingen: {
         what: "info.aansluitingen.what",
@@ -58,11 +48,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         what: "info.netbelasting.what",
         read: "info.netbelasting.read",
         source: "info.netbelasting.source",
-    },
-    batteries: {
-        what: "info.batteries.what",
-        read: "info.batteries.read",
-        source: "info.batteries.source",
     },
     co2: {
         what: "info.co2.what",
@@ -88,16 +73,6 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         what: "info.totalCosts.what",
         read: "info.totalCosts.read",
         source: "info.totalCosts.source",
-    },
-    gto: {
-        what: "info.gto.what",
-        read: "info.gto.read",
-        source: "info.gto.source",
-    },
-    gelijktijdigheid: {
-        what: "info.gelijktijdigheid.what",
-        read: "info.gelijktijdigheid.read",
-        source: "info.gelijktijdigheid.source",
     },
     sankey: {
         what: "info.sankey.what",

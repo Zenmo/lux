@@ -19,13 +19,10 @@ data class ResultsResponse(
     val winterWeek: WeekSliceDto? = null,
     val sankey: SankeyDto? = null,
     val netLoad: NetLoadDto? = null,
-    val batteries: BatteriesDto? = null,
     val co2: Co2Dto? = null,
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto> = emptyList(),
     val carrierBalances: List<CarrierBalanceDto> = emptyList(),
-    val gto: GtoDto? = null,
-    val gelijktijdigheid: GelijktijdigheidDto? = null,
     val gridConnections: List<ResultsGridConnectionDto> = emptyList(),
     val gridNodes: List<ResultsGridNodeDto> = emptyList(),
 ) {

@@ -69,7 +69,7 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
     },
     apparaten: {
         id: "apparaten",
-        labelKey: "results.chart.apparaten",
+        labelKey: "rc.view.apparaten",
         icon: "devices",
     },
     duurkromme: {
@@ -78,7 +78,6 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
         icon: "duration",
     },
     heatmap: { id: "heatmap", labelKey: "rc.view.heatmap", icon: "heatmap" },
-    jaar: { id: "jaar", labelKey: "rc.view.perQuarter", icon: "cal-year" },
     maand: { id: "maand", labelKey: "rc.view.perMonth", icon: "cal-month" },
     verdeling: { id: "verdeling", labelKey: "rc.view.pie", icon: "pie" },
 }
@@ -202,11 +201,6 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     aansluitingen: "totals",
     netbelasting: "grid",
     sankey: "flows",
-    batteries: "storage",
-    balans: "balance",
-    apparaten: "devices",
-    gto: "gta",
-    gelijktijdigheid: "simultaneity",
     capexOpex: "capex",
     connectionCosts: "connection",
     energyCosts: "energycost",
@@ -238,10 +232,6 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
                 : []
         case "netbelasting":
             return optsFromIds(["duurkromme", "heatmap"], VIEW_OPTS)
-        case "balans":
-            return context.fullYear
-                ? optsFromIds(["jaar", "maand"], VIEW_OPTS)
-                : []
         // BOTH READINGS, WHATEVER THE DRAGER SAYS -- the Weergave list leads the carrier here rather than
         // hanging off it, so the pie is reachable from wherever the reader is standing and `carrierChoicesFor`
         // answers for Totaal once it is picked. What still empties the list is the DATA, never the selection:
@@ -416,11 +406,6 @@ export function carrierChoicesFor(
                 lock: null,
             }
         case "netbelasting":
-        case "batteries":
-        case "balans":
-        case "apparaten":
-        case "gto":
-        case "gelijktijdigheid":
             return { opts: [carrierOpt("ELECTRICITY")], lock: "ELECTRICITY" }
         default:
             return { opts: [], lock: null } // capexOpex, connectionCosts, totalCosts: no carrier at all
@@ -473,16 +458,6 @@ export function periodChoicesFor(
             return {
                 opts: optsFromIds(
                     ["jaar", "seizoen", "dagnacht", "weekweekend"],
-                    PERIOD_OPTS,
-                ),
-                lock: null,
-            }
-        case "batteries":
-            return {
-                opts: optsFromIds(
-                    context.storeTotalAssetFlows
-                        ? ["jaar", "pwWinter", "pwZomer"]
-                        : ["jaar", "wZomer", "wWinter"],
                     PERIOD_OPTS,
                 ),
                 lock: null,

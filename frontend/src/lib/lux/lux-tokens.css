@@ -8,12 +8,6 @@
    - .lux-root zonder attribuut = dark (default voor kaart-app).
    ============================================================ */
 
-/* ---- Fonts — the two Holon brand faces (plan letter F2, Auke 26 Jul: "these are our fonts")
-       plus Source Sans 3 for body and UI text (Auke, 27 juli: "er zijn maar drie fonts").
-       Family names below are the binaries' REAL internal names, read from their name table:
-       HolonBLOCK2CAPS (OTTO/CFF, Regular, v1.006) and HOLONline2 (OTTO/CFF, Regular, v1.006).
-       Provenance, hashes and the v1-vs-v2 comparison: fonts/PROVENANCE.txt.
-       The v1 pair (HolonBLOCK.otf 16,960 B / HOLONline.otf 35,956 B) was retired here; git history keeps it. ---- */
 @font-face {
     font-family: "HolonBLOCK2CAPS";
     src: url("fonts/HolonBLOCK2CAPS.otf") format("opentype");
@@ -28,42 +22,23 @@
     font-style: normal;
     font-display: swap;
 }
-/* Source Sans 3, Adobe's variable release (SIL OFL 1.1). ONE file per style covers the whole
-   200-900 weight range, so `font-weight: 200 900` is not a claim about a static face: it tells the
-   browser this binary can render any weight in that span. Only the upright is preloaded in
-   index.html; the italic loads on demand, because the UI hardly uses it. */
-@font-face {
-    font-family: "Source Sans 3";
-    src: url("fonts/SourceSans3VF-Upright.woff2") format("woff2");
-    font-weight: 200 900;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: "Source Sans 3";
-    src: url("fonts/SourceSans3VF-Italic.woff2") format("woff2");
-    font-weight: 200 900;
-    font-style: italic;
-    font-display: swap;
-}
 
 /* ============================================================
    THEMA-ONAFHANKELIJKE TOKENS
    ============================================================ */
 .lux-root,
 [data-theme] {
-    /* Typografie — THREE families since 27 juli, on Auke's ask ("er moeten maar drie fonts zijn:
-     HolonBLOCK, HOLONline en Source Sans 3"): display = HolonBLOCK2CAPS, koppen = HOLONline2,
-     body + UI = Source Sans 3 (Adobe's variable release, SIL OFL 1.1, shipped from fonts/ — no CDN).
-     Before this it was two families and body text was HOLONline2 as well; the brand face is a
-     display letter and was never drawn for long UI text. Mulish is still GONE (letter F2) — it was
-     removed on 26 juli and Source Sans 3 does not bring it back: it is a self-hosted OFL font, not
-     a Google-hosted fallback. The display and heading lines below are unchanged. */
+    /* Typografie — TWO families, the two Holon faces, and there is no third. HOLONline2 carries body
+     and headings both; HolonBLOCK2CAPS is the display letter. No monospace token: nothing in the app
+     set numbers in mono, and a mono stack is by definition a non-Holon face, so it was dropped
+     rather than left standing as an invitation (app.css points Tailwind's `font-mono` at the body
+     font, so a stray utility cannot escape the two faces either).
+     Every UI font-family MUST resolve to one of these two vars — no literal family names in
+     component CSS, no `serif`/`system-ui`/`monospace` keywords beyond the fallback below. */
     --lux-font-display:
         "HolonBLOCK2CAPS", sans-serif; /* alleen grote titels, 3-5 woorden */
     --lux-font-heading: "HOLONline2", sans-serif; /* sectiekoppen */
-    --lux-font-body: "Source Sans 3", sans-serif; /* alle UI- en bodytekst */
-    --lux-font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", monospace;
+    --lux-font-body: "HOLONline2", sans-serif; /* alle UI- en bodytekst */
 
     --lux-text-xs: 12px; /* badges, asissen — NOOIT kleiner dan 12px */
     --lux-text-sm: 13px; /* secundaire regels, metadata */
@@ -142,7 +117,9 @@
      was re-checked live at 340px and still sits on one line with room to spare.
      Re-verify visually (not just re-measured) before narrowing further. The right rail keeps
      its shipped 440 px. Three components hardcode the value derived from them (see --lux-dock-*-clear
-     below); the ratio only moves at >=1600 px, where the right rail grows towards the original's ~30 %. ---- */
+     below); the ratio only moves at >=1600 px, where the right rail grows towards the original's ~30 %.
+     From 1280 px window width the left rail is 380 px (widened on request once more); see the media
+     query under this block. ---- */
     --lux-rail-left-w: 340px; /* Z1: scenario + types + the context card with its sliders */
     --lux-rail-right-w: 440px; /* Z2: results tabs */
     --lux-rail-right-w-wide: 600px; /* from 1600px up — the original gives results ~30 % of the window */
@@ -164,7 +141,7 @@
     /* Where a floating panel has to start to clear a rail: gap + rail + gap, from the rail widths
      themselves, so a rail-width change moves every panel with it. (The left one was a literal 402px,
      measured when the left rail was 378px; it had drifted 38px off the rail since the rail became 340.)
-       left  = 12 + 340 + 12 = 364
+       left  = 12 + 340 + 12 = 364   (12 + 380 + 12 = 404 from 1280px window width)
        right = 12 + 440 + 12 = 464   (unchanged below 1700px, where the right rail widens) */
     --lux-dock-left-clear: calc(
         var(--lux-rail-left-w) + 2 * var(--lux-zone-gap)
@@ -174,14 +151,18 @@
     );
 
     /* The controls that sit ON the map, named because the windows around them have to keep clear:
-     the filter button in the top-left corner, the legend's flap against the results bar at the top-right
-     and the two layer buttons in the bottom-left corner. The top row stands level with the rails; on a window
-     narrower than 1280px the centred Calculate bar can reach the corners, so there it steps down with
-     the other windows while the bar is on screen (see the media query at the end of this block). */
+     the filter button in the top-left corner and the layer button in the bottom-right corner.
+     The top row stands level with the rails; on a window narrower than 1280px the centred Calculate bar can
+     reach the corners, so there it steps down with the other windows while the bar is on screen (see the
+     media queries at the end of this block). */
     --lux-map-control: 44px;
-    --lux-map-tab: 22px;
-    --lux-map-layer-btn: 80px;
+    --lux-map-layer-btn: 72px;
+    /* The attribution line along the bottom of the map. The layer button stands on top of it. */
+    --lux-map-attr-h: 18px;
     --lux-map-controls-top: var(--lux-header-gap);
+    /* The right edge of the visible map: one gutter left of the results rail. Below lg the app stacks and
+     this is the window's own edge. */
+    --lux-map-edge-right: var(--lux-space-3);
 
     /* Z-lagen */
     --lux-z-sticky: 20;
@@ -327,6 +308,31 @@
     .lux-root,
     [data-theme] {
         --lux-map-controls-top: var(--lux-header-offset);
+    }
+}
+
+/* The right edge of the visible map follows the results rail, which is wider from 1700px up. */
+@media (min-width: 1024px) {
+    .lux-root,
+    [data-theme] {
+        --lux-map-edge-right: var(--lux-dock-right-clear);
+    }
+}
+@media (min-width: 1700px) {
+    .lux-root,
+    [data-theme] {
+        --lux-map-edge-right: calc(
+            var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)
+        );
+    }
+}
+
+/* The left panel is wider where the window has room for it. A narrower window keeps 340px, so the strip
+   of map between the two panels does not get smaller there. */
+@media (min-width: 1280px) {
+    .lux-root,
+    [data-theme] {
+        --lux-rail-left-w: 380px;
     }
 }
 
