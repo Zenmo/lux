@@ -2939,10 +2939,6 @@ export const LABELS = {
         nl: "© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm",
         en: "© PDOK / Beeldmateriaal Nederland — aerial photo 25 cm",
     },
-    "map.vclass.unknown": {
-        nl: "onbekend/LV",
-        en: "unknown/LV",
-    },
     "map.legend.selectionMany": {
         nl: "Selectie (gekozen panden)",
         en: "Selection (chosen buildings)",
@@ -3004,25 +3000,13 @@ export const LABELS = {
         nl: "ELEKTRICITEITSNET",
         en: "ELECTRICITY GRID",
     },
-    "map.legend.mv10": {
-        nl: "MS 10 kV",
-        en: "MV 10 kV",
+    "map.legend.mvCable": {
+        nl: "MS-kabel",
+        en: "MV cable",
     },
-    "map.legend.mv2030": {
-        nl: "MS 20–30 kV",
-        en: "MV 20–30 kV",
-    },
-    "map.legend.hv50150": {
-        nl: "HV 50–150 kV",
-        en: "HV 50–150 kV",
-    },
-    "map.legend.ehv220380": {
-        nl: "EHV 220–380 kV",
-        en: "EHV 220–380 kV",
-    },
-    "map.legend.bridgeEstimated": {
-        nl: "brug (geschat)",
-        en: "bridge (estimated)",
+    "map.legend.lvCable": {
+        nl: "LS-kabel",
+        en: "LV cable",
     },
     "map.legend.hvStation": {
         nl: "HV-station",

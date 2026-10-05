@@ -78,12 +78,11 @@
         ordinalOf,
         coloursAssets,
     } from "../../overlays"
-    import { t, tf } from "../../i18n/labels"
+    import { t, tf, type LabelKey } from "../../i18n/labels"
     import type { GeoResponse } from "lux-shared"
 
     let {
         geo = null,
-        net = null,
         chargers = null,
         congestie = null,
         storingen = null,
@@ -106,9 +105,8 @@
         selection = null,
         drawing = null,
     }: {
-        /** `/geo`, `/net`, … — the geo DTO plus parsed JSON payloads for the static layers. */
+        /** `/geo` — the geo DTO, plus parsed JSON payloads for the static layers. */
         geo?: GeoResponse | null
-        net?: any
         chargers?: any
         congestie?: any
         storingen?: any
@@ -206,6 +204,7 @@
     // their tiles load.
     // `grijs` has no button in the map bar, but is still a valid `basemap` value (accepted from the
     // `lux-basemap` localStorage key) — this table is the implementation, the bar is just the storefront.
+    // `pale` marks the maps with a light background: a thin line needs a deeper colour there (CABLE_KINDS).
     const CARTO_KEY = import.meta.env?.VITE_CARTO_KEY
     const cartoTiles = (style: string) =>
         ["a", "b"].map(
@@ -218,12 +217,14 @@
             attr: "© OpenStreetMap © CARTO",
             bg: "#0a0d12",
             dim: 0.85,
+            pale: false,
         },
         light: {
             tiles: cartoTiles("light_nolabels"),
             attr: "© OpenStreetMap © CARTO",
             bg: "#dfe4ea",
             dim: 1,
+            pale: true,
         },
         grijs: {
             tiles: [
@@ -232,6 +233,7 @@
             attr: t("map.attr.pdokGrey"),
             bg: "#e8e5dd",
             dim: 1,
+            pale: true,
         },
         luchtfoto: {
             tiles: [
@@ -240,67 +242,73 @@
             attr: t("map.attr.pdokAerial"),
             bg: "#c2c6b6",
             dim: 1,
+            pale: false,
         },
     }
     const base = (basemapKey: string) =>
         BASES[basemapKey as keyof typeof BASES] || BASES.dark
 
-    // Voltage encoding, colourblind-safe: colour + width + dash together carry the voltage class.
-    // [voltage V, label, colour token, width, dash]. Values live in dataviz-tokens.css palette 2; width and
-    // dash are the companion cues that rescue the two deuteranopia collapses inside this ramp. The widths
-    // are hairlines on purpose — cables cross every building, so they read as a network over the map and
-    // not as a layer of their own.
-    /** [voltage V, label, colour token, width, dash] */
-    type VoltageClass = [number, string, string, number, number[] | null]
-    const VCLASS: VoltageClass[] = [
-        [0, t("map.vclass.unknown"), "--dv-vclass-unknown", 0.8, [2, 4]],
-        [3000, "3 kV", "--dv-vclass-3kv", 1.0, null],
-        [10000, "10 kV", "--dv-vclass-10kv", 1.3, null],
-        [20000, "20 kV", "--dv-vclass-20kv", 1.6, null],
-        [30000, "30 kV", "--dv-vclass-30kv", 2.0, null],
-        [50000, "50 kV", "--dv-vclass-50kv", 2.2, [10, 4]],
-        [110000, "110 kV", "--dv-vclass-110kv", 2.6, [10, 4]],
-        [150000, "150 kV", "--dv-vclass-150kv", 3.0, [10, 4]],
-        [220000, "220 kV", "--dv-vclass-220kv", 3.6, [16, 6]],
-        [380000, "380 kV", "--dv-vclass-380kv", 4.2, [16, 6]],
+    // The cables come from the engine, which knows two kinds: medium voltage and low voltage. Colour and
+    // width together tell them apart; the values live in dataviz-tokens.css palette 2. Each kind has a
+    // pastel colour for the dark map and the aerial photo, and a deeper one for the pale maps, where a
+    // pastel line vanishes. The widths are hairlines on purpose — cables cross every building, so they
+    // read as a network over the map and not as a layer of their own.
+    /** [engine type, label key, colour token, colour token on a pale map, width] */
+    type CableKind = [string, LabelKey, string, string, number]
+    const CABLE_KINDS: CableKind[] = [
+        [
+            "MV_CABLE",
+            "map.legend.mvCable",
+            "--dv-cable-mv",
+            "--dv-cable-mv-pale-map",
+            1.5,
+        ],
+        [
+            "LV_CABLE",
+            "map.legend.lvCable",
+            "--dv-cable-lv",
+            "--dv-cable-lv-pale-map",
+            1.0,
+        ],
     ]
+    const cableToken = ([, , token, paleToken]: CableKind) =>
+        base(basemap).pale ? paleToken : token
     // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
     // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
     // expressions went with it. `LOAD_TOKENS` stayed — the transport-scarcity layer still uses the same ramp.
     //
-    // Match expressions on the feature property 'vc' (voltage class). The colour expression is a FUNCTION:
-    // dv() reads the stylesheet, so it may only be built at draw time. MapLibre types an expression as a
-    // union of literal tuples, which a table assembled at runtime cannot be written as; the builders below
-    // therefore cast their finished array once, at the end, and the paint values stay plain.
-    const vcColor = (): ExpressionSpecification => {
-        const expr: any[] = ["match", ["get", "vc"]]
-        VCLASS.forEach(([voltage, , colorToken]) => {
-            if (voltage) {
-                expr.push(voltage, dv(colorToken))
-            }
+    // Match expressions on the feature property 'type' (the kind of cable); the last kind in the table is
+    // the fallback. The colour expression is a FUNCTION: dv() reads the stylesheet, so it may only be built
+    // at draw time. MapLibre types an expression as a union of literal tuples, which a table assembled at
+    // runtime cannot be written as; the builders below therefore cast their finished array once, at the
+    // end, and the paint values stay plain.
+    const cableMatch = (valueOf: (kind: CableKind) => string | number) => {
+        const expr: any[] = ["match", ["get", "type"]]
+        CABLE_KINDS.slice(0, -1).forEach((kind) => {
+            expr.push(kind[0], valueOf(kind))
         })
-        expr.push(dv(VCLASS[0][2]))
-        return expr as ExpressionSpecification
+        expr.push(valueOf(CABLE_KINDS[CABLE_KINDS.length - 1]))
+        return expr
     }
-    const vcWidthMatch: any[] = ["match", ["get", "vc"]]
-    VCLASS.forEach(([voltage, , , width]) => {
-        if (voltage) {
-            vcWidthMatch.push(voltage, width)
-        }
-    })
-    vcWidthMatch.push(VCLASS[0][3])
-    // Width encodes voltage on the map itself too (not just the legend), scaled with zoom.
-    const vcWidth = [
+    const cableColor = (): ExpressionSpecification =>
+        cableMatch((kind) => dv(cableToken(kind))) as ExpressionSpecification
+    const cableWidthMatch = cableMatch((kind) => kind[4])
+    // Width tells the kinds apart on the map itself too (not just the legend), scaled with zoom.
+    const cableWidth = [
         "interpolate",
         ["linear"],
         ["zoom"],
         10,
-        ["*", 0.5, vcWidthMatch],
+        ["*", 0.5, cableWidthMatch],
         14,
-        ["*", 0.9, vcWidthMatch],
+        ["*", 0.9, cableWidthMatch],
         17,
-        ["*", 1.5, vcWidthMatch],
+        ["*", 1.5, cableWidthMatch],
     ] as unknown as ExpressionSpecification
+    // The first kind in the table is drawn on top: the thin lines are the many.
+    const cableSortKey = cableMatch(
+        (kind) => CABLE_KINDS.length - CABLE_KINDS.indexOf(kind),
+    ) as ExpressionSpecification
     // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
     const LOAD_TOKENS = {
         onbekend: "--dv-load-unknown",
@@ -336,12 +344,7 @@
 
     // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
     // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
-    const NET_LAYERS = [
-        "net-line-solid",
-        "net-line-hv",
-        "net-line-ehv",
-        "net-line-attach",
-    ]
+    const NET_LAYERS = ["net-line"]
     // Everything above the cables, bottom to top. The choropleth kaartlagen insert themselves before
     // 'houses-fill' rather than being added here; their fills are listed so this still names the lowest
     // shape whichever ground layers a project draws.
@@ -415,6 +418,7 @@
         if (map.getLayer("bg")) {
             map.setPaintProperty("bg", "background-color", spec.bg)
         }
+        applyNetColors()
         // The basemap was just re-created, so its paint properties reset to default: day/night light needs
         // reapplying (see applySun, point 3) or a basemap swap at night would snap back to full daylight.
         lastGround = null
@@ -460,10 +464,21 @@
     // a building is that building on the map, and this layer draws nothing else. The GIS assets (charger,
     // solar farm, wind farm, battery) keep their own fill layers (`gis-assets`, below) and were never part
     // of this fallback.
-    const netFC = (net: any): LooseFC =>
-        net && net.type === "FeatureCollection"
-            ? net
-            : { type: "FeatureCollection", features: [] }
+    // The cables of the engine. A cable can be stored in several pieces, so each one is a multi-line.
+    const cableFC = (geo: GeoResponse | null): LooseFC => ({
+        type: "FeatureCollection",
+        features: (geo?.cablesArray ?? []).map((cable) => ({
+            type: "Feature",
+            geometry: {
+                type: "MultiLineString",
+                // /geo delivers each line as [[lat, lon], …]; GeoJSON wants [lon, lat] — same flip as elsewhere.
+                coordinates: cable.linesArray.map((line) =>
+                    line.map(([lat, lon]) => [lon, lat]),
+                ),
+            },
+            properties: { id: cable.id, type: cable.type ?? "" },
+        })),
+    })
 
     // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
     // nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
@@ -907,118 +922,49 @@
         applyOverlayPaint()
     }
 
-    // Grid layers: lines per voltage class (colour+width+dash). MapLibre can't drive dash from data, so
-    // there's a separate line layer per voltage tier (LV/MV solid, HV/EHV dashed). No stations any more —
-    // the "Kabels & lijnen" checkbox that turns these layers on doesn't show any. `NET_LAYERS` is at the
-    // top of this file, with the stack order it belongs to.
+    // Cable layer: one line layer, coloured and sized by the kind of cable. No stations — the "Kabels &
+    // lijnen" checkbox that turns this layer on doesn't show any. `NET_LAYERS` is at the top of this file,
+    // with the stack order it belongs to.
     function addNetLayers() {
-        if (!net || map.getSource("net")) {
+        if (!geo || map.getSource("net")) {
             return
         }
-        map.addSource("net", { type: "geojson", data: netFC(net) })
+        map.addSource("net", { type: "geojson", data: cableFC(geo) })
         // The lowest ground layer that exists; with none, the cables are the bottom layer anyway. 'base' is
         // not in GROUND_ORDER, so this can never put them under the basemap.
         const before = GROUND_ORDER.find((id) => map.getLayer(id))
-        const notAttach = ["!=", ["get", "kind"], "attach"]
-        // LV/MV (< 50 kV): solid; colour+width encode voltage.
         map.addLayer(
             {
-                id: "net-line-solid",
+                id: "net-line",
                 type: "line",
                 source: "net",
-                filter: asFilter([
-                    "all",
-                    notAttach,
-                    ["<", ["get", "vc"], 50000],
-                ]),
                 layout: {
                     "line-cap": "round",
                     "line-join": "round",
+                    "line-sort-key": cableSortKey,
                     visibility: showNet ? "visible" : "none",
                 },
                 paint: {
-                    "line-color": vcColor(),
-                    "line-width": vcWidth,
+                    "line-color": cableColor(),
+                    "line-width": cableWidth,
                     "line-opacity": 0.9,
-                },
-            },
-            before,
-        )
-        // HV (50-150 kV): thick dashed line.
-        map.addLayer(
-            {
-                id: "net-line-hv",
-                type: "line",
-                source: "net",
-                filter: asFilter([
-                    "all",
-                    notAttach,
-                    [">=", ["get", "vc"], 50000],
-                    ["<", ["get", "vc"], 220000],
-                ]),
-                layout: {
-                    "line-cap": "butt",
-                    "line-join": "round",
-                    visibility: showNet ? "visible" : "none",
-                },
-                paint: {
-                    "line-color": vcColor(),
-                    "line-width": vcWidth,
-                    "line-opacity": 0.95,
-                    "line-dasharray": [2.2, 1.4],
-                },
-            },
-            before,
-        )
-        // EHV (>= 220 kV): thickest, long dashes.
-        map.addLayer(
-            {
-                id: "net-line-ehv",
-                type: "line",
-                source: "net",
-                filter: asFilter([
-                    "all",
-                    notAttach,
-                    [">=", ["get", "vc"], 220000],
-                ]),
-                layout: {
-                    "line-cap": "butt",
-                    "line-join": "round",
-                    visibility: showNet ? "visible" : "none",
-                },
-                paint: {
-                    "line-color": vcColor(),
-                    "line-width": vcWidth,
-                    "line-opacity": 0.95,
-                    "line-dasharray": [1.6, 1.0],
-                },
-            },
-            before,
-        )
-        // Estimated attach bridges: thin dotted grey connection where the reconstruction bridges a gap.
-        map.addLayer(
-            {
-                id: "net-line-attach",
-                type: "line",
-                source: "net",
-                filter: ["==", ["get", "kind"], "attach"],
-                layout: {
-                    "line-cap": "round",
-                    "line-join": "round",
-                    visibility: showNet ? "visible" : "none",
-                },
-                paint: {
-                    "line-color": dv("--dv-marker-attach"),
-                    "line-width": 1.0,
-                    "line-opacity": 0.7,
-                    "line-dasharray": [1, 2],
                 },
             },
             before,
         )
     }
     function refreshNet() {
-        geojsonSource("net")?.setData(netFC(net))
+        if (!map.getSource("net")) {
+            addNetLayers()
+            return
+        }
+        geojsonSource("net")!.setData(cableFC(geo))
+    }
+    // The cable colours depend on the basemap: pastel on a dark one, deeper on a pale one.
+    function applyNetColors() {
+        if (map?.getLayer("net-line")) {
+            map.setPaintProperty("net-line", "line-color", cableColor())
+        }
     }
     function applyNetVisibility() {
         if (!map) {
@@ -2708,7 +2654,7 @@
             if (feeders) {
                 addFeederLayers()
             }
-            if (net) {
+            if (geo) {
                 addNetLayers()
             }
             if (chargers) {
@@ -2764,6 +2710,7 @@
             return
         }
         refreshData()
+        refreshNet()
         refreshGisAssets() // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
         // ...and that applies just as much to the BUILDINGS. A scenario can pause a connection; the server only
         // draws a building while one is active, so if 3D+ is on the geometry has to be fetched again. App reads
@@ -2773,18 +2720,6 @@
             mountRoofs(true)
         }
         fitIfNewArea(nextGeo) // alleen bij een ANDER gebied — zie fitIfNewArea
-    })
-    // Grid layer: create the layers on first arrival, refresh only the data after that. Visibility is separate.
-    $effect(() => {
-        const netDep = net // eslint-disable-line no-unused-vars
-        if (!map || !loaded || !netDep) {
-            return
-        }
-        if (map.getSource("net")) {
-            refreshNet()
-        } else {
-            addNetLayers()
-        }
     })
     $effect(() => {
         const chargersDep = chargers // eslint-disable-line no-unused-vars
@@ -2956,6 +2891,10 @@
             : selection?.pandid
               ? 1
               : 0,
+    )
+    /** The kinds of cable the area has: the legend only names what the map draws. */
+    const legendCableTypes = $derived(
+        new Set((geo?.cablesArray ?? []).map((cable) => cable.type)),
     )
 
     // "Sources": the attribution line under the layer button, instead of MapLibre's own text and ⓘ toggle.
@@ -3214,39 +3153,16 @@
 
         // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
         // tokens as the map layers above.
-        if (showNet && net) {
+        if (showNet && legendCableTypes.size) {
             out.push({
                 title: t("map.legend.netTitle"),
-                rows: [
-                    {
-                        label: t("map.legend.mv10"),
-                        shape: "line",
-                        color: "var(--dv-vclass-10kv)",
-                    },
-                    {
-                        label: t("map.legend.mv2030"),
-                        shape: "line",
-                        color: "var(--dv-vclass-20kv)",
-                    },
-                    {
-                        label: t("map.legend.hv50150"),
-                        shape: "line",
-                        color: "var(--dv-vclass-150kv)",
-                        dashed: true,
-                    },
-                    {
-                        label: t("map.legend.ehv220380"),
-                        shape: "line",
-                        color: "var(--dv-vclass-380kv)",
-                        dashed: true,
-                    },
-                    {
-                        label: t("map.legend.bridgeEstimated"),
-                        shape: "line",
-                        color: "var(--dv-vclass-unknown)",
-                        dashed: true,
-                    },
-                ],
+                rows: CABLE_KINDS.filter(([type]) =>
+                    legendCableTypes.has(type),
+                ).map((kind) => ({
+                    label: t(kind[1]),
+                    shape: "line",
+                    color: `var(${cableToken(kind)})`,
+                })),
             })
         }
         if (showCongestie && congestie) {

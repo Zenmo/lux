@@ -232,7 +232,6 @@
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
-    let net = $state<any>(null) // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
     let showNet = $state(true) // net-laag aan/uit
     let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
     let showChargers = $state(false)
@@ -2178,20 +2177,10 @@
         ehubState.hasContracts = false
         ehubState.error = null
         geo = null
-        net = null
         chargers = null
         congestie = null
         storingen = null
         feeders = null
-        // Electricity grid: static layer (grid reconstruction, bounded to the area); non-blocking.
-        fetch(`data/${datasetId}.net.geojson`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((json) => {
-                if (!cancelled() && json) {
-                    net = json
-                }
-            })
-            .catch(() => {})
         // Public EV chargers (Open Charge Map): static layer.
         fetch(`data/${datasetId}.chargers.geojson`, { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : null))
@@ -2889,7 +2878,6 @@
     >
         <MapView
             {geo}
-            {net}
             {chargers}
             {congestie}
             {storingen}
