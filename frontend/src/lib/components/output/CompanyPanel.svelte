@@ -375,8 +375,7 @@
         }
         const my = ++seq
         loading = true
-        client
-            .fetchCompany(ds, id)
+        send(() => client.fetchCompany(ds, id))
             .then((c: CompanyResponse) => {
                 if (my !== seq) {
                     return
@@ -402,8 +401,9 @@
     // class, the capacity table) follow at once. The year is not run — that stays behind the run button,
     // whose count App keeps for both screens.
     //
-    // `sent` is the last change on its way. Each change waits for the one before it, and a run waits for
-    // the last one, so the run includes every change made before it was pressed.
+    // `sent` is the last request on its way. Each change waits for the one before it, and a run waits for
+    // the last one, so the run includes every change made before it was pressed. A re-read of the catalogue
+    // waits in the same line, so an older answer cannot land after a newer one.
     let sent: Promise<unknown> = Promise.resolve()
 
     function send<T>(request: () => Promise<T>): Promise<T> {
@@ -729,7 +729,7 @@
 
     <!-- ── Het scherm zelf: links de schuifstapels, rechts de twee resultatenpanelen ─────────────────────────── -->
     <div class="portal__body">
-        {#if loading}
+        {#if loading && !doc}
             <aside class="portal__rail lux-panel lux-scroll">
                 <Skeleton h="1.1rem" w="45%" />
                 <div class="mt-4 space-y-4">
