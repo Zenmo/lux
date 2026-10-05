@@ -2375,10 +2375,8 @@ export function yearFlowsOption(
 }
 
 // ── THE WEEK AND DAY PROFILES, per device ───────────────────────────────────────────────────────────────────
-// The same breakdown as the year profile, over a week slice or one of its days. The engine keeps its own week
-// accumulators for these (am_assetFlowsSummerWeek_kW / ...WinterWeek...), and unlike the year pair they are
-// ALWAYS 0.25 h over 168 h — `storeTotalAssetFlows` does not branch them — so there is no resolution question
-// here and no zoom gate: a week slice is 672 samples, full stop.
+// The same breakdown as the year profile, over a week slice or one of its days. The server cuts the week out
+// of the year data, so a week slice is the same numbers as that stretch of the year profile: 672 quarter-hours.
 
 /** The categories one side of a week profile draws, in serializer (enum ordinal) order. */
 export function weekFlowSeries(
@@ -2525,7 +2523,7 @@ export function dayFlowsOption(
     const picked = weekFlowSeries(week, kind).map((flow) => {
         const values = flow.series_kW || []
         const perDay = Math.max(1, Math.round(values.length / 7))
-        const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
+        const from = Math.round(Math.max(0, Math.min(dayIndex, 6)) * perDay)
         return { ...flow, series_kW: values.slice(from, from + perDay) }
     })
     const origin = dayOrigin(startHour, dayIndex)
@@ -3276,7 +3274,10 @@ export function periodSplitOption(buckets: readonly PeriodBucket[]) {
 // A week slice is 7 equal days (672 quarter-hours = 7×96), so pulling out one day is pure re-indexing: no
 // interpolation, no aggregation, the same quarter-hour values.
 
-/** One day (0-based, clamped to 0..6) from a 7-day week slice. Pure re-indexing. */
+/**
+ * One day from a 7-day week slice, starting `dayIndex` days into the week (0..6). Pure re-indexing. The day
+ * may start at any quarter-hour, so `dayIndex` is not always a whole number.
+ */
 export function weekDaySlice(
     week: WeekSlice | undefined | null,
     dayIndex: number,
@@ -3285,7 +3286,7 @@ export function weekDaySlice(
     const consumption = week?.consumption_kW || []
     const len = Math.max(production.length, consumption.length)
     const perDay = Math.max(1, Math.round(len / 7))
-    const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
+    const from = Math.round(Math.max(0, Math.min(dayIndex, 6)) * perDay)
     const to = from + perDay
     return {
         production_kW: production.slice(from, to),

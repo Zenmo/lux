@@ -1,6 +1,5 @@
 import { t } from "./i18n/labels"
 import {
-    peakWeekStartIndex,
     assetFlowLabel,
     carrierTotals,
     SANKEY_NODE,
@@ -50,30 +49,12 @@ export function periodShape(period: string | null | undefined): PeriodShape {
     return (period && PERIOD_SHAPE[period]) || NO_WEEK
 }
 
-export function peakDayStart(
-    balance: readonly number[],
-    resolution: number,
-    direction: "delivery" | "feedin",
-): number | null {
-    const perDay = Math.round(24 / resolution)
-    if (balance.length < perDay) {
-        return null
-    }
-    let best = 0
-    for (let i = 1; i < balance.length; i++) {
-        const value = balance[i]
-        if (!isFinite(value)) {
-            continue
-        }
-        if (
-            direction === "delivery"
-                ? value > balance[best]
-                : value < balance[best]
-        ) {
-            best = i
-        }
-    }
-    return Math.min(Math.floor(best / perDay) * perDay, balance.length - perDay)
+/** Where the server says the peak weeks and the peak days start, in hours of the year. */
+export interface PeakWindows {
+    readonly deliveryWeekStart_h?: number | null
+    readonly deliveryDayStart_h?: number | null
+    readonly feedinWeekStart_h?: number | null
+    readonly feedinDayStart_h?: number | null
 }
 
 export function fixedDayIndex(
@@ -111,21 +92,24 @@ export function fixedDayIndex(
     return best
 }
 
-// The server sends no start hour for the engine's fixed weeks. So a fixed week opens on the peak week of its side.
-function fixedWeekStart(
-    side: "summer" | "winter",
-    balance: readonly number[] | null | undefined,
+/** A stretch of the year the server named, as samples of the year series. Null while it has not named one. */
+function windowAt(
+    start_h: number | null | undefined,
+    samples: number,
     resolution: number,
-): number | null {
-    return peakWeekStartIndex(
-        (balance || []) as number[],
-        resolution,
-        side === "summer" ? "feedin" : "delivery",
-    )
+): Win | null {
+    return start_h == null
+        ? null
+        : { from: Math.round(start_h / resolution), samples }
 }
 
+/**
+ * The stretch of the year a period shows. The server decides where a peak week and a peak day start; this
+ * only looks that up. The summer side is the highest feed-in, the winter side the highest offtake.
+ */
 export function resolveWin(
     period: string,
+    windows: PeakWindows | null | undefined,
     balance: readonly number[] | null | undefined,
     resolution: number,
 ): Win | null {
@@ -135,59 +119,43 @@ export function resolveWin(
     if (period === "jaar") {
         return series.length ? { from: 0, samples: series.length } : null
     }
+    // Live's two windows are in here too. The model year has no "now", so the honest week and day to open on
+    // are the ones the reader is looking for anyway: the week and the day of the highest offtake.
     const shape = periodShape(period)
-    if (shape.fixed && shape.side) {
-        const start = fixedWeekStart(shape.side, series, resolution)
-        if (start == null) {
-            return null
-        }
-        if (!shape.day) {
-            return { from: start, samples: week }
+    if (!shape.side) {
+        return null
+    }
+    const summer = shape.side === "summer"
+    const weekWin = windowAt(
+        summer ? windows?.feedinWeekStart_h : windows?.deliveryWeekStart_h,
+        week,
+        resolution,
+    )
+    if (shape.fixed) {
+        // The server sends no start hour for the engine's fixed weeks. So a fixed week opens on the peak week of its side.
+        if (!weekWin || !shape.day) {
+            return weekWin
         }
         return {
             from:
-                start
+                weekWin.from
                 + fixedDayIndex(
                     series,
                     resolution,
-                    start,
-                    shape.side === "summer" ? "feedin" : "delivery",
+                    weekWin.from,
+                    summer ? "feedin" : "delivery",
                 )
                     * day,
             samples: day,
         }
     }
-    // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
-    // reader is looking for anyway: the week and the day of the highest offtake.
-    if (period === "week") {
-        const start = peakWeekStartIndex(
-            series as number[],
-            resolution,
-            "delivery",
-        )
-        return start == null ? null : { from: start, samples: week }
-    }
-    if (period === "oneDay") {
-        const start = peakDayStart(series, resolution, "delivery")
-        return start == null ? null : { from: start, samples: day }
-    }
-    if (period === "pwWinter" || period === "pwZomer") {
-        const start = peakWeekStartIndex(
-            series as number[],
-            resolution,
-            period === "pwWinter" ? "delivery" : "feedin",
-        )
-        return start == null ? null : { from: start, samples: week }
-    }
-    if (period === "pdWinter" || period === "pdZomer") {
-        const start = peakDayStart(
-            series,
-            resolution,
-            period === "pdWinter" ? "delivery" : "feedin",
-        )
-        return start == null ? null : { from: start, samples: day }
-    }
-    return null
+    return shape.day
+        ? windowAt(
+              summer ? windows?.feedinDayStart_h : windows?.deliveryDayStart_h,
+              day,
+              resolution,
+          )
+        : weekWin
 }
 
 // THE TIME BAR'S OWN RANGE. Two grips over the period's window, in absolute quarter-hour indices so the

@@ -122,7 +122,6 @@
         maskFor,
         netStats,
         hoursOverLimits,
-        peakDayStart,
         selfconsBars,
         deviceBars,
         carrierBars,
@@ -241,8 +240,10 @@
         liveRange = null
     })
 
+    // Where the peak weeks and the peak days start. The server decides that; nothing here searches for a peak.
+    const peakWindows = $derived(data.peakWindows ?? null)
     const winFull = $derived(
-        sel.period ? resolveWin(sel.period, bal, timeStep) : null,
+        sel.period ? resolveWin(sel.period, peakWindows, bal, timeStep) : null,
     )
     // the reported range is in the axis's own units (hours of the year for the year chart)
     const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
@@ -265,48 +266,45 @@
     const profWeek = $derived<WeekSlice | undefined>(
         profShape.side === "summer" ? data.summerWeek : data.winterWeek,
     )
+    /**
+     * How far into its week the drawn day starts, in days. The peak day is the 24 hours around the peak, so it
+     * does not have to start at midnight: this is a whole number only when it happens to.
+     */
     const profDayIdx = $derived.by<number>(() => {
         if (!profShape.day) {
             return 0
         }
-        const dir = profShape.side === "summer" ? "feedin" : "delivery"
-        if (profShape.fixed) {
-            const w = resolveWin(profShape.week ?? "", bal, timeStep)
-            return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
-        }
-        const ws = resolveWin(
-            dir === "delivery" ? "pwWinter" : "pwZomer",
+        const week = resolveWin(
+            profShape.week ?? "",
+            peakWindows,
             bal,
             timeStep,
         )
-        const ds = peakDayStart(bal, timeStep, dir)
-        if (ws == null || ds == null) {
+        if (!week) {
             return 0
         }
-        // ROUND, not floor. The peak DAY is a calendar day (peakDayStart snaps to midnight) while the week slice
-        // starts wherever the peak week's own scan put it, so the peak day almost never lines up with one of the
-        // slice's seven days — here it landed 2.98 days in. Flooring took day 2, which overlaps the real peak day
-        // by half an hour; rounding takes day 3, which overlaps it by 23.5. Invisible while the axis said
-        // "00:00..24:00"; the dates on it now name the day out loud, so it has to be the right one.
-        return Math.max(0, Math.min(6, Math.round((ds - ws.from) / perDay)))
+        if (profShape.fixed) {
+            const dir = profShape.side === "summer" ? "feedin" : "delivery"
+            return fixedDayIndex(bal, timeStep, week.from, dir)
+        }
+        const day = resolveWin(sel.period ?? "", peakWindows, bal, timeStep)
+        return day ? (day.from - week.from) / perDay : 0
     })
     const profIsDay = $derived(profShape.day)
     /**
-     * WHERE IN THE YEAR THE DRAWN WEEK SLICE STARTS, in hours — what lets the peak-week and peak-day axes name
-     * a real date instead of counting "ma..zo" or "d1..d7" from their own left edge.
+     * WHERE IN THE YEAR THE DRAWN WEEK STARTS, in hours — what lets the peak-week and peak-day axes name a
+     * real date instead of counting "ma..zo" or "d1..d7" from their own left edge.
      *
-     * The slice itself carries no timestamp: `ResultsData.summerWeek` / `winterWeek` are bare arrays. But the
-     * window IS knowable, and this file already knows it — `resolveWin` finds the peak week by scanning the
-     * year balance with `peakWeekStartIndex`, which reproduces the engine's own getPeakWeekStart_h rule, and
-     * that same number already decides which quarter-hours the key figures above are summed over. So the date
-     * on the axis and the numbers beside it describe one and the same week, by construction.
+     * The week data itself carries no timestamp: `ResultsData.summerWeek` / `winterWeek` are bare arrays. The
+     * server sends where each week starts next to them, and it cut the week out of the year data at that same
+     * start. So the dates on the axis and the curve under them are one and the same week.
      *
      * The four peak PERIODS come in pairs: a peak day is a day inside its own peak week (see profDayIdx), so
-     * both members of a pair resolve to the same week and the day index does the rest.
+     * both members of a pair resolve to the same week and the day's position in it does the rest.
      */
     const profWeekStartH = $derived.by<number>(() => {
         const w = profShape.week
-            ? resolveWin(profShape.week, bal, timeStep)
+            ? resolveWin(profShape.week, peakWindows, bal, timeStep)
             : null
         return w ? w.from * timeStep : 0
     })
@@ -532,7 +530,9 @@
             feed = 0
         for (const m of gridMasksFor(gridPeriod, timeStep)) {
             const w =
-                "win" in m && m.win ? resolveWin(m.win, bal, timeStep) : null
+                "win" in m && m.win
+                    ? resolveWin(m.win, peakWindows, bal, timeStep)
+                    : null
             const o = hoursOverLimits(
                 bal,
                 timeStep,
