@@ -386,12 +386,12 @@ export const LABELS = {
     },
     /** remake — the header above t_activeFilters (the old build's TextCode read "Actieve filters:") */
     "filter.panel.activeHeader": {
-        nl: "Active filters",
+        nl: "Actieve filters",
         en: "Active filters",
     },
     /** old build — txt_activeFilters TextCode, empty branch (kept: the remake header is static, this line is not) */
     "filter.panel.noneActive": {
-        nl: "Geen Actieve Filters.",
+        nl: "Geen actieve filters.",
         en: "No active filters.",
     },
     /** remake — cb_filterOptions placeholder at index 0; the combo snaps back to it after every pick */
