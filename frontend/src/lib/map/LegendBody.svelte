@@ -55,7 +55,9 @@
                     class:mlg__sw--triangle={row.shape === "triangle"}
                     class:mlg__sw--diamond={row.shape === "diamond"}
                     class:mlg__sw--dashed={row.dashed}
+                    class:mlg__sw--outlined={!!row.outline}
                     style="--sw:{row.color || 'var(--lux-text-muted)'}"
+                    style:--sw-outline={row.outline}
                     style:opacity={row.opacity}
                 ></span>
                 <span class="mlg__label">{row.label}</span>
@@ -131,9 +133,10 @@
         height: 10px;
         border-radius: 2px;
     }
+    /* As wide as the square swatch, so the labels of dot rows and square rows start on one line. */
     .mlg__sw--dot {
-        width: 10px;
-        height: 10px;
+        width: 13px;
+        height: 13px;
         border-radius: var(--lux-radius-full);
     }
     .mlg__sw--ring {
@@ -165,6 +168,11 @@
             var(--sw) 0 4px,
             transparent 4px 7px
         );
+    }
+    /* The outline the map draws around the shape. It also keeps a white swatch visible on a white panel. */
+    .mlg__sw--outlined {
+        box-sizing: border-box;
+        border: 1.5px solid var(--sw-outline);
     }
 
     .mlg__rank {
