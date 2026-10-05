@@ -35,13 +35,21 @@ import type { MapOverlay } from "../overlays"
 /** A CSS custom-property name from lux/dataviz-tokens.css. Never a hex. */
 export type DvToken = `--dv-${string}`
 
+/** White, then yellow to red, in six steps. The two layers that count an amount per building share it. */
+const AMOUNT_RAMP: readonly DvToken[] = [
+    "--dv-pv-overlay-1",
+    "--dv-pv-overlay-2",
+    "--dv-pv-overlay-3",
+    "--dv-pv-overlay-4",
+    "--dv-pv-overlay-5",
+    "--dv-pv-overlay-6",
+]
+
 /**
  * rank (1-based, as `bucketsFor()` numbers them) -> token, per layer.
  *
- *  • ELECTRICITY_CONSUMPTION — SEQUENTIAL. viridis in 8 steps, light = low, dark = high; monotone in
- *    lightness, so the ordering survives complete colour loss.
- *  • PV_PRODUCTION — SEQUENTIAL. The colours of the AnyLogic legend: grey for no generation, then yellow
- *    to red.
+ *  • ELECTRICITY_CONSUMPTION and PV_PRODUCTION — SEQUENTIAL, and the same six colours for both
+ *    (AMOUNT_RAMP): the colours of the AnyLogic PV legend, white for the lowest class, then yellow to red.
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
  *    palette 7 names for exactly this overlay.
@@ -59,24 +67,8 @@ export type DvToken = `--dv-${string}`
 const OVERLAY_TOKENS: Readonly<
     Partial<Record<MapOverlay, readonly DvToken[]>>
 > = {
-    ELECTRICITY_CONSUMPTION: [
-        "--dv-viridis8-1",
-        "--dv-viridis8-2",
-        "--dv-viridis8-3",
-        "--dv-viridis8-4",
-        "--dv-viridis8-5",
-        "--dv-viridis8-6",
-        "--dv-viridis8-7",
-        "--dv-viridis8-8",
-    ],
-    PV_PRODUCTION: [
-        "--dv-pv-overlay-1",
-        "--dv-pv-overlay-2",
-        "--dv-pv-overlay-3",
-        "--dv-pv-overlay-4",
-        "--dv-pv-overlay-5",
-        "--dv-pv-overlay-6",
-    ],
+    ELECTRICITY_CONSUMPTION: AMOUNT_RAMP,
+    PV_PRODUCTION: AMOUNT_RAMP,
     CONGESTION: [
         "--dv-load-low",
         "--dv-load-mid",
@@ -146,6 +138,39 @@ export function overlayVar(
     rank: number,
 ): string {
     return `var(${overlayToken(id, rank)})`
+}
+
+/**
+ * Classes whose outline has a colour of its own. Every other class is outlined in its fill colour. The
+ * white first class of AMOUNT_RAMP needs this: a white outline around a white fill disappears on a light
+ * map.
+ */
+const AMOUNT_RAMP_LINES: Readonly<Record<number, DvToken>> = {
+    1: "--dv-pv-overlay-1-line",
+}
+const OVERLAY_LINE_TOKENS: Readonly<
+    Partial<Record<MapOverlay, Readonly<Record<number, DvToken>>>>
+> = {
+    ELECTRICITY_CONSUMPTION: AMOUNT_RAMP_LINES,
+    PV_PRODUCTION: AMOUNT_RAMP_LINES,
+}
+
+/** The token for the outline of one class of one layer: its own line colour, or else its fill colour. */
+export function overlayLineToken(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): DvToken {
+    const own = id ? OVERLAY_LINE_TOKENS[id as MapOverlay]?.[rank] : undefined
+    return own ?? overlayToken(id, rank)
+}
+
+/** The outline colour as a CSS value, but only for a class that has one of its own. */
+export function overlayOwnLineVar(
+    id: MapOverlay | string | null | undefined,
+    rank: number,
+): string | undefined {
+    const own = id ? OVERLAY_LINE_TOKENS[id as MapOverlay]?.[rank] : undefined
+    return own ? `var(${own})` : undefined
 }
 
 /** How many classes this layer's token list declares; 0 = data-driven (GRID_NEIGHBOURS). */
