@@ -149,7 +149,7 @@
     );
 
     /* The controls that sit ON the map, named because the windows around them have to keep clear:
-     the filter and legend buttons in the top-left corner and the layer button in the bottom-right corner.
+     the filter button in the top-left corner and the layer button in the bottom-right corner.
      The top row stands level with the rails; on a window narrower than 1280px the centred Calculate bar can
      reach the corners, so there it steps down with the other windows while the bar is on screen (see the
      media queries at the end of this block). */

@@ -131,11 +131,10 @@
     }
     @media (min-width: 1024px) {
         .cgc {
-            /* Right of the filter and legend buttons in the map's top-left corner, which sit at this same
-         height. */
+            /* Right of the filter button in the map's top-left corner, which sits at this same height. */
             --cgc-left: calc(
-                var(--lux-dock-left-clear) + 2 * var(--lux-map-control) +
-                    var(--lux-space-2) + var(--lux-zone-gap)
+                var(--lux-dock-left-clear) + var(--lux-map-control) +
+                    var(--lux-zone-gap)
             );
             left: var(--cgc-left);
             right: auto;

@@ -1,16 +1,17 @@
 <script lang="ts">
     import type {ProjectLogo} from "../../render-options"
     import Logo from "./Logo.svelte"
+    import LegendToggle from "./LegendToggle.svelte"
     import LanguageSwitch from "./LanguageSwitch.svelte"
     import ThemeToggle from "./ThemeToggle.svelte"
     import SegmentedControl, {type SegOption,} from "../common/SegmentedControl.svelte"
     import SunClock from "../../map/SunClock.svelte"
     import { t } from "../../i18n/labels"
 
-    // The map's own controls live on the map now: the building selection and the legend button top-left
-    // (MapFilterButton, MapLegendButton), the legend window top-right (MapLegendWindow) and the layer button
-    // bottom-right (MapLayersControl). What stays up here is what is not about the map's content: which area,
-    // how it is drawn, the year's clock, language and theme.
+    // The map's own controls live on the map now: the building selection top-left (MapFilterButton), the
+    // legend window top-right (MapLegendWindow) and the layer button bottom-right (MapLayersControl). What
+    // stays up here is what is not about the map's content: which area, how it is drawn, the year's clock,
+    // language and theme — and the button that shows and hides the legend window.
     let {
         logoHeight,
         logos,
@@ -23,6 +24,8 @@
         dataset = $bindable(),
         viewDim = $bindable(),
         basemap = $bindable(),
+        legendOpen = $bindable(false),
+        legendAvailable = false,
         blocked = false,
     }: {
         logoHeight: number
@@ -37,6 +40,10 @@
         dataset?: string
         viewDim?: string
         basemap?: string
+        /** is the legend window showing? */
+        legendOpen?: boolean
+        /** false while the legend cannot show: no map on screen, or an instruction band stands in its place */
+        legendAvailable?: boolean
         blocked?: boolean
     } = $props()
 </script>
@@ -84,9 +91,14 @@
          bar — it is the year's clock, not a map setting; the shadows on the map are switched separately. -->
     <SunClock variant="bar" />
     <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
-    <!-- Language and sun/moon are the same size box, so the gap between them matches LanguageSwitch's
-         own internal spacing. -->
+    <!-- Legend, language and sun/moon are the same size box, so the gap between them matches
+         LanguageSwitch's own internal spacing. -->
     <div class="flex items-center gap-2">
+        <LegendToggle
+            open={legendOpen}
+            available={legendAvailable}
+            onclick={() => (legendOpen = !legendOpen)}
+        />
         <LanguageSwitch />
         <ThemeToggle />
     </div>

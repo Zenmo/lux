@@ -1,7 +1,7 @@
 <script lang="ts">
     // THE LEGEND, as a window over the map's top-right corner, beside the results section. The legend explains
-    // the map, so it lives on the map. The legend button in the map's top-left corner (MapLegendButton) shows
-    // and hides it; the ✕ in its own header hides it too, so there is a way out next to the window itself.
+    // the map, so it lives on the map. The legend button in the top bar (LegendToggle) shows and hides it; the
+    // ✕ in its own header hides it too, so there is a way out next to the window itself.
     //
     // The window is a window like the others over the map, so it starts at --lux-header-offset: level with the
     // rails, and below the Calculate bar while that bar is on screen. Its head row is the shared panel header,

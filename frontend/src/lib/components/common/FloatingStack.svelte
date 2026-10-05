@@ -27,16 +27,12 @@
 </div>
 
 <style>
-    /* Starts in the map's top row of controls, right of the legend button. During a hub selection the filter
-     button is hidden, so the legend button stands alone in the corner and this column takes the place next
-     to it: the panel the filter button would open is inside this stack instead. Stops one gutter above the
-     bottom of the window, level with the rails, so a long picker scrolls. */
+    /* Starts where the map's own top-left control starts, because during a hub selection this column IS what
+     stands there: the filter button is hidden and the panel it would open is inside this stack instead. Stops
+     one gutter above the bottom of the window, level with the rails, so a long picker scrolls. */
     .fs {
-        --fs-left: calc(
-            var(--lux-space-3) + var(--lux-map-control) + var(--lux-space-2)
-        );
         position: fixed;
-        left: var(--fs-left);
+        left: var(--lux-space-3);
         right: var(--lux-space-3);
         top: var(--lux-map-controls-top);
         z-index: 26;
@@ -53,16 +49,13 @@
      and the box's own body wraps to a single column at this size. */
     @media (min-width: 1024px) {
         .fs {
-            --fs-left: calc(
-                var(--lux-dock-left-clear) + var(--lux-map-control) +
-                    var(--lux-zone-gap)
-            );
+            left: var(--lux-dock-left-clear);
             right: auto;
             width: min(
                 380px,
                 calc(
-                    100vw - var(--fs-left) - var(--lux-dock-right-clear) - 2 *
-                        var(--lux-zone-gap)
+                    100vw - var(--lux-dock-left-clear) -
+                        var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)
                 )
             );
         }
