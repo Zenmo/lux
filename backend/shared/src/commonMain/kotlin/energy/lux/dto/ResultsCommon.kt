@@ -30,6 +30,15 @@ data class WeekSliceDto(
 
 @JsExport
 @Serializable
+data class PeakWindowsDto(
+    val deliveryWeekStart_h: Double? = null,
+    val deliveryDayStart_h: Double? = null,
+    val feedinWeekStart_h: Double? = null,
+    val feedinDayStart_h: Double? = null,
+)
+
+@JsExport
+@Serializable
 data class SankeyDto(
     val selfConsumed_MWh: Double? = null,
     val importElectricity_MWh: Double? = null,

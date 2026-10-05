@@ -37,6 +37,7 @@ data class ResultsData(
     val yearBalanceDaily_kW: Array<Double> = emptyArray(),
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
+    val peakWindows: PeakWindows? = null,
     val sankey: SankeyTotals = SankeyTotals(),
     val netLoad: NetLoad = NetLoad(),
     val co2: Co2Totals? = null,
@@ -212,14 +213,6 @@ data class ResultsKpis(
 data class WeekSlice(
     val production_kW: Array<Double>? = null,
     val consumption_kW: Array<Double>? = null,
-    /**
-     * The same week broken down PER DEVICE — the week counterpart of [AssetFlow.series_kW]. Read from the
-     * engine's own week accumulators, which are always 0.25 h over 168 h (672 samples) whatever
-     * `storeTotalAssetFlows` says, so unlike the year profile these need no resolution or zoom gate.
-     *
-     * Empty on a payload that predates this block AND on the static offline snapshot, which carries no asset
-     * flows at all — which is why the week charts check it before choosing the stacked drawing.
-     */
     val flows: Array<WeekFlow> = emptyArray(),
 )
 
@@ -229,6 +222,15 @@ data class WeekSlice(
 data class WeekFlow(
     val category: String = "",
     val series_kW: Array<Double> = emptyArray(),
+)
+
+@JsExport
+@Serializable
+data class PeakWindows(
+    val deliveryWeekStart_h: Double? = null,
+    val deliveryDayStart_h: Double? = null,
+    val feedinWeekStart_h: Double? = null,
+    val feedinDayStart_h: Double? = null,
 )
 
 /** ChartSankey — the whole-area flow aggregates, in MWh. */

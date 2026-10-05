@@ -7,6 +7,7 @@ import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
 import energy.lux.engine.J_LoadDurationCurves
+import energy.lux.engine.J_PeakWindows
 import energy.lux.engine.datastructures.ZeroAccumulator
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
@@ -128,6 +129,114 @@ class ResultsBuilder {
             production_kW = productionSeries?.toList(),
             consumption_kW = consumptionSeries?.toList(),
             flows = flowDtos,
+        )
+    }
+
+    /**
+     * The week on the summer side: the week of highest feed-in, cut out of the year data. Without a full-year
+     * profile there is nothing to cut it from, and it is the engine's fixed summer week.
+     */
+    fun summerWeekDto(rapidRunData: J_RapidRunData): WeekSliceDto {
+        val peakWeeks = peakWeeksOf(rapidRunData)
+            ?: return weekSliceDto(
+                rapidRunData.am_summerWeekProductionAccumulators_kW,
+                rapidRunData.am_summerWeekConsumptionAccumulators_kW,
+                rapidRunData.am_assetFlowsSummerWeek_kW,
+                rapidRunData,
+            )
+        return peakWeekSliceDto(rapidRunData, peakWeeks.feedinWeekStart_h)
+    }
+
+    /** The week on the winter side: the week of highest offtake. See [summerWeekDto]. */
+    fun winterWeekDto(rapidRunData: J_RapidRunData): WeekSliceDto {
+        val peakWeeks = peakWeeksOf(rapidRunData)
+            ?: return weekSliceDto(
+                rapidRunData.am_winterWeekProductionAccumulators_kW,
+                rapidRunData.am_winterWeekConsumptionAccumulators_kW,
+                rapidRunData.am_assetFlowsWinterWeek_kW,
+                rapidRunData,
+            )
+        return peakWeekSliceDto(rapidRunData, peakWeeks.deliveryWeekStart_h)
+    }
+
+    /**
+     * One connection's part of its group's two weeks. The days are the group's, so the connections of a group
+     * add up to the group's own weeks.
+     */
+    fun memberWeeks(member: J_RapidRunData?, group: J_RapidRunData): Pair<WeekSlice, WeekSlice> {
+        if (member == null) return WeekSlice() to WeekSlice()
+        val peakWeeks = peakWeeksOf(group)
+        if (peakWeeks == null) {
+            return memberWeek(member.am_summerWeekProductionAccumulators_kW, member.am_summerWeekConsumptionAccumulators_kW) to
+                memberWeek(member.am_winterWeekProductionAccumulators_kW, member.am_winterWeekConsumptionAccumulators_kW)
+        }
+        if (!member.storeTotalAssetFlows) return WeekSlice() to WeekSlice()
+        return memberPeakWeek(member, peakWeeks.feedinWeekStart_h) to memberPeakWeek(member, peakWeeks.deliveryWeekStart_h)
+    }
+
+    /** Where the peak weeks and peak days of a scope start. Null when it has no electricity balance. */
+    fun peakWindowsDto(rapidRunData: J_RapidRunData?): PeakWindowsDto? =
+        peakWindowsOf(rapidRunData)?.let(::peakWindowsDto)
+
+    /** The same for a grid node, from its own balance. Null before the first rapid run. */
+    fun nodePeakWindowsDto(gridNode: GridNode): PeakWindowsDto? {
+        val accumulator = nodeBalanceAccumulator(gridNode)
+        if (accumulator == null || !accumulator.hasTimeSeries) return null
+        return peakWindowsDto(J_PeakWindows(accumulator.timeSeries_kW, accumulator.signalResolution_h))
+    }
+
+    private fun peakWindowsDto(peakWindows: J_PeakWindows): PeakWindowsDto =
+        PeakWindowsDto(
+            deliveryWeekStart_h = finiteOrNull(peakWindows.deliveryWeekStart_h),
+            deliveryDayStart_h = finiteOrNull(peakWindows.deliveryDayStart_h),
+            feedinWeekStart_h = finiteOrNull(peakWindows.feedinWeekStart_h),
+            feedinDayStart_h = finiteOrNull(peakWindows.feedinDayStart_h),
+        )
+
+    private fun peakWindowsOf(rapidRunData: J_RapidRunData?): J_PeakWindows? {
+        if (rapidRunData == null) return null
+        val balance = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
+        if (balance == null || !balance.hasTimeSeries) return null
+        return rapidRunData.peakWindows
+    }
+
+    /** The peak weeks of a scope whose week blocks are peak weeks. Null when they are the fixed weeks. */
+    private fun peakWeeksOf(rapidRunData: J_RapidRunData): J_PeakWindows? =
+        if (rapidRunData.storeTotalAssetFlows) peakWindowsOf(rapidRunData) else null
+
+    /** One week of the year: every device, and the devices that use and that supply electricity added up. */
+    private fun peakWeekSliceDto(rapidRunData: J_RapidRunData, start_h: Double): WeekSliceDto {
+        val end_h = start_h + J_PeakWindows.WEEK_h
+        val flowDtos = mutableListOf<WeekFlowDto>()
+        for (flowCategory in rapidRunData.assetsMetaData.activeAssetFlows) {
+            rapidRunData.am_assetFlowsAccumulators_kW?.get(flowCategory) ?: continue
+            // rounded like the year series, so the week is the same numbers as that stretch of the year
+            val series = RapidRunSerializer.roundedSeries(rapidRunData.getAssetFlowProfile_kW(flowCategory, start_h, end_h))
+            flowDtos.add(WeekFlowDto(flowCategory.toString(), series?.toList()))
+        }
+        return WeekSliceDto(
+            production_kW = rapidRunData.getElectricityProductionProfile_kW(start_h, end_h).toList(),
+            consumption_kW = rapidRunData.getElectricityConsumptionProfile_kW(start_h, end_h).toList(),
+            flows = flowDtos,
+        )
+    }
+
+    private fun memberPeakWeek(member: J_RapidRunData, start_h: Double): WeekSlice {
+        val end_h = start_h + J_PeakWindows.WEEK_h
+        return WeekSlice(
+            production_kW = member.getElectricityProductionProfile_kW(start_h, end_h).toTypedArray(),
+            consumption_kW = member.getElectricityConsumptionProfile_kW(start_h, end_h).toTypedArray(),
+        )
+    }
+
+    private fun memberWeek(production: J_AccumulatorMap<*>?, consumption: J_AccumulatorMap<*>?): WeekSlice {
+        @Suppress("UNCHECKED_CAST")
+        val productionAccumulator = (production as? J_AccumulatorMap<OL_EnergyCarriers>)?.get(OL_EnergyCarriers.ELECTRICITY)
+        @Suppress("UNCHECKED_CAST")
+        val consumptionAccumulator = (consumption as? J_AccumulatorMap<OL_EnergyCarriers>)?.get(OL_EnergyCarriers.ELECTRICITY)
+        return WeekSlice(
+            production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(),
+            consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray(),
         )
     }
 

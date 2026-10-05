@@ -13,6 +13,7 @@ import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.DurationCurve
 import energy.lux.dto.NetLoad
+import energy.lux.dto.PeakWindows
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsResponse
@@ -94,6 +95,7 @@ class ClientRoundTripTest {
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
             summerWeek = WeekSlice(production_kW = arrayOf(1.0, 2.0)),
+            peakWindows = PeakWindows(deliveryWeekStart_h = 309.0, feedinDayStart_h = 2112.5),
             netLoad = NetLoad(
                 total = DurationCurve(kW = arrayOf(9.0, -2.0), hours = 8759.75),
                 contractedDeliveryCapacity_kW = 400.0,
@@ -112,6 +114,9 @@ class ClientRoundTripTest {
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
             assertEquals(listOf(1.0, 2.0), result.summerWeek.production_kW?.toList())
             assertNull(result.summerWeek.consumption_kW)
+            assertEquals(309.0, result.peakWindows?.deliveryWeekStart_h)
+            assertEquals(2112.5, result.peakWindows?.feedinDayStart_h)
+            assertNull(result.peakWindows?.feedinWeekStart_h)
             assertEquals(8759.75, result.netLoad.total.hours)
             assertEquals(400.0, result.netLoad.contractedDeliveryCapacity_kW)
             assertTrue(result.netLoad.deliveryCapacityKnown)

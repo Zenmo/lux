@@ -22,6 +22,7 @@ object ResultsDataMapper {
         yearBalanceDaily_kW = results.yearBalanceDaily_kW?.toTypedArray() ?: emptyArray(),
         summerWeek = weekSlice(results.summerWeek),
         winterWeek = weekSlice(results.winterWeek),
+        peakWindows = peakWindows(results.peakWindows),
         sankey = sankey(results.sankey),
         netLoad = netLoad(results.netLoad),
         co2 = co2(results.co2),
@@ -69,6 +70,16 @@ object ResultsDataMapper {
         category = dto.category ?: "",
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
     )
+
+    private fun peakWindows(dto: PeakWindowsDto?): PeakWindows? {
+        if (dto == null) return null
+        return PeakWindows(
+            deliveryWeekStart_h = dto.deliveryWeekStart_h,
+            deliveryDayStart_h = dto.deliveryDayStart_h,
+            feedinWeekStart_h = dto.feedinWeekStart_h,
+            feedinDayStart_h = dto.feedinDayStart_h,
+        )
+    }
 
     private fun sankey(dto: SankeyDto?): SankeyTotals = SankeyTotals(
         selfConsumed_MWh = dto?.selfConsumed_MWh,

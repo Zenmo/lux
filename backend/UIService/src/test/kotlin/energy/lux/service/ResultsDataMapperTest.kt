@@ -317,5 +317,132 @@ class ResultsDataMapperTest {
         assertEquals(0, builder.carrierBalancesDto(null, timeParameters).size)
     }
 
+    /**
+     * A run of four weeks in steps of an hour. Every device flow counts up from its own thousand, so each
+     * hour of each device is recognisable. The balance is flat with one hour of highest offtake and one hour
+     * of highest feed-in.
+     */
+    private fun fourWeeks(
+        deliveryPeak_h: Int,
+        feedinPeak_h: Int,
+        fullProfile: Boolean = true,
+    ): Pair<J_RapidRunData, J_TimeParameters> {
+        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 672.0, 26, 2)
+        val rapidRunData = J_RapidRunData(timeParameters, fullProfile)
+        rapidRunData.assetsMetaData = J_AssetsMetaData()
+        val electricity = java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
+        val firstValueOfFlow = linkedMapOf(
+            OL_AssetFlowCategories.fixedConsumptionElectric_kW to 1000.0,
+            OL_AssetFlowCategories.evChargingPower_kW to 2000.0,
+            OL_AssetFlowCategories.pvProductionElectric_kW to 3000.0,
+            OL_AssetFlowCategories.spaceHeating_kW to 4000.0,
+        )
+        rapidRunData.initializeAccumulators(
+            electricity, electricity, electricity, java.util.EnumSet.copyOf(firstValueOfFlow.keys),
+        )
+        for ((flowCategory, firstValue) in firstValueOfFlow) {
+            val flow = rapidRunData.am_assetFlowsAccumulators_kW.get(flowCategory)
+            flow.setTimeStep_h(1.0)
+            repeat(672) { hour -> flow.addStep(firstValue + hour) }
+        }
+        val balance = rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        balance.setTimeStep_h(1.0)
+        repeat(672) { hour ->
+            balance.addStep(
+                when (hour) {
+                    deliveryPeak_h -> 100.0
+                    feedinPeak_h -> -100.0
+                    else -> 0.0
+                },
+            )
+        }
+        return rapidRunData to timeParameters
+    }
+
+    @Test
+    fun thePeakWeeksAreCutOutOfTheYearData() {
+        val (rapidRunData, timeParameters) = fourWeeks(deliveryPeak_h = 400, feedinPeak_h = 50)
+        val builder = ResultsBuilder()
+
+        val windows = builder.peakWindowsDto(rapidRunData)!!
+        assertEquals(400.0 - 84.0, windows.deliveryWeekStart_h)
+        assertEquals(400.0 - 12.0, windows.deliveryDayStart_h)
+        // the highest feed-in is in the first 3.5 days, so its week is the first week of the run
+        assertEquals(0.0, windows.feedinWeekStart_h)
+        assertEquals(50.0 - 12.0, windows.feedinDayStart_h)
+
+        val year = builder.assetFlowsDto(rapidRunData, timeParameters).associate { it.category to it.series_kW!! }
+        val winter = builder.winterWeekDto(rapidRunData)
+        val summer = builder.summerWeekDto(rapidRunData)
+        assertEquals(year.keys.toList(), winter.flows.map { it.category })
+        assertEquals(year.keys.toList(), summer.flows.map { it.category })
+        for (flow in winter.flows) {
+            assertEquals(year.getValue(flow.category).subList(316, 316 + 168), flow.series_kW)
+        }
+        for (flow in summer.flows) {
+            assertEquals(year.getValue(flow.category).subList(0, 168), flow.series_kW)
+        }
+
+        // consumption is the base load plus the EV charging; production is the PV; heating is not electricity
+        assertEquals(List(168) { (1000.0 + 316 + it) + (2000.0 + 316 + it) }, winter.consumption_kW)
+        assertEquals(List(168) { 3000.0 + 316 + it }, winter.production_kW)
+        assertEquals(List(168) { (1000.0 + it) + (2000.0 + it) }, summer.consumption_kW)
+        assertEquals(List(168) { 3000.0 + it }, summer.production_kW)
+    }
+
+    @Test
+    fun withoutAFullYearProfileTheWeeksAreTheEnginesFixedWeeks() {
+        val (rapidRunData, _) = fourWeeks(deliveryPeak_h = 400, feedinPeak_h = 50, fullProfile = false)
+        val fixedSummerWeek = rapidRunData.am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        fixedSummerWeek.setTimeStep_h(1.0)
+        fixedSummerWeek.addStep(50.0)
+        val builder = ResultsBuilder()
+
+        val summerPv = builder.summerWeekDto(rapidRunData).flows.single { it.category == "pvProductionElectric_kW" }
+        assertEquals(50.0, summerPv.series_kW?.get(0))
+        // where the peaks of the balance are is still known
+        assertEquals(400.0 - 84.0, builder.peakWindowsDto(rapidRunData)?.deliveryWeekStart_h)
+    }
+
+    @Test
+    fun aConnectionOfAGroupGetsTheWeeksOfTheGroup() {
+        val (group, _) = fourWeeks(deliveryPeak_h = 400, feedinPeak_h = 50)
+        // the connection's own peaks are somewhere else
+        val (member, _) = fourWeeks(deliveryPeak_h = 600, feedinPeak_h = 300)
+        val builder = ResultsBuilder()
+
+        val (summer, winter) = builder.memberWeeks(member, group)
+        assertEquals(List(168) { 3000.0 + 316 + it }, winter.production_kW?.toList())
+        assertEquals(List(168) { (1000.0 + 316 + it) + (2000.0 + 316 + it) }, winter.consumption_kW?.toList())
+        assertEquals(List(168) { 3000.0 + it }, summer.production_kW?.toList())
+        assertEquals(List(168) { (1000.0 + it) + (2000.0 + it) }, summer.consumption_kW?.toList())
+
+        val (noSummer, noWinter) = builder.memberWeeks(null, group)
+        assertNull(noSummer.consumption_kW)
+        assertNull(noWinter.production_kW)
+    }
+
+    @Test
+    fun thePeakWindowsReachTheResultsColumn() {
+        val results = ResultsDataMapper.toResultsData(
+            ResultsResponse(
+                peakWindows = PeakWindowsDto(
+                    deliveryWeekStart_h = 309.0,
+                    deliveryDayStart_h = 381.0,
+                    feedinWeekStart_h = 2040.5,
+                    feedinDayStart_h = 2112.5,
+                ),
+            ),
+            SCENARIO_UUID,
+            ResultsScope.ModelScope(),
+        )
+
+        assertEquals(309.0, results.peakWindows?.deliveryWeekStart_h)
+        assertEquals(381.0, results.peakWindows?.deliveryDayStart_h)
+        assertEquals(2040.5, results.peakWindows?.feedinWeekStart_h)
+        assertEquals(2112.5, results.peakWindows?.feedinDayStart_h)
+        assertNull(ResultsDataMapper.toResultsData(ResultsResponse(), null, ResultsScope.ModelScope()).peakWindows)
+    }
+
     private fun gcScope() = ResultsScope.ConnectionScope(id = "GC-1")
 }

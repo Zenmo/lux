@@ -111,6 +111,27 @@ public class J_RapidRunData {
     public ZeroAccumulator acc_weekendPrimaryEnergyProductionHeatpumps_kW;
     public J_AccumulatorMap<OL_AssetFlowCategories> am_assetFlowsWeekend_kW =
             new J_AccumulatorMap(OL_AssetFlowCategories.class);
+    // The devices that use electricity and the devices that supply it. Charging a battery counts as use and
+    // discharging as supply.
+    private static final EnumSet<OL_AssetFlowCategories> ELECTRICITY_CONSUMPTION_FLOWS = EnumSet.of(
+            OL_AssetFlowCategories.fixedConsumptionElectric_kW,
+            OL_AssetFlowCategories.heatPumpElectricityConsumption_kW,
+            OL_AssetFlowCategories.airConditionersElectricPower_kW,
+            OL_AssetFlowCategories.evChargingPower_kW,
+            OL_AssetFlowCategories.batteriesChargingPower_kW,
+            OL_AssetFlowCategories.electrolyserElectricityConsumption_kW,
+            OL_AssetFlowCategories.electricHobConsumption_kW
+    );
+    private static final EnumSet<OL_AssetFlowCategories> ELECTRICITY_PRODUCTION_FLOWS = EnumSet.of(
+            OL_AssetFlowCategories.V2GPower_kW,
+            OL_AssetFlowCategories.batteriesDischargingPower_kW,
+            OL_AssetFlowCategories.pvProductionElectric_kW,
+            OL_AssetFlowCategories.windProductionElectric_kW,
+            OL_AssetFlowCategories.CHPProductionElectric_kW,
+            OL_AssetFlowCategories.dieselGeneratorProductionElectric_kW,
+            OL_AssetFlowCategories.methaneGeneratorProductionElectric_kW,
+            OL_AssetFlowCategories.hydrogenFuelCellProductionElectric_kW
+    );
 
     /**
      * Default constructor
@@ -971,13 +992,59 @@ public class J_RapidRunData {
             .get(OL_EnergyCarriers.ELECTRICITY)
             // Take random balance accumulator for sim duration
             .getDuration();
-        return min(
-                duration_h - 7 * 24,
-                max(
-                // return start of week hour, capped between 0 and simDuration_h - 7*24
-                0,
-                peakTime_h - 3.5 * 24)
+        return J_PeakWindows.getWindowStart_h(peakTime_h, J_PeakWindows.WEEK_h, duration_h);
+    }
+
+    /**
+     * The peak week and the peak day of the electricity balance, for offtake and for feed-in.
+     */
+    public J_PeakWindows getPeakWindows() {
+        ZeroAccumulator balance = am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        return new J_PeakWindows(balance.getTimeSeries_kW(), balance.getSignalResolution_h());
+    }
+
+    /**
+     * One device flow between two moments of the run.
+     */
+    public double[] getAssetFlowProfile_kW(OL_AssetFlowCategories AC, double startTime_h, double endTime_h) {
+        if (!storeTotalAssetFlows) {
+            throw new RuntimeException("Impossible to get an asset flow profile: only daily averages are stored.");
+        }
+        ZeroAccumulator acc = am_assetFlowsAccumulators_kW.get(AC);
+        double signalResolution_h = acc.getSignalResolution_h();
+        return Arrays.copyOfRange(
+                acc.getTimeSeries_kW(),
+                roundToInt(startTime_h / signalResolution_h),
+                roundToInt(endTime_h / signalResolution_h)
         );
+    }
+
+    /**
+     * The electricity all devices together use, per time step, between two moments of the run.
+     */
+    public double[] getElectricityConsumptionProfile_kW(double startTime_h, double endTime_h) {
+        return getAssetFlowsSumProfile_kW(ELECTRICITY_CONSUMPTION_FLOWS, startTime_h, endTime_h);
+    }
+
+    /**
+     * The electricity all devices together supply, per time step, between two moments of the run.
+     */
+    public double[] getElectricityProductionProfile_kW(double startTime_h, double endTime_h) {
+        return getAssetFlowsSumProfile_kW(ELECTRICITY_PRODUCTION_FLOWS, startTime_h, endTime_h);
+    }
+
+    private double[] getAssetFlowsSumProfile_kW(
+            EnumSet<OL_AssetFlowCategories> flows,
+            double startTime_h,
+            double endTime_h
+    ) {
+        double[] sum_kW = new double[roundToInt((endTime_h - startTime_h) / this.timeParameters.getTimeStep_h())];
+        for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
+            if (flows.contains(AC) && am_assetFlowsAccumulators_kW.get(AC) != null) {
+                sum_kW = LUXMath.addArrays(sum_kW, getAssetFlowProfile_kW(AC, startTime_h, endTime_h));
+            }
+        }
+        return sum_kW;
     }
 
     public ZeroTimeSeries getBatteriesSOCts_fr() {

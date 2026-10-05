@@ -17,6 +17,7 @@ data class ResultsResponse(
     val yearBalanceDaily_kW: List<Double>? = null,
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,
+    val peakWindows: PeakWindowsDto? = null,
     val sankey: SankeyDto? = null,
     val netLoad: NetLoadDto? = null,
     val co2: Co2Dto? = null,
