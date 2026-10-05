@@ -12,6 +12,7 @@ import energy.lux.engine.actors.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.*;
 import energy.lux.engine.energyassets.*;
+import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.managementclasses.assetmanagements.I_AssetManagement;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
@@ -145,6 +146,29 @@ public class GridConnection extends Agent implements I_AssetOwner {
 
     public J_RapidRunData getPreviousRapidRunData() {
         return v_previousRunData;
+    }
+
+    // The name to show for this connection: its company name when it has one, otherwise its address.
+    public String getDisplayName() {
+        if (p_annotation != null && !p_annotation.isBlank()) {
+            return p_annotation;
+        }
+        // A company that filled in the survey is known by its own name.
+        if (p_owner != null && p_owner.p_detailedCompany && p_ownerID != null && !p_ownerID.isBlank()) {
+            return p_ownerID;
+        }
+        String streetAddress = p_address != null ? p_address.getStreetAddress() : null;
+        if (streetAddress != null) {
+            return streetAddress;
+        }
+        // An asset without an address is known by the name of its own shape on the map.
+        for (GIS_Object gisObject : c_connectedGISObjects) {
+            boolean hasName = gisObject.p_annotation != null && !gisObject.p_annotation.isBlank();
+            if (hasName && !(gisObject instanceof GIS_Building)) {
+                return gisObject.p_annotation;
+            }
+        }
+        return p_gridConnectionID;
     }
 
     public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {

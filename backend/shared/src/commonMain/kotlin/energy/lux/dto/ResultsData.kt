@@ -68,7 +68,6 @@ data class ResultsData(
 @Serializable
 data class MemberSlices(
     val id: String = "",
-    /** What the legend prints: owner name, else address, else the id. Never blank. */
     val label: String = "",
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
@@ -142,10 +141,9 @@ sealed interface ResultsScope {
         override fun toString(): String = "ModelScope"
     }
 
-    /** One grid connection. */
     @Serializable
     @SerialName(GC)
-    data class ConnectionScope(val id: String) : ResultsScope
+    data class ConnectionScope(val id: String, val name: String? = null) : ResultsScope
 
     /** A building total: the building (pand) id it was built over, and the connections the engine aggregated. */
     @Serializable

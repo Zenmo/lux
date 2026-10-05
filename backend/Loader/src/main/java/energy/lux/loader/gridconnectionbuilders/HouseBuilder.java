@@ -81,6 +81,7 @@ public class HouseBuilder {
             COH.onCreate();
 
             GCH.p_gridConnectionID = houseBuildingData.address_id();
+            GCH.p_annotation = houseBuildingData.annotation();
             GCH.p_ownerID = "Woonhuis" + Integer.toString(i);              // aanname: huiseigenaar is eigenbaas
             GCH.p_purposeBAG = houseBuildingData.purpose();
 

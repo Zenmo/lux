@@ -39,6 +39,7 @@ public class GenericCompanyBuilder {
                 companyGC.onCreate();
                 generic_company_GCs.add(companyGC);
                 companyGC.p_gridConnectionID = genericCompany.address_id();
+                companyGC.p_annotation = genericCompany.annotation();
                 companyGC.p_energyLabel = genericCompany.energy_label() != null ? genericCompany.energy_label() : OL_GridConnectionEnergyLabel.UNKNOWN;
                 companyGC.p_insulationLabel = genericCompany.insulation_label() != null ? genericCompany.insulation_label() : OL_GridConnectionInsulationLabel.UNKNOWN;
                 if (genericCompany.contracted_capacity_kw() == null || genericCompany.contracted_capacity_kw() < 0) {

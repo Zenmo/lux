@@ -66,6 +66,7 @@ data class ResultsKpisDto(
 @Serializable
 data class ResultsGridConnectionDto(
     val id: String? = null,
+    val name: String? = null,
     val scope: String? = null,
     val active: Boolean? = null,
     val type: String? = null,

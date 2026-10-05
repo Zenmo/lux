@@ -174,7 +174,7 @@ constructor(
      * computed off that same object and the connection/total cost pair the original defines only here.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
-        val results = synchronized(this) {
+        val (results, name) = synchronized(this) {
             val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
@@ -199,9 +199,9 @@ constructor(
                 assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
                 gridConnections = emptyList(),
-            )
+            ) to gridConnection.displayName
         }
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ConnectionScope(gridConnectionId))
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ConnectionScope(gridConnectionId, name))
     }
 
     /**
@@ -356,20 +356,11 @@ constructor(
             } ?: WeekSlice()
             MemberSlices(
                 id = memberConnection.p_gridConnectionID,
-                label = memberLabel(memberConnection),
+                label = memberConnection.displayName,
                 summerWeek = summer,
                 winterWeek = winter,
             )
         }.toTypedArray()
-
-    private fun memberLabel(gridConnection: GridConnection): String {
-        val owner = gridConnection.p_ownerID
-        val ownerIsName = !owner.isNullOrBlank() && owner != gridConnection.p_gridConnectionID
-        if (ownerIsName) return owner
-        val address = gridConnection.p_address?.address
-        if (!address.isNullOrBlank()) return address
-        return if (!owner.isNullOrBlank()) owner else gridConnection.p_gridConnectionID
-    }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     open fun getResults(): ResultsResponse = synchronized(this) {
@@ -907,6 +898,7 @@ constructor(
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
+                    name = gc.displayName,
                 ),
             )
         }
