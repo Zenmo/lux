@@ -60,7 +60,7 @@
       ]
     },
     {
-      "reason": "READ THROUGH A COMPUTED KEY, not a literal, so the checker cannot see them (it matches quoted strings). The 24 month rows are built by `monthsShort()` / `monthsFull()` in frontend/src/lib/charts.ts and `heatMonths()` in frontend/src/lib/netloadHeatmap.ts as `common.month.short.${i+1}` / `common.month.full.${i+1}`; the eight sankey node names by `sankeyName()` in charts.ts as `chart.sankey.${id}`; the seven weekday rows by `dowShort()` in charts.ts as `common.dow.short.${i+1}`, which names the day on the dated peak-week and peak-day axes. All 39 are live on screen — a language switch changes them — and none of them is dead. Added by the A-16 sweep, 27 Jul 2026; the seven weekday rows on 26 Aug 2026, with the dated profile axes.",
+      "reason": "READ THROUGH A COMPUTED KEY, not a literal, so the checker cannot see them (it matches quoted strings). The 24 month rows are built by `monthsShort()` in frontend/src/lib/charts.ts and `heatMonths()` in frontend/src/lib/netloadHeatmap.ts as `common.month.short.${i+1}` / `common.month.full.${i+1}`; the eight sankey node names by `sankeyName()` in charts.ts as `chart.sankey.${id}`; the seven weekday rows by `dowShort()` in charts.ts as `common.dow.short.${i+1}`, which names the day on the dated peak-week and peak-day axes. All 39 are live on screen — a language switch changes them — and none of them is dead. Added by the A-16 sweep, 27 Jul 2026; the seven weekday rows on 26 Aug 2026, with the dated profile axes.",
       "keys": [
         "common.month.short.1",
         "common.month.short.2",

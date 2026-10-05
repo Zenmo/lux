@@ -1800,10 +1800,6 @@ export const LABELS = {
         nl: "{name}: € {value} /jaar ({pct}%)",
         en: "{name}: € {value} /year ({pct}%)",
     },
-    "chart.axis.mwhPerYear": {
-        nl: "MWh/jaar",
-        en: "MWh/year",
-    },
     "chart.totalCosts.energy": {
         nl: "Energiekosten",
         en: "Energy costs",

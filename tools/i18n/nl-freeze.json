@@ -5,8 +5,8 @@
   "guard": "tools/i18n/freeze-nl.mjs --check (wired into .github/workflows/ci.yml)",
   "rewriteWith": "tools/i18n/freeze-nl.mjs --write",
   "algorithm": "sha256 of the UTF-8 bytes of the Dutch string, hex; digest = sha256 over \"<key> <nl>\" of every row in table order",
-  "rowCount": 1018,
-  "digest": "0cef2dffcba95318fd9c953ea12f52a3ffec4cb2e7b348289366e8a7c0c42848",
+  "rowCount": 1017,
+  "digest": "c0290774152e680cb04232a7c3a012951048fc23400a9532d17c4a1e2cb1dce8",
   "rows": {
     "results.header.viewing": "7156ae88afc3752c8802d429ba7920447072ba1ad60dbb956966ee9a2474b9d4",
     "results.scope.area": "7d7c40d5e5c279200eec943bdcf0ff7704ab4b7206387fb73171158568882aab",
@@ -407,7 +407,6 @@
     "chart.connCosts.transport": "3e23e7c74ae72d65179e10f98f1efc2f0b845349e65cdcb8b74e78932b5f68a7",
     "chart.connCosts.monthlyPeak": "e2c85bf5b8ebfa0cfc9cf78efa1acdc32fa1d0d12a4850479321147170908ae0",
     "chart.pie.tooltip": "78d754e67faa39f0dc40d80ef9e87fae048302fa44b40222faaccb87aff39cdf",
-    "chart.axis.mwhPerYear": "21945b016b31ed263ad1db665dd4300901b10355767a7e74b71d125c06ecc10a",
     "chart.totalCosts.energy": "1a56d934a47fe66931121db54a1dc64ea07c85e6085f6c9546f17a79c1c28cd7",
     "results.co2.contextAll": "e364c554fbb2b0643e3dc72bf270f302267659395c70130a4ef4c185f71d84bb",
     "results.co2.contextCarrier": "af8e06b8ff47d188dfba10fb7ffb3e878d51a7b3b993ec915e1cb40b5bc716e6",

@@ -576,12 +576,6 @@ export function dowShort(): string[] {
         t(`common.dow.short.${i + 1}` as LabelKey),
     )
 }
-/** The 12 full month names from the string table (Januari … December). */
-export function monthsFull(): string[] {
-    return Array.from({ length: 12 }, (_, i) =>
-        t(`common.month.full.${i + 1}` as LabelKey),
-    )
-}
 
 // ── HOW PRECISE A YEAR CHART'S X AXIS SHOULD BE ─────────────────────────────────────────────────────────
 /**
@@ -2772,80 +2766,6 @@ export function carrierTotals(
         ...row,
         pct: total > 0 ? (row.mwh / total) * 100 : 0,
     }))
-}
-
-/**
- * TOTALEN: import and export as two horizontal stacked bars, one segment per energy carrier. Every segment
- * carries a decal so the stack is readable without colour; the panel prints the carrier name, its MWh and its
- * % next to the bars.
- */
-export function carrierTotalsOption(
-    sankey: SankeyData | undefined | null,
-    carrier: TotalsCarrier,
-) {
-    const imp = carrierTotals(sankey, carrier, "import")
-    const exp = carrierTotals(sankey, carrier, "export")
-    // ECharts stacks a category axis bottom-up, so listing Export first puts Import on the top row.
-    const cats = ["Export", "Import"]
-    const keys: string[] = []
-    for (const row of [...imp, ...exp]) {
-        if (!keys.includes(row.key)) {
-            keys.push(row.key)
-        }
-    }
-    const fmtMwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    const series = keys.map((key) => {
-        const impRow = imp.find((row) => row.key === key)
-        const expRow = exp.find((row) => row.key === key)
-        const ref = impRow || expRow
-        return {
-            name: ref ? ref.label : key,
-            type: "bar",
-            stack: "totaal",
-            barMaxWidth: 34,
-            itemStyle: {
-                color: cssVar(ref ? ref.colorVar : "--dv-base"),
-                decal: decal(ref ? ref.decalIndex : 0),
-            },
-            data: [expRow ? expRow.mwh : 0, impRow ? impRow.mwh : 0],
-        }
-    })
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: 8, right: 24, top: 14, bottom: 24, containLabel: true },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => fmtMwh(value),
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            name: t("chart.axis.mwhPerYear"),
-            nameTextStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
-            },
-        },
-        yAxis: {
-            type: "category",
-            data: cats,
-            ...axisBase(),
-            splitLine: { show: false },
-        },
-        series: series.length
-            ? series
-            : [{ type: "bar", barMaxWidth: 34, data: [0, 0] }],
-    }
 }
 
 // ---- day and night, weekdays and weekend ------------------------------------------------------------------------
