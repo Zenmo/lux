@@ -1,0 +1,46 @@
+// The loose assets the map draws with a shape of their own: charging areas, solar farms, wind farms and
+// batteries. MapView paints them with this table and builds their legend rows from it, so a legend swatch
+// cannot promise a colour the map does not draw.
+
+import type { GeoConnection, GeoResponse } from "lux-shared"
+import type { LabelKey } from "../i18n/labels"
+import type { DvToken } from "./overlayPalette"
+
+/** In legend order. The names are the shape types `/geo` sends along with a connection. */
+export const ASSET_TYPES = [
+    "CHARGER",
+    "SOLARFARM",
+    "WINDFARM",
+    "BATTERY",
+] as const
+
+export type AssetType = (typeof ASSET_TYPES)[number]
+
+/** The fill colour per asset type. The values live in lux/dataviz-tokens.css. */
+export const ASSET_TYPE_TOKENS: Readonly<Record<AssetType, DvToken>> = {
+    CHARGER: "--dv-gis-charger",
+    SOLARFARM: "--dv-gis-solarfarm",
+    WINDFARM: "--dv-gis-windfarm",
+    BATTERY: "--dv-gis-battery",
+}
+
+/** The outline colour of an asset type: a darker shade of its fill, so the shape reads on any map. */
+export function assetLineToken(type: AssetType): DvToken {
+    return `${ASSET_TYPE_TOKENS[type]}-line`
+}
+
+export const ASSET_TYPE_LABEL_KEYS: Readonly<Record<AssetType, LabelKey>> = {
+    CHARGER: "map.legend.publicCharger",
+    SOLARFARM: "customgc.add.solarpark",
+    WINDFARM: "customgc.add.windpark",
+    BATTERY: "customgc.add.battery",
+}
+
+/** The connections of a `/geo` payload that the map draws as a loose asset: the right type, and a shape. */
+export function assetConnectionsOf(geo: GeoResponse | null): GeoConnection[] {
+    return (geo?.connectionsArray ?? []).filter(
+        (conn) =>
+            (ASSET_TYPES as readonly string[]).includes(conn.gisType ?? "")
+            && conn.ringsArray.some((ring) => ring.length > 2),
+    )
+}

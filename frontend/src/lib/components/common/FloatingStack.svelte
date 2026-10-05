@@ -27,19 +27,21 @@
 </div>
 
 <style>
-    /* Starts where the map's own top-left control starts, because during a hub selection this column IS what
-     stands there: the filter button is hidden and the panel it would open is inside this stack instead. Stops
-     short of the two layer buttons in the bottom-left corner, on the same arithmetic the filter panel uses on
-     its own, so a long picker scrolls rather than covering them. */
+    /* Starts in the map's top row of controls, right of the legend button. During a hub selection the filter
+     button is hidden, so the legend button stands alone in the corner and this column takes the place next
+     to it: the panel the filter button would open is inside this stack instead. Stops one gutter above the
+     bottom of the window, level with the rails, so a long picker scrolls. */
     .fs {
+        --fs-left: calc(
+            var(--lux-space-3) + var(--lux-map-control) + var(--lux-space-2)
+        );
         position: fixed;
-        left: var(--lux-space-3);
+        left: var(--fs-left);
         right: var(--lux-space-3);
         top: var(--lux-map-controls-top);
         z-index: 26;
         max-height: calc(
-            100vh - var(--lux-map-controls-top) - 2 * var(--lux-map-layer-btn) -
-                var(--lux-space-2) - 2 * var(--lux-zone-gap)
+            100vh - var(--lux-map-controls-top) - var(--lux-zone-gap)
         );
         overflow-y: auto;
         display: flex;
@@ -51,13 +53,16 @@
      and the box's own body wraps to a single column at this size. */
     @media (min-width: 1024px) {
         .fs {
-            left: var(--lux-dock-left-clear);
+            --fs-left: calc(
+                var(--lux-dock-left-clear) + var(--lux-map-control) +
+                    var(--lux-zone-gap)
+            );
             right: auto;
             width: min(
                 380px,
                 calc(
-                    100vw - var(--lux-dock-left-clear) -
-                        var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)
+                    100vw - var(--fs-left) - var(--lux-dock-right-clear) - 2 *
+                        var(--lux-zone-gap)
                 )
             );
         }

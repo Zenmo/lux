@@ -7,10 +7,10 @@
     import SunClock from "../../map/SunClock.svelte"
     import { t } from "../../i18n/labels"
 
-    // The map's own controls live on the map now: the building selection top-left (MapFilterButton), the
-    // legend folded against the top-right edge (MapLegendWindow) and Kaartlagen and Gebouwlagen bottom-left
-    // (MapLayersControl). What stays up here is what is not about the map's content: which area, how it is
-    // drawn, the year's clock, language and theme.
+    // The map's own controls live on the map now: the building selection and the legend button top-left
+    // (MapFilterButton, MapLegendButton), the legend window top-right (MapLegendWindow) and the layer button
+    // bottom-right (MapLayersControl). What stays up here is what is not about the map's content: which area,
+    // how it is drawn, the year's clock, language and theme.
     let {
         logoHeight,
         logos,

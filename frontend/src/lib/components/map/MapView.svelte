@@ -52,7 +52,9 @@
     // Map-layer colours: token names only, never hex — see lib/map/overlayPalette.ts.
     import {
         overlayToken,
+        overlayLineToken,
         overlayVar,
+        overlayOwnLineVar,
         OVERLAY_UNKNOWN_TOKEN,
     } from "../../map/overlayPalette"
     import {
@@ -62,9 +64,21 @@
         OTHER_BUILDING_TOKEN,
         type BuildingType,
     } from "../../map/buildingTypes"
+    import {
+        ASSET_TYPES,
+        ASSET_TYPE_LABEL_KEYS,
+        ASSET_TYPE_TOKENS,
+        assetConnectionsOf,
+        assetLineToken,
+    } from "../../map/assetTypes"
     // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
     // the classes the map paints.
-    import { bucketsFor, overlayDef, ordinalOf } from "../../overlays"
+    import {
+        bucketsFor,
+        overlayDef,
+        ordinalOf,
+        coloursAssets,
+    } from "../../overlays"
     import { t, tf } from "../../i18n/labels"
     import type { GeoResponse } from "lux-shared"
 
@@ -120,7 +134,7 @@
               }) => void)
             | null
         onbackground?: ((point: { lng: number; lat: number }) => void) | null
-        /** App's map-layer paint state: `{id, ranks, rankList, widths, nodeRanks?, buildingTypes?}`. */
+        /** App's map-layer paint state: `{id, ranks, rankList, nodeRanks?, assetRanks?, buildingTypes?}`. */
         overlayPaint?: any
         /** The current map selection, owned by App. */
         selection?: any
@@ -462,6 +476,9 @@
         HATCH_KINDS[(rank - 1) % HATCH_KINDS.length]
     const overlayActive = () =>
         !!overlayPaint && overlayPaint.id && overlayPaint.id !== "DEFAULT"
+    /** Does the chosen layer also colour the loose assets? Then they take a class, like the buildings. */
+    const assetsTakeOverlay = () =>
+        overlayActive() && coloursAssets(overlayPaint.id)
 
     // ── THE BUILDINGS THIS MAP DRAWS ────────────────────────────────────────────────────────────────────
     // WHICH buildings exist is an engine question, and `/geo` answers it: the server applies the same
@@ -597,6 +614,14 @@
         }
         return out
     }
+    // The outline of a class is its fill colour, unless the class has a line colour of its own.
+    const ovlLineColors = () => {
+        const out: Record<string, string> = {}
+        for (const rank of overlayPaint?.rankList ?? []) {
+            out[rank] = dv(overlayLineToken(overlayPaint.id, Number(rank)))
+        }
+        return out
+    }
     // DEFAULT's building colours: one shade per building type, matched on the `buildingType` property.
     const buildingTypeColor = (): ExpressionSpecification => {
         const expr: any[] = ["match", ["get", "buildingType"]]
@@ -697,6 +722,7 @@
         }
         const overlayIsActive = overlayActive()
         const colors = overlayIsActive ? ovlColors() : null
+        const lineColors = overlayIsActive ? ovlLineColors() : null
         if (map.getLayer("houses-fill")) {
             map.setPaintProperty(
                 "houses-fill",
@@ -728,13 +754,31 @@
                 "houses-line",
                 "line-color",
                 overlayIsActive
-                    ? ovlMatch(colors, overlayUnknown())
+                    ? ovlMatch(lineColors, overlayUnknown())
                     : tok("--lux-accent-strong", "#6cc5c9"),
             )
             map.setPaintProperty(
                 "houses-line",
                 "line-opacity",
                 overlayIsActive ? 0.95 : 0.8,
+            )
+        }
+        // The loose assets: the class colour under a layer that applies to them, else their own colour.
+        if (map.getLayer("gis-asset-fill")) {
+            const assetsColoured = assetsTakeOverlay()
+            map.setPaintProperty(
+                "gis-asset-fill",
+                "fill-color",
+                assetsColoured
+                    ? ovlMatch(colors, overlayUnknown())
+                    : assetColor(ASSET_TYPE_TOKENS),
+            )
+            map.setPaintProperty(
+                "gis-asset-line",
+                "line-color",
+                assetsColoured
+                    ? ovlMatch(lineColors, overlayUnknown())
+                    : assetColor(ASSET_LINE_TOKENS),
             )
         }
         if (map.getLayer("houses-ext")) {
@@ -786,6 +830,7 @@
         applyParking()
         geojsonSource("houses")?.setData(buildingsFC(geo))
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
+        geojsonSource("gis-assets")?.setData(gisAreasFC(geo))
     }
 
     // Selection on the map: the object itself colours. selection = { pandid, pandids:[...], gcIds:[...],
@@ -1476,13 +1521,9 @@
     //
     // The shape is the click target, not just the dot: the dot stays as a handle when zoomed far out (a
     // charger outline is then a couple of pixels), but both layers open the same connection.
-    const GIS_ASSET_TYPES = ["CHARGER", "SOLARFARM", "WINDFARM", "BATTERY"]
-    const gisAssetsOf = (geo: GeoResponse | null) =>
-        (geo?.connectionsArray ?? []).filter(
-            (conn) =>
-                GIS_ASSET_TYPES.includes(conn.gisType ?? "")
-                && conn.ringsArray.some((ring) => ring.length > 2),
-        )
+    //
+    // Which connections count as an asset, and their colours, are in lib/map/assetTypes.ts.
+    //
     // A connection is ONE feature, even with multiple shapes: a wind farm carries four turbines that should
     // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
     // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
@@ -1496,37 +1537,49 @@
         }
         return ring
     }
-    const gisAreasFC = (geo: GeoResponse | null): LooseFC => ({
-        type: "FeatureCollection",
-        features: gisAssetsOf(geo).map((conn) => ({
-            type: "Feature",
-            geometry: {
-                type: "MultiPolygon",
-                coordinates: conn.ringsArray
-                    .filter((ring) => ring.length > 2)
-                    .map((ring) => [closedRing(ring)]),
-            },
-            properties: { id: conn.id, gisType: conn.gisType },
-        })),
-    })
+    // Under a layer that applies to assets, an asset carries its class in `ovl`, as a building does.
+    const gisAreasFC = (geo: GeoResponse | null): LooseFC => {
+        const ranks = assetsTakeOverlay()
+            ? (overlayPaint.assetRanks ?? {})
+            : null
+        return {
+            type: "FeatureCollection",
+            features: assetConnectionsOf(geo).map((conn) => {
+                const props: Record<string, any> = {
+                    id: conn.id,
+                    gisType: conn.gisType,
+                }
+                const rank = ranks?.[String(conn.id)]
+                if (rank) {
+                    props.ovl = rank
+                }
+                return {
+                    type: "Feature",
+                    geometry: {
+                        type: "MultiPolygon",
+                        coordinates: conn.ringsArray
+                            .filter((ring) => ring.length > 2)
+                            .map((ring) => [closedRing(ring)]),
+                    },
+                    properties: props,
+                }
+            }),
+        }
+    }
+    const ASSET_LINE_TOKENS = Object.fromEntries(
+        ASSET_TYPES.map((type) => [type, assetLineToken(type)]),
+    )
     // One colour per kind, as a MapLibre match on the same property /geo sends along.
-    const byGisType = (
-        suffix: string,
-        fallback: string,
-    ): ExpressionSpecification =>
-        expr([
-            "match",
-            ["get", "gisType"],
-            "CHARGER",
-            dv("--dv-gis-charger" + suffix),
-            "SOLARFARM",
-            dv("--dv-gis-solarfarm" + suffix),
-            "WINDFARM",
-            dv("--dv-gis-windfarm" + suffix),
-            "BATTERY",
-            dv("--dv-gis-battery" + suffix),
-            dv(fallback),
-        ])
+    const assetColor = (
+        tokens: Readonly<Record<string, string>>,
+    ): ExpressionSpecification => {
+        const match: any[] = ["match", ["get", "gisType"]]
+        for (const type of ASSET_TYPES) {
+            match.push(type, dv(tokens[type]))
+        }
+        match.push(overlayUnknown())
+        return expr(match)
+    }
 
     function addGisAssetLayers() {
         if (!geo || map.getSource("gis-assets")) {
@@ -1541,7 +1594,7 @@
             // 0.92 made everything shout) while still taking the edge off the coloured shapes — for the wind
             // farm this is the only lever, since nothing is lighter than white.
             paint: {
-                "fill-color": byGisType("", "--dv-unknown"),
+                "fill-color": assetColor(ASSET_TYPE_TOKENS),
                 "fill-opacity": 0.82,
             },
         })
@@ -1562,10 +1615,12 @@
             type: "line",
             source: "gis-assets",
             paint: {
-                "line-color": byGisType("-line", "--dv-unknown"),
+                "line-color": assetColor(ASSET_LINE_TOKENS),
                 "line-width": SHAPE_LINE_WIDTH,
             },
         })
+        // The layers start in the assets' own colours; a chosen map layer repaints them from here.
+        applyOverlayPaint()
         map.on("mouseenter", "gis-asset-fill", () => showHoverCursor("asset"))
         map.on("mouseleave", "gis-asset-fill", showRestCursor)
         map.on("click", "gis-asset-fill", (e) => {
@@ -2597,20 +2652,13 @@
             zoom: 13,
             maxPitch: 75,
             // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one plain
-            // attribution line under the zoom control, below in this file. The attribution itself doesn't
-            // disappear — `refreshSources()` reads the same `sources[*].attribution` that control would show.
+            // attribution line in the map's bottom-right corner, below in this file. The attribution itself
+            // doesn't disappear — `refreshSources()` reads the same `sources[*].attribution` that control
+            // would show.
             attributionControl: false,
         })
-        // Zoom control: MapLibre's own NavigationControl (no custom build when the framework already has
-        // one); no compass. The CSS at the end of this file shifts the corner left so the button doesn't
-        // disappear under the right rail — it belongs at the bottom-right of the MAP, not the window.
-        map.addControl(
-            new maplibregl.NavigationControl({
-                showCompass: false,
-                showZoom: true,
-            }),
-            "bottom-right",
-        )
+        // No zoom buttons: the scroll wheel, a pinch and a double click zoom the map. The corner they stood
+        // in holds the layer button now.
         if (typeof window !== "undefined") {
             window.__zeroMap = map
         } // debug handle
@@ -2868,6 +2916,16 @@
         (geo?.gridNodesArray ?? []).filter((node) => node.type !== "SUBMV")
             .length,
     )
+    /** The loose assets on the map, counted per kind. */
+    const legendAssetCounts = $derived.by(() => {
+        const counts = new Map<string, number>()
+        for (const conn of assetConnectionsOf(geo)) {
+            const type = conn.gisType ?? ""
+            counts.set(type, (counts.get(type) ?? 0) + 1)
+        }
+        return counts
+    })
+    const legendNeighbourhoodCount = $derived(nbhAreasOf(geo).length)
     // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
     // click, more for a filter selection.
     const legendSelCount = $derived(
@@ -2878,7 +2936,7 @@
               : 0,
     )
 
-    // "Sources": the attribution line under the zoom control, instead of MapLibre's own text and ⓘ toggle.
+    // "Sources": the attribution line under the layer button, instead of MapLibre's own text and ⓘ toggle.
     // The list isn't written by hand — it's read from the map style's own sources
     // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
     // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
@@ -2933,12 +2991,24 @@
     // the count in digits.
     const overlayId = $derived(overlayPaint?.id ?? "DEFAULT")
     const overlayOn = $derived(!!overlayId && overlayId !== "DEFAULT")
+    /** The chosen layer colours the loose assets too, so they have no row of their own. */
+    const assetsColoured = $derived(overlayOn && coloursAssets(overlayId))
+    /** The chosen layer colours the transformers too, so they have no row of their own. */
+    const nodesColoured = $derived(
+        overlayOn && Object.keys(overlayPaint?.nodeRanks ?? {}).length > 0,
+    )
     // Counted from the same rank table the map paints with, so the legend can't quote a different number
     // than what's on screen.
     const overlayCounts = $derived.by(() => {
         const counts = new Map()
         for (const rank of Object.values(overlayPaint?.ranks ?? {})) {
             counts.set(rank, (counts.get(rank) ?? 0) + 1)
+        }
+        // A layer that colours the loose assets counts them in its classes, next to the buildings.
+        if (assetsColoured) {
+            for (const rank of Object.values(overlayPaint?.assetRanks ?? {})) {
+                counts.set(rank, (counts.get(rank) ?? 0) + 1)
+            }
         }
         // PARKING_TYPE also colours parking spaces, which aren't in `ranks` (that's buildings). The legend
         // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
@@ -2958,10 +3028,10 @@
         legendBuildingCount
             + (overlayId === "PARKING_TYPE"
                 ? (geo?.parkingSpacesArray ?? []).length
-                : 0),
+                : 0)
+            + (assetsColoured ? assetConnectionsOf(geo).length : 0),
     )
-    // Each class row also carries its rank (the number drawn on the building) and its outline width, the two
-    // cues that do not depend on colour.
+    // Each class row also carries its rank, the class number, which does not depend on colour.
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
         if (!overlayOn) {
             return null
@@ -2969,15 +3039,15 @@
         const counts = overlayCounts
         const rows: MapLegendRow[] = []
         if (overlayId === "GRID_NEIGHBOURS") {
-            // The ring node per rank comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-            // ring's transformers by now, so the row would end up named after a random transformer. Every ring
-            // gets a row, however many there are: the legend window scrolls.
+            // Which rings exist comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
+            // ring's transformers. Every ring gets a row, however many there are: the legend window scrolls.
+            // A row is named by its number only; the id of the ring is internal to the grid data.
             const ranks = Object.keys(overlayPaint?.ringByRank ?? {})
                 .map(Number)
                 .sort((a, b) => a - b)
             for (const rank of ranks) {
                 rows.push({
-                    label: `${t("map.overlay.loopPrefix")}${rank} · ${overlayPaint.ringByRank[rank]}`,
+                    label: `${t("map.overlay.loopPrefix")}${rank}`,
                     shape: "square",
                     color: overlayVar(overlayId, rank),
                     count: counts.get(rank) ?? 0,
@@ -2991,6 +3061,7 @@
                     label: b.label,
                     shape: "square",
                     color: overlayVar(overlayId, b.rank),
+                    outline: overlayOwnLineVar(overlayId, b.rank),
                     count: counts.get(b.rank) ?? 0,
                     rank: b.rank,
                 })
@@ -3048,7 +3119,6 @@
                 shape: "square",
                 color: "var(--lux-map-selected)",
                 count: legendSelCount,
-                note: t("map.legend.selectionNote"),
             })
         }
         // The building-type rows only apply when no building layer is on. With a layer on, the buildings take
@@ -3078,11 +3148,40 @@
                 })
             }
         }
-        if (legendNodeCount) {
+        // A neighbourhood is a see-through area with a clear outline, and the swatch shows it that way.
+        if (legendNeighbourhoodCount) {
+            base.push({
+                label: t("map.legend.neighbourhood"),
+                shape: "square",
+                color: "color-mix(in srgb, var(--dv-gis-neighbourhood) 30%, transparent)",
+                outline: "var(--dv-gis-neighbourhood-line)",
+                count: legendNeighbourhoodCount,
+            })
+        }
+        // The loose assets have a row per kind while they are drawn in their own colour. Under a layer that
+        // colours them, they are counted in that layer's classes instead.
+        if (!assetsColoured) {
+            for (const type of ASSET_TYPES) {
+                const count = legendAssetCounts.get(type)
+                if (!count) {
+                    continue
+                }
+                base.push({
+                    label: t(ASSET_TYPE_LABEL_KEYS[type]),
+                    shape: "square",
+                    color: `var(${ASSET_TYPE_TOKENS[type]})`,
+                    outline: `var(${assetLineToken(type)})`,
+                    count,
+                })
+            }
+        }
+        // The transformers, in the colour the map draws them in; the HV station counts as one of them. Under a
+        // layer that colours them, they take the layer's classes and have no row of their own.
+        if (legendNodeCount && !nodesColoured) {
             base.push({
                 label: t("map.legend.trafoByType"),
                 shape: "dot",
-                color: "var(--dv-station-net)",
+                color: "var(--lux-accent-fill)",
                 count: legendNodeCount,
             })
         }
@@ -3234,12 +3333,11 @@
      button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
 <SunClock sun={sunNow} phase={sunLookNow.phase} />
 
-<!-- The attribution line, right under the zoom control and right-aligned with it: "© OpenStreetMap © CARTO"
-     on the map basemap, the PDOK line on the aerial photo. It replaces the collapsed "bronnen" button that
-     used to sit beside the zoom control. The text comes from the map style itself (see refreshSources), so
-     whatever MapLibre's own attribution control would show is what shows here; adding a source is one more
-     `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in case the line is
-     cut short on a narrow map. -->
+<!-- The attribution line, right under the layer button and right-aligned with it: "© OpenStreetMap © CARTO"
+     on the map basemap, the PDOK line on the aerial photo. The text comes from the map style itself (see
+     refreshSources), so whatever MapLibre's own attribution control would show is what shows here; adding a
+     source is one more `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in
+     case the line is cut short on a narrow map. -->
 {#if mapSources.length}
     <p
         class="mapattr"
@@ -3572,105 +3670,23 @@
         top: var(--lux-header-offset);
     }
 
-    /* Zoom control, bottom-right on the map: MapLibre docks it to the container corner, and the container
-     here is the whole window (the map runs full-bleed under the floating rails), so without correction
-     it would sit behind the results rail. These rules shift the corner to the edge of the visible map,
-     using the same numbers the left side already uses (--lux-dock-*-clear). Below `lg` the app stacks
-     and the corner falls back to the window edge.
-     The attribution line (.mapattr, below) hangs under the zoom control, so both take their numbers from
-     here: `--mapctl-right` is the corner's right edge, `--mapctl-margin` the margin MapLibre puts around
-     every control in a corner (maplibre-gl.css), `--mapattr-h` the attribution line's height. The corner
-     is lifted by that line plus a 4px gap, whether a line shows or not, so the pill never jumps when the
-     basemap changes. */
-    .map,
-    .mapattr {
-        --mapctl-right: var(--lux-space-3);
-        --mapctl-margin: 10px;
-        --mapattr-h: 18px;
-    }
-    @media (min-width: 1024px) {
-        .map,
-        .mapattr {
-            --mapctl-right: var(--lux-dock-right-clear);
-        }
-    }
-    /* From 1700px the right rail is 600px (--lux-rail-right-w-wide), so the corner shifts with it. */
-    @media (min-width: 1700px) {
-        .map,
-        .mapattr {
-            --mapctl-right: calc(
-                var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)
-            );
-        }
-    }
-    .map :global(.maplibregl-ctrl-bottom-right) {
-        right: var(--mapctl-right);
-        bottom: calc(
-            var(--lux-space-3) + var(--mapattr-h) + var(--lux-space-1) -
-                var(--mapctl-margin)
-        );
-    }
-    /* One vertical pill, dark teal, with white + and - icons: MapLibre draws its own +/- as a dark-grey
-     background SVG (fill='%23333' in maplibre-gl.css), which `color` can't recolour, so both icons are
-     replaced here with the same paths as MapLibre's own, in white, inlined as a data URI (no extra file,
-     no network request). The hex is literal because a CSS variable can't go inside a url(); #007e84 is
-     --lux-brand-teal, theme-independent, and white on it measures 4.87:1 (AA). These rules live inside
-     `.map` so they win on specificity over MapLibre's own rule; its forced-colors variant (OS
-     high-contrast mode) is left alone. */
-    .map :global(.maplibregl-ctrl-group) {
-        background: var(--lux-brand-teal);
-        border: 1px solid var(--lux-brand-teal);
-        border-radius: var(--lux-radius-full);
-        box-shadow: none;
-        overflow: hidden;
-    }
-    .map :global(.maplibregl-ctrl-group button) {
-        width: 32px;
-        height: 32px;
-    }
-    /* Divider between + and -: MapLibre defaults to #ddd there, which is a grey streak on teal. */
-    .map :global(.maplibregl-ctrl-group button + button) {
-        border-top: 1px solid rgba(255, 255, 255, 0.4);
-    }
-    .map :global(.maplibregl-ctrl-group button:not(:disabled):hover) {
-        background-color: var(--lux-accent-fill-hover);
-    }
-    .map
-        :global(
-            .maplibregl-ctrl
-                button.maplibregl-ctrl-zoom-in
-                .maplibregl-ctrl-icon
-        ) {
-        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
-    }
-    .map
-        :global(
-            .maplibregl-ctrl
-                button.maplibregl-ctrl-zoom-out
-                .maplibregl-ctrl-icon
-        ) {
-        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23ffffff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
-    }
-
-    /* THE ATTRIBUTION LINE, under the zoom control: its right edge on the pill's right edge (the corner's
-     edge plus MapLibre's margin), its bottom level with the rails. Always one line — on a narrow map it
-     ends in an ellipsis instead of wrapping up into the pill, with the full text in the tooltip — and it
-     stops short of the layer buttons in the map's bottom-left corner.
+    /* THE ATTRIBUTION LINE, along the bottom of the map: its right edge on the right edge of the visible
+     map, its bottom level with the rails. The layer button stands on top of it and shares that right edge.
+     Always one line — on a narrow map it ends in an ellipsis instead of wrapping, with the full text in the
+     tooltip.
      The translucent plate keeps it legible on every basemap: the muted ink on the surface at 88%
      measures at least 5.4:1 in either theme, even with pure black or pure white showing through. */
     .mapattr {
-        --mapattr-left: calc(
-            var(--lux-space-3) + var(--lux-map-layer-btn) + var(--lux-space-3)
-        );
+        --mapattr-left: var(--lux-space-3);
         position: absolute;
-        right: calc(var(--mapctl-right) + var(--mapctl-margin));
+        right: var(--lux-map-edge-right);
         bottom: var(--lux-space-3);
         z-index: 12;
         max-width: calc(
-            100% - var(--mapattr-left) - var(--mapctl-right) -
-                var(--mapctl-margin)
+            100% - var(--mapattr-left) - var(--lux-map-edge-right) -
+                var(--lux-space-3)
         );
-        height: var(--mapattr-h);
+        height: var(--lux-map-attr-h);
         margin: 0;
         padding: 0 var(--lux-space-1_5);
         overflow: hidden;
@@ -3678,16 +3694,13 @@
         background: color-mix(in srgb, var(--lux-surface) 88%, transparent);
         color: var(--lux-text-muted);
         font-size: var(--lux-text-xs);
-        line-height: var(--mapattr-h);
+        line-height: var(--lux-map-attr-h);
         white-space: nowrap;
         text-overflow: ellipsis;
     }
     @media (min-width: 1024px) {
         .mapattr {
-            --mapattr-left: calc(
-                var(--lux-dock-left-clear) + var(--lux-map-layer-btn) +
-                    var(--lux-space-3)
-            );
+            --mapattr-left: var(--lux-dock-left-clear);
         }
     }
     /* Links a source brings along (MapLibre supplies HTML) must stay visibly links. */

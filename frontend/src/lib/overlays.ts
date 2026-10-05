@@ -275,7 +275,9 @@ function ramp(
     return out
 }
 
-const CONSUMPTION_CUTS_MWH = [1.5, 3, 5, 10, 50, 150, 500] as const
+// Six classes of yearly use. A home sits around 3 MWh, so the first boundary splits the homes; the other
+// four spread the companies.
+const CONSUMPTION_CUTS_MWH = [3, 10, 50, 150, 500] as const
 const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
 const NO_PV_MWH = 0.0005
 
@@ -515,6 +517,19 @@ export function isCategorical(overlay: MapOverlay): boolean {
         overlay === "ENERGY_LABEL"
         || overlay === "PARKING_TYPE"
         || overlay === "CUSTOM"
+    )
+}
+
+/**
+ * Does this layer also colour the loose assets: charging areas, solar farms, wind farms and batteries?
+ * These three layers say something about every grid connection, so an asset takes a class there just like
+ * a building. The other layers are about buildings only, and an asset keeps its own colour under them.
+ */
+export function coloursAssets(overlay: MapOverlay | string): boolean {
+    return (
+        overlay === "ELECTRICITY_CONSUMPTION"
+        || overlay === "GRID_NEIGHBOURS"
+        || overlay === "CONGESTION"
     )
 }
 

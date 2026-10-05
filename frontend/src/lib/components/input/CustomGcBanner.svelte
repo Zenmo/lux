@@ -131,19 +131,19 @@
     }
     @media (min-width: 1024px) {
         .cgc {
-            /* Right of the filter button in the map's top-left corner and short of the legend's flap at its
-         top-right edge — both sit at this same height. */
-            left: calc(
-                var(--lux-dock-left-clear) + var(--lux-map-control) +
-                    var(--lux-zone-gap)
+            /* Right of the filter and legend buttons in the map's top-left corner, which sit at this same
+         height. */
+            --cgc-left: calc(
+                var(--lux-dock-left-clear) + 2 * var(--lux-map-control) +
+                    var(--lux-space-2) + var(--lux-zone-gap)
             );
+            left: var(--cgc-left);
             right: auto;
             width: min(
                 560px,
                 calc(
-                    100vw - var(--lux-dock-left-clear) -
-                        var(--lux-dock-right-clear) - var(--lux-map-control) -
-                        var(--lux-map-tab) - 2 * var(--lux-zone-gap)
+                    100vw - var(--cgc-left) - var(--lux-dock-right-clear) -
+                        var(--lux-zone-gap)
                 )
             );
         }
