@@ -198,6 +198,11 @@ export const LABELS = {
         nl: "Gebouwlagen",
         en: "Building layers",
     },
+    /** The one button on the map that opens both sets of layers. */
+    "map.layers.title": {
+        nl: "Lagen",
+        en: "Layers",
+    },
     /** remake — OL_MapOverlayTypes.DEFAULT */
     "map.overlay.default": {
         nl: "Standaard",
@@ -272,8 +277,8 @@ export const LABELS = {
         en: "This overview only becomes available after running a year simulation. The default map has been selected instead.",
     },
     "map.overlay.unknown": {
-        nl: "onbekend / geen waarde",
-        en: "unknown / no value",
+        nl: "onbekend",
+        en: "unknown",
     },
     "map.overlay.loopPrefix": {
         nl: "Lus ",
@@ -2912,10 +2917,6 @@ export const LABELS = {
         nl: "Selectie (gekozen pand)",
         en: "Selection (chosen building)",
     },
-    "map.legend.selectionNote": {
-        nl: "Het gekozen object kleurt zelf: pand, trafo of stip. Het pand houdt daarbij zijn dikke omtrek — vorm, niet alleen kleur.",
-        en: "The chosen object is coloured in: building, transformer or dot. A building also keeps its thick outline — shape, not colour alone.",
-    },
     "map.legend.selectionRing": {
         nl: "Aansluitingen van het gekozen pand",
         en: "Grid connections of the chosen building",
@@ -2943,6 +2944,10 @@ export const LABELS = {
     "map.legend.otherBuilding": {
         nl: "Overig gebouw",
         en: "Other building",
+    },
+    "map.legend.neighbourhood": {
+        nl: "Buurt",
+        en: "Neighbourhood",
     },
     "map.legend.gcNoBuilding": {
         nl: "Aansluiting zonder pand",
@@ -3002,12 +3007,12 @@ export const LABELS = {
         en: "TRANSPORT SCARCITY",
     },
     "map.legend.congestionFeedin": {
-        nl: "(opwek / ODN)",
-        en: "(generation / ODN)",
+        nl: "(invoeding)",
+        en: "(feed-in)",
     },
     "map.legend.congestionOfftake": {
-        nl: "(afname / LDN)",
-        en: "(offtake / LDN)",
+        nl: "(afname)",
+        en: "(offtake)",
     },
     "map.legend.ample": {
         nl: "ruim",
@@ -3273,12 +3278,12 @@ export const LABELS = {
         en: "Congestion map",
     },
     "app.layers.congOfftake": {
-        nl: "Afname (LDN)",
-        en: "Offtake (LDN)",
+        nl: "Afname",
+        en: "Offtake",
     },
     "app.layers.congFeedin": {
-        nl: "Opwek (ODN)",
-        en: "Generation (ODN)",
+        nl: "Invoeding",
+        en: "Feed-in",
     },
     "app.layers.feeders": {
         nl: "Verzorgingsgebieden (LV/MS/HV)",
@@ -3287,10 +3292,6 @@ export const LABELS = {
     "app.layers.feedersNote": {
         nl: "Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.",
         en: "Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.",
-    },
-    "app.layers.overlayHeading": {
-        nl: "Gebouwlaag (kleuring)",
-        en: "Building layer (colouring)",
     },
     "app.readout.peakFeedinShort": {
         nl: "Piek teruglev.",
@@ -3303,8 +3304,8 @@ export const LABELS = {
         en: "Pipes",
     },
     "ehub.pipesNote": {
-        nl: "staat nu in het Lagen-menu linksonder",
-        en: "now sits in the Layers menu at the bottom left",
+        nl: "staat nu in het Lagen-menu rechtsonder",
+        en: "now sits in the Layers menu at the bottom right",
     },
 
     // --- CAPEX asset dialog — the 15 check-box captions, verbatim from the original dialog ------------------------
