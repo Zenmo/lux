@@ -166,6 +166,40 @@ public class OtherCarriersResultsDataTest {
         assertEquals(actorsBefore, energyModel.c_actors.size());
     }
 
+    /** A group's heat by day is what its members use by day, and the night is the rest of the year. */
+    @Test
+    void aGroupsHeatByDayAndWeekendIsItsMembersAddedUp() {
+        List<GridConnection> members = energyModel.c_gridConnections.stream()
+                .filter(gc -> gc.v_isActive && usesHeat(gc))
+                .limit(2)
+                .toList();
+        double membersDay_MWh = 0.0;
+        double membersWeekend_MWh = 0.0;
+        double membersYear_MWh = 0.0;
+        for (GridConnection member : members) {
+            J_RapidRunData run = member.getRapidRunData();
+            membersDay_MWh += run.am_assetFlowsDaytime_kW
+                    .get(OL_AssetFlowCategories.spaceHeating_kW).getIntegral_MWh();
+            membersWeekend_MWh += run.am_assetFlowsWeekend_kW
+                    .get(OL_AssetFlowCategories.spaceHeating_kW).getIntegral_MWh();
+            membersYear_MWh += run.am_assetFlowsAccumulators_kW
+                    .get(OL_AssetFlowCategories.spaceHeating_kW).getIntegral_MWh();
+        }
+        assertTrue(membersDay_MWh > 0.0 && membersWeekend_MWh > 0.0, "the members heat by day and in the weekend");
+
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Coop(
+                null, members.stream().map(gc -> gc.p_gridConnectionID).toList()));
+
+        double day_MWh = part(results.getHeatTotals(), "daytime", "use", "spaceHeating", null);
+        double weekend_MWh = part(results.getHeatTotals(), "weekend", "use", "spaceHeating", null);
+        assertEquals(membersDay_MWh, day_MWh, 1e-6);
+        assertEquals(membersWeekend_MWh, weekend_MWh, 1e-6);
+        assertEquals(membersYear_MWh - membersDay_MWh,
+                part(results.getHeatTotals(), "nighttime", "use", "spaceHeating", null), 1e-6);
+        assertEquals(membersYear_MWh - membersWeekend_MWh,
+                part(results.getHeatTotals(), "weekday", "use", "spaceHeating", null), 1e-6);
+    }
+
     private static boolean usesHeat(GridConnection gridConnection) {
         J_RapidRunData run = gridConnection.getRapidRunData();
         return run != null
