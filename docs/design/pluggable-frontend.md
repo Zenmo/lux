@@ -181,8 +181,23 @@ export interface LuxContext {
         | { kind: "coop"; ids: readonly string[] }
         | { kind: "node"; id: string; carrier: "ELECTRICITY" | "HEAT" }
         | null
+    /** This scope's current slider values, by id — what a control renders and writes back. */
+    readonly values: Readonly<Record<string, number>>
+    /** This scope's results, null until the first run answers. The same `ResultsData` the charts draw. */
+    readonly results: ResultsData | null
 }
 ```
+
+`values` and `results` are not decoration on the scope: they are what makes a project's own control or
+chart *work at all*. A custom control has to read the value it is editing and commit a new one, and
+both of those are keyed to the scope that is open — which is the same reason the rail re-reads its
+catalog when a hub is configured. A custom chart needs the payload, and some input controls want it too
+(a control that proposes a battery size from last run's peak).
+
+So this is one context object, published once and read by the library's own components and a project's
+alike. That is also what answers "can a page hold a project's component next to a built-in slider"
+(§6.3): a built-in control is only a component that reads this context, so there is nothing special
+about it to mix with.
 
 Resolution is uniform — anything *may* be context-dependent — but each option group has a documented
 re-resolution point, so a project can reason about when its function runs:
@@ -237,11 +252,50 @@ export interface InputTab {
     readonly pages: readonly InputPage[]
 }
 
-/** One pager page inside a tab: a run of catalog sliders, or a project's own component. */
-export type InputPage =
-    | { readonly id: string; readonly label: LabelKey | string; readonly sliderIds: readonly string[] }
-    | { readonly id: string; readonly label: LabelKey | string; readonly content: Component }
+/** One pager page inside a tab. `content` is an ordered list of controls, built-in and project-own mixed. */
+export interface InputPage {
+    readonly id: string
+    readonly label: LabelKey | string
+    readonly content: readonly ControlEntry[]
+}
+
+/** A component plus the props it is rendered with. `StandardControl` is the library's catalog-driven
+ *  control; a project's own component sits in the same list on the same terms. */
+export interface ControlEntry {
+    readonly component: Component<any>
+    readonly props?: Record<string, unknown>
+}
 ```
+
+A page is therefore **one kind of thing, a list of components** — no union, no slider ids standing beside
+components as a second species. A slider id is a prop to the library's own control:
+
+```ts
+pages: [
+    {
+        id: "households",
+        label: "Huishoudens",
+        content: [
+            { component: StandardControl, props: { sliderId: ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT } },
+            { component: StandardControl, props: { sliderId: ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT } },
+            { component: MyCustomControl },
+        ],
+    },
+]
+```
+
+**This is achievable today, and the app already does it.** Svelte 5 renders a component held in a
+variable directly — `AppHeader.svelte` has `<logo.component height={logoHeight} />` since #342 — so the
+page renderer is `{#each page.content as entry}<entry.component {...entry.props} />{/each}`.
+
+What makes `StandardControl` work as a standalone component is §6.2's context. Today the catalog
+definition, the current value and the commit handlers all live in `ControlPanel`'s own scope, which is
+why a slider can only be named by id from outside it. Published as context instead, `StandardControl`
+takes `sliderId` and reads the rest itself — and then a project's control, reading the same context, is
+not a different kind of citizen.
+
+Two things fall out of that which the earlier union could not express: a page can mix built-in and
+custom controls freely, and a project can reorder or repeat them, because order is just list order.
 
 Exported defaults, so a project edits rather than retypes:
 
@@ -268,7 +322,10 @@ Usage, the two shapes side by side:
     const inputTabs = [
         ...defaultInputTabs.filter((tab) => tab.id !== "mobility"),
         { id: "stages", label: "Podia", icon: StageIcon, pages: [
-            { id: "stages_power", label: "Aansluitingen", sliderIds: ["stage_generator_kva"] },
+            { id: "stages_power", label: "Aansluitingen", content: [
+                { component: StandardControl, props: { sliderId: "stage_generator_kva" } },
+                { component: StageScheduleControl },
+            ] },
         ] },
     ]
 
@@ -281,6 +338,30 @@ Usage, the two shapes side by side:
 
 <App logos={[{ component: FestivalLogo }]} {inputTabs} {chartSelection} />
 ```
+
+### 6.3.1 Input and output should end up symmetric
+
+The two halves above are deliberately *not* the same shape yet, and it is worth being explicit about why,
+because the asymmetry is sequencing and not principle.
+
+| | Categories | Contents |
+| --- | --- | --- |
+| Input (`inputTabs`) | project's own, open | components, built-in and custom mixed |
+| Output (`chartSelection`) | fixed three, closed | ids from a fixed registry |
+
+The end state is the same structure on both sides: a project names its own result categories, and fills
+them with charts that may be the library's or its own — `chartTabs` to `inputTabs`, `ChartEntry` to
+`ControlEntry`, both reading §6.2's context for the payload they draw.
+
+It is not in the MVP, and the modellers agree it needn't be (#303: *"just chart selection is more than
+enough for me for the mvp, pluggin a completely new chart is not required"*). What matters now is that
+`chartSelection` is understood as the **narrow case of one mechanism** rather than a second mechanism —
+a list of ids is what a `content` list collapses to when every entry is a built-in with no props. That
+keeps the cheap version from becoming the thing that blocks the general one.
+
+What it does cost, concretely, is B5: `ChartView.svelte` is one long branch on chart id, so output has no
+registry to plug into the way `overlays.ts` is one for the map. That is the work the symmetry implies, and
+the reason it stays out of the MVP.
 
 ### 6.4 Where presentation state moves to
 
@@ -343,10 +424,11 @@ siblings. A fifth category renders with no icon and no colour. Blocks R9 (festiv
 *Fix:* `mapLayers.ts` mirroring `overlays.ts`: id, label key, icon, `served`, `requiresResults`,
 sub-choice (congestion direction, feeder level), legend contribution.
 
-**B5 — `ChartView.svelte` is a 2985-line `{:else if sel.chart === "…"}` chain.** Not a blocker for the
-MVP (Ate: selection is enough, plugging a new chart is not required) but it is what R10 costs, and it
-is the one place where continuing to add if-branches makes the eventual fix more expensive. Note it,
-do not start it.
+**B5 — `ChartView.svelte` is one long `{:else if sel.chart === "…"}` chain.** Not a blocker for the MVP
+(Ate: selection is enough, plugging a new chart is not required), but it is the whole cost of §6.3.1's
+symmetry: the results column has no registry to plug a chart into the way `overlays.ts` is one for the
+map, so output stays ids-from-a-fixed-list until this is one. It is also the place where adding another
+if-branch makes that fix dearer. Note it, do not start it.
 
 **B6 — `App.svelte` is 3233 lines and owns every piece of state.** Threading more options through it
 is the wrong direction; §6.1's context is the mitigation. Related to the unfinished
@@ -390,10 +472,10 @@ attached.
 ## 9. Deferred, and why the door stays open
 
 R11/R12 (custom buttons over the map, arbitrary modules) need no design now. They need one thing kept
-true: presentation surfaces are registries of entries with an optional `content: Component`, which is
-what `InputPage` already allows in §6.3. The same shape extends to a map-chrome slot or a results card
-when something actually needs it. The E-hub card — `App.svelte` handing `ControlPanel` a snippet — is
-the working precedent.
+true: a surface's contents are an ordered list of `ControlEntry`-shaped components reading §6.2's
+context, which is what §6.3 settles for the input rail and §6.3.1 commits to for the results column. The
+same shape extends to a map-chrome slot or a results card when something actually needs it. The E-hub
+card — `App.svelte` handing `ControlPanel` a snippet — is the working precedent.
 
 Not designed, deliberately: theming beyond `--lux-*` token overrides; swapping the API `client`
 (blocked on the typed-API migration, per #225); anything letting a project replace the layout.
@@ -414,34 +496,44 @@ Each phase is independently mergeable and independently useful. Sizes are relati
 
 **Phase 2 — context resolution (medium) → R6**
 - `LuxContext` + `Resolved<T>`, aligned to `ResultsScope` (§6.2)
+- Publish the scope's `values` and `results` on it, since a project's own control cannot work without them
 - `chartSelection` becomes `Resolved<…>`; verify independence from `notApplicable`
 
 **Phase 3 — input tabs for real (large) → R3, R9**
 - B3: tab identity off the registry entry
-- `inputTabs` as an ordered list of tabs with pages, replacing v1's single-tab special case
+- Extract `StandardControl` — `ControlPanel`'s catalog-driven control as a component reading §6.2's
+  context, which is what lets a page hold built-in and project controls in one list
+- `inputTabs` as an ordered list of tabs whose pages are `ControlEntry[]`, replacing v1's single-tab
+  special case
 - Keep `overridePages`' guarantees: unknown id warns and is dropped, all-unknown falls back, the
-  custom-GC settings page stays reachable (cf. open PR [#327](https://github.com/Zenmo/lux2/pull/327))
+  custom-GC settings page stays reachable (cf. [#327](https://github.com/Zenmo/lux2/pull/327))
 - B7: dataset icons out of the library
 
 **Phase 4 — flatten the catalog (small, last)**
 - `CatalogTab`/`CatalogGroup` → flat slider list, once nothing reads the served layout
 
-**Not scheduled:** B5 / R10 (custom charts), R7/R8 (custom overlay value providers), R11/R12.
+**Not scheduled:** R7/R8 (custom overlay value providers), R11/R12. Also B5 / R10 — the output half of
+§6.3.1's symmetry — which stays out until something needs a chart the registry hasn't got.
 
-## 11. Open questions
+## 11. Settled
 
-1. **`LUX_ProjectTemplate`: one dataset per deployment, or several like the demo?** Asked on #225,
-   still unanswered. §6.2 makes it moot for the option *shape* — `(context) => …` covers both — but it
-   decides whether the template's example code should show dataset branching at all.
-2. **Where do project scenario *descriptions* live?** R2 is done backend-side, but scenario labels and
+Answered in review of this doc (#335):
+
+- **Several datasets per deployment stay supported.** So per-dataset resolution is a requirement, not
+  speculation, and the template's own example should show it rather than assume a single dataset.
+- **The frontend stays one package, and breakage is accepted.** No separate version for
+  `LuxRenderOptions`, no compatibility shims. What that does buy is a reason to keep
+  `LUX_ProjectTemplate` building in CI, since "accept breakage" only works if breakage is visible —
+  the template silently lost its logo for days when `logos` changed shape under it (#342).
+
+## 12. Open questions
+
+1. **Where do project scenario *descriptions* live?** R2 is done backend-side, but scenario labels and
    info text are user-visible strings a project supplies through the backend, while every other
    project string will come through B1's frontend table. Two paths for one kind of content.
-3. **Should `inputTabs` be able to drop the E-hub tab?** It is not a catalog tab and is currently
+2. **Should `inputTabs` be able to drop the E-hub tab?** It is not a catalog tab and is currently
    appended unconditionally by `ControlPanel`. #5 lists `enableEnergyHubScreen: Boolean` as an option;
    a project without hubs presumably wants it gone.
-4. **Presets.** #5 raises a generic business-park and neighbourhood preset. Worth having, but are they
+3. **Presets.** #5 raises a generic business-park and neighbourhood preset. Worth having, but are they
    library exports (`businessParkPreset`) or `LUX_ProjectTemplate` starter files? Library exports mean
    the library ships opinions about project types, which #300 just removed from the backend.
-5. **Stability policy.** Once `LUX_ProjectTemplate` depends on this surface, changing it breaks
-   projects. Do we version `LuxRenderOptions` separately from the library, or accept breakage while
-   both live in-repo on relative paths?
