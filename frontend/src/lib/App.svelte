@@ -26,6 +26,7 @@
     import { fmtMWh, fmt1 } from "./format.js"
     import {
         createValuesRequest,
+        type AssetDataResponse,
         type CapacitySharingPostResponse,
         type CatalogResponse,
         type CustomGcResponse,
@@ -230,6 +231,9 @@
     // re-reads after every recompute.
     let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
+    // What is installed on each building and connection (GET /asset-data) — see the $effect near
+    // `assetConnections` below, which reads it again whenever the map data is read again.
+    let assetData = $state<AssetDataResponse | null>(null)
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
@@ -672,6 +676,46 @@
     /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
     const assetConnections = $derived(assetConnectionsOf(geo))
 
+    // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
+    // asset. So it is read again every time the map data is.
+    $effect(() => {
+        if (!geo) {
+            assetData = null
+            return
+        }
+        let cancelled = false
+        client
+            .fetchAssetData(untrack(() => dataset))
+            .then((fresh) => {
+                if (!cancelled) {
+                    assetData = fresh
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    console.error("[asset-data] read failed", err)
+                }
+            })
+        return () => {
+            cancelled = true
+        }
+    })
+    /** Installed PV in kW, per building and per connection. */
+    const installedPV = $derived.by(() => {
+        const ofBuilding = new Map<string, number>()
+        for (const building of assetData?.buildingsArray ?? []) {
+            ofBuilding.set(String(building.id), building.installedPVPower_kW)
+        }
+        const ofConnection = new Map<string, number>()
+        for (const connection of assetData?.gridConnectionsArray ?? []) {
+            ofConnection.set(
+                String(connection.id),
+                connection.installedPVPower_kW,
+            )
+        }
+        return { ofBuilding, ofConnection }
+    })
+
     // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
     // layers that apply to assets) and which ranks exist.
     // Thresholds come from lib/overlays.ts; colours are decided separately by the
@@ -808,6 +852,38 @@
             }
         }
 
+        // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
+        // next to the map, so the layer follows the model as it is now and needs no year run.
+        if (id === "PV_PRODUCTION") {
+            for (const building of geo?.buildingsArray ?? []) {
+                const buildingId = String(building.id)
+                const bucket = bucketOf(
+                    installedPV.ofBuilding.get(buildingId),
+                    buckets,
+                )
+                if (bucket) {
+                    ranks[buildingId] = bucket.rank
+                }
+            }
+            for (const asset of assetConnections) {
+                const assetId = String(asset.id)
+                const bucket = bucketOf(
+                    installedPV.ofConnection.get(assetId),
+                    buckets,
+                )
+                if (bucket) {
+                    assetRanks[assetId] = bucket.rank
+                }
+            }
+            return {
+                id,
+                ranks,
+                rankList: [...ranksInUse],
+                nodeRanks,
+                assetRanks,
+            }
+        }
+
         // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
         // areas directly from /geo.parkingSpaces; a building gets its class here from the `eigenOprit` field
         // of the homes inside it (loaded from the project's Buildings sheet, column `private_parking`). The
@@ -867,9 +943,8 @@
             return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
-        // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
+        // ELECTRICITY_CONSUMPTION: a building's value is the sum of its connections' yearly totals.
         // It is in MWh for every project type.
-        const field = id === "PV_PRODUCTION" ? "produced_MWh" : "consumed_MWh"
         for (const [pandid, ids] of pandConns) {
             let sum: number | null = null
             for (const gcId of ids) {
@@ -877,7 +952,7 @@
                 if (!row) {
                     continue
                 }
-                sum = (sum ?? 0) + (row[field] ?? 0)
+                sum = (sum ?? 0) + (row.consumed_MWh ?? 0)
             }
             if (sum == null) {
                 continue
@@ -887,18 +962,12 @@
                 ranks[pandid] = bucket.rank
             }
         }
-        // Under Elektr. consumptie a loose asset takes the class of its own yearly use. One without a year
-        // run yet has no class. Under PV opwek the assets keep their own colour.
-        if (id === "ELECTRICITY_CONSUMPTION") {
-            for (const asset of assetConnections) {
-                const assetId = String(asset.id)
-                const bucket = bucketOf(
-                    gcRows.get(assetId)?.consumed_MWh,
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[assetId] = bucket.rank
-                }
+        // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
+        for (const asset of assetConnections) {
+            const assetId = String(asset.id)
+            const bucket = bucketOf(gcRows.get(assetId)?.consumed_MWh, buckets)
+            if (bucket) {
+                assetRanks[assetId] = bucket.rank
             }
         }
         return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }

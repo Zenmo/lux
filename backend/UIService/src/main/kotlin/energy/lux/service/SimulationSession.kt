@@ -775,6 +775,38 @@ constructor(
         buildings3dPayload()
     }
 
+    /** See [energy.lux.endpoints.AssetDataEndpoint]. */
+    open fun getAssetData(): AssetDataResponse = synchronized(this) {
+        assetDataPayload()
+    }
+
+    /**
+     * What is installed, per building and per grid connection. It lists the buildings `/geo` draws and the
+     * connections that are switched on, and reads the model as it is now, so it needs no year run.
+     */
+    private fun assetDataPayload(): AssetDataResponse {
+        val buildings = ArrayList<BuildingAssetData>()
+        for (b: GIS_Building in em.pop_GIS_Buildings) {
+            if (!isDrawn(b)) continue
+            buildings.add(
+                BuildingAssetData(
+                    id = b.p_id,
+                    installedPVPower_kW = b.f_getInstalledPVPower_kW(),
+                ),
+            )
+        }
+        val gridConnections = ArrayList<GridConnectionAssetData>()
+        for (gc: GridConnection in em.c_gridConnections) {
+            gridConnections.add(
+                GridConnectionAssetData(
+                    id = gc.p_gridConnectionID,
+                    installedPVPower_kW = gc.v_liveAssetsMetaData.totalInstalledPVPower_kW ?: 0.0,
+                ),
+            )
+        }
+        return AssetDataResponse(buildings = buildings, gridConnections = gridConnections)
+    }
+
     private fun buildings3dPayload(): Buildings3dResponse {
         val out = ArrayList<Building3d>()
         // ONE ENTRY PER PAND, first wins. `pop_GIS_Buildings` can hold the same pand twice — a pand with
