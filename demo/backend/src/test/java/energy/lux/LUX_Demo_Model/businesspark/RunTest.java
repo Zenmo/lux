@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +80,11 @@ public class RunTest {
         assertEquals(1491, em.c_energyAssets.size(), "energyAssets");
         assertEquals(38, em.c_gridNodeExecutionList.size(), "execList");
         assertSame(em.c_gridNodeExecutionListReverse, em.c_gridNodeExecutionList, "execList reverse must alias the same list");
+        // Every row of the cable file is in the model, also the cables that are stored in several pieces.
+        long cables = em.pop_GIS_Objects.stream()
+                .filter(o -> o.p_GISObjectType == OL_GISObjectType.LV_CABLE || o.p_GISObjectType == OL_GISObjectType.MV_CABLE)
+                .count();
+        assertEquals(125, cables, "cables");
         assertNotNull(em.v_rapidRunData, "rapidRunData must be present after the run");
 
         // Same closure identity as ParityHarness.checkBalanceIntegrity / EnergyModel's own balance check.

@@ -15,6 +15,7 @@ data class GeoResponse(
     val regions: List<GeoRegion>,
     /** `OL_GISObjectType.PARKING` GIS objects — the Parkeertype overlay paints these by their own type. */
     val parkingSpaces: List<GeoParkingSpace> = emptyList(),
+    val cables: List<GeoCable> = emptyList(),
 ) {
     /** JS interop */
     val gridNodesArray get() = gridNodes.toTypedArray()
@@ -30,6 +31,9 @@ data class GeoResponse(
 
     /** JS interop */
     val parkingSpacesArray get() = parkingSpaces.toTypedArray()
+
+    /** JS interop */
+    val cablesArray get() = cables.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -126,4 +130,15 @@ data class GeoRegion(
 
     /** JS interop */
     val gridConnectionIdsArray get() = gridConnectionIds.toTypedArray()
+}
+
+@JsExport
+@Serializable
+data class GeoCable(
+    val id: String?,
+    val type: String?,
+    val lines: List<List<List<Double>>> = emptyList(),
+) {
+    /** JS interop */
+    val linesArray get() = lines.map { line -> line.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
 }

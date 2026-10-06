@@ -947,6 +947,7 @@ constructor(
             buildings = buildingPolygons(),
             regions = regions,
             parkingSpaces = parkingSpaces(),
+            cables = cables(),
         )
     }
 
@@ -1103,6 +1104,31 @@ constructor(
         }
     }
 
+    /**
+     * The cables the loader made. A cable can be stored in several pieces, and the map gets all of them.
+     * A cable without a readable line is left out: the map has nothing to draw for it.
+     */
+    private fun cables(): List<GeoCable> {
+        val out = ArrayList<GeoCable>()
+        for (obj: GIS_Object in em.pop_GIS_Objects) {
+            val type = obj.p_GISObjectType
+            if (type !in CABLE_TYPES) continue
+            val lines = cableLines(obj.p_GISRegion_coords, type)
+            if (lines.isEmpty()) continue
+            out.add(GeoCable(id = obj.p_id, type = type.toString(), lines = lines))
+        }
+        return out
+    }
+
+    /** Every piece of a cable as `[lat, lon]` pairs. Each bracketed list of points in the text is one piece. */
+    private fun cableLines(wkt: String?, type: OL_GISObjectType): List<List<List<Double>>> {
+        if (wkt.isNullOrBlank()) return emptyList()
+        return CABLE_PIECE.findAll(wkt)
+            .mapNotNull { piece -> polygonRing("LineString (${piece.groupValues[1].trim()})", type) }
+            .filter { it.size >= 2 }
+            .toList()
+    }
+
     private companion object {
         val builder = ResultsBuilder()
 
@@ -1116,6 +1142,14 @@ constructor(
             OL_GISObjectType.BATTERY,
             OL_GISObjectType.NEIGHBOURHOOD,
         )
+
+        private val CABLE_TYPES = setOf(
+            OL_GISObjectType.LV_CABLE,
+            OL_GISObjectType.MV_CABLE,
+        )
+
+        /** One bracketed list of points: the innermost brackets in the text of a line. */
+        private val CABLE_PIECE = Regex("""\(([^()]+)\)""")
     }
 }
 

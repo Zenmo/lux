@@ -268,6 +268,39 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("buildings"))
         assertTrue(response.bodyString().contains("regions"))
         assertTrue(response.bodyString().contains("parkingSpaces"))
+        assertTrue(response.bodyString().contains("cables"))
+    }
+
+    @Test
+    fun geoServesTheCablesOfTheModel() {
+        // A cable travels with its kind and its line. A cable stored in several pieces keeps all of them,
+        // and a map object that is not a cable is not in the list.
+        val em = EnergyModel()
+
+        val single = em.add_pop_GIS_Objects()
+        single.p_id = "LS-1"
+        single.p_GISObjectType = OL_GISObjectType.LV_CABLE
+        single.p_GISRegion_coords = "LineString (4.0 52.0, 4.1 52.1)"
+
+        val pieces = em.add_pop_GIS_Objects()
+        pieces.p_id = "MS-1"
+        pieces.p_GISObjectType = OL_GISObjectType.MV_CABLE
+        pieces.p_GISRegion_coords = "MultiLineString ((4.0 52.0, 4.1 52.1),(4.2 52.2, 4.3 52.3, 4.4 52.4))"
+
+        val other = em.add_pop_GIS_Objects()
+        other.p_id = "PARCEL-1"
+        other.p_GISObjectType = OL_GISObjectType.PARCEL
+        other.p_GISRegion_coords = "LineString (5.0 53.0, 5.1 53.1)"
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+
+        assertTrue(body.contains("""{"id":"LS-1","type":"LV_CABLE","lines":[[[52.0,4.0],[52.1,4.1]]]}"""))
+        assertTrue(
+            body.contains(
+                """{"id":"MS-1","type":"MV_CABLE","lines":[[[52.0,4.0],[52.1,4.1]],[[52.2,4.2],[52.3,4.3],[52.4,4.4]]]}""",
+            ),
+        )
+        assertTrue(!body.contains("PARCEL-1"), "only cables are in the cable list")
     }
 
     @Test
