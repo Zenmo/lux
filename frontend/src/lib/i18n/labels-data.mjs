@@ -198,6 +198,11 @@ export const LABELS = {
         nl: "Gebouwlagen",
         en: "Building layers",
     },
+    /** The one button on the map that opens both sets of layers. */
+    "map.layers.title": {
+        nl: "Lagen",
+        en: "Layers",
+    },
     /** remake — OL_MapOverlayTypes.DEFAULT */
     "map.overlay.default": {
         nl: "Standaard",
@@ -218,8 +223,8 @@ export const LABELS = {
         en: "PV generation",
     },
     "map.overlay.pvProduction.note": {
-        nl: "Jaaropwek per pand uit de doorrekening (som van zijn aansluitingen).",
-        en: "Annual generation per building from the model run (the sum of its grid connections).",
+        nl: "Opgesteld PV-vermogen per pand, zoals het nu in het model staat (som van zijn aansluitingen).",
+        en: "Installed PV capacity per building, as the model holds it now (the sum of its grid connections).",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
@@ -272,8 +277,8 @@ export const LABELS = {
         en: "This overview only becomes available after running a year simulation. The default map has been selected instead.",
     },
     "map.overlay.unknown": {
-        nl: "onbekend / geen waarde",
-        en: "unknown / no value",
+        nl: "onbekend",
+        en: "unknown",
     },
     "map.overlay.loopPrefix": {
         nl: "Lus ",
@@ -298,11 +303,7 @@ export const LABELS = {
     },
 
     // --- Multi-GC building click (remake: f_selectBuilding / gr_multipleBuildingInfo, spec §8) ----------------
-    /** remake — f_selectBuilding, >1 GC: "Pand met " + N + " adressen: " + b.p_id */
-    "map.building.multiTitle": {
-        nl: "Pand met {n} adressen: {id}",
-        en: "Building with {n} addresses: {id}",
-    },
+    /** What a screen reader calls the pop-up; it is not shown on screen. */
     "map.building.pickerHint": {
         nl: "Kies een adres, of bekijk het pandtotaal.",
         en: "Pick an address, or view the building total.",
@@ -312,39 +313,15 @@ export const LABELS = {
         nl: "Alle adressen samen",
         en: "All addresses together",
     },
-    /** remake — verbatim status text of index 0 (source spelling "addressen" kept) */
-    "map.building.accumulatedStatus": {
-        nl: "Je kijkt naar de som van alle {n} addressen in dit pand",
-        en: "You are looking at the sum of all {n} addresses in this building",
-    },
-    /** remake — button_nextBuilding */
-    "map.building.next": {
-        nl: "Volgend adres",
-        en: "Next address",
-    },
-    /** remake — button_previousBuilding */
-    "map.building.previous": {
-        nl: "Vorig adres",
-        en: "Previous address",
-    },
     /** remake — f_switchSelectedGCInBuilding status text, "has address" branch */
     "map.building.viewingConnection": {
         nl: "Je kijkt naar: de aansluiting van {address}",
         en: "You are looking at: the grid connection of {address}",
     },
-    /** remake — f_switchSelectedGCInBuilding status text, fallback branch */
-    "map.building.viewingNth": {
-        nl: "Je kijkt naar het {k}e adres in het geselecteerde pand",
-        en: "You are looking at address no. {k} in the selected building",
-    },
     /** remake — f_selectBuilding address fallback */
     "map.building.unknownAddress": {
         nl: "Onbekend adres",
         en: "Unknown address",
-    },
-    "map.building.notInEngine": {
-        nl: "geen engine-aansluiting",
-        en: "no engine connection",
     },
     "map.building.close": {
         nl: "Sluiten",
@@ -360,10 +337,6 @@ export const LABELS = {
     "results.scope.buildingPrefix": {
         nl: "pand : ",
         en: "building : ",
-    },
-    "scope.coop.members": {
-        nl: "{n} aansluitingen samengeteld door de engine",
-        en: "{n} grid connections aggregated by the engine",
     },
 
     // --- GC filter / group select (remake: gr_filterInterface, spec §6; OL_FilterOptionsGC) -------------------
@@ -381,12 +354,12 @@ export const LABELS = {
     },
     /** remake — the header above t_activeFilters (the old build's TextCode read "Actieve filters:") */
     "filter.panel.activeHeader": {
-        nl: "Active filters",
+        nl: "Actieve filters",
         en: "Active filters",
     },
     /** old build — txt_activeFilters TextCode, empty branch (kept: the remake header is static, this line is not) */
     "filter.panel.noneActive": {
-        nl: "Geen Actieve Filters.",
+        nl: "Geen actieve filters.",
         en: "No active filters.",
     },
     /** remake — cb_filterOptions placeholder at index 0; the combo snaps back to it after every pick */
@@ -442,6 +415,15 @@ export const LABELS = {
         nl: "Annuleer lusselectie",
         en: "Cancel loop selection",
     },
+    /** lux2 — the two buttons of the pop-up that picks connections of one building for the manual selection */
+    "filter.manual.confirm": {
+        nl: "Bevestig",
+        en: "Confirm",
+    },
+    "filter.manual.cancel": {
+        nl: "Annuleer",
+        en: "Cancel",
+    },
     "filter.overlay.blockExplanation": {
         nl: "In filtermodus kun je geen scenario instelling aanpassen",
         en: "In filter mode you cannot change a scenario setting",
@@ -454,11 +436,6 @@ export const LABELS = {
     "filter.prompt.neighbourhood": {
         nl: "Selecteer een buurt",
         en: "Select a neighbourhood",
-    },
-    /** remake — button_manualFilterSelection turns the forced-click message on with this text */
-    "filter.prompt.manual": {
-        nl: "(De)Selecteer gebouwen",
-        en: "(De)select buildings",
     },
     /** remake — f_applyFilter error screen when a non-interactive filter returns zero */
     "filter.error.noResults": {
@@ -506,8 +483,8 @@ export const LABELS = {
         en: "Houses",
     },
     "filter.option.houses.note": {
-        nl: "Het GC-type uit de engine (GCHouse) — sinds G3-U6 staat het in /results, dus dit is de test van het origineel zelf, geen benadering.",
-        en: "The GC type from the engine (GCHouse) — since G3-U6 it is in /results, so this is the test of the original itself, not an approximation.",
+        nl: "Aansluitingen van woonhuizen.",
+        en: "Grid connections of houses.",
     },
     /** remake — OL_FilterOptionsGC.COMPANIES */
     "filter.option.companies": {
@@ -515,8 +492,8 @@ export const LABELS = {
         en: "Business premises",
     },
     "filter.option.companies.note": {
-        nl: "Het GC-type uit de engine (GCUtility), rechtstreeks uit /results.",
-        en: "The GC type from the engine (GCUtility), straight from /results.",
+        nl: "Aansluitingen van bedrijfspanden.",
+        en: "Grid connections of business premises.",
     },
     /** remake — OL_FilterOptionsGC.DETAILED */
     "filter.option.detailed": {
@@ -596,8 +573,37 @@ export const LABELS = {
         en: "Connection type",
     },
     "filter.option.gcType.note": {
-        nl: "lux2-eigen: de engine meldt per aansluiting zijn klasse. De remake-enum kent alleen woonhuis en bedrijfspand; deze regel opent de overige klassen die dit gebied echt bevat.",
-        en: "lux2-own: the engine reports the class of every grid connection. The remake enum knows only house and business premises; this row opens up the other classes this area really contains.",
+        nl: "Aansluitingen van dit type.",
+        en: "Grid connections of this type.",
+    },
+    /** lux2 — what the filter calls each kind of connection; houses and companies use their option names */
+    "filter.type.energyProduction": {
+        nl: "Opweklocaties",
+        en: "Generation sites",
+    },
+    "filter.type.gridBattery": {
+        nl: "Batterijen",
+        en: "Batteries",
+    },
+    "filter.type.publicCharger": {
+        nl: "Publieke laadpalen",
+        en: "Public charging points",
+    },
+    "filter.type.neighbourhood": {
+        nl: "Buurten",
+        en: "Neighbourhoods",
+    },
+    "filter.type.districtHeating": {
+        nl: "Warmtenetten",
+        en: "District heating",
+    },
+    "filter.type.energyConversion": {
+        nl: "Energieconversie",
+        en: "Energy conversion",
+    },
+    "filter.type.other": {
+        nl: "Overige aansluitingen",
+        en: "Other connections",
     },
     /** lux2 — no remake counterpart; driven by the scalars /results does serve per connection */
     "filter.option.consumptionAbove": {
@@ -3226,10 +3232,6 @@ export const LABELS = {
         nl: "© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm",
         en: "© PDOK / Beeldmateriaal Nederland — aerial photo 25 cm",
     },
-    "map.vclass.unknown": {
-        nl: "onbekend/LV",
-        en: "unknown/LV",
-    },
     "map.legend.selectionMany": {
         nl: "Selectie (gekozen panden)",
         en: "Selection (chosen buildings)",
@@ -3237,10 +3239,6 @@ export const LABELS = {
     "map.legend.selectionOne": {
         nl: "Selectie (gekozen pand)",
         en: "Selection (chosen building)",
-    },
-    "map.legend.selectionNote": {
-        nl: "Het gekozen object kleurt zelf: pand, trafo of stip. Het pand houdt daarbij zijn dikke omtrek — vorm, niet alleen kleur.",
-        en: "The chosen object is coloured in: building, transformer or dot. A building also keeps its thick outline — shape, not colour alone.",
     },
     "map.legend.selectionRing": {
         nl: "Aansluitingen van het gekozen pand",
@@ -3270,6 +3268,10 @@ export const LABELS = {
         nl: "Overig gebouw",
         en: "Other building",
     },
+    "map.legend.neighbourhood": {
+        nl: "Buurt",
+        en: "Neighbourhood",
+    },
     "map.legend.gcNoBuilding": {
         nl: "Aansluiting zonder pand",
         en: "Grid connection without a building",
@@ -3291,25 +3293,13 @@ export const LABELS = {
         nl: "ELEKTRICITEITSNET",
         en: "ELECTRICITY GRID",
     },
-    "map.legend.mv10": {
-        nl: "MS 10 kV",
-        en: "MV 10 kV",
+    "map.legend.mvCable": {
+        nl: "MS-kabel",
+        en: "MV cable",
     },
-    "map.legend.mv2030": {
-        nl: "MS 20–30 kV",
-        en: "MV 20–30 kV",
-    },
-    "map.legend.hv50150": {
-        nl: "HV 50–150 kV",
-        en: "HV 50–150 kV",
-    },
-    "map.legend.ehv220380": {
-        nl: "EHV 220–380 kV",
-        en: "EHV 220–380 kV",
-    },
-    "map.legend.bridgeEstimated": {
-        nl: "brug (geschat)",
-        en: "bridge (estimated)",
+    "map.legend.lvCable": {
+        nl: "LS-kabel",
+        en: "LV cable",
     },
     "map.legend.hvStation": {
         nl: "HV-station",
@@ -3328,12 +3318,12 @@ export const LABELS = {
         en: "TRANSPORT SCARCITY",
     },
     "map.legend.congestionFeedin": {
-        nl: "(opwek / ODN)",
-        en: "(generation / ODN)",
+        nl: "(invoeding)",
+        en: "(feed-in)",
     },
     "map.legend.congestionOfftake": {
-        nl: "(afname / LDN)",
-        en: "(offtake / LDN)",
+        nl: "(afname)",
+        en: "(offtake)",
     },
     "map.legend.ample": {
         nl: "ruim",
@@ -3599,12 +3589,12 @@ export const LABELS = {
         en: "Congestion map",
     },
     "app.layers.congOfftake": {
-        nl: "Afname (LDN)",
-        en: "Offtake (LDN)",
+        nl: "Afname",
+        en: "Offtake",
     },
     "app.layers.congFeedin": {
-        nl: "Opwek (ODN)",
-        en: "Generation (ODN)",
+        nl: "Invoeding",
+        en: "Feed-in",
     },
     "app.layers.feeders": {
         nl: "Verzorgingsgebieden (LV/MS/HV)",
@@ -3613,10 +3603,6 @@ export const LABELS = {
     "app.layers.feedersNote": {
         nl: "Bottom-up uit de pand→trafo-koppeling (flex-lab). Hoger niveau = optelsom van het lagere. Klik een gebied voor de geneste keten.",
         en: "Bottom-up from the building→transformer link (flex-lab). A higher level is the sum of the lower one. Click an area for the nested chain.",
-    },
-    "app.layers.overlayHeading": {
-        nl: "Gebouwlaag (kleuring)",
-        en: "Building layer (colouring)",
     },
     "app.readout.peakFeedinShort": {
         nl: "Piek teruglev.",
@@ -3629,8 +3615,8 @@ export const LABELS = {
         en: "Pipes",
     },
     "ehub.pipesNote": {
-        nl: "staat nu in het Lagen-menu linksonder",
-        en: "now sits in the Layers menu at the bottom left",
+        nl: "staat nu in het Lagen-menu rechtsonder",
+        en: "now sits in the Layers menu at the bottom right",
     },
 
     // --- CAPEX asset dialog — the 15 check-box captions, verbatim from the original dialog ------------------------
@@ -3853,8 +3839,8 @@ export const LABELS = {
         en: "hour of the day",
     },
     "map.overlay.bucket.noPv": {
-        nl: "geen opwek",
-        en: "no generation",
+        nl: "geen PV",
+        en: "no PV",
     },
     "map.overlay.bucket.before1945": {
         nl: "voor 1945",
@@ -4381,8 +4367,8 @@ export const LABELS = {
     /* remake — the scope band above the column: WHAT these numbers describe, and the way into that
      connection's own portal. */
     "rc.scope.connection": {
-        nl: "Aansluiting {id}",
-        en: "Connection {id}",
+        nl: "Aansluiting {name}",
+        en: "Connection {name}",
     },
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",

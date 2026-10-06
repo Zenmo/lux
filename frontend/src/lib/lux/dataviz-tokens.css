@@ -51,34 +51,27 @@
     --dv-tarief-congestie: #cc3311;
 
     /* ---------------------------------------------------------
-     2. VOLTAGE CLASSES — 10 steps (MapView VCLASS). The MS/LV half: VALUES CHANGED to VIOLET.
-     Blue/teal cables sat on the teal building fills (--lux-map-building-*), and a cable crosses
-     every building it passes — the one collision width and dash could not rescue. Worst distance
-     over normal+deut+prot+trit vision:
+     2. CABLES — the two kinds the engine knows (MapView CABLE_KINDS). Pastel on purpose.
+     Each kind has two colours, because a pastel line vanishes on a pale map:
+       - on the dark map and the aerial photo: the pastel pair;
+       - on the light and grey maps: a deeper pair of the same two hues.
+     Chosen by measurement, as far as possible from each other and from the building colours of the
+     default map view. Distance = OKLab x100; "red-green" = the weaker of protan and deutan
+     (Machado 2009 simulation). The smallest distance found:
 
-       3 kV vs Generieke bedrijven   #33bbee/#4dbcc0 -> #dd77ee/#4dbcc0    4.9 -> 24.6
-       10 kV vs its worst fill       #0077bb/#007e84 -> #bb22cc/#eb8500    6.8 -> 29.1
-       worst pair inside the MS ramp                                       8.4 -> 17.1
+                                    normal   red-green
+       pastel pair, each other       28.1      17.0
+       pastel pair vs buildings      17.0       8.1   (dark theme)
+       deeper pair, each other       38.5      26.3
+       deeper pair vs buildings      15.9      11.3   (light theme)
 
-     Lightness still rises as voltage falls (L* 66/47/33) and each step keeps 74+ to all four
-     basemap backgrounds (was 41), so the hairlines hold on dark, light, grey and aerial.
-     The warm half (50 kV and up) is UNCHANGED.
-     Companion cues, to be kept: line WIDTH (0.8 -> 4.2 px, scaled with zoom) and DASH pattern
-     (none / [2,4] / [10,4] / [16,6]). The audit measured two deuteranopia collapses inside this
-     ramp (50 kV vs 110 kV at 27.2, 50 kV vs 380 kV at 37.8) and both are already rescued by a
-     different width AND a different dash — that is the pattern to copy, and what carries 10 kV
-     against 220 kV (15.6) too: 1.3 px solid against 3.6 px long-dashed.
+     Companion cue, to be kept: line WIDTH (medium voltage thicker than low voltage, scaled with
+     zoom), and the legend names each kind in words.
      --------------------------------------------------------- */
-    --dv-vclass-unknown: #9a9a94; /* onbekend/LV — width 0.8, dash [2,4]; grey = no voltage known, never a hue */
-    --dv-vclass-3kv: #dd77ee; /* width 1.0, solid */
-    --dv-vclass-10kv: #bb22cc; /* width 1.3, solid */
-    --dv-vclass-20kv: #772299; /* width 1.6, solid */
-    --dv-vclass-30kv: #772299; /* width 2.0, solid — SAME colour as 20 kV on purpose; width is the difference */
-    --dv-vclass-50kv: #ee7733; /* width 2.2, dash [10,4] */
-    --dv-vclass-110kv: #ee3377; /* width 2.6, dash [10,4] */
-    --dv-vclass-150kv: #cc3311; /* width 3.0, dash [10,4] */
-    --dv-vclass-220kv: #994455; /* width 3.6, dash [16,6] */
-    --dv-vclass-380kv: #ffaa00; /* width 4.2, dash [16,6] */
+    --dv-cable-mv: #f9b6fc; /* middenspanning — soft pink */
+    --dv-cable-lv: #95db6c; /* laagspanning   — soft green */
+    --dv-cable-mv-pale-map: #b954cf;
+    --dv-cable-lv-pale-map: #1c6402;
 
     /* ---------------------------------------------------------
      3. STATION TYPES — 7 + unknown (MapView STATION). VALUES CHANGED: the old set had two pairs
@@ -180,19 +173,11 @@
     --dv-viridis7-5: #21918c;
     --dv-viridis7-6: #31688e;
     --dv-viridis7-7: #443983;
-    /* Electricity consumption: 8 classes. Light means low use, dark means high use. */
-    --dv-viridis8-1: #fde725;
-    --dv-viridis8-2: #aadc32;
-    --dv-viridis8-3: #5dc863;
-    --dv-viridis8-4: #27ad81;
-    --dv-viridis8-5: #21908c;
-    --dv-viridis8-6: #2c728e;
-    --dv-viridis8-7: #3b528b;
-    --dv-viridis8-8: #472d7b;
-    /* PV generation: the colours of the AnyLogic legend (rect_mapOverlayLegend_PVProduction1..6), except
-     that no generation takes the grey of buildings without a value, as in Netburen. Yellow to red means
-     more and more generation. */
-    --dv-pv-overlay-1: var(--dv-unknown);
+    /* PV opwek and Elektr. consumptie, 6 classes each: the colours of the AnyLogic PV legend
+     (rect_mapOverlayLegend_PVProduction1..6). White is the lowest class, yellow to red means more and more.
+     The white class has a grey outline of its own, so a white building stays visible on a light map. */
+    --dv-pv-overlay-1: #ffffff;
+    --dv-pv-overlay-1-line: #9a9a94;
     --dv-pv-overlay-2: #ffff00;
     --dv-pv-overlay-3: #ffd700;
     --dv-pv-overlay-4: #fda63a;
@@ -337,7 +322,6 @@
     --dv-unknown: #6b7280; /* "no value for this object" — always its own legend row, never a bucket */
     --dv-marker-charger: #a855f7; /* laadpunt-dot; radius grows with the number of points */
     --dv-marker-charger-halo: #ffffff; /* 1.5 px stroke around it, so it reads on any basemap */
-    --dv-marker-attach: #9a9a94; /* aansluitbrug-lijntje — same hex as --dv-vclass-unknown, on purpose */
 
     /* De vier LOSSE assets met een eigen omtrek op de kaart (/geo.connections[].gisType). Elk paar is een vulling
      plus een lijn: de vulling alleen is te zacht om op de lichte en de donkere ondergrond allebei te lezen, de

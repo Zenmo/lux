@@ -16,7 +16,12 @@
         FilterMenuRow,
         PickerState,
     } from "../../filters"
-    import { activeKey, filterDef } from "../../filters"
+    import {
+        activeKey,
+        activeLabelKey,
+        filterDef,
+        gcTypeLabelKey,
+    } from "../../filters"
 
     let {
         menu = [] as readonly FilterMenuRow[],
@@ -58,7 +63,7 @@
         selectionIds?: readonly string[]
         /** every GC class the engine reports for this dataset, with its count — measured, not assumed */
         typeCensus?: readonly (readonly [string, number])[]
-        /** how many connections the engine serves in total */
+        /** how many connections are switched on */
         total?: number
         /** the verbatim "filter gives no results" error, after a revert */
         errorText?: string | null
@@ -85,13 +90,14 @@
     const activeKeys = $derived(new Set(active.map(activeKey)))
     const keyOfRow = (row: FilterMenuRow): string =>
         row.arg ? `${row.def.id}:${row.arg}` : row.def.id
-    /** Menu entries carry the class name for the expanded GC_TYPE rows; everything else is just the label. */
+    /** A kind of connection with how many there are, for example "Batterijen (2)". */
+    const typeCount = (type: string, count: number): string =>
+        `${t(gcTypeLabelKey(type))} (${count})`
+    /** The expanded GC_TYPE rows show their kind and its count; everything else is just the label. */
     const rowLabel = (row: FilterMenuRow): string =>
-        row.arg ? `${row.arg} (${row.count ?? 0})` : t(row.def.labelKey)
+        row.arg ? typeCount(row.arg, row.count ?? 0) : t(row.def.labelKey)
     const chipLabel = (filter: ActiveFilter): string =>
-        filter.arg
-            ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}`
-            : t(filterDef(filter.id).labelKey)
+        t(activeLabelKey(filter))
 
     /** cb_filterOptions is a plain select whose value is always reset to the placeholder (`setValueIndex(0,false)`). */
     let comboValue = $state("")
@@ -149,11 +155,11 @@
         onclose={() => onclose?.()}
     />
 
-    <!-- The census the options are built from: the engine's own GC classes, counted. Data, not assumption. -->
+    <!-- How many connections the area has, and how many of each kind. -->
     {#if typeCensus.length}
         <p class="fp__hint" data-testid="filter-type-census">
             {tf("filter.panel.census", { n: total })} · {typeCensus
-                .map(([type, count]) => `${count}× ${type}`)
+                .map(([type, count]) => typeCount(type, count))
                 .join(" · ")}
         </p>
     {/if}
@@ -245,11 +251,6 @@
             {t("filter.button.clearManual")}
         </button>
     </div>
-    {#if manualMode}
-        <p class="fp__prompt" data-testid="filter-manual-hint">
-            {t("filter.prompt.manual")}
-        </p>
-    {/if}
     {#if pickers.manualSelected.length || pickers.manualDeselected.length}
         <p class="fp__hint" data-testid="filter-manual-counts">
             {tf("filter.status.manualCount", {
@@ -423,8 +424,7 @@
      --lux-text-xs (12px). The head row itself is FloatingPanelHeader.svelte, shared with
      EHubSelectionBanner and CapacitySharingModal. */
     /* Hangs directly below the filter button that opens it (MapFilterButton, top-left of the map), and stops
-     short of the two layer buttons in the bottom-left corner, so a long filter list scrolls instead of
-     covering them. */
+     one gutter above the bottom of the window, level with the rails, so a long filter list scrolls. */
     .fp {
         --fp-top: calc(
             var(--lux-map-controls-top) + var(--lux-map-control) +
@@ -435,10 +435,7 @@
         top: var(--fp-top);
         z-index: 26;
         width: 300px;
-        max-height: calc(
-            100vh - var(--fp-top) - 2 * var(--lux-map-layer-btn) -
-                var(--lux-space-2) - 2 * var(--lux-zone-gap)
-        );
+        max-height: calc(100vh - var(--fp-top) - var(--lux-zone-gap));
         overflow-y: auto;
         display: flex;
         flex-direction: column;

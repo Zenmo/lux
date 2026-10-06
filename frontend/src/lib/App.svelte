@@ -26,10 +26,12 @@
     import { fmtMWh, fmt1 } from "./format.js"
     import {
         createValuesRequest,
+        type AssetDataResponse,
         type CapacitySharingPostResponse,
         type CatalogResponse,
         type CustomGcResponse,
         type Dataset,
+        type GeoConnection,
         type GeoGridNode,
         type GeoResponse,
         type ResultsData,
@@ -56,6 +58,7 @@
         parkingOrdinalOfBuilding,
     } from "./overlays"
     import { buildingTypeOf } from "./map/buildingTypes"
+    import { assetConnectionsOf } from "./map/assetTypes"
     import {
         registerMapClickHandler,
         dispatchMapClick,
@@ -65,6 +68,7 @@
     import {
         type FilterId,
         activeKey,
+        activeLabelKey,
         applyFilters,
         buildFacts,
         filterDef,
@@ -228,10 +232,12 @@
     // re-reads after every recompute.
     let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
+    // What is installed on each building and connection (GET /asset-data) — see the $effect near
+    // `assetConnections` below, which reads it again whenever the map data is read again.
+    let assetData = $state<AssetDataResponse | null>(null)
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
-    let net = $state<any>(null) // elektriciteitsnet (MS/HV-lijnen + stations + boom-omhoog), statische laag
     let showNet = $state(true) // net-laag aan/uit
     let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
     let showChargers = $state(false)
@@ -292,15 +298,16 @@
 
     function onMapSelect(id: string) {
         selectedGcId = id
-        // Detail panel only for ids the engine knows (the BAG linkage is broader than the GC population);
-        // otherwise the mini-card stays the behaviour.
-        if (data?.gridConnectionsArray.some((conn) => conn.id === id)) {
-            scopeSel = { type: "gc", id }
-        } else if (isCustomAsset(id)) {
-            scopeSel = null
-        }
+        // The results column follows a connection the last year run covered. One that came onto the map after
+        // that run has no results yet: the column lets go of the previous selection and shows the "no results
+        // yet" note instead (see `gcAwaitingResults`).
+        scopeSel = data?.gridConnectionsArray.some((conn) => conn.id === id)
+            ? { type: "gc", id }
+            : null
     }
     function onMapSelectNode(id: string) {
+        // The connection that was selected before is no longer the selection, so it loses its highlight.
+        selectedGcId = null
         scopeSel = { type: "node", id }
     }
 
@@ -381,6 +388,33 @@
     let buildingSel = $state<BuildingSel | null>(null)
     const showPicker = $derived(
         !!buildingSel && buildingSel.knownIds.length > 1,
+    )
+    /** The buttons of a building pop-up: one per connection that can be selected, by its name. */
+    function connectionEntries(connIds: readonly string[]) {
+        const entries = connIds
+            .map((id, position) => ({
+                id,
+                index: position + 1,
+                name: String(gcRows.get(id)?.name || id),
+            }))
+            .filter((entry) => gcIds.has(entry.id))
+        // Two connections with the same name are told apart by their id.
+        const nameCount = new Map<string, number>()
+        for (const entry of entries) {
+            nameCount.set(entry.name, (nameCount.get(entry.name) ?? 0) + 1)
+        }
+        return entries
+            .map((entry) =>
+                (nameCount.get(entry.name) ?? 0) > 1
+                    ? { ...entry, name: `${entry.name} (${entry.id})` }
+                    : entry,
+            )
+            .sort((entryA, entryB) =>
+                entryA.name.localeCompare(entryB.name, "nl", { numeric: true }),
+            )
+    }
+    const pickerEntries = $derived(
+        connectionEntries(buildingSel?.connIds ?? []),
     )
 
     function applyBuildingIndex(index: number) {
@@ -485,6 +519,14 @@
     // EHUBSELECTION ignore it via their own `if (!ids.length) return`; EHUB registers no handler at all.
     const onMapBackground = (lngLat?: { lng: number; lat: number } | null) =>
         dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
+
+    // The legend window over the map. It starts open, and the legend button in the top bar hides and shows
+    // it. On a narrow window the panels lie over the map instead of beside it; there the legend would start
+    // on top of them, so it starts hidden.
+    let legendOpen = $state(
+        typeof matchMedia !== "function"
+            || matchMedia("(min-width: 1024px)").matches,
+    )
 
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
@@ -592,6 +634,21 @@
         }
         return rows
     })
+    /** A connection the last year run did not cover has a row without year numbers. */
+    const hasNoYearNumbers = (row: ResultsGridConnectionDto) =>
+        row.import_MWh == null
+        && row.export_MWh == null
+        && row.consumed_MWh == null
+        && row.produced_MWh == null
+    // The connections the model holds right now. The map is read again after every change, so it knows a
+    // connection before the year has been run for it; the results rows above only follow after a run.
+    const mapConns = $derived.by(() => {
+        const byId = new Map<string, GeoConnection>()
+        for (const conn of geo?.connectionsArray ?? []) {
+            byId.set(String(conn.id), conn)
+        }
+        return byId
+    })
     const nodeById = $derived.by(() => {
         const byId = new Map<string, GeoGridNode>()
         for (const node of geo?.gridNodesArray ?? []) {
@@ -657,7 +714,51 @@
         return ratio / cap
     }
 
-    // What the map should paint: rank per building (+ per transformer node) and which ranks exist.
+    /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
+    const assetConnections = $derived(assetConnectionsOf(geo))
+
+    // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
+    // asset. So it is read again every time the map data is.
+    $effect(() => {
+        if (!geo) {
+            assetData = null
+            return
+        }
+        let cancelled = false
+        client
+            .fetchAssetData(untrack(() => dataset))
+            .then((fresh) => {
+                if (!cancelled) {
+                    assetData = fresh
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    console.error("[asset-data] read failed", err)
+                }
+            })
+        return () => {
+            cancelled = true
+        }
+    })
+    /** Installed PV in kW, per building and per connection. */
+    const installedPV = $derived.by(() => {
+        const ofBuilding = new Map<string, number>()
+        for (const building of assetData?.buildingsArray ?? []) {
+            ofBuilding.set(String(building.id), building.installedPVPower_kW)
+        }
+        const ofConnection = new Map<string, number>()
+        for (const connection of assetData?.gridConnectionsArray ?? []) {
+            ofConnection.set(
+                String(connection.id),
+                connection.installedPVPower_kW,
+            )
+        }
+        return { ofBuilding, ofConnection }
+    })
+
+    // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
+    // layers that apply to assets) and which ranks exist.
     // Thresholds come from lib/overlays.ts; colours are decided separately by the
     // style-guide table lib/map/overlayPalette.ts (read by both the map and the legend) — this block only
     // produces the list of ranks in use.
@@ -682,11 +783,12 @@
                 buildingTypes,
             }
         }
-        // ranks = per BAG building, nodeRanks = per transformer node. (A third table, connRanks, used to
-        // colour a connection without a building as a dot — removed in #157.)
+        // ranks = per BAG building, nodeRanks = per transformer node, assetRanks = per loose asset. (Another
+        // table, connRanks, used to colour a connection without a building as a dot — removed in #157.)
         const ranks: Record<string, number> = {},
             ranksInUse = new Set<number>(),
-            nodeRanks: Record<string, number> = {}
+            nodeRanks: Record<string, number> = {},
+            assetRanks: Record<string, number> = {}
 
         if (id === "GRID_NEIGHBOURS") {
             // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
@@ -718,8 +820,15 @@
                     nodeRanks[String(node.id)] = rankByRing.get(ring)!
                 }
             }
-            // Which SUBMV node corresponds to each rank — both legends name that node directly, read here
-            // rather than reverse-engineered from nodeRanks (which by now also holds the ring's transformers).
+            // A loose asset takes the colour of the ring its transformer is on.
+            for (const asset of assetConnections) {
+                const ring = ringOfNode(asset.parentId ?? null)
+                if (ring) {
+                    assetRanks[String(asset.id)] = rankByRing.get(ring)!
+                }
+            }
+            // Which SUBMV node corresponds to each rank — the legend makes one row per ring from this, rather
+            // than reverse-engineering the rings from nodeRanks (which also holds the ring's transformers).
             const ringByRank: Record<number, string> = {}
             for (const [rid, rank] of rankByRing) {
                 ringByRank[rank] = rid
@@ -729,6 +838,7 @@
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
+                assetRanks,
                 ringByRank,
             }
         }
@@ -766,7 +876,53 @@
                     ranks[pandid] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+            // A loose asset takes the class of the transformer it hangs from.
+            for (const asset of assetConnections) {
+                const ratio = ratioByNode.get(asset.parentId ?? "") ?? null
+                const bucket = bucketOf(ratio, buckets)
+                if (bucket) {
+                    assetRanks[String(asset.id)] = bucket.rank
+                }
+            }
+            return {
+                id,
+                ranks,
+                rankList: [...ranksInUse],
+                nodeRanks,
+                assetRanks,
+            }
+        }
+
+        // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
+        // next to the map, so the layer follows the model as it is now and needs no year run.
+        if (id === "PV_PRODUCTION") {
+            for (const building of geo?.buildingsArray ?? []) {
+                const buildingId = String(building.id)
+                const bucket = bucketOf(
+                    installedPV.ofBuilding.get(buildingId),
+                    buckets,
+                )
+                if (bucket) {
+                    ranks[buildingId] = bucket.rank
+                }
+            }
+            for (const asset of assetConnections) {
+                const assetId = String(asset.id)
+                const bucket = bucketOf(
+                    installedPV.ofConnection.get(assetId),
+                    buckets,
+                )
+                if (bucket) {
+                    assetRanks[assetId] = bucket.rank
+                }
+            }
+            return {
+                id,
+                ranks,
+                rankList: [...ranksInUse],
+                nodeRanks,
+                assetRanks,
+            }
         }
 
         // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
@@ -828,9 +984,8 @@
             return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
-        // ELECTRICITY_CONSUMPTION / PV_PRODUCTION: a building's value is the sum of its connections' yearly totals.
+        // ELECTRICITY_CONSUMPTION: a building's value is the sum of its connections' yearly totals.
         // It is in MWh for every project type.
-        const field = id === "PV_PRODUCTION" ? "produced_MWh" : "consumed_MWh"
         for (const [pandid, ids] of pandConns) {
             let sum: number | null = null
             for (const gcId of ids) {
@@ -838,7 +993,7 @@
                 if (!row) {
                     continue
                 }
-                sum = (sum ?? 0) + (row[field] ?? 0)
+                sum = (sum ?? 0) + (row.consumed_MWh ?? 0)
             }
             if (sum == null) {
                 continue
@@ -848,7 +1003,15 @@
                 ranks[pandid] = bucket.rank
             }
         }
-        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+        // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
+        for (const asset of assetConnections) {
+            const assetId = String(asset.id)
+            const bucket = bucketOf(gcRows.get(assetId)?.consumed_MWh, buckets)
+            if (bucket) {
+                assetRanks[assetId] = bucket.rank
+            }
+        }
+        return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
     })
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
@@ -866,6 +1029,20 @@
         selected: string[]
         deselected: string[]
     } | null>(null)
+    /** A building with several connections, while the pop-up asks which of them to select. */
+    let manualPick = $state<{
+        pandid: string
+        ids: string[]
+        /** the connections that are switched on in the pop-up */
+        picked: string[]
+    } | null>(null)
+    // The pop-up belongs to the manual selection, so it is only there while that is being made.
+    const shownManualPick = $derived(
+        manualMode && filterOpen ? manualPick : null,
+    )
+    const manualPickEntries = $derived(
+        connectionEntries(shownManualPick?.ids ?? []),
+    )
     let filterError = $state<string | null>(null) // the exact "filter returns nothing" message
 
     // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
@@ -964,13 +1141,7 @@
     )
     /** What the group results are named after: the active filters, in the order they were turned on. */
     const filterSummary = $derived(
-        activeFilters
-            .map((filter) =>
-                filter.arg
-                    ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}`
-                    : t(filterDef(filter.id).labelKey),
-            )
-            .join(" + "),
+        activeFilters.map((filter) => t(activeLabelKey(filter))).join(" + "),
     )
 
     /**
@@ -1075,6 +1246,7 @@
         manualDeselected = []
         manualMode = false
         manualPicksAtStart = null
+        manualPick = null
         filterError = null
         if (scopeSel?.kind === "selection") {
             scopeSel = null
@@ -1097,6 +1269,7 @@
     // Entering the mode records the picks it starts from, for clearManualSelection to go back to.
     function toggleManualMode() {
         manualMode = !manualMode
+        manualPick = null
         manualPicksAtStart = manualMode
             ? {
                   selected: [...manualSelected],
@@ -1112,6 +1285,7 @@
         }
         manualSelected = [...manualPicksAtStart.selected]
         manualDeselected = [...manualPicksAtStart.deselected]
+        manualPick = null
         filterError = null
         const nothingPicked =
             manualSelected.length === 0 && manualDeselected.length === 0
@@ -1148,11 +1322,12 @@
         }
         return []
     }
-    // One click toggles ALL connections of the clicked object; already-selected means deselect (into
-    // manualDeselected, which subtracts on top of the other filters).
-    function toggleManualIds(ids: string[]) {
-        const currentlySelected = new Set(selectionIds)
-        const wasSelected = ids.some((id) => currentlySelected.has(id))
+    // Puts connections into the manual selection, or takes them out. Taking out goes into manualDeselected,
+    // which subtracts on top of the other filters.
+    function setManualPicks(ids: string[], select: boolean) {
+        if (ids.length === 0) {
+            return
+        }
         const selected = new Set(manualSelected),
             deselected = new Set(manualDeselected)
         for (const id of ids) {
@@ -1160,13 +1335,71 @@
             deselected.delete(id)
         }
         for (const id of ids) {
-            ;(wasSelected ? deselected : selected).add(id)
+            ;(select ? selected : deselected).add(id)
         }
         manualSelected = [...selected]
         manualDeselected = [...deselected]
         if (!activeFilters.some((filter) => filter.id === "MANUAL_SELECTION")) {
             commitFilters([...activeFilters, { id: "MANUAL_SELECTION" }], true)
         }
+    }
+    // One click toggles ALL connections of the clicked object; already-selected means deselect.
+    function toggleManualIds(ids: string[]) {
+        const currentlySelected = new Set(selectionIds)
+        setManualPicks(ids, !ids.some((id) => currentlySelected.has(id)))
+    }
+
+    // Opens the pop-up on a building with several connections. A building of which nothing is selected yet
+    // opens with every connection switched on; any other building opens as it stands in the selection.
+    function openManualPick(pandid: string, ids: string[]) {
+        const selected = ids.filter((id) => selectionIds.includes(id))
+        manualPick = {
+            pandid,
+            ids,
+            picked: selected.length ? selected : [...ids],
+        }
+    }
+    // A click on a button of the pop-up switches that connection on or off. The button for the whole
+    // building switches them all on, or all off when they are all on.
+    function toggleManualPick(index: number) {
+        if (!manualPick) {
+            return
+        }
+        const { ids, picked } = manualPick
+        if (index === 0) {
+            const allOn = ids.every((id) => picked.includes(id))
+            manualPick = { ...manualPick, picked: allOn ? [] : [...ids] }
+            return
+        }
+        const id = ids[index - 1]
+        manualPick = {
+            ...manualPick,
+            picked: picked.includes(id)
+                ? picked.filter((pickedId) => pickedId !== id)
+                : [...picked, id],
+        }
+    }
+    // "Bevestig": the selection takes over the pop-up. What was switched on comes in, what was switched off
+    // goes out, and the rest of the selection stays as it is.
+    function confirmManualPick() {
+        if (!manualPick) {
+            return
+        }
+        const { ids, picked } = manualPick
+        manualPick = null
+        const currentlySelected = new Set(selectionIds)
+        setManualPicks(
+            ids.filter(
+                (id) => picked.includes(id) && !currentlySelected.has(id),
+            ),
+            true,
+        )
+        setManualPicks(
+            ids.filter(
+                (id) => !picked.includes(id) && currentlySelected.has(id),
+            ),
+            false,
+        )
     }
     // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
     // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
@@ -1196,13 +1429,20 @@
     // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
     function onFilterMapClick(click: any) {
         if (manualMode) {
-            let ids = clickedConnIds(click)
+            // A connection that is switched off cannot be selected, so a click leaves it out.
+            let ids = clickedConnIds(click).filter((id: string) =>
+                gcIds.has(id),
+            )
             // While a hub is being put together, clicking a house does nothing. The click is dropped here
             // rather than filtered later, so the building never lights up as selected.
             if (hubSelectionMode) {
                 ids = ids.filter((id: string) => hubEligibleIds.has(id))
             }
-            if (ids.length) {
+            // A new click drops a pop-up that is still open, like "Annuleer".
+            manualPick = null
+            if (click.building && ids.length > 1) {
+                openManualPick(String(click.building.pandid), ids)
+            } else if (ids.length) {
                 toggleManualIds(ids)
             }
             return
@@ -1666,6 +1906,16 @@
 
     const customGcModeActive = $derived(customGcState.mode !== null)
 
+    // The legend needs a map to explain, and room to stand. While an asset is being placed, or the members
+    // of an energy hub are being picked, an instruction band stands at the top of the map and the legend
+    // makes way for it. It comes back afterwards.
+    const legendAvailable = $derived(
+        !!geo
+            && !portalOpen
+            && !customGcModeActive
+            && ehubState.phase !== "SELECTING",
+    )
+
     const customGcSettings = $derived(
         isCustomAsset(selectedGcId)
             && customGcState.settings?.id === selectedGcId
@@ -1673,8 +1923,9 @@
             : null,
     )
 
-    // A connection that no year run has covered yet: a new custom one, or one a scenario switched on. Its row
-    // in the results has no year numbers until the year is run.
+    // A connection that no year run has covered yet: a new custom one, or one a scenario or a slider switched
+    // on. Right after the change it is on the map but not in the results yet; after a reload it has a row in
+    // the results, without year numbers.
     const gcAwaitingResults = $derived.by(() => {
         if (!selectedGcId) {
             return false
@@ -1683,23 +1934,25 @@
             (g) => g.id === selectedGcId,
         )
         if (!row) {
-            return isCustomAsset(selectedGcId)
+            return isCustomAsset(selectedGcId) || mapConns.has(selectedGcId)
         }
-        return (
-            row.import_MWh == null
-            && row.export_MWh == null
-            && row.consumed_MWh == null
-            && row.produced_MWh == null
-        )
+        return hasNoYearNumbers(row)
     })
     const awaitingGcName = $derived(
         customGcState.assets.find((a) => a.id === selectedGcId)?.name
-            ?? tf("rc.scope.connection", { id: selectedGcId ?? "" }),
+            ?? tf("rc.scope.connection", {
+                name:
+                    gcRows.get(selectedGcId ?? "")?.name
+                    || mapConns.get(selectedGcId ?? "")?.name
+                    || selectedGcId
+                    || "",
+            }),
     )
 
+    // Once the year has been run, the connection that was waiting for it gets its own results.
     $effect(() => {
         const id = selectedGcId
-        if (!id || !isCustomAsset(id)) {
+        if (!id) {
             return
         }
         if (
@@ -1876,7 +2129,7 @@
 
     /** The buildings the current filter selection covers — the map outlines all of them, not just one. */
     const selectedPandIds = $derived.by(() => {
-        if (!filterOpen || selectionIds.length === 0) {
+        if (!filterOpen) {
             return []
         }
         const pandIds = new Set()
@@ -1885,6 +2138,11 @@
             if (buildingId) {
                 pandIds.add(buildingId)
             }
+        }
+        // The building whose connections are being picked is outlined too, so it is clear which building
+        // the pop-up is about.
+        if (shownManualPick) {
+            pandIds.add(shownManualPick.pandid)
         }
         return [...pandIds]
     })
@@ -1930,7 +2188,7 @@
                     gcIds: ehubState.members,
                     activeGcId: null,
                 }
-              : filterOpen && selectionIds.length
+              : filterOpen && (selectionIds.length || shownManualPick)
                 ? {
                       pandid: null,
                       pandids: selectedPandIds,
@@ -2085,6 +2343,8 @@
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
         loading = true
         error = null
+        // The selected building belongs to the previous project, so it goes with the rest of the selection.
+        buildingSel = null
         selectedGcId = null
         scopeSel = null
         // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
@@ -2097,6 +2357,7 @@
         manualDeselected = []
         manualMode = false
         manualPicksAtStart = null
+        manualPick = null
         filterError = null
         // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
         // Contracts themselves belong to that project's session (the server keeps one per dataset), so
@@ -2114,20 +2375,10 @@
         ehubState.hasContracts = false
         ehubState.error = null
         geo = null
-        net = null
         chargers = null
         congestie = null
         storingen = null
         feeders = null
-        // Electricity grid: static layer (grid reconstruction, bounded to the area); non-blocking.
-        fetch(`data/${datasetId}.net.geojson`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((json) => {
-                if (!cancelled() && json) {
-                    net = json
-                }
-            })
-            .catch(() => {})
         // Public EV chargers (Open Charge Map): static layer.
         fetch(`data/${datasetId}.chargers.geojson`, { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : null))
@@ -2366,7 +2617,12 @@
     // This set is the honest one: every edit goes in, and only a completed run empties it. Ids rather than
     // a counter, so dragging the same slider four times still reads "1 change not simulated yet".
     let unrunIds = $state(new Set<string>())
-    const unrun = $derived(unrunIds.size)
+    // After a reload that list starts empty, while the model may still hold a connection that was added or
+    // switched on without a year run. The results say so themselves, and that counts as one change.
+    const connectionAwaitsRun = $derived(
+        (data?.gridConnectionsArray ?? []).some(hasNoYearNumbers),
+    )
+    const unrun = $derived(Math.max(unrunIds.size, connectionAwaitsRun ? 1 : 0))
     /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
     const SCENARIO_EDIT = "(scenario)"
     function markUnrun(id: string) {
@@ -2825,7 +3081,6 @@
     >
         <MapView
             {geo}
-            {net}
             {chargers}
             {congestie}
             {storingen}
@@ -2863,12 +3118,14 @@
     bind:dataset
     bind:viewDim
     bind:basemap
+    bind:legendOpen
+    {legendAvailable}
     blocked={customGcModeActive}
 />
 
 <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
-     legend folded against the top-right edge beside the results rail, and Kaartlagen and Gebouwlagen
-     bottom-left. None has anything to act on without a map, or under the portal. -->
+     legend window top-right beside the results rail, and the layer button bottom-right. None has anything
+     to act on without a map, or under the portal. -->
 {#if geo && !portalOpen}
     <MapLayersControl
         overlay={mapOverlay as MapOverlay}
@@ -2892,7 +3149,10 @@
             onclick={toggleFilterPanel}
         />
     {/if}
-    <MapLegendWindow />
+    <MapLegendWindow
+        open={legendOpen && legendAvailable}
+        onclose={() => (legendOpen = false)}
+    />
 {/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
@@ -2950,7 +3210,7 @@
             commitFilters([...activeFilters], true)
         }}
         typeCensus={presence.types}
-        total={gcFacts.length}
+        total={presence.total}
         errorText={filterError}
         promptText={filterPrompt}
         awaitingLoop={awaitingGridLoop}
@@ -3034,14 +3294,25 @@
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
     >
         <GcPicker
-            pandid={buildingSel.pandid}
-            entries={buildingSel.connIds.map((id: string) => ({
-                id,
-                known: gcIds.has(id),
-            }))}
+            entries={pickerEntries}
             index={buildingSel.index}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
+        />
+    </div>
+{/if}
+
+<!-- Manual selection, building with several connections: pick which of them to select. -->
+{#if shownManualPick}
+    <div
+        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
+    >
+        <GcPicker
+            entries={manualPickEntries}
+            picked={shownManualPick.picked}
+            onpick={toggleManualPick}
+            onconfirm={confirmManualPick}
+            onclose={() => (manualPick = null)}
         />
     </div>
 {/if}
@@ -3056,7 +3327,7 @@
             <div class="min-w-0">
                 <div class="text-xs text-faint">{t("common.connection")}</div>
                 <div class="break-all font-heading text-sm font-semibold">
-                    {selectedGc.id}
+                    {selectedGc.name || selectedGc.id}
                 </div>
             </div>
             <button

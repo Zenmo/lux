@@ -2,7 +2,7 @@
 //
 // Two things are computed inside MapView — it is the only component that knows how many buildings are
 // drawn, which classes are on the map and where the sun stands for THIS area — but shown elsewhere: the
-// LEGENDA rows, in the legend window folded against the map's top-right edge (MapLegendWindow.svelte,
+// LEGENDA rows, in the legend window at the map's top-right edge (MapLegendWindow.svelte,
 // rendered by App.svelte, a level above MapView), and the sun's day phase, on the play button in the top
 // bar. Both moved out of MapView's own markup on 27 July (Auke); the legend went from the top bar back
 // onto the map as a window of its own later.
@@ -23,9 +23,12 @@ import type { sunAtHour } from "./solar.js"
 /** One LEGENDA row: the shape/colour cues plus the words. Absent fields are simply not drawn. */
 export type MapLegendRow = {
     label: string
-    /** 'square' (default) | 'dot' | 'ring' | 'line' — the shape cue, never colour alone */
-    shape?: "square" | "dot" | "ring" | "line"
+    /** 'square' (default) | 'dot' | 'ring' | 'line' | 'triangle' | 'diamond' — the shape cue, never colour alone */
+    shape?: "square" | "dot" | "ring" | "line" | "triangle" | "diamond"
     color?: string
+    /** The colour of the outline the map draws around this shape, when that is not its fill colour. It also
+     *  keeps a white swatch visible on a white panel. */
+    outline?: string
     count?: number
     /** The class number drawn on the building. Null marks the "no value" row: a dash where a class shows its number. */
     rank?: number | null

@@ -174,7 +174,7 @@ constructor(
      * computed off that same object and the connection/total cost pair the original defines only here.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
-        val results = synchronized(this) {
+        val (results, name) = synchronized(this) {
             val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
@@ -199,9 +199,9 @@ constructor(
                 assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
                 gridConnections = emptyList(),
-            )
+            ) to gridConnection.displayName
         }
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ConnectionScope(gridConnectionId))
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ConnectionScope(gridConnectionId, name))
     }
 
     /**
@@ -356,20 +356,11 @@ constructor(
             } ?: WeekSlice()
             MemberSlices(
                 id = memberConnection.p_gridConnectionID,
-                label = memberLabel(memberConnection),
+                label = memberConnection.displayName,
                 summerWeek = summer,
                 winterWeek = winter,
             )
         }.toTypedArray()
-
-    private fun memberLabel(gridConnection: GridConnection): String {
-        val owner = gridConnection.p_ownerID
-        val ownerIsName = !owner.isNullOrBlank() && owner != gridConnection.p_gridConnectionID
-        if (ownerIsName) return owner
-        val address = gridConnection.p_address?.address
-        if (!address.isNullOrBlank()) return address
-        return if (!owner.isNullOrBlank()) owner else gridConnection.p_gridConnectionID
-    }
 
     /** See [energy.lux.endpoints.ResultsEndpoint]. */
     open fun getResults(): ResultsResponse = synchronized(this) {
@@ -775,6 +766,38 @@ constructor(
         buildings3dPayload()
     }
 
+    /** See [energy.lux.endpoints.AssetDataEndpoint]. */
+    open fun getAssetData(): AssetDataResponse = synchronized(this) {
+        assetDataPayload()
+    }
+
+    /**
+     * What is installed, per building and per grid connection. It lists the buildings `/geo` draws and the
+     * connections that are switched on, and reads the model as it is now, so it needs no year run.
+     */
+    private fun assetDataPayload(): AssetDataResponse {
+        val buildings = ArrayList<BuildingAssetData>()
+        for (b: GIS_Building in em.pop_GIS_Buildings) {
+            if (!isDrawn(b)) continue
+            buildings.add(
+                BuildingAssetData(
+                    id = b.p_id,
+                    installedPVPower_kW = b.f_getInstalledPVPower_kW(),
+                ),
+            )
+        }
+        val gridConnections = ArrayList<GridConnectionAssetData>()
+        for (gc: GridConnection in em.c_gridConnections) {
+            gridConnections.add(
+                GridConnectionAssetData(
+                    id = gc.p_gridConnectionID,
+                    installedPVPower_kW = gc.v_liveAssetsMetaData.totalInstalledPVPower_kW ?: 0.0,
+                ),
+            )
+        }
+        return AssetDataResponse(buildings = buildings, gridConnections = gridConnections)
+    }
+
     private fun buildings3dPayload(): Buildings3dResponse {
         val out = ArrayList<Building3d>()
         // ONE ENTRY PER PAND, first wins. `pop_GIS_Buildings` can hold the same pand twice — a pand with
@@ -879,18 +902,25 @@ constructor(
     private fun geoPayload(): GeoResponse {
         val regionOfGc = LinkedHashMap<String, String>()
         val regions = regionObjects(regionOfGc)
+        // A grid node is on the map through its GIS object: the place is the object's, and so is the shape
+        // when a project gave it one. Without a shape the map draws the grid node itself.
         val nodes = ArrayList<GeoGridNode>()
-        for (n: GridNode in em.pop_gridNodes) {
-            if (n.p_latitude == 0.0 && n.p_longitude == 0.0) continue
-            nodes.add(
-                GeoGridNode(
-                    id = n.p_gridNodeID,
-                    type = n.p_nodeType?.toString(),
-                    lat = n.p_latitude,
-                    lon = n.p_longitude,
-                    parentId = n.p_parentNodeID,
-                ),
-            )
+        for (obj: GIS_Object in em.pop_GIS_Objects) {
+            if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
+            if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
+            val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
+            for (n: GridNode in obj.containedGridNodes) {
+                nodes.add(
+                    GeoGridNode(
+                        id = n.p_gridNodeID,
+                        type = n.p_nodeType?.toString(),
+                        lat = obj.p_latitude,
+                        lon = obj.p_longitude,
+                        parentId = n.p_parentNodeID,
+                        polygon = ring,
+                    ),
+                )
+            }
         }
         val conns = ArrayList<GeoConnection>()
         for (gc: GridConnection in em.c_gridConnections) {
@@ -907,6 +937,7 @@ constructor(
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
+                    name = gc.displayName,
                 ),
             )
         }
@@ -916,6 +947,7 @@ constructor(
             buildings = buildingPolygons(),
             regions = regions,
             parkingSpaces = parkingSpaces(),
+            cables = cables(),
         )
     }
 
@@ -1072,6 +1104,31 @@ constructor(
         }
     }
 
+    /**
+     * The cables the loader made. A cable can be stored in several pieces, and the map gets all of them.
+     * A cable without a readable line is left out: the map has nothing to draw for it.
+     */
+    private fun cables(): List<GeoCable> {
+        val out = ArrayList<GeoCable>()
+        for (obj: GIS_Object in em.pop_GIS_Objects) {
+            val type = obj.p_GISObjectType
+            if (type !in CABLE_TYPES) continue
+            val lines = cableLines(obj.p_GISRegion_coords, type)
+            if (lines.isEmpty()) continue
+            out.add(GeoCable(id = obj.p_id, type = type.toString(), lines = lines))
+        }
+        return out
+    }
+
+    /** Every piece of a cable as `[lat, lon]` pairs. Each bracketed list of points in the text is one piece. */
+    private fun cableLines(wkt: String?, type: OL_GISObjectType): List<List<List<Double>>> {
+        if (wkt.isNullOrBlank()) return emptyList()
+        return CABLE_PIECE.findAll(wkt)
+            .mapNotNull { piece -> polygonRing("LineString (${piece.groupValues[1].trim()})", type) }
+            .filter { it.size >= 2 }
+            .toList()
+    }
+
     private companion object {
         val builder = ResultsBuilder()
 
@@ -1085,6 +1142,14 @@ constructor(
             OL_GISObjectType.BATTERY,
             OL_GISObjectType.NEIGHBOURHOOD,
         )
+
+        private val CABLE_TYPES = setOf(
+            OL_GISObjectType.LV_CABLE,
+            OL_GISObjectType.MV_CABLE,
+        )
+
+        /** One bracketed list of points: the innermost brackets in the text of a line. */
+        private val CABLE_PIECE = Regex("""\(([^()]+)\)""")
     }
 }
 

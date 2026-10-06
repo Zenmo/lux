@@ -100,13 +100,14 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         requiresResults: true,
         sourceNoteKey: "map.overlay.electricityConsumption.note",
     },
+    // Shows the PV that is installed, which the model knows without a year run.
     {
         id: "PV_PRODUCTION",
         labelKey: "map.overlay.pvProduction",
         imageIndex: 2,
         icon: "pv",
         served: true,
-        requiresResults: true,
+        requiresResults: false,
         sourceNoteKey: "map.overlay.pvProduction.note",
     },
     {
@@ -275,9 +276,12 @@ function ramp(
     return out
 }
 
-const CONSUMPTION_CUTS_MWH = [1.5, 3, 5, 10, 50, 150, 500] as const
-const PV_CUTS_MWH = [2.5, 10, 25, 100] as const
-const NO_PV_MWH = 0.0005
+// Six classes of yearly use. A home sits around 3 MWh, so the first boundary splits the homes; the other
+// four spread the companies.
+const CONSUMPTION_CUTS_MWH = [3, 10, 50, 150, 500] as const
+// Classes of installed PV. A home roof stays below 10 kWp; a solar farm is far above 500 kWp.
+const PV_CUTS_KWP = [10, 25, 100, 500] as const
+const NO_PV_KWP = 0.0005
 
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
@@ -288,10 +292,10 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 {
                     rank: 1,
                     min: 0,
-                    max: NO_PV_MWH,
+                    max: NO_PV_KWP,
                     label: t("map.overlay.bucket.noPv"),
                 },
-                ...ramp(PV_CUTS_MWH, "MWh", { from: NO_PV_MWH, firstRank: 2 }),
+                ...ramp(PV_CUTS_KWP, "kWp", { from: NO_PV_KWP, firstRank: 2 }),
             ]
         case "CONGESTION":
             return [
@@ -515,6 +519,20 @@ export function isCategorical(overlay: MapOverlay): boolean {
         overlay === "ENERGY_LABEL"
         || overlay === "PARKING_TYPE"
         || overlay === "CUSTOM"
+    )
+}
+
+/**
+ * Does this layer also colour the loose assets: charging areas, solar farms, wind farms and batteries?
+ * These four layers say something about every grid connection, so an asset takes a class there just like
+ * a building. The other layers are about buildings only, and an asset keeps its own colour under them.
+ */
+export function coloursAssets(overlay: MapOverlay | string): boolean {
+    return (
+        overlay === "ELECTRICITY_CONSUMPTION"
+        || overlay === "PV_PRODUCTION"
+        || overlay === "GRID_NEIGHBOURS"
+        || overlay === "CONGESTION"
     )
 }
 
