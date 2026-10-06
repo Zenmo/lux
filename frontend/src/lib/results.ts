@@ -104,6 +104,17 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.sankey",
     },
+    // Not in the standard list below: a project adds it to its own chart list.
+    {
+        id: "gto",
+        titleKey: "results.chartTitle.gto",
+        labelKey: "results.chart.gto",
+        mode: "energy",
+        chartType: "GTO",
+        source: "ChartGTO",
+        available: true,
+        noteKey: "results.chartNote.gto",
+    },
 
     // --- Financial ---
     {
@@ -219,6 +230,8 @@ const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
     // point, which has no import/self-consumption/export decomposition (issue #149).
     sankey: ["sankey"],
     aansluitingen: ["sankey"],
+    // Only a group of connections has group contract numbers.
+    gto: ["groupContract"],
 }
 
 /** The charts a scope cannot answer, given the payload fields it says it cannot produce. */

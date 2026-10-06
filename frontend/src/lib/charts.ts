@@ -7,6 +7,7 @@
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
+import type { GroupContractDirection, GroupContractValues } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
@@ -915,6 +916,8 @@ export const seriesName = {
      * a connection id like "verbruik" from colliding with the aggregate series above.
      */
     member: (id: string): string => `gc:${id}`,
+    currentSituation: (): string => t("chart.gto.currentSituation"),
+    scenario: (): string => t("chart.gto.scenario"),
 } as const
 
 /**
@@ -2074,6 +2077,70 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
                 },
                 data,
             },
+        ],
+    }
+}
+
+// The group contract of a group of connections: four quantities in kW, the current situation next to the
+// scenario. Without a current situation only the scenario is drawn.
+export function groupContractOption(
+    direction: GroupContractDirection | undefined | null,
+) {
+    const bars = (values: GroupContractValues | undefined | null) => [
+        values?.groupContractCapacity_kW ?? null,
+        values?.cumulativeIndividualPeak_kW ?? null,
+        values?.collectivePeak_kW ?? null,
+        values?.cumulativeContractedCapacity_kW ?? null,
+    ]
+    const bar = (name: string, data: Array<number | null>, token: string) => ({
+        name,
+        type: "bar",
+        data,
+        itemStyle: { color: cssVar(token) },
+        barMaxWidth: 26,
+        emphasis: { focus: "series" },
+    })
+    const base = axisBase()
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left: withNameRoom(56), right: 16, top: 12, bottom: 40 },
+        legend: { show: false },
+        tooltip: {
+            ...tooltipBase(),
+            // `|| 0`: a negative zero would read as "-0".
+            valueFormatter: (value: number | null) =>
+                value == null ? "-" : `${nlInt(value || 0)} kW`,
+        },
+        // Each name on two lines, so all four fit under their bars on a narrow card.
+        xAxis: {
+            type: "category",
+            data: [
+                t("results.chart.gto"),
+                t("chart.gto.peakIndividual"),
+                t("chart.gto.peakCollective"),
+                t("chart.gto.cumulativeGtv"),
+            ],
+            ...base,
+            splitLine: { show: false },
+            axisLabel: {
+                ...base.axisLabel,
+                interval: 0,
+                formatter: (name: string) => name.replace(" ", "\n"),
+            },
+        },
+        yAxis: { type: "value", min: 0, ...yUnit("kW", 56), ...base },
+        series: [
+            ...(direction?.currentSituation
+                ? [
+                      bar(
+                          seriesName.currentSituation(),
+                          bars(direction.currentSituation),
+                          "--dv-cat-1",
+                      ),
+                  ]
+                : []),
+            bar(seriesName.scenario(), bars(direction?.scenario), "--dv-cat-4"),
         ],
     }
 }
