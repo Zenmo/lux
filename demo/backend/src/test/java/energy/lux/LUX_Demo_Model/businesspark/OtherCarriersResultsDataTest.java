@@ -1,0 +1,212 @@
+package energy.lux.LUX_Demo_Model.businesspark;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import energy.lux.dto.CarrierProfile;
+import energy.lux.dto.PeriodBars;
+import energy.lux.dto.ResultsData;
+import energy.lux.dto.TotalsBar;
+import energy.lux.dto.TotalsBarPart;
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.loader.Loader;
+import energy.lux.loader.User;
+import energy.lux.service.ResultsScopeRequest;
+import energy.lux.service.SimulationSession;
+import energy.lux.uiservices.inputs.InputCatalogFactory;
+
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The results for heat and for all energy carriers, on a real model.
+ *
+ * <p>The bars and bands are put together from the totals the year run keeps. These tests check that
+ * what is served still adds up to those totals, for the area, one connection and a group.
+ */
+public class OtherCarriersResultsDataTest {
+
+    /** Parts under 1 kWh are left out of a bar, so a bar may miss that much per carrier. */
+    private static final double LEFT_OUT_MWH = 0.01;
+
+    private static EnergyModel energyModel;
+
+    @BeforeAll
+    static void loadAndRunBusinesspark() {
+        SurveyProvider.assertFixture();
+        energyModel = Loader.builder()
+                .project(ProjectSettingsBuilder.getProjectSettings())
+                .user(User.builder().build())
+                .db(new DataReaderBusinesspark())
+                .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
+                .build()
+                .loadAndBuild();
+        energyModel.f_runRapidSimulation();
+    }
+
+    @Test
+    void theAreaBarsOfAllCarriersAddUpToTheYearTotals() {
+        J_RapidRunData run = energyModel.getRapidRunData();
+
+        ResultsData results = session().getResultsData(ResultsScopeRequest.Model.INSTANCE);
+
+        assertEquals(
+                List.of("year", "winterWeek", "summerWeek", "daytime", "nighttime", "weekday", "weekend"),
+                Arrays.stream(results.getCarrierTotals()).map(PeriodBars::getPeriod).toList());
+        double yearImport_MWh = bar(results.getCarrierTotals(), "year", "import").getTotal_MWh();
+        double yearExport_MWh = bar(results.getCarrierTotals(), "year", "export").getTotal_MWh();
+        assertTrue(yearImport_MWh > 0.0, "the area imports energy");
+        assertEquals(run.getTotalEnergyImport_MWh(), yearImport_MWh, LEFT_OUT_MWH);
+        assertEquals(run.getTotalEnergyExport_MWh(), yearExport_MWh, LEFT_OUT_MWH);
+
+        // Day and night are the two halves of the year, and so are weekdays and weekends.
+        assertEquals(yearImport_MWh,
+                bar(results.getCarrierTotals(), "daytime", "import").getTotal_MWh()
+                        + bar(results.getCarrierTotals(), "nighttime", "import").getTotal_MWh(),
+                LEFT_OUT_MWH);
+        assertEquals(yearExport_MWh,
+                bar(results.getCarrierTotals(), "weekday", "export").getTotal_MWh()
+                        + bar(results.getCarrierTotals(), "weekend", "export").getTotal_MWh(),
+                LEFT_OUT_MWH);
+
+        for (PeriodBars period : results.getCarrierTotals()) {
+            for (TotalsBar bar : period.getBars()) {
+                double shares_pct = 0.0;
+                for (TotalsBarPart part : bar.getParts()) {
+                    shares_pct += part.getShare_pct();
+                }
+                if (bar.getParts().length > 0) {
+                    assertEquals(100.0, shares_pct, 1e-6, "the parts of a bar make up the whole bar");
+                }
+            }
+        }
+    }
+
+    @Test
+    void theAreaHeatBarsHoldTheHeatTheYearRunCounted() {
+        J_RapidRunData run = energyModel.getRapidRunData();
+        double spaceHeating_MWh = run.am_assetFlowsAccumulators_kW
+                .get(OL_AssetFlowCategories.spaceHeating_kW).getIntegral_MWh();
+        double gasForHeating_MWh = run.am_totalConsumptionForHeating_kW
+                .get(OL_EnergyCarriers.METHANE).getIntegral_MWh();
+
+        ResultsData results = session().getResultsData(ResultsScopeRequest.Model.INSTANCE);
+
+        assertEquals(spaceHeating_MWh, part(results.getHeatTotals(), "year", "use", "spaceHeating", null), 0.0);
+        assertEquals(gasForHeating_MWh, part(results.getHeatTotals(), "year", "source", "fuel", "METHANE"), 0.0);
+        assertEquals(spaceHeating_MWh,
+                part(results.getHeatTotals(), "daytime", "use", "spaceHeating", null)
+                        + part(results.getHeatTotals(), "nighttime", "use", "spaceHeating", null),
+                1e-6);
+        assertEquals(gasForHeating_MWh,
+                part(results.getHeatTotals(), "weekday", "source", "fuel", "METHANE")
+                        + part(results.getHeatTotals(), "weekend", "source", "fuel", "METHANE"),
+                1e-6);
+    }
+
+    @Test
+    void theAreaProfileBandsAreTheOtherCarriersOverTheYearAndTheTwoWeeks() {
+        J_RapidRunData run = energyModel.getRapidRunData();
+        double gasUsed_MWh = run.am_dailyAverageConsumptionAccumulators_kW
+                .get(OL_EnergyCarriers.METHANE).getIntegral_MWh();
+
+        ResultsData results = session().getResultsData(ResultsScopeRequest.Model.INSTANCE);
+
+        CarrierProfile gas = Arrays.stream(results.getCarrierProfiles())
+                .filter(profile -> profile.getKey().equals("METHANE") && profile.getSide().equals("consumption"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the area uses gas, so gas is a band"));
+        assertEquals(365, gas.getYearDaily_kW().length);
+        assertEquals(672, gas.getSummerWeek_kW().length);
+        assertEquals(672, gas.getWinterWeek_kW().length);
+        double year_MWh = 0.0;
+        for (Double dayAverage_kW : gas.getYearDaily_kW()) {
+            year_MWh += dayAverage_kW * 24.0 / 1000.0;
+        }
+        // The daily values are rounded to watts, which adds up to a little over a year.
+        assertEquals(gasUsed_MWh, year_MWh, 0.01);
+        assertTrue(Arrays.stream(results.getCarrierProfiles()).noneMatch(p -> p.getKey().equals("ELECTRICITY")),
+                "electricity is drawn per device, not as a band of its own");
+    }
+
+    @Test
+    void aConnectionWithoutHeatGetsNoHeatBars() {
+        GridConnection withHeat = connection(true);
+        GridConnection withoutHeat = connection(false);
+
+        ResultsData heated = session().getResultsData(new ResultsScopeRequest.Connection(withHeat.p_gridConnectionID));
+        ResultsData unheated = session().getResultsData(new ResultsScopeRequest.Connection(withoutHeat.p_gridConnectionID));
+
+        assertEquals(7, heated.getHeatTotals().length);
+        assertEquals(0, unheated.getHeatTotals().length);
+        assertEquals(7, unheated.getCarrierTotals().length);
+    }
+
+    @Test
+    void aGroupGetsTheSameBlocksAndTheModelIsLeftAsItWas() {
+        List<String> members = energyModel.c_gridConnections.stream()
+                .filter(gc -> gc.v_isActive && usesHeat(gc))
+                .limit(2)
+                .map(gc -> gc.p_gridConnectionID)
+                .toList();
+        assertEquals(2, members.size());
+        int actorsBefore = energyModel.c_actors.size();
+
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Coop(null, members));
+
+        assertEquals(7, results.getHeatTotals().length);
+        assertEquals(7, results.getCarrierTotals().length);
+        assertTrue(bar(results.getHeatTotals(), "year", "use").getTotal_MWh() > 0.0);
+        assertEquals(actorsBefore, energyModel.c_actors.size());
+    }
+
+    private static boolean usesHeat(GridConnection gridConnection) {
+        J_RapidRunData run = gridConnection.getRapidRunData();
+        return run != null
+                && run.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.spaceHeating_kW)
+                && run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).getIntegral_MWh() > 1.0;
+    }
+
+    private static GridConnection connection(boolean withHeat) {
+        return energyModel.c_gridConnections.stream()
+                .filter(gc -> gc.v_isActive && gc.getRapidRunData() != null)
+                .filter(gc -> withHeat
+                        ? usesHeat(gc)
+                        : !gc.getRapidRunData().activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the business park needs a connection " + (withHeat ? "with" : "without") + " heat"));
+    }
+
+    private static TotalsBar bar(PeriodBars[] periods, String period, String side) {
+        PeriodBars found = Arrays.stream(periods)
+                .filter(candidate -> candidate.getPeriod().equals(period))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no bars for " + period));
+        return Arrays.stream(found.getBars())
+                .filter(candidate -> candidate.getSide().equals(side))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no " + side + " bar for " + period));
+    }
+
+    /** One part's amount, or 0 when the bar leaves it out. */
+    private static double part(PeriodBars[] periods, String period, String side, String kind, String carrier) {
+        return Arrays.stream(bar(periods, period, side).getParts())
+                .filter(candidate -> candidate.getKind().equals(kind)
+                        && (carrier == null || carrier.equals(candidate.getCarrier())))
+                .mapToDouble(TotalsBarPart::getValue_MWh)
+                .sum();
+    }
+
+    private static SimulationSession session() {
+        return new SimulationSession(
+                energyModel,
+                InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel),
+                "businesspark", "Bedrijventerrein");
+    }
+}

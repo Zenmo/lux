@@ -1,6 +1,7 @@
 package energy.lux.service
 
 import energy.lux.dto.*
+import energy.lux.mapper.CarrierBlocks
 
 /**
  * Strongly typed mapper from [ResultsResponse] -> [ResultsData] wire contract.
@@ -12,6 +13,7 @@ object ResultsDataMapper {
         scenarioUUID: String?,
         scope: ResultsScope,
         members: Array<MemberSlices> = emptyArray(),
+        carrierBlocks: CarrierBlocks = CarrierBlocks(),
     ): ResultsData = ResultsData(
         scope = scope,
         scenarioUUID = scenarioUUID,
@@ -30,6 +32,9 @@ object ResultsDataMapper {
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
         members = members,
+        heatTotals = carrierBlocks.heatTotals,
+        carrierTotals = carrierBlocks.carrierTotals,
+        carrierProfiles = carrierBlocks.carrierProfiles,
     )
 
     private fun timeParameters(dto: TimeParametersDto?): ResultsTimeParameters = ResultsTimeParameters(

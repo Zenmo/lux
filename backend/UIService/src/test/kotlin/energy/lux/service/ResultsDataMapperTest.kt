@@ -4,6 +4,7 @@ import energy.lux.dto.*
 import energy.lux.engine.dataclasses.J_AssetsMetaData
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.datastructures.ZeroAccumulator
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.mapper.ResultsBuilder
@@ -315,6 +316,210 @@ class ResultsDataMapperTest {
             builder.carrierBalancesDto(withDistrictHeat, timeParameters).map { it.carrier },
         )
         assertEquals(0, builder.carrierBalancesDto(null, timeParameters).size)
+    }
+
+    /** A week-long run with gas, heat and electricity, and the device flows the heat bars read. */
+    private fun heatRun(vararg extraFlows: OL_AssetFlowCategories): J_RapidRunData {
+        val carriers = java.util.EnumSet.of(
+            OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE, OL_EnergyCarriers.HEAT,
+        )
+        val flows = java.util.EnumSet.of(
+            OL_AssetFlowCategories.spaceHeating_kW,
+            OL_AssetFlowCategories.hotWaterConsumption_kW,
+            OL_AssetFlowCategories.heatPumpElectricityConsumption_kW,
+        )
+        flows.addAll(extraFlows)
+        return J_RapidRunData(J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), true).apply {
+            assetsMetaData = J_AssetsMetaData()
+            initializeAccumulators(carriers, carriers, java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY), flows)
+        }
+    }
+
+    /** Adds one hour at the given power, so 1000 kW adds 1 MWh. */
+    private fun ZeroAccumulator.addHour(power_kW: Double) {
+        setTimeStep_h(1.0)
+        addStep(power_kW)
+    }
+
+    private fun PeriodBars.bar(side: String): TotalsBar = bars.single { it.side == side }
+
+    private fun TotalsBar.partNames(): List<String> = parts.map { listOfNotNull(it.kind, it.carrier).joinToString(":") }
+
+    private fun Array<PeriodBars>.period(period: String): PeriodBars = single { it.period == period }
+
+    @Test
+    fun heatBarsShowWhatHeatIsUsedForAndWhereItComesFrom() {
+        val run = heatRun()
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(3000.0)
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.hotWaterConsumption_kW).addHour(1000.0)
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.heatPumpElectricityConsumption_kW).addHour(500.0)
+        run.am_totalConsumptionForHeating_kW.get(OL_EnergyCarriers.METHANE).addHour(2500.0)
+        run.am_totalHeatFromEnergyCarrier_kW.get(OL_EnergyCarriers.METHANE).addHour(2000.0)
+        run.acc_totalPrimaryEnergyProductionHeatpumps_kW.addHour(1500.0)
+
+        val periods = ResultsBuilder().heatTotals(run)
+
+        assertEquals(
+            listOf("year", "winterWeek", "summerWeek", "daytime", "nighttime", "weekday", "weekend"),
+            periods.map { it.period },
+        )
+        val use = periods.period("year").bar("use")
+        assertEquals(listOf("spaceHeating", "hotWater", "fuelLoss:METHANE"), use.partNames())
+        assertEquals(listOf(3.0, 1.0, 0.5), use.parts.map { it.value_MWh })
+        assertEquals(4.5, use.total_MWh, 1e-9)
+        assertEquals(100.0 * 3.0 / 4.5, use.parts[0].share_pct, 1e-9)
+
+        // Without a heat network the heat pump also brings in heat from its surroundings.
+        val source = periods.period("year").bar("source")
+        assertEquals(listOf("fuel:METHANE", "heatPumpElectricity", "ambientHeat"), source.partNames())
+        assertEquals(listOf(2.5, 0.5, 1.5), source.parts.map { it.value_MWh })
+        assertEquals(4.5, source.total_MWh, 1e-9)
+    }
+
+    @Test
+    fun aHeatNetworkIsASourceAndItsLossesAreUse() {
+        val run = heatRun(OL_AssetFlowCategories.districtHeatDelivery_kW)
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(4000.0)
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.districtHeatDelivery_kW).addHour(4000.0)
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.heatPumpElectricityConsumption_kW).addHour(500.0)
+        run.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).addHour(4800.0)
+        run.acc_totalPrimaryEnergyProductionHeatpumps_kW.addHour(1500.0)
+
+        val year = ResultsBuilder().heatTotals(run).period("year")
+
+        assertEquals(listOf("spaceHeating", "districtHeatLoss"), year.bar("use").partNames())
+        assertEquals(0.8, year.bar("use").parts[1].value_MWh, 1e-9)
+        assertEquals(listOf("districtHeat", "heatPumpElectricity"), year.bar("source").partNames())
+        assertEquals(4.8, year.bar("source").parts[0].value_MWh, 1e-9)
+    }
+
+    @Test
+    fun nightAndWeekdaysAreTheRestOfTheYear() {
+        val run = heatRun()
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(3000.0)
+        run.am_assetFlowsDaytime_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(1000.0)
+        run.am_assetFlowsWeekend_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(500.0)
+        run.am_assetFlowsWinterWeek_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(700.0)
+
+        val periods = ResultsBuilder().heatTotals(run)
+
+        assertEquals(1.0, periods.period("daytime").bar("use").total_MWh, 1e-9)
+        assertEquals(2.0, periods.period("nighttime").bar("use").total_MWh, 1e-9)
+        assertEquals(0.5, periods.period("weekend").bar("use").total_MWh, 1e-9)
+        assertEquals(2.5, periods.period("weekday").bar("use").total_MWh, 1e-9)
+        assertEquals(0.7, periods.period("winterWeek").bar("use").total_MWh, 1e-9)
+        assertEquals(0, periods.period("summerWeek").bar("use").parts.size)
+    }
+
+    @Test
+    fun smallPartsAreLeftOutAndNoHeatGivesNoBars() {
+        val run = heatRun()
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(3000.0)
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.hotWaterConsumption_kW).addHour(0.5)
+
+        val use = ResultsBuilder().heatTotals(run).period("year").bar("use")
+        assertEquals(listOf("spaceHeating"), use.partNames())
+
+        assertEquals(0, ResultsBuilder().heatTotals(heatRun()).size)
+        assertEquals(0, ResultsBuilder().heatTotals(null).size)
+        val electricityOnly = J_RapidRunData(J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), true).apply {
+            assetsMetaData = J_AssetsMetaData()
+            val electricity = java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
+            initializeAccumulators(
+                electricity, electricity, electricity,
+                java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
+            )
+        }
+        assertEquals(0, ResultsBuilder().heatTotals(electricityOnly).size)
+    }
+
+    @Test
+    fun carrierBarsShowImportAndExportPerCarrierAndPeriod() {
+        val run = heatRun()
+        val electricity = run.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        electricity.addHour(10000.0)
+        electricity.addHour(-4000.0)
+        run.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.METHANE).addHour(6000.0)
+        run.am_daytimeImports_kW.get(OL_EnergyCarriers.ELECTRICITY).addHour(3000.0)
+        run.am_daytimeExports_kW.get(OL_EnergyCarriers.ELECTRICITY).addHour(4000.0)
+
+        val periods = ResultsBuilder().carrierTotals(run)
+
+        val yearImport = periods.period("year").bar("import")
+        assertEquals(listOf("carrier:ELECTRICITY", "carrier:METHANE"), yearImport.partNames())
+        assertEquals(16.0, yearImport.total_MWh, 1e-9)
+        assertEquals(62.5, yearImport.parts[0].share_pct, 1e-9)
+        assertEquals(listOf("carrier:ELECTRICITY"), periods.period("year").bar("export").partNames())
+        assertEquals(4.0, periods.period("year").bar("export").total_MWh, 1e-9)
+
+        assertEquals(3.0, periods.period("daytime").bar("import").total_MWh, 1e-9)
+        // The night is the year without the day: gas has no day total here, so all of it falls in the night.
+        assertEquals(listOf("carrier:ELECTRICITY", "carrier:METHANE"), periods.period("nighttime").bar("import").partNames())
+        assertEquals(13.0, periods.period("nighttime").bar("import").total_MWh, 1e-9)
+        assertEquals(0, periods.period("nighttime").bar("export").parts.size)
+        assertEquals(0.0, periods.period("nighttime").bar("export").total_MWh)
+        assertEquals(0, ResultsBuilder().carrierTotals(null).size)
+    }
+
+    @Test
+    fun profileBandsCoverTheOtherCarriersAndHeatFromOutside() {
+        val used = java.util.EnumSet.of(
+            OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE,
+            OL_EnergyCarriers.PETROLEUM_FUEL, OL_EnergyCarriers.HEAT,
+        )
+        val produced = java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.HYDROGEN)
+        val all = java.util.EnumSet.copyOf(used).apply { addAll(produced) }
+        val run = J_RapidRunData(J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), true).apply {
+            assetsMetaData = J_AssetsMetaData()
+            initializeAccumulators(
+                all, used, produced,
+                java.util.EnumSet.of(
+                    OL_AssetFlowCategories.districtHeatDelivery_kW,
+                    OL_AssetFlowCategories.pvProductionElectric_kW,
+                ),
+            )
+        }
+        val gas = run.am_dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.METHANE)
+        repeat(24) { gas.addHour(2400.0) }
+        run.am_summerWeekConsumptionAccumulators_kW.get(OL_EnergyCarriers.METHANE).addHour(1200.0)
+        val heatNetwork = run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.districtHeatDelivery_kW)
+        repeat(24) { heatNetwork.addHour(480.0) }
+        run.am_assetFlowsWinterWeek_kW.get(OL_AssetFlowCategories.districtHeatDelivery_kW).addHour(900.0)
+        run.am_dailyAverageProductionAccumulators_kW.get(OL_EnergyCarriers.HYDROGEN).addHour(240.0)
+
+        val bands = ResultsBuilder().carrierProfiles(run)
+
+        // Fuel is in use but nothing was used, so it gets no band. Electricity is drawn per device instead.
+        assertEquals(listOf("METHANE", "districtHeatDelivery_kW", "HYDROGEN"), bands.map { it.key })
+        assertEquals(listOf("consumption", "consumption", "production"), bands.map { it.side })
+        assertEquals(listOf(2400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), bands[0].yearDaily_kW.toList())
+        assertEquals(168, bands[0].summerWeek_kW.size)
+        assertEquals(1200.0, bands[0].summerWeek_kW[0])
+        assertEquals(480.0, bands[1].yearDaily_kW[0])
+        assertEquals(900.0, bands[1].winterWeek_kW[0])
+        assertEquals(10.0, bands[2].yearDaily_kW[0])
+        assertEquals(0, ResultsBuilder().carrierProfiles(null).size)
+    }
+
+    @Test
+    fun theBlocksForOtherCarriersReachTheResults() {
+        val run = heatRun()
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(3000.0)
+        run.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.METHANE).addHour(6000.0)
+        run.am_dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.METHANE).addHour(6000.0)
+
+        val results = ResultsDataMapper.toResultsData(
+            ResultsResponse(), null, gcScope(), carrierBlocks = ResultsBuilder().carrierBlocks(run),
+        )
+
+        assertEquals(7, results.heatTotals.size)
+        assertEquals(7, results.carrierTotals.size)
+        assertEquals(listOf("METHANE"), results.carrierProfiles.map { it.key })
+
+        val withoutBlocks = ResultsDataMapper.toResultsData(ResultsResponse(), null, ResultsScope.ModelScope())
+        assertEquals(0, withoutBlocks.heatTotals.size)
+        assertEquals(0, withoutBlocks.carrierTotals.size)
+        assertEquals(0, withoutBlocks.carrierProfiles.size)
     }
 
     private fun gcScope() = ResultsScope.ConnectionScope(id = "GC-1")

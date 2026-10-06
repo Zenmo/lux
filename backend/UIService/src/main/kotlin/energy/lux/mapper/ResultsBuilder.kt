@@ -18,10 +18,65 @@ import java.util.ArrayList
 
 private const val HOURS_PER_DAY = 24.0
 
+/** A part of a bar smaller than this is left out. */
+private const val CUT_OFF_MWH = 0.001
+
+private const val YEAR = "year"
+private const val WINTER_WEEK = "winterWeek"
+private const val SUMMER_WEEK = "summerWeek"
+private const val DAYTIME = "daytime"
+private const val NIGHTTIME = "nighttime"
+private const val WEEKDAY = "weekday"
+private const val WEEKEND = "weekend"
+
+/** The device flows the heat bars read. */
+private val HEAT_FLOWS = listOf(
+    OL_AssetFlowCategories.spaceHeating_kW,
+    OL_AssetFlowCategories.hotWaterConsumption_kW,
+    OL_AssetFlowCategories.districtHeatDelivery_kW,
+    OL_AssetFlowCategories.heatPumpElectricityConsumption_kW,
+    OL_AssetFlowCategories.electricHeaterElectricityConsumption_kW,
+    OL_AssetFlowCategories.ptProductionHeat_kW,
+)
+
+/** The blocks for heat and for all energy carriers of one scope. */
+class CarrierBlocks(
+    val heatTotals: Array<PeriodBars> = emptyArray(),
+    val carrierTotals: Array<PeriodBars> = emptyArray(),
+    val carrierProfiles: Array<CarrierProfile> = emptyArray(),
+)
+
+/** What one period of the year holds on heat, before it is laid out as bars. */
+private class HeatAmounts(
+    val flows_MWh: Map<OL_AssetFlowCategories, Double>,
+    val fuelForHeating_MWh: Map<OL_EnergyCarriers, Double>,
+    val heatFromFuel_MWh: Map<OL_EnergyCarriers, Double>,
+    val heatImport_MWh: Double,
+    val ambientHeat_MWh: Double,
+) {
+    /** The rest of a longer period: the night is the year without the day. */
+    operator fun minus(part: HeatAmounts) = HeatAmounts(
+        flows_MWh = flows_MWh.mapValues { (category, value) -> value - (part.flows_MWh[category] ?: 0.0) },
+        fuelForHeating_MWh = fuelForHeating_MWh.mapValues { (carrier, value) -> value - (part.fuelForHeating_MWh[carrier] ?: 0.0) },
+        heatFromFuel_MWh = heatFromFuel_MWh.mapValues { (carrier, value) -> value - (part.heatFromFuel_MWh[carrier] ?: 0.0) },
+        heatImport_MWh = heatImport_MWh - part.heatImport_MWh,
+        ambientHeat_MWh = ambientHeat_MWh - part.ambientHeat_MWh,
+    )
+}
+
 /**
  * Builds strongly-typed sub-DTOs for results, scope, and coop payloads.
  */
 class ResultsBuilder {
+
+    private val carrierOrder = arrayOf(
+        OL_EnergyCarriers.ELECTRICITY,
+        OL_EnergyCarriers.METHANE,
+        OL_EnergyCarriers.PETROLEUM_FUEL,
+        OL_EnergyCarriers.HEAT,
+        OL_EnergyCarriers.HYDROGEN,
+        OL_EnergyCarriers.IRON_POWDER,
+    )
 
     fun timeParametersDto(energyModel: EnergyModel): TimeParametersDto {
         val timeParameters = energyModel.p_timeParameters ?: return TimeParametersDto()
@@ -248,14 +303,6 @@ class ResultsBuilder {
     }
 
     fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto {
-        val carrierOrder = arrayOf(
-            OL_EnergyCarriers.ELECTRICITY,
-            OL_EnergyCarriers.METHANE,
-            OL_EnergyCarriers.PETROLEUM_FUEL,
-            OL_EnergyCarriers.HEAT,
-            OL_EnergyCarriers.HYDROGEN,
-            OL_EnergyCarriers.IRON_POWDER,
-        )
         val carrierDtos = mutableListOf<Co2CarrierDto>()
         for (carrier in carrierOrder) {
             if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) continue
@@ -492,6 +539,263 @@ class ResultsBuilder {
             )
         }
         return balances
+    }
+
+    fun carrierBlocks(rapidRunData: J_RapidRunData?): CarrierBlocks =
+        CarrierBlocks(
+            heatTotals = heatTotals(rapidRunData),
+            carrierTotals = carrierTotals(rapidRunData),
+            carrierProfiles = carrierProfiles(rapidRunData),
+        )
+
+    /**
+     * Heat as two bars per period of the year: what the heat is used for, and where it comes from.
+     * Empty when the scope has no heat to show.
+     */
+    fun heatTotals(rapidRunData: J_RapidRunData?): Array<PeriodBars> {
+        if (rapidRunData == null || !rapidRunData.activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT)) {
+            return emptyArray()
+        }
+        val heat = OL_EnergyCarriers.HEAT
+        // The day and weekend totals of a carrier only exist when the carrier is used.
+        val heatIsUsed = rapidRunData.activeConsumptionEnergyCarriers.contains(heat)
+        val year = heatAmounts(
+            rapidRunData,
+            rapidRunData.am_assetFlowsAccumulators_kW,
+            rapidRunData.am_totalConsumptionForHeating_kW,
+            rapidRunData.am_totalHeatFromEnergyCarrier_kW,
+            rapidRunData.getTotalImport_MWh(heat),
+            rapidRunData.acc_totalPrimaryEnergyProductionHeatpumps_kW,
+        )
+        if (heatBars(year).all { it.parts.isEmpty() }) {
+            return emptyArray()
+        }
+        val winterWeek = heatAmounts(
+            rapidRunData,
+            rapidRunData.am_assetFlowsWinterWeek_kW,
+            rapidRunData.am_winterWeekConsumptionForHeating_kW,
+            rapidRunData.am_winterWeekHeatFromEnergyCarrier_kW,
+            rapidRunData.getWinterWeekImport_MWh(heat),
+            rapidRunData.acc_winterWeekPrimaryEnergyProductionHeatpumps_kW,
+        )
+        val summerWeek = heatAmounts(
+            rapidRunData,
+            rapidRunData.am_assetFlowsSummerWeek_kW,
+            rapidRunData.am_summerWeekConsumptionForHeating_kW,
+            rapidRunData.am_summerWeekHeatFromEnergyCarrier_kW,
+            rapidRunData.getSummerWeekImport_MWh(heat),
+            rapidRunData.acc_summerWeekPrimaryEnergyProductionHeatpumps_kW,
+        )
+        val daytime = heatAmounts(
+            rapidRunData,
+            rapidRunData.am_assetFlowsDaytime_kW,
+            rapidRunData.am_daytimeConsumptionForHeating_kW,
+            rapidRunData.am_daytimeHeatFromEnergyCarrier_kW,
+            if (heatIsUsed) rapidRunData.getDaytimeImport_MWh(heat) else 0.0,
+            rapidRunData.acc_daytimePrimaryEnergyProductionHeatpumps_kW,
+        )
+        val weekend = heatAmounts(
+            rapidRunData,
+            rapidRunData.am_assetFlowsWeekend_kW,
+            rapidRunData.am_weekendConsumptionForHeating_kW,
+            rapidRunData.am_weekendHeatFromEnergyCarrier_kW,
+            if (heatIsUsed) rapidRunData.getWeekendImport_MWh(heat) else 0.0,
+            rapidRunData.acc_weekendPrimaryEnergyProductionHeatpumps_kW,
+        )
+        return arrayOf(
+            PeriodBars(YEAR, heatBars(year)),
+            PeriodBars(WINTER_WEEK, heatBars(winterWeek)),
+            PeriodBars(SUMMER_WEEK, heatBars(summerWeek)),
+            PeriodBars(DAYTIME, heatBars(daytime)),
+            PeriodBars(NIGHTTIME, heatBars(year - daytime)),
+            PeriodBars(WEEKDAY, heatBars(year - weekend)),
+            PeriodBars(WEEKEND, heatBars(weekend)),
+        )
+    }
+
+    private fun heatAmounts(
+        rapidRunData: J_RapidRunData,
+        flows: J_AccumulatorMap<OL_AssetFlowCategories>,
+        fuelForHeating: J_AccumulatorMap<OL_EnergyCarriers>,
+        heatFromFuel: J_AccumulatorMap<OL_EnergyCarriers>,
+        heatImport_MWh: Double,
+        ambientHeat: ZeroAccumulator?,
+    ): HeatAmounts {
+        val fuels = carrierOrder.filter {
+            it != OL_EnergyCarriers.ELECTRICITY
+                && it != OL_EnergyCarriers.HEAT
+                && rapidRunData.activeEnergyCarriers.contains(it)
+        }
+        return HeatAmounts(
+            flows_MWh = HEAT_FLOWS.associateWith { flows.get(it)?.integral_MWh ?: 0.0 },
+            fuelForHeating_MWh = fuels.associateWith { fuelForHeating.get(it)?.integral_MWh ?: 0.0 },
+            heatFromFuel_MWh = fuels.associateWith { heatFromFuel.get(it)?.integral_MWh ?: 0.0 },
+            heatImport_MWh = heatImport_MWh,
+            ambientHeat_MWh = ambientHeat?.integral_MWh ?: 0.0,
+        )
+    }
+
+    /**
+     * The one rule behind the heat bars of every period.
+     *
+     * A fuel counts as a source for all of it that is burned for heating; what does not come out as heat is a
+     * loss on the use side. The heat network works the same way: what is taken from it is a source, and what
+     * is not delivered is a loss. A heat pump brings in its electricity, and the heat it takes from the
+     * surroundings when no heat network supplies the heat.
+     */
+    private fun heatBars(amounts: HeatAmounts): Array<TotalsBar> {
+        val use = mutableListOf<TotalsBarPart>()
+        val source = mutableListOf<TotalsBarPart>()
+        fun flow_MWh(category: OL_AssetFlowCategories) = amounts.flows_MWh[category] ?: 0.0
+
+        use.addPart("spaceHeating", flow_MWh(OL_AssetFlowCategories.spaceHeating_kW))
+        use.addPart("hotWater", flow_MWh(OL_AssetFlowCategories.hotWaterConsumption_kW))
+        for ((fuel, burned_MWh) in amounts.fuelForHeating_MWh) {
+            source.addPart("fuel", burned_MWh, fuel)
+            use.addPart("fuelLoss", burned_MWh - (amounts.heatFromFuel_MWh[fuel] ?: 0.0), fuel)
+        }
+        val hasHeatNetwork = amounts.heatImport_MWh > CUT_OFF_MWH
+        if (hasHeatNetwork) {
+            source.addPart("districtHeat", amounts.heatImport_MWh)
+            use.addPart(
+                "districtHeatLoss",
+                amounts.heatImport_MWh - flow_MWh(OL_AssetFlowCategories.districtHeatDelivery_kW),
+            )
+        }
+        val heatPumpElectricity_MWh = flow_MWh(OL_AssetFlowCategories.heatPumpElectricityConsumption_kW)
+        source.addPart("heatPumpElectricity", heatPumpElectricity_MWh)
+        if (heatPumpElectricity_MWh > CUT_OFF_MWH && !hasHeatNetwork) {
+            source.addPart("ambientHeat", amounts.ambientHeat_MWh)
+        }
+        source.addPart(
+            "electricHeaterElectricity",
+            flow_MWh(OL_AssetFlowCategories.electricHeaterElectricityConsumption_kW),
+        )
+        source.addPart("solarHeat", flow_MWh(OL_AssetFlowCategories.ptProductionHeat_kW))
+        return arrayOf(totalsBar("use", use), totalsBar("source", source))
+    }
+
+    /** Import and export per energy carrier, as two bars per period of the year. */
+    fun carrierTotals(rapidRunData: J_RapidRunData?): Array<PeriodBars> {
+        if (rapidRunData == null) return emptyArray()
+        val importers = carrierOrder.filter { rapidRunData.activeConsumptionEnergyCarriers.contains(it) }
+        val exporters = carrierOrder.filter { rapidRunData.activeProductionEnergyCarriers.contains(it) }
+        fun bars(
+            period: String,
+            import_MWh: (OL_EnergyCarriers) -> Double,
+            export_MWh: (OL_EnergyCarriers) -> Double,
+        ): PeriodBars {
+            val imported = mutableListOf<TotalsBarPart>()
+            val exported = mutableListOf<TotalsBarPart>()
+            for (carrier in importers) imported.addPart("carrier", import_MWh(carrier), carrier)
+            for (carrier in exporters) exported.addPart("carrier", export_MWh(carrier), carrier)
+            return PeriodBars(period, arrayOf(totalsBar("import", imported), totalsBar("export", exported)))
+        }
+        return arrayOf(
+            bars(YEAR, rapidRunData::getTotalImport_MWh, rapidRunData::getTotalExport_MWh),
+            bars(WINTER_WEEK, rapidRunData::getWinterWeekImport_MWh, rapidRunData::getWinterWeekExport_MWh),
+            bars(SUMMER_WEEK, rapidRunData::getSummerWeekImport_MWh, rapidRunData::getSummerWeekExport_MWh),
+            bars(DAYTIME, rapidRunData::getDaytimeImport_MWh, rapidRunData::getDaytimeExport_MWh),
+            bars(NIGHTTIME, rapidRunData::getNighttimeImport_MWh, rapidRunData::getNighttimeExport_MWh),
+            bars(WEEKDAY, rapidRunData::getWeekdayImport_MWh, rapidRunData::getWeekdayExport_MWh),
+            bars(WEEKEND, rapidRunData::getWeekendImport_MWh, rapidRunData::getWeekendExport_MWh),
+        )
+    }
+
+    /**
+     * The bands the profile chart adds for all energy carriers, next to the electricity bands per device:
+     * every other carrier that is used or produced, heat from the heat network and solar heat.
+     *
+     * Heat itself is not a band. Most of it is made from gas or electricity, which are already in the
+     * picture, so only the heat that comes from outside those is added.
+     */
+    fun carrierProfiles(rapidRunData: J_RapidRunData?): Array<CarrierProfile> {
+        if (rapidRunData == null) return emptyArray()
+        val profiles = mutableListOf<CarrierProfile>()
+        for (carrier in carrierOrder) {
+            if (carrier == OL_EnergyCarriers.ELECTRICITY) continue
+            if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) continue
+            if (carrier == OL_EnergyCarriers.HEAT) {
+                profiles.addFlowProfile(rapidRunData, OL_AssetFlowCategories.districtHeatDelivery_kW, "consumption")
+            } else {
+                profiles.addProfile(
+                    carrier.toString(),
+                    "consumption",
+                    rapidRunData.am_dailyAverageConsumptionAccumulators_kW.get(carrier),
+                    rapidRunData.am_summerWeekConsumptionAccumulators_kW.get(carrier),
+                    rapidRunData.am_winterWeekConsumptionAccumulators_kW.get(carrier),
+                )
+            }
+        }
+        for (carrier in carrierOrder) {
+            if (carrier == OL_EnergyCarriers.ELECTRICITY) continue
+            if (!rapidRunData.activeProductionEnergyCarriers.contains(carrier)) continue
+            if (carrier == OL_EnergyCarriers.HEAT) {
+                profiles.addFlowProfile(rapidRunData, OL_AssetFlowCategories.ptProductionHeat_kW, "production")
+            } else {
+                profiles.addProfile(
+                    carrier.toString(),
+                    "production",
+                    rapidRunData.am_dailyAverageProductionAccumulators_kW.get(carrier),
+                    rapidRunData.am_summerWeekProductionAccumulators_kW.get(carrier),
+                    rapidRunData.am_winterWeekProductionAccumulators_kW.get(carrier),
+                )
+            }
+        }
+        return profiles.toTypedArray()
+    }
+
+    private fun MutableList<CarrierProfile>.addFlowProfile(
+        rapidRunData: J_RapidRunData,
+        flow: OL_AssetFlowCategories,
+        side: String,
+    ) {
+        if (!rapidRunData.assetsMetaData.activeAssetFlows.contains(flow)) return
+        addProfile(
+            flow.toString(),
+            side,
+            rapidRunData.am_assetFlowsAccumulators_kW.get(flow),
+            rapidRunData.am_assetFlowsSummerWeek_kW.get(flow),
+            rapidRunData.am_assetFlowsWinterWeek_kW.get(flow),
+        )
+    }
+
+    private fun MutableList<CarrierProfile>.addProfile(
+        key: String,
+        side: String,
+        year: ZeroAccumulator?,
+        summerWeek: ZeroAccumulator?,
+        winterWeek: ZeroAccumulator?,
+    ) {
+        if (year == null || year.integral_MWh <= CUT_OFF_MWH) return
+        add(
+            CarrierProfile(
+                key = key,
+                side = side,
+                yearDaily_kW = dailySeriesOf(year)?.toTypedArray() ?: emptyArray(),
+                summerWeek_kW = seriesOf(summerWeek)?.toTypedArray() ?: emptyArray(),
+                winterWeek_kW = seriesOf(winterWeek)?.toTypedArray() ?: emptyArray(),
+            )
+        )
+    }
+
+    private fun MutableList<TotalsBarPart>.addPart(
+        kind: String,
+        value_MWh: Double,
+        carrier: OL_EnergyCarriers? = null,
+    ) {
+        if (value_MWh > CUT_OFF_MWH) {
+            add(TotalsBarPart(kind = kind, carrier = carrier?.toString(), value_MWh = value_MWh))
+        }
+    }
+
+    private fun totalsBar(side: String, parts: List<TotalsBarPart>): TotalsBar {
+        val total_MWh = parts.sumOf { it.value_MWh }
+        return TotalsBar(
+            side = side,
+            total_MWh = total_MWh,
+            parts = parts.map { it.copy(share_pct = it.value_MWh / total_MWh * 100.0) }.toTypedArray(),
+        )
     }
 
     fun gridConnectionDto(gridConnection: GridConnection): ResultsGridConnectionDto {

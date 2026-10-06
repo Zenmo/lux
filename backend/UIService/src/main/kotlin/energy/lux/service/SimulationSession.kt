@@ -11,6 +11,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
+import energy.lux.mapper.CarrierBlocks
 import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.ResultsBuilder
@@ -163,10 +164,15 @@ constructor(
 
     /** The whole area. Built by `resultsMapper`, so this payload is typed. */
     private fun modelResults(): ResultsData {
-        val results = synchronized(this) {
-            resultsMapper.toResults(em, scenarioUUID)
+        val (results, carrierBlocks) = synchronized(this) {
+            resultsMapper.toResults(em, scenarioUUID) to builder.carrierBlocks(em.rapidRunData)
         }
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ModelScope())
+        return ResultsDataMapper.toResultsData(
+            results,
+            scenarioUUID,
+            ResultsScope.ModelScope(),
+            carrierBlocks = carrierBlocks,
+        )
     }
 
     /**
@@ -174,7 +180,7 @@ constructor(
      * computed off that same object and the connection/total cost pair the original defines only here.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData {
-        val (results, name) = synchronized(this) {
+        val (results, name, carrierBlocks) = synchronized(this) {
             val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
                 ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
@@ -183,7 +189,7 @@ constructor(
             val timeParameters = em.p_timeParameters
             val timeStep_h = timeParameters?.timeStep_h ?: 0.25
 
-            ResultsResponse(
+            val response = ResultsResponse(
                 scenarioUUID = scenarioUUID,
                 engineVersion = ENGINE_VERSION,
                 timeParameters = builder.timeParametersDto(em),
@@ -199,9 +205,15 @@ constructor(
                 assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
                 carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
                 gridConnections = emptyList(),
-            ) to gridConnection.displayName
+            )
+            Triple(response, gridConnection.displayName, builder.carrierBlocks(rapidRunData))
         }
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, ResultsScope.ConnectionScope(gridConnectionId, name))
+        return ResultsDataMapper.toResultsData(
+            results,
+            scenarioUUID,
+            ResultsScope.ConnectionScope(gridConnectionId, name),
+            carrierBlocks = carrierBlocks,
+        )
     }
 
     /**
@@ -213,7 +225,7 @@ constructor(
      * through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
-        val (results, memberSlicesArray) = synchronized(this) {
+        val (results, memberSlicesArray, carrierBlocks) = synchronized(this) {
             val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
             val members = memberIds.distinct().map {
                 byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -234,7 +246,7 @@ constructor(
             }
         }
         val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray, carrierBlocks)
     }
 
     /**
@@ -246,18 +258,18 @@ constructor(
      *     interface still believes in after a clear
      */
     private fun namedCoopResults(coopId: String): ResultsData {
-        val (results, memberSlicesArray, memberIds) = synchronized(this) {
+        val (coopRead, memberIds) = synchronized(this) {
             val coop = EnergyHubInputs.getCoopByUid(em, coopId)
                 ?: throw IllegalArgumentException("unknown coop: $coopId")
             val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
             require(members.size >= 2) {
                 "energy coop needs at least 2 grid connections, got ${members.size}"
             }
-            val (response, slices) = resultsOfCoop(coop, members)
-            Triple(response, slices, members.map { it.p_gridConnectionID })
+            resultsOfCoop(coop, members) to members.map { it.p_gridConnectionID }
         }
+        val (results, memberSlicesArray, carrierBlocks) = coopRead
         val scope = ResultsScope.CoopScope(id = coopId, memberIds = memberIds.toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray, carrierBlocks)
     }
 
     /**
@@ -267,7 +279,7 @@ constructor(
     private fun resultsOfCoop(
         coop: EnergyCoop,
         members: List<GridConnection>,
-    ): Pair<ResultsResponse, Array<MemberSlices>> {
+    ): Triple<ResultsResponse, Array<MemberSlices>, CarrierBlocks> {
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
@@ -290,7 +302,7 @@ constructor(
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = emptyList(),
         )
-        return resultsResponse to memberSlices
+        return Triple(resultsResponse, memberSlices, builder.carrierBlocks(rapidRunData))
     }
 
     /**

@@ -51,6 +51,46 @@ data class ResultsData(
      * empty everywhere else, which is also what makes the results column's split toggle appear or not.
      */
     val members: Array<MemberSlices> = emptyArray(),
+    val heatTotals: Array<PeriodBars> = emptyArray(),
+    val carrierTotals: Array<PeriodBars> = emptyArray(),
+    val carrierProfiles: Array<CarrierProfile> = emptyArray(),
+)
+
+/** The two bars of a totals chart for one period of the year. */
+@JsExport
+@Serializable
+data class PeriodBars(
+    val period: String = "",
+    val bars: Array<TotalsBar> = emptyArray(),
+)
+
+/** One bar of a totals chart: its total and the parts it is made of. */
+@JsExport
+@Serializable
+data class TotalsBar(
+    val side: String = "",
+    val total_MWh: Double = 0.0,
+    val parts: Array<TotalsBarPart> = emptyArray(),
+)
+
+@JsExport
+@Serializable
+data class TotalsBarPart(
+    val kind: String = "",
+    val carrier: String? = null,
+    val value_MWh: Double = 0.0,
+    val share_pct: Double = 0.0,
+)
+
+/** One band the profile chart adds for all energy carriers: over the year per day, and over the two weeks. */
+@JsExport
+@Serializable
+data class CarrierProfile(
+    val key: String = "",
+    val side: String = "",
+    val yearDaily_kW: Array<Double> = emptyArray(),
+    val summerWeek_kW: Array<Double> = emptyArray(),
+    val winterWeek_kW: Array<Double> = emptyArray(),
 )
 
 /**
