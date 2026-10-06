@@ -57,6 +57,7 @@ data class GeoConnection(
     val active: Boolean? = null,
     /** Rings as `[lat, lon]` pairs. */
     val polygons: List<List<List<Double>>> = emptyList(),
+    val name: String? = null,
 ) {
     /** JS interop */
     val ringsArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()

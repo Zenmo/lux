@@ -77,7 +77,7 @@
     )
     const scopeTitle = $derived<string>(
         scopeKind === "gc"
-            ? tf("rc.scope.connection", { id: scopeId })
+            ? tf("rc.scope.connection", { name: data.scope?.name || scopeId })
             : isHubScope
               ? t("rc.scope.ehub")
               : scopeKind === "coop"

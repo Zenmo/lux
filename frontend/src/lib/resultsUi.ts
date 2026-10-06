@@ -15,6 +15,8 @@ import type { ResultsData } from "lux-shared"
  */
 export type ScopeView = ResultsData["scope"] & {
     readonly id?: string | null
+    /** CONNECTION scope: what to call the connection — its company name, else its address. */
+    readonly name?: string | null
     readonly memberIds?: readonly string[]
     readonly nodeType?: string | null
     readonly carrier?: string | null

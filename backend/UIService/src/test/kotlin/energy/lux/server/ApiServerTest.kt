@@ -88,7 +88,7 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheConnectionScope() {
         val gc = ResultsData(
-            scope = ResultsScope.ConnectionScope(id = "GC-1"),
+            scope = ResultsScope.ConnectionScope(id = "GC-1", name = "Demo bedrijf D"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("gc:GC-1" to gc))))
@@ -98,7 +98,7 @@ class ApiServerTest {
         assertEquals(OK, response.status)
         val body = response.bodyString()
         // The whole scope block: `notApplicable` follows from the kind, so it is not on the wire.
-        assertTrue(body.contains("\"scope\":{\"kind\":\"gc\",\"id\":\"GC-1\"}"), body)
+        assertTrue(body.contains("\"scope\":{\"kind\":\"gc\",\"id\":\"GC-1\",\"name\":\"Demo bedrijf D\"}"), body)
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
     }
 

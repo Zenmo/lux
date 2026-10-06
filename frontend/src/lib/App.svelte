@@ -31,6 +31,7 @@
         type CatalogResponse,
         type CustomGcResponse,
         type Dataset,
+        type GeoConnection,
         type GeoGridNode,
         type GeoResponse,
         type ResultsData,
@@ -298,13 +299,12 @@
 
     function onMapSelect(id: string) {
         selectedGcId = id
-        // Detail panel only for ids the engine knows (the BAG linkage is broader than the GC population);
-        // otherwise the mini-card stays the behaviour.
-        if (data?.gridConnectionsArray.some((conn) => conn.id === id)) {
-            scopeSel = { type: "gc", id }
-        } else if (isCustomAsset(id)) {
-            scopeSel = null
-        }
+        // The results column follows a connection the last year run covered. One that came onto the map after
+        // that run has no results yet: the column lets go of the previous selection and shows the "no results
+        // yet" note instead (see `gcAwaitingResults`).
+        scopeSel = data?.gridConnectionsArray.some((conn) => conn.id === id)
+            ? { type: "gc", id }
+            : null
     }
     function onMapSelectNode(id: string) {
         // The connection that was selected before is no longer the selection, so it loses its highlight.
@@ -390,6 +390,30 @@
     const showPicker = $derived(
         !!buildingSel && buildingSel.knownIds.length > 1,
     )
+    /** The buttons of the building pop-up: one per connection that can be selected, by its name. */
+    const pickerEntries = $derived.by(() => {
+        const entries = (buildingSel?.connIds ?? [])
+            .map((id, position) => ({
+                id,
+                index: position + 1,
+                name: String(gcRows.get(id)?.name || id),
+            }))
+            .filter((entry) => gcIds.has(entry.id))
+        // Two connections with the same name are told apart by their id.
+        const nameCount = new Map<string, number>()
+        for (const entry of entries) {
+            nameCount.set(entry.name, (nameCount.get(entry.name) ?? 0) + 1)
+        }
+        return entries
+            .map((entry) =>
+                (nameCount.get(entry.name) ?? 0) > 1
+                    ? { ...entry, name: `${entry.name} (${entry.id})` }
+                    : entry,
+            )
+            .sort((entryA, entryB) =>
+                entryA.name.localeCompare(entryB.name, "nl", { numeric: true }),
+            )
+    })
 
     function applyBuildingIndex(index: number) {
         if (!buildingSel) {
@@ -607,6 +631,21 @@
             rows.set(conn.id ?? "", conn)
         }
         return rows
+    })
+    /** A connection the last year run did not cover has a row without year numbers. */
+    const hasNoYearNumbers = (row: ResultsGridConnectionDto) =>
+        row.import_MWh == null
+        && row.export_MWh == null
+        && row.consumed_MWh == null
+        && row.produced_MWh == null
+    // The connections the model holds right now. The map is read again after every change, so it knows a
+    // connection before the year has been run for it; the results rows above only follow after a run.
+    const mapConns = $derived.by(() => {
+        const byId = new Map<string, GeoConnection>()
+        for (const conn of geo?.connectionsArray ?? []) {
+            byId.set(String(conn.id), conn)
+        }
+        return byId
     })
     const nodeById = $derived.by(() => {
         const byId = new Map<string, GeoGridNode>()
@@ -1799,8 +1838,9 @@
             : null,
     )
 
-    // A connection that no year run has covered yet: a new custom one, or one a scenario switched on. Its row
-    // in the results has no year numbers until the year is run.
+    // A connection that no year run has covered yet: a new custom one, or one a scenario or a slider switched
+    // on. Right after the change it is on the map but not in the results yet; after a reload it has a row in
+    // the results, without year numbers.
     const gcAwaitingResults = $derived.by(() => {
         if (!selectedGcId) {
             return false
@@ -1809,23 +1849,25 @@
             (g) => g.id === selectedGcId,
         )
         if (!row) {
-            return isCustomAsset(selectedGcId)
+            return isCustomAsset(selectedGcId) || mapConns.has(selectedGcId)
         }
-        return (
-            row.import_MWh == null
-            && row.export_MWh == null
-            && row.consumed_MWh == null
-            && row.produced_MWh == null
-        )
+        return hasNoYearNumbers(row)
     })
     const awaitingGcName = $derived(
         customGcState.assets.find((a) => a.id === selectedGcId)?.name
-            ?? tf("rc.scope.connection", { id: selectedGcId ?? "" }),
+            ?? tf("rc.scope.connection", {
+                name:
+                    gcRows.get(selectedGcId ?? "")?.name
+                    || mapConns.get(selectedGcId ?? "")?.name
+                    || selectedGcId
+                    || "",
+            }),
     )
 
+    // Once the year has been run, the connection that was waiting for it gets its own results.
     $effect(() => {
         const id = selectedGcId
-        if (!id || !isCustomAsset(id)) {
+        if (!id) {
             return
         }
         if (
@@ -2494,7 +2536,12 @@
     // This set is the honest one: every edit goes in, and only a completed run empties it. Ids rather than
     // a counter, so dragging the same slider four times still reads "1 change not simulated yet".
     let unrunIds = $state(new Set<string>())
-    const unrun = $derived(unrunIds.size)
+    // After a reload that list starts empty, while the model may still hold a connection that was added or
+    // switched on without a year run. The results say so themselves, and that counts as one change.
+    const connectionAwaitsRun = $derived(
+        (data?.gridConnectionsArray ?? []).some(hasNoYearNumbers),
+    )
+    const unrun = $derived(Math.max(unrunIds.size, connectionAwaitsRun ? 1 : 0))
     /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
     const SCENARIO_EDIT = "(scenario)"
     function markUnrun(id: string) {
@@ -3167,11 +3214,7 @@
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
     >
         <GcPicker
-            pandid={buildingSel.pandid}
-            entries={buildingSel.connIds.map((id: string) => ({
-                id,
-                known: gcIds.has(id),
-            }))}
+            entries={pickerEntries}
             index={buildingSel.index}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
@@ -3189,7 +3232,7 @@
             <div class="min-w-0">
                 <div class="text-xs text-faint">{t("common.connection")}</div>
                 <div class="break-all font-heading text-sm font-semibold">
-                    {selectedGc.id}
+                    {selectedGc.name || selectedGc.id}
                 </div>
             </div>
             <button

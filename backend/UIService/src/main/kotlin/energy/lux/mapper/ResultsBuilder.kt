@@ -498,6 +498,7 @@ class ResultsBuilder {
         val connectionRapidRun = gridConnection.rapidRunData
         return ResultsGridConnectionDto(
             id = gridConnection.p_gridConnectionID,
+            name = gridConnection.displayName,
             scope = gridConnection.scope.toString(),
             active = gridConnection.v_isActive,
             type = gridConnection.javaClass.simpleName,
