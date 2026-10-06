@@ -43,8 +43,12 @@ export interface DimCtx {
     scopeCarrier: string | null
     /** One metering point, so Profielen has one reading and not two. See `netOnlyScope` in resultsUi.ts. */
     netOnly: boolean
-    /** The selection has heat to show. Where it has none, Warmte is struck through. */
-    hasHeat: boolean
+    /**
+     * The periods the results hold for heat and for all carriers in Totalen. A selection without heat holds
+     * none, and Warmte is struck through there.
+     */
+    heatPeriods: readonly string[]
+    allCarrierPeriods: readonly string[]
 }
 
 export interface Opt {
@@ -434,24 +438,16 @@ export function periodChoicesFor(
             }
         }
         case "aansluitingen":
-            // Heat and all carriers show the engine's own totals per period, and its weeks are the fixed
-            // winter and summer week.
+            // Heat and all carriers show the engine's own totals per period, so they offer the periods the
+            // results hold. The weeks among them are the engine's fixed winter and summer week.
             if (selection.carrier !== "ELECTRICITY") {
-                return {
-                    opts: optsFromIds(
-                        [
-                            "jaar",
-                            "wWinter",
-                            "wZomer",
-                            "dag",
-                            "nacht",
-                            "weekdagen",
-                            "weekend",
-                        ],
-                        PERIOD_OPTS,
-                    ),
-                    lock: null,
-                }
+                const held =
+                    selection.carrier === "HEAT"
+                        ? context.heatPeriods
+                        : context.allCarrierPeriods
+                return held.length > 0
+                    ? { opts: optsFromIds(held, PERIOD_OPTS), lock: null }
+                    : { opts: optsFromIds(["jaar"], PERIOD_OPTS), lock: "jaar" }
             }
             return {
                 opts: optsFromIds(
@@ -488,7 +484,11 @@ export function periodChoicesFor(
 // It keeps its place — a choice that vanishes is one the reader stops looking for — but nothing can land on
 // it: not a click, not a hover preview, and not a fall-back when some other dimension moves.
 export function optDead(dimension: Dim, id: string, context: DimCtx): boolean {
-    return dimension === "carrier" && id === "HEAT" && !context.hasHeat
+    return (
+        dimension === "carrier"
+        && id === "HEAT"
+        && context.heatPeriods.length === 0
+    )
 }
 const firstAlive = (
     opts: Opt[],

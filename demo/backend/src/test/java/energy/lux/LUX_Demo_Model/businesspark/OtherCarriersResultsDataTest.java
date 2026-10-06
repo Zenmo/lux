@@ -148,8 +148,9 @@ public class OtherCarriersResultsDataTest {
         assertEquals(7, unheated.getCarrierTotals().length);
     }
 
+    /** For a group, all carriers are served for the year and the two weeks only. Heat has every period. */
     @Test
-    void aGroupGetsTheSameBlocksAndTheModelIsLeftAsItWas() {
+    void aGroupGetsItsBlocksAndTheModelIsLeftAsItWas() {
         List<String> members = energyModel.c_gridConnections.stream()
                 .filter(gc -> gc.v_isActive && usesHeat(gc))
                 .limit(2)
@@ -161,7 +162,9 @@ public class OtherCarriersResultsDataTest {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Coop(null, members));
 
         assertEquals(7, results.getHeatTotals().length);
-        assertEquals(7, results.getCarrierTotals().length);
+        assertEquals(
+                List.of("year", "winterWeek", "summerWeek"),
+                Arrays.stream(results.getCarrierTotals()).map(PeriodBars::getPeriod).toList());
         assertTrue(bar(results.getHeatTotals(), "year", "use").getTotal_MWh() > 0.0);
         assertEquals(actorsBefore, energyModel.c_actors.size());
     }

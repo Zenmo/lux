@@ -519,6 +519,16 @@ const HEAT_PART: Readonly<Record<string, [LabelKey, string]>> = {
     ],
 }
 
+/** The periods the results hold bars for, as the menu's ids and in the menu's order. */
+export function servedPeriodIds(
+    periods: readonly ServedPeriodBars[] | null | undefined,
+): string[] {
+    const held = new Set((periods || []).map((served) => served.period))
+    return Object.keys(SERVED_PERIOD).filter((id) =>
+        held.has(SERVED_PERIOD[id]),
+    )
+}
+
 function servedPart(part: ServedBarPart): BarPart {
     const kind = part.kind ?? ""
     const carrier = part.carrier ?? ""

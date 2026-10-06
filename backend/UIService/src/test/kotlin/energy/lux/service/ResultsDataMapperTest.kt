@@ -462,6 +462,17 @@ class ResultsDataMapperTest {
     }
 
     @Test
+    fun aGroupGetsCarrierBarsForTheYearAndTheTwoWeeksOnly() {
+        val run = heatRun()
+        run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(3000.0)
+
+        val blocks = ResultsBuilder().carrierBlocks(run, group = true)
+
+        assertEquals(listOf("year", "winterWeek", "summerWeek"), blocks.carrierTotals.map { it.period })
+        assertEquals(7, blocks.heatTotals.size)
+    }
+
+    @Test
     fun profileBandsCoverTheOtherCarriersAndHeatFromOutside() {
         val used = java.util.EnumSet.of(
             OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE,

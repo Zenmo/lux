@@ -541,10 +541,10 @@ class ResultsBuilder {
         return balances
     }
 
-    fun carrierBlocks(rapidRunData: J_RapidRunData?): CarrierBlocks =
+    fun carrierBlocks(rapidRunData: J_RapidRunData?, group: Boolean = false): CarrierBlocks =
         CarrierBlocks(
             heatTotals = heatTotals(rapidRunData),
-            carrierTotals = carrierTotals(rapidRunData),
+            carrierTotals = carrierTotals(rapidRunData, group),
             carrierProfiles = carrierProfiles(rapidRunData),
         )
 
@@ -675,8 +675,13 @@ class ResultsBuilder {
         return arrayOf(totalsBar("use", use), totalsBar("source", source))
     }
 
-    /** Import and export per energy carrier, as two bars per period of the year. */
-    fun carrierTotals(rapidRunData: J_RapidRunData?): Array<PeriodBars> {
+    /**
+     * Import and export per energy carrier, as two bars per period of the year.
+     *
+     * A group gets the year and the two weeks only. By day and in the weekend the engine holds what its
+     * members import and export each on their own, added up, and not what the group does as a whole.
+     */
+    fun carrierTotals(rapidRunData: J_RapidRunData?, group: Boolean = false): Array<PeriodBars> {
         if (rapidRunData == null) return emptyArray()
         val importers = carrierOrder.filter { rapidRunData.activeConsumptionEnergyCarriers.contains(it) }
         val exporters = carrierOrder.filter { rapidRunData.activeProductionEnergyCarriers.contains(it) }
@@ -691,15 +696,18 @@ class ResultsBuilder {
             for (carrier in exporters) exported.addPart("carrier", export_MWh(carrier), carrier)
             return PeriodBars(period, arrayOf(totalsBar("import", imported), totalsBar("export", exported)))
         }
-        return arrayOf(
+        val periods = mutableListOf(
             bars(YEAR, rapidRunData::getTotalImport_MWh, rapidRunData::getTotalExport_MWh),
             bars(WINTER_WEEK, rapidRunData::getWinterWeekImport_MWh, rapidRunData::getWinterWeekExport_MWh),
             bars(SUMMER_WEEK, rapidRunData::getSummerWeekImport_MWh, rapidRunData::getSummerWeekExport_MWh),
-            bars(DAYTIME, rapidRunData::getDaytimeImport_MWh, rapidRunData::getDaytimeExport_MWh),
-            bars(NIGHTTIME, rapidRunData::getNighttimeImport_MWh, rapidRunData::getNighttimeExport_MWh),
-            bars(WEEKDAY, rapidRunData::getWeekdayImport_MWh, rapidRunData::getWeekdayExport_MWh),
-            bars(WEEKEND, rapidRunData::getWeekendImport_MWh, rapidRunData::getWeekendExport_MWh),
         )
+        if (!group) {
+            periods += bars(DAYTIME, rapidRunData::getDaytimeImport_MWh, rapidRunData::getDaytimeExport_MWh)
+            periods += bars(NIGHTTIME, rapidRunData::getNighttimeImport_MWh, rapidRunData::getNighttimeExport_MWh)
+            periods += bars(WEEKDAY, rapidRunData::getWeekdayImport_MWh, rapidRunData::getWeekdayExport_MWh)
+            periods += bars(WEEKEND, rapidRunData::getWeekendImport_MWh, rapidRunData::getWeekendExport_MWh)
+        }
+        return periods.toTypedArray()
     }
 
     /**

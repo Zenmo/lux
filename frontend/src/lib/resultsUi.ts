@@ -4,6 +4,7 @@
 // hands the payload down as `ResultsView`.
 
 import { storeTotalAssetFlows } from "./charts.js"
+import { servedPeriodIds } from "./resultsData"
 import type { DimCtx } from "./resultsBar"
 import { t, type LabelKey } from "./i18n/labels"
 import type { ResultsData } from "lux-shared"
@@ -70,6 +71,7 @@ export function ctxOf(data: ResultsView): DimCtx {
         storeTotalAssetFlows: storeTotalAssetFlows(data.assetFlows),
         scopeCarrier: data.scope?.carrier ?? null,
         netOnly: netOnlyScope(data),
-        hasHeat: (data.heatTotals?.length ?? 0) > 0,
+        heatPeriods: servedPeriodIds(data.heatTotals),
+        allCarrierPeriods: servedPeriodIds(data.carrierTotals),
     }
 }

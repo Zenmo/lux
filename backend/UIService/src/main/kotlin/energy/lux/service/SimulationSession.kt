@@ -302,7 +302,7 @@ constructor(
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = emptyList(),
         )
-        return Triple(resultsResponse, memberSlices, builder.carrierBlocks(rapidRunData))
+        return Triple(resultsResponse, memberSlices, builder.carrierBlocks(rapidRunData, group = true))
     }
 
     /**
