@@ -879,7 +879,8 @@ constructor(
     private fun geoPayload(): GeoResponse {
         val regionOfGc = LinkedHashMap<String, String>()
         val regions = regionObjects(regionOfGc)
-        // A grid node is on the map through its GIS object: the place and the shape are the object's.
+        // A grid node is on the map through its GIS object: the place is the object's, and so is the shape
+        // when a project gave it one. Without a shape the map draws the grid node itself.
         val nodes = ArrayList<GeoGridNode>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue

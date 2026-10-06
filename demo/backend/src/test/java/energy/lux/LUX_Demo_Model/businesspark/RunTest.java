@@ -70,6 +70,9 @@ public class RunTest {
 
         // ---- assertions (observed 2026-07-14 on the BUSINESSPARK demo db + survey fixture) ----
         assertEquals(38, em.pop_gridNodes.size(), "gridNodes");
+        // By default a grid node brings only its position to the map, no shape of its own.
+        assertEquals(38, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
+                "grid nodes with a position and no shape");
         assertEquals(225, em.c_gridConnections.size(), "gridConnections (225 = with the survey fixture; 223 = fixture missing)");
         assertEquals(230, em.pop_connectionOwners.size(), "connectionOwners");
         assertEquals(1, em.pop_gridOperators.size(), "gridOperators");

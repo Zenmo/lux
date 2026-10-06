@@ -80,8 +80,8 @@ public class GridNodeBuilder {
                     GN.p_longitude = GN_data.longitude();
                     GN.setLatLon(GN.p_latitude, GN.p_longitude);
                     
-                    //Create gis object
-                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_createGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                    //Create gis object: it holds the position, and a shape only when the project gives one
+                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
                     GN.gisObject.containedGridNodes.add(GN);
 
                     //Grid operator nodes
@@ -111,6 +111,15 @@ public class GridNodeBuilder {
                 projectSettings.subscopesToSimulate().isEmpty() || 
                 GNdata.subscope() == null || 
                 projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
+    }
+
+    /**
+     * The shape a project gives a grid node on the map. By default there is none, and the map draws the grid
+     * node itself around its position. A project that wants its own shapes passes its own grid node builder
+     * to the loader and overrides this function, for example by returning f_createGridNodePolygonString(GN).
+     */
+    protected String f_overrideGridNodePolygonString(GridNode GN){
+        return null;
     }
 
     protected String f_createGridNodePolygonString(GridNode GN){
