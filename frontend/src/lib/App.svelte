@@ -26,6 +26,7 @@
     import { fmtMWh, fmt1 } from "./format.js"
     import {
         createValuesRequest,
+        type AssetDataResponse,
         type CapacitySharingPostResponse,
         type CatalogResponse,
         type CustomGcResponse,
@@ -230,6 +231,9 @@
     // re-reads after every recompute.
     let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
+    // What is installed on each building and connection (GET /asset-data) — see the $effect near
+    // `assetConnections` below, which reads it again whenever the map data is read again.
+    let assetData = $state<AssetDataResponse | null>(null)
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
@@ -672,6 +676,46 @@
     /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
     const assetConnections = $derived(assetConnectionsOf(geo))
 
+    // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
+    // asset. So it is read again every time the map data is.
+    $effect(() => {
+        if (!geo) {
+            assetData = null
+            return
+        }
+        let cancelled = false
+        client
+            .fetchAssetData(untrack(() => dataset))
+            .then((fresh) => {
+                if (!cancelled) {
+                    assetData = fresh
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    console.error("[asset-data] read failed", err)
+                }
+            })
+        return () => {
+            cancelled = true
+        }
+    })
+    /** Installed PV in kW, per building and per connection. */
+    const installedPV = $derived.by(() => {
+        const ofBuilding = new Map<string, number>()
+        for (const building of assetData?.buildingsArray ?? []) {
+            ofBuilding.set(String(building.id), building.installedPVPower_kW)
+        }
+        const ofConnection = new Map<string, number>()
+        for (const connection of assetData?.gridConnectionsArray ?? []) {
+            ofConnection.set(
+                String(connection.id),
+                connection.installedPVPower_kW,
+            )
+        }
+        return { ofBuilding, ofConnection }
+    })
+
     // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
     // layers that apply to assets) and which ranks exist.
     // Thresholds come from lib/overlays.ts; colours are decided separately by the
@@ -809,18 +853,26 @@
         }
 
         // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
-        // with the map, so the layer follows the model as it is now and needs no year run.
+        // next to the map, so the layer follows the model as it is now and needs no year run.
         if (id === "PV_PRODUCTION") {
             for (const building of geo?.buildingsArray ?? []) {
-                const bucket = bucketOf(building.installedPVPower_kW, buckets)
+                const buildingId = String(building.id)
+                const bucket = bucketOf(
+                    installedPV.ofBuilding.get(buildingId),
+                    buckets,
+                )
                 if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
+                    ranks[buildingId] = bucket.rank
                 }
             }
             for (const asset of assetConnections) {
-                const bucket = bucketOf(asset.installedPVPower_kW, buckets)
+                const assetId = String(asset.id)
+                const bucket = bucketOf(
+                    installedPV.ofConnection.get(assetId),
+                    buckets,
+                )
                 if (bucket) {
-                    assetRanks[String(asset.id)] = bucket.rank
+                    assetRanks[assetId] = bucket.rank
                 }
             }
             return {
