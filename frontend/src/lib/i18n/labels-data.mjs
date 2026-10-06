@@ -223,8 +223,8 @@ export const LABELS = {
         en: "PV generation",
     },
     "map.overlay.pvProduction.note": {
-        nl: "Jaaropwek per pand uit de doorrekening (som van zijn aansluitingen).",
-        en: "Annual generation per building from the model run (the sum of its grid connections).",
+        nl: "Opgesteld PV-vermogen per pand, zoals het nu in het model staat (som van zijn aansluitingen).",
+        en: "Installed PV capacity per building, as the model holds it now (the sum of its grid connections).",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
@@ -3554,8 +3554,8 @@ export const LABELS = {
         en: "hour of the day",
     },
     "map.overlay.bucket.noPv": {
-        nl: "geen opwek",
-        en: "no generation",
+        nl: "geen PV",
+        en: "no PV",
     },
     "map.overlay.bucket.before1945": {
         nl: "voor 1945",

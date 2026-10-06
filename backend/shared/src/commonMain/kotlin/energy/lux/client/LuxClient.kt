@@ -1,5 +1,6 @@
 package energy.lux.client
 
+import energy.lux.dto.AssetDataResponse
 import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
@@ -367,6 +368,17 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(GeoResponse.serializer(), response.bodyAsText())
+    }
+
+    /** See [energy.lux.endpoints.AssetDataEndpoint]. */
+    suspend fun fetchAssetData(dataset: String): AssetDataResponse {
+        val response = http.request("$baseUrl/asset-data") {
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(AssetDataResponse.serializer(), response.bodyAsText())
     }
 
     /**
