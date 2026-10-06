@@ -51,6 +51,30 @@ data class ResultsData(
      * empty everywhere else, which is also what makes the results column's split toggle appear or not.
      */
     val members: Array<MemberSlices> = emptyArray(),
+    val groupContract: GroupContract? = null,
+)
+
+@JsExport
+@Serializable
+data class GroupContract(
+    val delivery: GroupContractDirection = GroupContractDirection(),
+    val feedin: GroupContractDirection = GroupContractDirection(),
+)
+
+@JsExport
+@Serializable
+data class GroupContractDirection(
+    val scenario: GroupContractValues = GroupContractValues(),
+    val currentSituation: GroupContractValues? = null,
+)
+
+@JsExport
+@Serializable
+data class GroupContractValues(
+    val groupContractCapacity_kW: Double? = null,
+    val cumulativeIndividualPeak_kW: Double? = null,
+    val collectivePeak_kW: Double? = null,
+    val cumulativeContractedCapacity_kW: Double? = null,
 )
 
 /**
@@ -118,13 +142,13 @@ sealed interface ResultsScope {
     val notApplicable: Array<String>
         get() = when (this) {
             // The original draws connection and total costs at GRIDCONNECTION scope only.
-            is ModelScope -> arrayOf("connectionCosts", "totalCosts")
-            is ConnectionScope -> arrayOf("gridConnections")
+            is ModelScope -> arrayOf("connectionCosts", "totalCosts", "groupContract")
+            is ConnectionScope -> arrayOf("gridConnections", "groupContract")
             is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
-                "gridConnections", "connectionCosts", "totalCosts",
+                "gridConnections", "connectionCosts", "totalCosts", "groupContract",
             )
         }
 

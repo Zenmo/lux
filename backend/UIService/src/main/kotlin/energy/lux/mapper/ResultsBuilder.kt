@@ -3,6 +3,7 @@ package energy.lux.mapper
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
+import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
@@ -186,6 +187,49 @@ class ResultsBuilder {
             growthFactor_fr = if (growthFactor != null && growthFactor.isFinite()) growthFactor else null,
             requiredBatteryCapacity_kWh = if (batteryCapacity != null && batteryCapacity.isFinite()) batteryCapacity else null,
             capacity_kW = null,
+        )
+    }
+
+    /**
+     * The group contract numbers of a group of connections, as the engine holds them after the last year run.
+     * The current situation is left out when the engine has none for this group.
+     */
+    fun groupContract(coop: EnergyCoop, timeParameters: J_TimeParameters): GroupContract? {
+        val scenario = coop.v_rapidRunData ?: return null
+        val currentSituation = coop.v_originalRapidRunData
+        return GroupContract(
+            delivery = GroupContractDirection(
+                scenario = GroupContractValues(
+                    groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(scenario, timeParameters)),
+                    cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakDelivery_kW),
+                    collectivePeak_kW = finiteOrNull(scenario.peakDelivery_kW),
+                    cumulativeContractedCapacity_kW = finiteOrNull(scenario.connectionMetaData?.contractedDeliveryCapacity_kW),
+                ),
+                currentSituation = currentSituation?.let {
+                    GroupContractValues(
+                        groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(it, timeParameters)),
+                        cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakDeliveryOriginal_kW),
+                        collectivePeak_kW = finiteOrNull(it.peakDelivery_kW),
+                        cumulativeContractedCapacity_kW = finiteOrNull(it.connectionMetaData?.contractedDeliveryCapacity_kW),
+                    )
+                },
+            ),
+            feedin = GroupContractDirection(
+                scenario = GroupContractValues(
+                    groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(scenario, timeParameters)),
+                    cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakFeedin_kW),
+                    collectivePeak_kW = finiteOrNull(scenario.peakFeedin_kW),
+                    cumulativeContractedCapacity_kW = finiteOrNull(scenario.connectionMetaData?.contractedFeedinCapacity_kW),
+                ),
+                currentSituation = currentSituation?.let {
+                    GroupContractValues(
+                        groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(it, timeParameters)),
+                        cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakFeedinOriginal_kW),
+                        collectivePeak_kW = finiteOrNull(it.peakFeedin_kW),
+                        cumulativeContractedCapacity_kW = finiteOrNull(it.connectionMetaData?.contractedFeedinCapacity_kW),
+                    )
+                },
+            ),
         )
     }
 
