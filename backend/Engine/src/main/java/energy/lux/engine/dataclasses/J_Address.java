@@ -105,14 +105,34 @@ public class J_Address {
 
     // Get formated address
     public String getAddress() {
-        StringBuilder sb = new StringBuilder();
-
-        if (this.streetName != null) {
-            sb.append(this.streetName);
-        } else {
-            sb.append("Onbekend adres");
-            return sb.toString();
+        String streetAddress = getStreetAddress();
+        if (streetAddress == null) {
+            return "Onbekend adres";
         }
+        StringBuilder sb = new StringBuilder(streetAddress);
+
+        if (this.postalcode != null || this.city != null) {
+            sb.append(",");
+        }
+        if (this.postalcode != null) {
+            sb.append(" ");
+            sb.append(this.postalcode);
+        }
+        if (this.city != null) {
+            sb.append(" ");
+            sb.append(this.city);
+        }
+
+        return sb.toString();
+    }
+
+    // Get the street with the house number, letter and addition. Null when the street is unknown.
+    public String getStreetAddress() {
+        if (this.streetName == null) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder(this.streetName);
+
         if (this.houseNumber != null) {
             sb.append(" ");
             sb.append(this.houseNumber);
@@ -124,17 +144,6 @@ public class J_Address {
                 sb.append(" ");
                 sb.append(this.houseAddition);
             }
-        }
-        if (this.postalcode != null || this.city != null) {
-            sb.append(",");
-        }
-        if (this.postalcode != null) {
-            sb.append(" ");
-            sb.append(this.postalcode);
-        }
-        if (this.city != null) {
-            sb.append(" ");
-            sb.append(this.city);
         }
 
         return sb.toString();

@@ -181,17 +181,16 @@
         {/if}
         {#if net}
             <path
-                d="M-2 40 L20 29 L36 31 L58 12"
-                fill="none"
-                stroke="var(--dv-vclass-10kv)"
-                stroke-width="3"
-            />
-            <path
                 d="M28 -2 L28 58"
                 fill="none"
-                stroke="var(--dv-vclass-150kv)"
+                class="lyr__cable-lv"
+                stroke-width="2"
+            />
+            <path
+                d="M-2 40 L20 29 L36 31 L58 12"
+                fill="none"
+                class="lyr__cable-mv"
                 stroke-width="3"
-                stroke-dasharray="5 3"
             />
             <circle cx="20" cy="29" r="3.5" fill="var(--dv-station-net)" />
             <circle cx="36" cy="31" r="3.5" fill="var(--dv-station-net)" />
@@ -511,6 +510,20 @@
     .lyr__edge {
         stroke: var(--lux-surface);
         stroke-width: 1.5;
+    }
+    /* The two kinds of cable, in the colours the map draws them in. The picture has a pale ground on the
+     light theme, like a pale map, so it takes the deeper pair there. */
+    .lyr__cable-mv {
+        stroke: var(--dv-cable-mv);
+    }
+    .lyr__cable-lv {
+        stroke: var(--dv-cable-lv);
+    }
+    :global([data-theme="light"]) .lyr__cable-mv {
+        stroke: var(--dv-cable-mv-pale-map);
+    }
+    :global([data-theme="light"]) .lyr__cable-lv {
+        stroke: var(--dv-cable-lv-pale-map);
     }
 
     /* THE STRIP: exactly the button's height, never taller — a sub-choice sits beside its picture rather than

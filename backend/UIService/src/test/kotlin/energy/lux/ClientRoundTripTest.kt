@@ -132,7 +132,7 @@ class ClientRoundTripTest {
     fun ktorClientFetchesEveryScope() {
         val area = ResultsData(scope = ResultsScope.ModelScope(), scenarioUUID = null)
         val gc = ResultsData(
-            scope = ResultsScope.ConnectionScope(id = "GC-1"),
+            scope = ResultsScope.ConnectionScope(id = "GC-1", name = "Demo bedrijf D"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val coop = ResultsData(
@@ -151,7 +151,10 @@ class ClientRoundTripTest {
             assertNull(readArea.scenarioUUID)
 
             val readGc = await { client.fetchConnectionResultsData("businesspark", "GC-1") }
-            assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope).id)
+            val gcScope = assertInstanceOf(ResultsScope.ConnectionScope::class.java, readGc.scope)
+            assertEquals("GC-1", gcScope.id)
+            // The results heading shows this name instead of the id.
+            assertEquals("Demo bedrijf D", gcScope.name)
             assertEquals(listOf("gridConnections"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 

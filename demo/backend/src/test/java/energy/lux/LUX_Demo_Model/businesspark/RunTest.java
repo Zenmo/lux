@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import org.junit.jupiter.api.Test;
 
@@ -70,12 +71,20 @@ public class RunTest {
 
         // ---- assertions (observed 2026-07-14 on the BUSINESSPARK demo db + survey fixture) ----
         assertEquals(38, em.pop_gridNodes.size(), "gridNodes");
+        // By default a grid node brings only its position to the map, no shape of its own.
+        assertEquals(38, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
+                "grid nodes with a position and no shape");
         assertEquals(225, em.c_gridConnections.size(), "gridConnections (225 = with the survey fixture; 223 = fixture missing)");
         assertEquals(230, em.pop_connectionOwners.size(), "connectionOwners");
         assertEquals(1, em.pop_gridOperators.size(), "gridOperators");
         assertEquals(1491, em.c_energyAssets.size(), "energyAssets");
         assertEquals(38, em.c_gridNodeExecutionList.size(), "execList");
         assertSame(em.c_gridNodeExecutionListReverse, em.c_gridNodeExecutionList, "execList reverse must alias the same list");
+        // Every row of the cable file is in the model, also the cables that are stored in several pieces.
+        long cables = em.pop_GIS_Objects.stream()
+                .filter(o -> o.p_GISObjectType == OL_GISObjectType.LV_CABLE || o.p_GISObjectType == OL_GISObjectType.MV_CABLE)
+                .count();
+        assertEquals(125, cables, "cables");
         assertNotNull(em.v_rapidRunData, "rapidRunData must be present after the run");
 
         // Same closure identity as ParityHarness.checkBalanceIntegrity / EnergyModel's own balance check.

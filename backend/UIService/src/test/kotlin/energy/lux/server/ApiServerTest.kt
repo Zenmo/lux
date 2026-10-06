@@ -88,7 +88,7 @@ class ApiServerTest {
     @Test
     fun theSameRouteAnswersTheConnectionScope() {
         val gc = ResultsData(
-            scope = ResultsScope.ConnectionScope(id = "GC-1"),
+            scope = ResultsScope.ConnectionScope(id = "GC-1", name = "Demo bedrijf D"),
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 7.5),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("gc:GC-1" to gc))))
@@ -98,7 +98,7 @@ class ApiServerTest {
         assertEquals(OK, response.status)
         val body = response.bodyString()
         // The whole scope block: `notApplicable` follows from the kind, so it is not on the wire.
-        assertTrue(body.contains("\"scope\":{\"kind\":\"gc\",\"id\":\"GC-1\"}"), body)
+        assertTrue(body.contains("\"scope\":{\"kind\":\"gc\",\"id\":\"GC-1\",\"name\":\"Demo bedrijf D\"}"), body)
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
     }
 
@@ -268,6 +268,39 @@ class ApiServerTest {
         assertTrue(response.bodyString().contains("buildings"))
         assertTrue(response.bodyString().contains("regions"))
         assertTrue(response.bodyString().contains("parkingSpaces"))
+        assertTrue(response.bodyString().contains("cables"))
+    }
+
+    @Test
+    fun geoServesTheCablesOfTheModel() {
+        // A cable travels with its kind and its line. A cable stored in several pieces keeps all of them,
+        // and a map object that is not a cable is not in the list.
+        val em = EnergyModel()
+
+        val single = em.add_pop_GIS_Objects()
+        single.p_id = "LS-1"
+        single.p_GISObjectType = OL_GISObjectType.LV_CABLE
+        single.p_GISRegion_coords = "LineString (4.0 52.0, 4.1 52.1)"
+
+        val pieces = em.add_pop_GIS_Objects()
+        pieces.p_id = "MS-1"
+        pieces.p_GISObjectType = OL_GISObjectType.MV_CABLE
+        pieces.p_GISRegion_coords = "MultiLineString ((4.0 52.0, 4.1 52.1),(4.2 52.2, 4.3 52.3, 4.4 52.4))"
+
+        val other = em.add_pop_GIS_Objects()
+        other.p_id = "PARCEL-1"
+        other.p_GISObjectType = OL_GISObjectType.PARCEL
+        other.p_GISRegion_coords = "LineString (5.0 53.0, 5.1 53.1)"
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+
+        assertTrue(body.contains("""{"id":"LS-1","type":"LV_CABLE","lines":[[[52.0,4.0],[52.1,4.1]]]}"""))
+        assertTrue(
+            body.contains(
+                """{"id":"MS-1","type":"MV_CABLE","lines":[[[52.0,4.0],[52.1,4.1]],[[52.2,4.2],[52.3,4.3],[52.4,4.4]]]}""",
+            ),
+        )
+        assertTrue(!body.contains("PARCEL-1"), "only cables are in the cable list")
     }
 
     @Test
@@ -301,6 +334,48 @@ class ApiServerTest {
         assertTrue(body.contains("PAND-DRAWN"))
         assertTrue(!body.contains("PAND-PAUSED"), "a building with only paused connections is not drawn")
         assertTrue(!body.contains("PAND-REMAINING"), "a building with no connections is not drawn")
+    }
+
+    @Test
+    fun geoServesGridNodesThroughTheirMapObject() {
+        // A grid node is on the map where its map object is. By default that object has no shape, and the
+        // map draws the node itself. A shape that a project gave travels with the node. A grid node without
+        // a map object is not on the map.
+        val em = EnergyModel()
+
+        val placed = em.add_pop_gridNodes()
+        placed.p_gridNodeID = "GN-PLACED"
+        val position = em.add_pop_GIS_Objects()
+        position.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        position.p_latitude = 52.5
+        position.p_longitude = 4.5
+        position.containedGridNodes.add(placed)
+        placed.gisObject = position
+
+        val shown = em.add_pop_gridNodes()
+        shown.p_gridNodeID = "GN-SHOWN"
+        val shape = em.add_pop_GIS_Objects()
+        shape.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        shape.p_latitude = 52.0
+        shape.p_longitude = 4.0
+        shape.p_GISRegion_coords = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
+        shape.containedGridNodes.add(shown)
+        shown.gisObject = shape
+
+        val unplaced = em.add_pop_gridNodes()
+        unplaced.p_gridNodeID = "GN-UNPLACED"
+        unplaced.p_latitude = 52.0
+        unplaced.p_longitude = 4.0
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+
+        assertTrue(
+            body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null}"""),
+            "a position without a shape",
+        )
+        assertTrue(body.contains("GN-SHOWN"))
+        assertTrue(body.contains("\"polygon\":[[52.1,4.0],[51.9,4.1],[51.9,3.9]]"), "the shape travels with the node")
+        assertTrue(!body.contains("GN-UNPLACED"), "a grid node without a map object is not drawn")
     }
 
     @Test

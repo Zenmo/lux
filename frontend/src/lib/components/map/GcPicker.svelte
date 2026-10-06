@@ -1,74 +1,80 @@
 <script lang="ts">
-    // The multi-GC building picker: opens when a clicked building has more than one grid connection.
+    // The pop-up for a building with more than one grid connection: one button for the whole building
+    // and one button per connection.
     //
-    // Index semantics are load-bearing:
-    //   index 0   = the building TOTAL — a temporary engine coop over ALL contained connections;
-    //   index k≥1 = the k-th contained connection.
-    // Index 0 is the default the picker opens on.
-    //
-    // Addresses are also a scrollable LIST, not only a prev/next cycle — a cycle alone is unusable for a
-    // building with many connections. Both routes drive the same index.
-    //
-    // Honest gap: /results serves connection IDs, not street addresses, so entries show "the k-th address"
-    // with the raw id next to it, rather than a real street address.
-    import CustomButton from "../common/CustomButton.svelte"
-    import { t, tf } from "../../i18n/labels"
+    // It is used in two ways. To look at a building, one button is on at a time and a click shows those
+    // results right away; it opens on the whole building. To pick connections for the manual selection,
+    // every button switches on and off by itself, and nothing changes until "Bevestig".
+    import { t } from "../../i18n/labels"
 
     export interface GcEntry {
         readonly id: string
-        /** does the engine know this connection? (the BAG coupling is wider than the GC population) */
-        readonly known: boolean
+        /** What the button says: the connection's company name, else its address. */
+        readonly name: string
+        /** What `onpick` is called with for this connection. 0 is kept for the whole building. */
+        readonly index: number
     }
 
     let {
-        pandid = "",
         entries = [] as readonly GcEntry[],
         index = 0,
+        picked = undefined as readonly string[] | undefined,
         onpick,
         onclose,
+        onconfirm,
     }: {
-        pandid?: string
         entries?: readonly GcEntry[]
-        /** 0 = building total, k = entries[k-1] */
+        /** The button that is on: 0 = the whole building, otherwise an entry's own index. */
         index?: number
+        /** Given while connections are picked for the manual selection: the ones that are switched on. */
+        picked?: readonly string[]
         onpick?: (index: number) => void
         onclose?: () => void
+        /** Picking only: "Bevestig" was clicked. */
+        onconfirm?: () => void
     } = $props()
 
-    const knownCount = $derived(entries.filter((e) => e.known).length)
-    const canPrev = $derived(index > 0)
-    const canNext = $derived(index < entries.length)
-
-    const statusText = $derived(
-        index === 0
-            ? tf("map.building.accumulatedStatus", { n: knownCount })
-            : tf("map.building.viewingNth", { k: index }),
+    const picking = $derived(picked !== undefined)
+    const isOn = (entry: GcEntry): boolean =>
+        picked ? picked.includes(entry.id) : index === entry.index
+    /** The button for the whole building is on when it is the one shown, or when every connection is picked. */
+    const allOn = $derived(picked ? entries.every(isOn) : index === 0)
+    const label = $derived(
+        t(picking ? "filter.button.manual" : "map.building.pickerHint"),
     )
 </script>
+
+<!-- Picking several: a box in front of the name, ticked when it is switched on. -->
+{#snippet tick(on: boolean)}
+    {#if picking}
+        <span class="gc-opt__tick" aria-hidden="true">
+            {#if on}
+                <svg
+                    viewBox="0 0 24 24"
+                    width="12"
+                    height="12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M5 12l5 5L20 7" />
+                </svg>
+            {/if}
+        </span>
+    {/if}
+{/snippet}
 
 <div
     class="lux-panel gc-picker"
     data-testid="gc-picker"
-    data-pandid={pandid}
     data-index={index}
+    data-picking={picking}
     role="dialog"
-    aria-label={tf("map.building.multiTitle", {
-        n: entries.length,
-        id: pandid,
-    })}
+    aria-label={label}
 >
-    <div class="gc-picker__head">
-        <div class="min-w-0">
-            <p class="gc-picker__title" data-testid="gc-picker-title">
-                {tf("map.building.multiTitle", {
-                    n: entries.length,
-                    id: pandid,
-                })}
-            </p>
-            <p class="gc-picker__status" data-testid="gc-picker-status">
-                {statusText}
-            </p>
-        </div>
+    {#if !picking}
         <button
             type="button"
             class="gc-picker__close"
@@ -77,131 +83,101 @@
         >
             <svg
                 viewBox="0 0 24 24"
-                width="14"
-                height="14"
+                width="12"
+                height="12"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="2"
+                stroke-width="2.5"
                 stroke-linecap="round"
                 aria-hidden="true"
             >
                 <path d="M6 6l12 12M18 6L6 18" />
             </svg>
         </button>
-    </div>
-
-    <p class="gc-picker__hint">{t("map.building.pickerHint")}</p>
-
-    <div class="gc-picker__cycle">
-        <CustomButton
-            label={t("map.building.previous")}
-            enabled={canPrev}
-            onclick={() => onpick?.(index - 1)}
-        />
-        <CustomButton
-            label={t("map.building.next")}
-            enabled={canNext}
-            onclick={() => onpick?.(index + 1)}
-        />
-    </div>
+    {/if}
 
     <div
         class="gc-picker__list"
-        role="listbox"
-        aria-label={t("map.building.pickerHint")}
+        role={picking ? "group" : "listbox"}
+        aria-label={label}
         data-testid="gc-picker-list"
     >
-        <!-- index 0 — the accumulated default (a real engine coop over the contained connections) -->
         <button
             type="button"
-            role="option"
-            aria-selected={index === 0}
+            role={picking ? undefined : "option"}
+            aria-selected={picking ? undefined : allOn}
+            aria-pressed={picking ? allOn : undefined}
             data-testid="gc-picker-option"
             data-option-index="0"
             class="gc-opt"
-            class:gc-opt--on={index === 0}
+            class:gc-opt--on={allOn}
             onclick={() => onpick?.(0)}
         >
-            <span class="gc-opt__rank">Σ</span>
-            <span class="gc-opt__text">
-                <span class="gc-opt__label">
-                    {t("map.building.accumulated")}
-                </span>
-                <span class="gc-opt__sub">
-                    {tf("scope.coop.members", { n: knownCount })}
-                </span>
-            </span>
+            {@render tick(allOn)}
+            {t("map.building.accumulated")}
         </button>
 
-        {#each entries as e, i (e.id)}
+        {#each entries as entry (entry.id)}
+            {@const on = isOn(entry)}
             <button
                 type="button"
-                role="option"
-                aria-selected={index === i + 1}
-                disabled={!e.known}
+                role={picking ? undefined : "option"}
+                aria-selected={picking ? undefined : on}
+                aria-pressed={picking ? on : undefined}
                 data-testid="gc-picker-option"
-                data-option-index={i + 1}
-                data-gcid={e.id}
-                data-known={e.known}
+                data-option-index={entry.index}
+                data-gcid={entry.id}
                 class="gc-opt"
-                class:gc-opt--on={index === i + 1}
-                onclick={() => e.known && onpick?.(i + 1)}
+                class:gc-opt--on={on}
+                onclick={() => onpick?.(entry.index)}
             >
-                <span class="gc-opt__rank">{i + 1}</span>
-                <span class="gc-opt__text">
-                    <span class="gc-opt__label">
-                        {tf("map.building.viewingNth", { k: i + 1 })}
-                    </span>
-                    <span class="gc-opt__sub">
-                        {e.known
-                            ? e.id
-                            : `${e.id} — ${t("map.building.notInEngine")}`}
-                    </span>
-                </span>
+                {@render tick(on)}
+                {entry.name}
             </button>
         {/each}
     </div>
+
+    {#if picking}
+        <div class="gc-picker__actions">
+            <button
+                type="button"
+                class="lux-btn lux-btn--sm lux-btn--primary"
+                data-testid="gc-picker-confirm"
+                onclick={() => onconfirm?.()}
+            >
+                {t("filter.manual.confirm")}
+            </button>
+            <button
+                type="button"
+                class="lux-btn lux-btn--sm lux-btn--secondary"
+                data-testid="gc-picker-cancel"
+                onclick={() => onclose?.()}
+            >
+                {t("filter.manual.cancel")}
+            </button>
+        </div>
+    {/if}
 </div>
 
 <style>
     .gc-picker {
-        display: flex;
-        flex-direction: column;
-        gap: var(--lux-space-2);
+        position: relative;
         padding: var(--lux-space-3);
     }
-    .gc-picker__head {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--lux-space-2);
-    }
-    .gc-picker__title {
-        font-family: var(--lux-font-heading);
-        font-size: var(--lux-text-sm);
-        font-weight: 700;
-        color: var(--lux-text);
-        overflow-wrap: anywhere;
-    }
-    .gc-picker__status {
-        margin-top: var(--lux-space-1);
-        font-size: var(--lux-text-xs);
-        color: var(--lux-accent-strong);
-    }
-    .gc-picker__hint {
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
-    }
+    /* The close button sits on the corner of the pop-up, so the list keeps its full width. */
     .gc-picker__close {
-        flex: none;
+        position: absolute;
+        top: -10px;
+        right: -10px;
         display: grid;
         place-items: center;
         width: 24px;
         height: 24px;
-        border-radius: var(--lux-radius-sm);
-        color: var(--lux-text-faint);
-        background: transparent;
-        border: 0;
+        border-radius: var(--lux-radius-full);
+        border: 1px solid var(--lux-border-strong);
+        background: var(--lux-surface);
+        color: var(--lux-text-muted);
+        box-shadow: var(--lux-shadow-1);
         cursor: pointer;
     }
     .gc-picker__close:hover {
@@ -213,10 +189,6 @@
         outline-offset: 2px;
     }
 
-    .gc-picker__cycle {
-        display: flex;
-        gap: var(--lux-space-1_5);
-    }
     .gc-picker__list {
         display: flex;
         flex-direction: column;
@@ -225,75 +197,59 @@
         overflow-y: auto;
     }
 
-    /* Dashed line instead of a blanket opacity fade — Previous/Next must stay legible even when disabled
-     at the ends of the list. */
-    .gc-picker__cycle :global(.cbtn:disabled) {
-        opacity: 1;
-        background: var(--lux-surface);
-        border-style: dashed;
-        border-color: var(--lux-border-strong);
-        color: var(--lux-text-faint);
-    }
-
     .gc-opt {
+        flex: none;
         display: flex;
         align-items: center;
         gap: var(--lux-space-2);
         width: 100%;
-        padding: var(--lux-space-1_5) var(--lux-space-2);
+        padding: var(--lux-space-2) var(--lux-space-3);
         border: 1px solid var(--lux-border);
         border-radius: var(--lux-radius-sm);
         background: var(--lux-surface-2);
-        color: var(--lux-text-muted);
+        color: var(--lux-text);
+        font-size: var(--lux-text-sm);
         text-align: left;
+        overflow-wrap: anywhere;
         cursor: pointer;
     }
-    .gc-opt:hover:not(:disabled) {
+    .gc-opt:hover {
         border-color: var(--lux-accent-border);
         color: var(--lux-accent-strong);
     }
-    /* "not in the engine": dashed border + faint text, not a blanket fade — the row's own sub-line says why. */
-    .gc-opt:disabled {
-        border-style: dashed;
-        border-color: var(--lux-border-strong);
-        color: var(--lux-text-faint);
-        cursor: not-allowed;
-    }
     .gc-opt:focus-visible {
         outline: 2px solid var(--lux-focus);
-        outline-offset: 2px;
+        outline-offset: -2px;
     }
-    /* Selected: accent fill PLUS a heavier ring and bold type — never colour alone (same rule as CustomButton). */
-    .gc-opt--on {
+    /* On: accent fill plus bold type — never colour alone (same rule as CustomButton). */
+    .gc-opt--on,
+    .gc-opt--on:hover {
         border-color: var(--lux-accent-fill);
         background: var(--lux-accent-fill);
         color: var(--lux-on-accent);
-        box-shadow: inset 0 0 0 2px var(--lux-accent-fill);
         font-weight: 700;
     }
-    .gc-opt__rank {
+
+    .gc-opt__tick {
         flex: none;
-        display: inline-grid;
+        display: grid;
         place-items: center;
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
+        border: 1.5px solid currentColor;
         border-radius: var(--lux-radius-sm);
-        background: var(--lux-surface);
-        color: var(--lux-text);
-        font-size: var(--lux-text-xs);
-        font-weight: 700;
     }
-    .gc-opt__text {
+
+    /* "Bevestig" and "Annuleer" under the list, behind a line, side by side and equally wide. */
+    .gc-picker__actions {
         display: flex;
-        min-width: 0;
-        flex-direction: column;
+        gap: var(--lux-space-1_5);
+        margin-top: var(--lux-space-2);
+        padding-top: var(--lux-space-2);
+        border-top: 1px solid var(--lux-border);
     }
-    .gc-opt__label {
-        font-size: var(--lux-text-xs);
-    }
-    .gc-opt__sub {
-        font-size: var(--lux-text-xs);
-        opacity: 0.8;
-        overflow-wrap: anywhere;
+    .gc-picker__actions > button {
+        flex: 1;
+        justify-content: center;
     }
 </style>
