@@ -6,7 +6,7 @@
     // never as a hex literal here, with an `opacity` when the map paints that colour translucent.
     //
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
-    // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring or line, (2) the label in words,
+    // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring, line, triangle or diamond, (2) the label in words,
     // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
     // number.
     import { t } from "../i18n/labels"
@@ -44,7 +44,7 @@
                         {row.rank ?? "-"}
                     </span>
                 {/if}
-                <!-- class:-directives instead of a composed class string, so the compiler sees all four
+                <!-- class:-directives instead of a composed class string, so the compiler sees all the
              shape classes and doesn't prune them as "unused CSS". -->
                 <span
                     class="mlg__sw"
@@ -52,6 +52,8 @@
                     class:mlg__sw--dot={row.shape === "dot"}
                     class:mlg__sw--ring={row.shape === "ring"}
                     class:mlg__sw--line={row.shape === "line"}
+                    class:mlg__sw--triangle={row.shape === "triangle"}
+                    class:mlg__sw--diamond={row.shape === "diamond"}
                     class:mlg__sw--dashed={row.dashed}
                     class:mlg__sw--outlined={!!row.outline}
                     style="--sw:{row.color || 'var(--lux-text-muted)'}"
@@ -115,9 +117,10 @@
         color: var(--lux-text-faint);
     }
 
-    /* The four swatch shapes mirror what the map draws: a fill (building/area), a dot
-     (connection/transformer/charger), a ring (the selection outline — the map draws a thick border,
-     not a fill) and a line (the grid). Shape alone already tells rows apart; colour is on top of that. */
+    /* The swatch shapes mirror what the map draws: a fill (building/area), a dot (connection/charger),
+     a ring (the selection outline — the map draws a thick border, not a fill), a line (the grid), a
+     triangle (transformer) and a diamond (station). Shape alone already tells rows apart; colour is on
+     top of that. */
     .mlg__sw {
         display: inline-block;
         flex: none;
@@ -148,6 +151,17 @@
         width: 16px;
         height: 3px;
         border-radius: 1px;
+    }
+    /* Both as wide as the square swatch too, so every label starts on one line. */
+    .mlg__sw--triangle {
+        width: 13px;
+        height: 11px;
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+    .mlg__sw--diamond {
+        width: 13px;
+        height: 13px;
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     }
     .mlg__sw--dashed {
         background: repeating-linear-gradient(

@@ -46,7 +46,11 @@ data class GeoGridNode(
     val lat: Double,
     val lon: Double,
     val parentId: String?,
-)
+    val polygon: List<List<Double>>? = null,
+) {
+    /** JS interop */
+    val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+}
 
 @JsExport
 @Serializable
@@ -61,6 +65,7 @@ data class GeoConnection(
     val active: Boolean? = null,
     /** Rings as `[lat, lon]` pairs. */
     val polygons: List<List<List<Double>>> = emptyList(),
+    val name: String? = null,
 ) {
     /** JS interop */
     val ringsArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()

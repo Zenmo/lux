@@ -197,6 +197,37 @@
     // wind farm, battery). One width, so all these shapes have the same outline in every building layer.
     const SHAPE_LINE_WIDTH = 1.5
 
+    // How line widths and symbol sizes grow with zoom: [zoom, factor]. One table for the cables and the grid
+    // nodes, so the two keep the same proportion at every zoom level.
+    const ZOOM_SCALE: [number, number][] = [
+        [10, 0.5],
+        [14, 0.9],
+        [17, 1.5],
+    ]
+    /** The factor at a zoom level: a straight line between two rows and flat outside them, as MapLibre does. */
+    function zoomScaleAt(zoom: number) {
+        if (zoom <= ZOOM_SCALE[0][0]) {
+            return ZOOM_SCALE[0][1]
+        }
+        for (let i = 1; i < ZOOM_SCALE.length; i++) {
+            const [zoomBelow, factorBelow] = ZOOM_SCALE[i - 1]
+            const [zoomAbove, factorAbove] = ZOOM_SCALE[i]
+            if (zoom <= zoomAbove) {
+                const share = (zoom - zoomBelow) / (zoomAbove - zoomBelow)
+                return factorBelow + share * (factorAbove - factorBelow)
+            }
+        }
+        return ZOOM_SCALE[ZOOM_SCALE.length - 1][1]
+    }
+    /** The same curve as a MapLibre expression: `value` times the factor of the zoom level. */
+    const zoomScaled = (value: unknown) => {
+        const expr: any[] = ["interpolate", ["linear"], ["zoom"]]
+        for (const [zoom, factor] of ZOOM_SCALE) {
+            expr.push(zoom, ["*", factor, value])
+        }
+        return expr as unknown as ExpressionSpecification
+    }
+
     // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); grijs = PDOK BRT background map;
     // luchtfoto = PDOK ortho25.
     // The four `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party
@@ -294,17 +325,7 @@
         cableMatch((kind) => dv(cableToken(kind))) as ExpressionSpecification
     const cableWidthMatch = cableMatch((kind) => kind[4])
     // Width tells the kinds apart on the map itself too (not just the legend), scaled with zoom.
-    const cableWidth = [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        10,
-        ["*", 0.5, cableWidthMatch],
-        14,
-        ["*", 0.9, cableWidthMatch],
-        17,
-        ["*", 1.5, cableWidthMatch],
-    ] as unknown as ExpressionSpecification
+    const cableWidth = zoomScaled(cableWidthMatch)
     // The first kind in the table is drawn on top: the thin lines are the many.
     const cableSortKey = cableMatch(
         (kind) => CABLE_KINDS.length - CABLE_KINDS.indexOf(kind),
@@ -317,30 +338,41 @@
         hoog: "--dv-load-high",
         over: "--dv-load-over",
     }
+    // What each type of grid node looks like on the map: its shape, its width in pixels before the zoom
+    // scaling, and the legend row it is counted in. This table is the one place that says which type has
+    // which shape. A project can give its grid nodes a shape of their own from the model; the map then
+    // draws that shape instead (see nodeFC).
+    type NodeShape = "triangle" | "diamond"
+    type NodeLegendRow = "trafo" | "mvStation" | "hvStation"
+    /** [engine type, shape, width in px, legend row] */
+    type NodeKind = [string, NodeShape, number, NodeLegendRow]
+    const NODE_KINDS: NodeKind[] = [
+        ["LVLV", "triangle", 10, "trafo"],
+        ["MVLV", "triangle", 13, "trafo"],
+        ["MVMV", "diamond", 16, "mvStation"],
+        ["HVMV", "diamond", 20, "hvStation"],
+        ["HVHV", "diamond", 24, "hvStation"],
+    ]
+    /** The legend rows of the grid nodes: [row, label, colour]. A row shows the shape of its types. */
+    const NODE_LEGEND_ROWS: [NodeLegendRow, LabelKey, string][] = [
+        ["trafo", "map.legend.trafoByType", "--lux-accent-fill"],
+        ["mvStation", "map.level.mvStation", "--lux-accent-fill"],
+        ["hvStation", "map.level.hvStation", "--lux-accent-strong"],
+    ]
+    const nodeKindOf = (type: string | null | undefined) =>
+        NODE_KINDS.find((kind) => kind[0] === type)
+    // The outline of a grid node, and of the selected one. They follow the zoom like the shape itself.
+    const NODE_LINE_WIDTH = 2
+    const NODE_LINE_WIDTH_SEL = 3.5
     // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
     const gnTypeColor = (): ExpressionSpecification =>
         [
             "match",
             ["get", "type"],
-            "HVMV",
+            ["HVMV", "HVHV"],
             tok("--lux-accent-strong", "#6cc5c9"),
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
-    // Transformer radius: normal, and selected (+4 px — the shape cue alongside the selection colour).
-    const GN_RADIUS = [
-        "match",
-        ["get", "type"],
-        "HVMV",
-        9,
-        6,
-    ] as ExpressionSpecification
-    const GN_RADIUS_SEL = [
-        "match",
-        ["get", "type"],
-        "HVMV",
-        13,
-        10,
-    ] as ExpressionSpecification
 
     // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
     // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
@@ -363,6 +395,7 @@
         "houses-sel",
         "houses-ext",
         "grid-nodes",
+        "grid-nodes-line",
     ]
     // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
     // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
@@ -371,7 +404,7 @@
     const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
     // The transformers must always stay on top — see `raiseMarkers()`, since other layers are added after
     // them and would otherwise cover them.
-    const MARKER_LAYERS = ["grid-nodes"]
+    const MARKER_LAYERS = ["grid-nodes", "grid-nodes-line"]
 
     // Minimal inline style: a flat LUX background so 'load' fires immediately (independent of the network);
     // the raster basemap and layers arrive async on top of it.
@@ -425,9 +458,46 @@
         applySun()
     }
 
-    // GeoJSON sources: transformer nodes (points) + building footprints.
+    /** The corners of the shape the map gives a grid node, as [lon, lat] around its position. The shape is
+     *  `width` pixels wide at this zoom, so it is rebuilt whenever the zoom changes. */
+    function nodeSymbolRing(
+        lat: number,
+        lon: number,
+        shape: NodeShape,
+        width: number,
+        zoom: number,
+    ) {
+        // One pixel in degrees of longitude at this zoom. The map stretches north-south more the further
+        // from the equator, so the same pixel is fewer degrees of latitude.
+        const lonPerPx = 360 / (512 * 2 ** zoom)
+        const latPerPx = lonPerPx * Math.cos((lat * Math.PI) / 180)
+        const half = width / 2
+        const height = (width * Math.sqrt(3)) / 2
+        // Corners as [east, north] in pixels from the position. The triangle has equal sides and points up.
+        const corners =
+            shape === "triangle"
+                ? [
+                      [0, (2 * height) / 3],
+                      [half, -height / 3],
+                      [-half, -height / 3],
+                  ]
+                : [
+                      [0, half],
+                      [half, 0],
+                      [0, -half],
+                      [-half, 0],
+                  ]
+        return corners.map(([east, north]) => [
+            lon + east * lonPerPx,
+            lat + north * latPerPx,
+        ])
+    }
+    // GeoJSON sources: transformer nodes + building footprints. The map draws a transformer itself, in the
+    // shape of its type and a size that follows the zoom, unless the model gives it a shape of its own.
     function nodeFC(geo: GeoResponse | null): LooseFC {
         const nodeRanks = overlayPaint?.nodeRanks ?? null
+        const zoom = map?.getZoom() ?? 13
+        const scale = zoomScaleAt(zoom)
         return {
             type: "FeatureCollection",
             // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
@@ -444,11 +514,31 @@
                     if (rank) {
                         props.ovl = rank
                     }
+                    // A shape from the model wins: a project gave its grid nodes their own. A type that is
+                    // not in the table is drawn as the second row, a transformer.
+                    const own = (node.pointsArray ?? []).map(([lat, lon]) => [
+                        lon,
+                        lat,
+                    ])
+                    const [, shape, width] =
+                        nodeKindOf(node.type) ?? NODE_KINDS[1]
+                    const ring =
+                        own.length > 2
+                            ? own
+                            : nodeSymbolRing(
+                                  node.lat,
+                                  node.lon,
+                                  shape,
+                                  width * scale,
+                                  zoom,
+                              )
+                    // Either way it is an open ring; repeating the first corner closes the outline.
+                    ring.push(ring[0])
                     return {
                         type: "Feature",
                         geometry: {
-                            type: "Point",
-                            coordinates: [node.lon, node.lat],
+                            type: "Polygon",
+                            coordinates: [ring],
                         },
                         properties: props,
                     }
@@ -818,20 +908,17 @@
                 : gnTypeColor()
             map.setPaintProperty(
                 "grid-nodes",
-                "circle-color",
+                "fill-color",
                 withSel(isSelNode(), selColor(), nodeBase),
             )
-            // The selected transformer grows and gets a thicker halo: two shape cues alongside colour, since a
-            // map layer already colours these nodes too (colourblind rule).
+            // The selected transformer gets a thicker outline: a shape cue alongside colour, since a map
+            // layer already colours these nodes too (colourblind rule).
             map.setPaintProperty(
-                "grid-nodes",
-                "circle-radius",
-                withSel(isSelNode(), GN_RADIUS_SEL, GN_RADIUS),
-            )
-            map.setPaintProperty(
-                "grid-nodes",
-                "circle-stroke-width",
-                withSel(isSelNode(), 3.5, 2),
+                "grid-nodes-line",
+                "line-width",
+                zoomScaled(
+                    withSel(isSelNode(), NODE_LINE_WIDTH_SEL, NODE_LINE_WIDTH),
+                ),
             )
         }
     }
@@ -2097,16 +2184,23 @@
                 "fill-extrusion-opacity": 0.9,
             },
         })
-        // Transformers stay points (on top): HVMV larger/accent-strong, rest accent-fill (a map layer recolours).
+        // Transformers stay on top: HVMV accent-strong, rest accent-fill (a map layer recolours).
         map.addLayer({
             id: "grid-nodes",
-            type: "circle",
+            type: "fill",
             source: "grid-nodes",
             paint: {
-                "circle-radius": GN_RADIUS,
-                "circle-color": gnTypeColor(),
-                "circle-stroke-width": 2,
-                "circle-stroke-color": tok("--lux-surface", "#1d1d1b"),
+                "fill-color": gnTypeColor(),
+            },
+        })
+        map.addLayer({
+            id: "grid-nodes-line",
+            type: "line",
+            source: "grid-nodes",
+            layout: { "line-join": "round" },
+            paint: {
+                "line-width": zoomScaled(NODE_LINE_WIDTH),
+                "line-color": tok("--lux-surface", "#1d1d1b"),
             },
         })
 
@@ -2599,10 +2693,10 @@
         if (!map) {
             return
         }
-        if (map.getLayer("grid-nodes")) {
+        if (map.getLayer("grid-nodes-line")) {
             map.setPaintProperty(
-                "grid-nodes",
-                "circle-stroke-color",
+                "grid-nodes-line",
+                "line-color",
                 tok("--lux-surface", "#1d1d1b"),
             )
         }
@@ -2634,6 +2728,11 @@
         map.on("styledata", refreshSources)
         map.on("zoomend", () => {
             legendZoom = map.getZoom()
+        })
+        // The grid nodes the map draws itself have their size in pixels, so their shapes are rebuilt as the
+        // zoom changes.
+        map.on("zoom", () => {
+            geojsonSource("grid-nodes")?.setData(nodeFC(geo))
         })
         map.on("load", () => {
             loaded = true
@@ -2869,10 +2968,21 @@
         return counts
     })
     // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
-    const legendNodeCount = $derived(
-        (geo?.gridNodesArray ?? []).filter((node) => node.type !== "SUBMV")
-            .length,
-    )
+    // One row per shape and colour on the map: transformers are triangles, stations are diamonds.
+    const legendNodeCounts = $derived.by(() => {
+        const counts: Record<NodeLegendRow, number> = {
+            trafo: 0,
+            mvStation: 0,
+            hvStation: 0,
+        }
+        for (const node of geo?.gridNodesArray ?? []) {
+            const kind = nodeKindOf(node.type)
+            if (kind) {
+                counts[kind[3]]++
+            }
+        }
+        return counts
+    })
     /** The loose assets on the map, counted per kind. */
     const legendAssetCounts = $derived.by(() => {
         const counts = new Map<string, number>()
@@ -3136,15 +3246,21 @@
                 })
             }
         }
-        // The transformers, in the colour the map draws them in; the HV station counts as one of them. Under a
-        // layer that colours them, they take the layer's classes and have no row of their own.
-        if (legendNodeCount && !nodesColoured) {
-            base.push({
-                label: t("map.legend.trafoByType"),
-                shape: "dot",
-                color: "var(--lux-accent-fill)",
-                count: legendNodeCount,
-            })
+        // The transformers and stations, in the shape and colour the map draws them in. Under a layer that
+        // colours them, they take the layer's classes and have no rows of their own.
+        if (!nodesColoured) {
+            for (const [row, labelKey, colorToken] of NODE_LEGEND_ROWS) {
+                const count = legendNodeCounts[row]
+                if (!count) {
+                    continue
+                }
+                base.push({
+                    label: t(labelKey),
+                    shape: NODE_KINDS.find((kind) => kind[3] === row)![1],
+                    color: `var(${colorToken})`,
+                    count,
+                })
+            }
         }
         out.push({
             title: t("map.legend.buildingsTitle"),

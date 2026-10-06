@@ -80,8 +80,8 @@ public class GridNodeBuilder {
                     GN.p_longitude = GN_data.longitude();
                     GN.setLatLon(GN.p_latitude, GN.p_longitude);
                     
-                    //Create gis object
-                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_createGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                    //Create gis object: it holds the position, and a shape only when the project gives one
+                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
                     GN.gisObject.containedGridNodes.add(GN);
 
                     //Grid operator nodes
@@ -113,26 +113,35 @@ public class GridNodeBuilder {
                 projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
     }
 
+    /**
+     * The shape a project gives a grid node on the map. By default there is none, and the map draws the grid
+     * node itself around its position. A project that wants its own shapes passes its own grid node builder
+     * to the loader and overrides this function, for example by returning f_createGridNodePolygonString(GN).
+     */
+    protected String f_overrideGridNodePolygonString(GridNode GN){
+        return null;
+    }
+
     protected String f_createGridNodePolygonString(GridNode GN){
         double[] GNPolygonTokens;
         switch( GN.p_nodeType ) {
                 case LVLV:
-                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 5.0);
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 150.0);
                     break;
                 case MVLV:
-                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 10.0);
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
                     break;
                 case SUBMV:
                     GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 1.0);
                     break;
                 case MVMV:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 25.0);
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 400.0);
                     break;
                 case HVMV:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 50.0);
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 900.0);
                     break;
                 case HVHV:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 100.0);
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 1600.0);
                     break;
                 default:
                 throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");
