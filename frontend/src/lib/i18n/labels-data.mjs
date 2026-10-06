@@ -415,6 +415,15 @@ export const LABELS = {
         nl: "Annuleer lusselectie",
         en: "Cancel loop selection",
     },
+    /** lux2 — the two buttons of the pop-up that picks connections of one building for the manual selection */
+    "filter.manual.confirm": {
+        nl: "Bevestig",
+        en: "Confirm",
+    },
+    "filter.manual.cancel": {
+        nl: "Annuleer",
+        en: "Cancel",
+    },
     "filter.overlay.blockExplanation": {
         nl: "In filtermodus kun je geen scenario instelling aanpassen",
         en: "In filter mode you cannot change a scenario setting",

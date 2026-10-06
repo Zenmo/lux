@@ -390,9 +390,9 @@
     const showPicker = $derived(
         !!buildingSel && buildingSel.knownIds.length > 1,
     )
-    /** The buttons of the building pop-up: one per connection that can be selected, by its name. */
-    const pickerEntries = $derived.by(() => {
-        const entries = (buildingSel?.connIds ?? [])
+    /** The buttons of a building pop-up: one per connection that can be selected, by its name. */
+    function connectionEntries(connIds: readonly string[]) {
+        const entries = connIds
             .map((id, position) => ({
                 id,
                 index: position + 1,
@@ -413,7 +413,10 @@
             .sort((entryA, entryB) =>
                 entryA.name.localeCompare(entryB.name, "nl", { numeric: true }),
             )
-    })
+    }
+    const pickerEntries = $derived(
+        connectionEntries(buildingSel?.connIds ?? []),
+    )
 
     function applyBuildingIndex(index: number) {
         if (!buildingSel) {
@@ -1027,6 +1030,20 @@
         selected: string[]
         deselected: string[]
     } | null>(null)
+    /** A building with several connections, while the pop-up asks which of them to select. */
+    let manualPick = $state<{
+        pandid: string
+        ids: string[]
+        /** the connections that are switched on in the pop-up */
+        picked: string[]
+    } | null>(null)
+    // The pop-up belongs to the manual selection, so it is only there while that is being made.
+    const shownManualPick = $derived(
+        manualMode && filterOpen ? manualPick : null,
+    )
+    const manualPickEntries = $derived(
+        connectionEntries(shownManualPick?.ids ?? []),
+    )
     let filterError = $state<string | null>(null) // the exact "filter returns nothing" message
 
     // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
@@ -1230,6 +1247,7 @@
         manualDeselected = []
         manualMode = false
         manualPicksAtStart = null
+        manualPick = null
         filterError = null
         if (scopeSel?.kind === "selection") {
             scopeSel = null
@@ -1252,6 +1270,7 @@
     // Entering the mode records the picks it starts from, for clearManualSelection to go back to.
     function toggleManualMode() {
         manualMode = !manualMode
+        manualPick = null
         manualPicksAtStart = manualMode
             ? {
                   selected: [...manualSelected],
@@ -1267,6 +1286,7 @@
         }
         manualSelected = [...manualPicksAtStart.selected]
         manualDeselected = [...manualPicksAtStart.deselected]
+        manualPick = null
         filterError = null
         const nothingPicked =
             manualSelected.length === 0 && manualDeselected.length === 0
@@ -1303,11 +1323,12 @@
         }
         return []
     }
-    // One click toggles ALL connections of the clicked object; already-selected means deselect (into
-    // manualDeselected, which subtracts on top of the other filters).
-    function toggleManualIds(ids: string[]) {
-        const currentlySelected = new Set(selectionIds)
-        const wasSelected = ids.some((id) => currentlySelected.has(id))
+    // Puts connections into the manual selection, or takes them out. Taking out goes into manualDeselected,
+    // which subtracts on top of the other filters.
+    function setManualPicks(ids: string[], select: boolean) {
+        if (ids.length === 0) {
+            return
+        }
         const selected = new Set(manualSelected),
             deselected = new Set(manualDeselected)
         for (const id of ids) {
@@ -1315,13 +1336,71 @@
             deselected.delete(id)
         }
         for (const id of ids) {
-            ;(wasSelected ? deselected : selected).add(id)
+            ;(select ? selected : deselected).add(id)
         }
         manualSelected = [...selected]
         manualDeselected = [...deselected]
         if (!activeFilters.some((filter) => filter.id === "MANUAL_SELECTION")) {
             commitFilters([...activeFilters, { id: "MANUAL_SELECTION" }], true)
         }
+    }
+    // One click toggles ALL connections of the clicked object; already-selected means deselect.
+    function toggleManualIds(ids: string[]) {
+        const currentlySelected = new Set(selectionIds)
+        setManualPicks(ids, !ids.some((id) => currentlySelected.has(id)))
+    }
+
+    // Opens the pop-up on a building with several connections. A building of which nothing is selected yet
+    // opens with every connection switched on; any other building opens as it stands in the selection.
+    function openManualPick(pandid: string, ids: string[]) {
+        const selected = ids.filter((id) => selectionIds.includes(id))
+        manualPick = {
+            pandid,
+            ids,
+            picked: selected.length ? selected : [...ids],
+        }
+    }
+    // A click on a button of the pop-up switches that connection on or off. The button for the whole
+    // building switches them all on, or all off when they are all on.
+    function toggleManualPick(index: number) {
+        if (!manualPick) {
+            return
+        }
+        const { ids, picked } = manualPick
+        if (index === 0) {
+            const allOn = ids.every((id) => picked.includes(id))
+            manualPick = { ...manualPick, picked: allOn ? [] : [...ids] }
+            return
+        }
+        const id = ids[index - 1]
+        manualPick = {
+            ...manualPick,
+            picked: picked.includes(id)
+                ? picked.filter((pickedId) => pickedId !== id)
+                : [...picked, id],
+        }
+    }
+    // "Bevestig": the selection takes over the pop-up. What was switched on comes in, what was switched off
+    // goes out, and the rest of the selection stays as it is.
+    function confirmManualPick() {
+        if (!manualPick) {
+            return
+        }
+        const { ids, picked } = manualPick
+        manualPick = null
+        const currentlySelected = new Set(selectionIds)
+        setManualPicks(
+            ids.filter(
+                (id) => picked.includes(id) && !currentlySelected.has(id),
+            ),
+            true,
+        )
+        setManualPicks(
+            ids.filter(
+                (id) => !picked.includes(id) && currentlySelected.has(id),
+            ),
+            false,
+        )
     }
     // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
     // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
@@ -1351,13 +1430,20 @@
     // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
     function onFilterMapClick(click: any) {
         if (manualMode) {
-            let ids = clickedConnIds(click)
+            // A connection that is switched off cannot be selected, so a click leaves it out.
+            let ids = clickedConnIds(click).filter((id: string) =>
+                gcIds.has(id),
+            )
             // While a hub is being put together, clicking a house does nothing. The click is dropped here
             // rather than filtered later, so the building never lights up as selected.
             if (hubSelectionMode) {
                 ids = ids.filter((id: string) => hubEligibleIds.has(id))
             }
-            if (ids.length) {
+            // A new click drops a pop-up that is still open, like "Annuleer".
+            manualPick = null
+            if (click.building && ids.length > 1) {
+                openManualPick(String(click.building.pandid), ids)
+            } else if (ids.length) {
                 toggleManualIds(ids)
             }
             return
@@ -2044,7 +2130,7 @@
 
     /** The buildings the current filter selection covers — the map outlines all of them, not just one. */
     const selectedPandIds = $derived.by(() => {
-        if (!filterOpen || selectionIds.length === 0) {
+        if (!filterOpen) {
             return []
         }
         const pandIds = new Set()
@@ -2053,6 +2139,11 @@
             if (buildingId) {
                 pandIds.add(buildingId)
             }
+        }
+        // The building whose connections are being picked is outlined too, so it is clear which building
+        // the pop-up is about.
+        if (shownManualPick) {
+            pandIds.add(shownManualPick.pandid)
         }
         return [...pandIds]
     })
@@ -2098,7 +2189,7 @@
                     gcIds: ehubState.members,
                     activeGcId: null,
                 }
-              : filterOpen && selectionIds.length
+              : filterOpen && (selectionIds.length || shownManualPick)
                 ? {
                       pandid: null,
                       pandids: selectedPandIds,
@@ -2267,6 +2358,7 @@
         manualDeselected = []
         manualMode = false
         manualPicksAtStart = null
+        manualPick = null
         filterError = null
         // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
         // Contracts themselves belong to that project's session (the server keeps one per dataset), so
@@ -3218,6 +3310,21 @@
             index={buildingSel.index}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
+        />
+    </div>
+{/if}
+
+<!-- Manual selection, building with several connections: pick which of them to select. -->
+{#if shownManualPick}
+    <div
+        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
+    >
+        <GcPicker
+            entries={manualPickEntries}
+            picked={shownManualPick.picked}
+            onpick={toggleManualPick}
+            onconfirm={confirmManualPick}
+            onclose={() => (manualPick = null)}
         />
     </div>
 {/if}
