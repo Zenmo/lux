@@ -354,12 +354,12 @@ export const LABELS = {
     },
     /** remake — the header above t_activeFilters (the old build's TextCode read "Actieve filters:") */
     "filter.panel.activeHeader": {
-        nl: "Active filters",
+        nl: "Actieve filters",
         en: "Active filters",
     },
     /** old build — txt_activeFilters TextCode, empty branch (kept: the remake header is static, this line is not) */
     "filter.panel.noneActive": {
-        nl: "Geen Actieve Filters.",
+        nl: "Geen actieve filters.",
         en: "No active filters.",
     },
     /** remake — cb_filterOptions placeholder at index 0; the combo snaps back to it after every pick */
@@ -428,11 +428,6 @@ export const LABELS = {
         nl: "Selecteer een buurt",
         en: "Select a neighbourhood",
     },
-    /** remake — button_manualFilterSelection turns the forced-click message on with this text */
-    "filter.prompt.manual": {
-        nl: "(De)Selecteer gebouwen",
-        en: "(De)select buildings",
-    },
     /** remake — f_applyFilter error screen when a non-interactive filter returns zero */
     "filter.error.noResults": {
         nl: "Geselecteerde filter geeft geen resultaten. De filter is gedeactiveerd.",
@@ -479,8 +474,8 @@ export const LABELS = {
         en: "Houses",
     },
     "filter.option.houses.note": {
-        nl: "Het GC-type uit de engine (GCHouse) — sinds G3-U6 staat het in /results, dus dit is de test van het origineel zelf, geen benadering.",
-        en: "The GC type from the engine (GCHouse) — since G3-U6 it is in /results, so this is the test of the original itself, not an approximation.",
+        nl: "Aansluitingen van woonhuizen.",
+        en: "Grid connections of houses.",
     },
     /** remake — OL_FilterOptionsGC.COMPANIES */
     "filter.option.companies": {
@@ -488,8 +483,8 @@ export const LABELS = {
         en: "Business premises",
     },
     "filter.option.companies.note": {
-        nl: "Het GC-type uit de engine (GCUtility), rechtstreeks uit /results.",
-        en: "The GC type from the engine (GCUtility), straight from /results.",
+        nl: "Aansluitingen van bedrijfspanden.",
+        en: "Grid connections of business premises.",
     },
     /** remake — OL_FilterOptionsGC.DETAILED */
     "filter.option.detailed": {
@@ -569,8 +564,37 @@ export const LABELS = {
         en: "Connection type",
     },
     "filter.option.gcType.note": {
-        nl: "lux2-eigen: de engine meldt per aansluiting zijn klasse. De remake-enum kent alleen woonhuis en bedrijfspand; deze regel opent de overige klassen die dit gebied echt bevat.",
-        en: "lux2-own: the engine reports the class of every grid connection. The remake enum knows only house and business premises; this row opens up the other classes this area really contains.",
+        nl: "Aansluitingen van dit type.",
+        en: "Grid connections of this type.",
+    },
+    /** lux2 — what the filter calls each kind of connection; houses and companies use their option names */
+    "filter.type.energyProduction": {
+        nl: "Opweklocaties",
+        en: "Generation sites",
+    },
+    "filter.type.gridBattery": {
+        nl: "Batterijen",
+        en: "Batteries",
+    },
+    "filter.type.publicCharger": {
+        nl: "Publieke laadpalen",
+        en: "Public charging points",
+    },
+    "filter.type.neighbourhood": {
+        nl: "Buurten",
+        en: "Neighbourhoods",
+    },
+    "filter.type.districtHeating": {
+        nl: "Warmtenetten",
+        en: "District heating",
+    },
+    "filter.type.energyConversion": {
+        nl: "Energieconversie",
+        en: "Energy conversion",
+    },
+    "filter.type.other": {
+        nl: "Overige aansluitingen",
+        en: "Other connections",
     },
     /** lux2 — no remake counterpart; driven by the scalars /results does serve per connection */
     "filter.option.consumptionAbove": {
