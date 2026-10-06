@@ -67,7 +67,8 @@
         netLoadOption,
         co2MonthlyOption,
         co2PieOption,
-        co2TotalTon,
+        co2TotalKg,
+        kgToTon,
         co2CarrierColorVar,
         ecName,
         assetName,
@@ -846,7 +847,7 @@
             return [
                 {
                     label: t("results.co2.kpiLabel"),
-                    value: fmt2f(co2TotalTon(data.co2, co2Effective)),
+                    value: fmt2f(kgToTon(co2TotalKg(data.co2, co2Effective))),
                     unit: "ton",
                     featured: true,
                 },
@@ -1127,7 +1128,7 @@
                     label: name,
                     colorVar: co2CarrierColorVar(carrier.carrier ?? ""),
                     toggle: name,
-                    value: `${fmt2f(carrier.total_ton ?? 0)} ton`,
+                    value: `${fmt2f(kgToTon(carrier.total_kg))} ton`,
                     share:
                         carrier.share_pct == null
                             ? ""

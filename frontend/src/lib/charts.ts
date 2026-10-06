@@ -59,18 +59,18 @@ export interface NetLoadData {
     peakFeedin_kW?: number | null
 }
 export type NetLoadMode = "jaar" | "seizoen" | "dagnacht" | "week"
-/** One carrier of the CO2 block: its months and its year total in ton, and its share of all carriers. */
+/** One carrier of the CO2 block: its months and its year total in kg, and its share of all carriers. */
 export interface Co2Carrier {
     carrier?: string
-    monthly_ton?: number[] | null
-    total_ton?: number | null
+    monthly_kg?: number[] | null
+    total_kg?: number | null
     share_pct?: number | null
 }
-/** The CO2 block: the carriers, and all carriers together per month and over the year, in ton. */
+/** The CO2 block: the carriers, and all carriers together per month and over the year, in kg. */
 export interface Co2Data {
     carriers?: Co2Carrier[] | null
-    monthly_ton?: number[] | null
-    total_ton?: number | null
+    monthly_kg?: number[] | null
+    total_kg?: number | null
 }
 /** ChartCO2's carrier selection: an enum name, or 'Totaal' for all carriers together. */
 export type Co2Selection = string
@@ -1570,12 +1570,17 @@ function co2Selected(
         : co2?.carriers?.find((carrier) => carrier.carrier === selected)
 }
 
-/** Year total (ton) of the selection, as served — the KPI. */
-export function co2TotalTon(
+/** Year total (kg) of the selection, as served — the KPI input. */
+export function co2TotalKg(
     co2: Co2Data | undefined | null,
     selected: Co2Selection,
 ): number | null | undefined {
-    return co2Selected(co2, selected)?.total_ton
+    return co2Selected(co2, selected)?.total_kg
+}
+
+/** The CO2 block is served in kg; the chart shows ton. */
+export function kgToTon(kilograms: number | null | undefined): number {
+    return (kilograms ?? 0) / 1000
 }
 
 // Monthly CO2 emissions in tonnes, drawn like the Profielen panels: the axis picks its own round ticks, the unit
@@ -1589,7 +1594,7 @@ export function co2MonthlyOption(
     const carriers = (co2?.carriers || []).filter(
         (carrier) => stacked || carrier.carrier === selected,
     )
-    const monthTotals = co2Selected(co2, selected)?.monthly_ton
+    const monthTotals = co2Selected(co2, selected)?.monthly_kg
     const months = MONTHS()
     const tonText = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 2 })
@@ -1613,7 +1618,7 @@ export function co2MonthlyOption(
                     value: Number(point.value) || 0,
                 }))
                 const month = params[0]?.dataIndex ?? 0
-                const head = `${months[month]} - <b>${tonText(monthTotals?.[month] ?? 0)} ton</b>`
+                const head = `${months[month]} - <b>${tonText(kgToTon(monthTotals?.[month]))} ton</b>`
                 const shown = rows
                     .filter((row) => row.value >= 0.005)
                     .sort((a, b) => b.value - a.value)
@@ -1640,9 +1645,8 @@ export function co2MonthlyOption(
                 name: ecName(carrier.carrier ?? "?"),
                 type: "bar",
                 stack: "co2",
-                data: Array.from(
-                    { length: 12 },
-                    (_, month) => carrier.monthly_ton?.[month] ?? 0,
+                data: Array.from({ length: 12 }, (_, month) =>
+                    kgToTon(carrier.monthly_kg?.[month]),
                 ),
                 itemStyle: stacked ? { color, decal: decal(index) } : { color },
                 barMaxWidth: 26,
@@ -1658,7 +1662,7 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
     const carriers = co2?.carriers || []
     const data = carriers.map((carrier, i) => ({
         name: ecName(carrier.carrier ?? "?"),
-        value: carrier.total_ton ?? 0,
+        value: kgToTon(carrier.total_kg),
         share_pct: carrier.share_pct,
         itemStyle: {
             color: cssVar(co2CarrierColorVar(carrier.carrier ?? "")),

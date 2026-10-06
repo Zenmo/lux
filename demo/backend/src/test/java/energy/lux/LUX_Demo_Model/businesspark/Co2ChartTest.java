@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
  */
 public class Co2ChartTest {
 
-    private static final double KG_PER_TON = 1000.0;
     private static final double ROUNDING = 1e-9;
 
     private static EnergyModel energyModel;
@@ -49,10 +48,10 @@ public class Co2ChartTest {
         List<String> carriers = chart.getCarriers().stream().map(Co2CarrierDto::getCarrier).toList();
         assertEquals(List.of("ELECTRICITY", "METHANE", "PETROLEUM_FUEL"), carriers);
         for (Co2CarrierDto carrier : chart.getCarriers()) {
-            assertEquals(12, carrier.getMonthly_ton().size());
-            assertTrue(carrier.getTotal_ton() > 0, carrier.getCarrier() + " is taken from the grid in this area");
+            assertEquals(12, carrier.getMonthly_kg().size());
+            assertTrue(carrier.getTotal_kg() > 0, carrier.getCarrier() + " is taken from the grid in this area");
         }
-        assertEquals(12, chart.getMonthly_ton().size());
+        assertEquals(12, chart.getMonthly_kg().size());
     }
 
     @Test
@@ -73,9 +72,9 @@ public class Co2ChartTest {
         }
         double co2Content_kgpkWh = energyModel.avgc_data.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(OL_EnergyCarriers.METHANE);
 
-        double total_ton = carrierOf(Co2Chart.of(energyModel, energyModel.getRapidRunData()), "METHANE").getTotal_ton();
+        double total_kg = carrierOf(Co2Chart.of(energyModel, energyModel.getRapidRunData()), "METHANE").getTotal_kg();
 
-        assertEquals(co2Content_kgpkWh * takenFromGrid_kWh / KG_PER_TON, total_ton, total_ton * ROUNDING);
+        assertEquals(co2Content_kgpkWh * takenFromGrid_kWh, total_kg, total_kg * ROUNDING);
     }
 
     /** Electricity that is fed back in does not lower the CO2 of the electricity that is taken. */
@@ -95,31 +94,31 @@ public class Co2ChartTest {
         }
         assertTrue(stepsFedBackIn > 0, "the area feeds electricity back in at some moments");
 
-        double total_ton = carrierOf(Co2Chart.of(energyModel, energyModel.getRapidRunData()), "ELECTRICITY").getTotal_ton();
+        double total_kg = carrierOf(Co2Chart.of(energyModel, energyModel.getRapidRunData()), "ELECTRICITY").getTotal_kg();
 
-        assertEquals(expected_kg / KG_PER_TON, total_ton, total_ton * ROUNDING);
+        assertEquals(expected_kg, total_kg, total_kg * ROUNDING);
     }
 
     private static void assertAddsUp(String scope, Co2Dto chart) {
-        double[] monthlyOfCarriers_ton = new double[12];
-        double totalOfCarriers_ton = 0;
+        double[] monthlyOfCarriers_kg = new double[12];
+        double totalOfCarriers_kg = 0;
         double shares_pct = 0;
         for (Co2CarrierDto carrier : chart.getCarriers()) {
-            double sumOfMonths_ton = 0;
+            double sumOfMonths_kg = 0;
             for (int month = 0; month < 12; month++) {
-                sumOfMonths_ton += carrier.getMonthly_ton().get(month);
-                monthlyOfCarriers_ton[month] += carrier.getMonthly_ton().get(month);
+                sumOfMonths_kg += carrier.getMonthly_kg().get(month);
+                monthlyOfCarriers_kg[month] += carrier.getMonthly_kg().get(month);
             }
-            assertEquals(sumOfMonths_ton, carrier.getTotal_ton(), sumOfMonths_ton * ROUNDING, scope + ": year of " + carrier.getCarrier());
-            totalOfCarriers_ton += carrier.getTotal_ton();
+            assertEquals(sumOfMonths_kg, carrier.getTotal_kg(), sumOfMonths_kg * ROUNDING, scope + ": year of " + carrier.getCarrier());
+            totalOfCarriers_kg += carrier.getTotal_kg();
             if (carrier.getShare_pct() != null) shares_pct += carrier.getShare_pct();
         }
         for (int month = 0; month < 12; month++) {
-            assertEquals(monthlyOfCarriers_ton[month], chart.getMonthly_ton().get(month),
-                    monthlyOfCarriers_ton[month] * ROUNDING, scope + ": month " + month + " of all carriers");
+            assertEquals(monthlyOfCarriers_kg[month], chart.getMonthly_kg().get(month),
+                    monthlyOfCarriers_kg[month] * ROUNDING, scope + ": month " + month + " of all carriers");
         }
-        assertEquals(totalOfCarriers_ton, chart.getTotal_ton(), totalOfCarriers_ton * ROUNDING, scope + ": year of all carriers");
-        if (chart.getTotal_ton() > 0) {
+        assertEquals(totalOfCarriers_kg, chart.getTotal_kg(), totalOfCarriers_kg * ROUNDING, scope + ": year of all carriers");
+        if (chart.getTotal_kg() > 0) {
             assertEquals(100.0, shares_pct, 100.0 * ROUNDING, scope + ": the shares together");
         } else {
             // Nothing taken from the grid: there is nothing to take a share of.

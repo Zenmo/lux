@@ -54,10 +54,10 @@ class ResultsDataMapperTest {
         ),
         co2 = Co2Dto(
             carriers = listOf(
-                Co2CarrierDto(carrier = "ELECTRICITY", monthly_ton = listOf(1.0, 2.0), total_ton = 3.0, share_pct = 100.0),
+                Co2CarrierDto(carrier = "ELECTRICITY", monthly_kg = listOf(1.0, 2.0), total_kg = 3.0, share_pct = 100.0),
             ),
-            monthly_ton = listOf(1.0, 2.0),
-            total_ton = 3.0,
+            monthly_kg = listOf(1.0, 2.0),
+            total_kg = 3.0,
         ),
         costs = ModelCostsDto(
             tariffsAvailable = true,
@@ -115,11 +115,11 @@ class ResultsDataMapperTest {
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
         assertEquals("ELECTRICITY", results.co2?.carriers?.single()?.carrier)
-        assertEquals(listOf(1.0, 2.0), results.co2?.carriers?.single()?.monthly_ton?.toList())
-        assertEquals(3.0, results.co2?.carriers?.single()?.total_ton)
+        assertEquals(listOf(1.0, 2.0), results.co2?.carriers?.single()?.monthly_kg?.toList())
+        assertEquals(3.0, results.co2?.carriers?.single()?.total_kg)
         assertEquals(100.0, results.co2?.carriers?.single()?.share_pct)
-        assertEquals(listOf(1.0, 2.0), results.co2?.monthly_ton?.toList())
-        assertEquals(3.0, results.co2?.total_ton)
+        assertEquals(listOf(1.0, 2.0), results.co2?.monthly_kg?.toList())
+        assertEquals(3.0, results.co2?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
         assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
         assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)

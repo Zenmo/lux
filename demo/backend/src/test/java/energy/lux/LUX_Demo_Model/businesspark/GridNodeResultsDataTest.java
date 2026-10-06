@@ -119,12 +119,12 @@ public class GridNodeResultsDataTest {
         assertEquals(1, results.getCo2().getCarriers().length);
         Co2Carrier carrier = results.getCo2().getCarriers()[0];
         assertEquals(expectedCarrier.toString(), carrier.getCarrier());
-        assertEquals(12, carrier.getMonthly_ton().length);
-        assertEquals(expected.getMonthly_ton(), Arrays.asList(carrier.getMonthly_ton()));
-        assertEquals(expected.getTotal_ton(), carrier.getTotal_ton());
-        assertTrue(carrier.getTotal_ton() >= 0.0);
+        assertEquals(12, carrier.getMonthly_kg().length);
+        assertEquals(expected.getMonthly_kg(), Arrays.asList(carrier.getMonthly_kg()));
+        assertEquals(expected.getTotal_kg(), carrier.getTotal_kg());
+        assertTrue(carrier.getTotal_kg() >= 0.0);
         // With one carrier, the node's total is that carrier's total.
-        assertEquals(carrier.getTotal_ton(), results.getCo2().getTotal_ton());
+        assertEquals(carrier.getTotal_kg(), results.getCo2().getTotal_kg());
     }
 
     @Test

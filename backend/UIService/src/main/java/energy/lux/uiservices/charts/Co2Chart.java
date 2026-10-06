@@ -9,6 +9,7 @@ import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -18,7 +19,6 @@ import java.util.List;
 public final class Co2Chart {
     private static final int MONTHS_PER_YEAR = 12;
     private static final int HOURS_PER_YEAR = 8760;
-    private static final double KG_PER_TON = 1000.0;
     /**
      * The order in which the chart lists the carriers.
      */
@@ -77,7 +77,7 @@ public final class Co2Chart {
     }
 
     /**
-     * Adds the carriers up, works out each carrier's share and turns everything into ton.
+     * Adds the carriers up and works out each carrier's share.
      */
     private static Co2Dto chartOf(List<OL_EnergyCarriers> carriers, List<double[]> monthlyPerCarrier_kg) {
         double[] monthlyAllCarriers_kg = new double[MONTHS_PER_YEAR];
@@ -96,13 +96,17 @@ public final class Co2Chart {
             carrierDtos.add(
                     new Co2CarrierDto(
                             carriers.get(index).toString(),
-                            inTon(monthly_kg),
-                            finiteOrNull(total_kg / KG_PER_TON),
+                            Arrays.stream(monthly_kg).boxed().toList(),
+                            finiteOrNull(total_kg),
                             share_pct
                     )
             );
         }
-        return new Co2Dto(carrierDtos, inTon(monthlyAllCarriers_kg), finiteOrNull(totalAllCarriers_kg / KG_PER_TON));
+        return new Co2Dto(
+                carrierDtos,
+                Arrays.stream(monthlyAllCarriers_kg).boxed().toList(),
+                finiteOrNull(totalAllCarriers_kg)
+        );
     }
 
     /**
@@ -154,14 +158,6 @@ public final class Co2Chart {
             monthlyEmissions_kg[month] += emissionFactor_kgpkWh * import_kW * timeStep_h;
         }
         return monthlyEmissions_kg;
-    }
-
-    private static List<Double> inTon(double[] values_kg) {
-        List<Double> values_ton = new ArrayList<>(values_kg.length);
-        for (double value_kg : values_kg) {
-            values_ton.add(value_kg / KG_PER_TON);
-        }
-        return values_ton;
     }
 
     private static double sumOf(double[] values) {
