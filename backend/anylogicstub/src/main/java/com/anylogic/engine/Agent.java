@@ -124,9 +124,6 @@ public class Agent {
         return best;
     }
 
-    /** GUI concept; no-op headless (balance/heat-unbalance warnings become logged, not paused). */
-    public void pauseSimulation() { }
-
     /** AnyLogic model clock; only appears in trace lines here (the calc uses J_TimeVariables.t_h). */
     public double time(int unit) { return 0.0; }
 }
