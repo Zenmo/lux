@@ -2117,10 +2117,13 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
     hydrogenForTransport_kW: "flow.hydrogenForTransport",
     petroleumFuelForTransport_kW: "flow.petroleumForTransport",
 }
-/** The asset-flow label in the active language; an unknown category keeps its raw enum name. */
+/**
+ * The name of a band in the active language: a device flow, or an energy carrier when the band is one.
+ * An unknown category keeps its raw enum name.
+ */
 export function assetFlowLabel(category: string): string {
     const key = ASSET_FLOW_LABEL[category]
-    return key ? t(key) : category
+    return key ? t(key) : ecName(category)
 }
 
 /**
@@ -2151,9 +2154,16 @@ const ASSET_FLOW_TOKEN: Readonly<Record<string, string>> = {
     districtHeatDelivery_kW: "--dv-flow-district-heat",
     ptProductionHeat_kW: "--dv-flow-pt-heat",
 }
-/** Token name for a category — exported so the legend swatch and the band read the same variable. */
+/**
+ * Token name for a category — exported so the legend swatch and the band read the same variable. A band
+ * that is an energy carrier takes that carrier's colour.
+ */
 export function assetFlowColorVar(category: string | undefined): string {
-    return (category && ASSET_FLOW_TOKEN[category]) || "--dv-unknown"
+    return (
+        (category
+            && (ASSET_FLOW_TOKEN[category] ?? CO2_CARRIER_COLOR[category]))
+        || "--dv-unknown"
+    )
 }
 /** Resolved colour for a category. `--dv-unknown` is the honest grey for a category nobody has coloured yet. */
 export function assetFlowColor(category: string | undefined): string {
@@ -2209,13 +2219,60 @@ export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
 // gets no time bar and no zoom. `yearFlowsZoomable` is that one decision, exported so the panel and the chart
 // cannot disagree about it.
 
-/** The categories one side of the year profile draws, in serializer (enum ordinal) order. */
+/**
+ * One band the profile chart adds for all energy carriers, as the results carry it: another carrier, heat
+ * from the heat network or solar heat. The year is in daily averages, the two weeks per time step.
+ */
+export interface CarrierBand {
+    key?: string
+    side?: string
+    yearDaily_kW?: number[] | null
+    summerWeek_kW?: number[] | null
+    winterWeek_kW?: number[] | null
+}
+
+/** The extra bands of one side over the year, shaped like the device flows they are stacked on. */
+export function carrierYearBands(
+    bands: readonly CarrierBand[] | null | undefined,
+    kind: "consumption" | "production",
+): AssetFlow[] {
+    return (bands || [])
+        .filter((band) => band.side === kind)
+        .map((band) => ({
+            category: band.key,
+            series_kW: band.yearDaily_kW,
+            resolution_h: HOURS_PER_DAY,
+            full: false,
+            dailySeries_kW: band.yearDaily_kW,
+        }))
+}
+
+/** The extra bands of one side over the summer or the winter week. */
+export function carrierWeekBands(
+    bands: readonly CarrierBand[] | null | undefined,
+    kind: "consumption" | "production",
+    week: "summer" | "winter",
+): WeekFlow[] {
+    return (bands || [])
+        .filter((band) => band.side === kind)
+        .map((band) => ({
+            category: band.key,
+            series_kW:
+                week === "summer" ? band.summerWeek_kW : band.winterWeek_kW,
+        }))
+}
+
+/**
+ * The categories one side of the year profile draws, in serializer (enum ordinal) order. `bands` are stacked
+ * on top of the electricity devices when the chart shows all energy carriers.
+ */
 export function yearFlowSeries(
     flows: AssetFlow[] | null | undefined,
     kind: "consumption" | "production",
+    bands: readonly AssetFlow[] = [],
 ): AssetFlow[] {
     const wantConsumption = kind === "consumption"
-    return (flows || []).filter((flow) => {
+    const devices = (flows || []).filter((flow) => {
         if (!flow.category || !ASSET_FLOW_ELECTRIC.has(flow.category)) {
             return false
         }
@@ -2224,6 +2281,10 @@ export function yearFlowSeries(
         }
         return (flow.series_kW?.length ?? 0) > 0
     })
+    return [
+        ...devices,
+        ...bands.filter((band) => (band.series_kW?.length ?? 0) > 0),
+    ]
 }
 
 /** Is there anything to draw for the year profile at all? (Either side counts.) */
@@ -2307,8 +2368,9 @@ export function yearFlowsOption(
     kind: "consumption" | "production",
     range?: { min: number; max: number } | null,
     daily = false,
+    bands: readonly AssetFlow[] = [],
 ) {
-    const picked = yearFlowSeries(flows, kind)
+    const picked = yearFlowSeries(flows, kind, bands)
     const resolution = daily ? HOURS_PER_DAY : yearFlowResolution(picked)
     const seriesOf = (flow: AssetFlow): number[] =>
         (daily ? flow.dailySeries_kW : flow.series_kW) || []
@@ -2380,13 +2442,14 @@ export function yearFlowsOption(
 // ALWAYS 0.25 h over 168 h — `storeTotalAssetFlows` does not branch them — so there is no resolution question
 // here and no zoom gate: a week slice is 672 samples, full stop.
 
-/** The categories one side of a week profile draws, in serializer (enum ordinal) order. */
+/** The categories one side of a week profile draws, in serializer (enum ordinal) order, then the `bands`. */
 export function weekFlowSeries(
     week: WeekSlice | undefined | null,
     kind: "consumption" | "production",
+    bands: readonly WeekFlow[] = [],
 ): WeekFlow[] {
     const wantConsumption = kind === "consumption"
-    return (week?.flows || []).filter((flow) => {
+    const devices = (week?.flows || []).filter((flow) => {
         if (!flow.category || !ASSET_FLOW_ELECTRIC.has(flow.category)) {
             return false
         }
@@ -2395,6 +2458,10 @@ export function weekFlowSeries(
         }
         return (flow.series_kW?.length ?? 0) > 0
     })
+    return [
+        ...devices,
+        ...bands.filter((band) => (band.series_kW?.length ?? 0) > 0),
+    ]
 }
 
 /**
@@ -2500,10 +2567,11 @@ export function weekFlowsOption(
     kind: "consumption" | "production",
     startHour = 0,
     range?: { min: number; max: number } | null,
+    bands: readonly WeekFlow[] = [],
 ) {
     const resolution = 0.25
     return stackedFlowOption(
-        weekFlowSeries(week, kind),
+        weekFlowSeries(week, kind, bands),
         (values) =>
             (values || []).map(
                 (value, i) =>
@@ -2521,8 +2589,9 @@ export function dayFlowsOption(
     kind: "consumption" | "production",
     startHour = 0,
     range?: { min: number; max: number } | null,
+    bands: readonly WeekFlow[] = [],
 ) {
-    const picked = weekFlowSeries(week, kind).map((flow) => {
+    const picked = weekFlowSeries(week, kind, bands).map((flow) => {
         const values = flow.series_kW || []
         const perDay = Math.max(1, Math.round(values.length / 7))
         const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
@@ -2537,12 +2606,9 @@ export function dayFlowsOption(
     )
 }
 
-const num = (value: number | null | undefined): number =>
-    typeof value === "number" && Number.isFinite(value) ? value : 0
-
 // ==============================================================================================================
-// PROFIELEN and TOTALEN, as two thin re-readings of blocks the payload already carries (the week slices, and
-// the sankey's per-carrier import/export totals) — neither needs a new engine call or serializer field.
+// PROFIELEN, as a thin re-reading of a block the payload already carries (the week slices) — it needs no new
+// engine call or serializer field.
 // ==============================================================================================================
 
 /**
@@ -2727,185 +2793,6 @@ export function dayMembersOption(
         (values) => dayXY(values, origin),
         dayAxis(origin, range),
     )
-}
-
-/** The carrier filter of TOTALEN's radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
-export type TotalsCarrier = "ELECTRICITY" | "HEAT" | "ALL"
-
-/** One legend row of TOTALEN: the carrier's name, its MWh and its share — the original prints all three. */
-export interface CarrierTotalRow {
-    readonly key: string
-    readonly label: string
-    readonly mwh: number
-    readonly pct: number
-    /** token name of the fill, so the panel's legend swatch and the bar segment read the same colour */
-    readonly colorVar: string
-    /** index into the DECAL table, so the legend swatch can repeat the bar's hatch (shape cue) */
-    readonly decalIndex: number
-}
-
-// Order: Elektriciteit, Gas, Diesel & Benzine, Warmte, Waterstof. The first three use the measured totals-bar
-// palette (--lux-total-*); Warmte and Waterstof have no measured counterpart, so they fall back to LUX's own
-// series tokens.
-const TOTALS_ORDER: ReadonlyArray<{
-    key: string
-    labelKey: LabelKey
-    colorVar: string
-    imp: keyof SankeyData
-    exp?: keyof SankeyData
-}> = [
-    {
-        key: "ELECTRICITY",
-        labelKey: "carrier.electricity",
-        colorVar: "--lux-total-electricity",
-        imp: "importElectricity_MWh",
-        exp: "exportElectricity_MWh",
-    },
-    {
-        key: "METHANE",
-        labelKey: "carrier.gas",
-        colorVar: "--lux-total-gas",
-        imp: "importMethane_MWh",
-    },
-    {
-        key: "PETROLEUM_FUEL",
-        labelKey: "carrier.fuel",
-        colorVar: "--lux-total-fuel",
-        imp: "importPetroleum_MWh",
-    },
-    {
-        key: "HEAT",
-        labelKey: "carrier.heat",
-        colorVar: "--lux-series-gas",
-        imp: "importHeat_MWh",
-    },
-    {
-        key: "HYDROGEN",
-        labelKey: "carrier.hydrogen",
-        colorVar: "--lux-series-electrolyser",
-        imp: "importHydrogen_MWh",
-        exp: "exportHydrogen_MWh",
-    },
-]
-
-/**
- * The import (or export) total per energy carrier over the year, with each carrier's share of that direction.
- * Source is the sankey block the payload already carries — the same numbers the Energiestromen diagram draws,
- * read as a table instead of as bands. Carriers with nothing in that direction are left out, exactly as the
- * original's legend does.
- */
-export function carrierTotals(
-    sankey: SankeyData | undefined | null,
-    carrier: TotalsCarrier,
-    dir: "import" | "export",
-): CarrierTotalRow[] {
-    const sankeySafe = sankey || {}
-    const picked: Array<{
-        key: string
-        label: string
-        mwh: number
-        colorVar: string
-        decalIndex: number
-    }> = []
-    TOTALS_ORDER.forEach((entry, i) => {
-        if (carrier !== "ALL" && carrier !== entry.key) {
-            return
-        }
-        const field = dir === "import" ? entry.imp : entry.exp
-        if (!field) {
-            return
-        }
-        const mwh = num(sankeySafe[field] as number | null | undefined)
-        if (mwh <= 0) {
-            return
-        }
-        picked.push({
-            key: entry.key,
-            label: t(entry.labelKey),
-            mwh,
-            colorVar: entry.colorVar,
-            decalIndex: i,
-        })
-    })
-    const total = picked.reduce((sum, row) => sum + row.mwh, 0)
-    return picked.map((row) => ({
-        ...row,
-        pct: total > 0 ? (row.mwh / total) * 100 : 0,
-    }))
-}
-
-/**
- * TOTALEN: import and export as two horizontal stacked bars, one segment per energy carrier. Every segment
- * carries a decal so the stack is readable without colour; the panel prints the carrier name, its MWh and its
- * % next to the bars.
- */
-export function carrierTotalsOption(
-    sankey: SankeyData | undefined | null,
-    carrier: TotalsCarrier,
-) {
-    const imp = carrierTotals(sankey, carrier, "import")
-    const exp = carrierTotals(sankey, carrier, "export")
-    // ECharts stacks a category axis bottom-up, so listing Export first puts Import on the top row.
-    const cats = ["Export", "Import"]
-    const keys: string[] = []
-    for (const row of [...imp, ...exp]) {
-        if (!keys.includes(row.key)) {
-            keys.push(row.key)
-        }
-    }
-    const fmtMwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    const series = keys.map((key) => {
-        const impRow = imp.find((row) => row.key === key)
-        const expRow = exp.find((row) => row.key === key)
-        const ref = impRow || expRow
-        return {
-            name: ref ? ref.label : key,
-            type: "bar",
-            stack: "totaal",
-            barMaxWidth: 34,
-            itemStyle: {
-                color: cssVar(ref ? ref.colorVar : "--dv-base"),
-                decal: decal(ref ? ref.decalIndex : 0),
-            },
-            data: [expRow ? expRow.mwh : 0, impRow ? impRow.mwh : 0],
-        }
-    })
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: 8, right: 24, top: 14, bottom: 24, containLabel: true },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => fmtMwh(value),
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            name: t("chart.axis.mwhPerYear"),
-            nameTextStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
-            },
-        },
-        yAxis: {
-            type: "category",
-            data: cats,
-            ...axisBase(),
-            splitLine: { show: false },
-        },
-        series: series.length
-            ? series
-            : [{ type: "bar", barMaxWidth: 34, data: [0, 0] }],
-    }
 }
 
 // ================================================================================================================

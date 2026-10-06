@@ -70,5 +70,6 @@ export function ctxOf(data: ResultsView): DimCtx {
         storeTotalAssetFlows: storeTotalAssetFlows(data.assetFlows),
         scopeCarrier: data.scope?.carrier ?? null,
         netOnly: netOnlyScope(data),
+        hasHeat: (data.heatTotals?.length ?? 0) > 0,
     }
 }

@@ -233,15 +233,15 @@
                     label: optLabel(o),
                     iconName: o.icon,
                     on: sameChart && current === o.id,
-                    dead: optDead(dim, o.id),
+                    dead: optDead(dim, o.id, ctx),
                     next: () => pick(dim, o.id, sel, ctx),
                 })),
             })
         }
         return out
     })
-    const deadLabel = (dim: Dim, label: string): string =>
-        tf(dim === "carrier" ? "rc.opt.noData" : "rc.opt.deadView", { label })
+    const deadLabel = (label: string): string =>
+        tf("rc.opt.deadView", { label })
 
     // ---- search ------------------------------------------------------------------------------------------------
     let searchQ = $state("")
@@ -724,7 +724,7 @@
                                 aria-selected={o.on}
                                 aria-disabled={o.dead ? "true" : undefined}
                                 aria-label={o.dead
-                                    ? deadLabel(row.dim, o.label)
+                                    ? deadLabel(o.label)
                                     : o.label}
                                 title={o.dead
                                     ? t("rc.opt.notAvailable")

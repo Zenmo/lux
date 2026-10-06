@@ -43,6 +43,8 @@ export interface DimCtx {
     scopeCarrier: string | null
     /** One metering point, so Profielen has one reading and not two. See `netOnlyScope` in resultsUi.ts. */
     netOnly: boolean
+    /** The selection has heat to show. Where it has none, Warmte is struck through. */
+    hasHeat: boolean
 }
 
 export interface Opt {
@@ -263,10 +265,14 @@ export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
     // ONE METERING POINT, ONE READING (issue #149). A transformer measures the net flow through it, and there
     // is no production or consumption behind that to tell apart — so at a node scope Consumptie/Productie is
     // not offered at all, rather than offered and then drawn empty.
-    return optsFromIds(
-        context.netOnly ? ["imexp"] : ["consprod", "imexp"],
-        PAGE_OPTS,
-    )
+    if (context.netOnly) {
+        return optsFromIds(["imexp"], PAGE_OPTS)
+    }
+    // Import/Export is the net line of electricity. All carriers together have no such line.
+    if (selection.carrier === "ALL") {
+        return optsFromIds(["consprod"], PAGE_OPTS)
+    }
+    return optsFromIds(["consprod", "imexp"], PAGE_OPTS)
 }
 
 /** One row of the Weergave list: a view, and the page inside it when that view has pages. */
@@ -316,7 +322,7 @@ export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
         return out
     }
     for (const view of views) {
-        const dead = optDead("view", view.id)
+        const dead = optDead("view", view.id, context)
         const pages = pagesFor({ ...selection, view: view.id }, context)
         if (pages.length === 0) {
             out.push({
@@ -367,9 +373,8 @@ export function carrierChoicesFor(
     // it, so the cell names that carrier on every chart — not only on the ones whose own table happens to lock
     // one. It stands in front of the switch rather than inside each arm so an arm added later cannot forget it.
     //
-    // A lock, not a list of one: `resolveCarrier` takes a lock before it consults `DEAD_OPTS`, which is what
-    // lets a heat node land on HEAT — struck through wherever it is a CHOICE, since no scope that spans
-    // carriers has a heat series to draw.
+    // A lock, not a list of one: `resolveCarrier` takes a lock before it consults `optDead`, which is what
+    // lets a heat node land on HEAT although a node has no heat bars of its own.
     if (context.scopeCarrier) {
         return {
             opts: [carrierOpt(context.scopeCarrier)],
@@ -398,11 +403,10 @@ export function carrierChoicesFor(
                   }
         case "sankey":
             return { opts: [carrierOpt("ALL")], lock: "ALL" }
-        // Feedback batch 1: Profielen offers all three carriers on every view. Only electricity has a time
-        // series in the payload; the other two are honest empty states rather than an invented curve.
+        // Profielen draws electricity per device, or every carrier next to it. Heat has no profile of its own.
         case "profielen":
             return {
-                opts: ["ELECTRICITY", "HEAT", "ALL"].map(carrierOpt),
+                opts: ["ELECTRICITY", "ALL"].map(carrierOpt),
                 lock: null,
             }
         case "netbelasting":
@@ -430,10 +434,23 @@ export function periodChoicesFor(
             }
         }
         case "aansluitingen":
+            // Heat and all carriers show the engine's own totals per period, and its weeks are the fixed
+            // winter and summer week.
             if (selection.carrier !== "ELECTRICITY") {
                 return {
-                    opts: optsFromIds(["jaar"], PERIOD_OPTS),
-                    lock: "jaar",
+                    opts: optsFromIds(
+                        [
+                            "jaar",
+                            "wWinter",
+                            "wZomer",
+                            "dag",
+                            "nacht",
+                            "weekdagen",
+                            "weekend",
+                        ],
+                        PERIOD_OPTS,
+                    ),
+                    lock: null,
                 }
             }
             return {
@@ -467,17 +484,18 @@ export function periodChoicesFor(
     }
 }
 
-// Two carriers have no data behind them yet. They are drawn, struck through and inert wherever they are
-// offered. They keep their place — a choice that vanishes is one the reader stops looking for — but nothing
-// can land on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
-const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
-    carrier: new Set(["HEAT", "ALL"]),
+// Warmte has nothing to show where the selection has no heat. It is drawn, struck through and inert there.
+// It keeps its place — a choice that vanishes is one the reader stops looking for — but nothing can land on
+// it: not a click, not a hover preview, and not a fall-back when some other dimension moves.
+export function optDead(dimension: Dim, id: string, context: DimCtx): boolean {
+    return dimension === "carrier" && id === "HEAT" && !context.hasHeat
 }
-export function optDead(dimension: Dim, id: string): boolean {
-    return DEAD_OPTS[dimension]?.has(id) ?? false
-}
-const firstAlive = (opts: Opt[], dimension: Dim): Opt | undefined =>
-    opts.find((option) => !optDead(dimension, option.id)) ?? undefined
+const firstAlive = (
+    opts: Opt[],
+    dimension: Dim,
+    context: DimCtx,
+): Opt | undefined =>
+    opts.find((option) => !optDead(dimension, option.id, context)) ?? undefined
 
 export function stateOf(
     dimension: Dim,
@@ -565,11 +583,13 @@ function resolveCarrier(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.carrier != null
         && carrierChoices.opts.some((option) => option.id === selection.carrier)
-        && !optDead("carrier", selection.carrier)
+        && !optDead("carrier", selection.carrier, context)
     return held
         ? selection.carrier
-        : (firstAlive(carrierChoices.opts, "carrier") ?? carrierChoices.opts[0])
-              .id
+        : (
+              firstAlive(carrierChoices.opts, "carrier", context)
+              ?? carrierChoices.opts[0]
+          ).id
 }
 function resolveView(selection: Sel, context: DimCtx): string | null {
     const views = viewsFor(selection, context)
@@ -579,8 +599,10 @@ function resolveView(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.view != null
         && views.some((option) => option.id === selection.view)
-        && !optDead("view", selection.view)
-    return held ? selection.view : (firstAlive(views, "view") ?? views[0]).id
+        && !optDead("view", selection.view, context)
+    return held
+        ? selection.view
+        : (firstAlive(views, "view", context) ?? views[0]).id
 }
 function resolvePage(selection: Sel, context: DimCtx): string | null {
     const pages = pagesFor(selection, context)
@@ -603,12 +625,12 @@ function resolvePeriod(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.period != null
         && periodChoices.opts.some((option) => option.id === selection.period)
-        && !optDead("period", selection.period)
+        && !optDead("period", selection.period, context)
     // Live is never the fall-back, so Profielen opens on the year.
     const fallback = periodChoices.opts.filter((option) => option.id !== "live")
     return held
         ? selection.period
-        : (firstAlive(fallback, "period") ?? periodChoices.opts[0]).id
+        : (firstAlive(fallback, "period", context) ?? periodChoices.opts[0]).id
 }
 
 export function ensure(raw: Sel, context: DimCtx): Sel {
@@ -674,19 +696,19 @@ export function pick(
             next.period = null
         }
     } else if (dimension === "view") {
-        if (optDead("view", id)) {
+        if (optDead("view", id, context)) {
             return selection
         }
         next.view = id
         // PROFIELEN OPENS ON THE YEAR — asked for directly. Live is never a fall-back, so `resolvePeriod`
         // lands on the year on its own. The four peak windows are the zoom you go to next.
     } else if (dimension === "carrier") {
-        if (optDead("carrier", id)) {
+        if (optDead("carrier", id, context)) {
             return selection
         }
         next.carrier = id
     } else {
-        if (optDead("period", id)) {
+        if (optDead("period", id, context)) {
             return selection
         }
         next.period = id
@@ -753,7 +775,7 @@ export function pickViewPage(
     selection: Sel,
     context: DimCtx,
 ): Sel {
-    if (viewId != null && optDead("view", viewId)) {
+    if (viewId != null && optDead("view", viewId, context)) {
         return selection
     }
     const next =

@@ -1,8 +1,11 @@
-import { t } from "./i18n/labels"
+import { t, tf } from "./i18n/labels"
+import type { LabelKey } from "./i18n/labels"
 import {
     peakWeekStartIndex,
     assetFlowLabel,
-    carrierTotals,
+    assetFlowColorVar,
+    co2CarrierColorVar,
+    ecName,
     SANKEY_NODE,
     DAY_FROM_H,
     DAY_TO_H,
@@ -14,7 +17,6 @@ import type {
     NetLoadData,
     AssetFlow,
     DurationCurve,
-    TotalsCarrier,
 } from "./charts.js"
 
 export interface Win {
@@ -461,24 +463,93 @@ export function deviceBars(flows: AssetFlow[] | null | undefined): BarSpec[] {
     ]
 }
 
-export function carrierBars(
-    sankey: SankeyData | null | undefined,
-    carrier: TotalsCarrier,
+/** The bars of one period as the results carry them: the total and each part's share are already made. */
+interface ServedBarPart {
+    kind?: string
+    carrier?: string | null
+    value_MWh?: number
+    share_pct?: number
+}
+export interface ServedPeriodBars {
+    period?: string
+    bars?: ReadonlyArray<{
+        side?: string
+        total_MWh?: number
+        parts?: readonly ServedBarPart[] | null
+    }> | null
+}
+
+/** The menu's period ids, as the results name the same periods. */
+const SERVED_PERIOD: Readonly<Record<string, string>> = {
+    jaar: "year",
+    wWinter: "winterWeek",
+    wZomer: "summerWeek",
+    dag: "daytime",
+    nacht: "nighttime",
+    weekdagen: "weekday",
+    weekend: "weekend",
+}
+const BAR_TITLE: Readonly<Record<string, LabelKey>> = {
+    use: "rc.tot.heatUse",
+    source: "rc.tot.heatSource",
+    import: "common.import",
+    export: "common.export",
+}
+/** A part of a heat bar that is not an energy carrier: its name and its colour. */
+const HEAT_PART: Readonly<Record<string, [LabelKey, string]>> = {
+    spaceHeating: ["rc.tot.spaceHeating", "--dv-cat-5"],
+    hotWater: ["rc.tot.hotWater", "--dv-qual-5"],
+    districtHeatLoss: ["rc.tot.districtHeatLoss", "--dv-qual-8"],
+    districtHeat: [
+        "flow.districtHeatDelivery",
+        assetFlowColorVar("districtHeatDelivery_kW"),
+    ],
+    heatPumpElectricity: [
+        "rc.tot.heatPumpElectricity",
+        assetFlowColorVar("heatPumpElectricityConsumption_kW"),
+    ],
+    ambientHeat: ["rc.tot.ambientHeat", "--dv-qual-2"],
+    electricHeaterElectricity: [
+        "rc.tot.electricHeaterElectricity",
+        "--dv-qual-3",
+    ],
+    solarHeat: [
+        "flow.ptProductionHeat",
+        assetFlowColorVar("ptProductionHeat_kW"),
+    ],
+}
+
+function servedPart(part: ServedBarPart): BarPart {
+    const kind = part.kind ?? ""
+    const carrier = part.carrier ?? ""
+    const heatPart = HEAT_PART[kind]
+    // A fuel and what is lost of it share the fuel's colour. They never stand in the same bar.
+    const label = heatPart
+        ? t(heatPart[0])
+        : kind === "fuelLoss"
+          ? tf("rc.tot.fuelLoss", { carrier: ecName(carrier) })
+          : ecName(carrier)
+    return {
+        label,
+        mwh: part.value_MWh ?? 0,
+        colorVar: heatPart ? heatPart[1] : co2CarrierColorVar(carrier),
+        shareOfBar: part.share_pct ?? 0,
+    }
+}
+
+/** The two bars of heat or of all energy carriers for the chosen period, ready to draw. */
+export function servedBars(
+    periods: readonly ServedPeriodBars[] | null | undefined,
+    period: string | null,
 ): BarSpec[] {
-    const imported = carrierTotals(sankey, carrier, "import").map((row) => ({
-        label: row.label,
-        mwh: row.mwh,
-        colorVar: row.colorVar,
+    const served = (periods || []).find(
+        (candidate) => candidate.period === SERVED_PERIOD[period ?? "jaar"],
+    )
+    return (served?.bars || []).map((bar) => ({
+        title: t(BAR_TITLE[bar.side ?? ""] ?? "common.total"),
+        total_MWh: bar.total_MWh ?? 0,
+        parts: (bar.parts || []).map(servedPart),
     }))
-    const exported = carrierTotals(sankey, carrier, "export").map((row) => ({
-        label: row.label,
-        mwh: row.mwh,
-        colorVar: row.colorVar,
-    }))
-    return [
-        withShares(t("common.import"), imported),
-        withShares(t("common.export"), exported),
-    ]
 }
 
 export function windowBars(stats: NetStats): BarSpec[] {

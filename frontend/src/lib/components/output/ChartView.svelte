@@ -90,13 +90,14 @@
         assetFlowColorVar,
         weekFlowsOption,
         dayFlowsOption,
+        carrierYearBands,
+        carrierWeekBands,
         weekFlowSeries,
         hasWeekFlows,
         drawnYExtent,
         pinnedXWindow,
         type NetLoadMode,
         type WeekSlice,
-        type TotalsCarrier,
         type CostsData,
         type MemberSeries,
     } from "../../charts.js"
@@ -125,7 +126,7 @@
         peakDayStart,
         selfconsBars,
         deviceBars,
-        carrierBars,
+        servedBars,
         windowBars,
         flowLegendRows,
         gridCurveRows,
@@ -310,15 +311,28 @@
             : null
         return w ? w.from * timeStep : 0
     })
-    // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
-    // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
-    // so the two that cannot be drawn say so instead of borrowing the electricity curve.
+    // All energy carriers: the electricity devices, with the other carriers stacked on top of them.
+    const profAllCarriers = $derived(
+        sel.chart === "profielen" && sel.carrier === "ALL",
+    )
+    const yearBands = (kind: "consumption" | "production") =>
+        profAllCarriers ? carrierYearBands(data.carrierProfiles, kind) : []
+    const weekBands = (kind: "consumption" | "production") =>
+        profAllCarriers
+            ? carrierWeekBands(
+                  data.carrierProfiles,
+                  kind,
+                  profShape.side === "summer" ? "summer" : "winter",
+              )
+            : []
+    // The profile is drawn in electricity, or in all carriers together.
     //
     // Unless the scope meters ONE carrier: then its series is in that carrier, and the question is whether the
     // selection stands on it. A heat node's balance is a heat series. The `?? 'ELECTRICITY'` is what keeps this
     // from changing anything at the three scopes that span carriers.
     const profHasSeries = $derived(
-        sel.carrier === (data.scope?.carrier ?? "ELECTRICITY"),
+        profAllCarriers
+            || sel.carrier === (data.scope?.carrier ?? "ELECTRICITY"),
     )
     // ---- the YEAR profile -----------------------------------------------------------------------------------
     // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
@@ -335,7 +349,11 @@
     )
     /** Do the two panels draw the YEAR profile rather than a week slice? */
     const profYearPanels = $derived(profIsYear && profPage === "consprod")
-    const yearFlowsAvailable = $derived(hasYearFlows(data.assetFlows))
+    const yearFlowsAvailable = $derived(
+        hasYearFlows(data.assetFlows)
+            || yearBands("consumption").length > 0
+            || yearBands("production").length > 0,
+    )
     /** Zoom only where the engine kept the full profile — see charts.ts yearFlowsZoomable. */
     const yearZoomable = $derived(
         yearFlowsAvailable && yearFlowsZoomable(data.assetFlows),
@@ -347,12 +365,17 @@
         sel.chart === "profielen"
             && profIsYear
             && profHasSeries
+            && !profAllCarriers
             && (profPage === "consprod"
                 ? yearZoomable && hasYearFlowsDaily(data.assetFlows)
                 : profPage === "imexp"
                   && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
     )
-    const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
+    // The other carriers only have daily values over the year, so all carriers together are drawn per day.
+    const yearDaily = $derived(
+        (profAllCarriers && profIsYear)
+            || (canSwitchYearResolution && !yearQuarterHours),
+    )
     const panelHeading = (label: string): string =>
         yearDaily ? `${label} · ${t("rc.prof.dailyAverages")}` : label
     $effect(() => {
@@ -434,6 +457,7 @@
     const canSplitGc = $derived(
         (data.members?.length ?? 0) > 1
             && profHasSeries
+            && !profAllCarriers
             && !profYearGap
             && !profYearPanels
             && sel.chart === "profielen"
@@ -470,7 +494,11 @@
      * in which case `hasWeekFlows` is false and the old aggregate curve stays.
      */
     const weekFlowsOn = $derived(
-        !profYearPanels && !splitOn && hasWeekFlows(profWeek),
+        !profYearPanels
+            && !splitOn
+            && (hasWeekFlows(profWeek)
+                || weekBands("consumption").length > 0
+                || weekBands("production").length > 0),
     )
     // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
     // the next multi-GC selection would then open split without them asking for it.
@@ -485,11 +513,14 @@
         if (sel.chart !== "aansluitingen") {
             return []
         }
-        if (sel.carrier === "ELECTRICITY" && sel.period !== "jaar") {
-            return windowBars(netStats(bal, timeStep, winSel, maskSel))
+        if (sel.carrier === "HEAT") {
+            return servedBars(data.heatTotals, sel.period)
         }
-        if (sel.carrier === "HEAT" || sel.carrier === "ALL") {
-            return carrierBars(data.sankey, sel.carrier as TotalsCarrier)
+        if (sel.carrier === "ALL") {
+            return servedBars(data.carrierTotals, sel.period)
+        }
+        if (sel.period !== "jaar") {
+            return windowBars(netStats(bal, timeStep, winSel, maskSel))
         }
         return sel.view === "apparaten"
             ? deviceBars(data.assetFlows)
@@ -497,7 +528,9 @@
     })
     const totMax = $derived(Math.max(1e-9, ...totSpecs.map((b) => b.total_MWh)))
     const totWindowStats = $derived(
-        sel.chart === "aansluitingen" && sel.period !== "jaar"
+        sel.chart === "aansluitingen"
+            && sel.carrier === "ELECTRICITY"
+            && sel.period !== "jaar"
             ? netStats(bal, timeStep, winSel, maskSel)
             : null,
     )
@@ -1012,8 +1045,12 @@
                     // different accumulators, so one branch serves both.
                     for (const kind of ["consumption", "production"] as const) {
                         const picked = profYearPanels
-                            ? yearFlowSeries(data.assetFlows, kind)
-                            : weekFlowSeries(profWeek, kind)
+                            ? yearFlowSeries(
+                                  data.assetFlows,
+                                  kind,
+                                  yearBands(kind),
+                              )
+                            : weekFlowSeries(profWeek, kind, weekBands(kind))
                         g[kind === "consumption" ? "dem" : "sol"] = picked.map(
                             (f) => ({
                                 label: assetFlowLabel(f.category as string),
@@ -1174,11 +1211,11 @@
     // Split view: both week panels draw the SAME set of member series, so switching one connection off thins
     // both stacks rather than emptying either of them.
     const yearFlowNames = (kind: "consumption" | "production"): string[] =>
-        yearFlowSeries(data.assetFlows, kind).map((f) =>
+        yearFlowSeries(data.assetFlows, kind, yearBands(kind)).map((f) =>
             assetFlowLabel(f.category as string),
         )
     const weekFlowNames = (kind: "consumption" | "production"): string[] =>
-        weekFlowSeries(profWeek, kind).map((f) =>
+        weekFlowSeries(profWeek, kind, weekBands(kind)).map((f) =>
             assetFlowLabel(f.category as string),
         )
     const PANEL_SERIES: Readonly<Record<string, readonly string[]>> = $derived({
@@ -1244,7 +1281,13 @@
         kind: "consumption" | "production",
     ): Record<string, unknown> {
         if (profYearPanels) {
-            return yearFlowsOption(data.assetFlows, kind, chartRange, yearDaily)
+            return yearFlowsOption(
+                data.assetFlows,
+                kind,
+                chartRange,
+                yearDaily,
+                yearBands(kind),
+            )
         }
         const w0 = profWeekStartH
         if (splitOn) {
@@ -1254,8 +1297,15 @@
         }
         if (weekFlowsOn) {
             return profIsDay
-                ? dayFlowsOption(profWeek, profDayIdx, kind, w0, xWindow)
-                : weekFlowsOption(profWeek, kind, w0, xWindow)
+                ? dayFlowsOption(
+                      profWeek,
+                      profDayIdx,
+                      kind,
+                      w0,
+                      xWindow,
+                      weekBands(kind),
+                  )
+                : weekFlowsOption(profWeek, kind, w0, xWindow, weekBands(kind))
         }
         return profIsDay
             ? daySeriesOption(profWeek, profDayIdx, kind, w0, xWindow)
@@ -1906,16 +1956,7 @@
                     {#if liveProfile}
                         <!-- Live draws no graph yet. -->
                     {:else if !profHasSeries}
-                        <div class="rc-empty" data-testid="prof-carrier-gap">
-                            <p class="rc-empty__title">
-                                {tf("rc.prof.noCarrierSeries", {
-                                    carrier: cellValue("carrier", sel, ctx),
-                                })}
-                            </p>
-                            <p class="rc-empty__note">
-                                {t("rc.prof.noCarrierSeriesNote")}
-                            </p>
-                        </div>
+                        <!-- A selection in another carrier than this scope's draws nothing. -->
                     {:else if profYearGap}
                         <div class="rc-empty" data-testid="prof-year-gap">
                             <p class="rc-empty__title">

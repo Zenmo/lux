@@ -1813,10 +1813,6 @@ export const LABELS = {
         nl: "{name}: € {value} /jaar ({pct}%)",
         en: "{name}: € {value} /year ({pct}%)",
     },
-    "chart.axis.mwhPerYear": {
-        nl: "MWh/jaar",
-        en: "MWh/year",
-    },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
     "period.year.note": {
@@ -4099,10 +4095,6 @@ export const LABELS = {
         nl: "{label} — niet te beantwoorden voor deze selectie",
         en: "{label} — cannot be answered for this selection",
     },
-    "rc.opt.noData": {
-        nl: "{label} — nog geen engine-data",
-        en: "{label} — no engine data yet",
-    },
     "rc.mode.dead": {
         nl: "{label} — niet beschikbaar: nog geen grafieken met data",
         en: "{label} — not available: no charts with data yet",
@@ -4226,14 +4218,6 @@ export const LABELS = {
         nl: "daggemiddelden",
         en: "daily averages",
     },
-    "rc.prof.noCarrierSeries": {
-        nl: "Geen tijdreeks voor {carrier}",
-        en: "No time series for {carrier}",
-    },
-    "rc.prof.noCarrierSeriesNote": {
-        nl: "De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen.",
-        en: "The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier.",
-    },
     "rc.prof.noYearSeries": {
         nl: "Geen jaarreeks voor consumptie en productie",
         en: "No year series for consumption and production",
@@ -4274,6 +4258,42 @@ export const LABELS = {
     "rc.tot.returnedToGrid": {
         nl: "Teruggeleverd aan het net",
         en: "Returned to the grid",
+    },
+    "rc.tot.heatUse": {
+        nl: "Gebruik",
+        en: "Use",
+    },
+    "rc.tot.heatSource": {
+        nl: "Bron",
+        en: "Source",
+    },
+    "rc.tot.spaceHeating": {
+        nl: "Ruimteverwarming",
+        en: "Space heating",
+    },
+    "rc.tot.hotWater": {
+        nl: "Warm water",
+        en: "Hot water",
+    },
+    "rc.tot.fuelLoss": {
+        nl: "{carrier} verliezen",
+        en: "{carrier} losses",
+    },
+    "rc.tot.districtHeatLoss": {
+        nl: "Warmtenet verliezen",
+        en: "District heating losses",
+    },
+    "rc.tot.heatPumpElectricity": {
+        nl: "Stroom voor warmtepomp",
+        en: "Electricity for heat pump",
+    },
+    "rc.tot.ambientHeat": {
+        nl: "Warmte uit omgeving",
+        en: "Heat from surroundings",
+    },
+    "rc.tot.electricHeaterElectricity": {
+        nl: "Stroom voor elektrische kachel",
+        en: "Electricity for electric heater",
     },
     "rc.tot.windowNote": {
         nl: "Gesommeerd over {what}: {hours} uur uit de kwartierreeks van de netto elektriciteitsbalans.",
