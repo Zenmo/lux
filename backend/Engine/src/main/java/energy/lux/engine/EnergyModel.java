@@ -1,9 +1,9 @@
 package energy.lux.engine;
+
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
-
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
@@ -127,9 +127,11 @@ public class EnergyModel extends Agent {
      */
     public final NationalEnergyMarket nationalEnergyMarket = f_createNationalEnergyMarket();
 
-    /** Back-reference wiring for the {@link #nationalEnergyMarket} field default: the market reads
+    /**
+     * Back-reference wiring for the {@link #nationalEnergyMarket} field default: the market reads
      *  {@code energyModel.pp_dayAheadElectricityPricing_eurpMWh} when its price updates, so it needs its owner.
-     *  Safe from a field initializer — the market only STORES the reference here, it reads nothing yet. */
+     *  Safe from a field initializer — the market only STORES the reference here, it reads nothing yet.
+     */
     private NationalEnergyMarket f_createNationalEnergyMarket() {
         NationalEnergyMarket market = new NationalEnergyMarket();
         market.energyModel = this;
@@ -385,9 +387,12 @@ public class EnergyModel extends Agent {
     // @author: Gillis
     public boolean b_parallelizeGridConnections;
     public double p_tempForecastTime_h;
-    @JsonIgnore public TextFile p_truckTripsCsv;
-    @JsonIgnore public TextFile p_householdTripsCsv;
-    @JsonIgnore public TextFile p_cookingPatternCsv;
+    @JsonIgnore
+    public TextFile p_truckTripsCsv;
+    @JsonIgnore
+    public TextFile p_householdTripsCsv;
+    @JsonIgnore
+    public TextFile p_cookingPatternCsv;
     public J_AVGC_data avgc_data;
     // Schakelaar om optionele visualisatie-agent te creëren.
     //
@@ -453,7 +458,9 @@ public class EnergyModel extends Agent {
     // I_HeatingManagement x =
     // c_defaultHeatingStrategies.get(t).getDeclaredConstructor(GridConnection.class,
     // OL_GridConnectionHeatingType.class).newInstance(gc, heatingType);
-    @JsonIgnore public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>, Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies = new LinkedHashMap<>();
+    @JsonIgnore
+    public LinkedHashMap<Triple<OL_GridConnectionHeatingType, Boolean, Boolean>, Class<? extends I_HeatingManagement>> c_defaultHeatingStrategies =
+            new LinkedHashMap<>();
 
     // ---- AdditionalClassCode ----
     public OL_ResultScope getScope() {
@@ -966,12 +973,14 @@ public class EnergyModel extends Agent {
     }
 
     public void f_resetAnnualValues() {
-        v_rapidRunData.resetAccumulators(
-                v_liveData.activeEnergyCarriers,
-                v_liveData.activeConsumptionEnergyCarriers,
-                // f_initializeAccumulators();
-                v_liveData.activeProductionEnergyCarriers
-        );
+        if (v_rapidRunData != null) {
+            v_rapidRunData.resetAccumulators(
+                    v_liveData.activeEnergyCarriers,
+                    v_liveData.activeConsumptionEnergyCarriers,
+                    // f_initializeAccumulators();
+                    v_liveData.activeProductionEnergyCarriers
+            );
+        }
         // Others
         // acc_totalDLRfactor_f.reset();
     }
@@ -1301,8 +1310,7 @@ public class EnergyModel extends Agent {
         return gc;
     }
 
-    public EnergyCoop f_addEnergyCoop(
-            ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
+    public EnergyCoop f_addEnergyCoop(ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
         // Add energyCoop
         EnergyCoop energyCoop = add_pop_energyCoops();
         energyCoop.p_actorID = actorId;
@@ -1731,7 +1739,16 @@ public class EnergyModel extends Agent {
         traceln("The simulation has been looped.");
     }
 
-    void f_clearAllLiveDatasets() {
+    public void f_resetLiveSimulation() {
+        v_timeStepsElapsed = 0;
+        if (p_timeVariables != null && p_timeParameters != null) {
+            p_timeVariables.updateTimeVariables(0, p_timeParameters);
+        }
+        f_clearAllLiveDatasets();
+        f_resetAnnualValues();
+    }
+
+    public void f_clearAllLiveDatasets() {
         // Note: We don't call createNewLiveDataSets on the LiveData, that creates new references which
         // would require the results UI to reload.
         // Energy Model

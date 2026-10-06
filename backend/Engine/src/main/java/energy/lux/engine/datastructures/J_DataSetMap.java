@@ -1,9 +1,9 @@
 package energy.lux.engine.datastructures;
+
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
-
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
@@ -63,6 +63,14 @@ public class J_DataSetMap<E extends Enum<E>> implements Serializable {
             throw new RuntimeException(String.format("This dataset has not been initialized for option %s", key));
         }
         return dataset;
+    }
+
+    public DataSet getOrNull(E key) {
+        return datasetArray[key.ordinal()];
+    }
+
+    public boolean containsKey(E key) {
+        return datasetArray[key.ordinal()] != null;
     }
 
     public void put(E key, DataSet ds) {

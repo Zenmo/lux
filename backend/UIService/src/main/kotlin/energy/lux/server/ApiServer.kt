@@ -15,6 +15,11 @@ import energy.lux.endpoints.EnergyHubGetEndpoint
 import energy.lux.endpoints.EnergyHubPostEndpoint
 import energy.lux.endpoints.FilterCoopPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
+import energy.lux.endpoints.LivePauseEndpoint
+import energy.lux.endpoints.LiveRestartEndpoint
+import energy.lux.endpoints.LiveSpeedEndpoint
+import energy.lux.endpoints.LiveStartEndpoint
+import energy.lux.endpoints.LiveStateEndpoint
 import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ResultsEndpoint
@@ -24,6 +29,7 @@ import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.endpoints.ValuesEndpoint
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
+import kotlinx.serialization.json.Json
 import org.http4k.core.ContentType
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
@@ -118,6 +124,11 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, FilterCoopPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ScenarioSavePostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveStartEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LivePauseEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveSpeedEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveRestartEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveStateEndpoint()),
                 orElse bind fallback,
             )
         )
@@ -136,7 +147,15 @@ private fun sessionHandler(
     if (dataset.isNullOrBlank()) {
         Response(Status.BAD_REQUEST).body("""{"error":"missing dataset parameter"}""")
     } else {
-        handle(sessions.getSession(dataset), request)
+        try {
+            handle(sessions.getSession(dataset), request)
+        } catch (e: Exception) {
+            if (e.message?.contains("Unknown dataset") == true) {
+                Response(Status.NOT_FOUND).body("""{"error":${Json.encodeToString(e.message)}}""")
+            } else {
+                throw e
+            }
+        }
     }
 }
 

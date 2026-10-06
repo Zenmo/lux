@@ -18,6 +18,8 @@ dependencies {
 
     implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
 
+    implementation(libs.kotlinx.coroutines.core)
+
     implementation(platform(libs.http4k.bom))
     implementation(libs.http4k.core)
     implementation(libs.http4k.server.netty)
@@ -28,11 +30,13 @@ dependencies {
 
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation(libs.kotlinx.coroutines.test)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("kotlinx.coroutines.stacktrace.recovery", "false")
     // The catalog/scenario tests build full demo models, same as the anchor gate. Inherited from
     // merged's single test task, which gave every test class this heap and its own JVM.
     maxHeapSize = "6g"

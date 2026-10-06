@@ -40,10 +40,12 @@ constructor(
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val label: String,
-) {
+) : AutoCloseable {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
     @JvmField val customGcs = CustomGcService()
+
+    @JvmField val liveSimulation = LiveSimulation(em, dataset)
 
     private val resultsMapper = ResultsMapper()
 
@@ -76,35 +78,38 @@ constructor(
         recompute: Boolean,
         coopId: String? = null,
     ): ValuesResult = synchronized(this) {
-        val requestedScenarioUUID = request.scenarioUUID
-        if (!requestedScenarioUUID.isNullOrBlank()) {
-            val uuid = UUID.fromString(requestedScenarioUUID)
-            val selected = catalog.scenarios().getScenarioByUUID(uuid)
-                ?: throw IllegalArgumentException("Unknown scenarioUUID: $requestedScenarioUUID")
-            scenarioUUID = selected.scenarioUUID.toString()
-            em = catalog.applyScenarioByUUID(uuid, em)
-        }
-        if (request.values.isNotEmpty()) {
-            // CATALOGUE order, not the request's: one input's reader counts over what another has just
-            // changed (rooftop PV before the home batteries whose denominator is houses-with-PV). The
-            // catalogue holds that order; a loop over the request map would not have it.
-            for (d in catalog.inputObjects) {
-                val value = request.values[d.id()] ?: continue
-                catalog.applyValue(em, d.id(), value, coopId)
+        liveSimulation.whilePaused {
+            val requestedScenarioUUID = request.scenarioUUID
+            if (!requestedScenarioUUID.isNullOrBlank()) {
+                val uuid = UUID.fromString(requestedScenarioUUID)
+                val selected = catalog.scenarios().getScenarioByUUID(uuid)
+                    ?: throw IllegalArgumentException("Unknown scenarioUUID: $requestedScenarioUUID")
+                scenarioUUID = selected.scenarioUUID.toString()
+                em = catalog.applyScenarioByUUID(uuid, em)
+                liveSimulation.energyModel = em
             }
-            markCustom()
-        }
-        if (!recompute) {
-            ValuesResult.Applied(
-                ValuesAppliedResponse(
-                    scenarioUUID = scenarioUUID,
-                    values = catalog.currentValues(em, coopId),
-                    ranges = catalog.currentRanges(em, coopId).mapValues { it.value.toList() },
+            if (request.values.isNotEmpty()) {
+                // CATALOGUE order, not the request's: one input's reader counts over what another has just
+                // changed (rooftop PV before the home batteries whose denominator is houses-with-PV). The
+                // catalogue holds that order; a loop over the request map would not have it.
+                for (d in catalog.inputObjects) {
+                    val value = request.values[d.id()] ?: continue
+                    catalog.applyValue(em, d.id(), value, coopId)
+                }
+                markCustom()
+            }
+            if (!recompute) {
+                ValuesResult.Applied(
+                    ValuesAppliedResponse(
+                        scenarioUUID = scenarioUUID,
+                        values = catalog.currentValues(em, coopId),
+                        ranges = catalog.currentRanges(em, coopId).mapValues { it.value.toList() },
+                    )
                 )
-            )
-        } else {
-            em.f_runRapidSimulation()
-            ValuesResult.Recomputed(getResults())
+            } else {
+                em.f_runRapidSimulation()
+                ValuesResult.Recomputed(getResults())
+            }
         }
     }
 
@@ -214,23 +219,25 @@ constructor(
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
         val (results, memberSlicesArray) = synchronized(this) {
-            val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
-            val members = memberIds.distinct().map {
-                byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
-            }
-            require(members.size >= 2) {
-                "energy coop needs at least 2 grid connections, got ${members.size}"
-            }
-            val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID)
-            try {
-                resultsOfCoop(coop, members)
-            } finally {
-                // Leave no trace, the same two steps `RapidRunSerializer.coopDetailMap` takes: remove the coop
-                // from the population (which also reverses `gc.c_parentCoops`) AND from `c_actors`, which
-                // `onCreate` fills and nothing ever reads — so this affects no result, it only stops repeated
-                // building-total reads from piling up on a long-running server.
-                em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
-                em.c_actors.remove(coop)
+            liveSimulation.whilePaused {
+                val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
+                val members = memberIds.distinct().map {
+                    byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
+                }
+                require(members.size >= 2) {
+                    "energy coop needs at least 2 grid connections, got ${members.size}"
+                }
+                val coop = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID)
+                try {
+                    resultsOfCoop(coop, members)
+                } finally {
+                    // Leave no trace, the same two steps `RapidRunSerializer.coopDetailMap` takes: remove the coop
+                    // from the population (which also reverses `gc.c_parentCoops`) AND from `c_actors`, which
+                    // `onCreate` fills and nothing ever reads — so this affects no result, it only stops repeated
+                    // building-total reads from piling up on a long-running server.
+                    em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
+                    em.c_actors.remove(coop)
+                }
             }
         }
         val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
@@ -416,36 +423,38 @@ constructor(
      */
     open fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
         synchronized(this) {
-            val receiving = CapacitySharingCatalog.requireGc(em, request.receivingId)
-            val sending = CapacitySharingCatalog.requireGc(em, request.sendingId)
-            val arrays = CapacitySharingEffects.constructCapacitySharingArrays(
-                request.weekStart_h, request.weekEnd_h, request.weekCapacity_kW,
-                request.weekendDistinction,
-                request.weekendStart_h, request.weekendEnd_h, request.weekendCapacity_kW,
-            )
-            val check = CapacitySharingEffects.checkCapacitySharingContract(
-                receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
-            )
-            if (!check.ok()) throw CapacityCheckFailedException(check.message() ?: "contract does not fit")
-            CapacitySharingEffects.setCapacitySharingContract(
-                em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
-            )
-            val contract = CapacitySharingContract(
-                receivingId = receiving.p_gridConnectionID,
-                sendingId = sending.p_gridConnectionID,
-                deliveryOrFeedin = request.deliveryOrFeedin,
-                mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[request.deliveryOrFeedin],
-                weekendDistinction = request.weekendDistinction,
-                weekCapacities_kW = arrays[0].toList(),
-                weekendCapacities_kW = arrays[1].toList(),
-            )
-            markCustom()
-            em.f_runRapidSimulation()
-            CapacitySharingMutation(
-                state = CapacitySharingMapper.state(em),
-                contract = contract,
-                results = resultsMapper.toResults(em, scenarioUUID),
-            )
+            liveSimulation.whilePaused {
+                val receiving = CapacitySharingCatalog.requireGc(em, request.receivingId)
+                val sending = CapacitySharingCatalog.requireGc(em, request.sendingId)
+                val arrays = CapacitySharingEffects.constructCapacitySharingArrays(
+                    request.weekStart_h, request.weekEnd_h, request.weekCapacity_kW,
+                    request.weekendDistinction,
+                    request.weekendStart_h, request.weekendEnd_h, request.weekendCapacity_kW,
+                )
+                val check = CapacitySharingEffects.checkCapacitySharingContract(
+                    receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
+                )
+                if (!check.ok()) throw CapacityCheckFailedException(check.message() ?: "contract does not fit")
+                CapacitySharingEffects.setCapacitySharingContract(
+                    em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
+                )
+                val contract = CapacitySharingContract(
+                    receivingId = receiving.p_gridConnectionID,
+                    sendingId = sending.p_gridConnectionID,
+                    deliveryOrFeedin = request.deliveryOrFeedin,
+                    mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[request.deliveryOrFeedin],
+                    weekendDistinction = request.weekendDistinction,
+                    weekCapacities_kW = arrays[0].toList(),
+                    weekendCapacities_kW = arrays[1].toList(),
+                )
+                markCustom()
+                em.f_runRapidSimulation()
+                CapacitySharingMutation(
+                    state = CapacitySharingMapper.state(em),
+                    contract = contract,
+                    results = resultsMapper.toResults(em, scenarioUUID),
+                )
+            }
         }
 
     /**
@@ -454,13 +463,15 @@ constructor(
      * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
      */
     open fun clearCapacitySharingContracts(): CapacitySharingMutation = synchronized(this) {
-        CapacitySharingEffects.removeAllCapacitySharingContracts(em)
-        markCustom()
-        em.f_runRapidSimulation()
-        CapacitySharingMutation(
-            state = CapacitySharingMapper.state(em),
-            results = resultsMapper.toResults(em, scenarioUUID),
-        )
+        liveSimulation.whilePaused {
+            CapacitySharingEffects.removeAllCapacitySharingContracts(em)
+            markCustom()
+            em.f_runRapidSimulation()
+            CapacitySharingMutation(
+                state = CapacitySharingMapper.state(em),
+                results = resultsMapper.toResults(em, scenarioUUID),
+            )
+        }
     }
 
     open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
@@ -468,31 +479,33 @@ constructor(
     }
 
     open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
-        var touchedId: String? = null
-        var applied: List<String> = emptyList()
-        when (request.action) {
-            "add" -> touchedId = addCustomGc(request)
-            "remove" -> {
-                val id = request.id ?: throw IllegalArgumentException("remove needs an id")
-                if (!customGcs.remove(em, id)) {
-                    throw IllegalArgumentException("not a custom energy asset: $id")
+        liveSimulation.whilePaused {
+            var touchedId: String? = null
+            var applied: List<String> = emptyList()
+            when (request.action) {
+                "add" -> touchedId = addCustomGc(request)
+                "remove" -> {
+                    val id = request.id ?: throw IllegalArgumentException("remove needs an id")
+                    if (!customGcs.remove(em, id)) {
+                        throw IllegalArgumentException("not a custom energy asset: $id")
+                    }
                 }
-            }
-            "removeAll" -> customGcs.removeAll(em)
-            "apply" -> {
-                val id = request.id ?: throw IllegalArgumentException("apply needs an id")
-                if (customGcs.kindOf(em, id) == null) {
-                    throw IllegalArgumentException("not a custom energy asset: $id")
+                "removeAll" -> customGcs.removeAll(em)
+                "apply" -> {
+                    val id = request.id ?: throw IllegalArgumentException("apply needs an id")
+                    if (customGcs.kindOf(em, id) == null) {
+                        throw IllegalArgumentException("not a custom energy asset: $id")
+                    }
+                    applied = customGcs.apply(em, id, request.values)
+                    touchedId = id
                 }
-                applied = customGcs.apply(em, id, request.values)
-                touchedId = id
+                else -> throw IllegalArgumentException(
+                    "unknown action: ${request.action} (use add|remove|removeAll|apply)"
+                )
             }
-            else -> throw IllegalArgumentException(
-                "unknown action: ${request.action} (use add|remove|removeAll|apply)"
-            )
+            markCustom()
+            customGcResponse(touchedId).copy(applied = applied)
         }
-        markCustom()
-        customGcResponse(touchedId).copy(applied = applied)
     }
 
     private fun addCustomGc(request: CustomGcRequest): String {
@@ -554,27 +567,29 @@ constructor(
      * See [energy.lux.endpoints.CompanyPostEndpoint].
      */
     open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = synchronized(this) {
-        val id = request.id
-        if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
-        val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
-            ?: throw IllegalArgumentException("unknown gridConnection: $id")
+        liveSimulation.whilePaused {
+            val id = request.id
+            if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
+            val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
+                ?: throw IllegalArgumentException("unknown gridConnection: $id")
 
-        val inputId = request.inputId
-        val tripConfig = request.tripConfig
-        var tripResult: TripConfigResult? = null
-        when {
-            inputId != null && tripConfig == null -> {
-                val value = request.value ?: throw IllegalArgumentException("$inputId has no value")
-                if (catalog.company().applyValue(em, inputId, value, gridConnection)) markCustom()
+            val inputId = request.inputId
+            val tripConfig = request.tripConfig
+            var tripResult: TripConfigResult? = null
+            when {
+                inputId != null && tripConfig == null -> {
+                    val value = request.value ?: throw IllegalArgumentException("$inputId has no value")
+                    if (catalog.company().applyValue(em, inputId, value, gridConnection)) markCustom()
+                }
+                tripConfig != null && inputId == null -> tripResult = applyTripConfig(gridConnection, tripConfig)
+                else -> throw IllegalArgumentException("send one change per request: an inputId with its value, or a tripConfig")
             }
-            tripConfig != null && inputId == null -> tripResult = applyTripConfig(gridConnection, tripConfig)
-            else -> throw IllegalArgumentException("send one change per request: an inputId with its value, or a tripConfig")
-        }
 
-        CompanyUpdateResponse(
-            company = CompanyMapper.toResponse(catalog.company(), em, gridConnection),
-            appliedTripConfig = tripResult,
-        )
+            CompanyUpdateResponse(
+                company = CompanyMapper.toResponse(catalog.company(), em, gridConnection),
+                appliedTripConfig = tripResult,
+            )
+        }
     }
 
     private fun applyTripConfig(
@@ -702,16 +717,18 @@ constructor(
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureFilterCoop(ids: List<String>): String = synchronized(this) {
-        val byId = em.f_getAllGridConnections().associateBy { it.p_gridConnectionID }
-        val members = ids.distinct().map {
-            byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
+        liveSimulation.whilePaused {
+            val byId = em.f_getAllGridConnections().associateBy { it.p_gridConnectionID }
+            val members = ids.distinct().map {
+                byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
+            }
+            require(members.size >= 2) {
+                "a coop needs at least 2 grid connections, got ${members.size}"
+            }
+            // The old coop comes off first, so the model never carries two.
+            removeCustomCoop()
+            em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID).p_uid
         }
-        require(members.size >= 2) {
-            "a coop needs at least 2 grid connections, got ${members.size}"
-        }
-        // The old coop comes off first, so the model never carries two.
-        removeCustomCoop()
-        em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID).p_uid
     }
 
     /**
@@ -720,7 +737,9 @@ constructor(
      * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
      */
     open fun clearFilterCoop(): Unit = synchronized(this) {
-        removeCustomCoop()
+        liveSimulation.whilePaused {
+            removeCustomCoop()
+        }
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
@@ -733,11 +752,13 @@ constructor(
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
-        // The old coop comes off first, so the model never carries two. That does mean a refused hub takes
-        // the previous one down with it, which is the price of the one-coop rule.
-        removeCustomCoop()
-        energyHub.configure(em, ids)
-        energyHubState()
+        liveSimulation.whilePaused {
+            // The old coop comes off first, so the model never carries two. That does mean a refused hub takes
+            // the previous one down with it, which is the price of the one-coop rule.
+            removeCustomCoop()
+            energyHub.configure(em, ids)
+            energyHubState()
+        }
     }
 
     /**
@@ -753,8 +774,10 @@ constructor(
      * Only ever because the interface asked; a model swap no longer needs it.
      */
     open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
-        removeCustomCoop()
-        energyHubState()
+        liveSimulation.whilePaused {
+            removeCustomCoop()
+            energyHubState()
+        }
     }
 
     private fun energyHubState(): EnergyHubState {
@@ -1070,6 +1093,10 @@ constructor(
         } catch (_: RuntimeException) {
             null
         }
+    }
+
+    override fun close() {
+        liveSimulation.close()
     }
 
     private companion object {

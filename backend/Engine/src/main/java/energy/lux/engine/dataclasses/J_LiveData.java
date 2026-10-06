@@ -1,8 +1,8 @@
 package energy.lux.engine.dataclasses;
+
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
-
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.datastructures.*;
@@ -216,32 +216,55 @@ public class J_LiveData {
    * Used by the 'looping' live simulation.
    */
     public void resetLiveDatasets() {
-        for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-            if (dsm_liveDemand_kW.get(EC) != null) {
-                dsm_liveDemand_kW.get(EC).reset();
+        if (activeConsumptionEnergyCarriers != null) {
+            for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
+                DataSet ds = dsm_liveDemand_kW.getOrNull(EC);
+                if (ds != null) {
+                    ds.reset();
+                }
             }
         }
 
-        for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-            if (dsm_liveSupply_kW.get(EC) != null) {
-                dsm_liveSupply_kW.get(EC).reset();
+        if (activeProductionEnergyCarriers != null) {
+            for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
+                DataSet ds = dsm_liveSupply_kW.getOrNull(EC);
+                if (ds != null) {
+                    ds.reset();
+                }
             }
         }
 
-        for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
-            // First add missing assetFlow datasets if there are any
-            if (dsm_liveAssetFlows_kW.get(AC) != null) {
-                dsm_liveAssetFlows_kW.get(AC).reset();
+        if (assetsMetaData != null && assetsMetaData.activeAssetFlows != null) {
+            for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
+                // First add missing assetFlow datasets if there are any
+                DataSet ds = dsm_liveAssetFlows_kW.getOrNull(AC);
+                if (ds != null) {
+                    ds.reset();
+                }
             }
         }
 
-        data_totalDemand_kW.reset();
-        data_totalSupply_kW.reset();
-        data_liveElectricityBalance_kW.reset();
-        data_gridCapacityDemand_kW.reset();
-        data_gridCapacitySupply_kW.reset();
+        if (data_totalDemand_kW != null) {
+            data_totalDemand_kW.reset();
+        }
+        if (data_totalSupply_kW != null) {
+            data_totalSupply_kW.reset();
+        }
+        if (data_liveElectricityBalance_kW != null) {
+            data_liveElectricityBalance_kW.reset();
+        }
+        if (data_gridCapacityDemand_kW != null) {
+            data_gridCapacityDemand_kW.reset();
+        }
+        if (data_gridCapacitySupply_kW != null) {
+            data_gridCapacitySupply_kW.reset();
+        }
 
-        data_batteryStoredEnergyLiveWeek_MWh.reset();
-        data_batterySOC_fr.reset();
+        if (data_batteryStoredEnergyLiveWeek_MWh != null) {
+            data_batteryStoredEnergyLiveWeek_MWh.reset();
+        }
+        if (data_batterySOC_fr != null) {
+            data_batterySOC_fr.reset();
+        }
     }
 }
