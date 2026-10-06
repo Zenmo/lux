@@ -304,6 +304,48 @@ class ApiServerTest {
     }
 
     @Test
+    fun geoServesGridNodesThroughTheirMapObject() {
+        // A grid node is on the map where its map object is. By default that object has no shape, and the
+        // map draws the node itself. A shape that a project gave travels with the node. A grid node without
+        // a map object is not on the map.
+        val em = EnergyModel()
+
+        val placed = em.add_pop_gridNodes()
+        placed.p_gridNodeID = "GN-PLACED"
+        val position = em.add_pop_GIS_Objects()
+        position.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        position.p_latitude = 52.5
+        position.p_longitude = 4.5
+        position.containedGridNodes.add(placed)
+        placed.gisObject = position
+
+        val shown = em.add_pop_gridNodes()
+        shown.p_gridNodeID = "GN-SHOWN"
+        val shape = em.add_pop_GIS_Objects()
+        shape.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        shape.p_latitude = 52.0
+        shape.p_longitude = 4.0
+        shape.p_GISRegion_coords = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
+        shape.containedGridNodes.add(shown)
+        shown.gisObject = shape
+
+        val unplaced = em.add_pop_gridNodes()
+        unplaced.p_gridNodeID = "GN-UNPLACED"
+        unplaced.p_latitude = 52.0
+        unplaced.p_longitude = 4.0
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+
+        assertTrue(
+            body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null}"""),
+            "a position without a shape",
+        )
+        assertTrue(body.contains("GN-SHOWN"))
+        assertTrue(body.contains("\"polygon\":[[52.1,4.0],[51.9,4.1],[51.9,3.9]]"), "the shape travels with the node")
+        assertTrue(!body.contains("GN-UNPLACED"), "a grid node without a map object is not drawn")
+    }
+
+    @Test
     fun getScopeWithoutIdIsBadRequest() {
         val handler = createHandler(testSessionService(EnergyModel()))
 

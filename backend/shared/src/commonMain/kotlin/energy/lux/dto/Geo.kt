@@ -42,7 +42,11 @@ data class GeoGridNode(
     val lat: Double,
     val lon: Double,
     val parentId: String?,
-)
+    val polygon: List<List<Double>>? = null,
+) {
+    /** JS interop */
+    val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+}
 
 @JsExport
 @Serializable
