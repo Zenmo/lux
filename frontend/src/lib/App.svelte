@@ -66,6 +66,7 @@
     import {
         type FilterId,
         activeKey,
+        activeLabelKey,
         applyFilters,
         buildFacts,
         filterDef,
@@ -1033,13 +1034,7 @@
     )
     /** What the group results are named after: the active filters, in the order they were turned on. */
     const filterSummary = $derived(
-        activeFilters
-            .map((filter) =>
-                filter.arg
-                    ? `${t(filterDef(filter.id).labelKey)}: ${filter.arg}`
-                    : t(filterDef(filter.id).labelKey),
-            )
-            .join(" + "),
+        activeFilters.map((filter) => t(activeLabelKey(filter))).join(" + "),
     )
 
     /**
@@ -3036,7 +3031,7 @@
             commitFilters([...activeFilters], true)
         }}
         typeCensus={presence.types}
-        total={gcFacts.length}
+        total={presence.total}
         errorText={filterError}
         promptText={filterPrompt}
         awaitingLoop={awaitingGridLoop}
