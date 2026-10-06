@@ -3,9 +3,8 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.scenarios.ScenarioManager;
+import energy.lux.uiservices.scenarios.ScenarioManagerFactory;
 import energy.lux.uplux.UserScenarioRepository;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 @lombok.Builder
 public class InputCatalogFactory {
@@ -15,29 +14,24 @@ public class InputCatalogFactory {
         InputCatalog create(ProjectSettings project, ScenarioManager scenarios, MainInterfaceInputs mainInterface, CompanyInputs company);
     }
 
-    @FunctionalInterface
-    public interface ScenarioManagerConstructor {
-        ScenarioManager create(EnergyModel em, ProjectSettings project, UserScenarioRepository userScenarioRepository);
-    }
-
     @lombok.NonNull
     private final ProjectSettings project;
     private final UserScenarioRepository userScenarioRepository;
     @lombok.Builder.Default
     private final CatalogConstructor catalog = InputCatalog::new;
     @lombok.Builder.Default
-    private final Function<EnergyModel, MainInterfaceInputs> mainInterfaceInputs = MainInterfaceInputs::new;
+    private final MainInterfaceInputsFactory mainInterfaceInputs = MainInterfaceInputsFactory.builder().build();
     @lombok.Builder.Default
-    private final ScenarioManagerConstructor scenarios = ScenarioManager::new;
+    private final ScenarioManagerFactory scenarios = new ScenarioManagerFactory();
     @lombok.Builder.Default
-    private final Supplier<CompanyInputs> companyInputs = CompanyInputs::new;
+    private final CompanyInputsFactory companyInputs = new CompanyInputsFactory();
 
     public InputCatalog createInputCatalog(EnergyModel em) {
         return this.catalog.create(
                 this.project,
                 this.scenarios.create(em, this.project, this.userScenarioRepository),
-                this.mainInterfaceInputs.apply(em),
-                this.companyInputs.get()
+                this.mainInterfaceInputs.create(em),
+                this.companyInputs.create()
         );
     }
 }

@@ -18,7 +18,7 @@ import energy.lux.loader.User;
 import energy.lux.service.ResultsScopeRequest;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
-import energy.lux.uiservices.inputs.CompanyInputs;
+import energy.lux.uiservices.inputs.CompanyInputsFactory;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
 
@@ -79,7 +79,7 @@ public class GroupContractResultsTest {
         assertNotNull(withoutOwnData, "the demo needs a company without own data");
 
         double installed_kWp = CompanyPVUtil.companyPV_kWp(withRoof);
-        assertTrue(new CompanyInputs().applyValue(em, "sl_rooftopPVCompany", installed_kWp + 500, withRoof));
+        assertTrue(new CompanyInputsFactory().create().applyValue(em, "sl_rooftopPVCompany", installed_kWp + 500, withRoof));
         em.f_runRapidSimulation();
     }
 

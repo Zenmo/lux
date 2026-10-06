@@ -6,7 +6,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.Loader;
-import energy.lux.uiservices.inputs.CompanyInputs;
+import energy.lux.uiservices.inputs.CompanyInputsFactory;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
 import java.util.Map;
@@ -34,7 +34,7 @@ public class VehicleMixConversionTest {
                 .createInputCatalog(em);
 
         GCUtility company = em.UtilityConnections.stream().filter(gc -> gc.v_isActive).findFirst().orElseThrow();
-        new CompanyInputs().applyValue(em, "sl_petroleumFuelCarsCompany", 10, company);
+        new CompanyInputsFactory().create().applyValue(em, "sl_petroleumFuelCarsCompany", 10, company);
         assertEquals(10, countCars(company));
         assertEquals(100.0, catalog.currentValues(em, null).get("company_cars_petroleum_pct"), 0.5);
 

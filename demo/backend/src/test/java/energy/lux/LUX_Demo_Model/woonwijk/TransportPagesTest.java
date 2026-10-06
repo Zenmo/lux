@@ -10,7 +10,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.loader.Loader;
 import energy.lux.mapper.CatalogMapper;
-import energy.lux.uiservices.inputs.CompanyInputs;
+import energy.lux.uiservices.inputs.CompanyInputsFactory;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
 import java.util.LinkedHashMap;
@@ -44,7 +44,7 @@ public class TransportPagesTest {
                 "no company vehicles, so no company Transport pages: " + before.keySet());
 
         GCUtility company = em.UtilityConnections.stream().filter(gc -> gc.v_isActive).findFirst().orElseThrow();
-        new CompanyInputs().applyValue(em, "sl_petroleumFuelCarsCompany", 10, company);
+        new CompanyInputsFactory().create().applyValue(em, "sl_petroleumFuelCarsCompany", 10, company);
 
         Map<String, List<String>> after = mobilityGroups(catalog, em);
         assertEquals(
