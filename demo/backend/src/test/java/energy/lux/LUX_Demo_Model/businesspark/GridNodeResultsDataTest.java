@@ -8,19 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.Co2Carrier;
+import energy.lux.dto.Co2CarrierDto;
 import energy.lux.dto.ResultsData;
 import energy.lux.dto.ResultsScope;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.service.ResultsScopeRequest;
 import energy.lux.service.SimulationSession;
+import energy.lux.uiservices.charts.Co2Chart;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
-import energy.lux.uiservices.results.RapidRunSerializer;
 
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeAll;
@@ -110,9 +110,7 @@ public class GridNodeResultsDataTest {
         GridNode node = aNodeWithCapacity();
         OL_EnergyCarriers expectedCarrier = node.p_energyCarrier == OL_EnergyCarriers.HEAT
                 ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
-        ZeroAccumulator balance = RapidRunSerializer.nodeBalanceAcc(node);
-        double[] expectedMonthly_kg = RapidRunSerializer.monthlyCo2Of(
-                energyModel, balance.getTimeSeries_kW(), balance.getSignalResolution_h(), expectedCarrier);
+        Co2CarrierDto expected = Co2Chart.ofGridNode(energyModel, node).getCarriers().get(0);
 
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.p_gridNodeID));
 
@@ -121,15 +119,12 @@ public class GridNodeResultsDataTest {
         assertEquals(1, results.getCo2().getCarriers().length);
         Co2Carrier carrier = results.getCo2().getCarriers()[0];
         assertEquals(expectedCarrier.toString(), carrier.getCarrier());
-        Double[] monthly_kg = carrier.getMonthly_kg();
-        assertEquals(12, monthly_kg.length);
-        double sumOfMonths_kg = 0.0;
-        for (int month = 0; month < 12; month++) {
-            assertEquals(expectedMonthly_kg[month], monthly_kg[month], 0.0);
-            sumOfMonths_kg += monthly_kg[month];
-        }
-        assertEquals(sumOfMonths_kg, carrier.getTotal_kg(), 0.0);
-        assertTrue(sumOfMonths_kg >= 0.0);
+        assertEquals(12, carrier.getMonthly_ton().length);
+        assertEquals(expected.getMonthly_ton(), Arrays.asList(carrier.getMonthly_ton()));
+        assertEquals(expected.getTotal_ton(), carrier.getTotal_ton());
+        assertTrue(carrier.getTotal_ton() >= 0.0);
+        // With one carrier, the node's total is that carrier's total.
+        assertEquals(carrier.getTotal_ton(), results.getCo2().getTotal_ton());
     }
 
     @Test

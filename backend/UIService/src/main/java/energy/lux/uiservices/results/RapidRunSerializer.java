@@ -99,8 +99,8 @@ public final class RapidRunSerializer {
         root.put("kpis", kpis);
 
         J_RapidRunData r = em.getRapidRunData();
-        // The eight scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
-        // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
+        // The seven scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
+        // ask for the SAME seven over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
         // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
         root.putAll(scopeBlocks(em, r));
 
@@ -141,13 +141,13 @@ public final class RapidRunSerializer {
     }
 
     /**
-     * THE SCOPE-AGNOSTIC CHART BLOCKS — the eight keys every scope with a {@link J_RapidRunData} can answer.
+     * THE SCOPE-AGNOSTIC CHART BLOCKS — the seven keys every scope with a {@link J_RapidRunData} can answer.
      *
      * <p>Extracted from {@link #toUiMap} unchanged, because that is the whole point: the results column draws
      * the same charts for the whole area, for one GridConnection and for a building total, and those three
      * differ ONLY in which rapid-run object they read. {@code em} is passed for CATALOGUE constants alone —
-     * the time step, the CO2 emission factors, the asset price book, the grid-operator tariffs — never for
-     * scope identity. Hand it a different {@code r} and you get the same eight charts for that scope.
+     * the time step, the asset price book, the grid-operator tariffs — never for
+     * scope identity. Hand it a different {@code r} and you get the same seven charts for that scope.
      *
      * <p>Not included here, because they are not scope-agnostic:
      * <ul>
@@ -171,8 +171,6 @@ public final class RapidRunSerializer {
         // contract comes from r.connectionMetaData (set on every rapid-run reset, EnergyModel:572), so this
         // works unchanged for the GRIDCONNECTION scope.
         m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
-        // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
-        m.put("co2", co2Of(em, r));
         // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): energie- en CAPEX/OPEX-kosten van deze scope.
         m.put("costs", modelCostsOf(em, r));
         // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
@@ -412,97 +410,6 @@ public final class RapidRunSerializer {
     }
 
     /**
-     * ChartCO2 (AnyLogic {@code ChartCO2/Functions.java}) — CO2-uitstoot door energie-import, per drager en per
-     * maand. Per actieve verbruiks-drager (f_setChartCO2Values r.176, met de warmtenet-guard r.202) wordt de
-     * maandreeks berekend met {@link #monthlyCo2Of} (f_calculateMonthlyECCO2Emission_kg r.86-130 VERBATIM).
-     * De dragervolgorde is c_defaultOrderEC (ChartCO2/Variables.xml) — deterministisch; het origineel tekent de
-     * pie uit een HashMap-keySet (f_setPieChart r.330, volgorde-onbepaald), dus alleen de VOLGORDE is hier
-     * genormaliseerd, de waarden niet. "Totaal" (p_totalName) = de elementgewijze som — dat doet de frontend.
-     * NIET meegeport: map_customCO2Additions_kg (f_setCustomCO2Map r.132 heeft geen enkele aanroeper in de
-     * demo-repo's -> altijd leeg, en de originele guards slaan een lege map over) en de previous-run-vergelijking
-     * (headless bestaat er geen previousRapidRunData; de UI vergelijkt via de scenario-baseline).
-     */
-    private Map<String, Object> co2Of(EnergyModel em, J_RapidRunData r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        // c_defaultOrderEC — de vaste dragervolgorde van het origineel (combobox-init r.303-307).
-        OL_EnergyCarriers[] order = {OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE,
-                OL_EnergyCarriers.PETROLEUM_FUEL, OL_EnergyCarriers.HEAT,
-                OL_EnergyCarriers.HYDROGEN, OL_EnergyCarriers.IRON_POWDER};
-        List<Object> carriers = new ArrayList<>();
-        for (OL_EnergyCarriers ec : order) {
-            if (!r.activeConsumptionEnergyCarriers.contains(ec)) continue; // f_setChartCO2Values r.176
-            // r.202-204: HEAT telt alleen mee wanneer er echt warmtenet-levering is (districtHeatDelivery_kW).
-            if (ec == OL_EnergyCarriers.HEAT
-                    && !r.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
-            ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(ec); // r.205-206
-            if (acc == null) continue;
-            double[] monthly_kg = monthlyCo2Of(em, acc.getTimeSeries_kW(), acc.getSignalResolution_h(), ec);
-            double total_kg = 0;
-            for (double v : monthly_kg) total_kg += v; // LUXMath.sumArray (r.222/332)
-            Map<String, Object> c = new LinkedHashMap<>();
-            c.put("carrier", ec.toString());
-            c.put("monthly_kg", monthly_kg);
-            putD(c, "total_kg", total_kg);
-            carriers.add(c);
-        }
-        m.put("carriers", carriers);
-        return m;
-    }
-
-    /**
-     * f_calculateMonthlyECCO2Emission_kg (ChartCO2/Functions.java r.86-130) VERBATIM: per tijdstap telt alleen
-     * IMPORT (max(0, balans), r.115) mee; factor = de life-cycle-catalogus per drager (r.91) behalve
-     * ELECTRICITY, die per tijdstap het NEDU/EnergyOpera-uurprofiel leest (r.120-122,
-     * pp_CO2EmissionFactorElectricityImport_kgpkWh — headless gevuld in Loader:285). De maand-bucketing
-     * incl. de jaar-wrap op maand 11 (r.98-113) is letterlijk overgenomen. Het origineel leest ook
-     * p_timeParameters.getTimeStep_h() (r.89) maar gebruikt die nergens — dode regel, hier weggelaten
-     * (geen gedragsverschil). Retour in kg; de frontend deelt door 1000 naar ton (f_setMonthlyChart r.74).
-     */
-    public static double[] monthlyCo2Of(EnergyModel em, double[] ECBalance_kW, double signalResolution_h,
-                                         OL_EnergyCarriers EC) {
-        double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
-
-        double energyCarrierCO2Emission_kg_p_kWh = em.avgc_data.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(EC);
-
-        double[] monthlyElectricityImportCO2Emission_kg = new double[12];
-
-        int hoursInYear = 8760;
-        double modelStartTime_h = em.p_timeParameters.getRunStartTime_h();
-        int currentMonth = 11;
-        for (int i = 0; i < 11; i++) {
-            if (startHourPerMonth[i + 1] >= modelStartTime_h) {
-                currentMonth = i;
-                break;
-            }
-        }
-        for (int i = 0; i < ECBalance_kW.length; i++) {
-            if (currentMonth == 11) {
-                if ((i * signalResolution_h + modelStartTime_h) > hoursInYear) {
-                    currentMonth = 0;
-                }
-            } else if (startHourPerMonth[currentMonth + 1] < (i * signalResolution_h + modelStartTime_h) % hoursInYear) {
-                currentMonth += 1;
-            }
-
-            double currentECImport_kW = Math.max(0, ECBalance_kW[i]);
-            if (currentECImport_kW == 0) {
-                continue;
-            }
-
-            if (EC == OL_EnergyCarriers.ELECTRICITY) {
-                energyCarrierCO2Emission_kg_p_kWh = em.pp_CO2EmissionFactorElectricityImport_kgpkWh
-                        .getValue((i * signalResolution_h + modelStartTime_h) % hoursInYear);
-            }
-
-            double timestepCO2Emission_kg = energyCarrierCO2Emission_kg_p_kWh * currentECImport_kW * signalResolution_h;
-
-            monthlyElectricityImportCO2Emission_kg[currentMonth] += timestepCO2Emission_kg;
-        }
-
-        return monthlyElectricityImportCO2Emission_kg;
-    }
-
-    /**
      * ChartProfielen (AnyLogic {@code ChartProfielen/Functions.java f_addElectricityFlows_Year} r.49-57) — de
      * per-apparaat-uitsplitsing van de energiestromen: per ACTIEVE asset-flow-categorie
      * ({@code r.assetsMetaData.activeAssetFlows}, een EnumSet -> deterministische ordinal-volgorde) het
@@ -556,7 +463,7 @@ public final class RapidRunSerializer {
     // ChartTotalCosts) — kostenberekening SERVER-side (relocatie-principe), leesbaar uit de al gevulde
     // L4-tariefmotor + econ-catalogus (em.avgc_data.economicAVGC()). ------------------------------------------------
 
-    /** c_defaultOrderEC (UI_Results) — de vaste dragervolgorde van de EC-comboboxen (zelfde array als co2Of). */
+    /** c_defaultOrderEC (UI_Results) — de vaste dragervolgorde van de EC-comboboxen. */
     public static final OL_EnergyCarriers[] EC_ORDER = {OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE,
             OL_EnergyCarriers.PETROLEUM_FUEL, OL_EnergyCarriers.HEAT,
             OL_EnergyCarriers.HYDROGEN, OL_EnergyCarriers.IRON_POWDER};
@@ -628,7 +535,7 @@ public final class RapidRunSerializer {
      * sumArrayPos * signalResolution -> de staffel/bracket van L4.2), de dragerprijs is de catalogusprijs
      * behalve ELECTRICITY die per tijdstap de day-ahead-prijs leest (r.199-201, eur/MWh / 1000), en op import
      * komt (1 + BTW) x (prijs + belasting) (r.203). De maand-bucketing incl. jaar-wrap (r.174-191) is identiek
-     * aan monthlyCo2Of. Dode regels van het origineel (r.163 timeStep_h, r.166 values_dayAhead...) zijn
+     * aan die van de CO2-grafiek. Dode regels van het origineel (r.163 timeStep_h, r.166 values_dayAhead...) zijn
      * weggelaten — geen gedragsverschil. reductionInEnergyTaxes_eurpyr wordt door de chart nergens toegepast.
      */
     public static double[] f_calculateMonthlyEnergyImportCosts_eur(EnergyModel em, double[] ECBalance_kW,

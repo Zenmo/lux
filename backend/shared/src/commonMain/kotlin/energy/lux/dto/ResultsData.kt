@@ -273,19 +273,21 @@ data class NetLoad(
     val requiredBatteryCapacity_kWh: Double? = null,
 )
 
-/** ChartCO2 — one carrier's monthly emissions and its year total, in kg. */
 @JsExport
 @Serializable
 data class Co2Carrier(
     val carrier: String = "",
-    val monthly_kg: Array<Double>? = null,
-    val total_kg: Double? = null,
+    val monthly_ton: Array<Double>? = null,
+    val total_ton: Double? = null,
+    val share_pct: Double? = null,
 )
 
 @JsExport
 @Serializable
 data class Co2Totals(
     val carriers: Array<Co2Carrier> = emptyArray(),
+    val monthly_ton: Array<Double>? = null,
+    val total_ton: Double? = null,
 )
 
 /** ChartEnergyCosts — one carrier's monthly import cost / export revenue and the year totals, in euro. */

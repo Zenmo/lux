@@ -73,14 +73,17 @@ data class NetLoadDto(
 @Serializable
 data class Co2CarrierDto(
     val carrier: String? = null,
-    val monthly_kg: List<Double>? = null,
-    val total_kg: Double? = null,
+    val monthly_ton: List<Double>? = null,
+    val total_ton: Double? = null,
+    val share_pct: Double? = null,
 )
 
 @JsExport
 @Serializable
 data class Co2Dto(
     val carriers: List<Co2CarrierDto> = emptyList(),
+    val monthly_ton: List<Double>? = null,
+    val total_ton: Double? = null,
 )
 
 @JsExport

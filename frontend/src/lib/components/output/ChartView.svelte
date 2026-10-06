@@ -67,7 +67,7 @@
         netLoadOption,
         co2MonthlyOption,
         co2PieOption,
-        co2TotalKg,
+        co2TotalTon,
         co2CarrierColorVar,
         ecName,
         assetName,
@@ -843,11 +843,10 @@
             return rows
         }
         if (c === "co2" && co2Carriers.length > 0) {
-            const kilograms = co2TotalKg(data.co2, co2Effective)
             return [
                 {
                     label: t("results.co2.kpiLabel"),
-                    value: fmt2f(kilograms / 1000),
+                    value: fmt2f(co2TotalTon(data.co2, co2Effective)),
                     unit: "ton",
                     featured: true,
                 },
@@ -1122,19 +1121,17 @@
             return g
         }
         if (c === "co2" && co2Effective === "Totaal") {
-            const allCarriersKg = co2TotalKg(data.co2, "Totaal")
             g.co2 = (data.co2?.carriers ?? []).map((carrier) => {
                 const name = ecName(carrier.carrier ?? "?")
-                const carrierKg = carrier.total_kg ?? 0
                 return {
                     label: name,
                     colorVar: co2CarrierColorVar(carrier.carrier ?? ""),
                     toggle: name,
-                    value: `${fmt2f(carrierKg / 1000)} ton`,
+                    value: `${fmt2f(carrier.total_ton ?? 0)} ton`,
                     share:
-                        allCarriersKg > 0
-                            ? `${fmt1((carrierKg / allCarriersKg) * 100)} %`
-                            : "",
+                        carrier.share_pct == null
+                            ? ""
+                            : `${fmt1(carrier.share_pct)} %`,
                 }
             })
             return g
