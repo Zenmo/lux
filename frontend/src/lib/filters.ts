@@ -54,7 +54,8 @@ export interface FilterDef {
     /** Interactive filters are driven by a map picker and may legally return zero connections — they show
      *  a forced-click prompt instead of the "filter gives no results" error. */
     readonly interactive: boolean
-    /** the forced-click prompt of an interactive filter with an empty picker set */
+    /** the forced-click prompt of an interactive filter with an empty picker set; the manual selection
+     *  has none */
     readonly promptKey: LabelKey | null
     /** one line: what the predicate reads, or exactly which field is missing */
     readonly noteKey: LabelKey
@@ -169,7 +170,7 @@ export const FILTER_REGISTRY: readonly FilterDef[] = [
         origin: "remake",
         dataSource: "engine",
         interactive: true,
-        promptKey: "filter.prompt.manual",
+        promptKey: null,
         noteKey: "filter.option.manual.note",
         threshold: null,
     },
@@ -293,6 +294,24 @@ export function canJoinEnergyHub(fact: GcFacts): boolean {
 export const GC_TYPE_HOUSE = "GCHouse"
 export const GC_TYPE_UTILITY = "GCUtility"
 
+// What the filter calls each kind of connection. The engine reports a kind by its own technical name,
+// which means nothing to a user.
+const GC_TYPE_LABELS = new Map<string, LabelKey>([
+    [GC_TYPE_HOUSE, "filter.option.houses"],
+    [GC_TYPE_UTILITY, "filter.option.companies"],
+    ["GCEnergyProduction", "filter.type.energyProduction"],
+    ["GCGridBattery", "filter.type.gridBattery"],
+    ["GCPublicCharger", "filter.type.publicCharger"],
+    ["GCNeighborhood", "filter.type.neighbourhood"],
+    ["GCDistrictHeating", "filter.type.districtHeating"],
+    ["GCEnergyConversion", "filter.type.energyConversion"],
+])
+
+/** The name of a kind of connection. A kind without a name of its own is called "other". */
+export function gcTypeLabelKey(type: string): LabelKey {
+    return GC_TYPE_LABELS.get(type) ?? "filter.type.other"
+}
+
 export interface FactsInput {
     readonly rows: readonly ResultsGridConnectionDto[]
     /** gcId → engine building id */
@@ -341,6 +360,8 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
  * to pick, and HAS_TRANSPORT/HAS_EV only when at least one connection has that asset.
  */
 export interface PresenceFacts {
+    /** how many connections are switched on; every other count here is over those only */
+    readonly total: number
     readonly houses: number
     readonly companies: number
     /** every grid-connection class the dataset contains, with its count, descending — the panel's census */
@@ -358,18 +379,21 @@ export function presenceOf(
     loopIds: ReadonlySet<string>,
     regionIds: ReadonlySet<string> = new Set(),
 ): PresenceFacts {
+    // A filter never selects a connection that is switched off, so the menu does not count one either.
+    const active = facts.filter((fact) => fact.active)
     const counts = new Map<string, number>()
-    for (const fact of facts) {
+    for (const fact of active) {
         counts.set(fact.type, (counts.get(fact.type) ?? 0) + 1)
     }
     return {
+        total: active.length,
         houses: counts.get(GC_TYPE_HOUSE) ?? 0,
         companies: counts.get(GC_TYPE_UTILITY) ?? 0,
         types: [...counts.entries()].sort((left, right) => right[1] - left[1]),
         loops: loopIds.size,
-        detailed: facts.filter((fact) => fact.detailed === true).length,
-        withTransport: facts.filter((fact) => fact.vehicleCount > 0).length,
-        withEv: facts.filter((fact) => fact.evCount > 0).length,
+        detailed: active.filter((fact) => fact.detailed === true).length,
+        withTransport: active.filter((fact) => fact.vehicleCount > 0).length,
+        withEv: active.filter((fact) => fact.evCount > 0).length,
         regions: regionIds.size,
     }
 }
@@ -463,6 +487,13 @@ export function activeKey(activeFilter: ActiveFilter): string {
     return activeFilter.arg
         ? `${activeFilter.id}:${activeFilter.arg}`
         : activeFilter.id
+}
+
+/** What an active filter is called: a type filter by the name of its type, any other by its own name. */
+export function activeLabelKey(activeFilter: ActiveFilter): LabelKey {
+    return activeFilter.id === "GC_TYPE" && activeFilter.arg
+        ? gcTypeLabelKey(activeFilter.arg)
+        : filterDef(activeFilter.id).labelKey
 }
 
 /** The picker state the interactive filters read (`c_filterSelectedGridLoops`, the two manual collections). */
@@ -606,7 +637,6 @@ export function applyFilters(
             }
             selected = out.filter((fact) => !manualDes.has(fact.id))
             if (manualSel.size === 0 && !stacking) {
-                promptKey = def.promptKey
                 canReturnZero = true
             }
         } else if (def.dataSource === "blocked") {
