@@ -362,7 +362,7 @@
        ("consumption"), plus the tile's 2 * 4px. */
         --lyr-tile: calc(var(--lyr-text) * 6.5);
         --lyr-line: calc(var(--lyr-text) * 7 / 6);
-        --lyr-pic: calc(var(--lyr-size) * 0.44);
+        --lyr-pic: calc(var(--lyr-size) * 0.62);
         display: flex;
         flex-wrap: wrap;
         row-gap: var(--lux-space-1);

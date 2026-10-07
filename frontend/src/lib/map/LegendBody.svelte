@@ -114,7 +114,7 @@
         font-size: var(--lux-text-xs);
         line-height: 1.35;
         font-weight: 700;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.03em;
         color: var(--lux-text-faint);
     }
     /* block: the note is a sentence about the group, not a continuation of its title. */
@@ -144,6 +144,16 @@
         font-variant-numeric: tabular-nums;
         font-weight: 700;
         color: var(--lux-text);
+    }
+    /* Where the window has the room, the legend is wider: more space before the numbers and between the
+     columns of a group. */
+    @media (min-width: 1440px) {
+        .mlg__n {
+            padding-left: var(--lux-space-5);
+        }
+        .mlg__rows {
+            column-gap: var(--lux-space-5);
+        }
     }
     .mlg__rownote {
         font-size: var(--lux-text-xs);

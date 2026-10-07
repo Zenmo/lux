@@ -3163,9 +3163,8 @@
         }
         const def = overlayDef(overlayId)
         return {
-            // For example "GEBOUWLAAG - PV OPWEK": the kind of layer, then its name. It is in capitals, like the
-            // other legend headings.
-            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey).toLocaleUpperCase()}`,
+            // For example "Gebouwlaag - PV opwek": the kind of layer, then its name.
+            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey)}`,
             rows,
         }
     })

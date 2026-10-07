@@ -206,10 +206,10 @@ export const LABELS = {
         nl: "Uitzoomen",
         en: "Zoom out",
     },
-    /** The one button on the map that opens both sets of layers. */
+    /** The tab on the map that opens both sets of layers. */
     "map.layers.title": {
-        nl: "Lagen",
-        en: "Layers",
+        nl: "Kaartlagen",
+        en: "Map layers",
     },
     /** remake — OL_MapOverlayTypes.DEFAULT */
     "map.overlay.default": {
@@ -3306,21 +3306,21 @@ export const LABELS = {
         en: "HV-HV station",
     },
     "map.legend.buildingsTitle": {
-        nl: "GEBOUWEN & AANSLUITINGEN",
-        en: "BUILDINGS & GRID CONNECTIONS",
+        nl: "Gebouwen & Aansluitingen",
+        en: "Buildings & Grid Connections",
     },
     "map.legend.stationsTitle": {
-        nl: "STATIONS",
-        en: "STATIONS",
+        nl: "Stations",
+        en: "Stations",
     },
     /** The legend heading of the active building layer. The layer's own name follows it. */
     "map.legend.overlayTitle": {
-        nl: "GEBOUWLAAG",
-        en: "BUILDING LAYER",
+        nl: "Gebouwlaag",
+        en: "Building layer",
     },
     "map.legend.netTitle": {
-        nl: "ELEKTRICITEITSNET",
-        en: "ELECTRICITY GRID",
+        nl: "Elektriciteitsnet",
+        en: "Electricity grid",
     },
     "map.legend.mvCable": {
         nl: "MS-kabel",
@@ -3343,8 +3343,8 @@ export const LABELS = {
         en: "LV transformer (distribution substation)",
     },
     "map.legend.congestionTitle": {
-        nl: "TRANSPORTSCHAARSTE",
-        en: "TRANSPORT SCARCITY",
+        nl: "Transportschaarste",
+        en: "Transport scarcity",
     },
     "map.legend.congestionFeedin": {
         nl: "(invoeding)",
@@ -3371,8 +3371,8 @@ export const LABELS = {
         en: "queue / congestion",
     },
     "map.legend.outagesTitle": {
-        nl: "STORINGEN",
-        en: "OUTAGES",
+        nl: "Storingen",
+        en: "Outages",
     },
     "map.legend.outagesNote": {
         nl: "(12 mnd, PC4)",
@@ -3391,8 +3391,8 @@ export const LABELS = {
         en: "10 or more",
     },
     "map.legend.feedersTitle": {
-        nl: "VERZORGINGSGEBIEDEN",
-        en: "SUPPLY AREAS",
+        nl: "Verzorgingsgebieden",
+        en: "Supply areas",
     },
     "map.legend.feederArea": {
         nl: "gebied · optelsom van de gekoppelde panden",
@@ -3403,8 +3403,8 @@ export const LABELS = {
         en: "hierarchy estimated (attach bridge)",
     },
     "map.legend.chargersTitle": {
-        nl: "LAADPALEN",
-        en: "CHARGING POINTS",
+        nl: "Laadpalen",
+        en: "Charging points",
     },
     "map.legend.publicCharger": {
         nl: "Publieke laadpaal",
@@ -4188,8 +4188,8 @@ export const LABELS = {
         en: "on",
     },
     "mapLegend.title": {
-        nl: "LEGENDA",
-        en: "LEGEND",
+        nl: "Legenda",
+        en: "Legend",
     },
 
     // --- Mode ids in download names — the raw state id that used to leak into the PNG name ------------------------
