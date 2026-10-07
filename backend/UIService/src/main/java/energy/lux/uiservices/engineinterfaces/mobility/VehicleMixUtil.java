@@ -54,6 +54,10 @@ public class VehicleMixUtil {
     // Range Reader
     // TODO: Needed because of ghost vehicles
     // Effect
+    /// Give every company the same share of [fuel] within its own fleet of [type].
+    ///
+    /// There is no area-wide setter in the engine. Each company is changed through the same per-company
+    /// vehicle sliders its dashboard uses ([VehicleScenario#applyCompanySlider]), which take a vehicle count.
     public static void setVehicleMix_pct(
             EnergyModel em,
             double share_pct,
@@ -61,45 +65,68 @@ public class VehicleMixUtil {
             OL_VehicleType type,
             OL_EnergyCarriers fuel
     ) {
-        // De gebiedsbrede "Verhouding - Auto's / VrachtWagens / Busjes" schuif van tabMobility. De bron heeft
-        // GEEN eigen gebiedsbrede setter: elke schuif zet per aansluiting hetzelfde f_set*VehicleSliders dat het
-        // bedrijfsscherm al gebruikt (VehicleScenario.applyCompanySlider). Het percentage wordt daarom PER
-        // AANSLUITING omgerekend naar een absoluut aantal over het wagenpark van DIE klasse op DIE aansluiting,
-        // met de bron zijn eigen roundToInt en de bron zijn eigen [min, max] uit f_set*SliderPresets.
         double share = max(0, min(100, share_pct)) / 100;
         for (GridConnection gc : gcList) {
-            int fleet = 0;
-            VehicleScenario.VehicleSlider row = null;
-            for (VehicleScenario.VehicleSlider r : VehicleScenario.companySliders(em, gc)) {
-                if (r.type() != type) {
-                    continue;
-                }
-                fleet += r.value();
-                if (r.fuel() == fuel) {
-                    row = r;
-                }
-            }
-            if (row == null || fleet == 0) {
-                continue;
-            }
-            int target = min(row.max(), max(row.min(), roundToInt(share * fleet)));
-            // zonder scenario-record heeft f_createVehicle geen voertuiggegevens om een NIEUW voertuig mee te bouwen; omzetten naar beneden kan wel
-            if ("live-fleet".equals(row.boundsSource())) {
-                target = min(target, row.value());
-            }
-            if (target == row.value()) {
-                continue;
-            }
-            if (!VehicleScenario.applyCompanySlider(em, gc, row.id(), target)) {
-                com.anylogic.engine.Utilities.traceln(
-                        "VEHICLE MIX: "
-                        + row.id()
-                        + " op "
-                        + gc.p_gridConnectionID
-                        + " is niet afgemaakt; de guard van G5-B4 stopte de vervangingslus."
-                );
-            }
+            setShare(em, gc, type, fuel, share);
         }
         // (stripped: f_setScenarioToCustom + f_resetSettings)
+    }
+
+    private static void setShare(
+            EnergyModel em,
+            GridConnection gc,
+            OL_VehicleType type,
+            OL_EnergyCarriers fuel,
+            double share
+    ) {
+        List<VehicleScenario.VehicleSlider> sliders = VehicleScenario.companySliders(em, gc).stream()
+                .filter(s -> s.type() == type)
+                .toList();
+        int fleet = sliders.stream().mapToInt(VehicleScenario.VehicleSlider::value).sum();
+        if (fleet == 0) {
+            return;
+        }
+        VehicleScenario.VehicleSlider fuelSlider = sliderFor(sliders, fuel);
+        int current = fuelSlider.value();
+        int wanted = min(fuelSlider.max(), max(fuelSlider.min(), roundToInt(share * fleet)));
+
+        // Without a scenario record the engine has no data to build a new vehicle from, and the company has no
+        // added vehicles. It can only convert the vehicles it has, which lowering a count already does.
+        boolean hasScenarioRecord = "scenario-record".equals(fuelSlider.boundsSource());
+
+        if (wanted > current && hasScenarioRecord) {
+            apply(em, gc, fuelSlider.id(), wanted);
+        } else if (wanted < current && !hasScenarioRecord) {
+            apply(em, gc, fuelSlider.id(), wanted);
+        } else if (wanted < current) {
+            // Lowering this fuel's count would first delete the vehicles added on the company dashboard (#382).
+            // Raising the fuel they convert to keeps them, and the fleet keeps its size.
+            VehicleScenario.VehicleSlider convertTo = sliderFor(sliders, convertTarget(fuel));
+            apply(em, gc, convertTo.id(), min(convertTo.max(), convertTo.value() + current - wanted));
+        }
+    }
+
+    /// The fuel a vehicle of [fuel] becomes when converted: the same choice the company sliders make.
+    private static OL_EnergyCarriers convertTarget(OL_EnergyCarriers fuel) {
+        return fuel == OL_EnergyCarriers.ELECTRICITY ? OL_EnergyCarriers.PETROLEUM_FUEL : OL_EnergyCarriers.ELECTRICITY;
+    }
+
+    private static VehicleScenario.VehicleSlider sliderFor(
+            List<VehicleScenario.VehicleSlider> sliders,
+            OL_EnergyCarriers fuel
+    ) {
+        return sliders.stream().filter(s -> s.fuel() == fuel).findFirst().orElseThrow();
+    }
+
+    private static void apply(EnergyModel em, GridConnection gc, String sliderId, int count) {
+        if (!VehicleScenario.applyCompanySlider(em, gc, sliderId, count)) {
+            com.anylogic.engine.Utilities.traceln(
+                    "VEHICLE MIX: "
+                    + sliderId
+                    + " op "
+                    + gc.p_gridConnectionID
+                    + " is niet afgemaakt; de guard van G5-B4 stopte de vervangingslus."
+            );
+        }
     }
 }
