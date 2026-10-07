@@ -994,7 +994,7 @@
      * EVERY LEGEND BELONGS TO ONE PANEL, and is drawn directly under it — never as one flat list under the
      * last chart in the column, which would put a swatch several panels away from the picture it names.
      * The rows are grouped by the panel key they name (`dem`, `sol`, `net`, `grid`,
-     * `flow` — the same keys `chartH` and `PANEL_SERIES` use), and the `legendFor` snippet renders each group
+     * `flow` — the same keys `chartH` uses), and the `legendFor` snippet renders each group
      * right beneath its own chart. `legendRows` below flattens them again for the search index, which has no
      * panels and only wants the names.
      */
@@ -1168,73 +1168,6 @@
         legendHover && !isOff(legendHover) ? legendHover : null,
     )
     /**
-     * Which series each PROFILE panel draws. Profielen is the one chart that spreads its legend over more than
-     * one panel — "Verbruik" is a whole panel of its own, not a curve inside the panel below it — so this
-     * list is also what says whether a panel EXISTS at all: no names, nothing for this run to draw there.
-     */
-    // Split view: both week panels draw the SAME set of member series, so switching one connection off thins
-    // both stacks rather than emptying either of them.
-    const yearFlowNames = (kind: "consumption" | "production"): string[] =>
-        yearFlowSeries(data.assetFlows, kind).map((f) =>
-            assetFlowLabel(f.category as string),
-        )
-    const weekFlowNames = (kind: "consumption" | "production"): string[] =>
-        weekFlowSeries(profWeek, kind).map((f) =>
-            assetFlowLabel(f.category as string),
-        )
-    const PANEL_SERIES: Readonly<Record<string, readonly string[]>> = $derived({
-        dem: profYearPanels
-            ? yearFlowNames("consumption")
-            : splitOn
-              ? profMembers.map((m) => seriesName.member(m.id))
-              : weekFlowsOn
-                ? weekFlowNames("consumption")
-                : [seriesName.consumption()],
-        sol: profYearPanels
-            ? yearFlowNames("production")
-            : splitOn
-              ? profMembers.map((m) => seriesName.member(m.id))
-              : weekFlowsOn
-                ? weekFlowNames("production")
-                : [seriesName.production()],
-        net: [seriesName.feedin(), seriesName.offtake(), seriesName.net()],
-    })
-    /**
-     * IS THERE A PANEL HERE — not "is anything in it switched on".
-     *
-     * Switching off the last legend row used to take the panel down with it, and since every legend is drawn
-     * inside its own panel, the legend went with it. That left the reader no row to click back on: the only
-     * way out was to change chart, view or period, and nothing on screen said so. A panel therefore stays for
-     * as long as it HAS series — empty frame, axes and legend and all — and ChartPanel takes the curves out
-     * through `legend.selected`, which is something the reader can undo.
-     *
-     * AN EMPTY LIST IS STILL NO PANEL. That one is not a reader's choice but this run's answer: a year profile
-     * for a model with no production devices has nothing to put in the supply panel, and an empty frame there
-     * would be inventing a picture rather than emptying one.
-     */
-    const panelHas = (key: string): boolean =>
-        (PANEL_SERIES[key] ?? []).length > 0
-
-    // One y-axis for consumption and production, or each its own. By default both panels get 0..the same
-    // maximum, so the smaller half is visibly smaller. The button turns that off, and each panel then scales
-    // to its own maximum, which reads the SHAPE of each half most sharply.
-    let yLock = $state(true)
-    /** Only lockable when there really are two panels to line up. */
-    const canLockY = $derived(
-        sel.chart === "profielen"
-            && profPage === "consprod"
-            && !liveProfile
-            && panelHas("dem")
-            && panelHas("sol"),
-    )
-    // When the pair goes away (chart switched), it comes back aligned again.
-    $effect(() => {
-        if (!canLockY && !yLock) {
-            yLock = true
-        }
-    })
-
-    /**
      * One profile panel's option — the chain the two panels below already used, now in one place so
      * consumption and production are guaranteed to build through the same branch.
      */
@@ -1266,14 +1199,37 @@
     /**
      * The two profile options as the panels draw them. Both are built here exactly once: the panels get the
      * result, not the builder.
+     *
+     * Both graphs are always there. A selection without production, or without consumption, gets an empty
+     * graph on that side, so the pair looks the same for every selection.
      */
     const profPair = $derived.by(() => {
         if (sel.chart !== "profielen" || profPage !== "consprod") {
             return null
         }
         return {
-            dem: panelHas("dem") ? profOption("consumption") : null,
-            sol: panelHas("sol") ? profOption("production") : null,
+            dem: profOption("consumption"),
+            sol: profOption("production"),
+        }
+    })
+    const drawsSeries = (option: Record<string, unknown>): boolean =>
+        Array.isArray(option.series) && option.series.length > 0
+
+    // One y-axis for consumption and production, or each its own. By default both panels get 0..the same
+    // maximum, so the smaller half is visibly smaller. The button turns that off, and each panel then scales
+    // to its own maximum, which reads the SHAPE of each half most sharply.
+    let yLock = $state(true)
+    /** Only lockable when both graphs have something to line up. An empty graph always follows the other. */
+    const canLockY = $derived(
+        profPair != null
+            && !liveProfile
+            && drawsSeries(profPair.dem)
+            && drawsSeries(profPair.sol),
+    )
+    // When the pair goes away (chart switched), it comes back aligned again.
+    $effect(() => {
+        if (!canLockY && !yLock) {
+            yLock = true
         }
     })
     /**
@@ -1281,7 +1237,7 @@
      * two, over the stretch on screen. Both round it the same way, so their grid lines line up too.
      */
     const pairExtent = $derived.by(() => {
-        if (!yLock || !profPair?.dem || !profPair?.sol) {
+        if (!yLock || !profPair) {
             return null
         }
         const zoom = profZoomable
@@ -1469,15 +1425,13 @@
     ): PanelSpec[] => keys.map((key) => ({ key, r: budget / keys.length, cap }))
     const growSpec = $derived.by<PanelSpec[]>(() => {
         if (sel.chart === "profielen") {
-            // `.filter(panelHas)`: a panel this run has no series for is not drawn, so it must not claim height
-            // either - otherwise the fit keeps room for it and the panels that ARE drawn stay smaller than the
-            // rail allows. A panel whose rows are all switched OFF does keep its height: it is still on screen.
+            // Both graphs of the pair are always drawn, also when one of them is empty, so both claim height.
             // Live had a third budget of its own, for the three panels it used to stack at once. It has the same
             // two readings as Jaarsimulatie now — the pair, or the net line — so it has the same two budgets.
             if (profPage === "imexp") {
-                return evenSpec(["net"].filter(panelHas), 0.425)
+                return evenSpec(["net"], 0.425)
             }
-            return evenSpec(["dem", "sol"].filter(panelHas), 0.525)
+            return evenSpec(["dem", "sol"], 0.525)
         }
         if (sel.chart === "netbelasting" && sel.view === "duurkromme") {
             return evenSpec(["grid"], 0.525)
@@ -1969,70 +1923,63 @@
                  quarter-hour profile for shows no zoom to reach for rather than a zoom that does nothing. -->
                             <!-- On the year profile both panels follow one window: the time bar under the last
                  legend, or a zoom or pan on either panel. -->
-                            {#if panelHas("dem")}
-                                <div class="rc-panelblock">
-                                    <p class="rc-panel__h">
-                                        {panelHeading(t("common.consumption"))}
-                                    </p>
-                                    <ChartPanel
-                                        build={() => profPair?.dem}
-                                        yExtent={pairExtent}
-                                        height={chartH("dem")}
-                                        label={`${t("common.consumption")} ${windowWord}`}
-                                        zoomable={profZoomable}
-                                        xWindow={profYearPanels
-                                            ? yearRange
-                                            : xWindow}
-                                        hidden={hiddenSeries}
-                                        reading={yearReading}
-                                        {focusSeries}
-                                        onwindow={profYearPanels
-                                            ? onYearWindow
-                                            : onWeekWindow}
-                                        onplot={panelHas("sol")
-                                            ? undefined
-                                            : (e) => (barEdges = e)}
-                                    />
-                                    <ChartLegend
-                                        rows={legendGroups.dem ?? []}
-                                        {hiddenSeries}
-                                        ontoggle={toggleSeries}
-                                        onhover={(name) => (legendHover = name)}
-                                    />
-                                </div>
-                            {/if}
-                            {#if panelHas("sol")}
-                                <div class="rc-panelblock">
-                                    <p class="rc-panel__h">
-                                        {panelHeading(t("common.production"))}
-                                    </p>
-                                    <ChartPanel
-                                        build={() => profPair?.sol}
-                                        yExtent={pairExtent}
-                                        height={chartH("sol")}
-                                        label={`${t("common.production")} ${windowWord}`}
-                                        zoomable={profZoomable}
-                                        xWindow={profYearPanels
-                                            ? yearRange
-                                            : xWindow}
-                                        hidden={hiddenSeries}
-                                        reading={yearReading}
-                                        {focusSeries}
-                                        onwindow={profYearPanels
-                                            ? onYearWindow
-                                            : onWeekWindow}
-                                        onplot={(e) => (barEdges = e)}
-                                    />
-                                    <ChartLegend
-                                        rows={legendGroups.sol ?? []}
-                                        {hiddenSeries}
-                                        ontoggle={toggleSeries}
-                                        onhover={(name) => (legendHover = name)}
-                                    />
-                                </div>
-                            {/if}
+                            <div class="rc-panelblock">
+                                <p class="rc-panel__h">
+                                    {panelHeading(t("common.consumption"))}
+                                </p>
+                                <ChartPanel
+                                    build={() => profPair?.dem}
+                                    yExtent={pairExtent}
+                                    height={chartH("dem")}
+                                    label={`${t("common.consumption")} ${windowWord}`}
+                                    zoomable={profZoomable}
+                                    xWindow={profYearPanels
+                                        ? yearRange
+                                        : xWindow}
+                                    hidden={hiddenSeries}
+                                    reading={yearReading}
+                                    {focusSeries}
+                                    onwindow={profYearPanels
+                                        ? onYearWindow
+                                        : onWeekWindow}
+                                />
+                                <ChartLegend
+                                    rows={legendGroups.dem ?? []}
+                                    {hiddenSeries}
+                                    ontoggle={toggleSeries}
+                                    onhover={(name) => (legendHover = name)}
+                                />
+                            </div>
+                            <div class="rc-panelblock">
+                                <p class="rc-panel__h">
+                                    {panelHeading(t("common.production"))}
+                                </p>
+                                <ChartPanel
+                                    build={() => profPair?.sol}
+                                    yExtent={pairExtent}
+                                    height={chartH("sol")}
+                                    label={`${t("common.production")} ${windowWord}`}
+                                    zoomable={profZoomable}
+                                    xWindow={profYearPanels
+                                        ? yearRange
+                                        : xWindow}
+                                    hidden={hiddenSeries}
+                                    reading={yearReading}
+                                    {focusSeries}
+                                    onwindow={profYearPanels
+                                        ? onYearWindow
+                                        : onWeekWindow}
+                                    onplot={(e) => (barEdges = e)}
+                                />
+                                <ChartLegend
+                                    rows={legendGroups.sol ?? []}
+                                    {hiddenSeries}
+                                    ontoggle={toggleSeries}
+                                    onhover={(name) => (legendHover = name)}
+                                />
+                            </div>
                         {/if}
-                        {#if profPage === "imexp" && panelHas("net")}
+                        {#if profPage === "imexp"}
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
                                     {panelHeading(
