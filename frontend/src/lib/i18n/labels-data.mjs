@@ -3309,6 +3309,10 @@ export const LABELS = {
         nl: "GEBOUWEN & AANSLUITINGEN",
         en: "BUILDINGS & GRID CONNECTIONS",
     },
+    "map.legend.stationsTitle": {
+        nl: "STATIONS",
+        en: "STATIONS",
+    },
     /** The legend heading of the active building layer. The layer's own name follows it. */
     "map.legend.overlayTitle": {
         nl: "GEBOUWLAAG",
@@ -3750,14 +3754,6 @@ export const LABELS = {
     "theme.toDark": {
         nl: "Schakel naar donker thema",
         en: "Switch to the dark theme",
-    },
-    "mapLegend.hide": {
-        nl: "Legenda verbergen",
-        en: "Hide legend",
-    },
-    "mapLegend.show": {
-        nl: "Legenda tonen",
-        en: "Show legend",
     },
     "mapLegend.empty": {
         nl: "Niets om uit te leggen: er staat nog geen laag aan.",

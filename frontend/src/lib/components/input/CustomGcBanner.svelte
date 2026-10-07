@@ -134,8 +134,7 @@
     }
     @media (min-width: 1024px) {
         .cgc {
-            /* Between the filter button in the map's top-left corner and the layer button in its top-right
-             corner, which sit at this same height. */
+            /* Right of the filter button in the map's top-left corner, which sits at this same height. */
             --cgc-left: calc(
                 var(--lux-dock-left-clear) + var(--lux-map-control) +
                     var(--lux-zone-gap)
@@ -146,8 +145,7 @@
                 560px,
                 calc(
                     var(--lux-window-w) - var(--cgc-left) -
-                        var(--lux-map-edge-right) - var(--lux-map-layer-btn) -
-                        var(--lux-zone-gap)
+                        var(--lux-dock-right-clear) - var(--lux-zone-gap)
                 )
             );
         }

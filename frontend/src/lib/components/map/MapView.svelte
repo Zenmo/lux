@@ -3246,16 +3246,21 @@
                 })
             }
         }
-        // The grid nodes, a row per type, in the shape and colour the map draws them in. Under a layer that
-        // colours them, they take the layer's classes and have no rows of their own.
+        out.push({
+            title: t("map.legend.buildingsTitle"),
+            rows: base,
+        })
+        // The grid nodes have a group of their own: a row per type, in the shape and colour the map draws
+        // them in. Under a layer that colours them, they take the layer's classes and have no rows of their own.
         if (!nodesColoured) {
+            const stations: MapLegendRow[] = []
             for (const kind of NODE_KINDS) {
                 const [type, shape, , labelKey] = kind
                 const count = legendNodeCounts.get(type)
                 if (!count) {
                     continue
                 }
-                base.push({
+                stations.push({
                     label: t(labelKey),
                     shape,
                     size: nodeSwatchSize(kind),
@@ -3263,11 +3268,11 @@
                     count,
                 })
             }
+            out.push({
+                title: t("map.legend.stationsTitle"),
+                rows: stations,
+            })
         }
-        out.push({
-            title: t("map.legend.buildingsTitle"),
-            rows: base,
-        })
 
         // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
         // tokens as the map layers above.
@@ -3775,8 +3780,8 @@
     .mapzoom button {
         display: grid;
         place-items: center;
-        width: 32px;
-        height: 32px;
+        width: var(--lux-map-zoom-btn);
+        height: var(--lux-map-zoom-btn);
         padding: 0;
         border: 0;
         background: transparent;
@@ -3794,8 +3799,8 @@
         outline-offset: -2px;
     }
     .mapzoom svg {
-        width: 16px;
-        height: 16px;
+        width: 12px;
+        height: 12px;
         fill: none;
         stroke: currentColor;
         stroke-width: 3;

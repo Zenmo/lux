@@ -8,7 +8,6 @@
         closeLabel = "",
         closeTestid = "panel-close",
         closable = true,
-        compact = false,
     }: {
         title: string
         onclose?: () => void
@@ -17,12 +16,10 @@
         closeTestid?: string
         /** `false` leaves the ✕ off — for a panel another screen opened and owns the way out of. */
         closable?: boolean
-        /** `true` gives a smaller title with less room under it, for a small window such as the legend. */
-        compact?: boolean
     } = $props()
 </script>
 
-<div class="fph" class:fph--compact={compact}>
+<div class="fph">
     <h2 class="fph__title">{title}</h2>
     {#if closable}
         <button
@@ -55,12 +52,6 @@
         font: 400 var(--lux-text-base)/1.15 var(--lux-font-display);
         letter-spacing: 0.03em;
         color: var(--lux-text);
-    }
-    .fph--compact {
-        padding-bottom: var(--lux-space-1);
-    }
-    .fph--compact .fph__title {
-        font-size: var(--lux-text-sm);
     }
     .fph__x {
         flex: none;

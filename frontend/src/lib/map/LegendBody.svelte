@@ -1,6 +1,6 @@
 <script lang="ts">
     // Renders legend rows for whichever `groups` MapView hands it — the legend on the map
-    // (components/map/MapLegendWindow.svelte) renders this component, so there's one definition of a legend
+    // (components/map/MapDrawer.svelte) renders this component, so there's one definition of a legend
     // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
     // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
     // never as a hex literal here, with an `opacity` when the map paints that colour translucent.
@@ -137,8 +137,10 @@
     .mlg__label {
         min-width: 0;
     }
+    /* The number stands clear of the words before it. */
     .mlg__n {
         margin-left: auto;
+        padding-left: var(--lux-space-3);
         font-variant-numeric: tabular-nums;
         font-weight: 700;
         color: var(--lux-text);
