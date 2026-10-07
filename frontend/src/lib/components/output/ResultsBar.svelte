@@ -21,7 +21,10 @@
         type Dim,
         type Sel,
         type DimCtx,
+        type Opt,
+        type PeriodButton,
         optionsOf,
+        periodButtonsFor,
         pick,
         pickPage,
         pickViewPage,
@@ -203,10 +206,16 @@
         iconName: string
         on: boolean
         dead: boolean
+        /** A button that stands for several periods. Chosen, it has a row of its own under the period row. */
+        group?: boolean
         next: () => Sel
     }
     interface MenuRow {
+        /** Which row this is: the choice it holds, or the group of periods it shows. */
+        key: string
         dim: Dim
+        /** What a screen reader calls the row. */
+        label: string
         opts: MenuOpt[]
     }
     // Built from what was chosen, not from what is previewed: a preview changes the picture and leaves the
@@ -216,7 +225,9 @@
     const rows = $derived.by<MenuRow[]>(() => {
         const out: MenuRow[] = [
             {
+                key: "chart",
                 dim: "chart",
+                label: t(DIM_WORD.chart),
                 opts: chartOptions(committed.mode).map((c) => ({
                     id: c.id,
                     label: t(c.labelKey),
@@ -231,7 +242,9 @@
         if (views.length > 1) {
             const here = viewOptId(committed)
             out.push({
+                key: "view",
                 dim: "view",
+                label: t(DIM_WORD.view),
                 opts: views.map((o) => ({
                     id: o.id,
                     label: o.labelKeys.map((k) => t(k)).join(" - "),
@@ -242,23 +255,70 @@
                 })),
             })
         }
-        for (const dim of ["carrier", "period"] as const) {
-            if (stateOf(dim, committed, ctx) !== "free") {
-                continue
-            }
-            const current =
-                dim === "carrier" ? committed.carrier : committed.period
+        if (stateOf("carrier", committed, ctx) === "free") {
             out.push({
-                dim,
-                opts: optionsOf(dim, committed, ctx).map((o) => ({
+                key: "carrier",
+                dim: "carrier",
+                label: t(DIM_WORD.carrier),
+                opts: optionsOf("carrier", committed, ctx).map((o) => ({
                     id: o.id,
                     label: optLabel(o),
                     iconName: o.icon,
-                    on: current === o.id,
-                    dead: optDead(dim, o.id),
-                    next: () => pick(dim, o.id, committed, ctx),
+                    on: committed.carrier === o.id,
+                    dead: optDead("carrier", o.id),
+                    next: () => pick("carrier", o.id, committed, ctx),
                 })),
             })
+        }
+        if (stateOf("period", committed, ctx) === "free") {
+            const periodOpt = (o: Opt): MenuOpt => ({
+                id: o.id,
+                label: optLabel(o),
+                iconName: o.icon,
+                on: committed.period === o.id,
+                dead: optDead("period", o.id),
+                next: () => pick("period", o.id, committed, ctx),
+            })
+            const buttons = periodButtonsFor(committed, ctx)
+            const holds = (button: PeriodButton): boolean =>
+                button.members.some((member) => member.id === committed.period)
+            out.push({
+                key: "period",
+                dim: "period",
+                label: t(DIM_WORD.period),
+                opts: buttons.map((button) =>
+                    button.members.length === 0
+                        ? periodOpt(button.opt)
+                        : {
+                              id: button.opt.id,
+                              label: optLabel(button.opt),
+                              iconName: button.opt.icon,
+                              on: holds(button),
+                              dead: false,
+                              group: true,
+                              // The button lands on the first of its periods. Inside the group it changes nothing.
+                              next: () =>
+                                  holds(button)
+                                      ? committed
+                                      : pick(
+                                            "period",
+                                            button.members[0].id,
+                                            committed,
+                                            ctx,
+                                        ),
+                          },
+                ),
+            })
+            // The group that holds the chosen period shows its periods in a row of its own.
+            const open = buttons.find(holds)
+            if (open) {
+                out.push({
+                    key: `period-${open.opt.id}`,
+                    dim: "period",
+                    label: optLabel(open.opt),
+                    opts: open.members.map(periodOpt),
+                })
+            }
         }
         return out
     })
@@ -732,13 +792,13 @@
                 role="presentation"
                 onfocusout={onRowsFocusOut}
             >
-                {#each rows as row, i (row.dim)}
+                {#each rows as row, i (row.key)}
                     <div
                         class="rc-opts"
                         class:is-shaded={i % 2 === 1}
                         role="listbox"
                         tabindex="-1"
-                        aria-label={t(DIM_WORD[row.dim])}
+                        aria-label={row.label}
                         data-dim={row.dim}
                         transition:slide={{ duration: SLIDE_MS }}
                         onintroend={() => onlayout?.()}
@@ -789,7 +849,10 @@
                                     {o.label}{#if o.on}<span
                                             class="rc-opt__check"
                                         >
-                                            {@html icon("check", 12)}
+                                            {@html icon(
+                                                o.group ? "chevron" : "check",
+                                                12,
+                                            )}
                                         </span>{/if}
                                 </span>
                             </button>
