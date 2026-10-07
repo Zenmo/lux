@@ -67,8 +67,9 @@ RUN ./backend/gradlew --project-dir ./backend --no-daemon :shared:jsBrowserProdu
 # export condition.
 RUN npm run package --workspace frontend
 
-# Build the demo frontend. An empty VITE_ENGINE_API makes every API call same-origin relative, so the
-# http4k backend serves both the API and the frontend.
+ARG VITE_CARTO_KEY
+# Build the demo frontend. An empty VITE_ENGINE_API makes every API call same-origin relative,
+# so the http4k backend serves both the API and the frontend.
 RUN VITE_ENGINE_API= npm run build
 
 # Build the runnable backend distribution. demo/backend/build.gradle.kts syncs the frontend dist into
