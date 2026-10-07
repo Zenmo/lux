@@ -198,6 +198,14 @@ export const LABELS = {
         nl: "Gebouwlagen",
         en: "Building layers",
     },
+    "map.zoom.in": {
+        nl: "Inzoomen",
+        en: "Zoom in",
+    },
+    "map.zoom.out": {
+        nl: "Uitzoomen",
+        en: "Zoom out",
+    },
     /** The one button on the map that opens both sets of layers. */
     "map.layers.title": {
         nl: "Lagen",

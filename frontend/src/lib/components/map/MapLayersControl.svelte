@@ -1,7 +1,7 @@
 <script lang="ts">
-    // THE LAYER BUTTON — bottom-right of the map, in the shape of Google Maps' own layers button: a square
-    // picture of the map with its name on it. It opens one strip of pictures to its left, exactly as tall as
-    // the button itself. The strip holds the two kinds of layer, with a line between them:
+    // THE LAYER BUTTON — top-right of the map, left of the results section: a square picture of the map with
+    // its name on it. It opens one list of pictures under it. The list holds the two kinds of layer, with a
+    // line between them:
     //
     //   GEBOUWLAGEN  which value colours the buildings. Exactly one is on, so it is a choice between
     //                pictures, each drawn in that layer's own palette — readable before it is made.
@@ -10,15 +10,15 @@
     //
     // The button's own picture shows the buildings in the active colouring. Which colourings exist is
     // `loadedOverlays` — the project's own list — and the scale of the chosen one (class names and counts) is
-    // in the legend window.
+    // in the legend.
     //
-    // THE STRIP NEVER GROWS TALLER. A layer with a sub-choice (the congestion map's offtake/feed-in, the
-    // congestion colouring's direction) shows it as a segmented column right after its own picture, inside the
-    // same height. Every tile is one width with room for two rows of name — see --lyr-tile. A strip too long
-    // for the window scrolls sideways.
+    // A layer with a sub-choice (the congestion map's offtake/feed-in, the congestion colouring's direction)
+    // slides it out to the left of its own picture. The button and its pictures follow the window's height
+    // (--lux-map-layer-btn), so the list is shorter on a laptop; a list still too long for the window scrolls.
     //
     // Colour is never the only carrier: a picture that is on has a ring AND a check mark AND a bold name; a
     // colouring that cannot be chosen is dashed and faded, with the reason in its tooltip.
+    import { fly } from "svelte/transition"
     import { t } from "../../i18n/labels"
     import {
         loadedOverlays,
@@ -54,6 +54,12 @@
     } = $props()
 
     let open = $state(false)
+    // The list and the sub-choices slide; honour the OS setting the rest of the app honours.
+    const motion =
+        typeof matchMedia === "function"
+        && matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? 0
+            : 160
 
     const slots = $derived<readonly OverlaySlot[]>(
         loadedOverlays(activeOverlayTypes),
@@ -246,8 +252,7 @@
         ></button>
     {/if}
 
-    <!-- The button comes first in the document, so the keyboard reaches the strip right after opening it. On
-         screen the row is reversed: the button stays in the corner and the strip opens to its left. -->
+    <!-- The button stays in the corner and the list opens under it. -->
     <div class="lyr__row">
         <button
             type="button"
@@ -263,132 +268,150 @@
         </button>
 
         {#if open}
+            <!-- The scrolling box is wider than the list: a sub-choice slides out into the room on its left. -->
             <div
-                class="lyr__strip"
-                id="map-layers-strip"
-                data-testid="map-layers-strip"
+                class="lyr__scroll"
+                transition:fly={{ y: -8, duration: motion }}
             >
-                <!-- GEBOUWLAGEN -->
                 <div
-                    class="lyr__set"
-                    role="radiogroup"
-                    aria-label={t("map.layers.buildings")}
-                    data-testid="map-layers-colouring"
+                    class="lyr__strip"
+                    id="map-layers-strip"
+                    data-testid="map-layers-strip"
                 >
-                    {#each slots as s (s.def.id)}
-                        {@const enabled = enabledOf(s)}
+                    <!-- GEBOUWLAGEN -->
+                    <div
+                        class="lyr__set"
+                        role="radiogroup"
+                        aria-label={t("map.layers.buildings")}
+                        data-testid="map-layers-colouring"
+                    >
+                        {#each slots as s (s.def.id)}
+                            {@const enabled = enabledOf(s)}
+                            <div class="lyr__item">
+                                <button
+                                    type="button"
+                                    class="lyr__tile"
+                                    role="radio"
+                                    aria-checked={overlay === s.def.id}
+                                    aria-disabled={!enabled}
+                                    data-overlay-id={s.def.id}
+                                    data-enabled={enabled}
+                                    title={enabled ? noteOf(s) : reasonOf(s)}
+                                    onclick={() => pick(s)}
+                                >
+                                    <span class="lyr__pic">
+                                        {@render buildings(
+                                            blockColors(s.def.id),
+                                        )}{#if overlay === s.def.id}{@render check()}{/if}
+                                    </span>
+                                    <span class="lyr__name">
+                                        {t(s.def.labelKey)}
+                                    </span>
+                                </button>
+                                {#if s.def.id === "CONGESTION" && overlay === "CONGESTION"}
+                                    <!-- The congestion colouring reads one direction of the load at a time. -->
+                                    <div
+                                        class="lyr__opts"
+                                        role="radiogroup"
+                                        aria-label={t(
+                                            "map.overlay.congestion.direction",
+                                        )}
+                                        transition:fly={{
+                                            x: 12,
+                                            duration: motion,
+                                        }}
+                                    >
+                                        {#each DIRECTIONS as d (d.id)}
+                                            <button
+                                                type="button"
+                                                class="lyr__opt"
+                                                role="radio"
+                                                aria-checked={congestionDirection
+                                                    === d.id}
+                                                data-testid="congestion-direction"
+                                                onclick={() =>
+                                                    ondirection?.(d.id)}
+                                            >
+                                                {@render optFace(t(d.key))}
+                                            </button>
+                                        {/each}
+                                    </div>
+                                {/if}
+                            </div>
+                        {/each}
+                    </div>
+
+                    <!-- The line between the two kinds of layer. -->
+                    <div class="lyr__divider" aria-hidden="true"></div>
+
+                    <!-- KAARTLAGEN -->
+                    <div
+                        class="lyr__set"
+                        role="group"
+                        aria-label={t("map.overlay.group")}
+                        data-testid="map-layers-general"
+                    >
                         <button
                             type="button"
                             class="lyr__tile"
-                            role="radio"
-                            aria-checked={overlay === s.def.id}
-                            aria-disabled={!enabled}
-                            data-overlay-id={s.def.id}
-                            data-enabled={enabled}
-                            title={enabled ? noteOf(s) : reasonOf(s)}
-                            onclick={() => pick(s)}
+                            role="switch"
+                            aria-checked={showNet}
+                            data-testid="map-layers-net"
+                            title={t("app.layers.netLines")}
+                            onclick={() => (showNet = !showNet)}
                         >
                             <span class="lyr__pic">
-                                {@render buildings(
-                                    blockColors(s.def.id),
-                                )}{#if overlay === s.def.id}{@render check()}{/if}
+                                {@render mapLayers(
+                                    true,
+                                    false,
+                                )}{#if showNet}{@render check()}{/if}
                             </span>
-                            <span class="lyr__name">{t(s.def.labelKey)}</span>
+                            <span class="lyr__name">
+                                {t("app.layers.netLines")}
+                            </span>
                         </button>
-                        {#if s.def.id === "CONGESTION" && overlay === "CONGESTION"}
-                            <!-- The congestion colouring reads one direction of the load at a time. -->
-                            <div
-                                class="lyr__opts"
-                                role="radiogroup"
-                                aria-label={t(
-                                    "map.overlay.congestion.direction",
-                                )}
+                        <div class="lyr__item">
+                            <button
+                                type="button"
+                                class="lyr__tile"
+                                role="switch"
+                                aria-checked={showCongestie}
+                                data-testid="map-layers-congestion"
+                                title={t("app.layers.congestion")}
+                                onclick={() => (showCongestie = !showCongestie)}
                             >
-                                {#each DIRECTIONS as d (d.id)}
-                                    <button
-                                        type="button"
-                                        class="lyr__opt"
-                                        role="radio"
-                                        aria-checked={congestionDirection
-                                            === d.id}
-                                        data-testid="congestion-direction"
-                                        onclick={() => ondirection?.(d.id)}
-                                    >
-                                        {@render optFace(t(d.key))}
-                                    </button>
-                                {/each}
-                            </div>
-                        {/if}
-                    {/each}
-                </div>
-
-                <!-- The line between the two kinds of layer. -->
-                <div class="lyr__divider" aria-hidden="true"></div>
-
-                <!-- KAARTLAGEN -->
-                <div
-                    class="lyr__set"
-                    role="group"
-                    aria-label={t("map.overlay.group")}
-                    data-testid="map-layers-general"
-                >
-                    <button
-                        type="button"
-                        class="lyr__tile"
-                        role="switch"
-                        aria-checked={showNet}
-                        data-testid="map-layers-net"
-                        title={t("app.layers.netLines")}
-                        onclick={() => (showNet = !showNet)}
-                    >
-                        <span class="lyr__pic">
-                            {@render mapLayers(
-                                true,
-                                false,
-                            )}{#if showNet}{@render check()}{/if}
-                        </span>
-                        <span class="lyr__name">
-                            {t("app.layers.netLines")}
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        class="lyr__tile"
-                        role="switch"
-                        aria-checked={showCongestie}
-                        data-testid="map-layers-congestion"
-                        title={t("app.layers.congestion")}
-                        onclick={() => (showCongestie = !showCongestie)}
-                    >
-                        <span class="lyr__pic">
-                            {@render mapLayers(
-                                false,
-                                true,
-                            )}{#if showCongestie}{@render check()}{/if}
-                        </span>
-                        <span class="lyr__name">
-                            {t("app.layers.congestionShort")}
-                        </span>
-                    </button>
-                    {#if showCongestie}
-                        <div
-                            class="lyr__opts"
-                            role="radiogroup"
-                            aria-label={t("app.layers.congestion")}
-                        >
-                            {#each CONG_MODES as o (o.id)}
-                                <button
-                                    type="button"
-                                    class="lyr__opt"
-                                    role="radio"
-                                    aria-checked={congMode === o.id}
-                                    onclick={() => (congMode = o.id)}
+                                <span class="lyr__pic">
+                                    {@render mapLayers(
+                                        false,
+                                        true,
+                                    )}{#if showCongestie}{@render check()}{/if}
+                                </span>
+                                <span class="lyr__name">
+                                    {t("app.layers.congestionShort")}
+                                </span>
+                            </button>
+                            {#if showCongestie}
+                                <div
+                                    class="lyr__opts"
+                                    role="radiogroup"
+                                    aria-label={t("app.layers.congestion")}
+                                    transition:fly={{ x: 12, duration: motion }}
                                 >
-                                    {@render optFace(t(o.key))}
-                                </button>
-                            {/each}
+                                    {#each CONG_MODES as o (o.id)}
+                                        <button
+                                            type="button"
+                                            class="lyr__opt"
+                                            role="radio"
+                                            aria-checked={congMode === o.id}
+                                            onclick={() => (congMode = o.id)}
+                                        >
+                                            {@render optFace(t(o.key))}
+                                        </button>
+                                    {/each}
+                                </div>
+                            {/if}
                         </div>
-                    {/if}
+                    </div>
                 </div>
             </div>
         {/if}
@@ -396,26 +419,25 @@
 </div>
 
 <style>
-    /* Bottom-right of the MAP, not of the window: from lg up the map ends one gutter to the left of the
-     results rail, and the button ends exactly there (--lux-map-edge-right). It stands on the attribution
-     line. Below lg the app stacks and it falls back to the window's own corner. */
+    /* Top-right of the MAP, not of the window: from lg up the map ends one gutter to the left of the
+     results rail, and the button ends exactly there (--lux-map-edge-right). It stands level with the filter
+     button in the other corner. Below lg the app stacks and it falls back to the window's own corner.
+     Everything inside is sized off the button, and the button off the window's height, so the list is
+     shorter on a laptop and larger on a tall screen. The names never go below the type scale's floor. */
     .lyr {
         --lyr-btn: var(--lux-map-layer-btn);
         --lyr-gap: var(--lux-space-2);
-        /* The type scale's floor, like every other caption. This used to be 11px on the argument that
-       "never smaller than 12px" only governs body text; the scale has no step below --lux-text-xs,
-       so the three numbers under it are sized off the token instead of the exception. */
-        --lyr-text: var(--lux-text-xs);
-        /* 78 = 70px of text + the tile's 2 * 4px. 70 fits the widest word these labels have,
-       "consumption", at its BOLD 70.0px (64.2px at the old 11px, scaled by 12/11) — the weight the
-       chosen tile takes, so sizing to the regular would re-wrap it to a third row in a two-row box. */
-        --lyr-tile: 78px;
-        --lyr-line: 14px;
+        --lyr-text: max(var(--lux-text-xs), calc(var(--lyr-btn) / 6));
+        /* 6.5 times the text: 70px of name at 12px, the widest word these labels have in bold
+       ("consumption"), plus the tile's 2 * 4px. */
+        --lyr-tile: calc(var(--lyr-text) * 6.5);
+        --lyr-line: calc(var(--lyr-text) * 7 / 6);
+        --lyr-pic: calc(var(--lyr-btn) * 0.44);
+        /* The room left of the list that a sub-choice slides out into. */
+        --lyr-fly-room: calc(var(--lyr-text) * 13);
         position: fixed;
+        top: var(--lux-map-controls-top);
         right: var(--lux-map-edge-right);
-        bottom: calc(
-            var(--lux-space-3) + var(--lux-map-attr-h) + var(--lux-space-1)
-        );
         z-index: 26;
     }
 
@@ -428,14 +450,9 @@
         border: 0;
     }
 
-    /* The button in the corner and the strip to its left, both the same height. */
     .lyr__row {
         position: relative;
         z-index: 1;
-        display: flex;
-        flex-direction: row-reverse;
-        align-items: stretch;
-        gap: var(--lyr-gap);
     }
 
     /* THE BUTTON: the picture fills the square, and the name sits on a dark fade at its foot, so it reads
@@ -526,49 +543,57 @@
         stroke: var(--dv-cable-lv-pale-map);
     }
 
-    /* THE STRIP: exactly the button's height, never taller — a sub-choice sits beside its picture rather than
-     under it. Too many pictures for the window scroll sideways instead of wrapping onto a second row; on a
-     narrow window the strip may reach over the left rail. */
-    .lyr__strip {
+    /* THE LIST, under the button and as wide as one picture. The box that scrolls is wider than the list and
+     see-through: a sub-choice stands in the room on its left, where a scrolling box would otherwise cut it
+     off. Clicks in that room fall through to the map. A list too long for the window scrolls. */
+    .lyr__scroll {
+        position: absolute;
+        top: 100%;
+        right: 0;
         box-sizing: border-box;
-        display: flex;
-        align-items: stretch;
-        gap: var(--lux-space-2);
-        height: var(--lyr-btn);
-        width: max-content;
-        max-width: calc(
-            var(--lux-window-w) - var(--lux-map-edge-right) - var(--lyr-btn) -
-                var(--lyr-gap) - var(--lux-space-3)
+        max-height: calc(
+            var(--lux-window-h) - var(--lux-map-controls-top) - var(--lyr-btn) -
+                var(--lux-space-3)
         );
-        /* 3, not 4: the second name row needs the pixels more than the padding does. */
-        padding: 3px 6px;
-        overflow-x: auto;
-        overflow-y: hidden;
+        padding: var(--lyr-gap) 0 var(--lux-space-1) var(--lyr-fly-room);
+        overflow-x: hidden;
+        overflow-y: auto;
         scrollbar-width: none;
+        pointer-events: none;
+    }
+    .lyr__scroll::-webkit-scrollbar {
+        display: none;
+    }
+    .lyr__strip {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-1);
+        padding: var(--lux-space-1);
         border: 1px solid var(--lux-border);
         border-radius: var(--lux-radius-md);
         background: var(--lux-surface);
         box-shadow: var(--lux-shadow-3);
-    }
-    .lyr__strip::-webkit-scrollbar {
-        display: none;
+        pointer-events: auto;
     }
 
-    /* The two kinds of layer, side by side, each a row of pictures, with a line between the two: the line
-     says where the building layers end and the map layers begin. */
+    /* The two kinds of layer, one under the other, each a column of pictures, with a line between the two:
+     the line says where the building layers end and the map layers begin. */
     .lyr__set {
-        flex: none;
         display: flex;
-        align-items: stretch;
+        flex-direction: column;
         gap: var(--lux-space-1);
-        min-height: 0;
     }
     .lyr__divider {
         flex: none;
-        width: 2px;
-        margin: 4px 0;
+        height: 2px;
+        margin: 0 var(--lux-space-1);
         border-radius: 1px;
         background: var(--lux-border-strong);
+    }
+    /* A picture and, to its left, its sub-choice. */
+    .lyr__item {
+        position: relative;
+        display: flex;
     }
 
     /* A picture with its name under it, Google Maps' tile. One width for every tile in both sets
@@ -582,7 +607,7 @@
         justify-content: center;
         gap: 2px;
         width: var(--lyr-tile);
-        padding: 0 var(--lux-space-1);
+        padding: var(--lux-space-1) var(--lux-space-1) 0;
         border: 0;
         border-radius: var(--lux-radius-sm);
         background: transparent;
@@ -597,12 +622,11 @@
         outline: 2px solid var(--lux-focus);
         outline-offset: -2px;
     }
-    /* 32: what is left of the strip's height above two rows of name. */
     .lyr__pic {
         position: relative;
         flex: none;
-        width: 32px;
-        height: 32px;
+        width: var(--lyr-pic);
+        height: var(--lyr-pic);
         overflow: hidden;
         border: 2px solid var(--lux-border);
         border-radius: var(--lux-radius-sm);
@@ -667,23 +691,26 @@
         opacity: 0.4;
     }
 
-    /* The sub-choice beside a picture — the congestion map's afname/invoeding and the congestion
+    /* The sub-choice to the left of a picture — the congestion map's afname/invoeding and the congestion
      colouring's afname/teruglevering/beide, one control drawn by one set of rules. A segmented
      groove, not loose outlined pills: those read as buttons you may press in any combination, which
-     is the opposite of a radiogroup. The left divider ties the column to the picture before it
-     rather than the tile after it. */
+     is the opposite of a radiogroup. It stands half-way up its picture, just clear of the list. */
     .lyr__opts {
-        flex: none;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: calc(100% + var(--lux-space-1) + var(--lyr-gap));
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        align-self: center;
         gap: 2px;
-        margin-left: var(--lux-space-1);
+        height: fit-content;
+        margin-block: auto;
         padding: 2px;
-        border-left: 1px solid var(--lux-border);
-        border-radius: 0 var(--lux-radius-sm) var(--lux-radius-sm) 0;
+        border: 1px solid var(--lux-border);
+        border-radius: var(--lux-radius-sm);
         background: var(--lux-surface-2);
+        box-shadow: var(--lux-shadow-2);
+        pointer-events: auto;
     }
     /* Grid, not flex: the tick column is one width on every row, so the words start on one line. */
     .lyr__opt {
@@ -691,8 +718,7 @@
         grid-template-columns: 9px auto;
         align-items: center;
         gap: 4px;
-        /* 17: three options and their gaps fit inside the strip. */
-        min-height: 17px;
+        min-height: calc(var(--lyr-line) + 3px);
         padding: 0 var(--lux-space-1_5) 0 var(--lux-space-1);
         border: 0;
         border-radius: 5px;

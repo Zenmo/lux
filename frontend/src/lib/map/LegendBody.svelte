@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Renders legend rows for whichever `groups` MapView hands it — the legend window on the map
+    // Renders legend rows for whichever `groups` MapView hands it — the legend on the map
     // (components/map/MapLegendWindow.svelte) renders this component, so there's one definition of a legend
     // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
     // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
@@ -19,6 +19,8 @@
             (group) => group && group.rows && group.rows.length,
         ),
     )
+    // A long group continues in a next column, so the legend stays low.
+    const ROWS_PER_COLUMN = 5
 </script>
 
 {#each shown as group (group.title)}
@@ -28,45 +30,58 @@
                     {group.note}
                 </span>{/if}
         </p>
-        {#each group.rows as row (row.label)}
-            <span
-                class="mlg__row"
-                data-testid="map-legend-row"
-                data-shape={row.shape || "square"}
-            >
-                <!-- `rank: null` marks the "no value" row: a dash where a class shows its number, so it never
-             reads as class 1. -->
-                {#if row.rank !== undefined}
+        <div
+            class="mlg__rows"
+            style:grid-template-rows="repeat({Math.min(
+                group.rows.length,
+                ROWS_PER_COLUMN,
+            )}, auto)"
+        >
+            {#each group.rows as row (row.label)}
+                <div class="mlg__item">
                     <span
-                        class="mlg__rank"
-                        class:mlg__rank--none={row.rank == null}
+                        class="mlg__row"
+                        data-testid="map-legend-row"
+                        data-shape={row.shape || "square"}
                     >
-                        {row.rank ?? "-"}
-                    </span>
-                {/if}
-                <!-- class:-directives instead of a composed class string, so the compiler sees all the
+                        <!-- `rank: null` marks the "no value" row: a dash where a class shows its number, so it never
+             reads as class 1. -->
+                        {#if row.rank !== undefined}
+                            <span
+                                class="mlg__rank"
+                                class:mlg__rank--none={row.rank == null}
+                            >
+                                {row.rank ?? "-"}
+                            </span>
+                        {/if}
+                        <!-- class:-directives instead of a composed class string, so the compiler sees all the
              shape classes and doesn't prune them as "unused CSS". -->
-                <span
-                    class="mlg__sw"
-                    class:mlg__sw--square={(row.shape || "square") === "square"}
-                    class:mlg__sw--dot={row.shape === "dot"}
-                    class:mlg__sw--ring={row.shape === "ring"}
-                    class:mlg__sw--line={row.shape === "line"}
-                    class:mlg__sw--triangle={row.shape === "triangle"}
-                    class:mlg__sw--diamond={row.shape === "diamond"}
-                    class:mlg__sw--dashed={row.dashed}
-                    class:mlg__sw--outlined={!!row.outline}
-                    style="--sw:{row.color || 'var(--lux-text-muted)'}"
-                    style:--sw-outline={row.outline}
-                    style:opacity={row.opacity}
-                ></span>
-                <span class="mlg__label">{row.label}</span>
-                {#if row.count != null}<span class="mlg__n">
-                        {row.count}
-                    </span>{/if}
-            </span>
-            {#if row.note}<span class="mlg__rownote">{row.note}</span>{/if}
-        {/each}
+                        <span
+                            class="mlg__sw"
+                            class:mlg__sw--square={(row.shape || "square")
+                                === "square"}
+                            class:mlg__sw--dot={row.shape === "dot"}
+                            class:mlg__sw--ring={row.shape === "ring"}
+                            class:mlg__sw--line={row.shape === "line"}
+                            class:mlg__sw--triangle={row.shape === "triangle"}
+                            class:mlg__sw--diamond={row.shape === "diamond"}
+                            class:mlg__sw--dashed={row.dashed}
+                            class:mlg__sw--outlined={!!row.outline}
+                            style="--sw:{row.color || 'var(--lux-text-muted)'}"
+                            style:--sw-outline={row.outline}
+                            style:opacity={row.opacity}
+                        ></span>
+                        <span class="mlg__label">{row.label}</span>
+                        {#if row.count != null}<span class="mlg__n">
+                                {row.count}
+                            </span>{/if}
+                    </span>
+                    {#if row.note}<span class="mlg__rownote">
+                            {row.note}
+                        </span>{/if}
+                </div>
+            {/each}
+        </div>
     </div>
 {/each}
 {#if !shown.length}
@@ -75,6 +90,17 @@
 
 <style>
     .mlg__group {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-1);
+    }
+    /* The rows run down a column and then start the next one. */
+    .mlg__rows {
+        display: grid;
+        grid-auto-flow: column;
+        gap: var(--lux-space-1) var(--lux-space-4);
+    }
+    .mlg__item {
         display: flex;
         flex-direction: column;
         gap: var(--lux-space-1);
