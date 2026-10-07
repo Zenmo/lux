@@ -5,7 +5,8 @@
     //
     // The window is a window like the others over the map, so it starts at --lux-header-offset: level with the
     // rails, and below the Calculate bar while that bar is on screen. Its head row is the shared panel header,
-    // the one the filter panel has, so the title stands apart from the group headings under it.
+    // the one the filter panel has, so the title stands apart from the group headings under it. The window is
+    // kept small, so it covers little of the map: a narrow card, a small title and little room around the rows.
     //
     // The rows come from the shared map-chrome state, published by MapView; LegendBody.svelte draws them.
     import { fly } from "svelte/transition"
@@ -43,6 +44,7 @@
             title={t("mapLegend.title")}
             closeLabel={t("mapLegend.hide")}
             closeTestid="map-legend-close"
+            compact
             {onclose}
         />
         <div class="mlw__body lux-scroll">
@@ -64,7 +66,7 @@
         display: flex;
         flex-direction: column;
         gap: var(--lux-space-2);
-        width: 300px;
+        width: 220px;
         max-width: calc(
             var(--lux-window-w) - var(--lux-map-edge-right) - var(--lux-space-3)
         );
@@ -77,7 +79,7 @@
             var(--lux-window-h) - var(--lux-header-offset) -
                 var(--mlw-bottom-controls) - var(--mlw-gutters)
         );
-        padding: var(--lux-space-3);
+        padding: var(--lux-space-2);
         border: 1px solid var(--lux-border);
         /* corner-audit: exempt — plain, uniform rounded corners like the results section beside it and the
        scenario panels (the redesign's flat-corner direction), not the house-corner cut. */
@@ -96,7 +98,7 @@
     .mlw__body {
         display: flex;
         flex-direction: column;
-        gap: var(--lux-space-3);
+        gap: var(--lux-space-2);
         min-height: 0;
         overflow-y: auto;
     }

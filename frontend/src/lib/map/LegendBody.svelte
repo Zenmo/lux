@@ -8,7 +8,8 @@
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring, line, triangle or diamond, (2) the label in words,
     // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
-    // number.
+    // number. A row may also give a `size`: the shape is then drawn smaller inside its swatch, and the
+    // labels still start on one line.
     import { t } from "../i18n/labels"
     import type { LegendGroup } from "./mapChrome.svelte.js"
 
@@ -59,6 +60,7 @@
                     style="--sw:{row.color || 'var(--lux-text-muted)'}"
                     style:--sw-outline={row.outline}
                     style:opacity={row.opacity}
+                    style:scale={row.size}
                 ></span>
                 <span class="mlg__label">{row.label}</span>
                 {#if row.count != null}<span class="mlg__n">
@@ -79,9 +81,12 @@
         flex-direction: column;
         gap: var(--lux-space-1);
     }
+    /* The lines of text sit close together, here and in the rows: the legend is a small window, and a
+     heading or a label that runs onto a second line then still reads as one. */
     .mlg__gtitle {
         font-family: var(--lux-font-heading);
         font-size: var(--lux-text-xs);
+        line-height: 1.35;
         font-weight: 700;
         letter-spacing: 0.08em;
         color: var(--lux-text-faint);
@@ -100,6 +105,7 @@
         align-items: center;
         gap: var(--lux-space-1_5);
         font-size: var(--lux-text-xs);
+        line-height: 1.35;
         color: var(--lux-text-muted);
     }
     .mlg__label {
@@ -119,8 +125,8 @@
 
     /* The swatch shapes mirror what the map draws: a fill (building/area), a dot (connection/charger),
      a ring (the selection outline — the map draws a thick border, not a fill), a line (the grid), a
-     triangle (transformer) and a diamond (station). Shape alone already tells rows apart; colour is on
-     top of that. */
+     triangle (the smaller grid nodes) and a diamond (the larger ones). Shape alone already tells rows
+     apart; colour is on top of that. */
     .mlg__sw {
         display: inline-block;
         flex: none;

@@ -25,6 +25,9 @@ export type MapLegendRow = {
     label: string
     /** 'square' (default) | 'dot' | 'ring' | 'line' | 'triangle' | 'diamond' — the shape cue, never colour alone */
     shape?: "square" | "dot" | "ring" | "line" | "triangle" | "diamond"
+    /** How much of its swatch the shape fills, from 0 to 1. Absent = all of it. It tells rows apart that
+     *  have the same shape and colour and differ only in size on the map. */
+    size?: number
     color?: string
     /** The colour of the outline the map draws around this shape, when that is not its fill colour. It also
      *  keeps a white swatch visible on a white panel. */
