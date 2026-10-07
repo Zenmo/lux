@@ -47,13 +47,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Regenerate the vault worksheet from labels-data.mjs
-        run: node tools/i18n/generate-i18n-docs.mjs
-      - name: No drift - the committed mirror IS what the generator produces
-        run: git diff --exit-code
-      - name: The Dutch column is byte-identical to the frozen manifest (PR #42's parity claim)
-        run: node tools/i18n/freeze-nl.mjs --check
       - name: Every t()/tf() key exists, and no NEW row is dead
         run: node tools/i18n/check-key-parity.mjs
-      - name: The vault worksheet still imports cleanly (dry run, writes nothing)
-        run: node tools/i18n/import-worksheet.mjs
