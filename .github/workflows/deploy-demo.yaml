@@ -4,12 +4,11 @@ on:
     push:
         branches:
             - main
-            - pr-deploy
         paths-ignore:
             - 'docs/**'
             - '**.md'
     pull_request:
-        types: [ opened, synchronize, reopened ]
+        types: [ opened, synchronize, reopened, closed ]
         paths-ignore:
             - 'docs/**'
             - '**.md'
@@ -22,6 +21,7 @@ concurrency:
 jobs:
     variables:
         runs-on: ubuntu-latest
+        if: github.event.action != 'closed'
         outputs:
             ENVIRONMENT: ${{ fromJson(steps.variables.outputs.result).ENVIRONMENT }}
             TAG: ${{ fromJson(steps.variables.outputs.result).TAG }}
