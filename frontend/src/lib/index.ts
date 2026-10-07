@@ -1,7 +1,18 @@
 export { default as App } from "./App.svelte"
-export type { LuxRenderOptions, InputTab, ProjectLogo } from "./render-options"
+export { standardControl } from "./render-options"
+export type {
+    LuxRenderOptions,
+    InputTab,
+    ControlEntry,
+    ProjectLogo,
+} from "./render-options"
 export { defaultBuildingOverlays } from "./overlays"
 export type { MapOverlay } from "./overlays"
+
+// For a project's own control: the rail's context is how it reads the value it edits and commits a new one.
+export { default as StandardControl } from "./components/input/StandardControl.svelte"
+export { getControlContext } from "./controlContext"
+export type { ControlContext, LocalizedControl } from "./controlContext"
 
 // Kotlin/JS exports the `object` as a singleton behind `getInstance()` — flattened here.
 import { ElectricitySliderIds as _ElectricitySliderIds } from "lux-shared"
