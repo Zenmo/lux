@@ -10,6 +10,7 @@
     //
     // WHICH OPTIONS EXIST is `resultsBar.ts`; WHAT THEY ARE CALLED is `resultsCells.ts`.
     import { tick } from "svelte"
+    import { slide } from "svelte/transition"
     import { servedAssetKeys } from "../../capexAssets"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { chartById, reachableCharts, type ResultsMode } from "../../results"
@@ -84,6 +85,25 @@
     let barEl = $state<HTMLDivElement | undefined>(undefined)
     let searchInput = $state<HTMLInputElement | undefined>(undefined)
 
+    // The menu, the search and the rows of the menu slide open and closed. That is motion, so it follows the
+    // computer's own setting for motion.
+    const SLIDE_MS =
+        typeof matchMedia === "function"
+        && matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? 0
+            : 160
+    // The bar keeps its open shape until the panel under it has slid away.
+    let closing = $state(false)
+    function fold(): void {
+        closing = SLIDE_MS > 0 && panel !== null
+        panel = null
+    }
+    // A slide has ended, so the height is final and whatever is underneath can be fitted to it.
+    function settled(): void {
+        closing = false
+        onlayout?.()
+    }
+
     // The payload reads the SEARCH index needs to know whether a key figure exists to jump to. What the search
     // offers must not depend on which chart happens to be on screen, so they come off `data` and not off the
     // picture's own state.
@@ -144,7 +164,11 @@
     function onTabClick(mode: ResultsMode): void {
         restore()
         if (isTabOn(mode)) {
-            panel = panel === "menu" ? null : "menu"
+            if (panel === "menu") {
+                fold()
+            } else {
+                panel = "menu"
+            }
         } else {
             oncommit(returnToMode(mode, lastByMode[mode], committed, ctx))
             panel = "menu"
@@ -161,7 +185,7 @@
     }
     function closePanel(): void {
         restore()
-        panel = null
+        fold()
         onlayout?.()
     }
     function onSearchTabClick(): void {
@@ -186,11 +210,9 @@
         opts: MenuOpt[]
     }
     // Built from `sel`, so the rows under a previewed chart show what that chart offers. A row is only drawn
-    // when it holds a real choice; a fixed carrier or period is still named in the chart's sub-line.
+    // when it holds a real choice; a fixed carrier or period is still named in the chart's sub-line. The rows
+    // are also there while the menu is closed, so they stay in view while it slides away.
     const rows = $derived.by<MenuRow[]>(() => {
-        if (panel !== "menu") {
-            return []
-        }
         const sameChart = committed.chart === sel.chart
         const out: MenuRow[] = [
             {
@@ -635,7 +657,7 @@
 >
     <div
         class="rc-bar"
-        class:is-folded={panel === null}
+        class:is-folded={panel === null && !closing}
         role="toolbar"
         aria-label={t("results.header.modeGroup")}
         data-testid="rc-bar"
@@ -697,7 +719,14 @@
     </div>
 
     {#if panel === "menu"}
-        <div class="rc-panelbox" data-kind="menu" id={`${uid}-menu`}>
+        <div
+            class="rc-panelbox"
+            data-kind="menu"
+            id={`${uid}-menu`}
+            transition:slide={{ duration: SLIDE_MS }}
+            onintroend={settled}
+            onoutroend={settled}
+        >
             <!-- One hover fence around all rows, so moving from a previewed chart down to its views does not
                  put the picture back on the way. -->
             <div
@@ -714,6 +743,9 @@
                         tabindex="-1"
                         aria-label={t(DIM_WORD[row.dim])}
                         data-dim={row.dim}
+                        transition:slide={{ duration: SLIDE_MS }}
+                        onintroend={() => onlayout?.()}
+                        onoutroend={() => onlayout?.()}
                     >
                         {#each row.opts as o (o.id)}
                             <button
@@ -770,7 +802,13 @@
             </div>
         </div>
     {:else if panel === "search"}
-        <div class="rc-panelbox" data-kind="search">
+        <div
+            class="rc-panelbox"
+            data-kind="search"
+            transition:slide={{ duration: SLIDE_MS }}
+            onintroend={settled}
+            onoutroend={settled}
+        >
             <div class="rc-field">
                 {@html icon("search", 16)}
                 <input
