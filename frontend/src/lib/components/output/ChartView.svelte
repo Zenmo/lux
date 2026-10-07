@@ -354,8 +354,11 @@
                   && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
     )
     const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
+    // The title of a profile graph says which values it draws: daily averages, or the values per quarter
+    // hour. A year that was only kept in daily averages has no switch, and its graphs are daily too.
+    const drawsDaily = $derived(yearDaily || (profYearPanels && !yearZoomable))
     const panelHeading = (label: string): string =>
-        yearDaily ? `${label} · ${t("rc.prof.dailyAverages")}` : label
+        `${label} · ${t(drawsDaily ? "rc.prof.dailyAverages" : "rc.tool.quarterHours")}`
     $effect(() => {
         if (!canSwitchYearResolution && yearQuarterHours) {
             yearQuarterHours = false
