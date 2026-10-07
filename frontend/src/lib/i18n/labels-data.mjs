@@ -3908,18 +3908,6 @@ export const LABELS = {
         nl: "Transport",
         en: "Transport",
     },
-    "controls.page.companiesVehicleMix": {
-        nl: "Bedrijven — voertuigmix",
-        en: "Companies — vehicle mix",
-    },
-    "controls.page.companiesVehicleMix.placeholder": {
-        nl: "Nog niet gebouwd — hier komen de twee verhoudingsblokken van deze pagina",
-        en: "Not built yet — the two ratio blocks of this page go here",
-    },
-    "controls.page.companiesVehicleMix.detail": {
-        nl: 'In het origineel staan hier "Verhouding - VrachtWagens" (Elektrisch, Waterstof, Fossiele brandstof) en "Verhouding - Busjes" (Elektrisch, Fossiele brandstof): vijf schuiven van 0 tot 100%. De rekenmachine kent deze pagina wél — de groep mob_companies2 staat in haar lijst — maar geeft hem leeg terug: die vijf schuiven staan met opzet dicht, omdat de vervangingslus in de bron erop kan blijven hangen. Gaan ze open, dan vult deze pagina zichzelf en verdwijnt dit blok.',
-        en: 'In the original this page carries "Ratio - Trucks" (Electric, Hydrogen, Fossil fuel) and "Ratio - Vans" (Electric, Fossil fuel): five sliders from 0 to 100%. The engine does know this page — the group mob_companies2 is in its list — but returns it empty: those five sliders are deliberately closed, because the replacement loop in the source can hang on them. Once they open, this page fills itself and this block disappears.',
-    },
     "controls.section.local": {
         nl: "Individuele assets toevoegen",
         en: "Adding individual assets",

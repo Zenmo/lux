@@ -43,6 +43,7 @@ public class CompanyEBoilerSlider implements I_InputDefImplementation {
                 List.of(),
                 null,
                 null,
+                null,
                 null
         );
     }

@@ -103,13 +103,13 @@ public class EnergyHubCatalogTest {
     }
 
     /**
-     * A hub is shown the SAME rail as the whole area — configuring one narrows what the rows read, never
-     * which rows there are. Businesspark has no houses at all, so what this pins from its side is that the
-     * project's own gates still hold: no household page anywhere, hub or not.
+     * A hub is shown the whole area's rail, minus the pages that have nothing to act on among its members.
+     * Businesspark has no houses at all, so what this pins from its side is that the project's own gates
+     * still hold: no household page anywhere, hub or not.
      * {@code woonwijk/EnergyHubScopeTest} pins the other side, where the project has both.
      */
     @Test
-    void aHubIsShownTheSameRailAsTheWholeArea() {
+    void aHubIsShownTheAreasRailWithoutPagesItCannotUse() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
         CatalogResponse hubCatalog = session.getCatalog(hubCoopId(session));
@@ -122,8 +122,10 @@ public class EnergyHubCatalogTest {
         assertFalse(groups.contains("wm_households"), "...and no household heat page either");
         assertFalse(groups.contains("mob_households1"), "...nor the private-parking page");
 
-        assertEquals(groupIds(modelCatalog()), groups,
-                "the hub's rail is the area's rail, group for group");
+        Set<String> areaGroups = groupIds(modelCatalog());
+        assertTrue(areaGroups.containsAll(groups), "a hub never gets a page the area does not have");
+        assertTrue(areaGroups.contains("mob_companies3"), "the area's companies own trucks");
+        assertFalse(groups.contains("mob_companies3"), "but this hub's members own none, so no truck page");
     }
 
     @Test
