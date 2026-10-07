@@ -1,7 +1,12 @@
 package energy.lux.client
 
+import energy.lux.dto.LiveDataEvent
+import energy.lux.dto.LiveDataRequest
+import energy.lux.dto.LiveDataScope
 import energy.lux.dto.LiveSpeedRequest
 import energy.lux.dto.LiveState
+import energy.lux.dto.dtoJson
+import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
@@ -9,6 +14,8 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlin.js.JsExport
 
 /**
@@ -53,6 +60,28 @@ class LiveClient(
             block()
         }
         return response.decodeOrThrow(LiveState.serializer())
+    }
+
+    /**
+     * The live simulation as a stream. See [energy.lux.endpoints.live.LiveDataEndpoint].
+     *
+     * Not exported to JS yet: a Kotlin `Flow` is not a convenient JavaScript API. Cancelling the
+     * collecting coroutine stops the stream and closes the connection.
+     */
+    @JsExport.Ignore
+    fun liveData(dataset: String, request: LiveDataRequest): Flow<LiveDataEvent> = flow {
+        http.sse("$baseUrl/live/data", {
+            method = HttpMethod.Query
+            parameter("dataset", dataset)
+            contentType(ContentType.Application.Json)
+            setBody(request.toJsonString())
+        }) {
+            incoming.collect { event ->
+                if (event.event == "live-data") {
+                    emit(dtoJson.decodeFromString(LiveDataEvent.serializer(), event.data ?: ""))
+                }
+            }
+        }
     }
 
     fun close() {

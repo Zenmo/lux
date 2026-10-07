@@ -22,7 +22,8 @@ dependencies {
 
     implementation(platform(libs.http4k.bom))
     implementation(libs.http4k.core)
-    implementation(libs.http4k.server.netty)
+    implementation(libs.http4k.server.jetty)
+    implementation(libs.http4k.realtime.core)
     implementation(libs.http4k.format.kotlinx.serialization)
 
     compileOnly("org.projectlombok:lombok:1.18.42")

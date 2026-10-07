@@ -13,7 +13,8 @@ import java.util.*;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public final class J_TimeParameters {
     //// Time parameters:
-    // The engine's hours count from jan 1st 00:00 in the Netherlands
+    // The engine's hours count from jan 1st 00:00 in the Netherlands.
+    // This is an instance field rather than a constant because we might want to configure it differently at some point.
     private final ZoneId timeZone = ZoneId.of("Europe/Amsterdam");
     private final double timeStep_h;
     private final int startYear;
@@ -205,10 +206,26 @@ public final class J_TimeParameters {
     /**
      * Calculate instant from number of passed steps.
      *
-     * @param timeStepsElapsed steps since the run start, like {@link energy.lux.engine.EnergyModel::v_timeStepsElapsed}
+     * @param timeStepsElapsed steps since the run start,
+     *     like {@link energy.lux.engine.EnergyModel#v_timeStepsElapsed}
      */
     public Instant instantOfTimeStep(int timeStepsElapsed) {
         return instantOfHourOfYear(runStartTime_h + timeStepsElapsed * timeStep_h);
+    }
+
+    /**
+     * Hours since the run start — the x axis of {@code J_LiveData} — as an instant.
+     */
+    public Instant instantOfRunHour(double runHour_h) {
+        return startOfYear().plus(durationOfHours(runStartTime_h + runHour_h));
+    }
+
+    /**
+     * An instant as hours since the run start, for looking up {@code J_LiveData} by time.
+     */
+    public double runHourOfInstant(Instant timeStamp) {
+        Instant runStart = startOfYear().plus(durationOfHours(runStartTime_h));
+        return (double) Duration.between(runStart, timeStamp).toNanos() / 3_600_000_000_000L;
     }
 
     /**

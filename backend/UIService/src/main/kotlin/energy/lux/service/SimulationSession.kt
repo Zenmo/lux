@@ -3,6 +3,7 @@ package energy.lux.service
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
+import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
 import energy.lux.engine.gridconnections.GridConnection
@@ -15,14 +16,13 @@ import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
+import energy.lux.uiservices.CustomCoop
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
-import energy.lux.uiservices.CustomCoop
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
 import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
-import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
@@ -39,6 +39,10 @@ import energy.lux.uiservices.scenarios.TripConfiguration
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlin.time.Instant
+import kotlin.time.toKotlinInstant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Service layer of the API.
@@ -162,6 +166,64 @@ constructor(
             scenarioUUID = saved.scenarioUUID.toString(),
             scenarios = catalog.scenariosMetaDataKotlin,
         )
+    }
+
+    /**
+     * The live simulation as a stream of [LiveDataEvent], for `QUERY /live/data`.
+     *
+     * The first event carries the history: every retained point at or after the look-back before the
+     * current model time, even while the simulation is paused. Every later event carries the points
+     * completed since — usually one value per series per tick, several when a tick was slow or a rapid
+     * run held the lock. `StateFlow` conflates, so a slow collector never slows the simulation.
+     *
+     * When the model loops at the end of the year, or is replaced by a scenario, the stream continues
+     * from the current model time. It reads the current instant from `J_TimeVariables` rather than
+     * comparing counters or model instances.
+     *
+     * Cancelling the collector is enough cleanup: nothing is registered.
+     *
+     * @throws IllegalArgumentException for a request with neither a carrier series nor an asset flow
+     * series, or a scope this slice does not stream yet
+     */
+    open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
+        require(request.carrierSeries != null || request.assetFlowSeries != null) {
+            "a live-data request needs a carrier series or an asset flow series"
+        }
+        if (request.scope !is LiveDataScope.Model) {
+            throw LiveScopeNotFoundException("${request.scope} is not supported yet")
+        }
+        return flow {
+            // Null until the first emission: with no cursor, the initial bound still applies.
+            var after: Instant? = null
+            var lastModel: EnergyModel? = null
+            liveSimulation.ticks.collect {
+                val event = lock.withLock {
+                    val energyModel = em
+                    val timeParameters = energyModel.p_timeParameters
+                    val liveData = energyModel.v_liveData
+                    // The look-back is relative to the model that owns the cursor. A scenario replaces
+                    // the model, so the cursor no longer belongs to it: start the new model over.
+                    if (energyModel !== lastModel) {
+                        after = null
+                    }
+                    val from = if (after == null) {
+                        // current model time − look-back; reads the model's own time, so a swap or
+                        // loop is picked up without comparing counters
+                        energyModel.p_timeVariables.getInstant(timeParameters).toKotlinInstant() - request.lookBackDuration
+                    } else {
+                        null
+                    }
+                    val read = LiveDataReader.read(liveData, timeParameters, request, after, from)
+                    read?.also {
+                        // The cursor is the model's latest time, so the next read is strictly after it
+                        // even when several points were batched into one event.
+                        lastModel = energyModel
+                        after = LiveDataReader.latest(liveData, timeParameters)
+                    }
+                }
+                if (event != null) emit(event)
+            }
+        }
     }
 
     /**
