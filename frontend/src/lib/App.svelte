@@ -11,7 +11,7 @@
     import GcPicker from "./components/map/GcPicker.svelte"
     import MapLayersControl from "./components/map/MapLayersControl.svelte"
     import MapFilterButton from "./components/map/MapFilterButton.svelte"
-    import MapLegendWindow from "./components/map/MapLegendWindow.svelte"
+    import MapDrawer from "./components/map/MapDrawer.svelte"
     import FilterPanel from "./components/input/FilterPanel.svelte"
     import EHubCard from "./components/input/EHubCard.svelte"
     import EHubSelectionBanner from "./components/input/EHubSelectionBanner.svelte"
@@ -522,13 +522,9 @@
     const onMapBackground = (lngLat?: { lng: number; lat: number } | null) =>
         dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
-    // The legend window over the map. It starts open, and the legend button in the top bar hides and shows
-    // it. On a narrow window the panels lie over the map instead of beside it; there the legend would start
-    // on top of them, so it starts hidden.
-    let legendOpen = $state(
-        typeof matchMedia !== "function"
-            || matchMedia("(min-width: 1024px)").matches,
-    )
+    // The drawer at the bottom of the map holds the layers and the legend. It starts folded in; its two
+    // tabs fold one of them out and in.
+    let mapDrawerOpen = $state<"layers" | "legend" | null>(null)
 
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
@@ -1910,16 +1906,6 @@
 
     const customGcModeActive = $derived(customGcState.mode !== null)
 
-    // The legend needs a map to explain, and room to stand. While an asset is being placed, or the members
-    // of an energy hub are being picked, an instruction band stands at the top of the map and the legend
-    // makes way for it. It comes back afterwards.
-    const legendAvailable = $derived(
-        !!geo
-            && !portalOpen
-            && !customGcModeActive
-            && ehubState.phase !== "SELECTING",
-    )
-
     const customGcSettings = $derived(
         isCustomAsset(selectedGcId)
             && customGcState.settings?.id === selectedGcId
@@ -3122,26 +3108,28 @@
     bind:dataset
     bind:viewDim
     bind:basemap
-    bind:legendOpen
-    {legendAvailable}
     blocked={customGcModeActive}
 />
 
-<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
-     legend window top-right beside the results rail, and the layer button bottom-right. None has anything
-     to act on without a map, or under the portal. -->
+<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
+     drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
+     or under the portal. -->
 {#if geo && !portalOpen}
-    <MapLayersControl
-        overlay={mapOverlay as MapOverlay}
-        {resultsReady}
-        {activeOverlayTypes}
-        bind:showNet
-        bind:showCongestie
-        bind:congMode
-        {congestionDirection}
-        onselect={selectOverlay}
-        ondirection={(d) => (congestionDirection = d)}
-    />
+    <MapDrawer bind:open={mapDrawerOpen}>
+        {#snippet layers()}
+            <MapLayersControl
+                overlay={mapOverlay as MapOverlay}
+                {resultsReady}
+                {activeOverlayTypes}
+                bind:showNet
+                bind:showCongestie
+                bind:congMode
+                {congestionDirection}
+                onselect={selectOverlay}
+                ondirection={(d) => (congestionDirection = d)}
+            />
+        {/snippet}
+    </MapDrawer>
     <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
        member picker, and this button must not close it. Once the hub stands, the map belongs to the hub.
        The button comes back when the hub is closed. -->
@@ -3153,10 +3141,6 @@
             onclick={toggleFilterPanel}
         />
     {/if}
-    <MapLegendWindow
-        open={legendOpen && legendAvailable}
-        onclose={() => (legendOpen = false)}
-    />
 {/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the

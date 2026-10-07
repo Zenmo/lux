@@ -151,13 +151,14 @@
     );
 
     /* The controls that sit ON the map, named because the windows around them have to keep clear:
-     the filter button in the top-left corner and the layer button in the bottom-right corner.
+     the filter button in the top-left corner and the zoom buttons in the bottom-right corner.
      The top row stands level with the rails; on a window narrower than 1280px the centred Calculate bar can
      reach the corners, so there it steps down with the other windows while the bar is on screen (see the
      media queries at the end of this block). */
     --lux-map-control: 44px;
-    --lux-map-layer-btn: 72px;
-    /* The attribution line along the bottom of the map. The layer button stands on top of it. */
+    --lux-map-zoom-btn: 24px;
+    /* The attribution line along the bottom of the map. The zoom buttons and the drawer with the layers and
+     the legend stand on top of it. */
     --lux-map-attr-h: 18px;
     --lux-map-controls-top: var(--lux-header-gap);
     /* The right edge of the visible map: one gutter left of the results rail. Below lg the app stacks and

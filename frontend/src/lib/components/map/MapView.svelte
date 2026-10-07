@@ -2728,8 +2728,6 @@
             // would show.
             attributionControl: false,
         })
-        // No zoom buttons: the scroll wheel, a pinch and a double click zoom the map. The corner they stood
-        // in holds the layer button now.
         if (typeof window !== "undefined") {
             window.__zeroMap = map
         } // debug handle
@@ -3009,7 +3007,7 @@
         new Set((geo?.cablesArray ?? []).map((cable) => cable.type)),
     )
 
-    // "Sources": the attribution line under the layer button, instead of MapLibre's own text and ⓘ toggle.
+    // "Sources": the attribution line under the zoom buttons, instead of MapLibre's own text and ⓘ toggle.
     // The list isn't written by hand — it's read from the map style's own sources
     // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
     // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
@@ -3113,7 +3111,7 @@
         const rows: MapLegendRow[] = []
         if (overlayId === "GRID_NEIGHBOURS") {
             // Which rings exist comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-            // ring's transformers. Every ring gets a row, however many there are: the legend window scrolls.
+            // ring's transformers. Every ring gets a row, however many there are: the legend scrolls.
             // A row is named by its number only; the id of the ring is internal to the grid data.
             const ranks = Object.keys(overlayPaint?.ringByRank ?? {})
                 .map(Number)
@@ -3165,9 +3163,8 @@
         }
         const def = overlayDef(overlayId)
         return {
-            // For example "GEBOUWLAAG - PV OPWEK": the kind of layer, then its name. It is in capitals, like the
-            // other legend headings.
-            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey).toLocaleUpperCase()}`,
+            // For example "Gebouwlaag - PV opwek": the kind of layer, then its name.
+            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey)}`,
             rows,
         }
     })
@@ -3248,16 +3245,21 @@
                 })
             }
         }
-        // The grid nodes, a row per type, in the shape and colour the map draws them in. Under a layer that
-        // colours them, they take the layer's classes and have no rows of their own.
+        out.push({
+            title: t("map.legend.buildingsTitle"),
+            rows: base,
+        })
+        // The grid nodes have a group of their own: a row per type, in the shape and colour the map draws
+        // them in. Under a layer that colours them, they take the layer's classes and have no rows of their own.
         if (!nodesColoured) {
+            const stations: MapLegendRow[] = []
             for (const kind of NODE_KINDS) {
                 const [type, shape, , labelKey] = kind
                 const count = legendNodeCounts.get(type)
                 if (!count) {
                     continue
                 }
-                base.push({
+                stations.push({
                     label: t(labelKey),
                     shape,
                     size: nodeSwatchSize(kind),
@@ -3265,11 +3267,11 @@
                     count,
                 })
             }
+            out.push({
+                title: t("map.legend.stationsTitle"),
+                rows: stations,
+            })
         }
-        out.push({
-            title: t("map.legend.buildingsTitle"),
-            rows: base,
-        })
 
         // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
         // tokens as the map layers above.
@@ -3392,7 +3394,34 @@
      button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
 <SunClock sun={sunNow} phase={sunLookNow.phase} />
 
-<!-- The attribution line, right under the layer button and right-aligned with it: "© OpenStreetMap © CARTO"
+<!-- The zoom buttons, in the map's bottom-right corner. They are drawn here and not by the map library, so
+     they grow with the rest of the page on a large screen. -->
+<div class="mapzoom">
+    <button
+        type="button"
+        data-testid="map-zoom-in"
+        title={t("map.zoom.in")}
+        aria-label={t("map.zoom.in")}
+        onclick={() => map?.zoomIn()}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6v12M6 12h12" />
+        </svg>
+    </button>
+    <button
+        type="button"
+        data-testid="map-zoom-out"
+        title={t("map.zoom.out")}
+        aria-label={t("map.zoom.out")}
+        onclick={() => map?.zoomOut()}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 12h12" />
+        </svg>
+    </button>
+</div>
+
+<!-- The attribution line, right under the zoom buttons and right-aligned with them: "© OpenStreetMap © CARTO"
      on the map basemap, the PDOK line on the aerial photo. The text comes from the map style itself (see
      refreshSources), so whatever MapLibre's own attribution control would show is what shows here; adding a
      source is one more `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in
@@ -3731,8 +3760,54 @@
         top: var(--lux-header-offset);
     }
 
+    /* THE ZOOM BUTTONS: one upright pill in the brand teal with a white plus and minus, on top of the
+     attribution line and on the right edge of the visible map. */
+    .mapzoom {
+        position: absolute;
+        right: var(--lux-map-edge-right);
+        bottom: calc(
+            var(--lux-space-3) + var(--lux-map-attr-h) + var(--lux-space-1)
+        );
+        z-index: 12;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--lux-brand-teal);
+        border-radius: var(--lux-radius-full);
+        background: var(--lux-brand-teal);
+    }
+    .mapzoom button {
+        display: grid;
+        place-items: center;
+        width: var(--lux-map-zoom-btn);
+        height: var(--lux-map-zoom-btn);
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: #ffffff;
+        cursor: pointer;
+    }
+    .mapzoom button + button {
+        border-top: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    .mapzoom button:hover {
+        background: var(--lux-accent-fill-hover);
+    }
+    .mapzoom button:focus-visible {
+        outline: 2px solid var(--lux-focus);
+        outline-offset: -2px;
+    }
+    .mapzoom svg {
+        width: 12px;
+        height: 12px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+    }
+
     /* THE ATTRIBUTION LINE, along the bottom of the map: its right edge on the right edge of the visible
-     map, its bottom level with the rails. The layer button stands on top of it and shares that right edge.
+     map, its bottom level with the rails. The zoom buttons stand on top of it and share that right edge.
      Always one line — on a narrow map it ends in an ellipsis instead of wrapping, with the full text in the
      tooltip.
      The translucent plate keeps it legible on every basemap: the muted ink on the surface at 88%
