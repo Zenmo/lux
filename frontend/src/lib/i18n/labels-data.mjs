@@ -3284,9 +3284,26 @@ export const LABELS = {
         nl: "Aansluiting zonder pand",
         en: "Grid connection without a building",
     },
-    "map.legend.trafoByType": {
-        nl: "Trafo",
-        en: "Transformer",
+    /** The grid nodes, a row per type, from low to high voltage. */
+    "map.legend.lvlvStation": {
+        nl: "LS-LS station",
+        en: "LV-LV station",
+    },
+    "map.legend.mvlvStation": {
+        nl: "MS-LS station",
+        en: "MV-LV station",
+    },
+    "map.legend.mvmvStation": {
+        nl: "MS-MS station",
+        en: "MV-MV station",
+    },
+    "map.legend.hvmvStation": {
+        nl: "HS-MS station",
+        en: "HV-MV station",
+    },
+    "map.legend.hvhvStation": {
+        nl: "HS-HS station",
+        en: "HV-HV station",
     },
     "map.legend.buildingsTitle": {
         nl: "GEBOUWEN & AANSLUITINGEN",

@@ -338,38 +338,47 @@
         hoog: "--dv-load-high",
         over: "--dv-load-over",
     }
-    // What each type of grid node looks like on the map: its shape, its width in pixels before the zoom
-    // scaling, and the legend row it is counted in. This table is the one place that says which type has
-    // which shape. A project can give its grid nodes a shape of their own from the model; the map then
-    // draws that shape instead (see nodeFC).
+    // What each type of grid node looks like on the map: its shape and its width in pixels before the zoom
+    // scaling, and what the legend calls it. This table is the one place that says which type has which
+    // shape. The legend has a row per type, in the order of this table: from low to high voltage. A project
+    // can give its grid nodes a shape of their own from the model; the map then draws that shape instead
+    // (see nodeFC).
     type NodeShape = "triangle" | "diamond"
-    type NodeLegendRow = "trafo" | "mvStation" | "hvStation"
-    /** [engine type, shape, width in px, legend row] */
-    type NodeKind = [string, NodeShape, number, NodeLegendRow]
+    /** [engine type, shape, width in px, label key] */
+    type NodeKind = [string, NodeShape, number, LabelKey]
     const NODE_KINDS: NodeKind[] = [
-        ["LVLV", "triangle", 10, "trafo"],
-        ["MVLV", "triangle", 13, "trafo"],
-        ["MVMV", "diamond", 16, "mvStation"],
-        ["HVMV", "diamond", 20, "hvStation"],
-        ["HVHV", "diamond", 24, "hvStation"],
-    ]
-    /** The legend rows of the grid nodes: [row, label, colour]. A row shows the shape of its types. */
-    const NODE_LEGEND_ROWS: [NodeLegendRow, LabelKey, string][] = [
-        ["trafo", "map.legend.trafoByType", "--lux-accent-fill"],
-        ["mvStation", "map.level.mvStation", "--lux-accent-fill"],
-        ["hvStation", "map.level.hvStation", "--lux-accent-strong"],
+        ["LVLV", "triangle", 10, "map.legend.lvlvStation"],
+        ["MVLV", "triangle", 13, "map.legend.mvlvStation"],
+        ["MVMV", "diamond", 16, "map.legend.mvmvStation"],
+        ["HVMV", "diamond", 20, "map.legend.hvmvStation"],
+        ["HVHV", "diamond", 24, "map.legend.hvhvStation"],
     ]
     const nodeKindOf = (type: string | null | undefined) =>
         NODE_KINDS.find((kind) => kind[0] === type)
+    // Types with the same shape differ in size on the map. The legend swatch shows that too: its size next
+    // to the largest type with the same shape.
+    const nodeSwatchSize = ([, shape, width]: NodeKind) =>
+        width
+        / Math.max(
+            ...NODE_KINDS.filter((kind) => kind[1] === shape).map(
+                (kind) => kind[2],
+            ),
+        )
     // The outline of a grid node, and of the selected one. They follow the zoom like the shape itself.
     const NODE_LINE_WIDTH = 2
     const NODE_LINE_WIDTH_SEL = 3.5
+    // The high-voltage stations have a lighter colour than the other grid nodes, on the map and in the legend.
+    const HV_NODE_TYPES = ["HVMV", "HVHV"]
+    const nodeColorToken = (type: string) =>
+        HV_NODE_TYPES.includes(type)
+            ? "--lux-accent-strong"
+            : "--lux-accent-fill"
     // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
     const gnTypeColor = (): ExpressionSpecification =>
         [
             "match",
             ["get", "type"],
-            ["HVMV", "HVHV"],
+            HV_NODE_TYPES,
             tok("--lux-accent-strong", "#6cc5c9"),
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
@@ -2965,19 +2974,12 @@
         }
         return counts
     })
-    // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
-    // One row per shape and colour on the map: transformers are triangles, stations are diamonds.
+    /** The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). */
     const legendNodeCounts = $derived.by(() => {
-        const counts: Record<NodeLegendRow, number> = {
-            trafo: 0,
-            mvStation: 0,
-            hvStation: 0,
-        }
+        const counts = new Map<string, number>()
         for (const node of geo?.gridNodesArray ?? []) {
-            const kind = nodeKindOf(node.type)
-            if (kind) {
-                counts[kind[3]]++
-            }
+            const type = node.type ?? ""
+            counts.set(type, (counts.get(type) ?? 0) + 1)
         }
         return counts
     })
@@ -3244,18 +3246,20 @@
                 })
             }
         }
-        // The transformers and stations, in the shape and colour the map draws them in. Under a layer that
+        // The grid nodes, a row per type, in the shape and colour the map draws them in. Under a layer that
         // colours them, they take the layer's classes and have no rows of their own.
         if (!nodesColoured) {
-            for (const [row, labelKey, colorToken] of NODE_LEGEND_ROWS) {
-                const count = legendNodeCounts[row]
+            for (const kind of NODE_KINDS) {
+                const [type, shape, , labelKey] = kind
+                const count = legendNodeCounts.get(type)
                 if (!count) {
                     continue
                 }
                 base.push({
                     label: t(labelKey),
-                    shape: NODE_KINDS.find((kind) => kind[3] === row)![1],
-                    color: `var(${colorToken})`,
+                    shape,
+                    size: nodeSwatchSize(kind),
+                    color: `var(${nodeColorToken(type)})`,
                     count,
                 })
             }
@@ -3267,16 +3271,17 @@
 
         // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
         // tokens as the map layers above.
+        // The cables are listed from low to high voltage, like the grid nodes; their table is in drawing order.
         if (showNet && legendCableTypes.size) {
             out.push({
                 title: t("map.legend.netTitle"),
-                rows: CABLE_KINDS.filter(([type]) =>
-                    legendCableTypes.has(type),
-                ).map((kind) => ({
-                    label: t(kind[1]),
-                    shape: "line",
-                    color: `var(${cableToken(kind)})`,
-                })),
+                rows: CABLE_KINDS.filter(([type]) => legendCableTypes.has(type))
+                    .reverse()
+                    .map((kind) => ({
+                        label: t(kind[1]),
+                        shape: "line",
+                        color: `var(${cableToken(kind)})`,
+                    })),
             })
         }
         if (showCongestie && congestie) {
