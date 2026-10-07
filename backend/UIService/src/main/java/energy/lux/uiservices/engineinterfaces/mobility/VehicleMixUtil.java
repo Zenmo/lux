@@ -37,6 +37,20 @@ public class VehicleMixUtil {
         return inClass > 0 ? 100.0 * inFuel / inClass : 0;
     }
 
+    /// How many vehicles of [type] these companies hold, counted like [#vehicleMix_pct] counts them.
+    /// Null [type] counts every class.
+    public static int fleetSize(EnergyModel em, List<GCUtility> gcs, OL_VehicleType type) {
+        int fleet = 0;
+        for (GCUtility gc : gcs) {
+            for (VehicleScenario.VehicleSlider r : VehicleScenario.companySliders(em, gc)) {
+                if (type == null || r.type() == type) {
+                    fleet += r.value();
+                }
+            }
+        }
+        return fleet;
+    }
+
     // Range Reader
     // TODO: Needed because of ghost vehicles
     // Effect
