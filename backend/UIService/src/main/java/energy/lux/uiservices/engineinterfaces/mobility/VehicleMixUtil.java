@@ -111,7 +111,7 @@ public class VehicleMixUtil {
         return fuel == OL_EnergyCarriers.ELECTRICITY ? OL_EnergyCarriers.PETROLEUM_FUEL : OL_EnergyCarriers.ELECTRICITY;
     }
 
-    private staic VehicleScenario.VehicleSlider sliderFor(
+    private static VehicleScenario.VehicleSlider sliderFor(
             List<VehicleScenario.VehicleSlider> sliders,
             OL_EnergyCarriers fuel
     ) {
