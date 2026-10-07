@@ -136,11 +136,19 @@
             onpreview(next)
         }
     }
-    function previewLater(next: () => Sel): void {
+    // The option the mouse came to rest on. Only a mouse that moved onto an option counts: when a row slides
+    // away under a mouse that lies still, the option that ends up under it is not previewed.
+    let rested: EventTarget | null = null
+    function rest(option: EventTarget | null, next: () => Sel): void {
+        if (rested === option) {
+            return
+        }
+        rested = option
         cancelPreview()
         previewTimer = setTimeout(() => preview(next()), PREVIEW_DELAY_MS)
     }
     function restore(): void {
+        rested = null
         cancelPreview()
         if (!sameSel(sel, committed)) {
             onrestore()
@@ -820,9 +828,9 @@
                                     ? t("rc.opt.notAvailable")
                                     : o.label}
                                 tabindex="-1"
-                                onmouseenter={() => {
+                                onmousemove={(e) => {
                                     if (!o.dead) {
-                                        previewLater(o.next)
+                                        rest(e.currentTarget, o.next)
                                     }
                                 }}
                                 onmouseleave={restore}
