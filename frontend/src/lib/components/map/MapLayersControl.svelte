@@ -537,7 +537,7 @@
         height: var(--lyr-btn);
         width: max-content;
         max-width: calc(
-            100vw - var(--lux-map-edge-right) - var(--lyr-btn) -
+            var(--lux-window-w) - var(--lux-map-edge-right) - var(--lyr-btn) -
                 var(--lyr-gap) - var(--lux-space-3)
         );
         /* 3, not 4: the second name row needs the pixels more than the padding does. */

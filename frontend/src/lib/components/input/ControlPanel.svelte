@@ -546,9 +546,9 @@
         }
         let height = 0
         for (let i = 0; i < MAX_SCENARIO_ROWS; i++) {
-            height += rows[i].getBoundingClientRect().height
+            height += (rows[i] as HTMLElement).offsetHeight
         }
-        scenarioListMax = `${Math.ceil(height)}px`
+        scenarioListMax = `${height}px`
     })
 
     // Custom is the LAST row, so on a capped list it sits below the fold. Whenever the choice lands there,

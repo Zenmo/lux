@@ -21,6 +21,7 @@
     //   'width'  a card on the portal's board: there is no rail to fit against, so height is width x ratio
     //            with the same floors, and nothing above the card is measured.
     import { tick, untrack } from "svelte"
+    import { uiZoom } from "../../uiZoom.js"
     import ChartPanel from "./ChartPanel.svelte"
     import ChartLegend from "./ChartLegend.svelte"
     import ExportMenu from "./ExportMenu.svelte"
@@ -1426,7 +1427,7 @@
             }
             const tok = el.querySelector(".rc-tok")
             if (tok) {
-                lh = Math.max(lh, tok.getBoundingClientRect().height)
+                lh = Math.max(lh, (tok as HTMLElement).offsetHeight)
             }
             const pad =
                 (parseFloat(cs.paddingTop) || 0)
@@ -1596,12 +1597,12 @@
             return
         }
         const dock = root.closest(".panel-dock") as HTMLElement | null
+        const screenBelowTop =
+            window.innerHeight - root.getBoundingClientRect().top
+        const spaceBelowTop = screenBelowTop / uiZoom()
         const railH = dock
             ? dock.clientHeight
-            : Math.max(
-                  420,
-                  window.innerHeight - root.getBoundingClientRect().top - 12,
-              )
+            : Math.max(420, spaceBelowTop - 12)
         const spec = fitSpec
         if (!spec.length) {
             growF = 1
