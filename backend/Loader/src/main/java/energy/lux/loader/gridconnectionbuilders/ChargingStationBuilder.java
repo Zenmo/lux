@@ -83,10 +83,10 @@ public class ChargingStationBuilder {
                     energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW, energyModel, avgc_data);
                 }
             }
-            //Get polygonString for GIS object	
+            //Get polygonString for GIS object: the shape from the data, else the one the project gives (by default none)	
             String polygonString = dataChargingStation.polygon();
             if (polygonString == null || polygonString.equals("")) {
-                polygonString = f_createChargerPolygon(dataChargingStation.latitude(), dataChargingStation.longitude());	
+                polygonString = f_overrideChargerPolygonString(dataChargingStation);	
             }
 
             //Create EA GIS object (building) for the charging centre
@@ -143,7 +143,17 @@ public class ChargingStationBuilder {
         return new J_ChargingSessionData(startIndex, endIndex, chargingDemand_kWh, batteryCap_kWh, chargingPower_kW, socket, isV2GCapable, timeStep_h);
     }
 
-    private String f_createChargerPolygon(double lat, double lon){
+    /**
+     * The shape a project gives a charging station that has none in its data. By default there is none, and
+     * the map draws the charging station itself around its position. A project that wants its own shapes
+     * passes its own charging station builder to the loader and overrides this function, for example by
+     * returning f_createChargerPolygon(latitude, longitude).
+     */
+    protected String f_overrideChargerPolygonString(ChargingstationData dataChargingStation){
+        return null;
+    }
+
+    protected String f_createChargerPolygon(double lat, double lon){
         //Create shape coords and polygon string, that matches output of QGIS: Polygon(lon,lat,lon,lat, etc.)
         int nb_points = 6;
         String chargerPolygon = "POLYGON ((";

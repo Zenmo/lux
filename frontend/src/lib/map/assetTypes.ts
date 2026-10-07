@@ -36,11 +36,17 @@ export const ASSET_TYPE_LABEL_KEYS: Readonly<Record<AssetType, LabelKey>> = {
     BATTERY: "customgc.add.battery",
 }
 
-/** The connections of a `/geo` payload that the map draws as a loose asset: the right type, and a shape. */
+/** Does the model give this connection a shape of its own? */
+export function hasOwnShape(conn: GeoConnection): boolean {
+    return conn.ringsArray.some((ring) => ring.length > 2)
+}
+
+/** The connections of a `/geo` payload that the map draws as a loose asset: the right type, and a shape. A
+ *  charging station needs no shape of its own: the map then draws it itself. */
 export function assetConnectionsOf(geo: GeoResponse | null): GeoConnection[] {
     return (geo?.connectionsArray ?? []).filter(
         (conn) =>
             (ASSET_TYPES as readonly string[]).includes(conn.gisType ?? "")
-            && conn.ringsArray.some((ring) => ring.length > 2),
+            && (hasOwnShape(conn) || conn.gisType === "CHARGER"),
     )
 }
