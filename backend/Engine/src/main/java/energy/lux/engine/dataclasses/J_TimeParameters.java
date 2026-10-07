@@ -212,6 +212,21 @@ public final class J_TimeParameters {
     }
 
     /**
+     * Hours since the run start — the x axis of {@code J_LiveData} — as an instant.
+     */
+    public Instant instantOfRunHour(double runHour_h) {
+        return startOfYear().plus(durationOfHours(runStartTime_h + runHour_h));
+    }
+
+    /**
+     * An instant as hours since the run start, for looking up {@code J_LiveData} by time.
+     */
+    public double runHourOfInstant(Instant timeStamp) {
+        Instant runStart = startOfYear().plus(durationOfHours(runStartTime_h));
+        return (double) Duration.between(runStart, timeStamp).toNanos() / 3_600_000_000_000L;
+    }
+
+    /**
      * The simulation step as a duration.
      *
      * <p>Not part of the serialized model: it is derived from {@code timeStep_h}.

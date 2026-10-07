@@ -34,6 +34,14 @@ class J_TimeParametersTest {
     }
 
     @Test
+    void runHoursCountFromTheRunStart() {
+        J_TimeParameters time = new J_TimeParameters(0.25, 2023, 24.0, 8760.0, 18, 49);
+
+        assertEquals(Instant.parse("2023-01-02T00:00:00+01:00"), time.instantOfRunHour(0.0));
+        assertEquals(1.0, time.runHourOfInstant(Instant.parse("2023-01-02T01:00:00+01:00")));
+    }
+
+    @Test
     void timeVariablesReadBackAsAnInstant() {
         J_TimeVariables time = new J_TimeVariables(4, TIME);
 

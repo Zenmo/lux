@@ -33,6 +33,9 @@ import energy.lux.uiservices.scenarios.TripConfiguration
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlin.time.toJavaInstant
 
 /**
  * Service layer of the API.
@@ -151,6 +154,63 @@ constructor(
         totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
         totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
     )
+
+    /**
+     * The live simulation as a stream of [LiveDataEvent], for `GET /live/data`.
+     *
+     * The first event carries the history: every retained point at or after [LiveDataRequest.fromDateTime]
+     * (or only the latest point without it), even while the simulation is paused. Every later event carries
+     * the points completed since — usually one value per series per tick, several when a tick was slow or
+     * a rapid run held the lock. `StateFlow` conflates, so a slow collector never slows the simulation.
+     *
+     * When the model loops at the end of the year, or is replaced by a scenario, the stream continues
+     * from the oldest retained point instead. That is detected off the model and its loop count rather
+     * than x values alone, so it also holds when the loop outran the reader.
+     *
+     * Cancelling the collector is enough cleanup: nothing is registered.
+     *
+     * @throws IllegalArgumentException for a scope this slice does not stream yet
+     */
+    open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
+        if (request.scope != LiveDataScope.ENERGY_MODEL) {
+            throw IllegalArgumentException("${request.scope} is not supported yet")
+        }
+        return flow {
+            // Null until the first emission: with no cursor, the initial bound still applies.
+            var afterX: Double? = null
+            var lastModel: EnergyModel? = null
+            var loopsSeen = -1
+            liveSimulation.ticks.collect {
+                val event = lock.withLock {
+                    val energyModel = em
+                    val timeParameters = energyModel.p_timeParameters
+                    val liveData = energyModel.v_liveData
+                    if (afterX != null) {
+                        val loops = energyModel.v_liveSimLoopCount
+                        if (energyModel !== lastModel || loops != loopsSeen
+                            || LiveDataReader.latestX(liveData)?.let { it < afterX!! } == true
+                        ) {
+                            afterX = Double.NEGATIVE_INFINITY
+                        }
+                    }
+                    // Converted here, under the lock: a scenario replaces the model it converts with.
+                    // Recomputed on every pre-emission read, so waiting for a future fromDateTime keeps
+                    // waiting instead of falling back to the oldest point.
+                    val fromX = if (afterX == null) {
+                        request.fromDateTime?.let { timeParameters.runHourOfInstant(it.toJavaInstant()) }
+                    } else {
+                        null
+                    }
+                    LiveDataReader.read(liveData, timeParameters, request, afterX, fromX)?.also {
+                        lastModel = energyModel
+                        loopsSeen = energyModel.v_liveSimLoopCount
+                        afterX = LiveDataReader.latestX(liveData)
+                    }
+                }
+                if (event != null) emit(event)
+            }
+        }
+    }
 
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.

@@ -33,6 +33,9 @@ dependencies {
     // ParityHarness builds its diff documents with ObjectMapper/ObjectNode directly.
     implementation("tools.jackson.core:jackson-databind:3.2.2")
 
+    // LiveDataStreamTest starts the API server; UIService keeps http4k as an implementation detail.
+    testImplementation(platform(libs.http4k.bom))
+    testImplementation(libs.http4k.core)
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

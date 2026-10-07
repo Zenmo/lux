@@ -21,6 +21,8 @@ import energy.lux.dto.DatasetList
 import energy.lux.dto.EnergyHubRequest
 import energy.lux.dto.EnergyHubState
 import energy.lux.dto.GeoResponse
+import energy.lux.dto.LiveDataEvent
+import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveSpeedRequest
 import energy.lux.dto.LiveState
 import energy.lux.dto.TripConfigRequest
@@ -39,11 +41,14 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.plugins.sse.sse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.js.JsExport
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -615,6 +620,33 @@ abstract class LuxClient<T : RapidRunResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(LiveState.serializer(), response.bodyAsText())
+    }
+
+    /**
+     * The live simulation as a stream. See [energy.lux.endpoints.LiveDataEndpoint].
+     *
+     * Not exported to JS yet: a Kotlin `Flow` is not a convenient JavaScript API. Cancelling the
+     * collecting coroutine stops the stream and closes the connection.
+     */
+    @JsExport.Ignore
+    fun liveData(dataset: String, request: LiveDataRequest): Flow<LiveDataEvent> = flow {
+        http.sse("$baseUrl/live/data", {
+            parameter("dataset", dataset)
+            parameter("scope", request.scope.name)
+            request.id?.let { parameter("id", it) }
+            request.directions.forEach { parameter("direction", it.name) }
+            request.energyCarriers?.forEach { parameter("energyCarrier", it.name) }
+            parameter("groupByEnergyCarrier", request.groupByEnergyCarrier.toString())
+            request.assetFlowCategories.forEach { parameter("assetFlowCategory", it.name) }
+            parameter("groupByAssetFlowCategory", request.groupByAssetFlowCategory.toString())
+            request.fromDateTime?.let { parameter("fromDateTime", it.toString()) }
+        }) {
+            incoming.collect { event ->
+                if (event.event == "live-data") {
+                    emit(json.decodeFromString(LiveDataEvent.serializer(), event.data ?: ""))
+                }
+            }
+        }
     }
 
     private suspend fun putLive(
