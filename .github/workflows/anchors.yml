@@ -1,0 +1,57 @@
+name: anchors
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - frontend/**
+      - demo/frontend/**
+      - deploy/**
+  pull_request:
+    # Add "closed" so that "cancel-in-progress" kicks in
+    # Add "ready_for_review" so that the anchors run when the PR is taken out of draft
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - frontend/**
+      - demo/frontend/**
+      - deploy/**
+
+# One in-flight run per branch; a newer push cancels the older.
+concurrency:
+  group: anchors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  anchors:
+    name: anchors (BUSINESSPARK + WOONWIJK, bit-exact + balance)
+    # This is a heavy check. Skip for draft PR's.
+    if: >
+      github.event.action != 'closed' 
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '26'
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Full suite (test) - anchors, balance sentinel, ingest counts
+        working-directory: demo/backend
+        run: ./gradlew test --no-daemon
+      - name: Upload the test report when the gate is red
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: |
+            demo/backend/build/reports/tests/test
+            demo/backend/build/test-results/test
+          retention-days: 7
