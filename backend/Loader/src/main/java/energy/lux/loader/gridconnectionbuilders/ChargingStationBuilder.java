@@ -83,14 +83,8 @@ public class ChargingStationBuilder {
                     energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW, energyModel, avgc_data);
                 }
             }
-            //Get polygonString for GIS object: the shape from the data, else the one the project gives (by default none)	
-            String polygonString = dataChargingStation.polygon();
-            if (polygonString == null || polygonString.equals("")) {
-                polygonString = f_overrideChargerPolygonString(dataChargingStation);	
-            }
-
-            //Create EA GIS object (building) for the charging centre
-            GIS_Object gisObject = gisBuilder.f_createGISObject( dataChargingStation.gc_name(), dataChargingStation.latitude(), dataChargingStation.longitude(), polygonString, OL_GISObjectType.CHARGER, energyModel);
+            //Create EA GIS object (building) for the charging centre: it holds the position, and a shape only when the data gives one
+            GIS_Object gisObject = gisBuilder.f_createGISObject( dataChargingStation.gc_name(), dataChargingStation.latitude(), dataChargingStation.longitude(), dataChargingStation.polygon(), OL_GISObjectType.CHARGER, energyModel);
             
             //Add to collections
             gisObject.c_containedGridConnections.add(chargingStation);
@@ -141,34 +135,6 @@ public class ChargingStationBuilder {
         // Cap charging demand to what is actually possible: power * (charge interval in quarter-hours) * 0.25 h.
         chargingDemand_kWh = Math.min(chargingPower_kW * (endIndex - startIndex) * 0.25, chargingDemand_kWh);
         return new J_ChargingSessionData(startIndex, endIndex, chargingDemand_kWh, batteryCap_kWh, chargingPower_kW, socket, isV2GCapable, timeStep_h);
-    }
-
-    /**
-     * The shape a project gives a charging station that has none in its data. By default there is none, and
-     * the map draws the charging station itself around its position. A project that wants its own shapes
-     * passes its own charging station builder to the loader and overrides this function, for example by
-     * returning f_createChargerPolygon(latitude, longitude).
-     */
-    protected String f_overrideChargerPolygonString(ChargingstationData dataChargingStation){
-        return null;
-    }
-
-    protected String f_createChargerPolygon(double lat, double lon){
-        //Create shape coords and polygon string, that matches output of QGIS: Polygon(lon,lat,lon,lat, etc.)
-        int nb_points = 6;
-        String chargerPolygon = "POLYGON ((";
-
-        for (int i=0; i < nb_points ; i++){
-            if(i > 0){
-                chargerPolygon += ",";
-            }
-            double size = 0.00004;
-            chargerPolygon += 1.64 * size * Math.sin( i * ( 2 * Math.PI ) / nb_points) + lon;
-            chargerPolygon += ",";
-            chargerPolygon += size * Math.cos( i * ( 2 * Math.PI ) / nb_points) + lat;
-        }
-
-        return chargerPolygon;
     }
 
 
