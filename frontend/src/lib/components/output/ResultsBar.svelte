@@ -697,7 +697,7 @@
     </div>
 
     {#if panel === "menu"}
-        <div class="rc-panelbox" id={`${uid}-menu`}>
+        <div class="rc-panelbox" data-kind="menu" id={`${uid}-menu`}>
             <!-- One hover fence around all rows, so moving from a previewed chart down to its views does not
                  put the picture back on the way. -->
             <div
@@ -706,9 +706,10 @@
                 onmouseleave={restore}
                 onfocusout={onRowsFocusOut}
             >
-                {#each rows as row (row.dim)}
+                {#each rows as row, i (row.dim)}
                     <div
                         class="rc-opts"
+                        class:is-shaded={i % 2 === 1}
                         role="listbox"
                         tabindex="-1"
                         aria-label={t(DIM_WORD[row.dim])}
@@ -959,22 +960,30 @@
     .rc-panelbox {
         padding: 10px;
     }
+    /* The rows of the menu reach the edges of the card, so the box around them has no padding of its own. */
+    .rc-panelbox[data-kind="menu"] {
+        padding: 0;
+    }
     .rc-rows {
         display: flex;
         flex-direction: column;
     }
-    /* A thin rule between two rows, bled out to the panel's own edges. */
-    .rc-rows > .rc-opts + .rc-opts {
-        margin: 8px -10px 0;
-        padding: 8px 10px 0;
-        border-top: 1px solid var(--lux-border);
-    }
-    /* Horizontal pills (icon, label, trailing check when chosen). Each sizes to its own content and the row
-     wraps, so a long label never has to break mid-word. */
+    /* Each row is a band from edge to edge. Horizontal pills (icon, label, trailing check when chosen): each
+     sizes to its own content and the row wraps, so a long label never has to break mid-word. */
     .rc-opts {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
+        padding: 8px 10px;
+        transition: background var(--lux-transition);
+    }
+    /* Every other row has the shade of the bar above, and a thin line lies between two rows. That keeps the
+     rows apart. */
+    .rc-opts.is-shaded {
+        background: var(--lux-surface-2);
+    }
+    .rc-rows > .rc-opts + .rc-opts {
+        border-top: 1px solid var(--lux-border);
     }
     /* `.rc-opts .rc-opt`, not a bare `.rc-opt`: same reason as `.rc-bar .rc-tab` above. */
     .rc-opts .rc-opt {
@@ -999,6 +1008,14 @@
         background: var(--lux-surface-2);
         color: var(--lux-text);
         border-color: var(--lux-border-strong);
+    }
+    /* On a shaded row that fill is the row's own colour, so there it is a step darker. */
+    .rc-opts.is-shaded .rc-opt:not([data-off="yes"]):hover {
+        background: color-mix(
+            in srgb,
+            var(--lux-border) 55%,
+            var(--lux-surface-2)
+        );
     }
     .rc-opts .rc-opt[aria-selected="true"] {
         background: var(--lux-accent-subtle);
