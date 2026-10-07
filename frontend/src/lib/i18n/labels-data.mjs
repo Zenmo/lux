@@ -1130,133 +1130,425 @@ export const LABELS = {
     },
 
     // --- ⓘ info popovers, one row per chart per level — master was lib/chartInfo.ts ----------
-    "info.kpiSummary.what": {
-        nl: "De kerngetallen van de doorgerekende situatie: totale productie en verbruik, import en export over de gebiedsgrens, en twee dekkingsmaten.",
-        en: "The key figures of the computed situation: total production and consumption, import and export across the area boundary, and two coverage measures.",
+    "info.profielen.consprod.jaar.what": {
+        nl: "Elektriciteitsverbruik en -productie over het jaar, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production over the year, stacked by asset category.",
     },
-    "info.kpiSummary.read": {
-        nl: 'Zelfconsumptie = welk deel van de eigen opwek direct in het gebied wordt gebruikt. Zelfvoorziening = welk deel van het verbruik door eigen opwek wordt gedekt, over ALLE energiedragers (dezelfde maat als de AnyLogic-kaart Zelfvoorzienendheid); Productie en Verbruik hierboven zijn alleen elektriciteit, Import en Export alle dragers — zie het dossier "Verbruik definitie". Balanssluiting is een controle: import + productie − (export + verbruik + Δopslag) hoort ≈ 0 te zijn.',
-        en: 'Self-consumption = which share of own generation is used directly inside the area. Self-sufficiency = which share of consumption is covered by own generation, across ALL energy carriers (the same measure as the AnyLogic card Zelfvoorzienendheid); Production and Consumption above are electricity only, Import and Export all carriers — see the dossier "Consumption definition". Balance closure is a check: import + production − (export + consumption + Δstorage) should be ≈ 0.',
+    "info.profielen.consprod.jaar.purpose": {
+        nl: "Gebruik deze grafiek om seizoenspatronen in verbruik en productie te zien. Voor de piekweken of de netto netbelasting gebruik je beter de weergaven Piekweek of Import/Export.",
+        en: "Use this chart to spot seasonal patterns in consumption and production. For the peak weeks or the net grid load, use the Peak week or Import/Export views instead.",
     },
-    "info.kpiSummary.source": {
-        nl: "AnyLogic ChartKPISummary. Faithful: dezelfde getallen en dezelfde balansformule die de parity-harness tegen de golden master controleert (tolerantie 1e-6).",
-        en: "AnyLogic ChartKPISummary. Faithful: the same numbers and the same balance formula that the parity harness checks against the golden master (tolerance 1e-6).",
+    "info.profielen.consprod.jaar.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat het modeljaar. De y-as toont het gemiddelde vermogen in kW. De grafiek start op daggemiddelden; met de klokknop schakel je over naar kwartierwaarden. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the model year. The y-axis shows average power in kW. The chart starts on daily averages; use the clock button to switch to 15-minute values. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
-    "info.profielen.what": {
-        nl: "Productie versus verbruik over een representatieve zomer- en winterweek (672 kwartieren per week), desgewenst ingezoomd op één dag.",
-        en: "Production versus consumption over a representative summer and winter week (672 quarter-hours per week), zoomed in on a single day if you want.",
+    "info.aansluitingen.selfcons.jaar.what": {
+        nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie over het jaar, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
+        en: "The total electricity consumption and production of the current selection over the year, split into the part that stays local and the part exchanged with the grid.",
     },
-    "info.profielen.read": {
-        nl: "Doorgetrokken lijn = productie, streeplijn = verbruik. Het zijn dezelfde week-slices die de AnyLogic-UI toont, zodat zomer- en winterpatroon vergelijkbaar zijn. Zet Resolutie op Dag om één van de 7 dagen te zien: dat is dezelfde reeks, 96 kwartieren in plaats van 672 — geen gemiddelde en geen herberekening. De dag wordt geteld vanaf het begin van de slice. De kalenderdatum staat er wel bij: de piekweek wordt in de jaarbalans opgezocht met dezelfde regel als de motor, dus de as noemt de echte datum — en bij verder inzoomen ook de weekdag en de klok.",
-        en: "Solid line = production, dashed line = consumption. These are the same week slices the AnyLogic UI shows, so the summer and winter patterns are comparable. Set Resolution to Day to see one of the 7 days: that is the same series, 96 quarter-hours instead of 672 — no average and no recomputation. The day is counted from the start of the slice. The calendar date is on the axis: the peak week is located in the year balance by the same rule the engine uses, so the axis names the real date — and, zoomed in further, the weekday and the clock as well.",
+    "info.aansluitingen.selfcons.jaar.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoeveel elektriciteit de selectie in totaal gebruikt en produceert, en hoeveel daarvan met het net wordt uitgewisseld: hoeveel van het verbruik uit lokale opwek komt, en hoeveel van de opwek lokaal wordt gebruikt. Voor waar het verbruik vandaan komt per assetcategorie gebruik je Apparaten. Voor wanneer import en export plaatsvinden gebruik je Import/Export bij Profielen.",
+        en: "Use this chart to see how much electricity the selection uses and produces in total, and how much of it is exchanged with the grid: how much of the consumption comes from local generation, and how much of the generation is used locally. For where the consumption comes from per asset category, use Devices. For when import and export happen, use Import/Export under Profiles.",
     },
-    "info.profielen.source": {
-        nl: 'AnyLogic ChartProfielen. Faithful: de kwartier-reeksen komen rechtstreeks uit de engine; de dag-inzoom is zuivere herindexering van die reeks. Nog NIET gebouwd: "Alle energiedragers" — gemeten in de payload heeft alleen elektriciteit een tijdreeks, de andere dragers hebben alleen jaartotalen en maandwaarden, dus er is niets per kwartier om per drager te stapelen.',
-        en: 'AnyLogic ChartProfielen. Faithful: the quarter-hour series come straight from the engine; the day zoom is pure re-indexing of that series. NOT built yet: "All energy carriers" — measured in the payload, only electricity has a time series, the other carriers have only year totals and monthly values, so there is nothing per quarter-hour to stack per carrier.',
+    "info.aansluitingen.selfcons.jaar.read": {
+        nl: "De bovenste balk is het verbruik: het deel dat lokaal is opgewekt en het deel uit externe bronnen. De onderste balk is de productie: het deel dat lokaal wordt gebruikt en het deel dat aan het net wordt teruggeleverd. Beide balken hebben dezelfde schaal, dus je kunt hun lengtes vergelijken. Rechts van elke balk staat het totaal in MWh of GWh. Bij elk deel staat de hoeveelheid en het aandeel van de balk. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The top bar is consumption: the part generated locally and the part from external sources. The bottom bar is production: the part used locally and the part returned to the grid. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
+    },
+    "info.aansluitingen.apparaten.jaar.what": {
+        nl: "De jaartotalen van elektriciteitsverbruik en -productie per assetcategorie.",
+        en: "The year totals of electricity consumption and production per asset category.",
+    },
+    "info.aansluitingen.apparaten.jaar.purpose": {
+        nl: "Gebruik deze grafiek om te zien waar het elektriciteitsverbruik vandaan komt en welke assets produceren. Voor het aandeel van het verbruik dat lokaal is opgewekt gebruik je Zelfconsumptie. Voor hoe de categorieën zich over de tijd ontwikkelen gebruik je Profielen, Consumptie/Productie.",
+        en: "Use this chart to see where the electricity consumption comes from and which assets produce. For the share of consumption that is generated locally, use Self-consumption. For how the categories develop over time, use Profiles, Consumption/Production.",
+    },
+    "info.aansluitingen.apparaten.jaar.read": {
+        nl: "De bovenste balk is het verbruik en de onderste balk is de productie. Elk deel is één assetcategorie, dezelfde categorieën als in de grafiek Profielen. Beide balken hebben dezelfde schaal, dus je kunt hun lengtes vergelijken. Rechts van elke balk staat het totaal in MWh of GWh. Bij elk deel staat de hoeveelheid en het aandeel van de balk. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The top bar is consumption and the bottom bar is production. Each part is one asset category, the same categories as in the Profiles chart. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
+    },
+    "info.aansluitingen.heat.what": {
+        nl: "De totale warmtevraag van de huidige selectie over het jaar, en waardoor die wordt gedekt.",
+        en: "The total heat demand of the current selection over the year, and what supplies it.",
+    },
+    "info.aansluitingen.heat.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoeveel warmte de selectie in totaal nodig heeft, waarvoor die warmte wordt gebruikt en waar ze vandaan komt.",
+        en: "Use this chart to see how much heat the selection needs in total, what the heat is used for, and where it comes from.",
+    },
+    "info.aansluitingen.heat.read": {
+        nl: "De bovenste balk is de warmtevraag, opgedeeld in bijvoorbeeld ruimteverwarming, warm tapwater en verliezen zoals die van gasbranders. De onderste balk zijn de bronnen die de vraag dekken, bijvoorbeeld gas, elektriciteit voor warmtepompen en warmte uit de omgeving. Rechts van elke balk staat het totaal in MWh of GWh. Bij elk deel staat de hoeveelheid en het aandeel van de balk. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The top bar is the heat demand, split into for example space heating, hot water and losses such as those of gas burners. The bottom bar is the sources that fulfil the demand, for example gas, electricity for heat pumps and heat from the surroundings. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
+    },
+    "info.aansluitingen.all.what": {
+        nl: "De totale import en export van de huidige selectie over het jaar, per energiedrager.",
+        en: "The total import and export of the current selection over the year, per energy carrier.",
+    },
+    "info.aansluitingen.all.purpose": {
+        nl: "Gebruik deze grafiek om de totalen te zien van wat de selectie importeert en exporteert, over alle energiedragers zoals elektriciteit, gas, diesel en waterstof.",
+        en: "Use this chart to see the totals of what the selection imports and exports, across all energy carriers such as electricity, gas, diesel and hydrogen.",
+    },
+    "info.aansluitingen.all.read": {
+        nl: "De bovenste balk is de import en de onderste balk is de export, opgedeeld per energiedrager, zoals elektriciteit, gas, diesel en waterstof. Rechts van elke balk staat het totaal in MWh of GWh. Bij elk deel staat de hoeveelheid en het aandeel van de balk. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The top bar is import and the bottom bar is export, split per energy carrier, such as electricity, gas, diesel and hydrogen. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
+    },
+    "info.profielen.imexp.jaar.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net over het jaar: import boven nul, export onder nul.",
+        en: "The net electricity exchange between the current selection and the grid over the year: import above zero, export below zero.",
+    },
+    "info.profielen.imexp.jaar.purpose": {
+        nl: "Gebruik deze grafiek om te zien wanneer de huidige selectie elektriciteit van het net haalt en wanneer ze terugleveren, en hoe groot de netto netbelasting wordt. Voor de hoogste pieken gebruik je de weergaven Piekweek of Piekdag. Voor de oorzaak van de netbelasting, dus welke assets verbruiken en produceren, gebruik je Consumptie/Productie.",
+        en: "Use this chart to see when the current selection takes electricity from the grid and when it feeds electricity back, and how large the net grid load gets. For the highest peaks, use the Peak week or Peak day views. For what causes the net grid load, meaning which assets consume and produce, use Consumption/Production.",
+    },
+    "info.profielen.imexp.jaar.read": {
+        nl: "De grafiek toont de netto balans: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as beslaat het modeljaar. De y-as toont het gemiddelde vermogen in kW. De grafiek start op daggemiddelden; met de klokknop schakel je over naar kwartierwaarden. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek, of gebruik de balk eronder, om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows the net balance: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis spans the model year. The y-axis shows average power in kW. The chart starts on daily averages; use the clock button to switch to 15-minute values. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart, or use the bar below it, to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.imexp.pwOfftake.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net in de week met de hoogste netto afname van het jaar, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid in the week with the highest net offtake of the year, in 15-minute values.",
+    },
+    "info.profielen.imexp.pwOfftake.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe de netbelasting zich ontwikkelt in de week van de hoogste netto afname: hoe lang de piek duurt en hoe hij zich verhoudt tot de aansluitcapaciteit. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de piek veroorzaken gebruik je Consumptie/Productie van dezelfde piekweek.",
+        en: "Use this chart to see how the net grid load develops in the week of highest net offtake: how long the peak lasts and how it compares to the connection capacity. For the whole year, use the Year view. For which assets cause the peak, use Consumption/Production for the same peak week.",
+    },
+    "info.profielen.imexp.pwFeedin.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net in de week met de hoogste netto invoeding van het jaar, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid in the week with the highest net feed-in of the year, in 15-minute values.",
+    },
+    "info.profielen.imexp.pwFeedin.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe de netbelasting zich ontwikkelt in de week van de hoogste netto invoeding: hoe lang de piek duurt en hoe hij zich verhoudt tot de aansluitcapaciteit. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de piek veroorzaken gebruik je Consumptie/Productie van dezelfde piekweek.",
+        en: "Use this chart to see how the net grid load develops in the week of highest net feed-in: how long the peak lasts and how it compares to the connection capacity. For the whole year, use the Year view. For which assets cause the peak, use Consumption/Production for the same peak week.",
+    },
+    "info.profielen.imexp.pw.read": {
+        nl: "De grafiek toont de netto balans in kwartierwaarden: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as beslaat de 7 dagen rond het piekmoment. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows the net balance in 15-minute values: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis spans the 7 days around the peak moment. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.imexp.pdOfftake.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net op de dag met de hoogste netto afname van het jaar, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid on the day with the highest net offtake of the year, in 15-minute values.",
+    },
+    "info.profielen.imexp.pdOfftake.purpose": {
+        nl: "Gebruik deze grafiek om de netbelasting op de dag van de hoogste netto afname van dichtbij te bekijken. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de piek veroorzaken gebruik je Consumptie/Productie van dezelfde piekdag.",
+        en: "Use this chart to take a closer look at the net grid load on the day of highest net offtake. For the whole year, use the Year view. For which assets cause the peak, use Consumption/Production for the same peak day.",
+    },
+    "info.profielen.imexp.pdFeedin.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net op de dag met de hoogste netto invoeding van het jaar, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid on the day with the highest net feed-in of the year, in 15-minute values.",
+    },
+    "info.profielen.imexp.pdFeedin.purpose": {
+        nl: "Gebruik deze grafiek om de netbelasting op de dag van de hoogste netto invoeding van dichtbij te bekijken. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de piek veroorzaken gebruik je Consumptie/Productie van dezelfde piekdag.",
+        en: "Use this chart to take a closer look at the net grid load on the day of highest net feed-in. For the whole year, use the Year view. For which assets cause the peak, use Consumption/Production for the same peak day.",
+    },
+    "info.profielen.imexp.pd.read": {
+        nl: "De grafiek toont de netto balans in kwartierwaarden: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as beslaat de 24 uur van de piekdag. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows the net balance in 15-minute values: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis spans the 24 hours of the peak day. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.imexp.wZomer.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net in een typische zomerweek, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid in a typical summer week, in 15-minute values.",
+    },
+    "info.profielen.imexp.wZomer.purpose": {
+        nl: "Gebruik deze grafiek om de netbelasting in een typische zomerweek van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de netbelasting veroorzaken gebruik je Consumptie/Productie van dezelfde week.",
+        en: "Use this chart to take a closer look at the net grid load in a typical summer week. It is always the same week, so you can compare scenarios consistently. For the whole year, use the Year view. For which assets cause the net grid load, use Consumption/Production for the same week.",
+    },
+    "info.profielen.imexp.wWinter.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net in een typische winterweek, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid in a typical winter week, in 15-minute values.",
+    },
+    "info.profielen.imexp.wWinter.purpose": {
+        nl: "Gebruik deze grafiek om de netbelasting in een typische winterweek van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de netbelasting veroorzaken gebruik je Consumptie/Productie van dezelfde week.",
+        en: "Use this chart to take a closer look at the net grid load in a typical winter week. It is always the same week, so you can compare scenarios consistently. For the whole year, use the Year view. For which assets cause the net grid load, use Consumption/Production for the same week.",
+    },
+    "info.profielen.imexp.w.read": {
+        nl: "De grafiek toont de netto balans in kwartierwaarden: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as beslaat de 7 dagen van de week. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows the net balance in 15-minute values: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis spans the 7 days of the week. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.imexp.dZomer.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net op een typische zomerdag, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid on a typical summer day, in 15-minute values.",
+    },
+    "info.profielen.imexp.dZomer.purpose": {
+        nl: "Gebruik deze grafiek om de netbelasting op een typische zomerdag van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de netbelasting veroorzaken gebruik je Consumptie/Productie van dezelfde dag.",
+        en: "Use this chart to take a closer look at the net grid load on a typical summer day. It always comes from the same week, so you can compare scenarios consistently. For the whole year, use the Year view. For which assets cause the net grid load, use Consumption/Production for the same day.",
+    },
+    "info.profielen.imexp.dWinter.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net op een typische winterdag, in kwartierwaarden.",
+        en: "The net electricity exchange between the current selection and the grid on a typical winter day, in 15-minute values.",
+    },
+    "info.profielen.imexp.dWinter.purpose": {
+        nl: "Gebruik deze grafiek om de netbelasting op een typische winterdag van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor het hele jaar gebruik je de Jaarweergave. Voor welke assets de netbelasting veroorzaken gebruik je Consumptie/Productie van dezelfde dag.",
+        en: "Use this chart to take a closer look at the net grid load on a typical winter day. It always comes from the same week, so you can compare scenarios consistently. For the whole year, use the Year view. For which assets cause the net grid load, use Consumption/Production for the same day.",
+    },
+    "info.profielen.imexp.d.read": {
+        nl: "De grafiek toont de netto balans in kwartierwaarden: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as beslaat de 24 uur van de dag. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows the net balance in 15-minute values: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis spans the 24 hours of the day. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.consprod.live.what": {
+        nl: "Elektriciteitsverbruik en -productie van de huidige selectie, opgestapeld per assetcategorie, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "Electricity consumption and production of the current selection, stacked by asset category, updating directly as you change the settings.",
+    },
+    "info.profielen.consprod.live.purpose": {
+        nl: "Gebruik deze grafiek voor direct resultaat terwijl je met de instellingen links speelt. Voeg bijvoorbeeld zonnepanelen toe en zie meteen de productie verschijnen, zonder eerst een jaarsimulatie af te wachten. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart for immediate feedback while you play with the settings on the left. For example, add solar panels and see the production appear right away, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.live.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.imexp.live.what": {
+        nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "The net electricity exchange between the current selection and the grid, updating directly as you change the settings.",
+    },
+    "info.profielen.imexp.live.purpose": {
+        nl: "Gebruik deze grafiek voor direct resultaat terwijl je met de instellingen links speelt. Voeg bijvoorbeeld zonnepanelen toe en zie meteen hoe de netbelasting verandert, zonder eerst een jaarsimulatie af te wachten. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart for immediate feedback while you play with the settings on the left. For example, add solar panels and see right away how the net grid load changes, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.imexp.live.read": {
+        nl: "De grafiek toont de netto balans: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows the net balance: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.consprod.pwOfftake.what": {
+        nl: "Elektriciteitsverbruik en -productie in de week met de hoogste netto afname van het net, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production in the week with the highest net grid offtake, stacked by asset category.",
+    },
+    "info.profielen.consprod.pwOfftake.purpose": {
+        nl: "Gebruik deze grafiek om te zien welke assetcategorieën actief zijn in de week van de hoogste netto afname. Voor de netto netbelasting zelf gebruik je de weergave Import/Export van dezelfde piekweek. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see which asset categories are active in the week of highest net grid offtake. For the net grid load itself, use the Import/Export view of the same peak week. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.pwFeedin.what": {
+        nl: "Elektriciteitsverbruik en -productie in de week met de hoogste netto invoeding op het net, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production in the week with the highest net grid feed-in, stacked by asset category.",
+    },
+    "info.profielen.consprod.pwFeedin.purpose": {
+        nl: "Gebruik deze grafiek om te zien welke assetcategorieën actief zijn in de week van de hoogste netto invoeding. Voor de netto netbelasting zelf gebruik je de weergave Import/Export van dezelfde piekweek. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see which asset categories are active in the week of highest net grid feed-in. For the net grid load itself, use the Import/Export view of the same peak week. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.pw.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat de 7 dagen rond het piekmoment, in kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the 7 days around the peak moment, in 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.consprod.pdOfftake.what": {
+        nl: "Elektriciteitsverbruik en -productie op de dag met de hoogste netto afname van het net, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production on the day with the highest net grid offtake, stacked by asset category.",
+    },
+    "info.profielen.consprod.pdOfftake.purpose": {
+        nl: "Gebruik deze grafiek om te zien welke assetcategorieën actief zijn op de dag van de hoogste netto afname. Voor de netto netbelasting zelf gebruik je de weergave Import/Export van dezelfde piekdag. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see which asset categories are active on the day of highest net grid offtake. For the net grid load itself, use the Import/Export view of the same peak day. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.pdFeedin.what": {
+        nl: "Elektriciteitsverbruik en -productie op de dag met de hoogste netto invoeding op het net, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production on the day with the highest net grid feed-in, stacked by asset category.",
+    },
+    "info.profielen.consprod.pdFeedin.purpose": {
+        nl: "Gebruik deze grafiek om te zien welke assetcategorieën actief zijn op de dag van de hoogste netto invoeding. Voor de netto netbelasting zelf gebruik je de weergave Import/Export van dezelfde piekdag. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see which asset categories are active on the day of highest net grid feed-in. For the net grid load itself, use the Import/Export view of the same peak day. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.pd.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat de 24 uur van de piekdag, in kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the 24 hours of the peak day, in 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.consprod.wZomer.what": {
+        nl: "Elektriciteitsverbruik en -productie in een typische zomerweek, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production in a typical summer week, stacked by asset category.",
+    },
+    "info.profielen.consprod.wZomer.purpose": {
+        nl: "Gebruik deze grafiek om het typische zomerpatroon van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor de netto netbelasting gebruik je de weergave Import/Export van dezelfde week. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to take a closer look at the typical summer pattern. It is always the same week, so you can compare scenarios consistently. For the net grid load, use the Import/Export view of the same week. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.wWinter.what": {
+        nl: "Elektriciteitsverbruik en -productie in een typische winterweek, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production in a typical winter week, stacked by asset category.",
+    },
+    "info.profielen.consprod.wWinter.purpose": {
+        nl: "Gebruik deze grafiek om het typische winterpatroon van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor de netto netbelasting gebruik je de weergave Import/Export van dezelfde week. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to take a closer look at the typical winter pattern. It is always the same week, so you can compare scenarios consistently. For the net grid load, use the Import/Export view of the same week. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.w.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat de 7 dagen van de week, in kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the 7 days of the week, in 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.consprod.d.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat de 24 uur van de dag, in kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the 24 hours of the day, in 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.consprod.dZomer.what": {
+        nl: "Elektriciteitsverbruik en -productie op een typische zomerdag, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production on a typical summer day, stacked by asset category.",
+    },
+    "info.profielen.consprod.dZomer.purpose": {
+        nl: "Gebruik deze grafiek om een typische zomerdag van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor de netto netbelasting gebruik je de weergave Import/Export van dezelfde dag. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to take a closer look at a typical summer day. It always comes from the same week, so you can compare scenarios consistently. For the net grid load, use the Import/Export view of the same day. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.dWinter.what": {
+        nl: "Elektriciteitsverbruik en -productie op een typische winterdag, opgestapeld per assetcategorie.",
+        en: "Electricity consumption and production on a typical winter day, stacked by asset category.",
+    },
+    "info.profielen.consprod.dWinter.purpose": {
+        nl: "Gebruik deze grafiek om een typische winterdag van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor de netto netbelasting gebruik je de weergave Import/Export van dezelfde dag. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to take a closer look at a typical winter day. It always comes from the same week, so you can compare scenarios consistently. For the net grid load, use the Import/Export view of the same day. For seasonal patterns over the whole year, use the Year view.",
     },
     "info.aansluitingen.what": {
-        nl: "Per grid-aansluiting (GridConnection): productie, verbruik, import en export over het jaar, met de piekvermogens.",
-        en: "Per grid connection (GridConnection): production, consumption, import and export over the year, with the peak powers.",
+        nl: "Energietotalen van de huidige selectie, weergegeven als balken.",
+        en: "Energy totals of the current selection, shown as bars.",
     },
     "info.aansluitingen.read": {
-        nl: "Klik een kolomkop om te sorteren; filter op naam of type; exporteer als CSV. Let op: import/export is hier de BRUTO-stroom per aansluiting — de som is groter dan het gebied-totaal, want dat is de genette grensstroom. Boven de tabel staan de import- en exportstaven van het gebied; die kunnen ook per periode worden gesplitst (zomer-/winterweek, dag/nacht, week/weekend). Die splitsing bestaat alleen voor elektriciteit — zie de bronregel. De tabel zelf splitst niet mee: die blijft over het hele jaar.",
-        en: "Click a column header to sort; filter by name or type; export as CSV. Note: import/export here is the GROSS flow per connection — the sum is larger than the area total, because that is the netted boundary flow. Above the table are the area's import and export bars; those can also be split per period (summer/winter week, day/night, week/weekend). That split exists for electricity only — see the source line. The table itself does not split along: it stays over the whole year.",
+        nl: "Elke balk is opgedeeld in delen. Bij elk deel staat de hoeveelheid en het aandeel van de balk. Rechts van de balk staat het totaal in MWh of GWh. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Each bar is split into parts. Each part shows its amount and its share of the bar. The total of the bar is shown at its right in MWh or GWh. The export button saves the image or the raw data.",
     },
-    "info.aansluitingen.source": {
-        nl: "AnyLogic ChartBars. Faithful: de per-aansluiting KPI’s uit de engine, alleen over de actieve aansluitingen — net als de golden-master-dump (gepauzeerde GC’s tellen niet mee). De periode-splitsing is client-side uit de jaarreeks van de grensstroom gesneden; dat dat mag is gemeten en niet aangenomen: de positieve kwartieren tellen exact op tot het importgetal en de negatieve exact tot het exportgetal van de Jaar-weergave, en de periodegrenzen (dag = 06:15 t/m 18:00, weekend = zaterdag en zondag, piekweek = 168 uur rond het jaarextreem) zijn teruggemeten uit de duurkrommes die de engine zelf levert. Voor gas, diesel & benzine, warmte en waterstof bestaat geen tijdreeks, dus wordt daar geen splitsing getoond in plaats van een geschatte verdeling.",
-        en: "AnyLogic ChartBars. Faithful: the per-connection KPIs from the engine, over the active connections only — just like the golden-master dump (paused GCs do not count). The period split is cut client-side out of the year series of the boundary flow; that this is allowed was measured, not assumed: the positive quarter-hours add up exactly to the import figure and the negative ones exactly to the export figure of the Year view, and the period boundaries (day = 06:15 to 18:00, weekend = Saturday and Sunday, peak week = 168 hours around the year extreme) were measured back off the load-duration curves the engine itself delivers. For gas, diesel & petrol, heat and hydrogen there is no time series, so no split is shown there instead of an estimated distribution.",
+    "info.netbelasting.duurkromme.jaar.what": {
+        nl: "De belastingduurkromme van de huidige selectie: alle kwartierwaarden van het jaar, gesorteerd van hoogste afname naar hoogste teruglevering.",
+        en: "The load duration curve of the current selection: all 15-minute values of the year, sorted from highest offtake to highest feed-in.",
     },
-    "info.netbelasting.what": {
-        nl: "De belastingduurkromme van het gebied: alle kwartierwaarden gesorteerd van piekafname (links) naar piekteruglevering (rechts).",
-        en: "The load-duration curve of the area: all quarter-hour values sorted from peak offtake (left) to peak feed-in (right).",
+    "info.netbelasting.duurkromme.jaar.purpose": {
+        nl: "Gebruik deze grafiek om de benutting van de netcapaciteit te zien: hoe vaak de belasting dicht bij de piek blijft, hoe lang ze boven de aansluitcapaciteit uitkomt en of afname of teruglevering de beperkende factor is. Voor wanneer de pieken optreden gebruik je Profielen, Import/Export of Balans.",
+        en: "Use this chart to see the grid capacity utilization: how often the load stays near its peak, how long it is above the connection capacity, and whether offtake or feed-in is the bottleneck. For when the peaks happen, use Profiles, Import/Export or Balance.",
     },
-    "info.netbelasting.read": {
-        nl: "Kies de periode (jaar / seizoen / dag-nacht / week). De rode lijn is de gecontracteerde capaciteitsgrens (gestreept = geschat). Hoe vlakker de kromme, hoe gelijkmatiger de belasting over de tijd.",
-        en: "Choose the period (year / season / day-night / week). The red line is the contracted capacity limit (dashed = estimated). The flatter the curve, the more even the load over time.",
+    "info.netbelasting.duurkromme.jaar.read": {
+        nl: "De x-as is de duur in uren (0 tot 8.760) en de y-as is het vermogen in kW. Afname staat boven nul en teruglevering eronder. De curve begint links met de hoogste afname en eindigt rechts met de hoogste teruglevering; een vlakkere curve betekent een gelijkmatigere belasting. De rode horizontale lijnen zijn de gecontracteerde capaciteit voor afname en teruglevering, gestippeld als de waarde een schatting is. De tegels boven de grafiek tonen de piekafname en de piekteruglevering van het jaar. Onder Zie meer staat hoeveel van elke capaciteitsgrens wordt benut en hoeveel uur de belasting erboven komt. Klik op een legenda-item om een curve te verbergen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The x-axis is duration in hours (0 to 8,760) and the y-axis is power in kW. Offtake is above zero and feed-in below. The curve starts on the left with the highest offtake and ends on the right with the highest feed-in; a flatter curve means a more even load. The red horizontal lines are the contracted capacity for offtake and feed-in, dashed when the value is an estimate. The tiles above the chart show the peak offtake and peak feed-in of the year. 'See more' adds how much of each capacity limit is used and for how many hours the load is above it. Click a legend entry to hide a curve. The export button saves the image or the raw data.",
     },
-    "info.netbelasting.source": {
-        nl: "AnyLogic ChartNetbelasting. Faithful: dezelfde ELECTRICITY-balansreeks als de jaarbalans, via de geporte J_LoadDurationCurves; ≤2000 punten met behoud van de eindpunten (de pieken).",
-        en: "AnyLogic ChartNetbelasting. Faithful: the same ELECTRICITY balance series as the year balance, through the ported J_LoadDurationCurves; ≤2000 points keeping the end points (the peaks).",
+    "info.netbelasting.duurkromme.seizoen.what": {
+        nl: "De belastingduurkrommes van de huidige selectie voor de week rond de hoogste afname en de week rond de hoogste teruglevering van het jaar, elk gesorteerd van hoogste afname naar hoogste teruglevering.",
+        en: "The load duration curves of the current selection for the week around the highest offtake and the week around the highest feed-in of the year, each sorted from highest offtake to highest feed-in.",
     },
-    "info.co2.what": {
-        nl: "De CO₂-uitstoot die het gebied veroorzaakt door energie-import: per maand en per energiedrager, met het jaartotaal in ton.",
-        en: "The CO₂ emissions the area causes through energy import: per month and per energy carrier, with the year total in tonnes.",
+    "info.netbelasting.duurkromme.seizoen.purpose": {
+        nl: "Gebruik deze grafiek om de benutting van de netcapaciteit te zien in de weken die het net het zwaarst belasten: hoe vaak de belasting dicht bij de piek blijft, hoe lang ze boven de aansluitcapaciteit uitkomt en of afname of teruglevering de beperkende factor is. Voor het hele jaar gebruik je de jaarweergave.",
+        en: "Use this chart to see the grid capacity utilization in the weeks that put the most strain on the grid: how often the load stays near its peak, how long it is above the connection capacity, and whether offtake or feed-in is the bottleneck. For the whole year, use the year view.",
     },
-    "info.co2.read": {
-        nl: 'Kies een drager of "Totaal". Alleen import telt (teruglevering vermindert de uitstoot niet). Elektriciteit gebruikt per kwartier de emissiefactor van de Nederlandse stroommix in het gesimuleerde jaar; de andere dragers een vaste life-cycle-factor per kWh (bv. gas 0,244 kg/kWh). Vergelijk daarom alleen uitkomsten van hetzelfde jaar. Bij "Totaal" staan de dragers per maand op elkaar en kan de weergave gewisseld worden naar de verdeling over de dragers; klik op een drager in de legenda om hem te verbergen.',
-        en: 'Choose a carrier or "Total". Only import counts (feed-in does not reduce the emissions). Electricity uses, per quarter hour, the emission factor of the Dutch power mix in the simulated year; the other carriers a fixed life-cycle factor per kWh (e.g. gas 0.244 kg/kWh). So only compare results of the same year. Under "Total" the carriers are stacked per month and the view can be switched to the distribution across the carriers; click a carrier in the legend to hide it.',
+    "info.netbelasting.duurkromme.seizoen.read": {
+        nl: "De grafiek toont twee curves: één voor de week rond de hoogste afname en één voor de week rond de hoogste teruglevering. De x-as is de duur in uren en de y-as is het vermogen in kW. Afname staat boven nul en teruglevering eronder. Elke curve begint links met de hoogste afname en eindigt rechts met de hoogste teruglevering. De rode horizontale lijnen zijn de gecontracteerde capaciteit voor afname en teruglevering, gestippeld als de waarde een schatting is. De tegels boven de grafiek tonen de piekafname en de piekteruglevering van het hele jaar. Onder Zie meer staan de piekafname en piekteruglevering van elke curve, hoeveel van elke capaciteitsgrens wordt benut en hoeveel uur de belasting erboven komt. Klik op een legenda-item om een curve te verbergen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows two curves: one for the week around the highest offtake and one for the week around the highest feed-in. The x-axis is duration in hours and the y-axis is power in kW. Offtake is above zero and feed-in below. Each curve starts on the left with the highest offtake and ends on the right with the highest feed-in. The red horizontal lines are the contracted capacity for offtake and feed-in, dashed when the value is an estimate. The tiles above the chart show the peak offtake and peak feed-in of the whole year. 'See more' adds the peak offtake and peak feed-in of each curve, how much of each capacity limit is used and for how many hours the load is above it. Click a legend entry to hide a curve. The export button saves the image or the raw data.",
     },
-    "info.co2.source": {
-        nl: 'AnyLogic ChartCO2. Faithful: de maand-bucketing, de import-only-regel en de factoren (life-cycle-catalogus + kwartierprofiel van de stroommix uit NED) zijn verbatim geport; warmte telt alleen mee bij echte warmtenet-levering, behalve bij een transformator, die in zijn eigen drager meet. Niet geport: de vergelijkpijlen met de vorige run, want headless is er geen vorige run; en de "custom CO2"-toevoegingen (in de demo\\\'s altijd leeg). Kleuren zijn het LUX-palet, in dezelfde drager-toewijzing als de sankey.',
-        en: 'AnyLogic ChartCO2. Faithful: the month bucketing, the import-only rule and the factors (life-cycle catalogue + quarter-hour profile of the power mix from NED) are ported verbatim; heat only counts on real district-heating delivery, except at a transformer, which meters in its own carrier. Not ported: the comparison arrows with the previous run, because headless there is no previous run; and the "custom CO2" additions (always empty in the demos). Colours are the LUX palette, in the same carrier assignment as the sankey.',
+    "info.netbelasting.duurkromme.seizoenTypisch.what": {
+        nl: "De belastingduurkrommes van de huidige selectie voor een typische zomerweek en een typische winterweek, elk gesorteerd van hoogste afname naar hoogste teruglevering.",
+        en: "The load duration curves of the current selection for a typical summer week and a typical winter week, each sorted from highest offtake to highest feed-in.",
     },
-    "info.energyCosts.what": {
-        nl: "De energiekosten van het gebied per jaar en per maand: importkosten, exportopbrengst en het netto verschil, per energiedrager of als totaal.",
-        en: "The energy costs of the area per year and per month: import costs, export revenue and the net difference, per energy carrier or as a total.",
+    "info.netbelasting.duurkromme.seizoenTypisch.purpose": {
+        nl: "Gebruik deze grafiek om de benutting van de netcapaciteit in een typische zomer- en winterweek te vergelijken. Het zijn steeds dezelfde weken, zodat je scenario's consistent kunt vergelijken. Voor de weken met de hoogste pieken gebruik je de weergave met de piekweken. Voor het hele jaar gebruik je de jaarweergave.",
+        en: "Use this chart to compare the grid capacity utilization in a typical summer week and a typical winter week. They are always the same weeks, so you can compare scenarios consistently. For the weeks with the highest peaks, use the peak week view. For the whole year, use the year view.",
     },
-    "info.energyCosts.read": {
-        nl: "Kies een drager of “Totaal”. Import kost geld (day-ahead-stroomprijs of catalogusprijs per drager, plús energiebelasting en btw); export levert de kale energieprijs op (zonder belasting en btw — zoals het origineel rekent). De lijn is het netto maandbedrag op de rechteras.",
-        en: "Choose a carrier or “Total”. Import costs money (day-ahead power price or catalogue price per carrier, plus energy tax and VAT); export earns the bare energy price (without tax and VAT — the way the original computes it). The line is the net monthly amount on the right axis.",
+    "info.netbelasting.duurkromme.seizoenTypisch.read": {
+        nl: "De grafiek toont twee curves: één voor een typische zomerweek en één voor een typische winterweek. De x-as is de duur in uren en de y-as is het vermogen in kW. Afname staat boven nul en teruglevering eronder. Elke curve begint links met de hoogste afname en eindigt rechts met de hoogste teruglevering. De rode horizontale lijnen zijn de gecontracteerde capaciteit voor afname en teruglevering, gestippeld als de waarde een schatting is. De tegels boven de grafiek tonen de piekafname en de piekteruglevering van het hele jaar. Onder Zie meer staan de piekafname en piekteruglevering van elke curve, hoeveel van elke capaciteitsgrens wordt benut en hoeveel uur de belasting erboven komt. Klik op een legenda-item om een curve te verbergen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows two curves: one for a typical summer week and one for a typical winter week. The x-axis is duration in hours and the y-axis is power in kW. Offtake is above zero and feed-in below. Each curve starts on the left with the highest offtake and ends on the right with the highest feed-in. The red horizontal lines are the contracted capacity for offtake and feed-in, dashed when the value is an estimate. The tiles above the chart show the peak offtake and peak feed-in of the whole year. 'See more' adds the peak offtake and peak feed-in of each curve, how much of each capacity limit is used and for how many hours the load is above it. Click a legend entry to hide a curve. The export button saves the image or the raw data.",
     },
-    "info.energyCosts.source": {
-        nl: "AnyLogic ChartEnergyCosts. Faithful: de maandberekening is verbatim geport — energiebelasting één keer per drager uit de jaarimport (de staffel/bracket van de L4-catalogus), elektriciteit per kwartier tegen de day-ahead-prijs, btw alleen op import. De vaste belastingvermindering (€ 524,95/jaar) past het origineel nergens toe — hier dus ook niet. Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartEnergyCosts. Faithful: the monthly calculation is ported verbatim — energy tax once per carrier from the year import (the bracket of the L4 catalogue), electricity per quarter-hour at the day-ahead price, VAT on import only. The fixed tax rebate (€ 524.95/year) is applied nowhere by the original — so not here either. Colours are the LUX palette.",
+    "info.netbelasting.duurkromme.dagnacht.what": {
+        nl: "De belastingduurkrommes van de huidige selectie voor de dag (06:00 tot 18:00) en de nacht (18:00 tot 06:00), elk gesorteerd van hoogste afname naar hoogste teruglevering.",
+        en: "The load duration curves of the current selection for the day (06:00 to 18:00) and the night (18:00 to 06:00), each sorted from highest offtake to highest feed-in.",
     },
-    "info.capexOpex.what": {
-        nl: "De investerings- (CAPEX) en exploitatiekosten (OPEX) van de energie-assets in het gebied, per jaar en over de levensduur.",
-        en: "The investment (CAPEX) and operating (OPEX) costs of the energy assets in the area, per year and over the lifetime.",
+    "info.netbelasting.duurkromme.dagnacht.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe de belasting overdag verschilt van die 's nachts: bijvoorbeeld of de piekafname of piekteruglevering overdag of 's nachts optreedt en hoe lang elk boven de aansluitcapaciteit uitkomt. Voor wanneer de pieken optreden gebruik je Profielen, Import/Export of Balans.",
+        en: "Use this chart to see how the load during the day differs from the load at night: for example whether the peak offtake or peak feed-in happens during the day or at night, and how long each is above the connection capacity. For when the peaks happen, use Profiles, Import/Export or Balance.",
     },
-    "info.capexOpex.read": {
-        nl: "Kies een asset-type of “Totaal”. CAPEX per jaar = aanschafkosten gedeeld door de catalogus-levensduur; OPEX per jaar = onderhoud per kW plus per stuk. Bij “Totaal” rekent alles met een vaste levensduur van 20 jaar, zodat de totalen over dezelfde periode gaan — een bewuste keuze van het origineel.",
-        en: "Choose an asset type or “Total”. CAPEX per year = purchase cost divided by the catalogue lifetime; OPEX per year = maintenance per kW plus per unit. Under “Total” everything computes with a fixed lifetime of 20 years, so the totals run over the same period — a deliberate choice of the original.",
+    "info.netbelasting.duurkromme.dagnacht.read": {
+        nl: "De grafiek toont twee curves: één voor de uren overdag (06:00 tot 18:00) en één voor de uren 's nachts. De x-as is de duur in uren en de y-as is het vermogen in kW. Afname staat boven nul en teruglevering eronder. Elke curve begint links met de hoogste afname en eindigt rechts met de hoogste teruglevering. De rode horizontale lijnen zijn de gecontracteerde capaciteit voor afname en teruglevering, gestippeld als de waarde een schatting is. De tegels boven de grafiek tonen de piekafname en de piekteruglevering van het hele jaar. Onder Zie meer staan de piekafname en piekteruglevering van elke curve, hoeveel van elke capaciteitsgrens wordt benut en hoeveel uur de belasting erboven komt. Klik op een legenda-item om een curve te verbergen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows two curves: one for the daytime hours (06:00 to 18:00) and one for the night-time hours. The x-axis is duration in hours and the y-axis is power in kW. Offtake is above zero and feed-in below. Each curve starts on the left with the highest offtake and ends on the right with the highest feed-in. The red horizontal lines are the contracted capacity for offtake and feed-in, dashed when the value is an estimate. The tiles above the chart show the peak offtake and peak feed-in of the whole year. 'See more' adds the peak offtake and peak feed-in of each curve, how much of each capacity limit is used and for how many hours the load is above it. Click a legend entry to hide a curve. The export button saves the image or the raw data.",
     },
-    "info.capexOpex.source": {
-        nl: "AnyLogic ChartCAPEXAndOPEX. Faithful: de formules en de kostencatalogus (CAPEX/OPEX/levensduur per asset-type, L4.2 token-identiek aan de bron) zijn verbatim; btw wordt — net als in het origineel — niet toegepast. Geen grafiek in het origineel, alleen deze kengetallen.",
-        en: "AnyLogic ChartCAPEXAndOPEX. Faithful: the formulas and the cost catalogue (CAPEX/OPEX/lifetime per asset type, L4.2 token-identical to the source) are verbatim; VAT is — just as in the original — not applied. No chart in the original, only these key figures.",
+    "info.netbelasting.duurkromme.weekweekend.what": {
+        nl: "De belastingduurkrommes van de huidige selectie voor de doordeweekse dagen en voor het weekend, elk gesorteerd van hoogste afname naar hoogste teruglevering.",
+        en: "The load duration curves of the current selection for weekdays and for the weekend, each sorted from highest offtake to highest feed-in.",
     },
-    "info.connectionCosts.what": {
-        nl: "De netbeheerkosten van één aansluiting per jaar: fysieke aansluiting, vast contract, transportkosten en maandpiek-kosten, volgens het ENEXIS-tariefblad 2025.",
-        en: "The grid-operator costs of one connection per year: physical connection, fixed contract, transport costs and monthly-peak costs, according to the ENEXIS tariff sheet 2025.",
+    "info.netbelasting.duurkromme.weekweekend.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe de belasting doordeweeks verschilt van die in het weekend: bijvoorbeeld of de piekafname of piekteruglevering doordeweeks of in het weekend optreedt en hoe lang elk boven de aansluitcapaciteit uitkomt. Voor wanneer de pieken optreden gebruik je Profielen, Import/Export of Balans.",
+        en: "Use this chart to see how the load on weekdays differs from the load in the weekend: for example whether the peak offtake or peak feed-in happens on weekdays or in the weekend, and how long each is above the connection capacity. For when the peaks happen, use Profiles, Import/Export or Balance.",
     },
-    "info.connectionCosts.read": {
-        nl: "Klik eerst een aansluiting op de kaart — deze grafiek bestaat (net als in het origineel) alleen op aansluiting-niveau. Transport rekent alleen over geleverde kWh (teruglevering is gratis transport); de piekkosten gaan over het maandmaximum van de afname. In de maandgrafiek zijn fysiek en contract het jaarbedrag gedeeld door 12.",
-        en: "Click a connection on the map first — this chart exists (just as in the original) only at connection level. Transport is charged over delivered kWh only (feed-in is free transport); the peak costs cover the monthly maximum of the offtake. In the monthly chart, physical and contract are the year amount divided by 12.",
+    "info.netbelasting.duurkromme.weekweekend.read": {
+        nl: "De grafiek toont twee curves: één voor de doordeweekse dagen en één voor het weekend (zaterdag en zondag). De x-as is de duur in uren en de y-as is het vermogen in kW. Afname staat boven nul en teruglevering eronder. Elke curve begint links met de hoogste afname en eindigt rechts met de hoogste teruglevering. De rode horizontale lijnen zijn de gecontracteerde capaciteit voor afname en teruglevering, gestippeld als de waarde een schatting is. De tegels boven de grafiek tonen de piekafname en de piekteruglevering van het hele jaar. Onder Zie meer staan de piekafname en piekteruglevering van elke curve, hoeveel van elke capaciteitsgrens wordt benut en hoeveel uur de belasting erboven komt. Klik op een legenda-item om een curve te verbergen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The chart shows two curves: one for weekdays and one for the weekend (Saturday and Sunday). The x-axis is duration in hours and the y-axis is power in kW. Offtake is above zero and feed-in below. Each curve starts on the left with the highest offtake and ends on the right with the highest feed-in. The red horizontal lines are the contracted capacity for offtake and feed-in, dashed when the value is an estimate. The tiles above the chart show the peak offtake and peak feed-in of the whole year. 'See more' adds the peak offtake and peak feed-in of each curve, how much of each capacity limit is used and for how many hours the load is above it. Click a legend entry to hide a curve. The export button saves the image or the raw data.",
     },
-    "info.connectionCosts.source": {
-        nl: "AnyLogic ChartConnectionCosts. Faithful: de tariefmotor is de byte-identieke J_GridOperatorTariffsEnexis_2025 (L4.1); de maand-bucketing en componenten zijn verbatim. Woonwijk (LIANDER) heeft géén tariefblad — de grafiek wordt daar, exact als in het origineel, niet ondersteund. Kleuren zijn het LUX-palet.",
-        en: "AnyLogic ChartConnectionCosts. Faithful: the tariff engine is the byte-identical J_GridOperatorTariffsEnexis_2025 (L4.1); the month bucketing and components are verbatim. The residential area (LIANDER) has no tariff sheet — the chart is, exactly as in the original, unsupported there. Colours are the LUX palette.",
+    "info.netbelasting.heatmap.what": {
+        nl: "Een kalender van de netto netbelasting: per maand en per uur van de dag de hoogste kwartierwaarde.",
+        en: "A calendar of the net grid load: for each month and each hour of the day, the highest 15-minute value.",
     },
-    "info.totalCosts.what": {
-        nl: "Het totale kostenplaatje van één aansluiting per jaar: energiekosten + netaansluitingskosten + CAPEX & OPEX, met de verdeling als taartdiagram.",
-        en: "The total cost picture of one connection per year: energy costs + grid-connection costs + CAPEX & OPEX, with the split as a pie chart.",
-    },
-    "info.totalCosts.read": {
-        nl: "Klik eerst een aansluiting op de kaart. De drie posten zijn dezelfde berekeningen als de andere drie kosten-grafieken, maar dan voor die ene aansluiting; het taartdiagram toont hun aandeel in het totaal.",
-        en: "Click a connection on the map first. The three items are the same calculations as the other three cost charts, but for that one connection; the pie chart shows their share of the total.",
-    },
-    "info.totalCosts.source": {
-        nl: "AnyLogic ChartTotalCosts. Faithful: de sommatie (inclusief volgorde) is verbatim; vereist het ENEXIS-tariefblad, dus niet beschikbaar in de woonwijk (LIANDER) — zoals het origineel. Kleuren zijn het LUX-palet in plaats van mediumSeaGreen/deepPink/darkOrange.",
-        en: "AnyLogic ChartTotalCosts. Faithful: the summation (including its order) is verbatim; it needs the ENEXIS tariff sheet, so it is not available in the residential area (LIANDER) — as in the original. Colours are the LUX palette instead of mediumSeaGreen/deepPink/darkOrange.",
+    "info.netbelasting.heatmap.purpose": {
+        nl: "Gebruik deze grafiek om te zien in welke maanden en op welk moment van de dag het net het meest wordt belast of er het meest wordt teruggeleverd, in één overzicht. Voor het exacte verloop over de tijd gebruik je Profielen, Import/Export.",
+        en: "Use this chart to see in which months and at what time of day the grid is loaded or fed back the most, in one picture. For the exact shape of the load over time, use Profiles, Import/Export.",
     },
     "info.sankey.what": {
-        nl: "De jaarlijkse energiestromen van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
-        en: "The yearly energy flows from source to consumption per carrier: self-consumption, import per carrier and export.",
+        nl: "De jaarlijkse energiestromen van de huidige selectie, van bron naar gebruik, over alle energiedragers.",
+        en: "The yearly energy flows of the current selection, from source to use, across all energy carriers.",
+    },
+    "info.sankey.purpose": {
+        nl: "Gebruik deze grafiek om te zien waar de energie vandaan komt (eigen opwek, geïmporteerde elektriciteit, gas en brandstof) en waar ze naartoe gaat (verbruik en export), en hoe groot de stromen zich tot elkaar verhouden. Het belangrijkste gebruik is zien hoeveel van de eigen opwek lokaal wordt gebruikt en hoeveel wordt geëxporteerd, en het energiegebruik per energiedrager vergelijken, bijvoorbeeld tussen een niet-geëlektrificeerd en een geëlektrificeerd scenario. Voor alleen de elektriciteitsverdeling gebruik je Totalen; voor wanneer de stromen optreden gebruik je Profielen.",
+        en: "Use this chart to see where the energy comes from (own generation, imported electricity, gas and fuel) and where it goes (consumption and export), and how large the flows are relative to each other. Its main uses are to see how much of the own generation is used locally and how much is exported, and to compare the energy use per carrier, for example between a non-electrified and an electrified scenario. For the electricity split only, use Totals; for when the flows happen, use Profiles.",
     },
     "info.sankey.read": {
-        nl: "Elke band is dikte-evenredig aan de stroom in MWh. Alleen stromen boven 0,001 MWh worden getekend (dezelfde drempel als AnyLogic).",
-        en: "Each band is proportional in thickness to the flow in MWh. Only flows above 0.001 MWh are drawn (the same threshold as AnyLogic).",
+        nl: "Elke band is een energiestroom en de dikte is evenredig met de hoeveelheid in MWh. De bronnen staan links (eigen opwek, import van elektriciteit, gas en brandstof) en het gebruik rechts (verbruik en export van elektriciteit). De eigen opwek splitst zich in het deel dat binnen de selectie wordt gebruikt en het deel dat wordt geëxporteerd. De legenda onder de grafiek toont elke stroom met het jaartotaal. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Each band is a flow of energy, and its thickness is proportional to the amount in MWh. Sources are on the left (own generation, import of electricity, gas and fuel) and uses on the right (consumption and export of electricity). The own generation splits into the part used inside the selection and the part that is exported. The legend below the chart lists every flow with its yearly total. The export button saves the image or the raw data.",
     },
-    "info.sankey.source": {
-        nl: "AnyLogic ChartSankey. Faithful: de stroom-waarden zijn exacte engine-getters met dezelfde drempel en dezelfde actieve-drager-guards. De kleuren zijn het LUX-palet (niet de oorspronkelijke AnyLogic-kleuren) — alleen de vorm/kleur is anders, de waarden zijn faithful.",
-        en: "AnyLogic ChartSankey. Faithful: the flow values are exact engine getters with the same threshold and the same active-carrier guards. The colours are the LUX palette (not the original AnyLogic colours) — only the shape/colour differs, the values are faithful.",
+    "info.energyCosts.what": {
+        nl: "De jaarlijkse energiekosten van de huidige selectie: importkosten, exportopbrengst en het nettoresultaat, per maand.",
+        en: "The yearly energy costs of the current selection: import costs, export revenue and the net result, per month.",
+    },
+    "info.energyCosts.purpose": {
+        nl: "Gebruik deze grafiek om te zien wat de selectie betaalt voor de energie die ze importeert en verdient aan wat ze exporteert, welke maanden de kosten bepalen en hoe dat per energiedrager verschilt. Voor de kosten van de netaansluiting zelf gebruik je Aansluiting; voor alle kosten van één aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the selection pays for the energy it imports and earns from what it exports, which months drive the costs, and how that differs per carrier. For the costs of the grid connection itself, use Connection; for all costs of one connection together, use Total.",
+    },
+    "info.energyCosts.read": {
+        nl: "De drie tegels tonen de jaarlijkse importkosten, exportopbrengst en netto energiekosten. De grafiek toont hetzelfde per maand: staven voor importkosten en exportopbrengst (linkeras) en een lijn voor het netto maandresultaat (rechteras); onder nul is een netto opbrengst. Kies boven de grafiek een energiedrager, of Totaal. Import wordt berekend met de marktprijs of catalogusprijs plus energiebelasting en btw; export levert de energieprijs op zonder belasting en btw.",
+        en: "The three tiles show the yearly import costs, export revenue and net energy costs. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total. Import is priced with the market price or catalogue price plus energy tax and VAT; export earns the energy price without tax and VAT.",
+    },
+    "info.capexOpex.what": {
+        nl: "De investeringskosten (CAPEX) en operationele kosten (OPEX) van de energie-assets van de huidige selectie, per jaar.",
+        en: "The investment (CAPEX) and operating (OPEX) costs of the energy assets of the current selection, per year.",
+    },
+    "info.capexOpex.purpose": {
+        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten: wat ze kosten om aan te schaffen (verspreid over hun levensduur) en om te laten draaien. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the assets in the scenario cost: what they cost to buy (spread over their lifetime) and to run. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+    },
+    "info.connectionCosts.what": {
+        nl: "De jaarlijkse netbeheerderskosten van één aansluiting: fysieke aansluiting, vast contract, transport en maandpieken.",
+        en: "The yearly grid operator costs of one connection: physical connection, fixed contract, transport and monthly peaks.",
+    },
+    "info.connectionCosts.purpose": {
+        nl: "Gebruik deze grafiek om te zien wat de netaansluiting per jaar kost en welk deel het grootst is, bijvoorbeeld of pieken of vaste kosten de overhand hebben. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van deze aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the grid connection costs per year and which part is the largest, for example whether peaks or fixed costs dominate. For the energy costs, use Energy costs; for all costs of this connection together, use Total.",
+    },
+    "info.connectionCosts.read": {
+        nl: "De tegels tonen de jaarlijkse kosten voor transport, maandpieken en het totaal; onder Zie meer staan ook de fysieke aansluiting en het vaste contract. De grafiek toont de kosten per maand, gestapeld per soort. De fysieke aansluiting en het vaste contract zijn het jaarbedrag gedeeld door 12. Transport wordt alleen over afname berekend; teruglevering is gratis. De piekkosten volgen uit de hoogste afname in elke maand. De tarieven zijn die van de netbeheerder. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly costs for transport, monthly peaks and the total; 'See more' adds the physical connection and the fixed contract. The chart shows the costs per month, stacked by type. The physical connection and the fixed contract are the year amount divided by 12. Transport is charged on offtake only; feed-in is free. The peak costs follow from the highest offtake in each month. The tariffs are those of the grid operator. The export button saves the image or the raw data.",
+    },
+    "info.totalCosts.what": {
+        nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
+        en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & OPEX.",
+    },
+    "info.totalCosts.purpose": {
+        nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost en hoe de kosten zijn verdeeld. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
+        en: "Use this chart to see what one connection costs in total and how the costs are divided. For the details per part, use Energy costs, Connection and CAPEX.",
+    },
+    "info.totalCosts.read": {
+        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & OPEX en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & OPEX and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. The export button saves the image or the raw data.",
+    },
+    "info.co2.maand.what": {
+        nl: "De CO₂-uitstoot door de energie die de huidige selectie importeert, per maand en per energiedrager.",
+        en: "The CO₂ emissions caused by the energy the current selection imports, per month and per energy carrier.",
+    },
+    "info.co2.maand.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe groot de uitstoot is, in welke maanden hij het hoogst is en welke energiedragers hem veroorzaken. Alleen geïmporteerde energie telt mee; export compenseert niets. Voor wat er wordt geïmporteerd gebruik je Stromen of Totalen.",
+        en: "Use this chart to see how large the emissions are, in which months they are highest and which carriers cause them. Only imported energy counts; export does not offset anything. For what is imported, use Flows or Totals.",
+    },
+    "info.co2.maand.read": {
+        nl: "De tegel toont de totale uitstoot van het jaar in ton. De grafiek toont de uitstoot per maand in ton, gestapeld per energiedrager. Kies één energiedrager, of Totaal. De uitstoot van elektriciteit volgt het emissieprofiel per uur; de andere energiedragers gebruiken een vaste factor per eenheid energie (levenscyclusfactoren). Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tile shows the total emissions of the year in tons. The chart shows the emissions per month in tons, stacked per carrier. Choose one carrier, or Total. The emissions of electricity follow the emission profile per hour; the other carriers use a fixed factor per unit of energy (life-cycle factors). The export button saves the image or the raw data.",
+    },
+    "info.co2.verdeling.what": {
+        nl: "Het aandeel van elke energiedrager in de jaarlijkse CO₂-uitstoot van de huidige selectie.",
+        en: "The share of each energy carrier in the yearly CO₂ emissions of the current selection.",
+    },
+    "info.co2.verdeling.purpose": {
+        nl: "Gebruik deze grafiek om te zien welke energiedrager verantwoordelijk is voor het grootste deel van de uitstoot, bijvoorbeeld om te bepalen waar je het eerst naar kijkt. Alleen geïmporteerde energie telt mee; export compenseert niets.",
+        en: "Use this chart to see which carrier is responsible for most of the emissions, for example to decide where to look first. Only imported energy counts; export does not offset anything.",
+    },
+    "info.co2.verdeling.read": {
+        nl: "De cirkel toont de jaarlijkse uitstoot verdeeld per energiedrager. De legenda geeft per energiedrager de hoeveelheid in ton en het aandeel. De tegel erboven toont het totaal. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The donut shows the yearly emissions split per carrier. The legend gives the amount in tons and the share per carrier. The tile above shows the total. The export button saves the image or the raw data.",
+    },
+    "info.section.purpose": {
+        nl: "Wanneer gebruik je het",
+        en: "When to use it",
     },
     "info.section.read": {
         nl: "Zo lees je het",
         en: "How to read it",
-    },
-    "info.section.source": {
-        nl: "Herkomst & getrouwheid",
-        en: "Origin & faithfulness",
     },
     "info.button.explain": {
         nl: "Uitleg: {title}",

@@ -113,23 +113,23 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
     jaar: { id: "jaar", labelKey: "common.year", icon: "cal-year" },
     week: { id: "week", labelKey: "common.week", icon: "cal-week" },
     oneDay: { id: "oneDay", labelKey: "common.day", icon: "cal-day" },
-    pwWinter: {
-        id: "pwWinter",
+    pwOfftake: {
+        id: "pwOfftake",
         labelKey: "rc.period.peakWeekOfftake",
         icon: "peak-week-high",
     },
-    pwZomer: {
-        id: "pwZomer",
+    pwFeedin: {
+        id: "pwFeedin",
         labelKey: "rc.period.peakWeekFeedin",
         icon: "peak-week-low",
     },
-    pdWinter: {
-        id: "pdWinter",
+    pdOfftake: {
+        id: "pdOfftake",
         labelKey: "rc.period.peakDayOfftake",
         icon: "peak-day-high",
     },
-    pdZomer: {
-        id: "pdZomer",
+    pdFeedin: {
+        id: "pdFeedin",
         labelKey: "rc.period.peakDayFeedin",
         icon: "peak-day-low",
     },
@@ -422,7 +422,7 @@ export function periodChoicesFor(
             // belongs to the chart and not to the page, so turning from Consumptie/Productie to Import/Export
             // keeps the window you are standing in.
             const windows = context.storeTotalAssetFlows
-                ? ["jaar", "pwWinter", "pwZomer", "pdWinter", "pdZomer"]
+                ? ["jaar", "pwOfftake", "pwFeedin", "pdOfftake", "pdFeedin"]
                 : ["jaar", "wZomer", "wWinter", "dZomer", "dWinter"]
             return {
                 opts: optsFromIds(["live", ...windows], PERIOD_OPTS),
@@ -440,8 +440,8 @@ export function periodChoicesFor(
                 opts: optsFromIds(
                     [
                         "jaar",
-                        "pwWinter",
-                        "pwZomer",
+                        "pwOfftake",
+                        "pwFeedin",
                         "dag",
                         "nacht",
                         "weekdagen",
