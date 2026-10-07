@@ -2558,7 +2558,7 @@
             return
         }
         const apply = () => {
-            const height = Math.round(header.getBoundingClientRect().height)
+            const height = header.offsetHeight
             if (height > 0) {
                 document.documentElement.style.setProperty(
                     "--lux-header-gap",
@@ -2864,13 +2864,13 @@
                 continue
             }
             if (role !== "spacer") {
-                fixedW += element.getBoundingClientRect().width
+                fixedW += element.offsetWidth
             }
             items++
         }
         const logoCosts = logos.map((_logo, i) => {
             const logoElement = el.querySelector(`[data-headbar="logo-${i}"]`)
-            const width = logoElement?.getBoundingClientRect().width ?? 0
+            const width = (logoElement as HTMLElement | null)?.offsetWidth ?? 0
             // A hidden logo can't cost 0, or the anti-flap check below would always think it fits and show it
             // right back. So: reuse its last known width, or guess LOGO_H (a square) before any real one exists.
             // Reads under 10px are ignored — that's mid-layout noise, not a real width.
@@ -2880,7 +2880,7 @@
             return (logoWidths[i] || LOGO_H) + gap
         })
         const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
-        const zenmoWidth = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
+        const zenmoWidth = zenmoEl ? (zenmoEl as HTMLElement).offsetWidth : 0
         if (zenmoWidth > 10) {
             zenmoW = zenmoWidth
         }

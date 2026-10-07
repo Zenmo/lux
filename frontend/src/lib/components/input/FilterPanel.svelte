@@ -435,7 +435,9 @@
         top: var(--fp-top);
         z-index: 26;
         width: 300px;
-        max-height: calc(100vh - var(--fp-top) - var(--lux-zone-gap));
+        max-height: calc(
+            var(--lux-window-h) - var(--fp-top) - var(--lux-zone-gap)
+        );
         overflow-y: auto;
         display: flex;
         flex-direction: column;

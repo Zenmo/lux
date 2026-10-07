@@ -3713,11 +3713,13 @@
 {/if}
 
 <style>
+    /* Undoes the page zoom: the map stays sharp and shows more instead of bigger. */
     .map {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
+        zoom: calc(1 / var(--lux-ui-scale));
     }
     /* One number for "hangs under the header" — see --lux-header-offset in lux-tokens.css. */
     .readout-dock {
