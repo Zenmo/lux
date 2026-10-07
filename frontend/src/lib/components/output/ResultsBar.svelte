@@ -2,7 +2,7 @@
     // -- THE MENU OF THE RESULTS COLUMN ------------------------------------------------------------------------
     // One tab per category and one tab for the search. A category tab opens the menu under it. The menu has a
     // row for each choice: chart, view, carrier and period. Resting on an option for half a second previews it
-    // in the picture behind. A click keeps it. Leaving the menu without a click puts the picture back.
+    // in the picture behind. A click keeps it. Leaving the option without a click puts the picture back.
     //
     // This component does not own the selection. `sel` is what is previewed and `committed` is what was
     // chosen. Both live with whoever owns the picture: the results column, or the Bedrijfsportaal's board
@@ -73,7 +73,7 @@
         onpreview: (next: Sel) => void
         /** Land on this selection (a click). */
         oncommit: (next: Sel) => void
-        /** Put `committed` back (the pointer left the menu). */
+        /** Put `committed` back (the pointer left the option). */
         onrestore: () => void
         /** The bar changed height -- whatever is underneath may need re-fitting. */
         onlayout?: (() => void) | undefined
@@ -209,27 +209,27 @@
         dim: Dim
         opts: MenuOpt[]
     }
-    // Built from `sel`, so the rows under a previewed chart show what that chart offers. A row is only drawn
-    // when it holds a real choice; a fixed carrier or period is still named in the chart's sub-line. The rows
-    // are also there while the menu is closed, so they stay in view while it slides away.
+    // Built from what was chosen, not from what is previewed: a preview changes the picture and leaves the
+    // menu as it is, so nothing moves under the pointer. A row is only drawn when it holds a real choice; a
+    // fixed carrier or period is still named in the chart's sub-line. The rows are also there while the menu
+    // is closed, so they stay in view while it slides away.
     const rows = $derived.by<MenuRow[]>(() => {
-        const sameChart = committed.chart === sel.chart
         const out: MenuRow[] = [
             {
                 dim: "chart",
-                opts: chartOptions(sel.mode).map((c) => ({
+                opts: chartOptions(committed.mode).map((c) => ({
                     id: c.id,
                     label: t(c.labelKey),
                     iconName: c.icon,
                     on: committed.chart === c.id,
                     dead: c.dead,
-                    next: () => pick("chart", c.id, sel, ctx),
+                    next: () => pick("chart", c.id, committed, ctx),
                 })),
             },
         ]
-        const views = viewOptionsFor(sel, ctx)
+        const views = viewOptionsFor(committed, ctx)
         if (views.length > 1) {
-            const here = sameChart ? viewOptId(committed) : null
+            const here = viewOptId(committed)
             out.push({
                 dim: "view",
                 opts: views.map((o) => ({
@@ -238,25 +238,25 @@
                     iconName: o.icon,
                     on: here === o.id,
                     dead: o.dead,
-                    next: () => pickViewPage(o.view, o.page, sel, ctx),
+                    next: () => pickViewPage(o.view, o.page, committed, ctx),
                 })),
             })
         }
         for (const dim of ["carrier", "period"] as const) {
-            if (stateOf(dim, sel, ctx) !== "free") {
+            if (stateOf(dim, committed, ctx) !== "free") {
                 continue
             }
             const current =
                 dim === "carrier" ? committed.carrier : committed.period
             out.push({
                 dim,
-                opts: optionsOf(dim, sel, ctx).map((o) => ({
+                opts: optionsOf(dim, committed, ctx).map((o) => ({
                     id: o.id,
                     label: optLabel(o),
                     iconName: o.icon,
-                    on: sameChart && current === o.id,
+                    on: current === o.id,
                     dead: optDead(dim, o.id),
-                    next: () => pick(dim, o.id, sel, ctx),
+                    next: () => pick(dim, o.id, committed, ctx),
                 })),
             })
         }
@@ -727,12 +727,9 @@
             onintroend={settled}
             onoutroend={settled}
         >
-            <!-- One hover fence around all rows, so moving from a previewed chart down to its views does not
-                 put the picture back on the way. -->
             <div
                 class="rc-rows"
                 role="presentation"
-                onmouseleave={restore}
                 onfocusout={onRowsFocusOut}
             >
                 {#each rows as row, i (row.dim)}
@@ -768,7 +765,7 @@
                                         previewLater(o.next)
                                     }
                                 }}
-                                onmouseleave={cancelPreview}
+                                onmouseleave={restore}
                                 onfocus={(e) => {
                                     if (
                                         !o.dead
