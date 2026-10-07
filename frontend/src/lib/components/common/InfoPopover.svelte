@@ -8,6 +8,7 @@
     // contrast minimum) rather than a per-component override — a prior `ring-accent/50` override
     // measured below that minimum.
     import { tick } from "svelte"
+    import { uiZoom } from "../../uiZoom.js"
     import type { InfoText } from "../../chartInfo.js"
     import type { LabelKey } from "../../i18n/labels.js"
     import { LABELS, t, tf } from "../../i18n/labels.js"
@@ -44,20 +45,29 @@
         if (!button || !popover) {
             return
         }
-        const rect = button.getBoundingClientRect()
+        // Screen px to CSS px.
+        const zoom = uiZoom()
+        const screen = button.getBoundingClientRect()
+        const rect = {
+            top: screen.top / zoom,
+            right: screen.right / zoom,
+            bottom: screen.bottom / zoom,
+        }
+        const viewW = window.innerWidth / zoom,
+            viewH = window.innerHeight / zoom
         const width = popover.offsetWidth,
             height = popover.offsetHeight
         const margin = 8
         left = Math.min(
             Math.max(margin, rect.right - width),
-            window.innerWidth - width - margin,
+            viewW - width - margin,
         )
-        if (rect.bottom + height + margin <= window.innerHeight) {
+        if (rect.bottom + height + margin <= viewH) {
             top = rect.bottom + 6
         } else if (rect.top - height - margin >= 0) {
             top = rect.top - height - 6
         } else {
-            top = Math.max(margin, window.innerHeight - height - margin)
+            top = Math.max(margin, viewH - height - margin)
         }
     }
     function close(refocus = true) {
@@ -128,7 +138,7 @@
         aria-label={tf("info.dialog.explain", { title })}
         tabindex="-1"
         style="top:{top}px; left:{left}px"
-        class="lux-scroll fixed z-50 max-h-[70vh] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-border-strong bg-overlay p-4 shadow-lg"
+        class="lux-scroll fixed z-50 max-h-[calc(0.7*var(--lux-window-h))] w-[300px] max-w-[calc(var(--lux-window-w)-16px)] overflow-y-auto rounded-lg border border-border-strong bg-overlay p-4 shadow-lg"
     >
         <div class="mb-2 flex items-start justify-between gap-2">
             <h4 class="font-heading text-sm font-semibold text-text">

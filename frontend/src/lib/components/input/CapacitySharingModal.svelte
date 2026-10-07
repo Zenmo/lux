@@ -271,7 +271,9 @@
         top: var(--lux-header-offset);
         z-index: 27;
         width: min(360px, 92vw);
-        max-height: calc(100vh - var(--lux-header-offset) - var(--lux-space-5));
+        max-height: calc(
+            var(--lux-window-h) - var(--lux-header-offset) - var(--lux-space-5)
+        );
         overflow-y: auto;
         display: flex;
         flex-direction: column;

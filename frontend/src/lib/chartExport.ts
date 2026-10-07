@@ -3,6 +3,7 @@
 import * as echarts from "echarts"
 import { cssVar } from "./format"
 import { t } from "./i18n/labels"
+import { uiZoom } from "./uiZoom"
 
 type Cell = string | number | null | undefined
 
@@ -246,7 +247,8 @@ export async function cardPhoto(
     if (blocks.length === 0) {
         return null
     }
-    const ratio = 2
+    // 2x the zoomed screen.
+    const ratio = 2 * uiZoom()
     const width = Math.max(...blocks.map((block) => block.chart.getWidth()))
     const legendHeight = (block: Block): number =>
         block.legend.length

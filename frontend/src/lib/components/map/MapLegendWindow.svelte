@@ -65,11 +65,17 @@
         flex-direction: column;
         gap: var(--lux-space-2);
         width: 300px;
-        max-width: calc(100vw - var(--lux-map-edge-right) - var(--lux-space-3));
+        max-width: calc(
+            var(--lux-window-w) - var(--lux-map-edge-right) - var(--lux-space-3)
+        );
+        --mlw-bottom-controls: calc(
+            var(--lux-map-layer-btn) + var(--lux-space-1) +
+                var(--lux-map-attr-h)
+        );
+        --mlw-gutters: calc(2 * var(--lux-space-3));
         max-height: calc(
-            100vh - var(--lux-header-offset) - var(--lux-map-layer-btn) -
-                var(--lux-map-attr-h) - var(--lux-space-1) - 2 *
-                var(--lux-space-3)
+            var(--lux-window-h) - var(--lux-header-offset) -
+                var(--mlw-bottom-controls) - var(--mlw-gutters)
         );
         padding: var(--lux-space-3);
         border: 1px solid var(--lux-border);
@@ -82,7 +88,8 @@
         /* No wider than the map between the two rails. */
         .mlw {
             max-width: calc(
-                100vw - var(--lux-dock-left-clear) - var(--lux-map-edge-right)
+                var(--lux-window-w) - var(--lux-dock-left-clear) -
+                    var(--lux-map-edge-right)
             );
         }
     }

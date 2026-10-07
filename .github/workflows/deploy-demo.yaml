@@ -66,6 +66,7 @@ jobs:
             -   run: ./deploy/build.sh --push
                 env:
                     TAG: ${{ needs.variables.outputs.TAG }}
+                    CARTO_KEY: ${{ secrets.CARTO_KEY }}
 
     deploy:
         needs:
