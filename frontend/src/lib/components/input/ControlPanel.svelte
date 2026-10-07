@@ -214,28 +214,7 @@
     // --- Page system -------------------------------------------------------------------------------
     // Sliders are split into PAGES per tab (one page per catalog group, in catalog order), with a
     // "prev · i/n · next" pager that wraps and hides itself when a tab has one page or none.
-    //
-    // A page the app doesn't have real data for yet renders as a placeholder rather than being hidden or
-    // faked. `PLACEHOLDER_PAGES` below is keyed by group id, so the day the catalog actually serves that
-    // group, the real page takes its place automatically.
-    const PLACEHOLDER_PAGES: Record<string, any[]> = {
-        mobility: [
-            {
-                id: "mob_companies2",
-                // Label matches the engine's own name for this group, so the header won't rename itself once
-                // the group starts being served.
-                get label() {
-                    return t("controls.page.companiesVehicleMix")
-                },
-                get placeholder() {
-                    return t("controls.page.companiesVehicleMix.placeholder")
-                },
-                get detail() {
-                    return t("controls.page.companiesVehicleMix.detail")
-                },
-            },
-        ],
-    }
+
     // Which catalog group holds the add/remove-asset buttons, in the normal (non-override)
     // layout. Only `defaultPages` reads this. The markup itself checks `page.localAssets` instead, so a
     // page that isn't a catalog group at all — see `overridePages` — can host the buttons too.
@@ -272,7 +251,6 @@
         [MobilitySliderIds.REGION_COMPANY_VEHICLES_ELECTRIC_PCT]:
             "controls.section.companyVehicles",
     }
-    const isRegionGroup = (id: string) => id.includes("_region_")
 
     const ENUM_LAYOUT: Record<string, string> = {
         region_ems: "radio",
@@ -377,32 +355,17 @@
         return customGcPage ? [...pages, customGcPage] : pages
     })
 
-    // The normal, catalog-driven pages for the active tab: one per group, plus any placeholder group not
-    // yet served, plus the custom-GC settings page when one applies. This is what every tab uses, unless
-    // `overridePages` above replaces it.
+    // The normal, catalog-driven pages for the active tab: one per group, plus the custom-GC settings page
+    // when one applies. This is what every tab uses, unless `overridePages` above replaces it.
     const defaultPages = $derived.by(() => {
         // Native arrays: the template reads `page.sliders` with `{#each}`.
-        const real = (current?.groupsArray ?? []).map((g) => ({
+        const pages: any[] = (current?.groupsArray ?? []).map((g) => ({
             id: g.id,
             label: g.label,
             sliders: g.slidersArray,
+            localAssets: g.id === LOCAL_ASSETS_GROUP,
         }))
-        const extra =
-            !real.some((g) => !isRegionGroup(g.id))
-                ? []
-                : (PLACEHOLDER_PAGES[current?.id] ?? []).filter(
-                      (p) => !real.some((g) => g.id === p.id),
-                  )
-        const base = extra.length ? [...real, ...extra] : real
-        // Copy only the group that hosts the buttons, not every page: a placeholder page's label and text
-        // re-read the label table on every language switch, so copying one of those would freeze it to
-        // whatever language was active right now.
-        const withLocalAssets = base.map((p: any) =>
-            p.id === LOCAL_ASSETS_GROUP ? { ...p, localAssets: true } : p,
-        )
-        return customGcPage
-            ? [...withLocalAssets, customGcPage]
-            : withLocalAssets
+        return customGcPage ? [...pages, customGcPage] : pages
     })
 
     let pageIndex = $state(0)
@@ -964,17 +927,6 @@
                         </div>
                     {/if}
                 {/each}
-            {:else if page.placeholder}
-                <div
-                    class="z1-gap"
-                    data-testid="z1-placeholder"
-                    data-gap-for={page.id}
-                >
-                    <p>{page.placeholder}</p>
-                    {#if page.detail}<p class="z1-gap-detail">
-                            {page.detail}
-                        </p>{/if}
-                </div>
             {:else}
                 {#each page.sliders ?? [] as served (served.id)}
                     {@const def = localized(served)}
@@ -1546,23 +1498,5 @@
         margin: 0;
         font: 700 var(--lux-text-sm)/1.2 var(--lux-font-body);
         color: var(--lux-text);
-    }
-
-    /* A page/section the app doesn't build yet, shown honestly in place rather than hidden. */
-    .z1-gap {
-        padding: var(--lux-space-4);
-        border: 1px dashed var(--lux-border-strong);
-        border-radius: var(--lux-radius-md);
-        background: color-mix(in srgb, var(--lux-surface) 55%, transparent);
-        font-size: var(--lux-text-sm);
-        font-weight: 600;
-        line-height: 1.4;
-        color: var(--lux-text-muted);
-    }
-    .z1-gap-detail {
-        margin-top: var(--lux-space-2);
-        font-weight: 400;
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
     }
 </style>

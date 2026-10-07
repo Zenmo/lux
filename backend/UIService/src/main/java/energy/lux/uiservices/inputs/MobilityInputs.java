@@ -3,8 +3,10 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.temporary.LoaderRandom;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
+import energy.lux.uiservices.engineinterfaces.mobility.VehicleMixUtil;
 import energy.lux.uiservices.engineinterfaces.mobility.companies.*;
 import energy.lux.uiservices.engineinterfaces.mobility.households.*;
 import energy.lux.uiservices.engineinterfaces.mobility.region.*;
@@ -91,15 +93,26 @@ public class MobilityInputs {
         return inputObjects;
     }
 
-    // Not gated on which vehicles the companies own: every project with companies shows the same pages.
+    // Always created, because a company dashboard can add vehicles later. A page only shows while the companies
+    // in scope own vehicles it can act on.
     private List<InputDef> createCompanyInputObjects() {
         List<InputDef> inputObjects = new ArrayList<>();
-        inputObjects.add(new CompanySmartChargingCheckbox().getInputDefWithDescriptions());
-        inputObjects.add(new CompanyMobilityReductionSlider().getInputDefWithDescriptions());
-        inputObjects.addAll(createCompanyCarSliders());
-        inputObjects.addAll(createCompanyVanSliders());
-        inputObjects.addAll(createCompanyTruckSliders());
+        inputObjects.add(shownWithFleet(new CompanySmartChargingCheckbox().getInputDefWithDescriptions(), null));
+        inputObjects.add(shownWithFleet(new CompanyMobilityReductionSlider().getInputDefWithDescriptions(), null));
+        for (InputDef d : createCompanyCarSliders()) {
+            inputObjects.add(shownWithFleet(d, OL_VehicleType.CAR));
+        }
+        for (InputDef d : createCompanyVanSliders()) {
+            inputObjects.add(shownWithFleet(d, OL_VehicleType.VAN));
+        }
+        for (InputDef d : createCompanyTruckSliders()) {
+            inputObjects.add(shownWithFleet(d, OL_VehicleType.TRUCK));
+        }
         return inputObjects;
+    }
+
+    private static InputDef shownWithFleet(InputDef d, OL_VehicleType type) {
+        return d.withShown((m, gcs) -> VehicleMixUtil.fleetSize(m, getActiveCompanies(gcs), type) > 0);
     }
 
     private List<InputDef> createCompanyCarSliders() {
