@@ -37,7 +37,8 @@
         top: var(--lux-map-controls-top);
         z-index: 26;
         max-height: calc(
-            100vh - var(--lux-map-controls-top) - var(--lux-zone-gap)
+            var(--lux-window-h) - var(--lux-map-controls-top) -
+                var(--lux-zone-gap)
         );
         overflow-y: auto;
         display: flex;
@@ -54,7 +55,7 @@
             width: min(
                 380px,
                 calc(
-                    100vw - var(--lux-dock-left-clear) -
+                    var(--lux-window-w) - var(--lux-dock-left-clear) -
                         var(--lux-dock-right-clear) - 2 * var(--lux-zone-gap)
                 )
             );

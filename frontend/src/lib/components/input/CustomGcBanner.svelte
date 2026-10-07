@@ -116,8 +116,11 @@
         top: var(--lux-header-offset);
         z-index: 26;
         max-height: min(
-            46vh,
-            calc(100vh - var(--lux-header-offset) - var(--lux-space-5))
+            calc(0.46 * var(--lux-window-h)),
+            calc(
+                var(--lux-window-h) - var(--lux-header-offset) -
+                    var(--lux-space-5)
+            )
         );
         overflow-y: auto;
         display: flex;
@@ -141,8 +144,8 @@
             width: min(
                 560px,
                 calc(
-                    100vw - var(--cgc-left) - var(--lux-dock-right-clear) -
-                        var(--lux-zone-gap)
+                    var(--lux-window-w) - var(--cgc-left) -
+                        var(--lux-dock-right-clear) - var(--lux-zone-gap)
                 )
             );
         }
