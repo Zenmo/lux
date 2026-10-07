@@ -16,6 +16,7 @@
     import { chartById, reachableCharts, type ResultsMode } from "../../results"
     import { icon } from "../../resultsIcons"
     import { chartIconOf, optLabel } from "../../resultsCells"
+    import { periodShape } from "../../resultsData"
     import {
         DIM_WORD,
         type Dim,
@@ -224,8 +225,18 @@
         dim: Dim
         /** What a screen reader calls the row. */
         label: string
+        /** The options stand in two columns, filled one column after the other. */
+        columns?: boolean
         opts: MenuOpt[]
     }
+    // Two weeks followed by two days. Such a row is drawn as two columns: the weeks in the first column and
+    // the days in the second.
+    const weeksThenDays = (periods: readonly Opt[]): boolean =>
+        periods.length === 4
+        && periods.every((period, i) => {
+            const shape = periodShape(period.id)
+            return shape.week != null && shape.day === i >= 2
+        })
     // Built from what was chosen, not from what is previewed: a preview changes the picture and leaves the
     // menu as it is, so nothing moves under the pointer. A row is only drawn when it holds a real choice; a
     // fixed carrier or period is still named in the chart's sub-line. The rows are also there while the menu
@@ -324,6 +335,7 @@
                     key: `period-${open.opt.id}`,
                     dim: "period",
                     label: optLabel(open.opt),
+                    columns: weeksThenDays(open.members),
                     opts: open.members.map(periodOpt),
                 })
             }
@@ -804,6 +816,7 @@
                     <div
                         class="rc-opts"
                         class:is-shaded={i % 2 === 1}
+                        class:is-columns={row.columns}
                         role="listbox"
                         tabindex="-1"
                         aria-label={row.label}
@@ -1087,6 +1100,13 @@
      rows apart. */
     .rc-opts.is-shaded {
         background: var(--lux-surface-2);
+    }
+    /* Two equal columns of two options each. The first two options fill the first column. */
+    .rc-opts.is-columns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, auto);
+        grid-auto-flow: column;
     }
     .rc-rows > .rc-opts + .rc-opts {
         border-top: 1px solid var(--lux-border);
