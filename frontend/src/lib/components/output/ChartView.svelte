@@ -49,7 +49,7 @@
         includedAssetTypes,
         servedAssetKeys,
     } from "../../capexAssets"
-    import { CHART_INFO } from "../../chartInfo.js"
+    import { chartInfoFor } from "../../chartInfo.js"
     import {
         sunClock,
         toggleSun,
@@ -276,7 +276,7 @@
             return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
         }
         const ws = resolveWin(
-            dir === "delivery" ? "pwWinter" : "pwZomer",
+            dir === "delivery" ? "pwOfftake" : "pwFeedin",
             bal,
             timeStep,
         )
@@ -1333,10 +1333,10 @@
     const SHORT_KEY: Readonly<Record<string, LabelKey>> = {
         consprod: "rc.short.consprod",
         imexp: "rc.short.imexp",
-        pwWinter: "rc.short.peakWeekOfftake",
-        pwZomer: "rc.short.peakWeekFeedin",
-        pdWinter: "rc.short.peakDayOfftake",
-        pdZomer: "rc.short.peakDayFeedin",
+        pwOfftake: "rc.short.peakWeekOfftake",
+        pwFeedin: "rc.short.peakWeekFeedin",
+        pdOfftake: "rc.short.peakDayOfftake",
+        pdFeedin: "rc.short.peakDayFeedin",
     }
 
     const SENT_STEPS = [{ short: false }, { short: true }] as const
@@ -1702,7 +1702,15 @@
      * the row has to know in advance whether it would be empty, because an empty toolbar is a gap in the
      * column, not a toolbar.
      */
-    const chartInfo = $derived(chartDef ? CHART_INFO[chartDef.id] : undefined)
+    const chartInfo = $derived(chartDef ? chartInfoFor(sel) : undefined)
+    /** The popover names the view being shown, not the chart's registry title, which may describe another view. */
+    const infoTitle = $derived.by(() => {
+        if (!chartDef) {
+            return ""
+        }
+        const view = sentTitle.replace(/\.$/, "")
+        return view ? `${t(chartDef.labelKey)} – ${view}` : t(chartDef.labelKey)
+    })
 
     /**
      * THE SHADOW SWITCH, offered on Profielen with Periode Live and nowhere else — and only in the results
@@ -1882,7 +1890,7 @@
                         <ExportMenu actions={exportActions} />
                     {/if}
                     {#if chartInfo}<InfoPopover
-                            title={t(chartDef.titleKey)}
+                            title={infoTitle}
                             info={chartInfo}
                         />{/if}
                 </div>

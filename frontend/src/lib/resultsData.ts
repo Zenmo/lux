@@ -35,10 +35,10 @@ const NO_WEEK: PeriodShape = {
     week: null,
 }
 const PERIOD_SHAPE: Readonly<Record<string, PeriodShape>> = {
-    pwWinter: { side: "winter", fixed: false, day: false, week: "pwWinter" },
-    pwZomer: { side: "summer", fixed: false, day: false, week: "pwZomer" },
-    pdWinter: { side: "winter", fixed: false, day: true, week: "pwWinter" },
-    pdZomer: { side: "summer", fixed: false, day: true, week: "pwZomer" },
+    pwOfftake: { side: "winter", fixed: false, day: false, week: "pwOfftake" },
+    pwFeedin: { side: "summer", fixed: false, day: false, week: "pwFeedin" },
+    pdOfftake: { side: "winter", fixed: false, day: true, week: "pwOfftake" },
+    pdFeedin: { side: "summer", fixed: false, day: true, week: "pwFeedin" },
     wWinter: { side: "winter", fixed: true, day: false, week: "wWinter" },
     wZomer: { side: "summer", fixed: true, day: false, week: "wZomer" },
     dWinter: { side: "winter", fixed: true, day: true, week: "wWinter" },
@@ -171,19 +171,19 @@ export function resolveWin(
         const start = peakDayStart(series, resolution, "delivery")
         return start == null ? null : { from: start, samples: day }
     }
-    if (period === "pwWinter" || period === "pwZomer") {
+    if (period === "pwOfftake" || period === "pwFeedin") {
         const start = peakWeekStartIndex(
             series as number[],
             resolution,
-            period === "pwWinter" ? "delivery" : "feedin",
+            period === "pwOfftake" ? "delivery" : "feedin",
         )
         return start == null ? null : { from: start, samples: week }
     }
-    if (period === "pdWinter" || period === "pdZomer") {
+    if (period === "pdOfftake" || period === "pdFeedin") {
         const start = peakDayStart(
             series,
             resolution,
-            period === "pdWinter" ? "delivery" : "feedin",
+            period === "pdOfftake" ? "delivery" : "feedin",
         )
         return start == null ? null : { from: start, samples: day }
     }
@@ -634,7 +634,7 @@ export function gridMasksFor(
     resolution: number,
 ): Array<
     | { key: string; keep: ((i: number) => boolean) | null; win?: undefined }
-    | { key: string; keep?: undefined; win: "pwZomer" | "pwWinter" }
+    | { key: string; keep?: undefined; win: "pwFeedin" | "pwOfftake" }
 > {
     if (period === "dagnacht") {
         return [
@@ -650,8 +650,8 @@ export function gridMasksFor(
     }
     if (period === "seizoen") {
         return [
-            { key: "summer", win: "pwZomer" },
-            { key: "winter", win: "pwWinter" },
+            { key: "summer", win: "pwFeedin" },
+            { key: "winter", win: "pwOfftake" },
         ]
     }
     return [{ key: "total", keep: null }]

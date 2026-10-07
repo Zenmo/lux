@@ -622,8 +622,8 @@
     // (GET /catalog: each scenario and each slider carries its own text, in Dutch and English).
     // Nothing is invented here: a slider or scenario with no served text says so, in the same option-B wording.
 
-    /** InfoPopover's ChartInfo shape wants all three levels; only `what` has served content here. */
-    const infoOf = (what: string) => ({ what, read: "", source: "" })
+    /** Only `what` has served content here; InfoPopover leaves out the levels that are missing. */
+    const infoOf = (what: string) => ({ what })
     /** Text for the Custom scenario's info popover (previously shown as a note under the scenario list).
       Kept as three joined string-table rows rather than raw HTML, since bolding "Custom" would mean
       injecting markup into a translated string. */

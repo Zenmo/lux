@@ -1,26 +1,3 @@
-# The UI-string loop, gated (unit A-19-B; option B of the plan
-# `lux-vault/Plans/Research - UI text management (NL-EN).md`).
-#
-# The Dutch/English table of the interface lives in `frontend/src/lib/i18n/labels-data.mjs` and is
-# mirrored into `lux-vault/Plans/Worksheet - UI terms NL-EN.md` in the Obsidian vault, which is
-# Auke's editing surface. Until this job existed, nothing stopped the two from drifting apart, and
-# PR #42's claim that the Dutch column never moved was held up by care alone.
-#
-# A second mirror, `frontend/src/lib/i18n/TRANSLATIONS.md`, was dropped on 31 Aug 2026: it rendered
-# the master a second time for readers who can read the master.
-#
-# Four checks, in the order they catch things:
-#   1+2  regenerate the mirror from the master and fail on `git diff --exit-code` - a hand-edited
-#        mirror, a lost row or a stale sheet is red, and the fix is one command.
-#   3    every one of the 261 Dutch texts still hashes to what `tools/i18n/nl-freeze.json` froze.
-#   4    every key the code reads exists in the table, and no NEW row is dead (36 already are; they
-#        are listed in `tools/i18n/known-orphans.json` with a reason each, so a 37th is red).
-#   5    the vault sheet still imports cleanly - a dry run that writes nothing.
-#
-# WHY ITS OWN FILE, not a job inside ci.yml: this is plain `node`, no Java, no Gradle, no
-# `npm install`; every script runs in about 0.13 s, so the whole job is checkout + node. Keeping it
-# out of ci.yml also kept this unit's branch (forked from PR #42's head) free of a guaranteed merge
-# conflict: main's ci.yml had already moved 68 lines ahead of that fork.
 name: ui-strings
 on:
   push:
@@ -29,6 +6,8 @@ on:
       - 'docs/**'
       - '**.md'
   pull_request:
+    # Add "closed" so that cancel-in-progress kicks in
+    types: [opened, synchronize, reopened, closed]
     paths-ignore:
       - 'docs/**'
       - '**.md'
@@ -41,6 +20,7 @@ concurrency:
 jobs:
   ui-strings:
     name: UI strings (mirror drift, frozen Dutch, key parity)
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
