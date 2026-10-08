@@ -57,6 +57,7 @@
         OVERLAY_UNKNOWN_TOKEN,
     } from "../../map/overlayPalette"
     import {
+        BUILDING_LINE_TOKEN,
         BUILDING_TYPES,
         BUILDING_TYPE_LABEL_KEYS,
         BUILDING_TYPE_TOKENS,
@@ -883,7 +884,7 @@
                 "line-color",
                 overlayIsActive
                     ? ovlMatch(lineColors, overlayUnknown())
-                    : tok("--lux-accent-strong", "#6cc5c9"),
+                    : dv(BUILDING_LINE_TOKEN),
             )
             map.setPaintProperty(
                 "houses-line",
@@ -1767,7 +1768,7 @@
             type: "fill",
             source: "neighbourhoods",
             // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the
-            // panden. Anything above ~0.3 turned the buildings on top into one flat teal field.
+            // panden. Anything above ~0.3 turned the buildings on top into one flat field of one colour.
             paint: {
                 "fill-color": dv("--dv-gis-neighbourhood"),
                 "fill-opacity": [
@@ -2108,7 +2109,7 @@
         })
         map.addSource("grid-nodes", { type: "geojson", data: nodeFC(geo) })
 
-        // 2D footprint (fill) — the default view; a teal shade per building type.
+        // 2D footprint (fill) — the default view; a blue shade per building type.
         map.addLayer({
             id: "houses-fill",
             type: "fill",
@@ -2184,7 +2185,7 @@
             type: "line",
             source: "houses",
             paint: {
-                "line-color": tok("--lux-accent-strong", "#6cc5c9"),
+                "line-color": dv(BUILDING_LINE_TOKEN),
                 "line-width": SHAPE_LINE_WIDTH,
                 "line-opacity": 0.8,
             },

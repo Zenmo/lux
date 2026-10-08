@@ -24,6 +24,7 @@
         type OverlaySlot,
     } from "../../overlays"
     import { overlayVar, overlayClassCount } from "../../map/overlayPalette"
+    import { BUILDING_TYPE_TOKENS } from "../../map/buildingTypes"
 
     type CongestionDirection = "afname" | "teruglevering" | "beide"
 
@@ -102,8 +103,11 @@
     ]
     const MIX = [0, 2, 1, 4, 3, 0, 1, 3, 2, 4, 1, 0]
     function blockColors(id: MapOverlay): string[] {
+        // The default view has no classes: its picture is one blue, the middle shade of the buildings.
         if (id === "DEFAULT") {
-            return BLOCKS.map(() => "var(--lux-accent-fill)")
+            return BLOCKS.map(
+                () => `var(${BUILDING_TYPE_TOKENS.GENERIC_COMPANY})`,
+            )
         }
         const classes = overlayClassCount(id) || 8
         return BLOCKS.map((_block, i) => overlayVar(id, (MIX[i] % classes) + 1))
