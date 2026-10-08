@@ -20,8 +20,6 @@
             (group) => group && group.rows && group.rows.length,
         ),
     )
-    // A long group continues in a next column, so the legend stays low.
-    const ROWS_PER_COLUMN = 5
 </script>
 
 {#each shown as group (group.title)}
@@ -31,13 +29,7 @@
                     {group.note}
                 </span>{/if}
         </p>
-        <div
-            class="mlg__rows"
-            style:grid-template-rows="repeat({Math.min(
-                group.rows.length,
-                ROWS_PER_COLUMN,
-            )}, auto)"
-        >
+        <div class="mlg__rows">
             {#each group.rows as row (row.label)}
                 <div class="mlg__item">
                     <span
@@ -96,11 +88,11 @@
         flex-direction: column;
         gap: var(--lux-space-1);
     }
-    /* The rows run down a column and then start the next one. */
+    /* A group is one column of rows, however many it has. */
     .mlg__rows {
-        display: grid;
-        grid-auto-flow: column;
-        gap: var(--lux-space-1) var(--lux-space-4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-1);
     }
     .mlg__item {
         display: flex;
@@ -145,14 +137,10 @@
         font-weight: 700;
         color: var(--lux-text);
     }
-    /* Where the window has the room, the legend is wider: more space before the numbers and between the
-     columns of a group. */
+    /* Where the window has the room, the legend is wider: more space before the numbers. */
     @media (min-width: 1440px) {
         .mlg__n {
             padding-left: var(--lux-space-5);
-        }
-        .mlg__rows {
-            column-gap: var(--lux-space-5);
         }
     }
     .mlg__rownote {
