@@ -40,6 +40,11 @@
     } from "lux-shared"
     import type { InputTab } from "../../render-options"
     import type { CustomGcKind } from "../../customGc.svelte"
+    import StandardControl from "./StandardControl.svelte"
+    import {
+        setControlContext,
+        type ControlDefinition,
+    } from "../../controlContext"
 
     const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
     const HeatSliderIds = _HeatSliderIds.getInstance()
@@ -95,7 +100,10 @@
         oninput?: (id: string, value: number) => void
         oncommit?: (id: string, value: number) => void
         onscenario?: (scenarioUUID: string) => void
-        onsavescenario?: (name: string, overwrite: boolean) => Promise<"saved" | "exists" | "failed">
+        onsavescenario?: (
+            name: string,
+            overwrite: boolean,
+        ) => Promise<"saved" | "exists" | "failed">
         savingScenario?: boolean
         saveScenarioError?: LabelKey | null
         ondismisssaveerror?: () => void
@@ -304,8 +312,26 @@
     })
 
     /** The bounds a slider actually offers: the model-derived range when the engine reported one. */
-    const minOf = (def: CatalogSlider) => sliderRanges[def.id]?.[0] ?? def.min
-    const maxOf = (def: CatalogSlider) => sliderRanges[def.id]?.[1] ?? def.max
+    const minOf = (control: ControlDefinition) =>
+        sliderRanges[control.id]?.[0] ?? control.min
+    const maxOf = (control: ControlDefinition) =>
+        sliderRanges[control.id]?.[1] ?? control.max
+
+    // What every control on a page reads, see lib/controlContext.ts. A function rather than an object, so a
+    // control sees the current values instead of a copy taken when the rail was built.
+    setControlContext(() => ({
+        definitions: sliderDefs,
+        values: sliderValues,
+        boundsFor: (control: ControlDefinition) =>
+            [minOf(control), maxOf(control)] as const,
+        localize: localized,
+        infoTextFor: sliderInfo,
+        oninput: (controlId: string, value: number) =>
+            oninput?.(controlId, value),
+        oncommit: (controlId: string, value: number) =>
+            oncommit?.(controlId, value),
+        busy,
+    }))
 
     // The number of controls (sliders) to put on a page inside a tab.
     // This only kicks in if the default control collection is overridden in the project.
@@ -326,43 +352,56 @@
             return null
         }
 
-        const sliders = []
-        for (const id of tab.sliderIds) {
-            const def = sliderDefs[id]
-            if (!def) {
+        // A project's own entries pass straight through; a built-in one is checked against the open
+        // catalog here, so a stale id is reported once rather than rendering an empty control.
+        const entries = tab.content.filter((entry) => {
+            const id = entry.props?.sliderId
+            if (typeof id !== "string") {
+                return true
+            }
+            if (!sliderDefs[id]) {
                 console.error(
                     `inputTabs.${ELECTRICITY_TAB_ID}: slider "${id}" not found in the current catalog`,
                 )
-                continue
+                return false
             }
-            sliders.push(def)
-        }
+            return true
+        })
 
-        if (sliders.length === 0) {
+        if (entries.length === 0) {
             return null
         }
 
         const pages = []
-        for (let i = 0; i < sliders.length; i += OVERRIDE_PAGE_SIZE) {
-            const isLastPage = i + OVERRIDE_PAGE_SIZE >= sliders.length
+        for (let i = 0; i < entries.length; i += OVERRIDE_PAGE_SIZE) {
+            const isLastPage = i + OVERRIDE_PAGE_SIZE >= entries.length
             pages.push({
                 id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
                 label: tab.label,
-                sliders: sliders.slice(i, i + OVERRIDE_PAGE_SIZE),
+                content: entries.slice(i, i + OVERRIDE_PAGE_SIZE),
                 localAssets: isLastPage,
             })
         }
         return customGcPage ? [...pages, customGcPage] : pages
     })
 
+    /** A catalog control as a page entry. A built-in control is one component, like a project's own. */
+    const controlEntryFor = (control: CatalogSlider) => ({
+        component: StandardControl,
+        props: {
+            sliderId: control.id,
+            layout: ENUM_LAYOUT[control.id] === "radio" ? "radio" : "auto",
+        },
+        sectionKey: SLIDER_SECTION_KEY[control.id],
+    })
+
     // The normal, catalog-driven pages for the active tab: one per group, plus the custom-GC settings page
     // when one applies. This is what every tab uses, unless `overridePages` above replaces it.
     const defaultPages = $derived.by(() => {
-        // Native arrays: the template reads `page.sliders` with `{#each}`.
         const pages: any[] = (current?.groupsArray ?? []).map((g) => ({
             id: g.id,
             label: g.label,
-            sliders: g.slidersArray,
+            content: g.slidersArray.map(controlEntryFor),
             localAssets: g.id === LOCAL_ASSETS_GROUP,
         }))
         return customGcPage ? [...pages, customGcPage] : pages
@@ -605,22 +644,30 @@
                 : meta?.scenarioInfoDutch
         return infoOf(own ?? tf("controls.info.scenario", { name: label }))
     }
-    function sliderInfo(def: CatalogSlider) {
-        // A disabled slider's own `disabledReason` (why it's shown but inert) takes priority over the
-        // generic help text — that's the question a locked control actually raises.
-        if (def.disabled && def.disabledReason) {
-            return infoOf(def.disabledReason)
+    function sliderInfo(control: ControlDefinition) {
+        // A disabled control's own `disabledReason` says why it is shown but inert, which is the question it
+        // actually raises, so it comes before the generic help text.
+        if (control.disabled && control.disabledReason) {
+            return infoOf(control.disabledReason)
         }
-        const own = langState.current === "en" ? def.infoEnglish : def.infoDutch
+        const own =
+            langState.current === "en" ? control.infoEnglish : control.infoDutch
         const label =
-            langState.current === "en" ? def.labelEnglish : def.labelDutch
+            langState.current === "en"
+                ? control.labelEnglish
+                : control.labelDutch
         return infoOf(own ?? tf("controls.info.slider", { name: label }))
     }
     /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
       Dropdown print. */
-    const localized = (def: any) => ({
-        ...def,
-        label: langState.current === "en" ? def.labelEnglish : def.labelDutch,
+    // `any` because the spread copies a catalog object the Kotlin build hands over, whose fields TypeScript
+    // does not see on the spread result. Typing it properly is its own change, not a rename.
+    const localized = (control: any) => ({
+        ...control,
+        label:
+            langState.current === "en"
+                ? control.labelEnglish
+                : control.labelDutch,
     })
 </script>
 
@@ -928,106 +975,16 @@
                     {/if}
                 {/each}
             {:else}
-                {#each page.sliders ?? [] as served (served.id)}
-                    {@const def = localized(served)}
-                    {#if SLIDER_SECTION_KEY[def.id]}
+                {#each page.content ?? [] as entry, i (entry.props?.sliderId ?? i)}
+                    {@const section = entry.sectionKey
+                        ? t(entry.sectionKey)
+                        : entry.sectionLabel}
+                    {#if section}
                         <p class="z1-section" data-testid="z1-section">
-                            {t(SLIDER_SECTION_KEY[def.id])}
+                            {section}
                         </p>
                     {/if}
-                    <div class="z1-ctl">
-                        {#if def.kind === CatalogInputKind.CHECKBOX}
-                            <div class="z1-ctl-main">
-                                <Checkbox
-                                    {def}
-                                    bind:value={sliderValues[def.id]}
-                                    oninput={oncommit}
-                                    disabled={busy || !!def.disabled}
-                                />
-                            </div>
-                            <div class="z1-ctl-info">
-                                <InfoPopover
-                                    title={def.label}
-                                    info={sliderInfo(def)}
-                                />
-                            </div>
-                        {:else if def.kind === CatalogInputKind.ENUM && ENUM_LAYOUT[def.id] === "radio"}
-                            <div class="z1-ctl-main">
-                                <div class="z1-radio-label">{def.label}</div>
-                                <SegmentedControl
-                                    as="radio"
-                                    layout="column"
-                                    size="sm"
-                                    ariaLabel={def.label}
-                                    testid="z1-radio"
-                                    value={sliderValues[def.id]}
-                                    disabled={busy || !!def.disabled}
-                                    onselect={(index) => pickRadio(def, index)}
-                                    options={def.optionsArray.map(
-                                        (label: string, index: number) => ({
-                                            value: index,
-                                            label,
-                                            icon: isDisplayOnlyOption(
-                                                def,
-                                                index,
-                                            )
-                                                ? "lock"
-                                                : undefined,
-                                            testid: "z1-radio-option",
-                                        }),
-                                    )}
-                                />
-                                {#if radioWarnings[def.id] && def.optionReason}
-                                    <p
-                                        class="z1-radio-warning"
-                                        role="alert"
-                                        data-testid="z1-radio-warning"
-                                    >
-                                        {def.optionReason}
-                                    </p>
-                                {/if}
-                            </div>
-                            <div class="z1-ctl-info">
-                                <InfoPopover
-                                    title={def.label}
-                                    info={sliderInfo(def)}
-                                />
-                            </div>
-                        {:else if def.kind === CatalogInputKind.ENUM}
-                            <div class="z1-ctl-main">
-                                <Dropdown
-                                    {def}
-                                    options={def.optionsArray}
-                                    bind:value={sliderValues[def.id]}
-                                    oninput={oncommit}
-                                    disabled={busy || !!def.disabled}
-                                />
-                            </div>
-                            <div class="z1-ctl-info">
-                                <InfoPopover
-                                    title={def.label}
-                                    info={sliderInfo(def)}
-                                />
-                            </div>
-                        {:else}
-                            <div class="z1-ctl-main">
-                                <Slider
-                                    {def}
-                                    min={minOf(def)}
-                                    max={maxOf(def)}
-                                    bind:value={sliderValues[def.id]}
-                                    {oninput}
-                                    {oncommit}
-                                    disabled={busy || !!def.disabled}
-                                >
-                                    {#snippet info()}<InfoPopover
-                                            title={def.label}
-                                            info={sliderInfo(def)}
-                                        />{/snippet}
-                                </Slider>
-                            </div>
-                        {/if}
-                    </div>
+                    <entry.component {...entry.props} />
                 {/each}
 
                 {#if page.localAssets && onaddcustomgc}
@@ -1386,26 +1343,6 @@
     .z1-ctl-main {
         flex: 1;
         min-width: 0;
-    }
-    .z1-ctl-info {
-        flex: none;
-        padding-top: 2px;
-    }
-    .z1-radio-label {
-        margin-bottom: var(--lux-space-1);
-        font-size: var(--lux-text-sm);
-        font-weight: 600;
-        color: var(--lux-text);
-    }
-    .z1-radio-warning {
-        margin-top: var(--lux-space-2);
-        padding: var(--lux-space-2) var(--lux-space-3);
-        border-left: 3px solid var(--lux-warning-fg);
-        border-radius: var(--lux-radius-sm);
-        background: var(--lux-warning-bg);
-        font-size: var(--lux-text-xs);
-        line-height: 1.4;
-        color: var(--lux-text);
     }
 
     /* Sub-heading inside a page. Pulled up by half the body's gap so it hugs the block of sliders it
