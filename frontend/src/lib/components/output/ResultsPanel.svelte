@@ -30,6 +30,7 @@
         sameSel,
     } from "../../resultsBar"
     import { ctxOf, nodeTypeName, type ResultsView } from "../../resultsUi"
+    import type { ResolvedChartSelection } from "../../results"
 
     let {
         data,
@@ -41,12 +42,15 @@
         hubCoopId = null,
         hubSelecting = false,
         onportal = undefined,
+        chartSelection,
     }: {
         data: ResultsView
         busy?: boolean
         highlightId?: string | null
         scenarioName?: string | null
         dataset?: string
+        /** Which charts this column offers, resolved by App from the project's options. */
+        chartSelection: ResolvedChartSelection
         /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
          *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
         /**
@@ -94,7 +98,7 @@
                     })
                   : "",
     )
-    const ctx = $derived<DimCtx>(ctxOf(data))
+    const ctx = $derived<DimCtx>(ctxOf(data, chartSelection))
 
     // ---- the selection this column is standing on ------------------------------------------------------------
     const startSel: Sel = openedBefore

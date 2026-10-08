@@ -21,7 +21,7 @@
     import Skeleton from "./components/common/Skeleton.svelte"
     import Onboarding from "./components/common/Onboarding.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
-    import { configureResults } from "./results"
+    import { resolveChartSelection, withEnergyHubCharts } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
@@ -178,14 +178,18 @@
     let dataset = $state("")
     // The charts the results offer: the project's chart selection, with the open dataset's own on top.
     // Opening another dataset builds the screen anew, so the results menu follows it.
-    $effect.pre(() => {
-        configureResults({
-            chartSelection: {
-                ...chartSelection,
-                ...chartSelectionByDataset?.[dataset],
-            },
-        })
-    })
+    const resolvedChartSelection = $derived(
+        resolveChartSelection(
+            chartSelection,
+            chartSelectionByDataset?.[dataset],
+        ),
+    )
+    // While an energy hub is open, the results column also offers the hub's own charts.
+    const resultsChartSelection = $derived(
+        ehubState.phase === "ACTIVE"
+            ? withEnergyHubCharts(resolvedChartSelection)
+            : resolvedChartSelection,
+    )
     client
         .fetchDatasets()
         .then((list) => {
@@ -3569,6 +3573,7 @@
                  deselect it; clicking the map away from it is what deselects. -->
                     <CompanyPanel
                         {dataset}
+                        chartSelection={resolvedChartSelection}
                         gcId={scopeSel?.id ?? ""}
                         payload={data}
                         {results}
@@ -3608,6 +3613,7 @@
                     <ResultsPanel
                         data={results}
                         busy={busy || resultsPending}
+                        chartSelection={resultsChartSelection}
                         {dataset}
                         highlightId={selectedGcId}
                         {unrun}

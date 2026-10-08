@@ -3,14 +3,13 @@
 //     list is non-empty), in that order.
 //   • Energy always puts the profiles chart first.
 //
-// Everything below is data: screens are registry-driven, never hardcoded markup. A project overrides
-// `CHART_SELECTION` through `configureResults({ chartSelection })`. App.svelte calls it with the project's
-// selection, and again whenever another dataset opens, since a dataset can have a selection of its own.
+// Everything below is data: screens are registry-driven, never hardcoded markup. A project's own selection
+// is passed in rather than stored here. App.svelte resolves it with `resolveChartSelection` and puts it on
+// the `DimCtx` the results menu already carries, so it can change when the open dataset does.
 //
 // `available` marks whether the engine already serializes data for that chart; charts that don't yet render
 // an honest "no data yet" state instead. This file is the single source of truth for what the panel shows.
 
-import { ehubState } from "./ehub.svelte"
 import type { LabelKey } from "./i18n/labels"
 
 export type ResultsMode = "energy" | "economic" | "sustainability"
@@ -173,45 +172,74 @@ export const CHARTS: readonly ChartDef[] = [
 ] as const
 
 /** Which charts each mode offers, in the order the menu shows them. */
-const DEFAULT_CHART_SELECTION: Readonly<
-    Record<ResultsMode, readonly string[]>
-> = {
+export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
     economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
     sustainability: ["co2"],
 } as const
 
-export let CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> =
-    DEFAULT_CHART_SELECTION
+/** Which charts each category offers, in menu order. A category with an empty list is hidden. */
+export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
+
+/** A selection with every category filled in, which is what the menu reads. */
+export type ResolvedChartSelection = Readonly<
+    Record<ResultsMode, readonly string[]>
+>
 
 /**
- * The charts an energy hub adds to the end of a mode's list, whatever the project selected. A project
+ * Merge a project's selection onto the defaults, per category. A category the project names replaces the
+ * default; one it leaves out keeps it. [perDataset] beats [base] the same way, so a project can set one
+ * selection for itself and a different one for a single dataset.
+ */
+export function resolveChartSelection(
+    base: ChartSelection | undefined,
+    perDataset: ChartSelection | undefined,
+): ResolvedChartSelection {
+    const selection = { ...DEFAULT_CHART_SELECTION, ...base, ...perDataset }
+    // A project cannot select the charts of an energy hub.
+    return perCategory(selection, (ids) =>
+        ids.filter((id) => {
+            if (!isEnergyHubChart(id)) {
+                return true
+            }
+            reportBadId(
+                id,
+                `Selected chart "${id}" is only offered in an energy hub`,
+            )
+            return false
+        }),
+    )
+}
+
+/**
+ * The charts an energy hub adds to the end of a category's list, whatever the project selected. A project
  * cannot select these itself, so they are offered in an energy hub only.
  */
-const ENERGY_HUB_CHARTS: Readonly<
-    Partial<Record<ResultsMode, readonly string[]>>
-> = {
+const ENERGY_HUB_CHARTS: ChartSelection = {
     energy: ["gto"],
 }
 const isEnergyHubChart = (id: string): boolean =>
     Object.values(ENERGY_HUB_CHARTS).some((ids) => ids.includes(id))
 
-/** Which charts each category offers, in menu order. A category with an empty list is hidden. */
-export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
-
-export interface ConfigureResultsOptions {
-    chartSelection?: ChartSelection
+/** [selection] as the results of an open energy hub offer it: with the hub's own charts added. */
+export function withEnergyHubCharts(
+    selection: ResolvedChartSelection,
+): ResolvedChartSelection {
+    return perCategory(selection, (ids, mode) => [
+        ...ids,
+        ...(ENERGY_HUB_CHARTS[mode] ?? []),
+    ])
 }
 
-/** Merges a project's chart-selection override onto the defaults (full replacement per mode) and
- *  invalidates the memoised caches. */
-export function configureResults(options: ConfigureResultsOptions = {}): void {
-    CHART_SELECTION = {
-        ...DEFAULT_CHART_SELECTION,
-        ...(options.chartSelection || {}),
+function perCategory(
+    selection: ResolvedChartSelection,
+    change: (ids: readonly string[], mode: ResultsMode) => readonly string[],
+): ResolvedChartSelection {
+    return {
+        energy: change(selection.energy, "energy"),
+        economic: change(selection.economic, "economic"),
+        sustainability: change(selection.sustainability, "sustainability"),
     }
-    chartCache.clear()
-    energyHubChartCache.clear()
 }
 
 const byId: ReadonlyMap<string, ChartDef> = new Map(
@@ -268,33 +296,44 @@ export function chartsNotApplicable(
  *     thrown, so a bad id can't blank the screen;
  *  2. Energy puts 'profielen' first.
  */
-const chartCache = new Map<ResultsMode, readonly ChartDef[]>()
-const energyHubChartCache = new Map<ResultsMode, readonly ChartDef[]>()
 const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
     energy: "Energy",
     economic: "Economic",
     sustainability: "Sustainability",
 }
 
-function build(mode: ResultsMode): readonly ChartDef[] {
+/** Report a bad id once instead of on every read. The menu resolves its charts again whenever the
+ *  selection or the scope changes, which would otherwise fill the console with the same line. */
+const reportBadId = (() => {
+    const reported = new Set<string>()
+    return (id: string, message: string): void => {
+        if (reported.has(id)) {
+            return
+        }
+        reported.add(id)
+        console.error(message)
+    }
+})()
+
+/** Every chart of a mode that the menu offers. */
+export function reachableCharts(
+    mode: ResultsMode,
+    selection: ResolvedChartSelection,
+): readonly ChartDef[] {
     const out: ChartDef[] = []
-    for (const id of CHART_SELECTION[mode] ?? []) {
+    for (const id of selection[mode] ?? []) {
         const def = byId.get(id)
         if (!def) {
-            console.error(
+            reportBadId(
+                id,
                 `Selected chart "${id}" does not exist in the chart registry`,
             )
             continue
         }
         if (def.mode !== mode) {
-            console.error(
+            reportBadId(
+                id,
                 `Selected chart for ${MODE_TRACE_NAME[mode]} charts found that is not a ${MODE_TRACE_NAME[mode]} Chart: ${id}`,
-            )
-            continue
-        }
-        if (isEnergyHubChart(id)) {
-            console.error(
-                `Selected chart "${id}" is only offered in an energy hub`,
             )
             continue
         }
@@ -315,45 +354,29 @@ function build(mode: ResultsMode): readonly ChartDef[] {
     return out
 }
 
-/** Every chart of a mode that the menu offers. */
-export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
-    // Memoised: the selection is static and only needs computing once.
-    let charts = chartCache.get(mode)
-    if (!charts) {
-        charts = build(mode)
-        chartCache.set(mode, charts)
-    }
-    // Asked on every call, so the menu follows an energy hub being opened and closed.
-    if (ehubState.phase !== "ACTIVE") {
-        return charts
-    }
-    let inEnergyHub = energyHubChartCache.get(mode)
-    if (!inEnergyHub) {
-        const added = (ENERGY_HUB_CHARTS[mode] ?? [])
-            .map((id) => byId.get(id))
-            .filter((def) => def !== undefined)
-        inEnergyHub = [...charts, ...added]
-        energyHubChartCache.set(mode, inEnergyHub)
-    }
-    return inEnergyHub
-}
-
 /**
  * Which category tabs the menu shows, in add-order: Energy always, Economic and Sustainability only
  * when their chart list is non-empty — an unserved mode simply doesn't appear.
  */
-export function activeModes(): readonly ModeDef[] {
+export function activeModes(
+    selection: ResolvedChartSelection,
+): readonly ModeDef[] {
     return MODES.filter(
-        (mode) => mode.id === "energy" || reachableCharts(mode.id).length > 0,
+        (mode) =>
+            mode.id === "energy"
+            || reachableCharts(mode.id, selection).length > 0,
     )
 }
 
 /** How many charts of a mode already have engine data, out of how many the user can reach. */
-export function availableCount(mode: ResultsMode): {
+export function availableCount(
+    mode: ResultsMode,
+    selection: ResolvedChartSelection,
+): {
     available: number
     total: number
 } {
-    const all = reachableCharts(mode)
+    const all = reachableCharts(mode, selection)
     return {
         available: all.filter((chart) => chart.available).length,
         total: all.length,

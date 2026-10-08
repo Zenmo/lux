@@ -41,6 +41,7 @@
     // one go, so there is no simulation clock to show. (The top strip that used to carry the run period was
     // removed in smaakronde 1, Auke 26 juli.)
     import ChartBoard from "./ChartBoard.svelte"
+    import type { ResolvedChartSelection } from "../../results"
     import Skeleton from "../common/Skeleton.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     // Three pieces main extracted out of this file (#188) while this branch was out. They are adopted rather
@@ -67,6 +68,7 @@
         dataset,
         gcId,
         payload,
+        chartSelection,
         results = null,
         busy = false,
         staged = 0,
@@ -77,6 +79,8 @@
     }: {
         dataset: string
         gcId: string
+        /** Which charts the board offers, resolved by App from the project's options. */
+        chartSelection: ResolvedChartSelection
         /** the bulk results payload — used only as a re-fetch trigger (its identity changes per recompute) */
         payload: unknown
         /**
@@ -950,7 +954,9 @@
                                             {#each vrows as c (c.id)}
                                                 <CompanyControlRow
                                                     control={c}
-                                                    label={shortLabel(labelOf(c))}
+                                                    label={shortLabel(
+                                                        labelOf(c),
+                                                    )}
                                                     infoText={infoOf(c)}
                                                     value={values[c.id]
                                                         ?? c.value
@@ -1007,7 +1013,7 @@
            is (de eerste lezing is nog onderweg) blijft het bord weg in plaats van
            een leeg raster te tekenen. -->
             {#if results}
-                <ChartBoard data={results} {busy} />
+                <ChartBoard data={results} {busy} {chartSelection} />
             {:else}
                 <div class="portal__col lux-panel p-4">
                     <Skeleton h="11rem" w="100%" />
