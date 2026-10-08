@@ -1,6 +1,6 @@
 <script lang="ts">
-    // Renders legend rows for whichever `groups` MapView hands it — the legend window on the map
-    // (components/map/MapLegendWindow.svelte) renders this component, so there's one definition of a legend
+    // Renders legend rows for whichever `groups` MapView hands it — the legend on the map
+    // (components/map/MapDrawer.svelte) renders this component, so there's one definition of a legend
     // row rather than two colour tables that could drift apart. This component is DOM-only: it knows
     // nothing about MapLibre. Every colour arrives as `var(--dv-…)` or `var(--lux-…)` from the caller,
     // never as a hex literal here, with an `opacity` when the map paints that colour translucent.
@@ -8,7 +8,8 @@
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring, line, triangle or diamond, (2) the label in words,
     // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
-    // number.
+    // number. A row may also give a `size`: the shape is then drawn smaller inside its swatch, and the
+    // labels still start on one line.
     import { t } from "../i18n/labels"
     import type { LegendGroup } from "./mapChrome.svelte.js"
 
@@ -28,45 +29,53 @@
                     {group.note}
                 </span>{/if}
         </p>
-        {#each group.rows as row (row.label)}
-            <span
-                class="mlg__row"
-                data-testid="map-legend-row"
-                data-shape={row.shape || "square"}
-            >
-                <!-- `rank: null` marks the "no value" row: a dash where a class shows its number, so it never
-             reads as class 1. -->
-                {#if row.rank !== undefined}
+        <div class="mlg__rows">
+            {#each group.rows as row (row.label)}
+                <div class="mlg__item">
                     <span
-                        class="mlg__rank"
-                        class:mlg__rank--none={row.rank == null}
+                        class="mlg__row"
+                        data-testid="map-legend-row"
+                        data-shape={row.shape || "square"}
                     >
-                        {row.rank ?? "-"}
-                    </span>
-                {/if}
-                <!-- class:-directives instead of a composed class string, so the compiler sees all the
+                        <!-- `rank: null` marks the "no value" row: a dash where a class shows its number, so it never
+             reads as class 1. -->
+                        {#if row.rank !== undefined}
+                            <span
+                                class="mlg__rank"
+                                class:mlg__rank--none={row.rank == null}
+                            >
+                                {row.rank ?? "-"}
+                            </span>
+                        {/if}
+                        <!-- class:-directives instead of a composed class string, so the compiler sees all the
              shape classes and doesn't prune them as "unused CSS". -->
-                <span
-                    class="mlg__sw"
-                    class:mlg__sw--square={(row.shape || "square") === "square"}
-                    class:mlg__sw--dot={row.shape === "dot"}
-                    class:mlg__sw--ring={row.shape === "ring"}
-                    class:mlg__sw--line={row.shape === "line"}
-                    class:mlg__sw--triangle={row.shape === "triangle"}
-                    class:mlg__sw--diamond={row.shape === "diamond"}
-                    class:mlg__sw--dashed={row.dashed}
-                    class:mlg__sw--outlined={!!row.outline}
-                    style="--sw:{row.color || 'var(--lux-text-muted)'}"
-                    style:--sw-outline={row.outline}
-                    style:opacity={row.opacity}
-                ></span>
-                <span class="mlg__label">{row.label}</span>
-                {#if row.count != null}<span class="mlg__n">
-                        {row.count}
-                    </span>{/if}
-            </span>
-            {#if row.note}<span class="mlg__rownote">{row.note}</span>{/if}
-        {/each}
+                        <span
+                            class="mlg__sw"
+                            class:mlg__sw--square={(row.shape || "square")
+                                === "square"}
+                            class:mlg__sw--dot={row.shape === "dot"}
+                            class:mlg__sw--ring={row.shape === "ring"}
+                            class:mlg__sw--line={row.shape === "line"}
+                            class:mlg__sw--triangle={row.shape === "triangle"}
+                            class:mlg__sw--diamond={row.shape === "diamond"}
+                            class:mlg__sw--dashed={row.dashed}
+                            class:mlg__sw--outlined={!!row.outline}
+                            style="--sw:{row.color || 'var(--lux-text-muted)'}"
+                            style:--sw-outline={row.outline}
+                            style:opacity={row.opacity}
+                            style:scale={row.size}
+                        ></span>
+                        <span class="mlg__label">{row.label}</span>
+                        {#if row.count != null}<span class="mlg__n">
+                                {row.count}
+                            </span>{/if}
+                    </span>
+                    {#if row.note}<span class="mlg__rownote">
+                            {row.note}
+                        </span>{/if}
+                </div>
+            {/each}
+        </div>
     </div>
 {/each}
 {#if !shown.length}
@@ -79,11 +88,25 @@
         flex-direction: column;
         gap: var(--lux-space-1);
     }
+    /* A group is one column of rows, however many it has. */
+    .mlg__rows {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-1);
+    }
+    .mlg__item {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-1);
+    }
+    /* The lines of text sit close together, here and in the rows: the legend is kept small, and a
+     heading or a label that runs onto a second line then still reads as one. */
     .mlg__gtitle {
         font-family: var(--lux-font-heading);
         font-size: var(--lux-text-xs);
+        line-height: 1.35;
         font-weight: 700;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.03em;
         color: var(--lux-text-faint);
     }
     /* block: the note is a sentence about the group, not a continuation of its title. */
@@ -100,16 +123,25 @@
         align-items: center;
         gap: var(--lux-space-1_5);
         font-size: var(--lux-text-xs);
+        line-height: 1.35;
         color: var(--lux-text-muted);
     }
     .mlg__label {
         min-width: 0;
     }
+    /* The number stands clear of the words before it. */
     .mlg__n {
         margin-left: auto;
+        padding-left: var(--lux-space-3);
         font-variant-numeric: tabular-nums;
         font-weight: 700;
         color: var(--lux-text);
+    }
+    /* Where the window has the room, the legend is wider: more space before the numbers. */
+    @media (min-width: 1440px) {
+        .mlg__n {
+            padding-left: var(--lux-space-5);
+        }
     }
     .mlg__rownote {
         font-size: var(--lux-text-xs);
@@ -119,8 +151,8 @@
 
     /* The swatch shapes mirror what the map draws: a fill (building/area), a dot (connection/charger),
      a ring (the selection outline — the map draws a thick border, not a fill), a line (the grid), a
-     triangle (transformer) and a diamond (station). Shape alone already tells rows apart; colour is on
-     top of that. */
+     triangle (the smaller grid nodes) and a diamond (the larger ones). Shape alone already tells rows
+     apart; colour is on top of that. */
     .mlg__sw {
         display: inline-block;
         flex: none;

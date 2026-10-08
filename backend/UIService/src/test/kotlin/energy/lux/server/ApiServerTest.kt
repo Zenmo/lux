@@ -5,12 +5,14 @@ import energy.lux.dto.CapacitySharingControl
 import energy.lux.dto.CapacitySharingMutation
 import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
+import energy.lux.dto.GeoResponse
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
+import energy.lux.dto.dtoJson
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
@@ -334,6 +336,44 @@ class ApiServerTest {
         assertTrue(body.contains("PAND-DRAWN"))
         assertTrue(!body.contains("PAND-PAUSED"), "a building with only paused connections is not drawn")
         assertTrue(!body.contains("PAND-REMAINING"), "a building with no connections is not drawn")
+    }
+
+    @Test
+    fun geoServesAChargingStationWithOrWithoutAShape() {
+        // A charging station is on the map through its map object. A shape from the data travels with it.
+        // Without a shape it is still served as a charging station, and the map draws it itself.
+        val em = EnergyModel()
+
+        val plain = em.add_pop_gridConnections()
+        plain.p_gridConnectionID = "CS-PLAIN"
+        plain.p_latitude = 52.5
+        plain.p_longitude = 4.5
+        em.c_gridConnections.add(plain)
+        val position = em.add_pop_GIS_Objects()
+        position.p_GISObjectType = OL_GISObjectType.CHARGER
+        plain.c_connectedGISObjects.add(position)
+
+        val shaped = em.add_pop_gridConnections()
+        shaped.p_gridConnectionID = "CS-SHAPED"
+        shaped.p_latitude = 52.0
+        shaped.p_longitude = 4.0
+        em.c_gridConnections.add(shaped)
+        val shape = em.add_pop_GIS_Objects()
+        shape.p_GISObjectType = OL_GISObjectType.CHARGER
+        shape.p_GISRegion_coords = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
+        shaped.c_connectedGISObjects.add(shape)
+
+        val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
+        val connections = dtoJson.decodeFromString(GeoResponse.serializer(), body).connections.associateBy { it.id }
+
+        assertEquals("CHARGER", connections["CS-PLAIN"]?.gisType)
+        assertEquals(emptyList<List<List<Double>>>(), connections["CS-PLAIN"]?.polygons, "no shape of its own")
+        assertEquals("CHARGER", connections["CS-SHAPED"]?.gisType)
+        assertEquals(
+            listOf(listOf(listOf(52.1, 4.0), listOf(51.9, 4.1), listOf(51.9, 3.9))),
+            connections["CS-SHAPED"]?.polygons,
+            "the shape travels with the charging station",
+        )
     }
 
     @Test

@@ -2318,10 +2318,22 @@ export function yearFlowsOption(
     daily = false,
 ) {
     const picked = yearFlowSeries(flows, kind)
-    const resolution = daily ? HOURS_PER_DAY : yearFlowResolution(picked)
+    // A side without series is drawn as an empty graph. It reads the length of the year off the other side,
+    // so both sides have the same time axis.
+    const measured =
+        picked.length > 0
+            ? picked
+            : yearFlowSeries(
+                  flows,
+                  kind === "consumption" ? "production" : "consumption",
+              )
+    const resolution = daily ? HOURS_PER_DAY : yearFlowResolution(measured)
     const seriesOf = (flow: AssetFlow): number[] =>
         (daily ? flow.dailySeries_kW : flow.series_kW) || []
-    const samples = Math.max(...picked.map((flow) => seriesOf(flow).length), 1)
+    const samples = Math.max(
+        ...measured.map((flow) => seriesOf(flow).length),
+        1,
+    )
     const hours = samples * resolution
     return {
         animation: false,

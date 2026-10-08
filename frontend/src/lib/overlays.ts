@@ -208,6 +208,48 @@ export function loadedOverlays(
 }
 
 /**
+ * The building colourings a project gets without saying anything. Same five the backend's
+ * `ProjectSettings.active_map_overlay_types` has defaulted to, so a project that drops the backend setting
+ * and says nothing in the frontend keeps the strip it had.
+ */
+export const defaultBuildingOverlays: readonly MapOverlay[] = [
+    "DEFAULT",
+    "ELECTRICITY_CONSUMPTION",
+    "PV_PRODUCTION",
+    "GRID_NEIGHBOURS",
+    "CONGESTION",
+] as const
+
+let warnedAboutCatalogOverlays = false
+
+/**
+ * Which colourings the strip offers: the dataset's own list, else the project's, else — deprecated — the
+ * list the backend still serves. Returns null when nothing names any, which `loadedOverlays` reads as
+ * "no list" and answers with DEFAULT alone.
+ *
+ * The backend fallback is the migration step. `active_map_overlay_types` is presentation, and this is the
+ * one place it is still read from the engine; it goes once no project's `ProjectSettings` sets it.
+ */
+export function resolveBuildingOverlays(
+    forProject: readonly MapOverlay[] | undefined,
+    forDataset: readonly MapOverlay[] | undefined,
+    fromCatalog: readonly string[] | null | undefined,
+): MapOverlay[] | null {
+    const chosen = forDataset ?? forProject
+    if (chosen) {
+        return parseActiveMapOverlayTypes(chosen)
+    }
+    const served = parseActiveMapOverlayTypes(fromCatalog)
+    if (served && !warnedAboutCatalogOverlays) {
+        warnedAboutCatalogOverlays = true
+        console.warn(
+            "Building overlays are coming from the backend's active_map_overlay_types. Pass `buildingOverlays` to <App> instead; the backend setting is going away.",
+        )
+    }
+    return served
+}
+
+/**
  * `catalog.settings.activeMapOverlayTypes` — the DTO's native array — to the enum values this frontend
  * knows.
  *
