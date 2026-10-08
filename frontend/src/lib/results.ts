@@ -247,14 +247,16 @@ const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
 
 /** Report a bad id once instead of on every read. The menu resolves its charts again whenever the
  *  selection or the scope changes, which would otherwise fill the console with the same line. */
-const reportedBadIds = new Set<string>()
-function reportBadId(id: string, message: string): void {
-    if (reportedBadIds.has(id)) {
-        return
+const reportBadId = (() => {
+    const reported = new Set<string>()
+    return (id: string, message: string): void => {
+        if (reported.has(id)) {
+            return
+        }
+        reported.add(id)
+        console.error(message)
     }
-    reportedBadIds.add(id)
-    console.error(message)
-}
+})()
 
 /** Every chart of a mode that the menu offers. */
 export function reachableCharts(
