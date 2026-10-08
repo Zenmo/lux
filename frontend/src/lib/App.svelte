@@ -3771,8 +3771,8 @@
     }
     /* Beside the rails it stands right of the filter panel, level with its top, and follows that panel when
      it moves. It takes the width the map has left, within limits, so on a small window it lies partly over
-     the results. This box reaches down to the bottom of the window so a long list can scroll inside it;
-     only the pop-up in it takes clicks. */
+     the results. This box is as tall as the filter panel and stays inside the window. The pop-up in it is
+     never taller than that: a long list scrolls inside it. Only the pop-up takes clicks. */
     @supports (anchor-name: --lux-filter-panel) {
         @media (min-width: 1024px) {
             .manual-pick {
@@ -3780,7 +3780,7 @@
                 left: calc(anchor(right) + var(--lux-space-2));
                 right: var(--lux-map-edge-right);
                 top: max(anchor(top), var(--lux-map-controls-top));
-                bottom: var(--lux-zone-gap);
+                bottom: max(anchor(bottom), var(--lux-zone-gap));
                 width: auto;
                 transform: none;
                 pointer-events: none;
