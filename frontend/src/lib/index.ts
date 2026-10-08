@@ -1,9 +1,10 @@
 export { default as App } from "./App.svelte"
-export { standardControl } from "./render-options"
+export { control, standardControl } from "./render-options"
 export type {
     LuxRenderOptions,
     InputTab,
     ControlEntry,
+    ControlEntryExtras,
     ProjectLogo,
 } from "./render-options"
 export { defaultBuildingOverlays } from "./overlays"

@@ -5,6 +5,7 @@
         defaultBuildingOverlays,
         ElectricitySliderIds,
         standardControl,
+        control,
     } from "lux-frontend"
     import DemoLogo from "./DemoLogo.svelte"
     import PvAmbitionControl from "./PvAmbitionControl.svelte"
@@ -18,7 +19,7 @@
         label: "Demo Electricity",
         icon: "bolt",
         content: [
-            { component: PvAmbitionControl, sectionLabel: "SNELKEUZE" },
+            control(PvAmbitionControl, {}, { sectionLabel: "SNELKEUZE" }),
             standardControl(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT),
             standardControl(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT),
             standardControl(ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT),
