@@ -38,18 +38,7 @@
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
-    chartSelectionByDataset={{
-        Demo_Woonwijk: { economic: [] },
-        Demo_Bedrijventerrein: {
-            energy: [
-                "profielen",
-                "aansluitingen",
-                "netbelasting",
-                "sankey",
-                "gto",
-            ],
-        },
-    }}
+    chartSelectionByDataset={{ Demo_Woonwijk: { economic: [] } }}
     buildingOverlays={defaultBuildingOverlays}
     buildingOverlaysByDataset={{ Demo_Woonwijk: woonwijkOverlays }}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}

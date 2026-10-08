@@ -10,6 +10,7 @@
 // `available` marks whether the engine already serializes data for that chart; charts that don't yet render
 // an honest "no data yet" state instead. This file is the single source of truth for what the panel shows.
 
+import { ehubState } from "./ehub.svelte"
 import type { LabelKey } from "./i18n/labels"
 
 export type ResultsMode = "energy" | "economic" | "sustainability"
@@ -104,7 +105,7 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.sankey",
     },
-    // Not in the standard list below: a project adds it to its own chart list.
+    // Only offered in an energy hub: see ENERGY_HUB_CHARTS.
     {
         id: "gto",
         titleKey: "results.chartTitle.gto",
@@ -183,6 +184,18 @@ const DEFAULT_CHART_SELECTION: Readonly<
 export let CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> =
     DEFAULT_CHART_SELECTION
 
+/**
+ * The charts an energy hub adds to the end of a mode's list, whatever the project selected. A project
+ * cannot select these itself, so they are offered in an energy hub only.
+ */
+const ENERGY_HUB_CHARTS: Readonly<
+    Partial<Record<ResultsMode, readonly string[]>>
+> = {
+    energy: ["gto"],
+}
+const isEnergyHubChart = (id: string): boolean =>
+    Object.values(ENERGY_HUB_CHARTS).some((ids) => ids.includes(id))
+
 /** Which charts each category offers, in menu order. A category with an empty list is hidden. */
 export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
 
@@ -198,6 +211,7 @@ export function configureResults(options: ConfigureResultsOptions = {}): void {
         ...(options.chartSelection || {}),
     }
     chartCache.clear()
+    energyHubChartCache.clear()
 }
 
 const byId: ReadonlyMap<string, ChartDef> = new Map(
@@ -255,6 +269,7 @@ export function chartsNotApplicable(
  *  2. Energy puts 'profielen' first.
  */
 const chartCache = new Map<ResultsMode, readonly ChartDef[]>()
+const energyHubChartCache = new Map<ResultsMode, readonly ChartDef[]>()
 const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
     energy: "Energy",
     economic: "Economic",
@@ -274,6 +289,12 @@ function build(mode: ResultsMode): readonly ChartDef[] {
         if (def.mode !== mode) {
             console.error(
                 `Selected chart for ${MODE_TRACE_NAME[mode]} charts found that is not a ${MODE_TRACE_NAME[mode]} Chart: ${id}`,
+            )
+            continue
+        }
+        if (isEnergyHubChart(id)) {
+            console.error(
+                `Selected chart "${id}" is only offered in an energy hub`,
             )
             continue
         }
@@ -302,7 +323,19 @@ export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
         charts = build(mode)
         chartCache.set(mode, charts)
     }
-    return charts
+    // Asked on every call, so the menu follows an energy hub being opened and closed.
+    if (ehubState.phase !== "ACTIVE") {
+        return charts
+    }
+    let inEnergyHub = energyHubChartCache.get(mode)
+    if (!inEnergyHub) {
+        const added = (ENERGY_HUB_CHARTS[mode] ?? [])
+            .map((id) => byId.get(id))
+            .filter((def) => def !== undefined)
+        inEnergyHub = [...charts, ...added]
+        energyHubChartCache.set(mode, inEnergyHub)
+    }
+    return inEnergyHub
 }
 
 /**
