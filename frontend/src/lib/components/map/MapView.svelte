@@ -69,6 +69,7 @@
         ASSET_TYPE_TOKENS,
         assetConnectionsOf,
         assetLineToken,
+        hasOwnShape,
     } from "../../map/assetTypes"
     // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
     // the classes the map paints.
@@ -79,7 +80,7 @@
         coloursAssets,
     } from "../../overlays"
     import { t, tf, type LabelKey } from "../../i18n/labels"
-    import type { GeoResponse } from "lux-shared"
+    import type { GeoConnection, GeoResponse } from "lux-shared"
 
     let {
         geo = null,
@@ -364,6 +365,9 @@
                 (kind) => kind[2],
             ),
         )
+    // A charging station without a shape of its own is drawn by the map as a hexagon: as wide as an MS-LS
+    // station, and sized by the zoom in the same way.
+    const CHARGER_SYMBOL_WIDTH = 13
     // The outline of a grid node, and of the selected one. They follow the zoom like the shape itself.
     const NODE_LINE_WIDTH = 2
     const NODE_LINE_WIDTH_SEL = 3.5
@@ -467,12 +471,12 @@
         applySun()
     }
 
-    /** The corners of the shape the map gives a grid node, as [lon, lat] around its position. The shape is
-     *  `width` pixels wide at this zoom, so it is rebuilt whenever the zoom changes. */
+    /** The corners of the shape the map gives a grid node or a charging station, as [lon, lat] around its
+     *  position. The shape is `width` pixels wide at this zoom, so it is rebuilt whenever the zoom changes. */
     function nodeSymbolRing(
         lat: number,
         lon: number,
-        shape: NodeShape,
+        shape: NodeShape | "hexagon",
         width: number,
         zoom: number,
     ) {
@@ -483,6 +487,8 @@
         const half = width / 2
         const height = (width * Math.sqrt(3)) / 2
         // Corners as [east, north] in pixels from the position. The triangle has equal sides and points up.
+        // The hexagon has equal sides too, with a corner at the top and at the bottom.
+        const side = width / Math.sqrt(3)
         const corners =
             shape === "triangle"
                 ? [
@@ -490,12 +496,21 @@
                       [half, -height / 3],
                       [-half, -height / 3],
                   ]
-                : [
-                      [0, half],
-                      [half, 0],
-                      [0, -half],
-                      [-half, 0],
-                  ]
+                : shape === "hexagon"
+                  ? [
+                        [0, side],
+                        [half, side / 2],
+                        [half, -side / 2],
+                        [0, -side],
+                        [-half, -side / 2],
+                        [-half, side / 2],
+                    ]
+                  : [
+                        [0, half],
+                        [half, 0],
+                        [0, -half],
+                        [-half, 0],
+                    ]
         return corners.map(([east, north]) => [
             lon + east * lonPerPx,
             lat + north * latPerPx,
@@ -1558,6 +1573,9 @@
     // from /geo.connections with a `gisType` and a `polygon`. Not to be confused with the Open Charge Map
     // layer above, which is unrelated real-world context.
     //
+    // A charger may come without a polygon. The map then draws it as a hexagon around its position, with a
+    // size in pixels that follows the zoom like the grid nodes. A polygon from the model is drawn as it is.
+    //
     // Only present while active: deactivating a connection removes it from /geo, so the "active chargers in
     // area" slider makes chargers appear and disappear as App re-reads /geo after every change.
     //
@@ -1579,11 +1597,24 @@
         }
         return ring
     }
+    // The shape the map gives a charging station that has none of its own: a hexagon around its position.
+    const chargerSymbolRing = (conn: GeoConnection, zoom: number) => {
+        const ring = nodeSymbolRing(
+            conn.lat,
+            conn.lon,
+            "hexagon",
+            CHARGER_SYMBOL_WIDTH * zoomScaleAt(zoom),
+            zoom,
+        )
+        ring.push(ring[0])
+        return ring
+    }
     // Under a layer that applies to assets, an asset carries its class in `ovl`, as a building does.
     const gisAreasFC = (geo: GeoResponse | null): LooseFC => {
         const ranks = assetsTakeOverlay()
             ? (overlayPaint.assetRanks ?? {})
             : null
+        const zoom = map?.getZoom() ?? 13
         return {
             type: "FeatureCollection",
             features: assetConnectionsOf(geo).map((conn) => {
@@ -1599,9 +1630,12 @@
                     type: "Feature",
                     geometry: {
                         type: "MultiPolygon",
-                        coordinates: conn.ringsArray
-                            .filter((ring) => ring.length > 2)
-                            .map((ring) => [closedRing(ring)]),
+                        // A shape from the model wins, at its real size on the map.
+                        coordinates: hasOwnShape(conn)
+                            ? conn.ringsArray
+                                  .filter((ring) => ring.length > 2)
+                                  .map((ring) => [closedRing(ring)])
+                            : [[chargerSymbolRing(conn, zoom)]],
                     },
                     properties: props,
                 }
@@ -2736,10 +2770,13 @@
         map.on("zoomend", () => {
             legendZoom = map.getZoom()
         })
-        // The grid nodes the map draws itself have their size in pixels, so their shapes are rebuilt as the
-        // zoom changes.
+        // The grid nodes and charging stations the map draws itself have their size in pixels, so their
+        // shapes are rebuilt as the zoom changes.
         map.on("zoom", () => {
             geojsonSource("grid-nodes")?.setData(nodeFC(geo))
+            if (assetConnectionsOf(geo).some((conn) => !hasOwnShape(conn))) {
+                geojsonSource("gis-assets")?.setData(gisAreasFC(geo))
+            }
         })
         map.on("load", () => {
             loaded = true
