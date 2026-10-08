@@ -5,6 +5,8 @@ import java.util.Map;
 import energy.lux.engine.optionlists.OL_VehicleType;
 
 @lombok.Builder
+@lombok.AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+@lombok.NoArgsConstructor(access = lombok.AccessLevel.PRIVATE, force = true)
 @lombok.Value
 @lombok.experimental.Accessors(fluent = true)
 public class RegionScenarioData {

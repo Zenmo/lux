@@ -465,10 +465,8 @@ export function filterMenu(
         row("HAS_TRANSPORT", presence.withTransport > 0),
         row("HAS_EV", presence.withEv > 0),
         row("NONDETAILED", presence.detailed > 0 || presence.companies > 0),
+        // The three filters on a measured value (yearly use, peak, net feed-in) are not offered for now.
         ...typeRows,
-        row("CONSUMPTION_ABOVE", true),
-        row("PEAK_ABOVE", true),
-        row("NET_EXPORTER", true),
     ]
 }
 

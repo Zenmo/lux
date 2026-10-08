@@ -1,6 +1,6 @@
 <script lang="ts">
     // This component no longer renders anything itself. It forwards `groups` into the shared
-    // map-chrome state (lib/map/mapChrome.svelte.js); the legend window on the map (MapLegendWindow.svelte)
+    // map-chrome state (lib/map/mapChrome.svelte.js); the legend on the map (MapDrawer.svelte)
     // reads them from there. The row markup lives in LegendBody.svelte — one definition of a legend row,
     // read by both places that show one.
     //

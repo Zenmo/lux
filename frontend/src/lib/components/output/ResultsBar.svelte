@@ -2,7 +2,7 @@
     // -- THE MENU OF THE RESULTS COLUMN ------------------------------------------------------------------------
     // One tab per category and one tab for the search. A category tab opens the menu under it. The menu has a
     // row for each choice: chart, view, carrier and period. Resting on an option for half a second previews it
-    // in the picture behind. A click keeps it. Leaving the menu without a click puts the picture back.
+    // in the picture behind. A click keeps it. Leaving the option without a click puts the picture back.
     //
     // This component does not own the selection. `sel` is what is previewed and `committed` is what was
     // chosen. Both live with whoever owns the picture: the results column, or the Bedrijfsportaal's board
@@ -10,17 +10,22 @@
     //
     // WHICH OPTIONS EXIST is `resultsBar.ts`; WHAT THEY ARE CALLED is `resultsCells.ts`.
     import { tick } from "svelte"
+    import { slide } from "svelte/transition"
     import { servedAssetKeys } from "../../capexAssets"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import { chartById, reachableCharts, type ResultsMode } from "../../results"
     import { icon } from "../../resultsIcons"
     import { chartIconOf, optLabel } from "../../resultsCells"
+    import { periodShape } from "../../resultsData"
     import {
         DIM_WORD,
         type Dim,
         type Sel,
         type DimCtx,
+        type Opt,
+        type PeriodButton,
         optionsOf,
+        periodButtonsFor,
         pick,
         pickPage,
         pickViewPage,
@@ -72,7 +77,7 @@
         onpreview: (next: Sel) => void
         /** Land on this selection (a click). */
         oncommit: (next: Sel) => void
-        /** Put `committed` back (the pointer left the menu). */
+        /** Put `committed` back (the pointer left the option). */
         onrestore: () => void
         /** The bar changed height -- whatever is underneath may need re-fitting. */
         onlayout?: (() => void) | undefined
@@ -83,6 +88,25 @@
     let panel = $state<"menu" | "search" | null>(startOpen ? "menu" : null)
     let barEl = $state<HTMLDivElement | undefined>(undefined)
     let searchInput = $state<HTMLInputElement | undefined>(undefined)
+
+    // The menu, the search and the rows of the menu slide open and closed. That is motion, so it follows the
+    // computer's own setting for motion.
+    const SLIDE_MS =
+        typeof matchMedia === "function"
+        && matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? 0
+            : 160
+    // The bar keeps its open shape until the panel under it has slid away.
+    let closing = $state(false)
+    function fold(): void {
+        closing = SLIDE_MS > 0 && panel !== null
+        panel = null
+    }
+    // A slide has ended, so the height is final and whatever is underneath can be fitted to it.
+    function settled(): void {
+        closing = false
+        onlayout?.()
+    }
 
     // The payload reads the SEARCH index needs to know whether a key figure exists to jump to. What the search
     // offers must not depend on which chart happens to be on screen, so they come off `data` and not off the
@@ -113,11 +137,19 @@
             onpreview(next)
         }
     }
-    function previewLater(next: () => Sel): void {
+    // The option the mouse came to rest on. Only a mouse that moved onto an option counts: when a row slides
+    // away under a mouse that lies still, the option that ends up under it is not previewed.
+    let rested: EventTarget | null = null
+    function rest(option: EventTarget | null, next: () => Sel): void {
+        if (rested === option) {
+            return
+        }
+        rested = option
         cancelPreview()
         previewTimer = setTimeout(() => preview(next()), PREVIEW_DELAY_MS)
     }
     function restore(): void {
+        rested = null
         cancelPreview()
         if (!sameSel(sel, committed)) {
             onrestore()
@@ -144,7 +176,11 @@
     function onTabClick(mode: ResultsMode): void {
         restore()
         if (isTabOn(mode)) {
-            panel = panel === "menu" ? null : "menu"
+            if (panel === "menu") {
+                fold()
+            } else {
+                panel = "menu"
+            }
         } else {
             oncommit(returnToMode(mode, lastByMode[mode], committed, ctx))
             panel = "menu"
@@ -161,7 +197,7 @@
     }
     function closePanel(): void {
         restore()
-        panel = null
+        fold()
         onlayout?.()
     }
     function onSearchTabClick(): void {
@@ -179,64 +215,139 @@
         iconName: string
         on: boolean
         dead: boolean
+        /** A button that stands for several periods. Chosen, it has a row of its own under the period row. */
+        group?: boolean
         next: () => Sel
     }
     interface MenuRow {
+        /** Which row this is: the choice it holds, or the group of periods it shows. */
+        key: string
         dim: Dim
+        /** What a screen reader calls the row. */
+        label: string
+        /**
+         * Four options that stand as two pairs, so the row never breaks as three and one. "fit": the pairs
+         * share one line when there is room, otherwise each has a line of its own. "rows": each pair always
+         * has a line of its own.
+         */
+        pairs?: "fit" | "rows"
         opts: MenuOpt[]
     }
-    // Built from `sel`, so the rows under a previewed chart show what that chart offers. A row is only drawn
-    // when it holds a real choice; a fixed carrier or period is still named in the chart's sub-line.
-    const rows = $derived.by<MenuRow[]>(() => {
-        if (panel !== "menu") {
-            return []
+    // Four periods stand as two pairs. Two weeks followed by two days are always two rows: the weeks on top
+    // and the days below. Any other four share one line when they fit.
+    const pairsOf = (periods: readonly Opt[]): MenuRow["pairs"] => {
+        if (periods.length !== 4) {
+            return undefined
         }
-        const sameChart = committed.chart === sel.chart
+        const weeksThenDays = periods.every((period, i) => {
+            const shape = periodShape(period.id)
+            return shape.week != null && shape.day === i >= 2
+        })
+        return weeksThenDays ? "rows" : "fit"
+    }
+    // Built from what was chosen, not from what is previewed: a preview changes the picture and leaves the
+    // menu as it is, so nothing moves under the pointer. A row is only drawn when it holds a real choice; a
+    // fixed carrier or period is still named in the chart's sub-line. The rows are also there while the menu
+    // is closed, so they stay in view while it slides away.
+    const rows = $derived.by<MenuRow[]>(() => {
         const out: MenuRow[] = [
             {
+                key: "chart",
                 dim: "chart",
-                opts: chartOptions(sel.mode).map((c) => ({
+                label: t(DIM_WORD.chart),
+                opts: chartOptions(committed.mode).map((c) => ({
                     id: c.id,
                     label: t(c.labelKey),
                     iconName: c.icon,
                     on: committed.chart === c.id,
                     dead: c.dead,
-                    next: () => pick("chart", c.id, sel, ctx),
+                    next: () => pick("chart", c.id, committed, ctx),
                 })),
             },
         ]
-        const views = viewOptionsFor(sel, ctx)
+        const views = viewOptionsFor(committed, ctx)
         if (views.length > 1) {
-            const here = sameChart ? viewOptId(committed) : null
+            const here = viewOptId(committed)
             out.push({
+                key: "view",
                 dim: "view",
+                label: t(DIM_WORD.view),
                 opts: views.map((o) => ({
                     id: o.id,
                     label: o.labelKeys.map((k) => t(k)).join(" - "),
                     iconName: o.icon,
                     on: here === o.id,
                     dead: o.dead,
-                    next: () => pickViewPage(o.view, o.page, sel, ctx),
+                    next: () => pickViewPage(o.view, o.page, committed, ctx),
                 })),
             })
         }
-        for (const dim of ["carrier", "period"] as const) {
-            if (stateOf(dim, sel, ctx) !== "free") {
-                continue
-            }
-            const current =
-                dim === "carrier" ? committed.carrier : committed.period
+        if (stateOf("carrier", committed, ctx) === "free") {
             out.push({
-                dim,
-                opts: optionsOf(dim, sel, ctx).map((o) => ({
+                key: "carrier",
+                dim: "carrier",
+                label: t(DIM_WORD.carrier),
+                opts: optionsOf("carrier", committed, ctx).map((o) => ({
                     id: o.id,
                     label: optLabel(o),
                     iconName: o.icon,
-                    on: sameChart && current === o.id,
-                    dead: optDead(dim, o.id, ctx),
-                    next: () => pick(dim, o.id, sel, ctx),
+                    on: committed.carrier === o.id,
+                    dead: optDead("carrier", o.id, ctx),
+                    next: () => pick("carrier", o.id, committed, ctx),
                 })),
             })
+        }
+        if (stateOf("period", committed, ctx) === "free") {
+            const periodOpt = (o: Opt): MenuOpt => ({
+                id: o.id,
+                label: optLabel(o),
+                iconName: o.icon,
+                on: committed.period === o.id,
+                dead: optDead("period", o.id, ctx),
+                next: () => pick("period", o.id, committed, ctx),
+            })
+            const buttons = periodButtonsFor(committed, ctx)
+            const holds = (button: PeriodButton): boolean =>
+                button.members.some((member) => member.id === committed.period)
+            out.push({
+                key: "period",
+                dim: "period",
+                label: t(DIM_WORD.period),
+                pairs: pairsOf(buttons.map((button) => button.opt)),
+                opts: buttons.map((button) =>
+                    button.members.length === 0
+                        ? periodOpt(button.opt)
+                        : {
+                              id: button.opt.id,
+                              label: optLabel(button.opt),
+                              iconName: button.opt.icon,
+                              on: holds(button),
+                              dead: false,
+                              group: true,
+                              // The button lands on the first of its periods. Inside the group it changes nothing.
+                              next: () =>
+                                  holds(button)
+                                      ? committed
+                                      : pick(
+                                            "period",
+                                            button.members[0].id,
+                                            committed,
+                                            ctx,
+                                        ),
+                          },
+                ),
+            })
+            // The group that holds the chosen period shows its periods in a row of its own.
+            const open = buttons.find(holds)
+            if (open) {
+                out.push({
+                    key: `period-${open.opt.id}`,
+                    dim: "period",
+                    label: optLabel(open.opt),
+                    pairs: pairsOf(open.members),
+                    opts: open.members.map(periodOpt),
+                })
+            }
         }
         return out
     })
@@ -635,7 +746,7 @@
 >
     <div
         class="rc-bar"
-        class:is-folded={panel === null}
+        class:is-folded={panel === null && !closing}
         role="toolbar"
         aria-label={t("results.header.modeGroup")}
         data-testid="rc-bar"
@@ -696,80 +807,98 @@
         {@render extra?.()}
     </div>
 
+    {#snippet option(o: MenuOpt)}
+        <button
+            type="button"
+            class="rc-opt"
+            role="option"
+            data-opt={o.id}
+            data-off={o.dead ? "yes" : undefined}
+            aria-selected={o.on}
+            aria-disabled={o.dead ? "true" : undefined}
+            aria-label={o.dead ? deadLabel(o.label) : o.label}
+            title={o.dead ? t("rc.opt.notAvailable") : o.label}
+            tabindex="-1"
+            onmousemove={(e) => {
+                if (!o.dead) {
+                    rest(e.currentTarget, o.next)
+                }
+            }}
+            onmouseleave={restore}
+            onfocus={(e) => {
+                if (!o.dead && e.currentTarget.matches(":focus-visible")) {
+                    preview(o.next())
+                }
+            }}
+            onclick={() => {
+                if (!o.dead) {
+                    commit(o.next())
+                }
+            }}
+        >
+            <span class="rc-opt__ic">
+                {@html icon(o.iconName, 20)}
+            </span>
+            <span class="rc-opt__w">
+                {o.label}{#if o.on}<span class="rc-opt__check">
+                        {@html icon(o.group ? "chevron" : "check", 12)}
+                    </span>{/if}
+            </span>
+        </button>
+    {/snippet}
+
     {#if panel === "menu"}
-        <div class="rc-panelbox" id={`${uid}-menu`}>
-            <!-- One hover fence around all rows, so moving from a previewed chart down to its views does not
-                 put the picture back on the way. -->
+        <div
+            class="rc-panelbox"
+            data-kind="menu"
+            id={`${uid}-menu`}
+            transition:slide={{ duration: SLIDE_MS }}
+            onintroend={settled}
+            onoutroend={settled}
+        >
             <div
                 class="rc-rows"
                 role="presentation"
-                onmouseleave={restore}
                 onfocusout={onRowsFocusOut}
             >
-                {#each rows as row (row.dim)}
+                {#each rows as row, i (row.key)}
                     <div
                         class="rc-opts"
+                        class:is-shaded={i % 2 === 1}
+                        class:is-rows={row.pairs === "rows"}
                         role="listbox"
                         tabindex="-1"
-                        aria-label={t(DIM_WORD[row.dim])}
+                        aria-label={row.label}
                         data-dim={row.dim}
+                        transition:slide={{ duration: SLIDE_MS }}
+                        onintroend={() => onlayout?.()}
+                        onoutroend={() => onlayout?.()}
                     >
-                        {#each row.opts as o (o.id)}
-                            <button
-                                type="button"
-                                class="rc-opt"
-                                role="option"
-                                data-opt={o.id}
-                                data-off={o.dead ? "yes" : undefined}
-                                aria-selected={o.on}
-                                aria-disabled={o.dead ? "true" : undefined}
-                                aria-label={o.dead
-                                    ? deadLabel(o.label)
-                                    : o.label}
-                                title={o.dead
-                                    ? t("rc.opt.notAvailable")
-                                    : o.label}
-                                tabindex="-1"
-                                onmouseenter={() => {
-                                    if (!o.dead) {
-                                        previewLater(o.next)
-                                    }
-                                }}
-                                onmouseleave={cancelPreview}
-                                onfocus={(e) => {
-                                    if (
-                                        !o.dead
-                                        && e.currentTarget.matches(
-                                            ":focus-visible",
-                                        )
-                                    ) {
-                                        preview(o.next())
-                                    }
-                                }}
-                                onclick={() => {
-                                    if (!o.dead) {
-                                        commit(o.next())
-                                    }
-                                }}
-                            >
-                                <span class="rc-opt__ic">
-                                    {@html icon(o.iconName, 20)}
-                                </span>
-                                <span class="rc-opt__w">
-                                    {o.label}{#if o.on}<span
-                                            class="rc-opt__check"
-                                        >
-                                            {@html icon("check", 12)}
-                                        </span>{/if}
-                                </span>
-                            </button>
-                        {/each}
+                        {#if row.pairs}
+                            {#each [row.opts.slice(0, 2), row.opts.slice(2)] as pair, p (p)}
+                                <div class="rc-pair" role="presentation">
+                                    {#each pair as o (o.id)}
+                                        {@render option(o)}
+                                    {/each}
+                                </div>
+                            {/each}
+                        {:else}
+                            {#each row.opts as o (o.id)}
+                                {@render option(o)}
+                            {/each}
+                        {/if}
                     </div>
                 {/each}
             </div>
         </div>
     {:else if panel === "search"}
-        <div class="rc-panelbox" data-kind="search">
+        <div
+            class="rc-panelbox"
+            data-kind="search"
+            transition:slide={{ duration: SLIDE_MS }}
+            onintroend={settled}
+            onoutroend={settled}
+        >
             <div class="rc-field">
                 {@html icon("search", 16)}
                 <input
@@ -959,22 +1088,44 @@
     .rc-panelbox {
         padding: 10px;
     }
+    /* The rows of the menu reach the edges of the card, so the box around them has no padding of its own. */
+    .rc-panelbox[data-kind="menu"] {
+        padding: 0;
+    }
     .rc-rows {
         display: flex;
         flex-direction: column;
     }
-    /* A thin rule between two rows, bled out to the panel's own edges. */
-    .rc-rows > .rc-opts + .rc-opts {
-        margin: 8px -10px 0;
-        padding: 8px 10px 0;
-        border-top: 1px solid var(--lux-border);
-    }
-    /* Horizontal pills (icon, label, trailing check when chosen). Each sizes to its own content and the row
-     wraps, so a long label never has to break mid-word. */
+    /* Each row is a band from edge to edge. Horizontal pills (icon, label, trailing check when chosen): each
+     sizes to its own content and the row wraps, so a long label never has to break mid-word. */
     .rc-opts {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
+        padding: 8px 10px;
+        transition: background var(--lux-transition);
+    }
+    /* Every other row has the shade of the bar above, and a thin line lies between two rows. That keeps the
+     rows apart. */
+    .rc-opts.is-shaded {
+        background: var(--lux-surface-2);
+    }
+    /* Four options as two pairs, each option the same width. The two pairs share a line when both fit.
+     Otherwise each pair has a line of its own, so the row never breaks as three and one. */
+    .rc-pair {
+        display: flex;
+        flex: 1 1 0;
+        gap: 6px;
+    }
+    .rc-opts .rc-pair .rc-opt {
+        flex: 1 1 0;
+    }
+    /* Here each pair always has a line of its own. */
+    .rc-opts.is-rows .rc-pair {
+        flex-basis: 100%;
+    }
+    .rc-rows > .rc-opts + .rc-opts {
+        border-top: 1px solid var(--lux-border);
     }
     /* `.rc-opts .rc-opt`, not a bare `.rc-opt`: same reason as `.rc-bar .rc-tab` above. */
     .rc-opts .rc-opt {
@@ -999,6 +1150,14 @@
         background: var(--lux-surface-2);
         color: var(--lux-text);
         border-color: var(--lux-border-strong);
+    }
+    /* On a shaded row that fill is the row's own colour, so there it is a step darker. */
+    .rc-opts.is-shaded .rc-opt:not([data-off="yes"]):hover {
+        background: color-mix(
+            in srgb,
+            var(--lux-border) 55%,
+            var(--lux-surface-2)
+        );
     }
     .rc-opts .rc-opt[aria-selected="true"] {
         background: var(--lux-accent-subtle);

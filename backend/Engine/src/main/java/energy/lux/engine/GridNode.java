@@ -224,7 +224,6 @@ public class GridNode extends Agent {
       }*/
             if (((Double) v_currentLoad_kW).isNaN()) {
                 traceln("v_currentLoad_kW is NaN! On GridNode %s, time %s h", this, timeVariables.getT_h());
-                pauseSimulation();
             }
 
             if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {

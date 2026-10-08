@@ -238,7 +238,7 @@
     .cx {
         position: relative;
         width: min(560px, 100%);
-        max-height: calc(100vh - 2 * var(--lux-space-5));
+        max-height: calc(var(--lux-window-h) - 2 * var(--lux-space-5));
         overflow-y: auto;
         padding: var(--lux-space-5) var(--lux-space-5) var(--lux-space-4);
         border: 1px solid var(--lux-border-strong);

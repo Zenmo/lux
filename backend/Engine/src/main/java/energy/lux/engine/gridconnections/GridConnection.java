@@ -242,7 +242,6 @@ public class GridConnection extends Agent implements I_AssetOwner {
             traceln("heat consumption: %s kW", fm_currentConsumptionFlows_kW.get(OL_EnergyCarriers.HEAT));
             traceln("heat production: %s kW", fm_currentProductionFlows_kW.get(OL_EnergyCarriers.HEAT));
             traceln("Heat unbalance in gridConnection: " + p_gridConnectionID);
-            pauseSimulation();
             // }
         }
 

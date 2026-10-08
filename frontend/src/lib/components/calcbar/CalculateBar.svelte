@@ -133,9 +133,7 @@
         const root = document.documentElement
         const publish = (): void => {
             const height =
-                getComputedStyle(el).position === "fixed"
-                    ? Math.round(el.getBoundingClientRect().height)
-                    : 0
+                getComputedStyle(el).position === "fixed" ? el.offsetHeight : 0
             if (height > 0) {
                 root.style.setProperty(
                     "--lux-calcbar-clear",
@@ -209,7 +207,7 @@
             z-index: 25;
             width: clamp(
                 260px,
-                calc(100vw - 2 * var(--lux-dock-right-clear)),
+                calc(var(--lux-window-w) - 2 * var(--lux-dock-right-clear)),
                 440px
             );
             margin: 0;

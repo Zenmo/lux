@@ -1,5 +1,9 @@
 # Build the LUX demo: Kotlin/JS shared library + npm frontend + a runnable Gradle backend
 # distribution that serves the built frontend from its classpath resources.
+#
+# Layer order is deliberate: deploy/build.sh exports every intermediate layer (type=gha,mode=max),
+# and everything before "COPY . ." depends only on build definitions and lock files, so a source-only
+# change reuses the toolchain, the Gradle caches and node_modules.
 
 FROM eclipse-temurin:26 AS builder
 
@@ -11,23 +15,65 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && \
 
 WORKDIR /app
 
+# Gradle build definitions: wrapper, settings, version catalog, buildSrc, the Kotlin/JS yarn lock and
+# every subproject's build script. When you add a Gradle module, add its build.gradle.kts here.
+COPY --parents \
+    backend/gradlew \
+    backend/gradle \
+    backend/gradle.properties \
+    backend/settings.gradle.kts \
+    backend/build.gradle.kts \
+    backend/buildSrc \
+    backend/kotlin-js-store \
+    backend/resolve-all-dependencies.init.gradle \
+    backend/Loader/build.gradle.kts \
+    backend/UIService/build.gradle.kts \
+    backend/Engine/build.gradle.kts \
+    backend/InspectorGadget/build.gradle.kts \
+    backend/shared/build.gradle.kts \
+    backend/DataAssembler/build.gradle.kts \
+    backend/anylogicstub/build.gradle.kts \
+    demo/backend/gradlew \
+    demo/backend/gradle \
+    demo/backend/gradle.properties \
+    demo/backend/settings.gradle.kts \
+    demo/backend/build.gradle.kts \
+    ./
+
+# resolveAllDependencies resolves every resolvable configuration so the application jars land in
+# the layer too; a plain `dependencies` report fetches metadata only. kotlinNpmInstall fetches the
+# Kotlin/JS Node, yarn and npm packages. No source code is needed for any of this.
+RUN ./backend/gradlew --project-dir ./backend --no-daemon --no-configuration-cache \
+        --init-script /app/backend/resolve-all-dependencies.init.gradle resolveAllDependencies kotlinNpmInstall
+RUN ./demo/backend/gradlew --project-dir ./demo/backend --no-daemon --no-configuration-cache \
+        --init-script /app/backend/resolve-all-dependencies.init.gradle resolveAllDependencies
+
+# npm workspace dependencies, from the lock file only. The lux-shared workspace directory
+# (backend/shared/build/dist/js/productionLibrary) does not exist yet: npm clean-install creates the
+# node_modules/lux-shared symlink, and the Gradle build below fills the directory.
+COPY package.json package-lock.json ./
+COPY frontend/package.json frontend/package.json
+COPY demo/frontend/package.json demo/frontend/package.json
+RUN npm clean-install --include=dev
+
+# Source code
 COPY . .
 
 # The frontend imports the Kotlin/JS `lux-shared` package straight out of this Gradle output,
-# so it must exist before `npm install` resolves the workspaces.
+# so it must exist before the npm workspaces are built.
 RUN ./backend/gradlew --project-dir ./backend --no-daemon :shared:jsBrowserProductionLibraryDistribution
 
-# Install the npm workspaces (root, frontend, demo/frontend, lux-shared) and package the
-# `lux-frontend` component library that demo/frontend consumes via its `svelte` export condition.
-RUN npm install --include=dev
+# Package the `lux-frontend` component library that demo/frontend consumes via its `svelte`
+# export condition.
 RUN npm run package --workspace frontend
 
+ARG VITE_CARTO_KEY
 # Build the demo frontend. An empty VITE_ENGINE_API makes every API call same-origin relative,
 # so the http4k backend serves both the API and the frontend.
 RUN VITE_ENGINE_API= npm run build
 
-# Build the runnable backend distribution. demo/backend/build.gradle.kts syncs the frontend dist
-# into the resources, so http4k serves it from the classpath as `public/`.
+# Build the runnable backend distribution. demo/backend/build.gradle.kts syncs the frontend dist into
+# the resources, so http4k serves it from the classpath as `public/`.
 RUN ./demo/backend/gradlew --project-dir ./demo/backend --no-daemon installDist
 
 # --------------------------------------------------------------------------------------------

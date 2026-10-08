@@ -1090,12 +1090,15 @@ constructor(
         return out
     }
 
+    /**
+     * The map objects that make a connection a loose asset on the map. One without a shape counts too: the
+     * map then draws the asset itself around its position.
+     */
     private fun assetShapes(gc: GridConnection): List<GIS_Object> {
         val out = ArrayList<GIS_Object>()
         for (obj in gc.c_connectedGISObjects) {
             val type = obj.p_GISObjectType ?: continue
-            if (type !in ASSET_SHAPES) continue
-            if (polygonRing(obj.p_GISRegion_coords, type) != null) out.add(obj)
+            if (type in ASSET_SHAPES) out.add(obj)
         }
         return out
     }

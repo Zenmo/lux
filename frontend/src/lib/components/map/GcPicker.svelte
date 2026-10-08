@@ -1,6 +1,6 @@
 <script lang="ts">
     // The pop-up for a building with more than one grid connection: one button for the whole building
-    // and one button per connection.
+    // and one button per connection. A Σ marks the whole building, a number each connection.
     //
     // It is used in two ways. To look at a building, one button is on at a time and a click shows those
     // results right away; it opens on the whole building. To pick connections for the manual selection,
@@ -19,6 +19,7 @@
         entries = [] as readonly GcEntry[],
         index = 0,
         picked = undefined as readonly string[] | undefined,
+        heading = undefined as string | undefined,
         onpick,
         onclose,
         onconfirm,
@@ -28,6 +29,8 @@
         index?: number
         /** Given while connections are picked for the manual selection: the ones that are switched on. */
         picked?: readonly string[]
+        /** A line of text above the buttons. */
+        heading?: string
         onpick?: (index: number) => void
         onclose?: () => void
         /** Picking only: "Bevestig" was clicked. */
@@ -44,7 +47,7 @@
     )
 </script>
 
-<!-- Picking several: a box in front of the name, ticked when it is switched on. -->
+<!-- Picking several: a box at the end of the row, ticked when it is switched on. -->
 {#snippet tick(on: boolean)}
     {#if picking}
         <span class="gc-opt__tick" aria-hidden="true">
@@ -96,6 +99,12 @@
         </button>
     {/if}
 
+    {#if heading}
+        <p class="gc-picker__heading" data-testid="gc-picker-heading">
+            {heading}
+        </p>
+    {/if}
+
     <div
         class="gc-picker__list"
         role={picking ? "group" : "listbox"}
@@ -113,11 +122,12 @@
             class:gc-opt--on={allOn}
             onclick={() => onpick?.(0)}
         >
+            <span class="gc-opt__rank" aria-hidden="true">Σ</span>
+            <span class="gc-opt__name">{t("map.building.accumulated")}</span>
             {@render tick(allOn)}
-            {t("map.building.accumulated")}
         </button>
 
-        {#each entries as entry (entry.id)}
+        {#each entries as entry, position (entry.id)}
             {@const on = isOn(entry)}
             <button
                 type="button"
@@ -131,8 +141,11 @@
                 class:gc-opt--on={on}
                 onclick={() => onpick?.(entry.index)}
             >
+                <span class="gc-opt__rank" aria-hidden="true">
+                    {position + 1}
+                </span>
+                <span class="gc-opt__name">{entry.name}</span>
                 {@render tick(on)}
-                {entry.name}
             </button>
         {/each}
     </div>
@@ -160,9 +173,20 @@
 </div>
 
 <style>
+    /* Never taller than the room it is given: the list in the middle then scrolls. */
     .gc-picker {
         position: relative;
+        display: flex;
+        flex-direction: column;
+        max-height: 100%;
         padding: var(--lux-space-3);
+    }
+    .gc-picker__heading {
+        flex: none;
+        margin-bottom: var(--lux-space-2);
+        font-size: var(--lux-text-xs);
+        line-height: 1.35;
+        color: var(--lux-text-muted);
     }
     /* The close button sits on the corner of the pop-up, so the list keeps its full width. */
     .gc-picker__close {
@@ -193,6 +217,7 @@
         display: flex;
         flex-direction: column;
         gap: var(--lux-space-1);
+        min-height: 0;
         max-height: 240px;
         overflow-y: auto;
     }
@@ -230,6 +255,25 @@
         font-weight: 700;
     }
 
+    /* The Σ of the whole building, or the place of a connection in the list. */
+    .gc-opt__rank {
+        flex: none;
+        display: inline-grid;
+        place-items: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 2px;
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-surface);
+        color: var(--lux-text);
+        font-size: var(--lux-text-xs);
+        font-weight: 700;
+    }
+    .gc-opt__name {
+        flex: 1;
+        min-width: 0;
+    }
+
     .gc-opt__tick {
         flex: none;
         display: grid;
@@ -242,6 +286,7 @@
 
     /* "Bevestig" and "Annuleer" under the list, behind a line, side by side and equally wide. */
     .gc-picker__actions {
+        flex: none;
         display: flex;
         gap: var(--lux-space-1_5);
         margin-top: var(--lux-space-2);

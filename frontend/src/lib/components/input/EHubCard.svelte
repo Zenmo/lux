@@ -12,6 +12,7 @@
     import CapacitySharingContractsList from "./CapacitySharingContractsList.svelte"
 
     let {
+        labelOf = (id: string) => id,
         onstart,
         onaddnfato,
         onremoveall,
@@ -21,6 +22,8 @@
         onviewpair,
         ondismisserror,
     }: {
+        /** what a participant is called */
+        labelOf?: (id: string) => string
         onstart?: () => void
         onaddnfato?: () => void
         onremoveall?: () => void
@@ -109,7 +112,9 @@
 
         <p class="eh__sub">{t("ehub.dashboard.members")}</p>
         <ul class="eh__chips" data-testid="ehub-members">
-            {#each shownMembers as id (id)}<li class="eh__chip">{id}</li>{/each}
+            {#each shownMembers as id (id)}<li class="eh__chip">
+                    {labelOf(id)}
+                </li>{/each}
             {#if otherMembers > 0}<li class="eh__chip eh__chip--more">
                     {tf("ehub.dashboard.others", { n: otherMembers })}
                 </li>{/if}

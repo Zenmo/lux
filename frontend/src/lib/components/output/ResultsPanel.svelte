@@ -15,8 +15,8 @@
     //
     // WHAT STAYED HERE is what this column owns: which connection or building it is describing, and the
     // selection itself. `sel` is what is being previewed, `committed` is what was chosen, and the difference
-    // between them IS the hover preview -- hover an option in the bar and the picture changes, leave the list
-    // and it changes back.
+    // between them IS the hover preview -- hover an option in the bar and the picture changes, leave the
+    // option and it changes back.
     import ChartView from "./ChartView.svelte"
     import ResultsBar from "./ResultsBar.svelte"
     import StaleChrome from "./stale/StaleChrome.svelte"
@@ -39,6 +39,7 @@
         dataset = "",
         unrun = 0,
         hubCoopId = null,
+        hubSelecting = false,
         onportal = undefined,
     }: {
         data: ResultsView
@@ -53,6 +54,8 @@
          * names the hub instead of counting its connections.
          */
         hubCoopId?: string | null
+        /** True when these results were read while an energy hub was being put together: a group is that hub. */
+        hubSelecting?: boolean
         /**
          * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
          * company connection, so the band shows it exactly when there is a portal to go to.
@@ -71,9 +74,11 @@
     const scopeId = $derived<string>(data.scope?.id ?? "")
     const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
     // The hub's total is named after the hub, without a count. A count would also include the hub's own solar,
-    // wind and battery connections, which are not buildings the user picked.
+    // wind and battery connections, which are not buildings the user picked. A hub that is still being put
+    // together is named the same way.
     const isHubScope = $derived(
-        scopeKind === "coop" && hubCoopId != null && scopeId === hubCoopId,
+        scopeKind === "coop"
+            && (hubSelecting || (hubCoopId != null && scopeId === hubCoopId)),
     )
     const scopeTitle = $derived<string>(
         scopeKind === "gc"
