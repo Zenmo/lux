@@ -123,23 +123,23 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
     jaar: { id: "jaar", labelKey: "common.year", icon: "cal-year" },
     week: { id: "week", labelKey: "common.week", icon: "cal-week" },
     oneDay: { id: "oneDay", labelKey: "common.day", icon: "cal-day" },
-    pwWinter: {
-        id: "pwWinter",
+    pwOfftake: {
+        id: "pwOfftake",
         labelKey: "rc.period.peakWeekOfftake",
         icon: "peak-week-high",
     },
-    pwZomer: {
-        id: "pwZomer",
+    pwFeedin: {
+        id: "pwFeedin",
         labelKey: "rc.period.peakWeekFeedin",
         icon: "peak-week-low",
     },
-    pdWinter: {
-        id: "pdWinter",
+    pdOfftake: {
+        id: "pdOfftake",
         labelKey: "rc.period.peakDayOfftake",
         icon: "peak-day-high",
     },
-    pdZomer: {
-        id: "pdZomer",
+    pdFeedin: {
+        id: "pdFeedin",
         labelKey: "rc.period.peakDayFeedin",
         icon: "peak-day-low",
     },
@@ -437,7 +437,7 @@ export function periodChoicesFor(
             // belongs to the chart and not to the page, so turning from Consumptie/Productie to Import/Export
             // keeps the window you are standing in.
             const windows = context.storeTotalAssetFlows
-                ? ["jaar", "pwWinter", "pwZomer", "pdWinter", "pdZomer"]
+                ? ["jaar", "pwOfftake", "pwFeedin", "pdOfftake", "pdFeedin"]
                 : ["jaar", "wZomer", "wWinter", "dZomer", "dWinter"]
             return {
                 opts: optsFromIds(["live", ...windows], PERIOD_OPTS),
@@ -455,8 +455,8 @@ export function periodChoicesFor(
                 opts: optsFromIds(
                     [
                         "jaar",
-                        "pwWinter",
-                        "pwZomer",
+                        "pwOfftake",
+                        "pwFeedin",
                         "dag",
                         "nacht",
                         "weekdagen",
@@ -480,6 +480,77 @@ export function periodChoicesFor(
         default:
             return { opts: [], lock: null }
     }
+}
+
+/**
+ * Periods that share one button in the period row. Choosing that button shows the first of its periods and
+ * opens a row with all of them.
+ */
+interface PeriodGroup extends Opt {
+    readonly members: readonly string[]
+}
+const PERIOD_GROUPS: readonly PeriodGroup[] = [
+    {
+        id: "peaks",
+        labelKey: "rc.period.peaks",
+        icon: "peak-week-high",
+        members: ["pwOfftake", "pwFeedin", "pdOfftake", "pdFeedin"],
+    },
+    {
+        id: "seasons",
+        labelKey: "rc.period.seasons",
+        icon: "sun",
+        members: [
+            "wZomer",
+            "wWinter",
+            "dZomer",
+            "dWinter",
+            "dag",
+            "nacht",
+            "weekdagen",
+            "weekend",
+        ],
+    },
+]
+
+/** One button of the period row: a period of its own, or a group with the periods behind it. */
+export interface PeriodButton {
+    readonly opt: Opt
+    /** The periods a group button stands for, in menu order. Empty for a period of its own. */
+    readonly members: readonly Opt[]
+}
+
+/**
+ * The buttons of a chart's period row. The periods of one group fold into one button, at the place of the
+ * first of them. A group needs two periods or more: a single one keeps its own button.
+ */
+export function periodButtonsFor(
+    selection: Sel,
+    context: DimCtx,
+): PeriodButton[] {
+    const periods = periodChoicesFor(selection, context).opts
+    const buttons: PeriodButton[] = []
+    for (const period of periods) {
+        const group = PERIOD_GROUPS.find((one) =>
+            one.members.includes(period.id),
+        )
+        const members = group
+            ? periods.filter((other) => group.members.includes(other.id))
+            : []
+        if (!group || members.length < 2) {
+            buttons.push({ opt: period, members: [] })
+        } else if (members[0].id === period.id) {
+            buttons.push({
+                opt: {
+                    id: group.id,
+                    labelKey: group.labelKey,
+                    icon: group.icon,
+                },
+                members,
+            })
+        }
+    }
+    return buttons
 }
 
 // Two carriers have no data behind them yet. They are drawn, struck through and inert wherever they are

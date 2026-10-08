@@ -57,6 +57,7 @@
         OVERLAY_UNKNOWN_TOKEN,
     } from "../../map/overlayPalette"
     import {
+        BUILDING_LINE_TOKEN,
         BUILDING_TYPES,
         BUILDING_TYPE_LABEL_KEYS,
         BUILDING_TYPE_TOKENS,
@@ -69,6 +70,7 @@
         ASSET_TYPE_TOKENS,
         assetConnectionsOf,
         assetLineToken,
+        hasOwnShape,
     } from "../../map/assetTypes"
     // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
     // the classes the map paints.
@@ -79,7 +81,7 @@
         coloursAssets,
     } from "../../overlays"
     import { t, tf, type LabelKey } from "../../i18n/labels"
-    import type { GeoResponse } from "lux-shared"
+    import type { GeoConnection, GeoResponse } from "lux-shared"
 
     let {
         geo = null,
@@ -338,38 +340,50 @@
         hoog: "--dv-load-high",
         over: "--dv-load-over",
     }
-    // What each type of grid node looks like on the map: its shape, its width in pixels before the zoom
-    // scaling, and the legend row it is counted in. This table is the one place that says which type has
-    // which shape. A project can give its grid nodes a shape of their own from the model; the map then
-    // draws that shape instead (see nodeFC).
+    // What each type of grid node looks like on the map: its shape and its width in pixels before the zoom
+    // scaling, and what the legend calls it. This table is the one place that says which type has which
+    // shape. The legend has a row per type, in the order of this table: from low to high voltage. A project
+    // can give its grid nodes a shape of their own from the model; the map then draws that shape instead
+    // (see nodeFC).
     type NodeShape = "triangle" | "diamond"
-    type NodeLegendRow = "trafo" | "mvStation" | "hvStation"
-    /** [engine type, shape, width in px, legend row] */
-    type NodeKind = [string, NodeShape, number, NodeLegendRow]
+    /** [engine type, shape, width in px, label key] */
+    type NodeKind = [string, NodeShape, number, LabelKey]
     const NODE_KINDS: NodeKind[] = [
-        ["LVLV", "triangle", 10, "trafo"],
-        ["MVLV", "triangle", 13, "trafo"],
-        ["MVMV", "diamond", 16, "mvStation"],
-        ["HVMV", "diamond", 20, "hvStation"],
-        ["HVHV", "diamond", 24, "hvStation"],
-    ]
-    /** The legend rows of the grid nodes: [row, label, colour]. A row shows the shape of its types. */
-    const NODE_LEGEND_ROWS: [NodeLegendRow, LabelKey, string][] = [
-        ["trafo", "map.legend.trafoByType", "--lux-accent-fill"],
-        ["mvStation", "map.level.mvStation", "--lux-accent-fill"],
-        ["hvStation", "map.level.hvStation", "--lux-accent-strong"],
+        ["LVLV", "triangle", 10, "map.legend.lvlvStation"],
+        ["MVLV", "triangle", 13, "map.legend.mvlvStation"],
+        ["MVMV", "diamond", 16, "map.legend.mvmvStation"],
+        ["HVMV", "diamond", 20, "map.legend.hvmvStation"],
+        ["HVHV", "diamond", 24, "map.legend.hvhvStation"],
     ]
     const nodeKindOf = (type: string | null | undefined) =>
         NODE_KINDS.find((kind) => kind[0] === type)
+    // Types with the same shape differ in size on the map. The legend swatch shows that too: its size next
+    // to the largest type with the same shape.
+    const nodeSwatchSize = ([, shape, width]: NodeKind) =>
+        width
+        / Math.max(
+            ...NODE_KINDS.filter((kind) => kind[1] === shape).map(
+                (kind) => kind[2],
+            ),
+        )
+    // A charging station without a shape of its own is drawn by the map as a hexagon: as wide as an MS-LS
+    // station, and sized by the zoom in the same way.
+    const CHARGER_SYMBOL_WIDTH = 13
     // The outline of a grid node, and of the selected one. They follow the zoom like the shape itself.
     const NODE_LINE_WIDTH = 2
     const NODE_LINE_WIDTH_SEL = 3.5
+    // The high-voltage stations have a lighter colour than the other grid nodes, on the map and in the legend.
+    const HV_NODE_TYPES = ["HVMV", "HVHV"]
+    const nodeColorToken = (type: string) =>
+        HV_NODE_TYPES.includes(type)
+            ? "--lux-accent-strong"
+            : "--lux-accent-fill"
     // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
     const gnTypeColor = (): ExpressionSpecification =>
         [
             "match",
             ["get", "type"],
-            ["HVMV", "HVHV"],
+            HV_NODE_TYPES,
             tok("--lux-accent-strong", "#6cc5c9"),
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
@@ -458,12 +472,12 @@
         applySun()
     }
 
-    /** The corners of the shape the map gives a grid node, as [lon, lat] around its position. The shape is
-     *  `width` pixels wide at this zoom, so it is rebuilt whenever the zoom changes. */
+    /** The corners of the shape the map gives a grid node or a charging station, as [lon, lat] around its
+     *  position. The shape is `width` pixels wide at this zoom, so it is rebuilt whenever the zoom changes. */
     function nodeSymbolRing(
         lat: number,
         lon: number,
-        shape: NodeShape,
+        shape: NodeShape | "hexagon",
         width: number,
         zoom: number,
     ) {
@@ -474,6 +488,8 @@
         const half = width / 2
         const height = (width * Math.sqrt(3)) / 2
         // Corners as [east, north] in pixels from the position. The triangle has equal sides and points up.
+        // The hexagon has equal sides too, with a corner at the top and at the bottom.
+        const side = width / Math.sqrt(3)
         const corners =
             shape === "triangle"
                 ? [
@@ -481,12 +497,21 @@
                       [half, -height / 3],
                       [-half, -height / 3],
                   ]
-                : [
-                      [0, half],
-                      [half, 0],
-                      [0, -half],
-                      [-half, 0],
-                  ]
+                : shape === "hexagon"
+                  ? [
+                        [0, side],
+                        [half, side / 2],
+                        [half, -side / 2],
+                        [0, -side],
+                        [-half, -side / 2],
+                        [-half, side / 2],
+                    ]
+                  : [
+                        [0, half],
+                        [half, 0],
+                        [0, -half],
+                        [-half, 0],
+                    ]
         return corners.map(([east, north]) => [
             lon + east * lonPerPx,
             lat + north * latPerPx,
@@ -859,7 +884,7 @@
                 "line-color",
                 overlayIsActive
                     ? ovlMatch(lineColors, overlayUnknown())
-                    : tok("--lux-accent-strong", "#6cc5c9"),
+                    : dv(BUILDING_LINE_TOKEN),
             )
             map.setPaintProperty(
                 "houses-line",
@@ -1549,6 +1574,9 @@
     // from /geo.connections with a `gisType` and a `polygon`. Not to be confused with the Open Charge Map
     // layer above, which is unrelated real-world context.
     //
+    // A charger may come without a polygon. The map then draws it as a hexagon around its position, with a
+    // size in pixels that follows the zoom like the grid nodes. A polygon from the model is drawn as it is.
+    //
     // Only present while active: deactivating a connection removes it from /geo, so the "active chargers in
     // area" slider makes chargers appear and disappear as App re-reads /geo after every change.
     //
@@ -1570,11 +1598,24 @@
         }
         return ring
     }
+    // The shape the map gives a charging station that has none of its own: a hexagon around its position.
+    const chargerSymbolRing = (conn: GeoConnection, zoom: number) => {
+        const ring = nodeSymbolRing(
+            conn.lat,
+            conn.lon,
+            "hexagon",
+            CHARGER_SYMBOL_WIDTH * zoomScaleAt(zoom),
+            zoom,
+        )
+        ring.push(ring[0])
+        return ring
+    }
     // Under a layer that applies to assets, an asset carries its class in `ovl`, as a building does.
     const gisAreasFC = (geo: GeoResponse | null): LooseFC => {
         const ranks = assetsTakeOverlay()
             ? (overlayPaint.assetRanks ?? {})
             : null
+        const zoom = map?.getZoom() ?? 13
         return {
             type: "FeatureCollection",
             features: assetConnectionsOf(geo).map((conn) => {
@@ -1590,9 +1631,12 @@
                     type: "Feature",
                     geometry: {
                         type: "MultiPolygon",
-                        coordinates: conn.ringsArray
-                            .filter((ring) => ring.length > 2)
-                            .map((ring) => [closedRing(ring)]),
+                        // A shape from the model wins, at its real size on the map.
+                        coordinates: hasOwnShape(conn)
+                            ? conn.ringsArray
+                                  .filter((ring) => ring.length > 2)
+                                  .map((ring) => [closedRing(ring)])
+                            : [[chargerSymbolRing(conn, zoom)]],
                     },
                     properties: props,
                 }
@@ -1724,7 +1768,7 @@
             type: "fill",
             source: "neighbourhoods",
             // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the
-            // panden. Anything above ~0.3 turned the buildings on top into one flat teal field.
+            // panden. Anything above ~0.3 turned the buildings on top into one flat field of one colour.
             paint: {
                 "fill-color": dv("--dv-gis-neighbourhood"),
                 "fill-opacity": [
@@ -2065,7 +2109,7 @@
         })
         map.addSource("grid-nodes", { type: "geojson", data: nodeFC(geo) })
 
-        // 2D footprint (fill) — the default view; a teal shade per building type.
+        // 2D footprint (fill) — the default view; a blue shade per building type.
         map.addLayer({
             id: "houses-fill",
             type: "fill",
@@ -2141,7 +2185,7 @@
             type: "line",
             source: "houses",
             paint: {
-                "line-color": tok("--lux-accent-strong", "#6cc5c9"),
+                "line-color": dv(BUILDING_LINE_TOKEN),
                 "line-width": SHAPE_LINE_WIDTH,
                 "line-opacity": 0.8,
             },
@@ -2719,8 +2763,6 @@
             // would show.
             attributionControl: false,
         })
-        // No zoom buttons: the scroll wheel, a pinch and a double click zoom the map. The corner they stood
-        // in holds the layer button now.
         if (typeof window !== "undefined") {
             window.__zeroMap = map
         } // debug handle
@@ -2729,10 +2771,13 @@
         map.on("zoomend", () => {
             legendZoom = map.getZoom()
         })
-        // The grid nodes the map draws itself have their size in pixels, so their shapes are rebuilt as the
-        // zoom changes.
+        // The grid nodes and charging stations the map draws itself have their size in pixels, so their
+        // shapes are rebuilt as the zoom changes.
         map.on("zoom", () => {
             geojsonSource("grid-nodes")?.setData(nodeFC(geo))
+            if (assetConnectionsOf(geo).some((conn) => !hasOwnShape(conn))) {
+                geojsonSource("gis-assets")?.setData(gisAreasFC(geo))
+            }
         })
         map.on("load", () => {
             loaded = true
@@ -2967,19 +3012,12 @@
         }
         return counts
     })
-    // Counts what's actually drawn, not what's in the response: SUBMV nodes aren't drawn (see nodeFC).
-    // One row per shape and colour on the map: transformers are triangles, stations are diamonds.
+    /** The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). */
     const legendNodeCounts = $derived.by(() => {
-        const counts: Record<NodeLegendRow, number> = {
-            trafo: 0,
-            mvStation: 0,
-            hvStation: 0,
-        }
+        const counts = new Map<string, number>()
         for (const node of geo?.gridNodesArray ?? []) {
-            const kind = nodeKindOf(node.type)
-            if (kind) {
-                counts[kind[3]]++
-            }
+            const type = node.type ?? ""
+            counts.set(type, (counts.get(type) ?? 0) + 1)
         }
         return counts
     })
@@ -3007,7 +3045,7 @@
         new Set((geo?.cablesArray ?? []).map((cable) => cable.type)),
     )
 
-    // "Sources": the attribution line under the layer button, instead of MapLibre's own text and ⓘ toggle.
+    // "Sources": the attribution line under the zoom buttons, instead of MapLibre's own text and ⓘ toggle.
     // The list isn't written by hand — it's read from the map style's own sources
     // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
     // would show, which is why `attributionControl: false` is safe in the constructor: this replaces the
@@ -3111,7 +3149,7 @@
         const rows: MapLegendRow[] = []
         if (overlayId === "GRID_NEIGHBOURS") {
             // Which rings exist comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-            // ring's transformers. Every ring gets a row, however many there are: the legend window scrolls.
+            // ring's transformers. Every ring gets a row, however many there are: the legend scrolls.
             // A row is named by its number only; the id of the ring is internal to the grid data.
             const ranks = Object.keys(overlayPaint?.ringByRank ?? {})
                 .map(Number)
@@ -3163,9 +3201,8 @@
         }
         const def = overlayDef(overlayId)
         return {
-            // For example "GEBOUWLAAG - PV OPWEK": the kind of layer, then its name. It is in capitals, like the
-            // other legend headings.
-            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey).toLocaleUpperCase()}`,
+            // For example "Gebouwlaag - PV opwek": the kind of layer, then its name.
+            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey)}`,
             rows,
         }
     })
@@ -3246,39 +3283,47 @@
                 })
             }
         }
-        // The transformers and stations, in the shape and colour the map draws them in. Under a layer that
-        // colours them, they take the layer's classes and have no rows of their own.
-        if (!nodesColoured) {
-            for (const [row, labelKey, colorToken] of NODE_LEGEND_ROWS) {
-                const count = legendNodeCounts[row]
-                if (!count) {
-                    continue
-                }
-                base.push({
-                    label: t(labelKey),
-                    shape: NODE_KINDS.find((kind) => kind[3] === row)![1],
-                    color: `var(${colorToken})`,
-                    count,
-                })
-            }
-        }
         out.push({
             title: t("map.legend.buildingsTitle"),
             rows: base,
         })
+        // The grid nodes have a group of their own: a row per type, in the shape and colour the map draws
+        // them in. Under a layer that colours them, they take the layer's classes and have no rows of their own.
+        if (!nodesColoured) {
+            const stations: MapLegendRow[] = []
+            for (const kind of NODE_KINDS) {
+                const [type, shape, , labelKey] = kind
+                const count = legendNodeCounts.get(type)
+                if (!count) {
+                    continue
+                }
+                stations.push({
+                    label: t(labelKey),
+                    shape,
+                    size: nodeSwatchSize(kind),
+                    color: `var(${nodeColorToken(type)})`,
+                    count,
+                })
+            }
+            out.push({
+                title: t("map.legend.stationsTitle"),
+                rows: stations,
+            })
+        }
 
         // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
         // tokens as the map layers above.
+        // The cables are listed from low to high voltage, like the grid nodes; their table is in drawing order.
         if (showNet && legendCableTypes.size) {
             out.push({
                 title: t("map.legend.netTitle"),
-                rows: CABLE_KINDS.filter(([type]) =>
-                    legendCableTypes.has(type),
-                ).map((kind) => ({
-                    label: t(kind[1]),
-                    shape: "line",
-                    color: `var(${cableToken(kind)})`,
-                })),
+                rows: CABLE_KINDS.filter(([type]) => legendCableTypes.has(type))
+                    .reverse()
+                    .map((kind) => ({
+                        label: t(kind[1]),
+                        shape: "line",
+                        color: `var(${cableToken(kind)})`,
+                    })),
             })
         }
         if (showCongestie && congestie) {
@@ -3387,7 +3432,34 @@
      button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
 <SunClock sun={sunNow} phase={sunLookNow.phase} />
 
-<!-- The attribution line, right under the layer button and right-aligned with it: "© OpenStreetMap © CARTO"
+<!-- The zoom buttons, in the map's bottom-right corner. They are drawn here and not by the map library, so
+     they grow with the rest of the page on a large screen. -->
+<div class="mapzoom">
+    <button
+        type="button"
+        data-testid="map-zoom-in"
+        title={t("map.zoom.in")}
+        aria-label={t("map.zoom.in")}
+        onclick={() => map?.zoomIn()}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6v12M6 12h12" />
+        </svg>
+    </button>
+    <button
+        type="button"
+        data-testid="map-zoom-out"
+        title={t("map.zoom.out")}
+        aria-label={t("map.zoom.out")}
+        onclick={() => map?.zoomOut()}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 12h12" />
+        </svg>
+    </button>
+</div>
+
+<!-- The attribution line, right under the zoom buttons and right-aligned with them: "© OpenStreetMap © CARTO"
      on the map basemap, the PDOK line on the aerial photo. The text comes from the map style itself (see
      refreshSources), so whatever MapLibre's own attribution control would show is what shows here; adding a
      source is one more `attribution:`, not a sentence to rewrite by hand. The full text is in the tooltip in
@@ -3713,19 +3785,67 @@
 {/if}
 
 <style>
+    /* Undoes the page zoom: the map stays sharp and shows more instead of bigger. */
     .map {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
+        zoom: calc(1 / var(--lux-ui-scale));
     }
     /* One number for "hangs under the header" — see --lux-header-offset in lux-tokens.css. */
     .readout-dock {
         top: var(--lux-header-offset);
     }
 
+    /* THE ZOOM BUTTONS: one upright pill in the brand teal with a white plus and minus, on top of the
+     attribution line and on the right edge of the visible map. */
+    .mapzoom {
+        position: absolute;
+        right: var(--lux-map-edge-right);
+        bottom: calc(
+            var(--lux-space-3) + var(--lux-map-attr-h) + var(--lux-space-1)
+        );
+        z-index: 12;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--lux-brand-teal);
+        border-radius: var(--lux-radius-full);
+        background: var(--lux-brand-teal);
+    }
+    .mapzoom button {
+        display: grid;
+        place-items: center;
+        width: var(--lux-map-zoom-btn);
+        height: var(--lux-map-zoom-btn);
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: #ffffff;
+        cursor: pointer;
+    }
+    .mapzoom button + button {
+        border-top: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    .mapzoom button:hover {
+        background: var(--lux-accent-fill-hover);
+    }
+    .mapzoom button:focus-visible {
+        outline: 2px solid var(--lux-focus);
+        outline-offset: -2px;
+    }
+    .mapzoom svg {
+        width: 12px;
+        height: 12px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+    }
+
     /* THE ATTRIBUTION LINE, along the bottom of the map: its right edge on the right edge of the visible
-     map, its bottom level with the rails. The layer button stands on top of it and shares that right edge.
+     map, its bottom level with the rails. The zoom buttons stand on top of it and share that right edge.
      Always one line — on a narrow map it ends in an ellipsis instead of wrapping, with the full text in the
      tooltip.
      The translucent plate keeps it legible on every basemap: the muted ink on the surface at 88%

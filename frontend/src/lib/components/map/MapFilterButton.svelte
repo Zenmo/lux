@@ -1,8 +1,8 @@
 <script lang="ts">
     // THE BUILDING SELECTION, as a button of its own on the map: top-left, right beside the scenario rail, with
     // the filter panel it opens hanging directly below it. What it opens is a way of picking buildings ON the
-    // map, so it sits on the map. A square in the same frame as the layer button in the bottom-right corner —
-    // white border, same rounding, same shadow — carrying only the funnel; the words are in its tooltip and name.
+    // map, so it sits on the map. A square with a white border, carrying only the funnel; the words are in
+    // its tooltip and name.
     //
     // Open is never colour alone: `aria-pressed`, the inverted fill with the accent ring, and — once something
     // is picked — the count badge on the corner.
@@ -92,8 +92,8 @@
         outline: 2px solid var(--lux-focus);
         outline-offset: 2px;
     }
-    /* Open: the fill inverts to the surface and the frame takes the accent ring the layer button gets when
-     open, so the state reads in greyscale too. */
+    /* Open: the fill inverts to the surface and the frame takes an accent ring, so the state reads in
+     greyscale too. */
     .mfb[aria-pressed="true"] {
         background: var(--lux-surface);
         color: var(--lux-accent-strong);

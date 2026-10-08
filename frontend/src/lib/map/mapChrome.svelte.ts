@@ -2,7 +2,7 @@
 //
 // Two things are computed inside MapView — it is the only component that knows how many buildings are
 // drawn, which classes are on the map and where the sun stands for THIS area — but shown elsewhere: the
-// LEGENDA rows, in the legend window at the map's top-right edge (MapLegendWindow.svelte,
+// LEGENDA rows, in the legend at the bottom centre of the map (MapDrawer.svelte,
 // rendered by App.svelte, a level above MapView), and the sun's day phase, on the play button in the top
 // bar. Both moved out of MapView's own markup on 27 July (Auke); the legend went from the top bar back
 // onto the map as a window of its own later.
@@ -25,6 +25,9 @@ export type MapLegendRow = {
     label: string
     /** 'square' (default) | 'dot' | 'ring' | 'line' | 'triangle' | 'diamond' — the shape cue, never colour alone */
     shape?: "square" | "dot" | "ring" | "line" | "triangle" | "diamond"
+    /** How much of its swatch the shape fills, from 0 to 1. Absent = all of it. It tells rows apart that
+     *  have the same shape and colour and differ only in size on the map. */
+    size?: number
     color?: string
     /** The colour of the outline the map draws around this shape, when that is not its fill colour. It also
      *  keeps a white swatch visible on a white panel. */

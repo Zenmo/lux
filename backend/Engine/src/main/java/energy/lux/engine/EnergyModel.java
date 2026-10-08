@@ -767,8 +767,6 @@ public class EnergyModel extends Agent {
     }
 
     public void f_runRapidSimulation() {
-        pauseSimulation();
-
         traceln(" ");
         traceln("*** Running headless simulation *** ");
         traceln(" ");

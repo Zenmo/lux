@@ -103,6 +103,42 @@
      That replaces the 64/72/76px literals the E0 audit found at 12 sites. */
 }
 
+/* ---- UI scale: on big windows the whole page zooms in steps, so the panels keep their share of the screen.
+        The map canvas undoes the zoom (MapView .map).
+        Inside the zoom, use --lux-window-w/-h instead of 100vw/100vh, and offsetWidth/offsetHeight instead of
+        getBoundingClientRect(); where screen px can't be avoided, divide by uiZoom(). ---- */
+html {
+    --lux-ui-scale: 1;
+    --lux-window-w: calc(100vw / var(--lux-ui-scale));
+    --lux-window-h: calc(100vh / var(--lux-ui-scale));
+    zoom: var(--lux-ui-scale);
+}
+/* Small text grows a px too, or it stays hard to read. html[data-theme] outranks the tokens' [data-theme]. */
+@media (min-width: 2048px) and (min-height: 1150px) {
+    html {
+        --lux-ui-scale: 1.1;
+    }
+    html[data-theme] {
+        --lux-text-xs: 13px;
+        --lux-text-sm: 14px;
+    }
+}
+@media (min-width: 2400px) and (min-height: 1350px) {
+    html {
+        --lux-ui-scale: 1.25;
+    }
+}
+@media (min-width: 3000px) and (min-height: 1700px) {
+    html {
+        --lux-ui-scale: 1.5;
+    }
+}
+@media (min-width: 3600px) and (min-height: 2000px) {
+    html {
+        --lux-ui-scale: 1.75;
+    }
+}
+
 /* ---- Base: the LUX root styling on the page (tokens.css .lux-root only applies bg/colour/font on .lux-root;
         <html data-theme> defines the token VALUES but not these, so apply them here once). ---- */
 @layer base {
@@ -111,7 +147,7 @@
     }
     body {
         margin: 0;
-        min-height: 100vh;
+        min-height: var(--lux-window-h);
         background: var(--lux-bg);
         color: var(--lux-text);
         font-family: var(--lux-font-body);

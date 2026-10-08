@@ -1,0 +1,17 @@
+// Resolve every resolvable configuration so Gradle downloads all dependency artifacts, including
+// application jars a plain `dependencies` report does not fetch. deploy/Containerfile uses this to
+// prime the Gradle layer cache; normal builds do not.
+
+allprojects {
+    tasks.register("resolveAllDependencies") {
+        doLast {
+            configurations.findAll { it.isCanBeResolved() }.each { configuration ->
+                try {
+                    configuration.resolve()
+                } catch (Exception e) {
+                    logger.lifecycle("Skipping ${configuration.name}: ${e.message}")
+                }
+            }
+        }
+    }
+}

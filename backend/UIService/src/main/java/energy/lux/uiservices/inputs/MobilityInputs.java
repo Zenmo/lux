@@ -1,13 +1,12 @@
 package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GCHouse;
-import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.temporary.LoaderRandom;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
+import energy.lux.uiservices.engineinterfaces.mobility.VehicleMixUtil;
 import energy.lux.uiservices.engineinterfaces.mobility.companies.*;
 import energy.lux.uiservices.engineinterfaces.mobility.households.*;
 import energy.lux.uiservices.engineinterfaces.mobility.region.*;
@@ -39,7 +38,7 @@ public class MobilityInputs {
             inputObjects.addAll(createHouseholdInputObjects(em));
         }
         if (!getCompanies(all).isEmpty()) {
-            inputObjects.addAll(createCompanyInputObjects(em));
+            inputObjects.addAll(createCompanyInputObjects());
         }
         if (!getNeighborhoods(all).isEmpty()) {
             inputObjects.addAll(createRegionInputObjects());
@@ -94,27 +93,26 @@ public class MobilityInputs {
         return inputObjects;
     }
 
-    private List<InputDef> createCompanyInputObjects(EnergyModel em) {
+    // Always created, because a company dashboard can add vehicles later. A page only shows while the companies
+    // in scope own vehicles it can act on.
+    private List<InputDef> createCompanyInputObjects() {
         List<InputDef> inputObjects = new ArrayList<>();
-        List<InputDef> companyVehicleTypeSliders = createCompanyVehicleTypeSliders(em);
-        inputObjects.addAll(companyVehicleTypeSliders);
+        inputObjects.add(shownWithFleet(new CompanySmartChargingCheckbox().getInputDefWithDescriptions(), null));
+        inputObjects.add(shownWithFleet(new CompanyMobilityReductionSlider().getInputDefWithDescriptions(), null));
+        for (InputDef d : createCompanyCarSliders()) {
+            inputObjects.add(shownWithFleet(d, OL_VehicleType.CAR));
+        }
+        for (InputDef d : createCompanyVanSliders()) {
+            inputObjects.add(shownWithFleet(d, OL_VehicleType.VAN));
+        }
+        for (InputDef d : createCompanyTruckSliders()) {
+            inputObjects.add(shownWithFleet(d, OL_VehicleType.TRUCK));
+        }
         return inputObjects;
     }
 
-    private List<InputDef> createCompanyVehicleTypeSliders(EnergyModel em) {
-        // One vehicle class, one condition: a project whose companies own no truck serves no truck sliders.
-        List<GCUtility> all = getCompanies(em.f_getAllGridConnections());
-        List<InputDef> sliders = new ArrayList<>();
-        if (hasCompanyVehicles(all, OL_VehicleType.CAR)) {
-            sliders.addAll(createCompanyCarSliders());
-        }
-        if (hasCompanyVehicles(all, OL_VehicleType.VAN)) {
-            sliders.addAll(createCompanyVanSliders());
-        }
-        if (hasCompanyVehicles(all, OL_VehicleType.TRUCK)) {
-            sliders.addAll(createCompanyTruckSliders());
-        }
-        return sliders;
+    private static InputDef shownWithFleet(InputDef d, OL_VehicleType type) {
+        return d.withShown((m, gcs) -> VehicleMixUtil.fleetSize(m, getActiveCompanies(gcs), type) > 0);
     }
 
     private List<InputDef> createCompanyCarSliders() {
@@ -148,17 +146,6 @@ public class MobilityInputs {
         for (GCHouse h : houses) {
             if (h.p_eigenOprit && !h.c_vehicleAssets.isEmpty()) {
                 return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasCompanyVehicles(List<GCUtility> companies, OL_VehicleType type) {
-        for (GCUtility gc : companies) {
-            for (I_Vehicle v : gc.c_vehicleAssets) {
-                if (v.getVehicleType() == type) {
-                    return true;
-                }
             }
         }
         return false;
