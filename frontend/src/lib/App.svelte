@@ -2225,6 +2225,9 @@
     // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
     // own numbers (see the `busy` prop below).
     let resultsPending = $state(false)
+    // Whether the results on screen were read while an energy hub was being put together. It is noted per
+    // read and kept with those results, so the heading still fits them while the next read is under way.
+    let resultsOfHubInMaking = $state(false)
     // Which scope the column reads. A single connection and a building total are the same charts over a
     // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
@@ -2283,10 +2286,12 @@
         }
         let cancelled = false
         resultsPending = true
+        const hubInMaking = untrack(() => hubSelectionMode)
         fetchScopedResultsData(scope)
             .then((result) => {
                 if (!cancelled) {
                     results = result
+                    resultsOfHubInMaking = hubInMaking
                 }
             })
             .catch((err) => {
@@ -3606,6 +3611,7 @@
                         highlightId={selectedGcId}
                         {unrun}
                         hubCoopId={coopId}
+                        hubSelecting={resultsOfHubInMaking}
                         scenarioName={scenarioNameOf(scenarioUUID)}
                         onportal={companyAvailable
                             ? () => (rightView = "company")
