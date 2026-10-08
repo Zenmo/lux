@@ -163,7 +163,7 @@
     }
 
     // ---- the tabs ------------------------------------------------------------------------------------------
-    const tabs = $derived(modeOptions())
+    const tabs = $derived(modeOptions(ctx))
     const isTabOn = (mode: ResultsMode): boolean =>
         panel !== "search" && committed.mode === mode
 
@@ -255,7 +255,7 @@
                 key: "chart",
                 dim: "chart",
                 label: t(DIM_WORD.chart),
-                opts: chartOptions(committed.mode).map((c) => ({
+                opts: chartOptions(committed.mode, ctx).map((c) => ({
                     id: c.id,
                     label: t(c.labelKey),
                     iconName: c.icon,
@@ -530,7 +530,9 @@
         if (!def || !def.available || !def.mode) {
             return false
         }
-        return reachableCharts(def.mode).some((c) => c.id === chartId)
+        return reachableCharts(def.mode, ctx.chartSelection).some(
+            (c) => c.id === chartId,
+        )
     }
     const searchItems = $derived.by<SearchItem[]>(() => {
         const items: SearchItem[] = []
@@ -538,7 +540,7 @@
             if (m.dead) {
                 continue
             }
-            for (const c of chartOptions(m.id)) {
+            for (const c of chartOptions(m.id, ctx)) {
                 if (c.dead) {
                     continue
                 }
@@ -573,10 +575,7 @@
             items.push({
                 label: t(h.labelKey),
                 type: tf("rc.search.typeKf", { where: t(h.whereKey) }),
-                iconName: chartIconOf(
-                    h.chart,
-                    chartById(h.chart)?.mode ?? sel.mode,
-                ),
+                iconName: chartIconOf(h.chart),
                 on:
                     committed.chart === h.chart
                     && (!h.view || committed.view === h.view)

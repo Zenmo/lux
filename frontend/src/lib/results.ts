@@ -3,9 +3,9 @@
 //     list is non-empty), in that order.
 //   • Energy always puts the profiles chart first.
 //
-// Everything below is data: screens are registry-driven, never hardcoded markup. A project overrides
-// `CHART_SELECTION` through `configureResults({ chartSelection })`. App.svelte calls it with the project's
-// selection, and again whenever another dataset opens, since a dataset can have a selection of its own.
+// Everything below is data: screens are registry-driven, never hardcoded markup. A project's own selection
+// is passed in rather than stored here. App.svelte resolves it with `resolveChartSelection` and puts it on
+// the `DimCtx` the results menu already carries, so it can change when the open dataset does.
 //
 // `available` marks whether the engine already serializes data for that chart; charts that don't yet render
 // an honest "no data yet" state instead. This file is the single source of truth for what the panel shows.
@@ -161,32 +161,30 @@ export const CHARTS: readonly ChartDef[] = [
 ] as const
 
 /** Which charts each mode offers, in the order the menu shows them. */
-const DEFAULT_CHART_SELECTION: Readonly<
-    Record<ResultsMode, readonly string[]>
-> = {
+export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
     economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
     sustainability: ["co2"],
 } as const
 
-export let CHART_SELECTION: Readonly<Record<ResultsMode, readonly string[]>> =
-    DEFAULT_CHART_SELECTION
-
 /** Which charts each category offers, in menu order. A category with an empty list is hidden. */
 export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
 
-export interface ConfigureResultsOptions {
-    chartSelection?: ChartSelection
-}
+/** A selection with every category filled in, which is what the menu reads. */
+export type ResolvedChartSelection = Readonly<
+    Record<ResultsMode, readonly string[]>
+>
 
-/** Merges a project's chart-selection override onto the defaults (full replacement per mode) and
- *  invalidates the memoised caches. */
-export function configureResults(options: ConfigureResultsOptions = {}): void {
-    CHART_SELECTION = {
-        ...DEFAULT_CHART_SELECTION,
-        ...(options.chartSelection || {}),
-    }
-    chartCache.clear()
+/**
+ * Merge a project's selection onto the defaults, per category. A category the project names replaces the
+ * default; one it leaves out keeps it. [perDataset] beats [base] the same way, so a project can set one
+ * selection for itself and a different one for a single dataset.
+ */
+export function resolveChartSelection(
+    base: ChartSelection | undefined,
+    perDataset: ChartSelection | undefined,
+): ResolvedChartSelection {
+    return { ...DEFAULT_CHART_SELECTION, ...base, ...perDataset }
 }
 
 const byId: ReadonlyMap<string, ChartDef> = new Map(
@@ -241,25 +239,43 @@ export function chartsNotApplicable(
  *     thrown, so a bad id can't blank the screen;
  *  2. Energy puts 'profielen' first.
  */
-const chartCache = new Map<ResultsMode, readonly ChartDef[]>()
 const MODE_TRACE_NAME: Readonly<Record<ResultsMode, string>> = {
     energy: "Energy",
     economic: "Economic",
     sustainability: "Sustainability",
 }
 
-function build(mode: ResultsMode): readonly ChartDef[] {
+/** Report a bad id once instead of on every read. The menu resolves its charts again whenever the
+ *  selection or the scope changes, which would otherwise fill the console with the same line. */
+const reportBadId = (() => {
+    const reported = new Set<string>()
+    return (id: string, message: string): void => {
+        if (reported.has(id)) {
+            return
+        }
+        reported.add(id)
+        console.error(message)
+    }
+})()
+
+/** Every chart of a mode that the menu offers. */
+export function reachableCharts(
+    mode: ResultsMode,
+    selection: ResolvedChartSelection,
+): readonly ChartDef[] {
     const out: ChartDef[] = []
-    for (const id of CHART_SELECTION[mode] ?? []) {
+    for (const id of selection[mode] ?? []) {
         const def = byId.get(id)
         if (!def) {
-            console.error(
+            reportBadId(
+                id,
                 `Selected chart "${id}" does not exist in the chart registry`,
             )
             continue
         }
         if (def.mode !== mode) {
-            console.error(
+            reportBadId(
+                id,
                 `Selected chart for ${MODE_TRACE_NAME[mode]} charts found that is not a ${MODE_TRACE_NAME[mode]} Chart: ${id}`,
             )
             continue
@@ -281,33 +297,29 @@ function build(mode: ResultsMode): readonly ChartDef[] {
     return out
 }
 
-/** Every chart of a mode that the menu offers. */
-export function reachableCharts(mode: ResultsMode): readonly ChartDef[] {
-    // Memoised: the selection is static and only needs computing once.
-    let charts = chartCache.get(mode)
-    if (!charts) {
-        charts = build(mode)
-        chartCache.set(mode, charts)
-    }
-    return charts
-}
-
 /**
  * Which category tabs the menu shows, in add-order: Energy always, Economic and Sustainability only
  * when their chart list is non-empty — an unserved mode simply doesn't appear.
  */
-export function activeModes(): readonly ModeDef[] {
+export function activeModes(
+    selection: ResolvedChartSelection,
+): readonly ModeDef[] {
     return MODES.filter(
-        (mode) => mode.id === "energy" || reachableCharts(mode.id).length > 0,
+        (mode) =>
+            mode.id === "energy"
+            || reachableCharts(mode.id, selection).length > 0,
     )
 }
 
 /** How many charts of a mode already have engine data, out of how many the user can reach. */
-export function availableCount(mode: ResultsMode): {
+export function availableCount(
+    mode: ResultsMode,
+    selection: ResolvedChartSelection,
+): {
     available: number
     total: number
 } {
-    const all = reachableCharts(mode)
+    const all = reachableCharts(mode, selection)
     return {
         available: all.filter((chart) => chart.available).length,
         total: all.length,

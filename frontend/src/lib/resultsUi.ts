@@ -5,6 +5,7 @@
 
 import { storeTotalAssetFlows } from "./charts.js"
 import { servedPeriodIds } from "./resultsData"
+import type { ResolvedChartSelection } from "./results"
 import type { DimCtx } from "./resultsBar"
 import { t, type LabelKey } from "./i18n/labels"
 import type { ResultsData } from "lux-shared"
@@ -58,10 +59,14 @@ export function nodeTypeName(code: string): string {
     return t(NODE_TYPE_KEY[code] ?? "scope.nodeType.fallback")
 }
 
-/** The `DimCtx` every selector call needs, read off one payload. One place, so the bar and the picture in
-    front of it can never be resolving a selection against different context. */
-export function ctxOf(data: ResultsView): DimCtx {
+/** The `DimCtx` every selector call needs, from one payload and the project's chart selection. One place,
+    so the bar and the chart in front of it always resolve against the same context. */
+export function ctxOf(
+    data: ResultsView,
+    chartSelection: ResolvedChartSelection,
+): DimCtx {
     return {
+        chartSelection,
         ecCarriers: (data.costs?.energy?.carriers ?? []).map((c) => c.carrier),
         co2Carriers: (data.co2?.carriers ?? []).map((c) => c.carrier),
         fullYear:
