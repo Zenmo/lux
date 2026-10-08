@@ -33,7 +33,8 @@ export interface ChartInfo extends InfoText {
  * The info for what the card is showing: the most specific entry wins, so a view can have its own text and
  * every other view of the chart falls back to the chart-level entry. Keys are `chart`, `chart.carrier`,
  * `chart.page`, `chart.page.period`; `page` is the view when the chart has no pages (same rule as ChartView's
- * `profPage`). The carrier key is for charts where the carrier, not a view, changes what is drawn.
+ * `profPage`). The carrier key is for charts where the carrier, not a view, changes what is drawn. It is
+ * looked up first, so such a carrier keeps its own text in every view and period.
  */
 export function chartInfoFor(sel: {
     chart: string
@@ -44,9 +45,9 @@ export function chartInfoFor(sel: {
 }): ChartInfo | undefined {
     const page = sel.page ?? sel.view
     const keys = [
+        sel.carrier ? `${sel.chart}.${sel.carrier}` : null,
         page && sel.period ? `${sel.chart}.${page}.${sel.period}` : null,
         page ? `${sel.chart}.${page}` : null,
-        sel.carrier ? `${sel.chart}.${sel.carrier}` : null,
         sel.chart,
     ]
     for (const key of keys) {
@@ -158,6 +159,11 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         what: "info.profielen.consprod.pdFeedin.what",
         purpose: "info.profielen.consprod.pdFeedin.purpose",
         read: "info.profielen.consprod.pd.read",
+    },
+    "profielen.ALL": {
+        what: "info.profielen.all.what",
+        purpose: "info.profielen.all.purpose",
+        read: "info.profielen.all.read",
     },
     aansluitingen: {
         what: "info.aansluitingen.what",

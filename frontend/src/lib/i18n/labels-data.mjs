@@ -1181,8 +1181,8 @@ export const LABELS = {
         en: "The top bar is consumption and the bottom bar is production. Each part is one asset category, the same categories as in the Profiles chart. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.heat.what": {
-        nl: "De totale warmtevraag van de huidige selectie over het jaar, en waardoor die wordt gedekt.",
-        en: "The total heat demand of the current selection over the year, and what supplies it.",
+        nl: "De totale warmtevraag van de huidige selectie in de gekozen periode, en waardoor die wordt gedekt.",
+        en: "The total heat demand of the current selection in the chosen period, and what supplies it.",
     },
     "info.aansluitingen.heat.purpose": {
         nl: "Gebruik deze grafiek om te zien hoeveel warmte de selectie in totaal nodig heeft, waarvoor die warmte wordt gebruikt en waar ze vandaan komt.",
@@ -1193,8 +1193,8 @@ export const LABELS = {
         en: "The top bar is the heat demand, split into for example space heating, hot water and losses such as those of gas burners. The bottom bar is the sources that fulfil the demand, for example gas, electricity for heat pumps and heat from the surroundings. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.all.what": {
-        nl: "De totale import en export van de huidige selectie over het jaar, per energiedrager.",
-        en: "The total import and export of the current selection over the year, per energy carrier.",
+        nl: "De totale import en export van de huidige selectie in de gekozen periode, per energiedrager.",
+        en: "The total import and export of the current selection in the chosen period, per energy carrier.",
     },
     "info.aansluitingen.all.purpose": {
         nl: "Gebruik deze grafiek om de totalen te zien van wat de selectie importeert en exporteert, over alle energiedragers zoals elektriciteit, gas, diesel en waterstof.",
@@ -1399,6 +1399,18 @@ export const LABELS = {
     "info.profielen.consprod.dWinter.purpose": {
         nl: "Gebruik deze grafiek om een typische winterdag van dichtbij te bekijken. Het is steeds dezelfde week, zodat je scenario's consistent kunt vergelijken. Voor de netto netbelasting gebruik je de weergave Import/Export van dezelfde dag. Voor seizoenspatronen over het hele jaar gebruik je de Jaarweergave.",
         en: "Use this chart to take a closer look at a typical winter day. It always comes from the same week, so you can compare scenarios consistently. For the net grid load, use the Import/Export view of the same day. For seasonal patterns over the whole year, use the Year view.",
+    },
+    "info.profielen.all.what": {
+        nl: "Verbruik en productie van alle energiedragers in de gekozen periode, opgestapeld per assetcategorie en per energiedrager.",
+        en: "Consumption and production of all energy carriers in the chosen period, stacked by asset category and by energy carrier.",
+    },
+    "info.profielen.all.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe elektriciteit zich verhoudt tot de andere energiedragers, zoals gas, diesel en waterstof, en wanneer elk daarvan wordt gebruikt of geproduceerd. Voor alleen elektriciteit of de netto netbelasting kies je de energiedrager Elektriciteit. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
+        en: "Use this chart to see how electricity compares to the other energy carriers, such as gas, diesel and hydrogen, and when each of them is used or produced. For electricity only, or for the net grid load, choose the energy carrier Electricity. For the totals per energy carrier, use Totals, All energy carriers.",
+    },
+    "info.profielen.all.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels. Elektriciteit is opgedeeld per assetcategorie, met één kleur per categorie. Daarbovenop staat één band per andere energiedrager, en warmte uit het warmtenet of van zonnecollectoren. Over het jaar toont de grafiek daggemiddelden; in een week of op een dag kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks. Electricity is split by asset category, with one colour per category. On top of it there is one band per other energy carrier, and heat from district heating or from solar collectors. Over the year the chart shows daily averages; in a week or on a day it shows 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.what": {
         nl: "Energietotalen van de huidige selectie, weergegeven als balken.",
