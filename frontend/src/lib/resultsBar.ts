@@ -4,6 +4,7 @@ import {
     availableCount,
     chartById,
     reachableCharts,
+    type ResolvedChartSelection,
     type ResultsMode,
 } from "./results"
 
@@ -32,6 +33,9 @@ export interface DimCtx {
     co2Carriers: readonly string[] // active CO2 carriers off the payload
     fullYear: boolean // run covers >= 8760 h
     storeTotalAssetFlows: boolean
+    /** Which charts this screen offers. Part of the context because a dataset can carry a selection of
+     *  its own, so it changes while the app runs. */
+    chartSelection: ResolvedChartSelection
     /**
      * THE SCOPE'S OWN CARRIER, when it meters exactly one — a grid node, which is either an electricity node
      * or a heat node. Null at every scope that spans carriers, which is every other one.
@@ -687,11 +691,13 @@ export function ensure(raw: Sel, context: DimCtx): Sel {
     const def = chartById(selection.chart)
     if (
         !def
-        || !reachableCharts(selection.mode).some(
+        || !reachableCharts(selection.mode, context.chartSelection).some(
             (chart) => chart.id === selection.chart,
         )
     ) {
-        selection.chart = reachableCharts(selection.mode)[0]?.id ?? "profielen"
+        selection.chart =
+            reachableCharts(selection.mode, context.chartSelection)[0]?.id
+            ?? "profielen"
     }
     selection.carrier = resolveCarrier(selection, context)
     selection.view = resolveView(selection, context)
@@ -709,16 +715,16 @@ export function pick(
 ): Sel {
     const next: Sel = { ...selection }
     if (dimension === "mode") {
-        if (!modeAvailable(id as ResultsMode)) {
+        if (!modeAvailable(id as ResultsMode, context)) {
             return selection
         }
         next.mode = id as ResultsMode
         if (
-            !reachableCharts(next.mode).some(
+            !reachableCharts(next.mode, context.chartSelection).some(
                 (chart) => chart.id === next.chart && chart.available,
             )
         ) {
-            next.chart = firstAvailableChart(next.mode)
+            next.chart = firstAvailableChart(next.mode, context)
             next.period = null
         }
     } else if (dimension === "chart") {
@@ -791,8 +797,8 @@ export function returnToMode(
     const lastChartThere =
         last != null
         && last.mode === mode
-        && modeAvailable(mode)
-        && reachableCharts(mode).some(
+        && modeAvailable(mode, context)
+        && reachableCharts(mode, context.chartSelection).some(
             (chart) => chart.id === last.chart && chart.available,
         )
     return lastChartThere
@@ -832,34 +838,40 @@ export function pickViewPage(
     return pageId == null ? next : pickPage(pageId, next, context)
 }
 
-export function modeAvailable(mode: ResultsMode): boolean {
-    return availableCount(mode).available > 0
+export function modeAvailable(mode: ResultsMode, context: DimCtx): boolean {
+    return availableCount(mode, context.chartSelection).available > 0
 }
-export function firstAvailableChart(mode: ResultsMode): string {
-    const list = reachableCharts(mode)
+export function firstAvailableChart(
+    mode: ResultsMode,
+    context: DimCtx,
+): string {
+    const list = reachableCharts(mode, context.chartSelection)
     return (list.find((chart) => chart.available) ?? list[0])?.id ?? "profielen"
 }
-export function modeOptions(): Array<{
+export function modeOptions(context: DimCtx): Array<{
     id: ResultsMode
     labelKey: LabelKey
     icon: string
     dead: boolean
 }> {
-    return activeModes().map((mode) => ({
+    return activeModes(context.chartSelection).map((mode) => ({
         id: mode.id,
         labelKey: mode.labelKey,
         icon: MODE_ICON[mode.id],
-        dead: !modeAvailable(mode.id),
+        dead: !modeAvailable(mode.id, context),
     }))
 }
 // A chart the current scope cannot answer stays clickable. The chart area then says what to select.
-export function chartOptions(mode: ResultsMode): Array<{
+export function chartOptions(
+    mode: ResultsMode,
+    context: DimCtx,
+): Array<{
     id: string
     labelKey: LabelKey
     icon: string
     dead: boolean
 }> {
-    return reachableCharts(mode).map((chart) => ({
+    return reachableCharts(mode, context.chartSelection).map((chart) => ({
         id: chart.id,
         labelKey: chart.labelKey,
         icon: CHART_ICON[chart.id] ?? "totals",
