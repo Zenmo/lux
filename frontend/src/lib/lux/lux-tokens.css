@@ -151,13 +151,14 @@
     );
 
     /* The controls that sit ON the map, named because the windows around them have to keep clear:
-     the filter button in the top-left corner and the layer button in the bottom-right corner.
+     the filter button in the top-left corner and the zoom buttons in the bottom-right corner.
      The top row stands level with the rails; on a window narrower than 1280px the centred Calculate bar can
      reach the corners, so there it steps down with the other windows while the bar is on screen (see the
      media queries at the end of this block). */
     --lux-map-control: 44px;
-    --lux-map-layer-btn: 72px;
-    /* The attribution line along the bottom of the map. The layer button stands on top of it. */
+    --lux-map-zoom-btn: 24px;
+    /* The attribution line along the bottom of the map. The zoom buttons and the drawer with the layers and
+     the legend stand on top of it. */
     --lux-map-attr-h: 18px;
     --lux-map-controls-top: var(--lux-header-gap);
     /* The right edge of the visible map: one gutter left of the results rail. Below lg the app stacks and
@@ -370,18 +371,20 @@
     --lux-accent-subtle: rgba(0, 126, 132, 0.2); /* selectie-achtergrond */
     --lux-accent-border: rgba(58, 172, 177, 0.45);
 
-    /* Building types of the DEFAULT map layer (lib/map/buildingTypes.ts): three teal shades whose contrast
-     against the basemap rises from house to generic company to detailed company, in both themes, so they
-     stay apart on lightness alone. A building holding both houses and companies is amber: no fourth teal
-     fits between the three, so it differs in hue, and its lightness sits halfway between house and
-     generic company. The legend adds the name and the count. Measured as the map paints them, at 0.62
-     fill opacity over the dark raster #0a0d12: 2.21 / 3.90 / 6.51:1 for the teal shades and 3.07:1 for
-     amber; the closest teal pair is 1.67:1, and all four stay at least 58.7 apart for a deuteranope or a
-     protanope. */
-    --lux-map-building-house: #007e84;
-    --lux-map-building-generic-company: #4dbcc0;
-    --lux-map-building-detailed-company: #c2f2f0;
+    /* Building types of the DEFAULT map layer (lib/map/buildingTypes.ts): three shades of sky blue whose
+     contrast against the basemap rises from house to generic company to detailed company, in both themes,
+     so they stay apart on lightness alone. A building holding both houses and companies is amber: no
+     fourth blue fits between the three, so it differs in hue, and its lightness sits halfway between
+     house and generic company. The legend adds the name and the count. Measured as the map paints them,
+     at 0.62 fill opacity over the dark raster #0a0d12: 2.20 / 3.91 / 6.49:1 for the blue shades and
+     3.07:1 for amber; the closest blue pair is 1.66:1, and all four stay at least 54.4 apart for a
+     deuteranope or a protanope. The outline of the buildings is the same blue, a step lighter than the
+     middle shade. */
+    --lux-map-building-house: #2876aa;
+    --lux-map-building-generic-company: #69b4e7;
+    --lux-map-building-detailed-company: #d3ecfe;
     --lux-map-building-mixed: #db7c00;
+    --lux-map-building-line: #7cbfef;
 
     --lux-highlight: #fcc200;
     --lux-highlight-subtle: rgba(252, 194, 0, 0.14);
@@ -613,13 +616,15 @@
     --lux-on-accent: #ffffff; /* zie dark-blok: één plek beslist wit-op-accent (4.86:1) */
 
     /* Building types of the DEFAULT map layer, in the same order as in dark, so on the light raster #dfe4ea
-     the teal shades darken; amber again sits halfway between house and generic company in lightness. At
-     0.62 fill opacity: 1.24 / 2.24 / 3.96:1 for the teal shades and 1.61:1 for amber; the closest teal
-     pair is 1.77:1, and all four stay at least 75.6 apart for a deuteranope or a protanope. */
-    --lux-map-building-house: #84cdcf;
-    --lux-map-building-generic-company: #007e84;
-    --lux-map-building-detailed-company: #002f32;
+     the blue shades darken; amber again sits halfway between house and generic company in lightness. At
+     0.62 fill opacity: 1.24 / 2.24 / 3.95:1 for the blue shades and 1.61:1 for amber; the closest blue
+     pair is 1.76:1, and all four stay at least 81.7 apart for a deuteranope or a protanope. The outline
+     of the buildings is the middle shade. */
+    --lux-map-building-house: #92c7eb;
+    --lux-map-building-generic-company: #2574a8;
+    --lux-map-building-detailed-company: #052c47;
     --lux-map-building-mixed: #eb8500;
+    --lux-map-building-line: #2574a8;
 
     /* highlight was #a87c00 — measured 3.79:1 on --lux-surface, the 6th and last AA failure the E0
      audit listed. Darkened one step, same hue; measured now: 4.83 surface-2 / 5.14 bg / 5.61 surface. */

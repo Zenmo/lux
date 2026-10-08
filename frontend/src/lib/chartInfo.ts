@@ -1,9 +1,9 @@
-// Register for the ⓘ info popovers: which chart owns which three string-table rows —
-//   what   — one sentence: WHAT the chart shows.
-//   read   — HOW you read it (axes, signs, definitions).
-//   source — where the data comes from and what is faithful vs reconstructed.
-// The actual texts live in `lib/i18n/labels-data.mjs` under `info.<chart>.what|read|source`, resolved via
-// `t()` in InfoPopover.svelte. They describe mechanically what the code does, without physics interpretation.
+// Register for the ⓘ info popovers: which chart (view) owns which string-table rows —
+//   what    — one sentence: WHAT the chart shows.
+//   purpose — which question to use it for, and which view answers the ones it does not.
+//   read    — HOW you read it (axes, signs, controls).
+// The actual texts live in `lib/i18n/labels-data.mjs` under `info.<key>.what|purpose|read`, resolved via
+// `t()` in InfoPopover.svelte. Where the data comes from and what is reconstructed is documentation, not user text.
 
 import type { LabelKey } from "./i18n/labels.js"
 
@@ -17,66 +17,238 @@ import type { LabelKey } from "./i18n/labels.js"
  */
 export interface InfoText {
     readonly what: string
-    readonly read: string
-    readonly source: string
+    /** Which question this chart answers, and which other view answers the ones it does not. */
+    readonly purpose?: string
+    readonly read?: string
 }
 
 /** The registry's own rows: every one of them IS a row name, and that stays checked. */
 export interface ChartInfo extends InfoText {
     readonly what: LabelKey
-    readonly read: LabelKey
-    readonly source: LabelKey
+    readonly purpose?: LabelKey
+    readonly read?: LabelKey
+}
+
+/**
+ * The info for what the card is showing: the most specific entry wins, so a view can have its own text and
+ * every other view of the chart falls back to the chart-level entry. Keys are `chart`, `chart.carrier`,
+ * `chart.page`, `chart.page.period`; `page` is the view when the chart has no pages (same rule as ChartView's
+ * `profPage`). The carrier key is for charts where the carrier, not a view, changes what is drawn.
+ */
+export function chartInfoFor(sel: {
+    chart: string
+    view: string | null
+    page: string | null
+    period: string | null
+    carrier: string | null
+}): ChartInfo | undefined {
+    const page = sel.page ?? sel.view
+    const keys = [
+        page && sel.period ? `${sel.chart}.${page}.${sel.period}` : null,
+        page ? `${sel.chart}.${page}` : null,
+        sel.carrier ? `${sel.chart}.${sel.carrier}` : null,
+        sel.chart,
+    ]
+    for (const key of keys) {
+        const info = key ? CHART_INFO[key] : undefined
+        if (info) {
+            return info
+        }
+    }
+    return undefined
 }
 
 export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
-    kpiSummary: {
-        what: "info.kpiSummary.what",
-        read: "info.kpiSummary.read",
-        source: "info.kpiSummary.source",
+    "profielen.consprod.jaar": {
+        what: "info.profielen.consprod.jaar.what",
+        purpose: "info.profielen.consprod.jaar.purpose",
+        read: "info.profielen.consprod.jaar.read",
     },
-    profielen: {
-        what: "info.profielen.what",
-        read: "info.profielen.read",
-        source: "info.profielen.source",
+    "profielen.imexp.jaar": {
+        what: "info.profielen.imexp.jaar.what",
+        purpose: "info.profielen.imexp.jaar.purpose",
+        read: "info.profielen.imexp.jaar.read",
+    },
+    "profielen.imexp.pwOfftake": {
+        what: "info.profielen.imexp.pwOfftake.what",
+        purpose: "info.profielen.imexp.pwOfftake.purpose",
+        read: "info.profielen.imexp.pw.read",
+    },
+    "profielen.imexp.pwFeedin": {
+        what: "info.profielen.imexp.pwFeedin.what",
+        purpose: "info.profielen.imexp.pwFeedin.purpose",
+        read: "info.profielen.imexp.pw.read",
+    },
+    "profielen.imexp.pdOfftake": {
+        what: "info.profielen.imexp.pdOfftake.what",
+        purpose: "info.profielen.imexp.pdOfftake.purpose",
+        read: "info.profielen.imexp.pd.read",
+    },
+    "profielen.imexp.pdFeedin": {
+        what: "info.profielen.imexp.pdFeedin.what",
+        purpose: "info.profielen.imexp.pdFeedin.purpose",
+        read: "info.profielen.imexp.pd.read",
+    },
+    "profielen.imexp.wZomer": {
+        what: "info.profielen.imexp.wZomer.what",
+        purpose: "info.profielen.imexp.wZomer.purpose",
+        read: "info.profielen.imexp.w.read",
+    },
+    "profielen.imexp.wWinter": {
+        what: "info.profielen.imexp.wWinter.what",
+        purpose: "info.profielen.imexp.wWinter.purpose",
+        read: "info.profielen.imexp.w.read",
+    },
+    "profielen.imexp.dZomer": {
+        what: "info.profielen.imexp.dZomer.what",
+        purpose: "info.profielen.imexp.dZomer.purpose",
+        read: "info.profielen.imexp.d.read",
+    },
+    "profielen.imexp.dWinter": {
+        what: "info.profielen.imexp.dWinter.what",
+        purpose: "info.profielen.imexp.dWinter.purpose",
+        read: "info.profielen.imexp.d.read",
+    },
+    "profielen.consprod.live": {
+        what: "info.profielen.consprod.live.what",
+        purpose: "info.profielen.consprod.live.purpose",
+        read: "info.profielen.consprod.live.read",
+    },
+    "profielen.imexp.live": {
+        what: "info.profielen.imexp.live.what",
+        purpose: "info.profielen.imexp.live.purpose",
+        read: "info.profielen.imexp.live.read",
+    },
+    "profielen.consprod.pwOfftake": {
+        what: "info.profielen.consprod.pwOfftake.what",
+        purpose: "info.profielen.consprod.pwOfftake.purpose",
+        read: "info.profielen.consprod.pw.read",
+    },
+    "profielen.consprod.pwFeedin": {
+        what: "info.profielen.consprod.pwFeedin.what",
+        purpose: "info.profielen.consprod.pwFeedin.purpose",
+        read: "info.profielen.consprod.pw.read",
+    },
+    "profielen.consprod.pdOfftake": {
+        what: "info.profielen.consprod.pdOfftake.what",
+        purpose: "info.profielen.consprod.pdOfftake.purpose",
+        read: "info.profielen.consprod.pd.read",
+    },
+    "profielen.consprod.wZomer": {
+        what: "info.profielen.consprod.wZomer.what",
+        purpose: "info.profielen.consprod.wZomer.purpose",
+        read: "info.profielen.consprod.w.read",
+    },
+    "profielen.consprod.wWinter": {
+        what: "info.profielen.consprod.wWinter.what",
+        purpose: "info.profielen.consprod.wWinter.purpose",
+        read: "info.profielen.consprod.w.read",
+    },
+    "profielen.consprod.dZomer": {
+        what: "info.profielen.consprod.dZomer.what",
+        purpose: "info.profielen.consprod.dZomer.purpose",
+        read: "info.profielen.consprod.d.read",
+    },
+    "profielen.consprod.dWinter": {
+        what: "info.profielen.consprod.dWinter.what",
+        purpose: "info.profielen.consprod.dWinter.purpose",
+        read: "info.profielen.consprod.d.read",
+    },
+    "profielen.consprod.pdFeedin": {
+        what: "info.profielen.consprod.pdFeedin.what",
+        purpose: "info.profielen.consprod.pdFeedin.purpose",
+        read: "info.profielen.consprod.pd.read",
     },
     aansluitingen: {
         what: "info.aansluitingen.what",
         read: "info.aansluitingen.read",
-        source: "info.aansluitingen.source",
     },
-    netbelasting: {
-        what: "info.netbelasting.what",
-        read: "info.netbelasting.read",
-        source: "info.netbelasting.source",
+    "aansluitingen.selfcons.jaar": {
+        what: "info.aansluitingen.selfcons.jaar.what",
+        purpose: "info.aansluitingen.selfcons.jaar.purpose",
+        read: "info.aansluitingen.selfcons.jaar.read",
     },
-    co2: {
-        what: "info.co2.what",
-        read: "info.co2.read",
-        source: "info.co2.source",
+    "aansluitingen.apparaten.jaar": {
+        what: "info.aansluitingen.apparaten.jaar.what",
+        purpose: "info.aansluitingen.apparaten.jaar.purpose",
+        read: "info.aansluitingen.apparaten.jaar.read",
     },
-    energyCosts: {
-        what: "info.energyCosts.what",
-        read: "info.energyCosts.read",
-        source: "info.energyCosts.source",
+    "aansluitingen.HEAT": {
+        what: "info.aansluitingen.heat.what",
+        purpose: "info.aansluitingen.heat.purpose",
+        read: "info.aansluitingen.heat.read",
     },
-    capexOpex: {
-        what: "info.capexOpex.what",
-        read: "info.capexOpex.read",
-        source: "info.capexOpex.source",
+    "aansluitingen.ALL": {
+        what: "info.aansluitingen.all.what",
+        purpose: "info.aansluitingen.all.purpose",
+        read: "info.aansluitingen.all.read",
     },
-    connectionCosts: {
-        what: "info.connectionCosts.what",
-        read: "info.connectionCosts.read",
-        source: "info.connectionCosts.source",
+    "netbelasting.duurkromme.jaar": {
+        what: "info.netbelasting.duurkromme.jaar.what",
+        purpose: "info.netbelasting.duurkromme.jaar.purpose",
+        read: "info.netbelasting.duurkromme.jaar.read",
     },
-    totalCosts: {
-        what: "info.totalCosts.what",
-        read: "info.totalCosts.read",
-        source: "info.totalCosts.source",
+    // The week around the highest offtake and the week around the highest feed-in: what the period draws today.
+    "netbelasting.duurkromme.seizoen": {
+        what: "info.netbelasting.duurkromme.seizoen.what",
+        purpose: "info.netbelasting.duurkromme.seizoen.purpose",
+        read: "info.netbelasting.duurkromme.seizoen.read",
+    },
+    // Not a period yet: the fixed summer and winter week variant. Rename the key to the period id it gets.
+    "netbelasting.duurkromme.seizoenTypisch": {
+        what: "info.netbelasting.duurkromme.seizoenTypisch.what",
+        purpose: "info.netbelasting.duurkromme.seizoenTypisch.purpose",
+        read: "info.netbelasting.duurkromme.seizoenTypisch.read",
+    },
+    "netbelasting.duurkromme.dagnacht": {
+        what: "info.netbelasting.duurkromme.dagnacht.what",
+        purpose: "info.netbelasting.duurkromme.dagnacht.purpose",
+        read: "info.netbelasting.duurkromme.dagnacht.read",
+    },
+    "netbelasting.duurkromme.weekweekend": {
+        what: "info.netbelasting.duurkromme.weekweekend.what",
+        purpose: "info.netbelasting.duurkromme.weekweekend.purpose",
+        read: "info.netbelasting.duurkromme.weekweekend.read",
+    },
+    // The heatmap has no guide yet: the chart is still being built.
+    "netbelasting.heatmap": {
+        what: "info.netbelasting.heatmap.what",
+        purpose: "info.netbelasting.heatmap.purpose",
     },
     sankey: {
         what: "info.sankey.what",
+        purpose: "info.sankey.purpose",
         read: "info.sankey.read",
-        source: "info.sankey.source",
     },
+    energyCosts: {
+        what: "info.energyCosts.what",
+        purpose: "info.energyCosts.purpose",
+        read: "info.energyCosts.read",
+    },
+    // CAPEX has no guide yet: the chart is not ported.
+    capexOpex: {
+        what: "info.capexOpex.what",
+        purpose: "info.capexOpex.purpose",
+    },
+    connectionCosts: {
+        what: "info.connectionCosts.what",
+        purpose: "info.connectionCosts.purpose",
+        read: "info.connectionCosts.read",
+    },
+    totalCosts: {
+        what: "info.totalCosts.what",
+        purpose: "info.totalCosts.purpose",
+        read: "info.totalCosts.read",
+    },
+    "co2.maand": {
+        what: "info.co2.maand.what",
+        purpose: "info.co2.maand.purpose",
+        read: "info.co2.maand.read",
+    },
+    "co2.verdeling": {
+        what: "info.co2.verdeling.what",
+        purpose: "info.co2.verdeling.purpose",
+        read: "info.co2.verdeling.read",
+    },
+    // No entry on purpose: the Key figures chart (kpiSummary) is not in the MVP.
 }

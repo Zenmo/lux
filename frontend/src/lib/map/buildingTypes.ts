@@ -29,6 +29,9 @@ export const BUILDING_TYPE_TOKENS: Readonly<Record<BuildingType, LuxToken>> = {
 /** A building with neither a house nor a company connection in it. */
 export const OTHER_BUILDING_TOKEN: LuxToken = "--lux-map-other"
 
+/** The outline of every building, whatever its type. */
+export const BUILDING_LINE_TOKEN: LuxToken = "--lux-map-building-line"
+
 export const BUILDING_TYPE_LABEL_KEYS: Readonly<
     Record<BuildingType, LabelKey>
 > = {

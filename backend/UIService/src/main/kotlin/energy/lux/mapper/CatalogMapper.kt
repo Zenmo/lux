@@ -27,9 +27,8 @@ object CatalogMapper {
      * collective page. The household pages are left out, including "Publieke laadpalen", which is a
      * household page even though it is about public chargers.
      *
-     * This is a fixed list. It is not measured against the hub's connections, so it does not bring back the
-     * per-request presence check that once forced a second catalogue. Which sliders EXIST is still settled
-     * once, when the model is loaded.
+     * Which sliders EXIST is settled once, when the model is loaded. Inputs with a `shown` check can still
+     * drop out per scope, see [toResponse].
      */
     private val ENERGY_HUB_GROUPS = setOf(
         "el_companies",
@@ -89,11 +88,14 @@ object CatalogMapper {
         val groupOrder = if (energyHub) GROUP_ORDER.filter { it.id in ENERGY_HUB_GROUPS } else GROUP_ORDER
         // Bucket the inputs by their group id, preserving first-seen order within a group. Which inputs
         // there ARE was settled when the catalogue was built (f_initializeElectricityPages' "no houses, no
-        // household page"), so this document has the same rows whatever [gridConnectionIds] narrows to —
-        // only the values and ranges differ.
+        // household page"). An input with a `shown` check is left out while it has nothing to act on in
+        // this scope; a group left empty drops out below.
         val byGroup = LinkedHashMap<String, MutableList<CatalogSlider>>()
         for (d in catalog.inputObjects) {
             if (energyHub && d.group() !in ENERGY_HUB_GROUPS) {
+                continue
+            }
+            if (d.shown()?.read(em, gcs) == false) {
                 continue
             }
             byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs))

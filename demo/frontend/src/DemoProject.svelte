@@ -1,6 +1,10 @@
 <script lang="ts">
-    import type {InputTab} from "lux-frontend"
-    import {App, ElectricitySliderIds} from "lux-frontend"
+    import type { InputTab } from "lux-frontend"
+    import {
+        App,
+        defaultBuildingOverlays,
+        ElectricitySliderIds,
+    } from "lux-frontend"
     import DemoLogo from "./DemoLogo.svelte"
 
     // Household-only electricity controls — every el_households slider, no company/collective ones.
@@ -23,14 +27,23 @@
             ElectricitySliderIds.COMPANY_CURTAILMENT,
         ],
     }
+
+    // Was ProjectSettings.active_map_overlay_types on the backend, one list per dataset. Only the
+    // neighbourhood differs: its homes carry the driveway field the parking colouring reads.
+    const woonwijkOverlays = [
+        ...defaultBuildingOverlays,
+        "PARKING_TYPE",
+    ] as const
 </script>
 
 <App
-    logos={[{ component: DemoLogo, href: "https://lux.energy"}]}
+    logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
     chartSelectionByDataset={{
         Demo_Woonwijk: { energy: ["profielen", "aansluitingen", "netbelasting", "sankey"], economic: [] },
         Demo_Bedrijventerrein: { energy: ["profielen", "aansluitingen", "netbelasting", "sankey"], economic: [] },
         Demo_Regio: { energy: ["profielen", "aansluitingen", "netbelasting", "sankey"], economic: [] },
     }}
+    buildingOverlays={defaultBuildingOverlays}
+    buildingOverlaysByDataset={{ Demo_Woonwijk: woonwijkOverlays }}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
 />

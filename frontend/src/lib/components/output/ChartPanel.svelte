@@ -6,6 +6,7 @@
     import * as echarts from "echarts"
     import { onMount, untrack } from "svelte"
     import { themeState } from "../../theme.svelte.js"
+    import { uiZoom } from "../../uiZoom.js"
     import {
         drawnYExtent,
         fitYUnits,
@@ -133,6 +134,12 @@
     } | null>(null)
     let panning = $state(false)
 
+    // Pointer x in CSS px from the chart's left edge.
+    function localX(clientX: number): number {
+        const screenX = clientX - container!.getBoundingClientRect().left
+        return screenX / uiZoom()
+    }
+
     // The gestures move the x axis ITSELF: every builder here pins its axis (`xAxis: { type: 'value', min, max }`).
     // The chosen range lives in the PARENT, so a pair of panels (e.g. Consumptie/Productie) always shows the
     // same stretch instead of drifting apart.
@@ -140,9 +147,8 @@
         if (!chart || !container) {
             return null
         }
-        const rect = container.getBoundingClientRect()
         const converted = chart.convertFromPixel({ gridIndex: 0 }, [
-            clientX - rect.left,
+            localX(clientX),
             0,
         ]) as number[] | number
         const xValue = Array.isArray(converted) ? converted[0] : converted
@@ -347,10 +353,10 @@
             return false
         }
         const rect = container.getBoundingClientRect()
-        return chart.containPixel({ gridIndex: 0 }, [
-            clientX - rect.left,
-            clientY - rect.top,
-        ])
+        const zoom = uiZoom()
+        const x = (clientX - rect.left) / zoom
+        const y = (clientY - rect.top) / zoom
+        return chart.containPixel({ gridIndex: 0 }, [x, y])
     }
     function onDown(event: PointerEvent): void {
         if (
@@ -376,7 +382,7 @@
             /* not a live pointer */
         }
         chart?.dispatchAction({ type: "hideTip" })
-        const startX = event.clientX - container.getBoundingClientRect().left
+        const startX = localX(event.clientX)
         drag = {
             pan: event.button === 1,
             startX,
@@ -395,7 +401,7 @@
         if (!drag || !container) {
             return
         }
-        const currentX = event.clientX - container.getBoundingClientRect().left
+        const currentX = localX(event.clientX)
         if (drag.pan) {
             // THE GRABBED MOMENT STAYS UNDER THE POINTER. Written as a shift of the ORIGINAL window rather than of
             // the current one: the axis is rewritten between moves, so a delta measured against what is on screen
@@ -442,7 +448,7 @@
             writeRange(end.min, end.max)
             return
         }
-        const endX = event.clientX - container.getBoundingClientRect().left
+        const endX = localX(event.clientX)
         if (Math.abs(endX - dragState.startX) < 6) {
             return
         } // a press, not a drag
@@ -509,7 +515,11 @@
                 && container.clientWidth > 100
                 && container.clientHeight > 40
             ) {
-                chart = echarts.init(container, null, { renderer: "canvas" })
+                // Sharp under the page zoom.
+                chart = echarts.init(container, null, {
+                    renderer: "canvas",
+                    devicePixelRatio: window.devicePixelRatio * uiZoom(),
+                })
                 show(option())
             } else if (tries++ < 200) {
                 setTimeout(tryInit, 50)

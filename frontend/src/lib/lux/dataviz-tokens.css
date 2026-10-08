@@ -54,23 +54,28 @@
      2. CABLES — the two kinds the engine knows (MapView CABLE_KINDS). Pastel on purpose.
      Each kind has two colours, because a pastel line vanishes on a pale map:
        - on the dark map and the aerial photo: the pastel pair;
-       - on the light and grey maps: a deeper pair of the same two hues.
-     Chosen by measurement, as far as possible from each other and from the building colours of the
-     default map view. Distance = OKLab x100; "red-green" = the weaker of protan and deutan
-     (Machado 2009 simulation). The smallest distance found:
+       - on the light and grey maps: a deeper pair of the same two hues. The purple of medium voltage
+         is kept soft there too, only as deep as a thin line needs to show on a pale map.
+     Measured against each other and against the building colours of the default map view.
+     Distance = OKLab x100; "red-green" = the weaker of protan and deutan (Machado 2009 simulation).
+     The smallest distance found:
 
                                     normal   red-green
        pastel pair, each other       28.1      17.0
-       pastel pair vs buildings      17.0       8.1   (dark theme)
-       deeper pair, each other       38.5      26.3
-       deeper pair vs buildings      15.9      11.3   (light theme)
+       pastel pair vs buildings      14.0       6.2   (dark theme)
+       deeper pair, each other       37.5      27.7
+       deeper pair vs buildings      20.1       8.7   (light theme)
+
+     The buildings are blue, and a purple line next to blue is the weak spot for a red-green
+     colour-blind viewer. Shape tells them apart there: a cable is a thin line under the buildings, a
+     building is an area.
 
      Companion cue, to be kept: line WIDTH (medium voltage thicker than low voltage, scaled with
      zoom), and the legend names each kind in words.
      --------------------------------------------------------- */
     --dv-cable-mv: #f9b6fc; /* middenspanning — soft pink */
     --dv-cable-lv: #95db6c; /* laagspanning   — soft green */
-    --dv-cable-mv-pale-map: #b954cf;
+    --dv-cable-mv-pale-map: #c077d1;
     --dv-cable-lv-pale-map: #1c6402;
 
     /* ---------------------------------------------------------
@@ -342,11 +347,11 @@
     --dv-gis-battery: #ee9d99; /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
     --dv-gis-battery-line: #7d221e;
     /* De buurt (GCNeighborhood) hoort niet bij de vier hierboven: dat zijn losse objecten OP de kaart, dit is
-     een vlak waar alle panden IN liggen. Daarom de standaardkleur teal — dezelfde familie als de panden —
-     maar als grondvlak onder alles, met een duidelijke lijn: de vulling staat op lage dekking zodat de
-     panden erbovenop leesbaar blijven, en de omtrek draagt de vorm. */
-    --dv-gis-neighbourhood: #2fa4a9; /* buurt — teal, de standaardkleur */
-    --dv-gis-neighbourhood-line: #0b5f63;
+     een vlak waar alle panden IN liggen. Daarom het blauw van de panden in de standaardweergave, maar als
+     grondvlak onder alles, met een duidelijke lijn: de vulling staat op lage dekking zodat de panden
+     erbovenop leesbaar blijven, en de omtrek draagt de vorm. */
+    --dv-gis-neighbourhood: #4b99ce; /* buurt — het blauw van de panden */
+    --dv-gis-neighbourhood-line: #20587d;
     --dv-scrim-station-ring: rgba(
         6,
         10,

@@ -4,6 +4,7 @@
     import * as echarts from "echarts"
     import { onMount, untrack } from "svelte"
     import { themeState } from "../../theme.svelte.js"
+    import { uiZoom } from "../../uiZoom.js"
     import { timeBarOption, TIME_BAR_HEIGHT } from "../../charts"
     import { t } from "../../i18n/labels"
 
@@ -90,7 +91,11 @@
                 return
             }
             if (container && container.clientWidth > 100) {
-                chart = echarts.init(container, null, { renderer: "canvas" })
+                // Sharp under the page zoom.
+                chart = echarts.init(container, null, {
+                    renderer: "canvas",
+                    devicePixelRatio: window.devicePixelRatio * uiZoom(),
+                })
                 chart.on("dataZoom", report)
                 draw()
             } else if (tries++ < 200) {

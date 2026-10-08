@@ -60,6 +60,8 @@
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals,
             useGrouping,
+            // No minus sign on a number that rounds to zero.
+            signDisplay: "negative",
         })
     }
 

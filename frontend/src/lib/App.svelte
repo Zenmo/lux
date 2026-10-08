@@ -11,7 +11,7 @@
     import GcPicker from "./components/map/GcPicker.svelte"
     import MapLayersControl from "./components/map/MapLayersControl.svelte"
     import MapFilterButton from "./components/map/MapFilterButton.svelte"
-    import MapLegendWindow from "./components/map/MapLegendWindow.svelte"
+    import MapDrawer from "./components/map/MapDrawer.svelte"
     import FilterPanel from "./components/input/FilterPanel.svelte"
     import EHubCard from "./components/input/EHubCard.svelte"
     import EHubSelectionBanner from "./components/input/EHubSelectionBanner.svelte"
@@ -51,7 +51,7 @@
         bucketOf,
         overlayDef,
         loadedOverlays,
-        parseActiveMapOverlayTypes,
+        resolveBuildingOverlays,
         ordinalOf,
         isCategorical,
         ENERGY_LABEL_ORDER,
@@ -74,6 +74,7 @@
         filterDef,
         canJoinEnergyHub,
         filterMenu,
+        GC_TYPE_HOUSE,
         GC_TYPE_UTILITY,
         presenceOf,
     } from "./filters"
@@ -104,6 +105,8 @@
         logos = [],
         chartSelection = undefined,
         chartSelectionByDataset = undefined,
+        buildingOverlays = undefined,
+        buildingOverlaysByDataset = undefined,
         inputTabs = undefined,
     }: import("./render-options").LuxRenderOptions = $props()
 
@@ -416,6 +419,13 @@
     const pickerEntries = $derived(
         connectionEntries(buildingSel?.connIds ?? []),
     )
+    /** What a connection is called in a list: a house or a company by its name, any other kind by its id. */
+    function connectionLabel(id: string): string {
+        const row = gcRows.get(id)
+        const named =
+            row?.type === GC_TYPE_HOUSE || row?.type === GC_TYPE_UTILITY
+        return (named && row?.name) || id
+    }
 
     function applyBuildingIndex(index: number) {
         if (!buildingSel) {
@@ -520,20 +530,18 @@
     const onMapBackground = (lngLat?: { lng: number; lat: number } | null) =>
         dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
-    // The legend window over the map. It starts open, and the legend button in the top bar hides and shows
-    // it. On a narrow window the panels lie over the map instead of beside it; there the legend would start
-    // on top of them, so it starts hidden.
-    let legendOpen = $state(
-        typeof matchMedia !== "function"
-            || matchMedia("(min-width: 1024px)").matches,
-    )
+    // The drawer at the bottom of the map holds the layers and the legend. It starts folded in; its two
+    // tabs fold one of them out and in.
+    let mapDrawerOpen = $state<"layers" | "legend" | null>(null)
 
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
-    // Which overlays this project offers comes from `catalog.settings.activeMapOverlayTypes` — only those
-    // get a button in the picker.
+    // Which overlays this project offers, and so which get a button in the picker: the project's own list,
+    // per dataset where it has one. Falls back to what the backend still serves — see resolveBuildingOverlays.
     const activeOverlayTypes = $derived(
-        parseActiveMapOverlayTypes(
+        resolveBuildingOverlays(
+            buildingOverlays,
+            buildingOverlaysByDataset?.[dataset],
             catalog?.settings?.activeMapOverlayTypesArray,
         ),
     )
@@ -1906,16 +1914,6 @@
 
     const customGcModeActive = $derived(customGcState.mode !== null)
 
-    // The legend needs a map to explain, and room to stand. While an asset is being placed, or the members
-    // of an energy hub are being picked, an instruction band stands at the top of the map and the legend
-    // makes way for it. It comes back afterwards.
-    const legendAvailable = $derived(
-        !!geo
-            && !portalOpen
-            && !customGcModeActive
-            && ehubState.phase !== "SELECTING",
-    )
-
     const customGcSettings = $derived(
         isCustomAsset(selectedGcId)
             && customGcState.settings?.id === selectedGcId
@@ -2227,6 +2225,9 @@
     // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
     // own numbers (see the `busy` prop below).
     let resultsPending = $state(false)
+    // Whether the results on screen were read while an energy hub was being put together. It is noted per
+    // read and kept with those results, so the heading still fits them while the next read is under way.
+    let resultsOfHubInMaking = $state(false)
     // Which scope the column reads. A single connection and a building total are the same charts over a
     // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
@@ -2285,10 +2286,12 @@
         }
         let cancelled = false
         resultsPending = true
+        const hubInMaking = untrack(() => hubSelectionMode)
         fetchScopedResultsData(scope)
             .then((result) => {
                 if (!cancelled) {
                     results = result
+                    resultsOfHubInMaking = hubInMaking
                 }
             })
             .catch((err) => {
@@ -2558,7 +2561,7 @@
             return
         }
         const apply = () => {
-            const height = Math.round(header.getBoundingClientRect().height)
+            const height = header.offsetHeight
             if (height > 0) {
                 document.documentElement.style.setProperty(
                     "--lux-header-gap",
@@ -2864,13 +2867,13 @@
                 continue
             }
             if (role !== "spacer") {
-                fixedW += element.getBoundingClientRect().width
+                fixedW += element.offsetWidth
             }
             items++
         }
         const logoCosts = logos.map((_logo, i) => {
             const logoElement = el.querySelector(`[data-headbar="logo-${i}"]`)
-            const width = logoElement?.getBoundingClientRect().width ?? 0
+            const width = (logoElement as HTMLElement | null)?.offsetWidth ?? 0
             // A hidden logo can't cost 0, or the anti-flap check below would always think it fits and show it
             // right back. So: reuse its last known width, or guess LOGO_H (a square) before any real one exists.
             // Reads under 10px are ignored — that's mid-layout noise, not a real width.
@@ -2880,7 +2883,7 @@
             return (logoWidths[i] || LOGO_H) + gap
         })
         const zenmoEl = el.querySelector('[data-headbar="zenmo"]')
-        const zenmoWidth = zenmoEl ? zenmoEl.getBoundingClientRect().width : 0
+        const zenmoWidth = zenmoEl ? (zenmoEl as HTMLElement).offsetWidth : 0
         if (zenmoWidth > 10) {
             zenmoW = zenmoWidth
         }
@@ -3118,26 +3121,28 @@
     bind:dataset
     bind:viewDim
     bind:basemap
-    bind:legendOpen
-    {legendAvailable}
     blocked={customGcModeActive}
 />
 
-<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, the
-     legend window top-right beside the results rail, and the layer button bottom-right. None has anything
-     to act on without a map, or under the portal. -->
+<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
+     drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
+     or under the portal. -->
 {#if geo && !portalOpen}
-    <MapLayersControl
-        overlay={mapOverlay as MapOverlay}
-        {resultsReady}
-        {activeOverlayTypes}
-        bind:showNet
-        bind:showCongestie
-        bind:congMode
-        {congestionDirection}
-        onselect={selectOverlay}
-        ondirection={(d) => (congestionDirection = d)}
-    />
+    <MapDrawer bind:open={mapDrawerOpen}>
+        {#snippet layers()}
+            <MapLayersControl
+                overlay={mapOverlay as MapOverlay}
+                {resultsReady}
+                {activeOverlayTypes}
+                bind:showNet
+                bind:showCongestie
+                bind:congMode
+                {congestionDirection}
+                onselect={selectOverlay}
+                ondirection={(d) => (congestionDirection = d)}
+            />
+        {/snippet}
+    </MapDrawer>
     <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
        member picker, and this button must not close it. Once the hub stands, the map belongs to the hub.
        The button comes back when the hub is closed. -->
@@ -3149,10 +3154,6 @@
             onclick={toggleFilterPanel}
         />
     {/if}
-    <MapLegendWindow
-        open={legendOpen && legendAvailable}
-        onclose={() => (legendOpen = false)}
-    />
 {/if}
 
 <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
@@ -3202,6 +3203,7 @@
         {pickers}
         {manualMode}
         {selectionIds}
+        labelOf={connectionLabel}
         {regions}
         ontoggleregion={(id) => {
             filterRegions = filterRegions.includes(id)
@@ -3274,6 +3276,7 @@
        tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
        "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
     <EHubCard
+        labelOf={connectionLabel}
         onstart={startEnergyHubConfiguration}
         onreconfigure={reconfigureEnergyHub}
         onexit={() => {
@@ -3296,6 +3299,7 @@
         <GcPicker
             entries={pickerEntries}
             index={buildingSel.index}
+            heading={t("map.building.heading")}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
         />
@@ -3304,12 +3308,15 @@
 
 <!-- Manual selection, building with several connections: pick which of them to select. -->
 {#if shownManualPick}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
-    >
+    <div class="manual-pick" data-testid="manual-pick">
         <GcPicker
             entries={manualPickEntries}
             picked={shownManualPick.picked}
+            heading={t(
+                hubSelectionMode
+                    ? "ehub.selection.pickHeading"
+                    : "map.building.heading",
+            )}
             onpick={toggleManualPick}
             onconfirm={confirmManualPick}
             onclose={() => (manualPick = null)}
@@ -3605,6 +3612,7 @@
                         highlightId={selectedGcId}
                         {unrun}
                         hubCoopId={coopId}
+                        hubSelecting={resultsOfHubInMaking}
                         scenarioName={scenarioNameOf(scenarioUUID)}
                         onportal={companyAvailable
                             ? () => (rightView = "company")
@@ -3747,5 +3755,41 @@
         font-weight: 600;
         line-height: 1.4;
         color: var(--lux-text-muted);
+    }
+
+    /* The pop-up that picks connections of one building for the manual selection. On a stacked screen, and
+     in a browser that cannot place one box against another, it stands at the top centre like the pop-up for
+     looking at a building. */
+    .manual-pick {
+        position: fixed;
+        left: 50%;
+        top: var(--lux-header-offset);
+        z-index: 30;
+        width: min(340px, 92vw);
+        transform: translateX(-50%);
+        pointer-events: auto;
+    }
+    /* Beside the rails it stands right of the filter panel, level with its top, and follows that panel when
+     it moves. It takes the width the map has left, within limits, so on a small window it lies partly over
+     the results. This box is as tall as the filter panel and stays inside the window. The pop-up in it is
+     never taller than that: a long list scrolls inside it. Only the pop-up takes clicks. */
+    @supports (anchor-name: --lux-filter-panel) {
+        @media (min-width: 1024px) {
+            .manual-pick {
+                position-anchor: --lux-filter-panel;
+                left: calc(anchor(right) + var(--lux-space-2));
+                right: var(--lux-map-edge-right);
+                top: max(anchor(top), var(--lux-map-controls-top));
+                bottom: max(anchor(bottom), var(--lux-zone-gap));
+                width: auto;
+                transform: none;
+                pointer-events: none;
+            }
+            .manual-pick > :global(.gc-picker) {
+                min-width: 240px;
+                max-width: 340px;
+                pointer-events: auto;
+            }
+        }
     }
 </style>
