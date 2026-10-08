@@ -321,6 +321,11 @@ export const LABELS = {
         nl: "Alle adressen samen",
         en: "All addresses together",
     },
+    /** lux2 — the line at the top of the pop-up; picking for an energy hub has its own */
+    "map.building.heading": {
+        nl: "Aansluitingen binnen dit gebouw",
+        en: "Connections in this building",
+    },
     /** remake — f_switchSelectedGCInBuilding status text, "has address" branch */
     "map.building.viewingConnection": {
         nl: "Je kijkt naar: de aansluiting van {address}",
@@ -427,11 +432,6 @@ export const LABELS = {
     "filter.manual.cancel": {
         nl: "Annuleer",
         en: "Cancel",
-    },
-    /** lux2 — the line at the top of that pop-up */
-    "filter.manual.heading": {
-        nl: "Aansluitingen binnen dit gebouw",
-        en: "Connections in this building",
     },
     "filter.overlay.blockExplanation": {
         nl: "In filtermodus kun je geen scenario instelling aanpassen",

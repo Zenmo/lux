@@ -3299,6 +3299,7 @@
         <GcPicker
             entries={pickerEntries}
             index={buildingSel.index}
+            heading={t("map.building.heading")}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
         />
@@ -3314,7 +3315,7 @@
             heading={t(
                 hubSelectionMode
                     ? "ehub.selection.pickHeading"
-                    : "filter.manual.heading",
+                    : "map.building.heading",
             )}
             onpick={toggleManualPick}
             onconfirm={confirmManualPick}
