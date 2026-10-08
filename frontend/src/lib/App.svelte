@@ -74,6 +74,7 @@
         filterDef,
         canJoinEnergyHub,
         filterMenu,
+        GC_TYPE_HOUSE,
         GC_TYPE_UTILITY,
         presenceOf,
     } from "./filters"
@@ -418,6 +419,13 @@
     const pickerEntries = $derived(
         connectionEntries(buildingSel?.connIds ?? []),
     )
+    /** What a connection is called in a list: a house or a company by its name, any other kind by its id. */
+    function connectionLabel(id: string): string {
+        const row = gcRows.get(id)
+        const named =
+            row?.type === GC_TYPE_HOUSE || row?.type === GC_TYPE_UTILITY
+        return (named && row?.name) || id
+    }
 
     function applyBuildingIndex(index: number) {
         if (!buildingSel) {
@@ -3190,6 +3198,7 @@
         {pickers}
         {manualMode}
         {selectionIds}
+        labelOf={connectionLabel}
         {regions}
         ontoggleregion={(id) => {
             filterRegions = filterRegions.includes(id)
@@ -3262,6 +3271,7 @@
        tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
        "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
     <EHubCard
+        labelOf={connectionLabel}
         onstart={startEnergyHubConfiguration}
         onreconfigure={reconfigureEnergyHub}
         onexit={() => {

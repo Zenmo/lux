@@ -29,6 +29,7 @@
         pickers,
         manualMode = false,
         selectionIds = [] as readonly string[],
+        labelOf = (id: string) => id,
         regions = [] as readonly GeoRegion[],
         ontoggleregion = undefined as ((id: string) => void) | undefined,
         typeCensus = [] as readonly (readonly [string, number])[],
@@ -61,6 +62,8 @@
         manualMode?: boolean
         /** `c_selectedGridConnections` */
         selectionIds?: readonly string[]
+        /** what a connection in the selection is called */
+        labelOf?: (id: string) => string
         /** every GC class the engine reports for this dataset, with its count — measured, not assumed */
         typeCensus?: readonly (readonly [string, number])[]
         /** how many connections are switched on */
@@ -385,7 +388,7 @@
                             class="fp__chip-label fp__chip-btn"
                             onclick={() => onpickgc?.(id)}
                         >
-                            {id}
+                            {labelOf(id)}
                         </button>
                     </li>
                 {/each}
