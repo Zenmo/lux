@@ -23,6 +23,7 @@
         type MapOverlay,
         type OverlaySlot,
     } from "../../overlays"
+    import { resolveMapLayers, type MapLayerId } from "../../mapLayers"
     import { overlayVar, overlayClassCount } from "../../map/overlayPalette"
     import { BUILDING_TYPE_TOKENS } from "../../map/buildingTypes"
 
@@ -33,8 +34,10 @@
         resultsReady = false,
         activeOverlayTypes = null,
         congestionDirection = "afname" as CongestionDirection,
-        showNet = $bindable(true),
-        showCongestie = $bindable(false),
+        mapLayers = undefined,
+        mapLayersForDataset = undefined,
+        layerOn,
+        ontoggle,
         congMode = $bindable("afname"),
         onselect,
         ondirection,
@@ -45,12 +48,19 @@
         /** `catalog.settings.activeMapOverlayTypes`, parsed; null = no project list (catalog not loaded yet) */
         activeOverlayTypes?: readonly MapOverlay[] | null
         congestionDirection?: CongestionDirection
-        showNet?: boolean
-        showCongestie?: boolean
+        /** Which layers this project offers, in order. Unset means the default two. */
+        mapLayers?: readonly MapLayerId[]
+        mapLayersForDataset?: readonly MapLayerId[]
+        /** Which layers are switched on, by id. */
+        layerOn: Record<MapLayerId, boolean>
+        ontoggle: (id: MapLayerId) => void
         congMode?: "afname" | "opwek"
         onselect?: (id: MapOverlay) => void
         ondirection?: (d: CongestionDirection) => void
     } = $props()
+
+    /** The layers the strip draws, in the project's own order. */
+    const layers = $derived(resolveMapLayers(mapLayers, mapLayersForDataset))
 
     // A sub-choice slides out; honour the OS setting the rest of the app honours.
     const motion =
@@ -149,7 +159,9 @@
     </svg>
 {/snippet}
 
-{#snippet mapLayers(net: boolean, congestion: boolean)}
+{#snippet layerPreview(id: MapLayerId)}
+    {@const net = id === "net"}
+    {@const congestion = id === "congestion"}
     <svg
         class="lyr__svg"
         viewBox="0 0 56 56"
@@ -295,62 +307,48 @@
         aria-label={t("map.overlay.group")}
         data-testid="map-layers-general"
     >
-        <button
-            type="button"
-            class="lyr__tile"
-            role="switch"
-            aria-checked={showNet}
-            data-testid="map-layers-net"
-            title={t("app.layers.netLines")}
-            onclick={() => (showNet = !showNet)}
-        >
-            <span class="lyr__pic">
-                {@render mapLayers(
-                    true,
-                    false,
-                )}{#if showNet}{@render check()}{/if}
-            </span>
-            <span class="lyr__name">{t("app.layers.netLines")}</span>
-        </button>
-        <div class="lyr__item">
-            <button
-                type="button"
-                class="lyr__tile"
-                role="switch"
-                aria-checked={showCongestie}
-                data-testid="map-layers-congestion"
-                title={t("app.layers.congestion")}
-                onclick={() => (showCongestie = !showCongestie)}
-            >
-                <span class="lyr__pic">
-                    {@render mapLayers(
-                        false,
-                        true,
-                    )}{#if showCongestie}{@render check()}{/if}
-                </span>
-                <span class="lyr__name">{t("app.layers.congestionShort")}</span>
-            </button>
-            {#if showCongestie}
-                <div
-                    class="lyr__opts"
-                    role="radiogroup"
-                    aria-label={t("app.layers.congestion")}
-                    transition:slide={{ axis: "x", duration: motion }}
+        {#each layers as layer (layer.id)}
+            <div class="lyr__item">
+                <button
+                    type="button"
+                    class="lyr__tile"
+                    role="switch"
+                    aria-checked={layerOn[layer.id]}
+                    data-testid="map-layers-{layer.id}"
+                    title={t(layer.labelKey)}
+                    onclick={() => ontoggle(layer.id)}
                 >
-                    {#each CONG_MODES as o (o.id)}
-                        <button
-                            type="button"
-                            class="lyr__opt"
-                            role="radio"
-                            aria-checked={congMode === o.id}
-                            onclick={() => (congMode = o.id)}
-                        >
-                            {@render optFace(t(o.key))}
-                        </button>
-                    {/each}
-                </div>
-            {/if}
-        </div>
+                    <span class="lyr__pic">
+                        {@render layerPreview(
+                            layer.id,
+                        )}{#if layerOn[layer.id]}{@render check()}{/if}
+                    </span>
+                    <span class="lyr__name">
+                        {t(layer.shortLabelKey ?? layer.labelKey)}
+                    </span>
+                </button>
+                {#if layer.choice === "congestionDirection" && layerOn[layer.id]}
+                    <div
+                        class="lyr__opts"
+                        role="radiogroup"
+                        aria-label={t(layer.labelKey)}
+                        transition:slide={{ axis: "x", duration: motion }}
+                    >
+                        {#each CONG_MODES as o (o.id)}
+                            <button
+                                type="button"
+                                class="lyr__opt"
+                                role="radio"
+                                aria-checked={congMode === o.id}
+                                onclick={() => (congMode = o.id)}
+                            >
+                                {@render optFace(t(o.key))}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+            </div>
+        {/each}
     </div>
 </div>
 
