@@ -29,6 +29,7 @@
         pickers,
         manualMode = false,
         selectionIds = [] as readonly string[],
+        labelOf = (id: string) => id,
         regions = [] as readonly GeoRegion[],
         ontoggleregion = undefined as ((id: string) => void) | undefined,
         typeCensus = [] as readonly (readonly [string, number])[],
@@ -61,6 +62,8 @@
         manualMode?: boolean
         /** `c_selectedGridConnections` */
         selectionIds?: readonly string[]
+        /** what a connection in the selection is called */
+        labelOf?: (id: string) => string
         /** every GC class the engine reports for this dataset, with its count — measured, not assumed */
         typeCensus?: readonly (readonly [string, number])[]
         /** how many connections are switched on */
@@ -120,10 +123,6 @@
         }
     }
 
-    const remakeRows = $derived(
-        menu.filter((row) => row.def.origin === "remake"),
-    )
-    const luxRows = $derived(menu.filter((row) => row.def.origin === "lux2"))
     const blockedRows = $derived(
         menu.filter((row) => row.disabledReason === "blocked"),
     )
@@ -175,7 +174,7 @@
         aria-label={t("filter.panel.optionsHeader")}
     >
         <option value="">{t("filter.panel.placeholder")}</option>
-        {#each remakeRows as row (keyOfRow(row))}
+        {#each menu as row (keyOfRow(row))}
             <option
                 value={keyOfRow(row)}
                 disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
@@ -184,19 +183,6 @@
                 {rowLabel(row)}{row.enabled ? "" : " — ✕"}
             </option>
         {/each}
-        {#if luxRows.length}
-            <optgroup label={t("filter.panel.extraHeader")}>
-                {#each luxRows as row (keyOfRow(row))}
-                    <option
-                        value={keyOfRow(row)}
-                        disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
-                        data-source={row.def.dataSource}
-                    >
-                        {rowLabel(row)}
-                    </option>
-                {/each}
-            </optgroup>
-        {/if}
     </select>
 
     <!-- Neighbourhood picker. SELECTED_NEIGHBORHOOD is interactive: without a pick it filters nothing —
@@ -385,7 +371,7 @@
                             class="fp__chip-label fp__chip-btn"
                             onclick={() => onpickgc?.(id)}
                         >
-                            {id}
+                            {labelOf(id)}
                         </button>
                     </li>
                 {/each}
@@ -447,6 +433,8 @@
         border-radius: var(--lux-radius-md);
         background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
         backdrop-filter: blur(8px);
+        /* The pop-up of the manual selection places itself against this panel. */
+        anchor-name: --lux-filter-panel;
     }
     /* Clears the docked left panel via --lux-dock-left-clear (gap + rail width + gap), so a rail-width
      change moves this panel with it instead of leaving it overlapping. */

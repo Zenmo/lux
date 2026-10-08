@@ -74,6 +74,7 @@
         filterDef,
         canJoinEnergyHub,
         filterMenu,
+        GC_TYPE_HOUSE,
         GC_TYPE_UTILITY,
         presenceOf,
     } from "./filters"
@@ -418,6 +419,13 @@
     const pickerEntries = $derived(
         connectionEntries(buildingSel?.connIds ?? []),
     )
+    /** What a connection is called in a list: a house or a company by its name, any other kind by its id. */
+    function connectionLabel(id: string): string {
+        const row = gcRows.get(id)
+        const named =
+            row?.type === GC_TYPE_HOUSE || row?.type === GC_TYPE_UTILITY
+        return (named && row?.name) || id
+    }
 
     function applyBuildingIndex(index: number) {
         if (!buildingSel) {
@@ -2217,6 +2225,9 @@
     // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
     // own numbers (see the `busy` prop below).
     let resultsPending = $state(false)
+    // Whether the results on screen were read while an energy hub was being put together. It is noted per
+    // read and kept with those results, so the heading still fits them while the next read is under way.
+    let resultsOfHubInMaking = $state(false)
     // Which scope the column reads. A single connection and a building total are the same charts over a
     // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
@@ -2275,10 +2286,12 @@
         }
         let cancelled = false
         resultsPending = true
+        const hubInMaking = untrack(() => hubSelectionMode)
         fetchScopedResultsData(scope)
             .then((result) => {
                 if (!cancelled) {
                     results = result
+                    resultsOfHubInMaking = hubInMaking
                 }
             })
             .catch((err) => {
@@ -3190,6 +3203,7 @@
         {pickers}
         {manualMode}
         {selectionIds}
+        labelOf={connectionLabel}
         {regions}
         ontoggleregion={(id) => {
             filterRegions = filterRegions.includes(id)
@@ -3262,6 +3276,7 @@
        tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
        "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
     <EHubCard
+        labelOf={connectionLabel}
         onstart={startEnergyHubConfiguration}
         onreconfigure={reconfigureEnergyHub}
         onexit={() => {
@@ -3284,6 +3299,7 @@
         <GcPicker
             entries={pickerEntries}
             index={buildingSel.index}
+            heading={t("map.building.heading")}
             onpick={applyBuildingIndex}
             onclose={clearMapSelection}
         />
@@ -3292,12 +3308,15 @@
 
 <!-- Manual selection, building with several connections: pick which of them to select. -->
 {#if shownManualPick}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
-    >
+    <div class="manual-pick" data-testid="manual-pick">
         <GcPicker
             entries={manualPickEntries}
             picked={shownManualPick.picked}
+            heading={t(
+                hubSelectionMode
+                    ? "ehub.selection.pickHeading"
+                    : "map.building.heading",
+            )}
             onpick={toggleManualPick}
             onconfirm={confirmManualPick}
             onclose={() => (manualPick = null)}
@@ -3593,6 +3612,7 @@
                         highlightId={selectedGcId}
                         {unrun}
                         hubCoopId={coopId}
+                        hubSelecting={resultsOfHubInMaking}
                         scenarioName={scenarioNameOf(scenarioUUID)}
                         onportal={companyAvailable
                             ? () => (rightView = "company")
@@ -3735,5 +3755,41 @@
         font-weight: 600;
         line-height: 1.4;
         color: var(--lux-text-muted);
+    }
+
+    /* The pop-up that picks connections of one building for the manual selection. On a stacked screen, and
+     in a browser that cannot place one box against another, it stands at the top centre like the pop-up for
+     looking at a building. */
+    .manual-pick {
+        position: fixed;
+        left: 50%;
+        top: var(--lux-header-offset);
+        z-index: 30;
+        width: min(340px, 92vw);
+        transform: translateX(-50%);
+        pointer-events: auto;
+    }
+    /* Beside the rails it stands right of the filter panel, level with its top, and follows that panel when
+     it moves. It takes the width the map has left, within limits, so on a small window it lies partly over
+     the results. This box is as tall as the filter panel and stays inside the window. The pop-up in it is
+     never taller than that: a long list scrolls inside it. Only the pop-up takes clicks. */
+    @supports (anchor-name: --lux-filter-panel) {
+        @media (min-width: 1024px) {
+            .manual-pick {
+                position-anchor: --lux-filter-panel;
+                left: calc(anchor(right) + var(--lux-space-2));
+                right: var(--lux-map-edge-right);
+                top: max(anchor(top), var(--lux-map-controls-top));
+                bottom: max(anchor(bottom), var(--lux-zone-gap));
+                width: auto;
+                transform: none;
+                pointer-events: none;
+            }
+            .manual-pick > :global(.gc-picker) {
+                min-width: 240px;
+                max-width: 340px;
+                pointer-events: auto;
+            }
+        }
     }
 </style>

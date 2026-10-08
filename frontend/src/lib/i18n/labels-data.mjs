@@ -321,6 +321,11 @@ export const LABELS = {
         nl: "Alle adressen samen",
         en: "All addresses together",
     },
+    /** lux2 — the line at the top of the pop-up; picking for an energy hub has its own */
+    "map.building.heading": {
+        nl: "Aansluitingen binnen dit gebouw",
+        en: "Connections in this building",
+    },
     /** remake — f_switchSelectedGCInBuilding status text, "has address" branch */
     "map.building.viewingConnection": {
         nl: "Je kijkt naar: de aansluiting van {address}",
@@ -394,10 +399,6 @@ export const LABELS = {
     "filter.panel.blockedHeader": {
         nl: "Nog niet beschikbaar",
         en: "Not available yet",
-    },
-    "filter.panel.extraHeader": {
-        nl: "Op gemeten waarden (lux2)",
-        en: "By measured values (lux2)",
     },
     /** remake — button_clearFilters caption (sibling text7) */
     "filter.button.clearAll": {
@@ -497,11 +498,11 @@ export const LABELS = {
     /** remake — OL_FilterOptionsGC.COMPANIES */
     "filter.option.companies": {
         nl: "Bedrijfspanden",
-        en: "Business premises",
+        en: "Companies",
     },
     "filter.option.companies.note": {
         nl: "Aansluitingen van bedrijfspanden.",
-        en: "Grid connections of business premises.",
+        en: "Grid connections of companies.",
     },
     /** remake — OL_FilterOptionsGC.DETAILED */
     "filter.option.detailed": {
@@ -781,6 +782,11 @@ export const LABELS = {
     "ehub.selection.count": {
         nl: "{n} aansluitingen in de hub",
         en: "{n} grid connections in the hub",
+    },
+    /** lux2 — the line at the top of the pop-up that picks connections of one building for the hub */
+    "ehub.selection.pickHeading": {
+        nl: "Kies de aansluitingen binnen dit gebouw die je wilt toevoegen",
+        en: "Pick the connections in this building that you want to add",
     },
     "ehub.selection.finalize": {
         nl: "Energiehub voltooien",
