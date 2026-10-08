@@ -225,18 +225,26 @@
         dim: Dim
         /** What a screen reader calls the row. */
         label: string
-        /** The options stand in two columns, filled one column after the other. */
-        columns?: boolean
+        /**
+         * Four options that stand as two pairs, so the row never breaks as three and one. "fit": the pairs
+         * share one line when there is room, otherwise each has a line of its own. "rows": each pair always
+         * has a line of its own.
+         */
+        pairs?: "fit" | "rows"
         opts: MenuOpt[]
     }
-    // Two weeks followed by two days. Such a row is drawn as two columns: the weeks in the first column and
-    // the days in the second.
-    const weeksThenDays = (periods: readonly Opt[]): boolean =>
-        periods.length === 4
-        && periods.every((period, i) => {
+    // Four periods stand as two pairs. Two weeks followed by two days are always two rows: the weeks on top
+    // and the days below. Any other four share one line when they fit.
+    const pairsOf = (periods: readonly Opt[]): MenuRow["pairs"] => {
+        if (periods.length !== 4) {
+            return undefined
+        }
+        const weeksThenDays = periods.every((period, i) => {
             const shape = periodShape(period.id)
             return shape.week != null && shape.day === i >= 2
         })
+        return weeksThenDays ? "rows" : "fit"
+    }
     // Built from what was chosen, not from what is previewed: a preview changes the picture and leaves the
     // menu as it is, so nothing moves under the pointer. A row is only drawn when it holds a real choice; a
     // fixed carrier or period is still named in the chart's sub-line. The rows are also there while the menu
@@ -305,6 +313,7 @@
                 key: "period",
                 dim: "period",
                 label: t(DIM_WORD.period),
+                pairs: pairsOf(buttons.map((button) => button.opt)),
                 opts: buttons.map((button) =>
                     button.members.length === 0
                         ? periodOpt(button.opt)
@@ -335,7 +344,7 @@
                     key: `period-${open.opt.id}`,
                     dim: "period",
                     label: optLabel(open.opt),
-                    columns: weeksThenDays(open.members),
+                    pairs: pairsOf(open.members),
                     opts: open.members.map(periodOpt),
                 })
             }
@@ -798,6 +807,46 @@
         {@render extra?.()}
     </div>
 
+    {#snippet option(dim: Dim, o: MenuOpt)}
+        <button
+            type="button"
+            class="rc-opt"
+            role="option"
+            data-opt={o.id}
+            data-off={o.dead ? "yes" : undefined}
+            aria-selected={o.on}
+            aria-disabled={o.dead ? "true" : undefined}
+            aria-label={o.dead ? deadLabel(dim, o.label) : o.label}
+            title={o.dead ? t("rc.opt.notAvailable") : o.label}
+            tabindex="-1"
+            onmousemove={(e) => {
+                if (!o.dead) {
+                    rest(e.currentTarget, o.next)
+                }
+            }}
+            onmouseleave={restore}
+            onfocus={(e) => {
+                if (!o.dead && e.currentTarget.matches(":focus-visible")) {
+                    preview(o.next())
+                }
+            }}
+            onclick={() => {
+                if (!o.dead) {
+                    commit(o.next())
+                }
+            }}
+        >
+            <span class="rc-opt__ic">
+                {@html icon(o.iconName, 20)}
+            </span>
+            <span class="rc-opt__w">
+                {o.label}{#if o.on}<span class="rc-opt__check">
+                        {@html icon(o.group ? "chevron" : "check", 12)}
+                    </span>{/if}
+            </span>
+        </button>
+    {/snippet}
+
     {#if panel === "menu"}
         <div
             class="rc-panelbox"
@@ -816,7 +865,7 @@
                     <div
                         class="rc-opts"
                         class:is-shaded={i % 2 === 1}
-                        class:is-columns={row.columns}
+                        class:is-rows={row.pairs === "rows"}
                         role="listbox"
                         tabindex="-1"
                         aria-label={row.label}
@@ -825,59 +874,19 @@
                         onintroend={() => onlayout?.()}
                         onoutroend={() => onlayout?.()}
                     >
-                        {#each row.opts as o (o.id)}
-                            <button
-                                type="button"
-                                class="rc-opt"
-                                role="option"
-                                data-opt={o.id}
-                                data-off={o.dead ? "yes" : undefined}
-                                aria-selected={o.on}
-                                aria-disabled={o.dead ? "true" : undefined}
-                                aria-label={o.dead
-                                    ? deadLabel(row.dim, o.label)
-                                    : o.label}
-                                title={o.dead
-                                    ? t("rc.opt.notAvailable")
-                                    : o.label}
-                                tabindex="-1"
-                                onmousemove={(e) => {
-                                    if (!o.dead) {
-                                        rest(e.currentTarget, o.next)
-                                    }
-                                }}
-                                onmouseleave={restore}
-                                onfocus={(e) => {
-                                    if (
-                                        !o.dead
-                                        && e.currentTarget.matches(
-                                            ":focus-visible",
-                                        )
-                                    ) {
-                                        preview(o.next())
-                                    }
-                                }}
-                                onclick={() => {
-                                    if (!o.dead) {
-                                        commit(o.next())
-                                    }
-                                }}
-                            >
-                                <span class="rc-opt__ic">
-                                    {@html icon(o.iconName, 20)}
-                                </span>
-                                <span class="rc-opt__w">
-                                    {o.label}{#if o.on}<span
-                                            class="rc-opt__check"
-                                        >
-                                            {@html icon(
-                                                o.group ? "chevron" : "check",
-                                                12,
-                                            )}
-                                        </span>{/if}
-                                </span>
-                            </button>
-                        {/each}
+                        {#if row.pairs}
+                            {#each [row.opts.slice(0, 2), row.opts.slice(2)] as pair, p (p)}
+                                <div class="rc-pair" role="presentation">
+                                    {#each pair as o (o.id)}
+                                        {@render option(row.dim, o)}
+                                    {/each}
+                                </div>
+                            {/each}
+                        {:else}
+                            {#each row.opts as o (o.id)}
+                                {@render option(row.dim, o)}
+                            {/each}
+                        {/if}
                     </div>
                 {/each}
             </div>
@@ -1101,12 +1110,19 @@
     .rc-opts.is-shaded {
         background: var(--lux-surface-2);
     }
-    /* Two equal columns of two options each. The first two options fill the first column. */
-    .rc-opts.is-columns {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(2, auto);
-        grid-auto-flow: column;
+    /* Four options as two pairs, each option the same width. The two pairs share a line when both fit.
+     Otherwise each pair has a line of its own, so the row never breaks as three and one. */
+    .rc-pair {
+        display: flex;
+        flex: 1 1 0;
+        gap: 6px;
+    }
+    .rc-opts .rc-pair .rc-opt {
+        flex: 1 1 0;
+    }
+    /* Here each pair always has a line of its own. */
+    .rc-opts.is-rows .rc-pair {
+        flex-basis: 100%;
     }
     .rc-rows > .rc-opts + .rc-opts {
         border-top: 1px solid var(--lux-border);
