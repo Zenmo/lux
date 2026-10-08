@@ -123,10 +123,6 @@
         }
     }
 
-    const remakeRows = $derived(
-        menu.filter((row) => row.def.origin === "remake"),
-    )
-    const luxRows = $derived(menu.filter((row) => row.def.origin === "lux2"))
     const blockedRows = $derived(
         menu.filter((row) => row.disabledReason === "blocked"),
     )
@@ -178,7 +174,7 @@
         aria-label={t("filter.panel.optionsHeader")}
     >
         <option value="">{t("filter.panel.placeholder")}</option>
-        {#each remakeRows as row (keyOfRow(row))}
+        {#each menu as row (keyOfRow(row))}
             <option
                 value={keyOfRow(row)}
                 disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
@@ -187,19 +183,6 @@
                 {rowLabel(row)}{row.enabled ? "" : " — ✕"}
             </option>
         {/each}
-        {#if luxRows.length}
-            <optgroup label={t("filter.panel.extraHeader")}>
-                {#each luxRows as row (keyOfRow(row))}
-                    <option
-                        value={keyOfRow(row)}
-                        disabled={!row.enabled || activeKeys.has(keyOfRow(row))}
-                        data-source={row.def.dataSource}
-                    >
-                        {rowLabel(row)}
-                    </option>
-                {/each}
-            </optgroup>
-        {/if}
     </select>
 
     <!-- Neighbourhood picker. SELECTED_NEIGHBORHOOD is interactive: without a pick it filters nothing —

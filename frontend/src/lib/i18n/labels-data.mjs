@@ -395,10 +395,6 @@ export const LABELS = {
         nl: "Nog niet beschikbaar",
         en: "Not available yet",
     },
-    "filter.panel.extraHeader": {
-        nl: "Op gemeten waarden (lux2)",
-        en: "By measured values (lux2)",
-    },
     /** remake — button_clearFilters caption (sibling text7) */
     "filter.button.clearAll": {
         nl: "Verwijder alle filters",
@@ -502,11 +498,11 @@ export const LABELS = {
     /** remake — OL_FilterOptionsGC.COMPANIES */
     "filter.option.companies": {
         nl: "Bedrijfspanden",
-        en: "Business premises",
+        en: "Companies",
     },
     "filter.option.companies.note": {
         nl: "Aansluitingen van bedrijfspanden.",
-        en: "Grid connections of business premises.",
+        en: "Grid connections of companies.",
     },
     /** remake — OL_FilterOptionsGC.DETAILED */
     "filter.option.detailed": {
