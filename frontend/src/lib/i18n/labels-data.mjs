@@ -4357,6 +4357,14 @@ export const LABELS = {
         nl: "'s Nachts",
         en: "At night",
     },
+    "rc.period.peaks": {
+        nl: "Pieken",
+        en: "Peaks",
+    },
+    "rc.period.seasons": {
+        nl: "Seizoenen",
+        en: "Seasons",
+    },
     "rc.sent.showing": {
         nl: "Toont:",
         en: "Showing:",

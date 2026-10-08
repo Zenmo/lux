@@ -15,8 +15,8 @@
     //
     // WHAT STAYED HERE is what this column owns: which connection or building it is describing, and the
     // selection itself. `sel` is what is being previewed, `committed` is what was chosen, and the difference
-    // between them IS the hover preview -- hover an option in the bar and the picture changes, leave the list
-    // and it changes back.
+    // between them IS the hover preview -- hover an option in the bar and the picture changes, leave the
+    // option and it changes back.
     import ChartView from "./ChartView.svelte"
     import ResultsBar from "./ResultsBar.svelte"
     import StaleChrome from "./stale/StaleChrome.svelte"

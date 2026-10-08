@@ -467,6 +467,77 @@ export function periodChoicesFor(
     }
 }
 
+/**
+ * Periods that share one button in the period row. Choosing that button shows the first of its periods and
+ * opens a row with all of them.
+ */
+interface PeriodGroup extends Opt {
+    readonly members: readonly string[]
+}
+const PERIOD_GROUPS: readonly PeriodGroup[] = [
+    {
+        id: "peaks",
+        labelKey: "rc.period.peaks",
+        icon: "peak-week-high",
+        members: ["pwOfftake", "pwFeedin", "pdOfftake", "pdFeedin"],
+    },
+    {
+        id: "seasons",
+        labelKey: "rc.period.seasons",
+        icon: "sun",
+        members: [
+            "wZomer",
+            "wWinter",
+            "dZomer",
+            "dWinter",
+            "dag",
+            "nacht",
+            "weekdagen",
+            "weekend",
+        ],
+    },
+]
+
+/** One button of the period row: a period of its own, or a group with the periods behind it. */
+export interface PeriodButton {
+    readonly opt: Opt
+    /** The periods a group button stands for, in menu order. Empty for a period of its own. */
+    readonly members: readonly Opt[]
+}
+
+/**
+ * The buttons of a chart's period row. The periods of one group fold into one button, at the place of the
+ * first of them. A group needs two periods or more: a single one keeps its own button.
+ */
+export function periodButtonsFor(
+    selection: Sel,
+    context: DimCtx,
+): PeriodButton[] {
+    const periods = periodChoicesFor(selection, context).opts
+    const buttons: PeriodButton[] = []
+    for (const period of periods) {
+        const group = PERIOD_GROUPS.find((one) =>
+            one.members.includes(period.id),
+        )
+        const members = group
+            ? periods.filter((other) => group.members.includes(other.id))
+            : []
+        if (!group || members.length < 2) {
+            buttons.push({ opt: period, members: [] })
+        } else if (members[0].id === period.id) {
+            buttons.push({
+                opt: {
+                    id: group.id,
+                    labelKey: group.labelKey,
+                    icon: group.icon,
+                },
+                members,
+            })
+        }
+    }
+    return buttons
+}
+
 // Two carriers have no data behind them yet. They are drawn, struck through and inert wherever they are
 // offered. They keep their place — a choice that vanishes is one the reader stops looking for — but nothing
 // can land on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
