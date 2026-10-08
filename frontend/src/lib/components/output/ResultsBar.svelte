@@ -226,7 +226,7 @@
         /** What a screen reader calls the row. */
         label: string
         /**
-         * Four options that stand as two pairs, so the row never breaks as three and one. "fit": the pairs
+         * Four or six options that stand as pairs, so the row never breaks as three and one. "fit": the pairs
          * share one line when there is room, otherwise each has a line of its own. "rows": each pair always
          * has a line of its own.
          */
@@ -234,8 +234,12 @@
         opts: MenuOpt[]
     }
     // Four periods stand as two pairs. Two weeks followed by two days are always two rows: the weeks on top
-    // and the days below. Any other four share one line when they fit.
+    // and the days below. Any other four share one line when they fit. Six periods are three pairs, each on
+    // a line of its own.
     const pairsOf = (periods: readonly Opt[]): MenuRow["pairs"] => {
+        if (periods.length === 6) {
+            return "rows"
+        }
         if (periods.length !== 4) {
             return undefined
         }
@@ -351,6 +355,11 @@
         }
         return out
     })
+    /** The options of a row two by two, in reading order. */
+    const inPairs = (opts: MenuOpt[]): MenuOpt[][] =>
+        Array.from({ length: Math.ceil(opts.length / 2) }, (_, i) =>
+            opts.slice(2 * i, 2 * i + 2),
+        )
     const deadLabel = (label: string): string =>
         tf("rc.opt.deadView", { label })
 
@@ -874,7 +883,7 @@
                         onoutroend={() => onlayout?.()}
                     >
                         {#if row.pairs}
-                            {#each [row.opts.slice(0, 2), row.opts.slice(2)] as pair, p (p)}
+                            {#each inPairs(row.opts) as pair, p (p)}
                                 <div class="rc-pair" role="presentation">
                                     {#each pair as o (o.id)}
                                         {@render option(o)}
@@ -1109,7 +1118,7 @@
     .rc-opts.is-shaded {
         background: var(--lux-surface-2);
     }
-    /* Four options as two pairs, each option the same width. The two pairs share a line when both fit.
+    /* Four or six options as pairs, each option the same width. Two pairs share a line when both fit.
      Otherwise each pair has a line of its own, so the row never breaks as three and one. */
     .rc-pair {
         display: flex;
