@@ -432,6 +432,11 @@ export const LABELS = {
         nl: "Annuleer",
         en: "Cancel",
     },
+    /** lux2 — the line at the top of that pop-up */
+    "filter.manual.heading": {
+        nl: "Aansluitingen binnen dit gebouw",
+        en: "Connections in this building",
+    },
     "filter.overlay.blockExplanation": {
         nl: "In filtermodus kun je geen scenario instelling aanpassen",
         en: "In filter mode you cannot change a scenario setting",
@@ -781,6 +786,11 @@ export const LABELS = {
     "ehub.selection.count": {
         nl: "{n} aansluitingen in de hub",
         en: "{n} grid connections in the hub",
+    },
+    /** lux2 — the line at the top of the pop-up that picks connections of one building for the hub */
+    "ehub.selection.pickHeading": {
+        nl: "Kies de aansluitingen binnen dit gebouw die je wilt toevoegen",
+        en: "Pick the connections in this building that you want to add",
     },
     "ehub.selection.finalize": {
         nl: "Energiehub voltooien",

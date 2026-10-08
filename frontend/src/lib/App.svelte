@@ -3302,12 +3302,15 @@
 
 <!-- Manual selection, building with several connections: pick which of them to select. -->
 {#if shownManualPick}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
-    >
+    <div class="manual-pick" data-testid="manual-pick">
         <GcPicker
             entries={manualPickEntries}
             picked={shownManualPick.picked}
+            heading={t(
+                hubSelectionMode
+                    ? "ehub.selection.pickHeading"
+                    : "filter.manual.heading",
+            )}
             onpick={toggleManualPick}
             onconfirm={confirmManualPick}
             onclose={() => (manualPick = null)}
@@ -3745,5 +3748,41 @@
         font-weight: 600;
         line-height: 1.4;
         color: var(--lux-text-muted);
+    }
+
+    /* The pop-up that picks connections of one building for the manual selection. On a stacked screen, and
+     in a browser that cannot place one box against another, it stands at the top centre like the pop-up for
+     looking at a building. */
+    .manual-pick {
+        position: fixed;
+        left: 50%;
+        top: var(--lux-header-offset);
+        z-index: 30;
+        width: min(340px, 92vw);
+        transform: translateX(-50%);
+        pointer-events: auto;
+    }
+    /* Beside the rails it stands right of the filter panel, level with its top, and follows that panel when
+     it moves. It takes the width the map has left, within limits, so on a small window it lies partly over
+     the results. This box reaches down to the bottom of the window so a long list can scroll inside it;
+     only the pop-up in it takes clicks. */
+    @supports (anchor-name: --lux-filter-panel) {
+        @media (min-width: 1024px) {
+            .manual-pick {
+                position-anchor: --lux-filter-panel;
+                left: calc(anchor(right) + var(--lux-space-2));
+                right: var(--lux-map-edge-right);
+                top: max(anchor(top), var(--lux-map-controls-top));
+                bottom: var(--lux-zone-gap);
+                width: auto;
+                transform: none;
+                pointer-events: none;
+            }
+            .manual-pick > :global(.gc-picker) {
+                min-width: 240px;
+                max-width: 340px;
+                pointer-events: auto;
+            }
+        }
     }
 </style>

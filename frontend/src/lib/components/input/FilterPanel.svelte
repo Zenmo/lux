@@ -450,6 +450,8 @@
         border-radius: var(--lux-radius-md);
         background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
         backdrop-filter: blur(8px);
+        /* The pop-up of the manual selection places itself against this panel. */
+        anchor-name: --lux-filter-panel;
     }
     /* Clears the docked left panel via --lux-dock-left-clear (gap + rail width + gap), so a rail-width
      change moves this panel with it instead of leaving it overlapping. */
