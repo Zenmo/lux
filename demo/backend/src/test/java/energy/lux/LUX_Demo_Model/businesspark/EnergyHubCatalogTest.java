@@ -36,7 +36,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -282,14 +281,8 @@ public class EnergyHubCatalogTest {
      * member ids and its inputs resolve them against the model they are handed, exactly as {@code InputCatalog}
      * says of itself. If that ever stops being true this test goes red instead of the hub quietly addressing
      * connections nothing is simulating.
-     *
-     * <p>DISABLED: the hub holds its coop's id and looks the coop up, and a coop lives on ONE model
-     * instance — so after the swap there is nothing to find and the id stops resolving. Rebuilding it on
-     * the new model is being handled separately; {@code EnergyHubCoopLifetimeTest} parks the same claim at
-     * the level below this one.
      */
     @Test
-    @Disabled("a hub's coop is not yet rebuilt on the model a scenario press deserializes")
     void aHubKeepsWorkingAfterTheModelIsReplaced() {
         SimulationSession session = session();
         session.configureEnergyHub(hubMembers);
