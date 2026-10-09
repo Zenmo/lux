@@ -43,7 +43,19 @@ class ResultsDataMapperTest {
             ),
         ),
         winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
-        sankey = SankeyDto(selfConsumed_MWh = 100.0, importElectricity_MWh = 50.0),
+        sankey = SankeyDto(
+            selfConsumed_MWh = 100.0,
+            importElectricity_MWh = 50.0,
+            flows = listOf(
+                SankeyFlowDto(source = "OWN_GENERATION", target = "CONSUMPTION", value_MWh = 100.0),
+                SankeyFlowDto(source = "IMPORT_ELECTRICITY", target = "CONSUMPTION", value_MWh = 50.0),
+            ),
+            nodes = listOf(
+                SankeyNodeDto(node = "OWN_GENERATION", total_MWh = 100.0),
+                SankeyNodeDto(node = "IMPORT_ELECTRICITY", total_MWh = 50.0),
+                SankeyNodeDto(node = "CONSUMPTION", total_MWh = 150.0),
+            ),
+        ),
         netLoad = NetLoadDto(
             total = LoadCurveDto(kW = listOf(9.0, 1.0, -2.0), hours = 8759.75),
             winter = LoadCurveDto(kW = listOf(8.0), hours = 167.75),
@@ -109,6 +121,21 @@ class ResultsDataMapperTest {
         assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
         assertNull(results.summerWeek.consumption_kW)
         assertEquals(100.0, results.sankey.selfConsumed_MWh)
+        assertEquals(
+            listOf(
+                SankeyFlow(source = "OWN_GENERATION", target = "CONSUMPTION", value_MWh = 100.0),
+                SankeyFlow(source = "IMPORT_ELECTRICITY", target = "CONSUMPTION", value_MWh = 50.0),
+            ),
+            results.sankey.flows.toList(),
+        )
+        assertEquals(
+            listOf(
+                SankeyNode(node = "OWN_GENERATION", total_MWh = 100.0),
+                SankeyNode(node = "IMPORT_ELECTRICITY", total_MWh = 50.0),
+                SankeyNode(node = "CONSUMPTION", total_MWh = 150.0),
+            ),
+            results.sankey.nodes.toList(),
+        )
         assertEquals(listOf(9.0, 1.0, -2.0), results.netLoad.total.kW?.toList())
         assertEquals(8759.75, results.netLoad.total.hours)
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
@@ -153,6 +180,8 @@ class ResultsDataMapperTest {
         assertEquals(0, results.gridConnections.size)
         assertEquals(0, results.assetFlows.size)
         assertEquals(0, results.carrierBalances.size)
+        assertEquals(0, results.sankey.flows.size)
+        assertEquals(0, results.sankey.nodes.size)
         assertNull(results.timeParameters.startYear)
         assertNull(results.co2)
         assertNull(results.costs)

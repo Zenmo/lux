@@ -81,6 +81,19 @@ object ResultsDataMapper {
         importHydrogen_MWh = dto?.importHydrogen_MWh,
         exportElectricity_MWh = dto?.exportElectricity_MWh,
         exportHydrogen_MWh = dto?.exportHydrogen_MWh,
+        flows = dto?.flows?.map(::sankeyFlow)?.toTypedArray() ?: emptyArray(),
+        nodes = dto?.nodes?.map(::sankeyNode)?.toTypedArray() ?: emptyArray(),
+    )
+
+    private fun sankeyFlow(dto: SankeyFlowDto): SankeyFlow = SankeyFlow(
+        source = dto.source ?: "",
+        target = dto.target ?: "",
+        value_MWh = dto.value_MWh ?: 0.0,
+    )
+
+    private fun sankeyNode(dto: SankeyNodeDto): SankeyNode = SankeyNode(
+        node = dto.node ?: "",
+        total_MWh = dto.total_MWh ?: 0.0,
     )
 
     private fun netLoad(dto: NetLoadDto?): NetLoad = NetLoad(

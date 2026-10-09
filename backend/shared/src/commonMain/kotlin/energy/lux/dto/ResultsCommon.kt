@@ -30,6 +30,21 @@ data class WeekSliceDto(
 
 @JsExport
 @Serializable
+data class SankeyFlowDto(
+    val source: String? = null,
+    val target: String? = null,
+    val value_MWh: Double? = null,
+)
+
+@JsExport
+@Serializable
+data class SankeyNodeDto(
+    val node: String? = null,
+    val total_MWh: Double? = null,
+)
+
+@JsExport
+@Serializable
 data class SankeyDto(
     val selfConsumed_MWh: Double? = null,
     val importElectricity_MWh: Double? = null,
@@ -39,6 +54,8 @@ data class SankeyDto(
     val importHydrogen_MWh: Double? = null,
     val exportElectricity_MWh: Double? = null,
     val exportHydrogen_MWh: Double? = null,
+    val flows: List<SankeyFlowDto> = emptyList(),
+    val nodes: List<SankeyNodeDto> = emptyList(),
 )
 
 @JsExport

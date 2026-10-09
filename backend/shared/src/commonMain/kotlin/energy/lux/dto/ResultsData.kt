@@ -265,6 +265,23 @@ data class SankeyTotals(
     val importHydrogen_MWh: Double? = null,
     val exportElectricity_MWh: Double? = null,
     val exportHydrogen_MWh: Double? = null,
+    val flows: Array<SankeyFlow> = emptyArray(),
+    val nodes: Array<SankeyNode> = emptyArray(),
+)
+
+@JsExport
+@Serializable
+data class SankeyFlow(
+    val source: String = "",
+    val target: String = "",
+    val value_MWh: Double = 0.0,
+)
+
+@JsExport
+@Serializable
+data class SankeyNode(
+    val node: String = "",
+    val total_MWh: Double = 0.0,
 )
 
 /** One load-duration curve: sorted kW samples plus the hour extent they span. */
