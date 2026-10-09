@@ -4,8 +4,9 @@ import energy.lux.dto.CustomGcControl
 import energy.lux.dto.CustomGcSettings
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
-import energy.lux.uiservices.customgc.CustomGcKind
-import energy.lux.uiservices.customgc.CustomGcService
+import energy.lux.engine.optionlists.OL_GISObjectType
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmCapacitySlider
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
@@ -13,8 +14,8 @@ import energy.lux.uiservices.inputs.InputType
 /**
  * Builds the settings of one drawn asset (`GET /custom-gc`) from [CustomGcInputs].
  *
- * Layout only, as [CompanyMapper] is for the company screen: labels, bounds and values come from the
- * definitions, read from the model on every call.
+ * Layout only, as [CompanyMapper] is for the company screen: labels, info texts, bounds and values come from
+ * the definitions, read from the model on every call.
  */
 object CustomGcMapper {
 
@@ -22,9 +23,9 @@ object CustomGcMapper {
         val kind = CustomGcService.kindOf(gc)
         val gcs = listOf(gc)
         val readouts = LinkedHashMap<String, Double>()
-        if (kind == CustomGcKind.SOLARFARM) {
+        if (kind == OL_GISObjectType.SOLARFARM) {
             readouts["area_ha"] = CustomGcService.solarfarmArea_ha(gc)
-            readouts["installedCapacity_kW"] = CustomGcInputs.pvCapacity_kW(gc)
+            readouts["installedCapacity_kW"] = CustomSolarfarmCapacitySlider.capacity_kW(gc)
         }
         return CustomGcSettings(
             id = gc.p_gridConnectionID,
@@ -53,6 +54,8 @@ object CustomGcMapper {
             step = d.step(),
             value = if (raw.isFinite()) raw else min,
             options = d.options() ?: emptyList(),
+            infoDutch = d.infoDutch(),
+            infoEnglish = d.infoEnglish(),
         )
     }
 }

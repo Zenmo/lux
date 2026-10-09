@@ -19,12 +19,12 @@ import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.CustomCoop
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
-import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -494,10 +494,10 @@ constructor(
     private fun addCustomGc(request: CustomGcRequest): String {
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
-        val gridConnection = when (request.kind) {
-            "SOLARFARM" -> CustomGcService.addCustomSolarfarm(em, ringOf(request), gridNodeId)
-            "WINDFARM" -> CustomGcService.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
-            "BATTERY" -> CustomGcService.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
+        val gridConnection = when (OL_GISObjectType.entries.firstOrNull { it.name == request.kind }) {
+            OL_GISObjectType.SOLARFARM -> CustomGcService.addCustomSolarfarm(em, ringOf(request), gridNodeId)
+            OL_GISObjectType.WINDFARM -> CustomGcService.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.BATTERY -> CustomGcService.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )

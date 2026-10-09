@@ -31,6 +31,8 @@ data class CustomGcControl(
     val step: Double = 1.0,
     val value: Double = 0.0,
     val options: List<String> = emptyList(),
+    val infoDutch: String? = null,
+    val infoEnglish: String? = null,
 ) {
     /** JS interop */
     val optionsArray get() = options.toTypedArray()

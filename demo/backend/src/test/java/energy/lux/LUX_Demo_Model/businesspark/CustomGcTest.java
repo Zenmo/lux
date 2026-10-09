@@ -36,12 +36,24 @@ import energy.lux.loader.User;
 import energy.lux.mapper.CatalogMapper;
 import energy.lux.mapper.CustomGcMapper;
 import energy.lux.service.SimulationSession;
-import energy.lux.uiservices.scenarios.ScenarioCurrent;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryOperationModeDropdown;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryPowerSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryStorageSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmFeedinCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmOrientationDropdown;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmFeedinCapacitySlider;
 import energy.lux.uiservices.inputs.CustomGcInputs;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
-import energy.lux.uiservices.customgc.CustomGcKind;
-import energy.lux.uiservices.customgc.CustomGcService;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.scenarios.ScenarioCurrent;
+import energy.lux.uiservices.scenarios.SerializedScenario;
+import energy.lux.uiservices.serialization.SerializerUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -94,7 +106,7 @@ public class CustomGcTest {
         assertTrue(energyModel.EnergyProductionSites.contains(park), "the park joins the production population");
         assertTrue(energyModel.c_gridConnections.contains(park), "and the collection the engine walks");
         assertTrue(park.v_isActive, "a freshly drawn asset is on");
-        assertEquals(CustomGcKind.SOLARFARM, CustomGcService.kindOf(park));
+        assertEquals(OL_GISObjectType.SOLARFARM, CustomGcService.kindOf(park));
 
         J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         assertNotNull(pv, "a solar park has a PV asset");
@@ -150,7 +162,7 @@ public class CustomGcTest {
         GridConnection windpark = CustomGcService.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         assertEquals("Custom_Windfarm_1", windpark.p_gridConnectionID);
-        assertEquals(CustomGcKind.WINDFARM, CustomGcService.kindOf(windpark));
+        assertEquals(OL_GISObjectType.WINDFARM, CustomGcService.kindOf(windpark));
         J_EAProduction turbine = productionAsset(windpark, OL_EnergyAssetType.WINDMILL);
         assertNotNull(turbine, "a wind park has a turbine");
         assertEquals(1000.0, turbine.getCapacityElectric_kW(), 1e-9);
@@ -164,7 +176,7 @@ public class CustomGcTest {
         GridConnection battery = CustomGcService.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         assertEquals("Custom_Grid_Battery_1", battery.p_gridConnectionID);
-        assertEquals(CustomGcKind.BATTERY, CustomGcService.kindOf(battery));
+        assertEquals(OL_GISObjectType.BATTERY, CustomGcService.kindOf(battery));
         assertTrue(energyModel.GridBatteries.contains(battery), "the battery joins the battery population");
         J_EAStorageElectric asset = battery.p_batteryAsset;
         assertNotNull(asset, "a custom battery has a storage asset");
@@ -194,38 +206,56 @@ public class CustomGcTest {
         assertEquals(1.0, readout(settings, "area_ha"), AREA_TOLERANCE);
 
         double avg = energyModel.avgc_data.avgSolarFieldPower_kWppha();
-        CustomGcControl perHectare = control(settings, CustomGcInputs.SOLAR_CAPACITY_KWPHA);
+        CustomGcControl perHectare = control(settings, CustomSolarfarmCapacitySlider.ID);
         assertEquals((double) (int) (0.8 * avg), perHectare.getMin(), 1e-9);
         assertEquals((double) (int) (1.2 * avg), perHectare.getMax(), 1e-9);
         assertEquals(10.0, perHectare.getStep(), 1e-9);
         assertEquals(avg, perHectare.getValue(), avg * AREA_TOLERANCE);
 
-        CustomGcControl orientation = control(settings, CustomGcInputs.SOLAR_ORIENTATION);
+        CustomGcControl orientation = control(settings, CustomSolarfarmOrientationDropdown.ID);
         assertEquals("ENUM", orientation.getKind());
         assertEquals(List.of("Zuid (35°)", "Oost/West (15°)"), orientation.getOptions());
         assertEquals(0.0, orientation.getValue(), 1e-9, "a new park is south-facing");
 
-        assertEquals("CHECKBOX", control(settings, CustomGcInputs.SOLAR_CURTAILMENT).getKind());
-        assertEquals(0.0, control(settings, CustomGcInputs.SOLAR_CURTAILMENT).getValue(), 1e-9);
+        assertEquals("CHECKBOX", control(settings, CustomSolarfarmCurtailmentCheckbox.ID).getKind());
+        assertEquals(0.0, control(settings, CustomSolarfarmCurtailmentCheckbox.ID).getValue(), 1e-9);
     }
 
     @Test
     void theContractedCapacityIsOnlyOnThePageWhileCurtailmentIsOn() {
         GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
-        assertFalse(hasControl(CustomGcMapper.INSTANCE.toSettings(energyModel, park), CustomGcInputs.SOLAR_CONTRACTED_KW));
+        assertFalse(hasControl(CustomGcMapper.INSTANCE.toSettings(energyModel, park), CustomSolarfarmFeedinCapacitySlider.ID));
 
-        CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.SOLAR_CURTAILMENT, 1.0);
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmCurtailmentCheckbox.ID, 1.0);
 
-        assertTrue(hasControl(CustomGcMapper.INSTANCE.toSettings(energyModel, park), CustomGcInputs.SOLAR_CONTRACTED_KW));
+        assertTrue(hasControl(CustomGcMapper.INSTANCE.toSettings(energyModel, park), CustomSolarfarmFeedinCapacitySlider.ID));
     }
 
     @Test
     void aControlCarriesItsLabelInBothLanguages() {
         GridConnection battery = CustomGcService.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
-        CustomGcControl storage = control(CustomGcMapper.INSTANCE.toSettings(energyModel, battery), CustomGcInputs.BATTERY_STORAGE_MWH);
+        CustomGcControl storage = control(CustomGcMapper.INSTANCE.toSettings(energyModel, battery), CustomBatteryStorageSlider.ID);
 
         assertEquals("Opslagcapaciteit", storage.getLabelDutch());
         assertEquals("Storage capacity", storage.getLabelEnglish());
+        assertEquals(new CustomBatteryStorageSlider().getDutchDescription(), storage.getInfoDutch());
+        assertEquals(new CustomBatteryStorageSlider().getEnglishDescription(), storage.getInfoEnglish());
+    }
+
+    @Test
+    void everySettingExplainsItselfInBothLanguages() {
+        assertEquals(4, CustomGcInputs.inputsOf(OL_GISObjectType.SOLARFARM).size());
+        assertEquals(3, CustomGcInputs.inputsOf(OL_GISObjectType.WINDFARM).size());
+        assertEquals(3, CustomGcInputs.inputsOf(OL_GISObjectType.BATTERY).size());
+        assertTrue(CustomGcInputs.inputsOf(OL_GISObjectType.REGION).isEmpty(), "a region cannot be drawn, so it has no settings");
+
+        for (OL_GISObjectType kind : List.of(OL_GISObjectType.SOLARFARM, OL_GISObjectType.WINDFARM, OL_GISObjectType.BATTERY)) {
+            for (InputDef setting : CustomGcInputs.inputsOf(kind)) {
+                assertFalse(setting.infoDutch() == null || setting.infoDutch().isBlank(), setting.id() + " has no Dutch info text");
+                assertFalse(setting.infoEnglish() == null || setting.infoEnglish().isBlank(), setting.id() + " has no English info text");
+                assertEquals(kind.toString(), setting.group(), setting.id() + " belongs to the page of its own kind");
+            }
+        }
     }
 
     @Test
@@ -233,7 +263,7 @@ public class CustomGcTest {
         GridConnection windpark = CustomGcService.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         CustomGcSettings settings = CustomGcMapper.INSTANCE.toSettings(energyModel, windpark);
 
-        CustomGcControl capacity = control(settings, CustomGcInputs.WIND_CAPACITY_MW);
+        CustomGcControl capacity = control(settings, CustomWindfarmCapacitySlider.ID);
         assertEquals(0.1, capacity.getMin(), 1e-9);
         assertEquals(energyModel.avgc_data.largestWindTurbine_land_MW(), capacity.getMax(), 1e-9);
         assertEquals(7.5, capacity.getMax(), 1e-9, "the AVGC default the source states");
@@ -245,12 +275,12 @@ public class CustomGcTest {
         GridConnection battery = CustomGcService.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         CustomGcSettings settings = CustomGcMapper.INSTANCE.toSettings(energyModel, battery);
 
-        CustomGcControl storage = control(settings, CustomGcInputs.BATTERY_STORAGE_MWH);
+        CustomGcControl storage = control(settings, CustomBatteryStorageSlider.ID);
         assertEquals(0.2, storage.getMin(), 1e-9);
         assertEquals(20.0, storage.getMax(), 1e-9);
         assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power(), storage.getValue(), 1e-9);
 
-        CustomGcControl algorithm = control(settings, CustomGcInputs.BATTERY_ALGORITHM);
+        CustomGcControl algorithm = control(settings, CustomBatteryOperationModeDropdown.ID);
         assertEquals(List.of("Zelfverbruik", "Peak shaving", "Prijssturing"), algorithm.getOptions());
         assertEquals(0.0, algorithm.getValue(), 1e-9, "a new battery runs on self-consumption");
     }
@@ -268,7 +298,7 @@ public class CustomGcTest {
         GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double area_ha = readout(CustomGcMapper.INSTANCE.toSettings(energyModel, park), "area_ha");
 
-        assertTrue(CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.SOLAR_CAPACITY_KWPHA, 1200.0));
+        assertTrue(CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmCapacitySlider.ID, 1200.0));
 
         J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         double expected_kW = 1200.0 * area_ha;
@@ -283,10 +313,30 @@ public class CustomGcTest {
         GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double physical_kW = park.v_liveConnectionMetaData.getPhysicalCapacity_kW();
 
-        CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.SOLAR_CONTRACTED_KW, 250.0);
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmFeedinCapacitySlider.ID, 250.0);
 
         assertEquals(250.0, park.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9);
         assertEquals(physical_kW, park.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9);
+
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmCurtailmentCheckbox.ID, 1.0);
+        CustomGcControl contracted = control(CustomGcMapper.INSTANCE.toSettings(energyModel, park), CustomSolarfarmFeedinCapacitySlider.ID);
+        assertEquals(250.0, contracted.getValue(), 1e-9, "the page shows what was set");
+        assertEquals(0.0, contracted.getMin(), 1e-9);
+        assertEquals(physical_kW, contracted.getMax(), 1e-9, "up to what the connection can carry");
+    }
+
+    @Test
+    void aWindParksContractedCapacityIsSetInMegawatt() {
+        GridConnection windpark = CustomGcService.addCustomWindfarm(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
+        CustomGcInputs.applyValue(energyModel, windpark, CustomWindfarmCurtailmentCheckbox.ID, 1.0);
+
+        CustomGcInputs.applyValue(energyModel, windpark, CustomWindfarmFeedinCapacitySlider.ID, 0.4);
+
+        assertEquals(400.0, windpark.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9);
+        assertEquals(1000.0, windpark.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9, "the turbine itself is untouched");
+        CustomGcControl contracted = control(CustomGcMapper.INSTANCE.toSettings(energyModel, windpark), CustomWindfarmFeedinCapacitySlider.ID);
+        assertEquals(0.4, contracted.getValue(), 1e-9);
+        assertEquals(1.0, contracted.getMax(), 1e-6, "up to the installed capacity of the park");
     }
 
     @Test
@@ -294,12 +344,12 @@ public class CustomGcTest {
         GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
 
-        CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.SOLAR_CURTAILMENT, 1.0);
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmCurtailmentCheckbox.ID, 1.0);
         assertTrue(park.f_isAssetManagementActive(I_CurtailManagement.class));
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, park),
-                CustomGcInputs.SOLAR_CURTAILMENT).getValue(), 1e-9);
+                CustomSolarfarmCurtailmentCheckbox.ID).getValue(), 1e-9);
 
-        CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.SOLAR_CURTAILMENT, 0.0);
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmCurtailmentCheckbox.ID, 0.0);
         assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
     }
 
@@ -308,7 +358,7 @@ public class CustomGcTest {
         GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
         double capacity_kW = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC).getCapacityElectric_kW();
 
-        CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.SOLAR_ORIENTATION, 1.0);
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmOrientationDropdown.ID, 1.0);
 
         J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         assertNotNull(pv, "the park still has exactly one live panel");
@@ -317,7 +367,7 @@ public class CustomGcTest {
         assertEquals(energyModel.pp_PVProduction15DegEastWest_fr, pv.getProfilePointer());
         assertEquals(OL_PVOrientation.EASTWEST, park.v_liveAssetsMetaData.PVOrientation);
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, park),
-                CustomGcInputs.SOLAR_ORIENTATION).getValue(), 1e-9);
+                CustomSolarfarmOrientationDropdown.ID).getValue(), 1e-9);
     }
 
     @Test
@@ -325,12 +375,12 @@ public class CustomGcTest {
         GridConnection battery = CustomGcService.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         double ratio = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
 
-        CustomGcInputs.applyValue(energyModel, battery, CustomGcInputs.BATTERY_STORAGE_MWH, 10.0);
+        CustomGcInputs.applyValue(energyModel, battery, CustomBatteryStorageSlider.ID, 10.0);
         J_EAStorageElectric asset = battery.p_batteryAsset;
         assertEquals(10_000.0, asset.getStorageCapacity_kWh(), 1e-6);
         assertEquals(10_000.0 / ratio, asset.getCapacityElectric_kW(), 1e-6);
 
-        CustomGcInputs.applyValue(energyModel, battery, CustomGcInputs.BATTERY_POWER_MW, 1.5);
+        CustomGcInputs.applyValue(energyModel, battery, CustomBatteryPowerSlider.ID, 1.5);
         assertEquals(1500.0, asset.getCapacityElectric_kW(), 1e-6);
         assertEquals(10_000.0, asset.getStorageCapacity_kWh(), 1e-6, "storage stays where it was put");
         assertEquals(1500.0, battery.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-6);
@@ -340,12 +390,12 @@ public class CustomGcTest {
     void theBatteryOperationModeIsSwappable() {
         GridConnection battery = CustomGcService.addCustomBattery(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
-        CustomGcInputs.applyValue(energyModel, battery, CustomGcInputs.BATTERY_ALGORITHM, 1.0);
+        CustomGcInputs.applyValue(energyModel, battery, CustomBatteryOperationModeDropdown.ID, 1.0);
         assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPeakShaving);
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, battery),
-                CustomGcInputs.BATTERY_ALGORITHM).getValue(), 1e-9);
+                CustomBatteryOperationModeDropdown.ID).getValue(), 1e-9);
 
-        CustomGcInputs.applyValue(energyModel, battery, CustomGcInputs.BATTERY_ALGORITHM, 2.0);
+        CustomGcInputs.applyValue(energyModel, battery, CustomBatteryOperationModeDropdown.ID, 2.0);
         assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPrice);
     }
 
@@ -353,7 +403,7 @@ public class CustomGcTest {
     void aControlFromAnotherKindsPageDoesNotApply() {
         GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
 
-        assertFalse(CustomGcInputs.applyValue(energyModel, park, CustomGcInputs.BATTERY_STORAGE_MWH, 5.0),
+        assertFalse(CustomGcInputs.applyValue(energyModel, park, CustomBatteryStorageSlider.ID, 5.0),
                 "a battery slider is not on a solar park's page");
     }
 
@@ -444,6 +494,25 @@ public class CustomGcTest {
     }
 
     @Test
+    void aDrawnAssetIsStillADrawnAssetAfterItsScenarioIsSavedAndLoaded() {
+        GridConnection park = CustomGcService.addCustomSolarfarm(energyModel, oneHectareRing, node.p_gridNodeID);
+        CustomGcInputs.applyValue(energyModel, park, CustomSolarfarmOrientationDropdown.ID, 1.0);
+
+        EnergyModel loaded = new SerializedScenario("t", "t", "t", "t", SerializerUtil.serialize(energyModel)).applyScenario(energyModel);
+
+        GridConnection loadedPark = CustomGcService.find(loaded, park.p_gridConnectionID);
+        assertNotNull(loadedPark, "the loaded model still knows the park as one the user drew");
+        assertEquals(OL_GISObjectType.SOLARFARM, CustomGcService.kindOf(loadedPark));
+        CustomGcSettings settings = CustomGcMapper.INSTANCE.toSettings(loaded, loadedPark);
+        assertEquals("Zonnepark 1", settings.getName());
+        assertEquals(1.0, readout(settings, "area_ha"), AREA_TOLERANCE);
+        assertEquals(1.0, control(settings, CustomSolarfarmOrientationDropdown.ID).getValue(), 1e-9, "its settings came along");
+
+        GridConnection next = CustomGcService.addCustomSolarfarm(loaded, oneHectareRing, node.p_gridNodeID);
+        assertEquals("Custom_Solarfarm_2", next.p_gridConnectionID, "numbering goes on from what the loaded model holds");
+    }
+
+    @Test
     void theShapeCheckNamesWhatIsWrongWithoutTouchingTheModel() {
         SimulationSession session = session();
         int connectionsBefore = energyModel.c_gridConnections.size();
@@ -505,12 +574,12 @@ public class CustomGcTest {
 
         CustomGcResponse response = session.mutateCustomGcs(new CustomGcRequest("apply", null, null,
                 List.of(), null, null, "Custom_Solarfarm_1",
-                Map.of(CustomGcInputs.SOLAR_CAPACITY_KWPHA, 1200.0)));
+                Map.of(CustomSolarfarmCapacitySlider.ID, 1200.0)));
 
-        assertEquals(List.of(CustomGcInputs.SOLAR_CAPACITY_KWPHA), response.getApplied());
+        assertEquals(List.of(CustomSolarfarmCapacitySlider.ID), response.getApplied());
         CustomGcControl perHectare = null;
         for (CustomGcControl control : response.getSettings().getControls()) {
-            if (CustomGcInputs.SOLAR_CAPACITY_KWPHA.equals(control.getId())) perHectare = control;
+            if (CustomSolarfarmCapacitySlider.ID.equals(control.getId())) perHectare = control;
         }
         assertNotNull(perHectare);
         assertEquals(1200.0, perHectare.getValue(), 1.0, "the page comes back showing the model");

@@ -1,4 +1,4 @@
-package energy.lux.uiservices.customgc;
+package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
@@ -20,6 +20,11 @@ import energy.lux.loader.GISBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * The solar parks, wind parks and batteries a user draws on the map, each as a whole: making one, finding it
+ * on the model and removing it. The settings of a drawn asset are the control classes in the folders next to
+ * this one.
+ */
 public final class CustomGcService {
 
     private static final String OWNER_SOLARFARM = "Slider solarfarm owner";
@@ -32,18 +37,20 @@ public final class CustomGcService {
     public static final int MIN_POLYGON_VERTICES = 3;
     public static final String TOO_FEW_CORNERS = "TOO_FEW_CORNERS";
     public static final String LINES_CROSS = "LINES_CROSS";
+    /** Added to a slider's maximum so a rounding difference cannot keep the slider from reaching it. */
+    public static final double SLIDER_FP_EPSILON = 1E-10;
 
     private static final String SOLARFARM_ID_PREFIX = "Custom_Solarfarm_";
     private static final String WINDFARM_ID_PREFIX = "Custom_Windfarm_";
     private static final String BATTERY_ID_PREFIX = "Custom_Grid_Battery_";
 
-    public static CustomGcKind kindOf(GridConnection gc) {
+    /** The kind of a drawn asset: the type of its shape on the map. Null for a connection the user did not draw. */
+    public static OL_GISObjectType kindOf(GridConnection gc) {
         String id = gc.p_gridConnectionID;
-        if (id == null) return null;
-        if (gc instanceof GCEnergyProduction && id.startsWith(SOLARFARM_ID_PREFIX)) return CustomGcKind.SOLARFARM;
-        if (gc instanceof GCEnergyProduction && id.startsWith(WINDFARM_ID_PREFIX)) return CustomGcKind.WINDFARM;
-        if (gc instanceof GCGridBattery && id.startsWith(BATTERY_ID_PREFIX)) return CustomGcKind.BATTERY;
-        return null;
+        boolean drawn = id != null
+                && (id.startsWith(SOLARFARM_ID_PREFIX) || id.startsWith(WINDFARM_ID_PREFIX) || id.startsWith(BATTERY_ID_PREFIX));
+        if (!drawn || gc.c_connectedGISObjects.isEmpty()) return null;
+        return gc.c_connectedGISObjects.get(0).p_GISObjectType;
     }
 
     public static List<GridConnection> list(EnergyModel energyModel) {
