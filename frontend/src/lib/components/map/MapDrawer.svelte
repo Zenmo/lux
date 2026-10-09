@@ -42,7 +42,7 @@
         typeof matchMedia === "function"
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
-            : 200
+            : 320
 
     // On a wider window the tabs stand in the row of the map's source text. Their width is published, so
     // that text can end before them.
