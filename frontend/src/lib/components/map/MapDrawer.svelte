@@ -1,8 +1,9 @@
 <script lang="ts">
     // THE DRAWER at the bottom centre of the map, with two tabs joined into one control: "Kaartlagen" picks
-    // what the map shows, "Legenda" explains it. A tab folds its part out above the bottom edge and folds it
-    // in again. One part is open at a time: opening the other takes its place. The drawer starts folded in.
-    // While a part is open, the tabs and the part are one shape, with no line between them.
+    // what the map shows, "Legenda" explains it. The tabs stay where they are: a tab folds its part out
+    // above them and folds it in again. One part is open at a time: opening the other takes its place. The
+    // drawer starts folded in. While a part is open, the part and the tabs are one shape, with no line
+    // between them.
     //
     // The layer pictures come from the caller as `layers`. The legend rows come from the shared map-chrome
     // state, published by MapView; LegendBody.svelte draws them.
@@ -147,10 +148,11 @@
             --mdr-left: var(--lux-dock-left-clear);
         }
     }
-    /* The tabs over their part. The box is as wide as the wider of the two. */
+    /* The part stands on its tabs. In the page the tabs come first, so the keyboard goes from a tab into
+     its part. The box is as wide as the wider of the two. */
     .mdr__box {
         display: flex;
-        flex-direction: column;
+        flex-direction: column-reverse;
         align-items: center;
         max-width: calc(100% - 2 * var(--mdr-side-clear));
     }
@@ -194,22 +196,30 @@
         outline: 2px solid var(--lux-focus);
         outline-offset: 2px;
     }
-    /* OPEN: the tabs are the top of the part. They stand one line over it and have no line at their foot,
-     so the tabs and the part read as one shape. The part's own shadow carries them. The tab that is not
-     open is a shade apart; the open one has the part's own surface, the full ink and the turned arrow. */
+    /* OPEN: the tabs are the foot of the part. They reach one line into it and have no line at their top,
+     so the part and the tabs read as one shape. Only their bottom corners stay rounded. The tab that is
+     not open is a shade apart; the open one has the part's own surface, the full ink and the turned arrow. */
     .mdr:not([data-open=""]) .mdr__tabs {
-        margin-bottom: -1px;
+        margin-top: -1px;
         box-shadow: none;
     }
     .mdr:not([data-open=""]) .mdr__tab {
-        border-bottom-color: transparent;
+        border-top-color: transparent;
         background: var(--lux-surface-2);
     }
     .mdr:not([data-open=""]) .mdr__tab:first-child {
-        border-radius: 10px 0 0 0;
+        border-radius: 0 0 0 10px;
     }
-    .mdr:not([data-open=""]) .mdr__tab:last-child {
-        border-radius: 0;
+    /* The tabs hang under the part, so they keep a shadow of their own. It is cut off at their top edge:
+     it falls beside and below the tabs, and not over the part. */
+    .mdr:not([data-open=""]) .mdr__tabs::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: 0 0 10px 10px;
+        box-shadow: var(--lux-shadow-2);
+        clip-path: inset(0 -40px -40px -40px);
     }
     .mdr:not([data-open=""]) .mdr__tab[aria-expanded="true"] {
         background: var(--lux-surface);
@@ -223,7 +233,7 @@
         transform: rotate(180deg);
     }
 
-    /* THE OPEN PART. Never narrower than the tabs on top of it. */
+    /* THE OPEN PART. Never narrower than the tabs under it. */
     .mdr__panel {
         box-sizing: border-box;
         min-width: 100%;
