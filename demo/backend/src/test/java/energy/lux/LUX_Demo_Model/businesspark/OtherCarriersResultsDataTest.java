@@ -4,10 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.CarrierProfile;
+import energy.lux.dto.EnergyCarrier;
 import energy.lux.dto.PeriodBars;
+import energy.lux.dto.ProfileSide;
 import energy.lux.dto.ResultsData;
 import energy.lux.dto.TotalsBar;
 import energy.lux.dto.TotalsBarPart;
+import energy.lux.dto.TotalsBarPartKind;
+import energy.lux.dto.TotalsBarSide;
+import energy.lux.dto.TotalsPeriod;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -57,22 +62,22 @@ public class OtherCarriersResultsDataTest {
         ResultsData results = session().getResultsData(ResultsScopeRequest.Model.INSTANCE);
 
         assertEquals(
-                List.of("year", "winterWeek", "summerWeek", "daytime", "nighttime", "weekday", "weekend"),
+                List.of(TotalsPeriod.values()),
                 Arrays.stream(results.getCarrierTotals()).map(PeriodBars::getPeriod).toList());
-        double yearImport_MWh = bar(results.getCarrierTotals(), "year", "import").getTotal_MWh();
-        double yearExport_MWh = bar(results.getCarrierTotals(), "year", "export").getTotal_MWh();
+        double yearImport_MWh = bar(results.getCarrierTotals(), TotalsPeriod.YEAR, TotalsBarSide.IMPORT).getTotal_MWh();
+        double yearExport_MWh = bar(results.getCarrierTotals(), TotalsPeriod.YEAR, TotalsBarSide.EXPORT).getTotal_MWh();
         assertTrue(yearImport_MWh > 0.0, "the area imports energy");
         assertEquals(run.getTotalEnergyImport_MWh(), yearImport_MWh, LEFT_OUT_MWH);
         assertEquals(run.getTotalEnergyExport_MWh(), yearExport_MWh, LEFT_OUT_MWH);
 
         // Day and night are the two halves of the year, and so are weekdays and weekends.
         assertEquals(yearImport_MWh,
-                bar(results.getCarrierTotals(), "daytime", "import").getTotal_MWh()
-                        + bar(results.getCarrierTotals(), "nighttime", "import").getTotal_MWh(),
+                bar(results.getCarrierTotals(), TotalsPeriod.DAYTIME, TotalsBarSide.IMPORT).getTotal_MWh()
+                        + bar(results.getCarrierTotals(), TotalsPeriod.NIGHTTIME, TotalsBarSide.IMPORT).getTotal_MWh(),
                 LEFT_OUT_MWH);
         assertEquals(yearExport_MWh,
-                bar(results.getCarrierTotals(), "weekday", "export").getTotal_MWh()
-                        + bar(results.getCarrierTotals(), "weekend", "export").getTotal_MWh(),
+                bar(results.getCarrierTotals(), TotalsPeriod.WEEKDAY, TotalsBarSide.EXPORT).getTotal_MWh()
+                        + bar(results.getCarrierTotals(), TotalsPeriod.WEEKEND, TotalsBarSide.EXPORT).getTotal_MWh(),
                 LEFT_OUT_MWH);
 
         for (PeriodBars period : results.getCarrierTotals()) {
@@ -98,15 +103,15 @@ public class OtherCarriersResultsDataTest {
 
         ResultsData results = session().getResultsData(ResultsScopeRequest.Model.INSTANCE);
 
-        assertEquals(spaceHeating_MWh, part(results.getHeatTotals(), "year", "use", "spaceHeating", null), 0.0);
-        assertEquals(gasForHeating_MWh, part(results.getHeatTotals(), "year", "source", "fuel", "METHANE"), 0.0);
+        assertEquals(spaceHeating_MWh, servedSpaceHeating_MWh(results, TotalsPeriod.YEAR), 0.0);
+        assertEquals(gasForHeating_MWh, servedGasForHeating_MWh(results, TotalsPeriod.YEAR), 0.0);
         assertEquals(spaceHeating_MWh,
-                part(results.getHeatTotals(), "daytime", "use", "spaceHeating", null)
-                        + part(results.getHeatTotals(), "nighttime", "use", "spaceHeating", null),
+                servedSpaceHeating_MWh(results, TotalsPeriod.DAYTIME)
+                        + servedSpaceHeating_MWh(results, TotalsPeriod.NIGHTTIME),
                 1e-6);
         assertEquals(gasForHeating_MWh,
-                part(results.getHeatTotals(), "weekday", "source", "fuel", "METHANE")
-                        + part(results.getHeatTotals(), "weekend", "source", "fuel", "METHANE"),
+                servedGasForHeating_MWh(results, TotalsPeriod.WEEKDAY)
+                        + servedGasForHeating_MWh(results, TotalsPeriod.WEEKEND),
                 1e-6);
     }
 
@@ -119,7 +124,8 @@ public class OtherCarriersResultsDataTest {
         ResultsData results = session().getResultsData(ResultsScopeRequest.Model.INSTANCE);
 
         CarrierProfile gas = Arrays.stream(results.getCarrierProfiles())
-                .filter(profile -> profile.getKey().equals("METHANE") && profile.getSide().equals("consumption"))
+                .filter(profile -> profile.getCarrier() == EnergyCarrier.METHANE
+                        && profile.getSide() == ProfileSide.CONSUMPTION)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the area uses gas, so gas is a band"));
         assertEquals(365, gas.getYearDaily_kW().length);
@@ -131,7 +137,9 @@ public class OtherCarriersResultsDataTest {
         }
         // The daily values are rounded to watts, which adds up to a little over a year.
         assertEquals(gasUsed_MWh, year_MWh, 0.01);
-        assertTrue(Arrays.stream(results.getCarrierProfiles()).noneMatch(p -> p.getKey().equals("ELECTRICITY")),
+        assertTrue(
+                Arrays.stream(results.getCarrierProfiles())
+                        .noneMatch(profile -> profile.getCarrier() == EnergyCarrier.ELECTRICITY),
                 "electricity is drawn per device, not as a band of its own");
     }
 
@@ -163,9 +171,9 @@ public class OtherCarriersResultsDataTest {
 
         assertEquals(7, results.getHeatTotals().length);
         assertEquals(
-                List.of("year", "winterWeek", "summerWeek"),
+                List.of(TotalsPeriod.YEAR, TotalsPeriod.WINTER_WEEK, TotalsPeriod.SUMMER_WEEK),
                 Arrays.stream(results.getCarrierTotals()).map(PeriodBars::getPeriod).toList());
-        assertTrue(bar(results.getHeatTotals(), "year", "use").getTotal_MWh() > 0.0);
+        assertTrue(bar(results.getHeatTotals(), TotalsPeriod.YEAR, TotalsBarSide.USE).getTotal_MWh() > 0.0);
         assertEquals(actorsBefore, energyModel.c_actors.size());
     }
 
@@ -193,14 +201,12 @@ public class OtherCarriersResultsDataTest {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Coop(
                 null, members.stream().map(gc -> gc.p_gridConnectionID).toList()));
 
-        double day_MWh = part(results.getHeatTotals(), "daytime", "use", "spaceHeating", null);
-        double weekend_MWh = part(results.getHeatTotals(), "weekend", "use", "spaceHeating", null);
-        assertEquals(membersDay_MWh, day_MWh, 1e-6);
-        assertEquals(membersWeekend_MWh, weekend_MWh, 1e-6);
+        assertEquals(membersDay_MWh, servedSpaceHeating_MWh(results, TotalsPeriod.DAYTIME), 1e-6);
+        assertEquals(membersWeekend_MWh, servedSpaceHeating_MWh(results, TotalsPeriod.WEEKEND), 1e-6);
         assertEquals(membersYear_MWh - membersDay_MWh,
-                part(results.getHeatTotals(), "nighttime", "use", "spaceHeating", null), 1e-6);
+                servedSpaceHeating_MWh(results, TotalsPeriod.NIGHTTIME), 1e-6);
         assertEquals(membersYear_MWh - membersWeekend_MWh,
-                part(results.getHeatTotals(), "weekday", "use", "spaceHeating", null), 1e-6);
+                servedSpaceHeating_MWh(results, TotalsPeriod.WEEKDAY), 1e-6);
     }
 
     private static boolean usesHeat(GridConnection gridConnection) {
@@ -220,24 +226,38 @@ public class OtherCarriersResultsDataTest {
                 .orElseThrow(() -> new AssertionError("the business park needs a connection " + (withHeat ? "with" : "without") + " heat"));
     }
 
-    private static TotalsBar bar(PeriodBars[] periods, String period, String side) {
+    private static TotalsBar bar(PeriodBars[] periods, TotalsPeriod period, TotalsBarSide side) {
         PeriodBars found = Arrays.stream(periods)
-                .filter(candidate -> candidate.getPeriod().equals(period))
+                .filter(candidate -> candidate.getPeriod() == period)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no bars for " + period));
         return Arrays.stream(found.getBars())
-                .filter(candidate -> candidate.getSide().equals(side))
+                .filter(candidate -> candidate.getSide() == side)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no " + side + " bar for " + period));
     }
 
     /** One part's amount, or 0 when the bar leaves it out. */
-    private static double part(PeriodBars[] periods, String period, String side, String kind, String carrier) {
+    private static double part(
+            PeriodBars[] periods,
+            TotalsPeriod period,
+            TotalsBarSide side,
+            TotalsBarPartKind kind,
+            EnergyCarrier carrier) {
         return Arrays.stream(bar(periods, period, side).getParts())
-                .filter(candidate -> candidate.getKind().equals(kind)
-                        && (carrier == null || carrier.equals(candidate.getCarrier())))
+                .filter(candidate -> candidate.getKind() == kind
+                        && (carrier == null || carrier == candidate.getCarrier()))
                 .mapToDouble(TotalsBarPart::getValue_MWh)
                 .sum();
+    }
+
+    private static double servedSpaceHeating_MWh(ResultsData results, TotalsPeriod period) {
+        return part(results.getHeatTotals(), period, TotalsBarSide.USE, TotalsBarPartKind.SPACE_HEATING, null);
+    }
+
+    private static double servedGasForHeating_MWh(ResultsData results, TotalsPeriod period) {
+        return part(
+                results.getHeatTotals(), period, TotalsBarSide.SOURCE, TotalsBarPartKind.FUEL, EnergyCarrier.METHANE);
     }
 
     private static SimulationSession session() {

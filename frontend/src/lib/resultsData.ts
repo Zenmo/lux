@@ -18,6 +18,13 @@ import type {
     AssetFlow,
     DurationCurve,
 } from "./charts.js"
+import type {
+    PeriodBars,
+    TotalsBarPart,
+    TotalsBarPartKind,
+    TotalsBarSide,
+    TotalsPeriod,
+} from "lux-shared"
 
 export interface Win {
     from: number
@@ -463,57 +470,46 @@ export function deviceBars(flows: AssetFlow[] | null | undefined): BarSpec[] {
     ]
 }
 
-/** The bars of one period as the results carry them: the total and each part's share are already made. */
-interface ServedBarPart {
-    kind?: string
-    carrier?: string | null
-    value_MWh?: number
-    share_pct?: number
-}
-export interface ServedPeriodBars {
-    period?: string
-    bars?: ReadonlyArray<{
-        side?: string
-        total_MWh?: number
-        parts?: readonly ServedBarPart[] | null
-    }> | null
-}
+// The bars of heat and of all energy carriers arrive ready made: the total and each part's share are in the
+// results. What is left here is which name and colour a part gets.
 
 /** The menu's period ids, as the results name the same periods. */
-const SERVED_PERIOD: Readonly<Record<string, string>> = {
-    jaar: "year",
-    wWinter: "winterWeek",
-    wZomer: "summerWeek",
-    dag: "daytime",
-    nacht: "nighttime",
-    weekdagen: "weekday",
-    weekend: "weekend",
+const SERVED_PERIOD: Readonly<Record<string, TotalsPeriod["name"]>> = {
+    jaar: "YEAR",
+    wWinter: "WINTER_WEEK",
+    wZomer: "SUMMER_WEEK",
+    dag: "DAYTIME",
+    nacht: "NIGHTTIME",
+    weekdagen: "WEEKDAY",
+    weekend: "WEEKEND",
 }
-const BAR_TITLE: Readonly<Record<string, LabelKey>> = {
-    use: "rc.tot.heatUse",
-    source: "rc.tot.heatSource",
-    import: "common.import",
-    export: "common.export",
+const BAR_TITLE: Readonly<Record<TotalsBarSide["name"], LabelKey>> = {
+    USE: "rc.tot.heatUse",
+    SOURCE: "rc.tot.heatSource",
+    IMPORT: "common.import",
+    EXPORT: "common.export",
 }
-/** A part of a heat bar that is not an energy carrier: its name and its colour. */
-const HEAT_PART: Readonly<Record<string, [LabelKey, string]>> = {
-    spaceHeating: ["rc.tot.spaceHeating", "--dv-cat-5"],
-    hotWater: ["rc.tot.hotWater", "--dv-qual-5"],
-    districtHeatLoss: ["rc.tot.districtHeatLoss", "--dv-qual-8"],
-    districtHeat: [
+/** A part of a heat bar that is not named after an energy carrier: its name and its colour. */
+const HEAT_PART: Readonly<
+    Partial<Record<TotalsBarPartKind["name"], [LabelKey, string]>>
+> = {
+    SPACE_HEATING: ["rc.tot.spaceHeating", "--dv-cat-5"],
+    HOT_WATER: ["rc.tot.hotWater", "--dv-qual-5"],
+    DISTRICT_HEAT_LOSS: ["rc.tot.districtHeatLoss", "--dv-qual-8"],
+    DISTRICT_HEAT: [
         "flow.districtHeatDelivery",
         assetFlowColorVar("districtHeatDelivery_kW"),
     ],
-    heatPumpElectricity: [
+    HEAT_PUMP_ELECTRICITY: [
         "rc.tot.heatPumpElectricity",
         assetFlowColorVar("heatPumpElectricityConsumption_kW"),
     ],
-    ambientHeat: ["rc.tot.ambientHeat", "--dv-qual-2"],
-    electricHeaterElectricity: [
+    AMBIENT_HEAT: ["rc.tot.ambientHeat", "--dv-qual-2"],
+    ELECTRIC_HEATER_ELECTRICITY: [
         "rc.tot.electricHeaterElectricity",
         "--dv-qual-3",
     ],
-    solarHeat: [
+    SOLAR_HEAT: [
         "flow.ptProductionHeat",
         assetFlowColorVar("ptProductionHeat_kW"),
     ],
@@ -521,44 +517,46 @@ const HEAT_PART: Readonly<Record<string, [LabelKey, string]>> = {
 
 /** The periods the results hold bars for, as the menu's ids and in the menu's order. */
 export function servedPeriodIds(
-    periods: readonly ServedPeriodBars[] | null | undefined,
+    periods: readonly PeriodBars[] | null | undefined,
 ): string[] {
-    const held = new Set((periods || []).map((served) => served.period))
+    const held = new Set<string>(
+        (periods || []).map((served) => served.period.name),
+    )
     return Object.keys(SERVED_PERIOD).filter((id) =>
         held.has(SERVED_PERIOD[id]),
     )
 }
 
-function servedPart(part: ServedBarPart): BarPart {
-    const kind = part.kind ?? ""
-    const carrier = part.carrier ?? ""
-    const heatPart = HEAT_PART[kind]
+function servedPart(part: TotalsBarPart): BarPart {
+    const carrier = part.carrier?.name ?? ""
+    const heatPart = HEAT_PART[part.kind.name]
     // A fuel and what is lost of it share the fuel's colour. They never stand in the same bar.
     const label = heatPart
         ? t(heatPart[0])
-        : kind === "fuelLoss"
+        : part.kind.name === "FUEL_LOSS"
           ? tf("rc.tot.fuelLoss", { carrier: ecName(carrier) })
           : ecName(carrier)
     return {
         label,
-        mwh: part.value_MWh ?? 0,
+        mwh: part.value_MWh,
         colorVar: heatPart ? heatPart[1] : co2CarrierColorVar(carrier),
-        shareOfBar: part.share_pct ?? 0,
+        shareOfBar: part.share_pct,
     }
 }
 
 /** The two bars of heat or of all energy carriers for the chosen period, ready to draw. */
 export function servedBars(
-    periods: readonly ServedPeriodBars[] | null | undefined,
+    periods: readonly PeriodBars[] | null | undefined,
     period: string | null,
 ): BarSpec[] {
     const served = (periods || []).find(
-        (candidate) => candidate.period === SERVED_PERIOD[period ?? "jaar"],
+        (candidate) =>
+            candidate.period.name === SERVED_PERIOD[period ?? "jaar"],
     )
     return (served?.bars || []).map((bar) => ({
-        title: t(BAR_TITLE[bar.side ?? ""] ?? "common.total"),
-        total_MWh: bar.total_MWh ?? 0,
-        parts: (bar.parts || []).map(servedPart),
+        title: t(BAR_TITLE[bar.side.name]),
+        total_MWh: bar.total_MWh,
+        parts: bar.parts.map(servedPart),
     }))
 }
 

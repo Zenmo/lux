@@ -7,6 +7,7 @@
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
+import type { CarrierProfile, ProfileSide } from "lux-shared"
 import type { GroupContractDirection, GroupContractValues } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
@@ -2295,27 +2296,35 @@ export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
 // gets no time bar and no zoom. `yearFlowsZoomable` is that one decision, exported so the panel and the chart
 // cannot disagree about it.
 
-/**
- * One band the profile chart adds for all energy carriers, as the results carry it: another carrier, heat
- * from the heat network or solar heat. The year is in daily averages, the two weeks per time step.
- */
-export interface CarrierBand {
-    key?: string
-    side?: string
-    yearDaily_kW?: number[] | null
-    summerWeek_kW?: number[] | null
-    winterWeek_kW?: number[] | null
+// The bands the profile chart adds for all energy carriers arrive in the results: another carrier, heat from
+// the heat network or solar heat. The year is in daily averages, the two weeks per time step.
+
+const BAND_SIDE: Readonly<
+    Record<"consumption" | "production", ProfileSide["name"]>
+> = {
+    consumption: "CONSUMPTION",
+    production: "PRODUCTION",
 }
+/** The device flow a heat band takes its name and colour from: heat from the heat network, or solar heat. */
+const HEAT_BAND_FLOW: Readonly<Record<ProfileSide["name"], string>> = {
+    CONSUMPTION: "districtHeatDelivery_kW",
+    PRODUCTION: "ptProductionHeat_kW",
+}
+/** What names and colours a band: its carrier, or for heat the device flow that brings that heat in. */
+const bandCategory = (band: CarrierProfile): string =>
+    band.carrier.name === "HEAT"
+        ? HEAT_BAND_FLOW[band.side.name]
+        : band.carrier.name
 
 /** The extra bands of one side over the year, shaped like the device flows they are stacked on. */
 export function carrierYearBands(
-    bands: readonly CarrierBand[] | null | undefined,
+    bands: readonly CarrierProfile[] | null | undefined,
     kind: "consumption" | "production",
 ): AssetFlow[] {
     return (bands || [])
-        .filter((band) => band.side === kind)
+        .filter((band) => band.side.name === BAND_SIDE[kind])
         .map((band) => ({
-            category: band.key,
+            category: bandCategory(band),
             series_kW: band.yearDaily_kW,
             resolution_h: HOURS_PER_DAY,
             full: false,
@@ -2325,14 +2334,14 @@ export function carrierYearBands(
 
 /** The extra bands of one side over the summer or the winter week. */
 export function carrierWeekBands(
-    bands: readonly CarrierBand[] | null | undefined,
+    bands: readonly CarrierProfile[] | null | undefined,
     kind: "consumption" | "production",
     week: "summer" | "winter",
 ): WeekFlow[] {
     return (bands || [])
-        .filter((band) => band.side === kind)
+        .filter((band) => band.side.name === BAND_SIDE[kind])
         .map((band) => ({
-            category: band.key,
+            category: bandCategory(band),
             series_kW:
                 week === "summer" ? band.summerWeek_kW : band.winterWeek_kW,
         }))

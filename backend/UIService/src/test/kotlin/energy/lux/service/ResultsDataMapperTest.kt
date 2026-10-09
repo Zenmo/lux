@@ -373,11 +373,11 @@ class ResultsDataMapperTest {
         addStep(power_kW)
     }
 
-    private fun PeriodBars.bar(side: String): TotalsBar = bars.single { it.side == side }
+    private fun PeriodBars.bar(side: TotalsBarSide): TotalsBar = bars.single { it.side == side }
 
     private fun TotalsBar.partNames(): List<String> = parts.map { listOfNotNull(it.kind, it.carrier).joinToString(":") }
 
-    private fun Array<PeriodBars>.period(period: String): PeriodBars = single { it.period == period }
+    private fun Array<PeriodBars>.period(period: TotalsPeriod): PeriodBars = single { it.period == period }
 
     @Test
     fun heatBarsShowWhatHeatIsUsedForAndWhereItComesFrom() {
@@ -392,18 +392,18 @@ class ResultsDataMapperTest {
         val periods = ResultsBuilder().heatTotals(run)
 
         assertEquals(
-            listOf("year", "winterWeek", "summerWeek", "daytime", "nighttime", "weekday", "weekend"),
+            TotalsPeriod.values().toList(),
             periods.map { it.period },
         )
-        val use = periods.period("year").bar("use")
-        assertEquals(listOf("spaceHeating", "hotWater", "fuelLoss:METHANE"), use.partNames())
+        val use = periods.period(TotalsPeriod.YEAR).bar(TotalsBarSide.USE)
+        assertEquals(listOf("SPACE_HEATING", "HOT_WATER", "FUEL_LOSS:METHANE"), use.partNames())
         assertEquals(listOf(3.0, 1.0, 0.5), use.parts.map { it.value_MWh })
         assertEquals(4.5, use.total_MWh, 1e-9)
         assertEquals(100.0 * 3.0 / 4.5, use.parts[0].share_pct, 1e-9)
 
         // Without a heat network the heat pump also brings in heat from its surroundings.
-        val source = periods.period("year").bar("source")
-        assertEquals(listOf("fuel:METHANE", "heatPumpElectricity", "ambientHeat"), source.partNames())
+        val source = periods.period(TotalsPeriod.YEAR).bar(TotalsBarSide.SOURCE)
+        assertEquals(listOf("FUEL:METHANE", "HEAT_PUMP_ELECTRICITY", "AMBIENT_HEAT"), source.partNames())
         assertEquals(listOf(2.5, 0.5, 1.5), source.parts.map { it.value_MWh })
         assertEquals(4.5, source.total_MWh, 1e-9)
     }
@@ -417,12 +417,12 @@ class ResultsDataMapperTest {
         run.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).addHour(4800.0)
         run.acc_totalPrimaryEnergyProductionHeatpumps_kW.addHour(1500.0)
 
-        val year = ResultsBuilder().heatTotals(run).period("year")
+        val year = ResultsBuilder().heatTotals(run).period(TotalsPeriod.YEAR)
 
-        assertEquals(listOf("spaceHeating", "districtHeatLoss"), year.bar("use").partNames())
-        assertEquals(0.8, year.bar("use").parts[1].value_MWh, 1e-9)
-        assertEquals(listOf("districtHeat", "heatPumpElectricity"), year.bar("source").partNames())
-        assertEquals(4.8, year.bar("source").parts[0].value_MWh, 1e-9)
+        assertEquals(listOf("SPACE_HEATING", "DISTRICT_HEAT_LOSS"), year.bar(TotalsBarSide.USE).partNames())
+        assertEquals(0.8, year.bar(TotalsBarSide.USE).parts[1].value_MWh, 1e-9)
+        assertEquals(listOf("DISTRICT_HEAT", "HEAT_PUMP_ELECTRICITY"), year.bar(TotalsBarSide.SOURCE).partNames())
+        assertEquals(4.8, year.bar(TotalsBarSide.SOURCE).parts[0].value_MWh, 1e-9)
     }
 
     @Test
@@ -435,12 +435,12 @@ class ResultsDataMapperTest {
 
         val periods = ResultsBuilder().heatTotals(run)
 
-        assertEquals(1.0, periods.period("daytime").bar("use").total_MWh, 1e-9)
-        assertEquals(2.0, periods.period("nighttime").bar("use").total_MWh, 1e-9)
-        assertEquals(0.5, periods.period("weekend").bar("use").total_MWh, 1e-9)
-        assertEquals(2.5, periods.period("weekday").bar("use").total_MWh, 1e-9)
-        assertEquals(0.7, periods.period("winterWeek").bar("use").total_MWh, 1e-9)
-        assertEquals(0, periods.period("summerWeek").bar("use").parts.size)
+        assertEquals(1.0, periods.period(TotalsPeriod.DAYTIME).bar(TotalsBarSide.USE).total_MWh, 1e-9)
+        assertEquals(2.0, periods.period(TotalsPeriod.NIGHTTIME).bar(TotalsBarSide.USE).total_MWh, 1e-9)
+        assertEquals(0.5, periods.period(TotalsPeriod.WEEKEND).bar(TotalsBarSide.USE).total_MWh, 1e-9)
+        assertEquals(2.5, periods.period(TotalsPeriod.WEEKDAY).bar(TotalsBarSide.USE).total_MWh, 1e-9)
+        assertEquals(0.7, periods.period(TotalsPeriod.WINTER_WEEK).bar(TotalsBarSide.USE).total_MWh, 1e-9)
+        assertEquals(0, periods.period(TotalsPeriod.SUMMER_WEEK).bar(TotalsBarSide.USE).parts.size)
     }
 
     @Test
@@ -449,8 +449,8 @@ class ResultsDataMapperTest {
         run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.spaceHeating_kW).addHour(3000.0)
         run.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.hotWaterConsumption_kW).addHour(0.5)
 
-        val use = ResultsBuilder().heatTotals(run).period("year").bar("use")
-        assertEquals(listOf("spaceHeating"), use.partNames())
+        val use = ResultsBuilder().heatTotals(run).period(TotalsPeriod.YEAR).bar(TotalsBarSide.USE)
+        assertEquals(listOf("SPACE_HEATING"), use.partNames())
 
         assertEquals(0, ResultsBuilder().heatTotals(heatRun()).size)
         assertEquals(0, ResultsBuilder().heatTotals(null).size)
@@ -477,19 +477,21 @@ class ResultsDataMapperTest {
 
         val periods = ResultsBuilder().carrierTotals(run)
 
-        val yearImport = periods.period("year").bar("import")
-        assertEquals(listOf("carrier:ELECTRICITY", "carrier:METHANE"), yearImport.partNames())
+        val yearImport = periods.period(TotalsPeriod.YEAR).bar(TotalsBarSide.IMPORT)
+        assertEquals(listOf("CARRIER:ELECTRICITY", "CARRIER:METHANE"), yearImport.partNames())
         assertEquals(16.0, yearImport.total_MWh, 1e-9)
         assertEquals(62.5, yearImport.parts[0].share_pct, 1e-9)
-        assertEquals(listOf("carrier:ELECTRICITY"), periods.period("year").bar("export").partNames())
-        assertEquals(4.0, periods.period("year").bar("export").total_MWh, 1e-9)
+        val yearExport = periods.period(TotalsPeriod.YEAR).bar(TotalsBarSide.EXPORT)
+        assertEquals(listOf("CARRIER:ELECTRICITY"), yearExport.partNames())
+        assertEquals(4.0, yearExport.total_MWh, 1e-9)
 
-        assertEquals(3.0, periods.period("daytime").bar("import").total_MWh, 1e-9)
+        assertEquals(3.0, periods.period(TotalsPeriod.DAYTIME).bar(TotalsBarSide.IMPORT).total_MWh, 1e-9)
         // The night is the year without the day: gas has no day total here, so all of it falls in the night.
-        assertEquals(listOf("carrier:ELECTRICITY", "carrier:METHANE"), periods.period("nighttime").bar("import").partNames())
-        assertEquals(13.0, periods.period("nighttime").bar("import").total_MWh, 1e-9)
-        assertEquals(0, periods.period("nighttime").bar("export").parts.size)
-        assertEquals(0.0, periods.period("nighttime").bar("export").total_MWh)
+        val nightImport = periods.period(TotalsPeriod.NIGHTTIME).bar(TotalsBarSide.IMPORT)
+        assertEquals(listOf("CARRIER:ELECTRICITY", "CARRIER:METHANE"), nightImport.partNames())
+        assertEquals(13.0, nightImport.total_MWh, 1e-9)
+        assertEquals(0, periods.period(TotalsPeriod.NIGHTTIME).bar(TotalsBarSide.EXPORT).parts.size)
+        assertEquals(0.0, periods.period(TotalsPeriod.NIGHTTIME).bar(TotalsBarSide.EXPORT).total_MWh)
         assertEquals(0, ResultsBuilder().carrierTotals(null).size)
     }
 
@@ -500,7 +502,10 @@ class ResultsDataMapperTest {
 
         val blocks = ResultsBuilder().carrierBlocks(run, group = true)
 
-        assertEquals(listOf("year", "winterWeek", "summerWeek"), blocks.carrierTotals.map { it.period })
+        assertEquals(
+            listOf(TotalsPeriod.YEAR, TotalsPeriod.WINTER_WEEK, TotalsPeriod.SUMMER_WEEK),
+            blocks.carrierTotals.map { it.period },
+        )
         assertEquals(7, blocks.heatTotals.size)
     }
 
@@ -533,8 +538,14 @@ class ResultsDataMapperTest {
         val bands = ResultsBuilder().carrierProfiles(run)
 
         // Fuel is in use but nothing was used, so it gets no band. Electricity is drawn per device instead.
-        assertEquals(listOf("METHANE", "districtHeatDelivery_kW", "HYDROGEN"), bands.map { it.key })
-        assertEquals(listOf("consumption", "consumption", "production"), bands.map { it.side })
+        assertEquals(
+            listOf(EnergyCarrier.METHANE, EnergyCarrier.HEAT, EnergyCarrier.HYDROGEN),
+            bands.map { it.carrier },
+        )
+        assertEquals(
+            listOf(ProfileSide.CONSUMPTION, ProfileSide.CONSUMPTION, ProfileSide.PRODUCTION),
+            bands.map { it.side },
+        )
         assertEquals(listOf(2400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), bands[0].yearDaily_kW.toList())
         assertEquals(168, bands[0].summerWeek_kW.size)
         assertEquals(1200.0, bands[0].summerWeek_kW[0])
@@ -557,7 +568,7 @@ class ResultsDataMapperTest {
 
         assertEquals(7, results.heatTotals.size)
         assertEquals(7, results.carrierTotals.size)
-        assertEquals(listOf("METHANE"), results.carrierProfiles.map { it.key })
+        assertEquals(listOf(EnergyCarrier.METHANE), results.carrierProfiles.map { it.carrier })
 
         val withoutBlocks = ResultsDataMapper.toResultsData(ResultsResponse(), null, ResultsScope.ModelScope())
         assertEquals(0, withoutBlocks.heatTotals.size)

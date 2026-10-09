@@ -84,38 +84,101 @@ data class GroupContractValues(
 @JsExport
 @Serializable
 data class PeriodBars(
-    val period: String = "",
+    val period: TotalsPeriod,
     val bars: Array<TotalsBar> = emptyArray(),
 )
+
+@JsExport
+@Serializable
+enum class TotalsPeriod {
+    YEAR,
+    WINTER_WEEK,
+    SUMMER_WEEK,
+    DAYTIME,
+    NIGHTTIME,
+    WEEKDAY,
+    WEEKEND,
+}
 
 /** One bar of a totals chart: its total and the parts it is made of. */
 @JsExport
 @Serializable
 data class TotalsBar(
-    val side: String = "",
+    val side: TotalsBarSide,
     val total_MWh: Double = 0.0,
     val parts: Array<TotalsBarPart> = emptyArray(),
 )
 
+/** Heat has a bar for its use and one for its sources. All energy carriers have one for import and one for export. */
+@JsExport
+@Serializable
+enum class TotalsBarSide {
+    USE,
+    SOURCE,
+    IMPORT,
+    EXPORT,
+}
+
 @JsExport
 @Serializable
 data class TotalsBarPart(
-    val kind: String = "",
-    val carrier: String? = null,
+    val kind: TotalsBarPartKind,
+    val carrier: EnergyCarrier? = null,
     val value_MWh: Double = 0.0,
     val share_pct: Double = 0.0,
 )
 
-/** One band the profile chart adds for all energy carriers: over the year per day, and over the two weeks. */
+/** What a part of a bar stands for. A fuel, what is lost of a fuel and a carrier also name their energy carrier. */
+@JsExport
+@Serializable
+enum class TotalsBarPartKind {
+    SPACE_HEATING,
+    HOT_WATER,
+    FUEL_LOSS,
+    DISTRICT_HEAT_LOSS,
+    FUEL,
+    DISTRICT_HEAT,
+    HEAT_PUMP_ELECTRICITY,
+    AMBIENT_HEAT,
+    ELECTRIC_HEATER_ELECTRICITY,
+    SOLAR_HEAT,
+    CARRIER,
+}
+
+/** The energy carriers of the model. */
+@JsExport
+@Serializable
+enum class EnergyCarrier {
+    ELECTRICITY,
+    HEAT,
+    METHANE,
+    HYDROGEN,
+    PETROLEUM_FUEL,
+    IRON_POWDER,
+}
+
+/**
+ * One band the profile chart adds for all energy carriers: over the year per day, and over the two weeks.
+ *
+ * Heat is only a band for what comes from outside the other carriers: on the consumption side the heat
+ * delivered by the heat network, on the production side solar heat.
+ */
 @JsExport
 @Serializable
 data class CarrierProfile(
-    val key: String = "",
-    val side: String = "",
+    val carrier: EnergyCarrier,
+    val side: ProfileSide,
     val yearDaily_kW: Array<Double> = emptyArray(),
     val summerWeek_kW: Array<Double> = emptyArray(),
     val winterWeek_kW: Array<Double> = emptyArray(),
 )
+
+@JsExport
+@Serializable
+enum class ProfileSide {
+    CONSUMPTION,
+    PRODUCTION,
+}
 
 /**
  * One coop member's contribution, as the two week slices the profile charts draw.
