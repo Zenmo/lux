@@ -2564,7 +2564,7 @@
 
         // Camera: only the pitch changes (isometric for 3D(+), flat for 2D). Bearing/zoom/center stay put so
         // orientation survives switching between 2D/3D/3D+.
-        map.easeTo({ pitch: is3d ? 60 : 0, duration: 600 })
+        map.easeTo({ pitch: is3d ? 60 : 0, duration: 900 })
 
         // The view decides WHICH surfaces need light, so re-apply the sun after every switch: a freshly
         // mounted roof then comes up already matching the clock (turning on 3D+ at 21:00 shows a low

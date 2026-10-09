@@ -310,7 +310,7 @@
         place-items: center;
         padding: var(--lux-space-4);
         background: color-mix(in srgb, var(--lux-bg) 62%, transparent);
-        animation: pefade 0.18s ease both;
+        animation: pefade 0.32s ease both;
     }
     .pe {
         position: relative;

@@ -59,7 +59,7 @@
         typeof matchMedia === "function"
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
-            : 160
+            : 320
 
     const slots = $derived<readonly OverlaySlot[]>(
         loadedOverlays(activeOverlayTypes),

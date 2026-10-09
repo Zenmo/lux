@@ -95,7 +95,7 @@
         typeof matchMedia === "function"
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
-            : 160
+            : 320
     // The bar keeps its open shape until the panel under it has slid away.
     let closing = $state(false)
     function fold(): void {
