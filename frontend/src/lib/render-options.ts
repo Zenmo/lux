@@ -1,4 +1,5 @@
-import type { Component } from "svelte"
+import type { Component, ComponentProps } from "svelte"
+import StandardControl from "./components/input/StandardControl.svelte"
 import type { MapOverlay } from "./overlays"
 import type { ChartSelection } from "./results"
 
@@ -29,13 +30,64 @@ export interface ProjectLogo {
     readonly href?: string
 }
 
-/** One custom tab for ControlPanel's Electricity tab, referencing its flat id -> slider map. `icon` is
- *  accepted for forward-compatibility but not wired to any glyph yet — Electricity keeps its current
- *  icon/colour regardless, so there's nothing to set it to yet. */
+/** One custom tab for ControlPanel's Electricity tab. `icon` is accepted for forward-compatibility but not
+ *  wired to any glyph yet — Electricity keeps its current icon/colour regardless. */
 export interface InputTab {
     readonly label: string
     readonly icon?: string
-    /** Not type-checked against the catalog — an unknown id is dropped with a console warning. Built-in
-     *  Electricity ids are exported as `ElectricitySliderIds`; a project's own loader may add more. */
-    readonly sliderIds: readonly string[]
+    /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
+    readonly content: readonly ControlEntry[]
+}
+
+/**
+ * One control on a page: a component and the props it gets.
+ *
+ * A built-in control is a component like any other — `standardControl(id)` below builds the entry for one —
+ * so a project's own control sits in the same list on the same terms, in whatever order it likes. A custom
+ * component reads what it needs from the rail's context (`getControlContext`).
+ */
+export interface ControlEntry {
+    readonly component: Component<any>
+    readonly props?: Record<string, unknown>
+    /** A sub-heading printed above this control. */
+    readonly sectionLabel?: string
+}
+
+/** What an entry can carry besides the component and its props. */
+export interface ControlEntryExtras {
+    readonly sectionLabel?: string
+}
+
+/**
+ * One entry for a page, with [props] checked against what [component] actually takes.
+ *
+ * The page holds entries for different components, so the list itself cannot say which props belong to
+ * which — the pairing is checked here, where both are still in hand. A component with required props asks
+ * for them, one with none takes no second argument, and a prop it does not have is an error.
+ */
+export function control<T extends Component<any>>(
+    component: T,
+    ...rest: {} extends ComponentProps<T>
+        ? [props?: ComponentProps<T>, extras?: ControlEntryExtras]
+        : [props: ComponentProps<T>, extras?: ControlEntryExtras]
+): ControlEntry {
+    const [props, extras] = rest
+    return {
+        component,
+        props: props as Record<string, unknown> | undefined,
+        sectionLabel: extras?.sectionLabel,
+    }
+}
+
+/** The entry for one of the catalog's own controls. An id the open catalog doesn't serve is dropped with a
+ *  console error rather than blanking the tab. */
+export function standardControl(
+    sliderId: string,
+    settings: { layout?: "auto" | "radio"; sectionLabel?: string } = {},
+): ControlEntry {
+    return control(
+        StandardControl,
+        { sliderId, layout: settings.layout ?? "auto" },
+        { sectionLabel: settings.sectionLabel },
+    )
 }

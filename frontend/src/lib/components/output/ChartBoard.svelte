@@ -38,6 +38,7 @@
     import { DEFAULT_SEL, ensure, sameSel, type DimCtx } from "../../resultsBar"
     import type { ResultsMode } from "../../results"
     import { ctxOf, type ResultsView } from "../../resultsUi"
+    import type { ResolvedChartSelection } from "../../results"
 
     /**
      * WHAT THE BOARD OPENS ON: four pictures in a 2x2, as rows of partial selections.
@@ -60,11 +61,14 @@
         data,
         busy = false,
         opening = OPENING_BOARD,
+        chartSelection,
     }: {
         data: ResultsView
         busy?: boolean
         /** Which charts the board opens on: one array per ROW, one entry per card in it. */
         opening?: readonly (readonly Partial<Sel>[])[]
+        /** Which charts the board offers, resolved by App from the project's options. */
+        chartSelection: ResolvedChartSelection
     } = $props()
 
     /**
@@ -75,7 +79,7 @@
      */
     const MAX_PER_ROW = 2
 
-    const ctx = $derived<DimCtx>(ctxOf(data))
+    const ctx = $derived<DimCtx>(ctxOf(data, chartSelection))
 
     const uid = (): string => `c${++seq}`
 

@@ -4,27 +4,36 @@
         App,
         defaultBuildingOverlays,
         ElectricitySliderIds,
+        standardControl,
+        control,
     } from "lux-frontend"
     import DemoLogo from "./DemoLogo.svelte"
+    import PvAmbitionControl from "./PvAmbitionControl.svelte"
 
     // Household-only electricity controls — every el_households slider, no company/collective ones.
     // Scoped to woonwijk: businesspark doesn't serve these ids, so it stays on the catalog's own tabs.
+    //
+    // One control is the demo's own. Built-in and custom sit in the same list, so the ambition buttons can
+    // open the tab above the two PV sliders they set.
     const electricityTab: InputTab = {
         label: "Demo Electricity",
         icon: "bolt",
-        sliderIds: [
-            ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
-            ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
-            ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
-            ElectricitySliderIds.HOUSEHOLD_CURTAILMENT,
-            ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT,
-            ElectricitySliderIds.LARGE_SCALE_PV_HA,
-            ElectricitySliderIds.LARGE_SCALE_WIND_MW,
-            ElectricitySliderIds.GRID_BATTERIES_MWH,
-            ElectricitySliderIds.GRID_CURTAILMENT,
-            ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT,
-            ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT,
-            ElectricitySliderIds.COMPANY_CURTAILMENT,
+        content: [
+            control(PvAmbitionControl, {}, { sectionLabel: "SNELKEUZE" }),
+            standardControl(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT),
+            standardControl(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT),
+            standardControl(ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT),
+            standardControl(
+                ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
+            ),
+            standardControl(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT),
+            standardControl(ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT),
+            standardControl(ElectricitySliderIds.LARGE_SCALE_PV_HA),
+            standardControl(ElectricitySliderIds.LARGE_SCALE_WIND_MW),
+            standardControl(ElectricitySliderIds.GRID_BATTERIES_MWH),
+            standardControl(ElectricitySliderIds.GRID_CURTAILMENT),
+            standardControl(ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT),
+            standardControl(ElectricitySliderIds.COMPANY_CURTAILMENT),
         ],
     }
 
