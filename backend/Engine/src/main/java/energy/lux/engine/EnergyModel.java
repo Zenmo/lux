@@ -914,6 +914,10 @@ public class EnergyModel extends Agent {
             GC.f_resetStatesAfterRapidRun();
         }
 
+        for (EnergyCoop EC : pop_energyCoops) {
+            EC.resetStatesAfterRapidRun();
+        }
+
         v_isRapidRun = false;
 
         double duration = System.currentTimeMillis() - startTime1;
@@ -1056,7 +1060,9 @@ public class EnergyModel extends Agent {
 
     public void f_gridNodeRecursiveAdd(GridNode GN) {
         c_gridNodeExecutionList.add(GN);
-        for (GridNode GNchild : GN.f_getConnectedGridNodes()) {
+        // The field, not f_getConnectedGridNodes: that getter refuses to answer before initialization, and this runs
+        // during it.
+        for (GridNode GNchild : GN.c_connectedGridNodes) {
             f_gridNodeRecursiveAdd(GNchild);
         }
     }
@@ -1300,13 +1306,13 @@ public class EnergyModel extends Agent {
     }
 
     public EnergyCoop f_addEnergyCoop(
-            ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
+            List<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
         return f_addEnergyCoop(gcList, timeParameters, actorId, UUID.randomUUID().toString());
     }
 
     /** With the id the coop goes by, for a coop that takes the place of an earlier one. */
     public EnergyCoop f_addEnergyCoop(
-            ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId, String uid) {
+            List<GridConnection> gcList, J_TimeParameters timeParameters, String actorId, String uid) {
         // Add energyCoop
         EnergyCoop energyCoop = add_pop_energyCoops(uid);
         energyCoop.p_actorID = actorId;

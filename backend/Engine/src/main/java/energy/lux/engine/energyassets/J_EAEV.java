@@ -349,14 +349,17 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
 
     @Override
     public String toString() {
-        return "SOC = "
-                + roundToDecimal(stateOfCharge_fr, 2)
-                + " "
-                + "storageCapacity_kWh = "
-                + storageCapacity_kWh
-                + " "
-                + "charged_kWh = "
-                + roundToDecimal(charged_kWh, 2);
+        StringBuilder sb = new StringBuilder();
+        sb.append("SOC = " + roundToDecimal(this.stateOfCharge_fr, 2));
+        sb.append(", ");
+        sb.append("storageCapacity_kWh = " + this.storageCapacity_kWh);
+        sb.append(", ");
+        sb.append("chargingCapacity_kW = " + this.capacityElectric_kW);
+        sb.append(", ");
+        sb.append("charged_kWh = " + roundToDecimal(this.charged_kWh, 2));
+        sb.append(", ");
+        sb.append("vehicleScaling = " + this.vehicleScaling);
+        return sb.toString();
     }
 
     // Methods from I_Vehicle

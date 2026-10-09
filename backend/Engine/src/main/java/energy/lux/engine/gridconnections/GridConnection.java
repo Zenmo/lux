@@ -775,7 +775,16 @@ public class GridConnection extends Agent implements I_AssetOwner {
         }
     }
 
+    /** Keeps the heating preferences of the current heating management. */
     public void f_addHeatManagement(OL_GridConnectionHeatingType heatingType, boolean isGhost) {
+        f_addHeatManagement(heatingType, isGhost, getHeatingPreferences());
+    }
+
+    public void f_addHeatManagement(
+            OL_GridConnectionHeatingType heatingType,
+            boolean isGhost,
+            J_HeatingPreferences heatingPreferences
+    ) {
         if (heatingType == OL_GridConnectionHeatingType.NONE) {
             return;
         }
@@ -817,14 +826,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
             e.printStackTrace();
         }
 
-        J_HeatingPreferences existingHeatingPreferences = f_getHeatingManagement() != null
-                ? f_getHeatingManagement().getHeatingPreferences()
-                : // Store the existing heating preferences
-        null;
-        // Reasign the existing heating preferences
-        heatingManagement
-            // Reasign the existing heating preferences
-            .setHeatingPreferences(existingHeatingPreferences);
+        heatingManagement.setHeatingPreferences(heatingPreferences);
         f_setExternalAssetManagement(heatingManagement);
     }
 
@@ -956,6 +958,13 @@ public class GridConnection extends Agent implements I_AssetOwner {
 
     public void f_setHeatingPreferences(J_HeatingPreferences heatingPreferences) {
         f_getHeatingManagement().setHeatingPreferences(heatingPreferences);
+    }
+
+    public J_HeatingPreferences getHeatingPreferences() {
+        if (f_getHeatingManagement() != null) {
+            return f_getHeatingManagement().getHeatingPreferences();
+        }
+        return null;
     }
 
     public OL_ChargingAttitude f_getCurrentChargingType() {

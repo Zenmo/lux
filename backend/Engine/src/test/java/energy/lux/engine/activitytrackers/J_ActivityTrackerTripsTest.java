@@ -1,0 +1,279 @@
+package energy.lux.engine.activitytrackers;
+
+import static java.lang.Math.min;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import energy.lux.engine.I_AssetOwner;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
+import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.energyassets.I_Vehicle;
+import energy.lux.engine.energyassets.J_EA;
+import energy.lux.engine.energyassets.J_EAEV;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargePointRegistration;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_VehicleType;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.commons.lang3.tuple.Triple;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A week of trips laid out over the run must drive the vehicle exactly as the same week repeated by the week path.
+ */
+public class J_ActivityTrackerTripsTest {
+    private static final double timeStep_h = 0.25;
+    private static final double runEnd_h = 3 * 168;
+
+    // 1 January 2023 is a Sunday, so the run starts six days into the week.
+    private static final J_TimeParameters timeParameters = new J_TimeParameters(timeStep_h, 2023, 0, runEnd_h, 26, 2);
+
+    // Hours since Monday 00:00. The Friday trip starts and ends within one timestep.
+    private static final List<TripRecord> week = List.of(
+            new TripRecord(8.0, 8.5, 20),
+            new TripRecord(17.0, 17.75, 20),
+            new TripRecord(48 + 12.0, 48 + 14.0, 50),
+            new TripRecord(96 + 9.1, 96 + 9.2, 5)
+    );
+
+    @Test
+    void theRunTimelineDrivesTheSameTripsAsTheRepeatedWeek() {
+        RecordingVehicle weekVehicle = new RecordingVehicle();
+        RecordingVehicle runVehicle = new RecordingVehicle();
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        J_ActivityTrackerTrips weekTracker = weekTracker(weekVehicle, timeVariables);
+        J_ActivityTrackerTrips runTracker = runTimelineTracker(runVehicle, timeVariables);
+
+        for (int step = 0; step * timeStep_h < runEnd_h; step++) {
+            timeVariables.updateTimeVariables(step, timeParameters);
+            weekVehicle.now_h = timeVariables.getT_h();
+            runVehicle.now_h = timeVariables.getT_h();
+            weekTracker.manageActivities(timeVariables, noChargePoint);
+            runTracker.manageActivities(timeVariables, noChargePoint);
+            // The week path adds the week offset in a different order, which can cost a bit. After the last trip
+            // in the run, the week path points at next week's first trip and the run timeline at the end of the run.
+            double expectedNextEventStartTime_h = min(weekTracker.getNextEventStartTime_h(), runEnd_h);
+            assertEquals(
+                    expectedNextEventStartTime_h,
+                    runTracker.getNextEventStartTime_h(),
+                    1e-9,
+                    "at " + weekVehicle.now_h
+            );
+        }
+
+        // Monday 2 January 08:00 is hour 32; three whole weeks of four trips fit in the run.
+        assertEquals(32.0, weekVehicle.tripStarts_h.get(0));
+        assertEquals(12, weekVehicle.tripStarts_h.size());
+        assertEquals(weekVehicle.tripStarts_h, runVehicle.tripStarts_h);
+        assertEquals(weekVehicle.tripEnds_h, runVehicle.tripEnds_h);
+    }
+
+    @Test
+    void bothPathsForecastTheSameTripsAcrossTheWeekBoundary() {
+        RecordingVehicle weekVehicle = new RecordingVehicle();
+        RecordingVehicle runVehicle = new RecordingVehicle();
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        J_ActivityTrackerTrips weekTracker = weekTracker(weekVehicle, timeVariables);
+        J_ActivityTrackerTrips runTracker = runTimelineTracker(runVehicle, timeVariables);
+
+        // Step up to Sunday 8 January 23:45; the schedule is made for the day that starts at hour 192.
+        int lastStep = (int) Math.round(191.75 / timeStep_h);
+        for (int step = 0; step <= lastStep; step++) {
+            timeVariables.updateTimeVariables(step, timeParameters);
+            weekTracker.manageActivities(timeVariables, noChargePoint);
+            runTracker.manageActivities(timeVariables, noChargePoint);
+        }
+
+        List<Triple<Double, Double, Double>> weekTrips = weekTracker.getTripsNext24Hours(192);
+        assertEquals(List.of(Triple.of(8.0, 8.5, 20.0), Triple.of(17.0, 17.75, 20.0)), weekTrips);
+        assertEquals(weekTrips, runTracker.getTripsNext24Hours(192));
+
+        // The forecast reports the distance the vehicle will actually drive.
+        weekTracker.setDistanceScaling_fr(0.5);
+        runTracker.setDistanceScaling_fr(0.5);
+        List<Triple<Double, Double, Double>> scaledTrips = List.of(Triple.of(8.0, 8.5, 10.0), Triple.of(17.0, 17.75, 10.0));
+        assertEquals(scaledTrips, weekTracker.getTripsNext24Hours(192));
+        assertEquals(scaledTrips, runTracker.getTripsNext24Hours(192));
+    }
+
+    @Test
+    void bothPathsReportWhenTheCurrentTripEnds() {
+        RecordingVehicle weekVehicle = new RecordingVehicle();
+        RecordingVehicle runVehicle = new RecordingVehicle();
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        J_ActivityTrackerTrips weekTracker = weekTracker(weekVehicle, timeVariables);
+        J_ActivityTrackerTrips runTracker = runTimelineTracker(runVehicle, timeVariables);
+
+        // Into the Wednesday trip of the second week, 12:00-14:00 from hour 252
+        int lastStep = (int) Math.round(253.0 / timeStep_h);
+        for (int step = 0; step <= lastStep; step++) {
+            timeVariables.updateTimeVariables(step, timeParameters);
+            weekTracker.manageActivities(timeVariables, noChargePoint);
+            runTracker.manageActivities(timeVariables, noChargePoint);
+        }
+
+        assertTrue(!weekVehicle.getAvailability() && !runVehicle.getAvailability());
+        assertEquals(14.0, weekTracker.getEndTimeOfCurrentTripHourOfDay_h());
+        assertEquals(14.0, runTracker.getEndTimeOfCurrentTripHourOfDay_h());
+        assertEquals(List.of(), weekTracker.getTripsNext24Hours(253.25));
+        assertEquals(List.of(), runTracker.getTripsNext24Hours(253.25));
+    }
+
+    @Test
+    void theVehicleStaysHomeOnceTheRunTimelineHasNoTripLeft() {
+        RecordingVehicle vehicle = new RecordingVehicle();
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(
+                timeParameters,
+                List.of(new TripRecord(10.0, 11.0, 30), new TripRecord(2.0, 3.0, 30))
+        );
+        tracker.setVehicle(vehicle);
+        tracker.setStartIndex(timeVariables, noChargePoint);
+
+        for (int step = 0; step * timeStep_h < 48; step++) {
+            timeVariables.updateTimeVariables(step, timeParameters);
+            vehicle.now_h = timeVariables.getT_h();
+            tracker.manageActivities(timeVariables, noChargePoint);
+        }
+
+        assertEquals(List.of(2.0, 10.0), vehicle.tripStarts_h);
+        assertEquals(List.of(3.0, 11.0), vehicle.tripEnds_h);
+        assertTrue(vehicle.getAvailability());
+        assertEquals(runEnd_h, tracker.getNextEventStartTime_h());
+        assertEquals(List.of(), tracker.getTripsNext24Hours(48));
+        assertEquals(60.0, tracker.getAnnualDistance_km());
+    }
+
+    // An ESDL with a single charging session gives an EV no trips at all.
+    @Test
+    void anEVWithoutATripLeftIsStillRegisteredAtItsChargePoint() {
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, List.of());
+        new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        List<I_ChargingRequest> registered = new ArrayList<>();
+
+        tracker.setStartIndex(new J_TimeVariables(0, timeParameters), recordingChargePoint(registered));
+
+        assertEquals(1, registered.size());
+        assertEquals(0.0, registered.get(0).getEnergyNeedForNextTrip_kWh());
+        assertEquals(runEnd_h, registered.get(0).getLeaveTime_h());
+    }
+
+    private static J_ActivityTrackerTrips weekTracker(I_Vehicle vehicle, J_TimeVariables timeVariables) {
+        return new J_ActivityTrackerTrips(week, vehicle, noChargePoint, timeParameters, timeVariables);
+    }
+
+    // The week laid out the way the ISIE branch does: from the Monday on or before 1 January, once per week.
+    private static J_ActivityTrackerTrips runTimelineTracker(I_Vehicle vehicle, J_TimeVariables timeVariables) {
+        List<TripRecord> trips = new ArrayList<>();
+        for (double weekStart_h = -timeParameters.getHoursSinceMondayAt1jan_h(); weekStart_h < runEnd_h; weekStart_h += 168) {
+            for (TripRecord trip : week) {
+                trips.add(new TripRecord(weekStart_h + trip.startTime_h(), weekStart_h + trip.endTime_h(), trip.distance_km()));
+            }
+        }
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, trips);
+        tracker.setVehicle(vehicle);
+        tracker.setStartIndex(timeVariables, noChargePoint);
+        return tracker;
+    }
+
+    private static final I_ChargePointRegistration noChargePoint = new I_ChargePointRegistration() {
+        public void registerChargingRequest(I_ChargingRequest chargingRequest) {}
+
+        public void deregisterChargingRequest(I_ChargingRequest chargingRequest) {}
+
+        public boolean isRegistered(I_ChargingRequest chargingRequest) {
+            return false;
+        }
+    };
+
+    private static I_ChargePointRegistration recordingChargePoint(List<I_ChargingRequest> registered) {
+        return new I_ChargePointRegistration() {
+            public void registerChargingRequest(I_ChargingRequest chargingRequest) {
+                registered.add(chargingRequest);
+            }
+
+            public void deregisterChargingRequest(I_ChargingRequest chargingRequest) {
+                registered.remove(chargingRequest);
+            }
+
+            public boolean isRegistered(I_ChargingRequest chargingRequest) {
+                return registered.contains(chargingRequest);
+            }
+        };
+    }
+
+    private static final class StubOwner implements I_AssetOwner {
+        public void f_connectToJ_EA(J_EA ea, J_TimeParameters timeParameters) {}
+
+        public void f_removeTheJ_EA(J_EA ea) {}
+
+        public boolean f_isActive() {
+            return true;
+        }
+    }
+
+    private static final class RecordingVehicle implements I_Vehicle {
+        private boolean available = true;
+        private double now_h;
+        private final List<Double> tripStarts_h = new ArrayList<>();
+        private final List<Double> tripEnds_h = new ArrayList<>();
+        private J_ActivityTrackerTrips tripTracker;
+
+        public boolean startTrip(J_TimeVariables timeVariables) {
+            available = false;
+            tripStarts_h.add(timeVariables.getT_h());
+            return true;
+        }
+
+        public boolean endTrip(double tripDist_km) {
+            available = true;
+            tripEnds_h.add(now_h);
+            return true;
+        }
+
+        public I_AssetOwner getOwner() {
+            return null;
+        }
+
+        public void setVehicleScaling(double vehicleScaling) {}
+
+        public void setTripTracker(J_ActivityTrackerTrips tracker) {
+            this.tripTracker = tracker;
+        }
+
+        public void setAvailability(boolean available) {
+            this.available = available;
+        }
+
+        public J_ActivityTrackerTrips getTripTracker() {
+            return tripTracker;
+        }
+
+        public boolean getAvailability() {
+            return available;
+        }
+
+        public double getVehicleScaling_fr() {
+            return 1;
+        }
+
+        public double getEnergyConsumption_kWhpkm() {
+            return 0.2;
+        }
+
+        public OL_VehicleType getVehicleType() {
+            return null;
+        }
+
+        public OL_EnergyCarriers getFuelType() {
+            return null;
+        }
+
+        public OL_EnergyAssetType getEAType() {
+            return null;
+        }
+    }
+}

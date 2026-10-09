@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.I_StoreStatesAndReset;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.*;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.I_AssetManagement;
 import energy.lux.engine.managementclasses.assetmanagements.backupgeneratormanagements.I_BackupGeneratorManagement;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
@@ -68,7 +69,11 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
                         || asset instanceof J_EAConversionAirConditioner) {
                     if (!isAssetManagementActive(I_HeatingManagement.class)) {
                         throw new RuntimeException(
-                                "A heating asset is found at GC that has an EMS that does not have active heating management."
+                                "A heating asset of type "
+                                + asset.getClass()
+                                + " is found at GC "
+                                + ((GridConnection) asset.getOwner()).p_gridConnectionID
+                                + " that has an EMS that does not have active heating management."
                         );
                     }
                     if (getExternalAssetManagement(I_HeatingManagement.class) != null) {

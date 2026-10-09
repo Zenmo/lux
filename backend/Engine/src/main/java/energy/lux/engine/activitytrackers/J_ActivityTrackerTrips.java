@@ -12,14 +12,21 @@ import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargePointRegistration;
 import java.util.*;
+import org.apache.commons.lang3.tuple.Triple;
 
 /**
  * J_ActivityTrackerTrips
  */
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ActivityTrackerTrips extends J_ActivityTracker {
+    private static final double hoursPerDay = 24;
+
     private J_TimeParameters timeParameters;
     private List<TripRecord> tripRecords = new ArrayList<>();
+    // False: one week of trips, in hours since Monday 00:00, repeated. True: trips that do not repeat, in hours
+    // since the start of the simulation, such as a year of charging sessions from an ESDL. The two run on separate
+    // code paths, so that the week path keeps its exact results.
+    private boolean tripsOnRunTimeline = false;
     private Integer CSVRowIndex = null;
     private I_Vehicle vehicle;
     private J_ActivityTrackerTrips originalTripTracker;
@@ -91,6 +98,18 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         setStartIndex(timeVariables, chargePointRegistration);
     }
 
+    /**
+     * Trips that do not repeat, in hours since the start of the simulation, such as the charging sessions of an ESDL
+     * file. The vehicle and the starting position are filled in when the tracker is connected to a grid connection,
+     * because neither is known while the trips are being read.
+     */
+    public J_ActivityTrackerTrips(J_TimeParameters timeParameters, List<TripRecord> tripRecords) {
+        this.timeParameters = timeParameters;
+        this.tripsOnRunTimeline = true;
+        this.tripRecords.addAll(tripRecords);
+        this.tripRecords.sort(Comparator.comparingDouble(TripRecord::startTime_h));
+    }
+
     public void setDistanceScaling_fr(double distanceScaling_fr) {
         this.distanceScaling_fr = distanceScaling_fr;
     }
@@ -115,11 +134,68 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return nextEventStartTime_h;
     }
 
+    /**
+     * The trips that start within 24 hours from timeAtStartForecast_h, as start time, end time (both relative to
+     * timeAtStartForecast_h) and the distance the vehicle will drive (so scaled). Empty while the vehicle is on a trip
+     * that started before then.
+     */
+    public List<Triple<Double, Double, Double>> getTripsNext24Hours(double timeAtStartForecast_h) {
+        if (tripsOnRunTimeline) {
+            return getTripsNext24HoursOnRunTimeline(timeAtStartForecast_h);
+        }
+        List<Triple<Double, Double, Double>> upcomingTrips = new ArrayList<>();
+        if (nextEventStartTime_h < timeAtStartForecast_h) {
+            return upcomingTrips;
+        }
+
+        double cutoffTime_h = timeAtStartForecast_h + 24;
+        double weekStart_h = nextEventStartTime_h - tripRecords.get(eventIndex).startTime_h();
+        int tripIndex = eventIndex;
+        while (true) {
+            TripRecord trip = tripRecords.get(tripIndex);
+            double startTime_h = weekStart_h + trip.startTime_h();
+            if (startTime_h > cutoffTime_h) {
+                break;
+            }
+            upcomingTrips.add(Triple.of(
+                    startTime_h - timeAtStartForecast_h,
+                    weekStart_h + trip.endTime_h() - timeAtStartForecast_h,
+                    distanceScaling_fr * trip.distance_km()
+            ));
+            tripIndex++;
+            if (tripIndex == tripRecords.size()) {
+                tripIndex = 0;
+                weekStart_h += 168;
+            }
+        }
+        return upcomingTrips;
+    }
+
+    /**
+     * The hour of the day at which the trip the vehicle is on right now ends, assuming no trip lasts longer than a
+     * day.
+     */
+    public double getEndTimeOfCurrentTripHourOfDay_h() {
+        if (tripsOnRunTimeline) {
+            if (hasNoTripLeft()) {
+                return 0.0;
+            }
+            return tripRecords.get(eventIndex).endTime_h() % hoursPerDay;
+        }
+        TripRecord trip = tripRecords.get(eventIndex);
+        double endTime_h = nextEventStartTime_h - trip.startTime_h() + trip.endTime_h();
+        return endTime_h % 24;
+    }
+
     public double getDistanceScaling_fr() {
         return this.distanceScaling_fr;
     }
 
     public double getAnnualDistance_km() {
+        if (tripsOnRunTimeline) {
+            // The trips cover a year themselves
+            return tripRecords.stream().mapToDouble(TripRecord::distance_km).sum();
+        }
         // assumed
         double currentAnnualDistance_km = 52 * tripRecords.stream().mapToDouble(TripRecord::distance_km).sum();
         // trip-data
@@ -152,6 +228,10 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         eventIndex = eventIndexStored;
         nextEventStartTime_h = nextEventStartTimeStored_h;
         idleTimeToNextTrip_h = idleTimeToNextTripStored_h;
+        if (hasNoTripLeft()) {
+            tripDistance_km = 0;
+            return;
+        }
         // Update upcoming trip
         tripDistance_km = distanceScaling_fr * tripRecords.get(eventIndex).distance_km();
         // distance
@@ -176,6 +256,10 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
 	 * timestep.
 	 */
     public void manageActivities(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+        if (tripsOnRunTimeline) {
+            manageActivitiesOnRunTimeline(timeVariables, chargePointRegistration);
+            return;
+        }
         double time_h = timeVariables.getT_h();
         // Trip start/end-times are all defined as
         double timeSinceWeekStart_h = getTimeSinceWeekStart_h(time_h);
@@ -248,6 +332,12 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
 	 * immediately calls prepareNextActivity
 	 */
     public void setStartIndex(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+        if (tripsOnRunTimeline) {
+            // A trip that is already underway is skipped, it is not executed.
+            eventIndex = findFirstTripStartingAtOrAfter(timeVariables.getT_h());
+            prepareNextActivity(timeVariables, chargePointRegistration);
+            return;
+        }
         double time_h = timeVariables.getT_h();
         double timeSinceWeekStart_h = getTimeSinceWeekStart_h(time_h);
         boolean looped = false;
@@ -279,6 +369,10 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
 	 * chargepoint.
 	 */
     public void prepareNextActivity(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+        if (tripsOnRunTimeline) {
+            prepareNextActivityOnRunTimeline(timeVariables.getT_h(), chargePointRegistration);
+            return;
+        }
         double time_h = timeVariables.getT_h();
         // Trip start/end-times are all defined as hours since monday 00:00h
         double timeSinceWeekStart_h = getTimeSinceWeekStart_h(time_h);
@@ -357,6 +451,10 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
 
     // Subject to change: this function will be replaced by the version from the isie branch.
     public List<TripRecord> getTripsActiveBetween_h(double t1_h, double t2_h) {
+        if (tripsOnRunTimeline) {
+            // Its callers fold the returned times into a week.
+            throw new UnsupportedOperationException("getTripsActiveBetween_h only supports a week of trips");
+        }
         List<TripRecord> matchingTrips = new ArrayList<>();
         if (tripRecords.isEmpty() || t2_h <= t1_h) {
             return matchingTrips;
@@ -400,6 +498,164 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         if (eventIndex > tripRecords.size() - 1) {
             eventIndex = 0;
         }
+    }
+
+    // Only trips on the run timeline run out: a week of trips repeats.
+    private boolean hasNoTripLeft() {
+        return eventIndex >= tripRecords.size();
+    }
+
+    private void manageActivitiesOnRunTimeline(
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
+        if (hasNoTripLeft()) {
+            return;
+        }
+
+        double time_h = timeVariables.getT_h();
+        double previousTime_h = time_h - timeParameters.getTimeStep_h();
+
+        if (vehicle.getAvailability()) {
+            // at start of timestep! check for multiple 'events' in timestep!
+            if (startsInThisTimestep(tripRecords.get(eventIndex), time_h, previousTime_h)) {
+                beginTrip(timeVariables, chargePointRegistration);
+                if (!hasNoTripLeft() && endsInThisTimestep(tripRecords.get(eventIndex), time_h, previousTime_h)) {
+                    finishTrip(timeVariables, chargePointRegistration);
+                }
+            }
+        } else {
+            if (vehicle instanceof J_EAFuelVehicle fuelVehicle) {
+                fuelVehicle.progressTrip(tripDistance_km / currentTripTimesteps_n);
+            }
+            if (endsInThisTimestep(tripRecords.get(eventIndex), time_h, previousTime_h)) {
+                finishTrip(timeVariables, chargePointRegistration);
+                if (!hasNoTripLeft() && startsInThisTimestep(tripRecords.get(eventIndex), time_h, previousTime_h)) {
+                    beginTrip(timeVariables, chargePointRegistration);
+                }
+            }
+        }
+    }
+
+    private boolean startsInThisTimestep(TripRecord trip, double time_h, double previousTime_h) {
+        return time_h >= trip.startTime_h() && previousTime_h < trip.startTime_h();
+    }
+
+    private boolean endsInThisTimestep(TripRecord trip, double time_h, double previousTime_h) {
+        return time_h >= trip.endTime_h() && previousTime_h < trip.endTime_h();
+    }
+
+    private void beginTrip(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+        TripRecord trip = tripRecords.get(eventIndex);
+        currentTripTimesteps_n = max(
+                1,
+                roundToInt((trip.endTime_h() - trip.startTime_h()) / timeParameters.getTimeStep_h())
+        );
+
+        vehicle.startTrip(timeVariables);
+        if (vehicle instanceof J_EAEV EV) {
+            chargePointRegistration.deregisterChargingRequest(EV);
+        }
+    }
+
+    private void finishTrip(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+        vehicle.endTrip(tripDistance_km);
+        eventIndex++;
+        prepareNextActivityOnRunTimeline(timeVariables.getT_h(), chargePointRegistration);
+    }
+
+    // Binary search rather than a scan: a year of trips is a long list to walk, and this runs on every rapid run
+    // reset.
+    private int findFirstTripStartingAtOrAfter(double time_h) {
+        int low = 0;
+        int high = tripRecords.size();
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (tripRecords.get(middle).startTime_h() < time_h) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        return low;
+    }
+
+    private void prepareNextActivityOnRunTimeline(double time_h, I_ChargePointRegistration chargePointRegistration) {
+        if (hasNoTripLeft()) {
+            // The vehicle has driven its last trip and stays available from here on.
+            nextEventStartTime_h = timeParameters.getRunEndTime_h();
+            idleTimeToNextTrip_h = max(0, nextEventStartTime_h - time_h);
+            tripDistance_km = 0;
+            // Still registered, unlike the ISIE source, where the EV then never charged again. With no next trip
+            // there is no need and no buffer for one, so demand-driven charging managements see nothing to do.
+            if (vehicle instanceof J_EAEV ev) {
+                ev.setEnergyNeedForNextTrip_kWh(0);
+                chargePointRegistration.registerChargingRequest(ev);
+            }
+            return;
+        }
+
+        TripRecord trip = tripRecords.get(eventIndex);
+        nextEventStartTime_h = trip.startTime_h();
+        idleTimeToNextTrip_h = max(0, nextEventStartTime_h - time_h);
+        // Update upcoming trip distance
+        tripDistance_km = distanceScaling_fr * trip.distance_km();
+
+        if (vehicle instanceof J_EAEV ev) {
+            double energyNeedForNextTrip_kWh = ev.getEnergyConsumption_kWhpkm() * tripDistance_km;
+            if (idleTimeToNextTrip_h > 0
+                    && (energyNeedForNextTrip_kWh - ev.getCurrentSOC_kWh()) > idleTimeToNextTrip_h * ev.getVehicleChargingCapacity_kW()) {
+                traceln(
+                        "TripTracker reports: charging need for next trip is not feasible! Time till next trip: %s hours, chargeNeed_kWh: %s",
+                        roundToDecimal(idleTimeToNextTrip_h, 2),
+                        roundToDecimal(energyNeedForNextTrip_kWh - ev.getCurrentSOC_kWh(), 2)
+                );
+            }
+
+            // Check if more charging is needed for the trip after this one!
+            double followingTripDistance_km = 0;
+            double followingTripStartTime_h = trip.endTime_h();
+            if (eventIndex + 1 < tripRecords.size()) {
+                TripRecord followingTrip = tripRecords.get(eventIndex + 1);
+                followingTripDistance_km = distanceScaling_fr * followingTrip.distance_km();
+                followingTripStartTime_h = followingTrip.startTime_h();
+            }
+            double additionalChargingNeededForNextTrip_kWh = max(
+                    0,
+                    followingTripDistance_km * ev.getEnergyConsumption_kWhpkm()
+                    - (followingTripStartTime_h - trip.endTime_h()) * ev.getVehicleChargingCapacity_kW()
+            );
+
+            energyNeedForNextTrip_kWh += additionalChargingNeededForNextTrip_kWh;
+            energyNeedForNextTrip_kWh = min(energyNeedForNextTrip_kWh + 10, ev.getStorageCapacity_kWh());
+            ev.setEnergyNeedForNextTrip_kWh(energyNeedForNextTrip_kWh);
+            // Register EV at the chargepoint
+            chargePointRegistration.registerChargingRequest(ev);
+        }
+    }
+
+    private List<Triple<Double, Double, Double>> getTripsNext24HoursOnRunTimeline(double timeAtStartForecast_h) {
+        List<Triple<Double, Double, Double>> upcomingTrips = new ArrayList<>();
+
+        if (hasNoTripLeft() || tripRecords.get(eventIndex).startTime_h() < timeAtStartForecast_h) {
+            // The vehicle is away, the schedule for it is made without trips.
+            return upcomingTrips;
+        }
+
+        double cutoffTime_h = timeAtStartForecast_h + hoursPerDay;
+        for (int tripIndex = eventIndex; tripIndex < tripRecords.size(); tripIndex++) {
+            TripRecord trip = tripRecords.get(tripIndex);
+            if (trip.startTime_h() > cutoffTime_h) {
+                break;
+            }
+            upcomingTrips.add(Triple.of(
+                    trip.startTime_h() - timeAtStartForecast_h,
+                    trip.endTime_h() - timeAtStartForecast_h,
+                    distanceScaling_fr * trip.distance_km()
+            ));
+        }
+
+        return upcomingTrips;
     }
 
     public static record TripRecord(double startTime_h, double endTime_h, double distance_km) {}
