@@ -213,7 +213,7 @@ constructor(
      * through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
-        val (results, memberSlicesArray) = synchronized(this) {
+        val (results, memberSlicesArray, groupContract) = synchronized(this) {
             val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
             val members = memberIds.distinct().map {
                 byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -234,7 +234,7 @@ constructor(
             }
         }
         val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray, groupContract)
     }
 
     /**
@@ -246,18 +246,18 @@ constructor(
      *     interface still believes in after a clear
      */
     private fun namedCoopResults(coopId: String): ResultsData {
-        val (results, memberSlicesArray, memberIds) = synchronized(this) {
+        val (coopResults, memberIds) = synchronized(this) {
             val coop = EnergyHubInputs.getCoopByUid(em, coopId)
                 ?: throw IllegalArgumentException("unknown coop: $coopId")
             val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
             require(members.size >= 2) {
                 "energy coop needs at least 2 grid connections, got ${members.size}"
             }
-            val (response, slices) = resultsOfCoop(coop, members)
-            Triple(response, slices, members.map { it.p_gridConnectionID })
+            resultsOfCoop(coop, members) to members.map { it.p_gridConnectionID }
         }
+        val (results, memberSlicesArray, groupContract) = coopResults
         val scope = ResultsScope.CoopScope(id = coopId, memberIds = memberIds.toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray)
+        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray, groupContract)
     }
 
     /**
@@ -267,7 +267,7 @@ constructor(
     private fun resultsOfCoop(
         coop: EnergyCoop,
         members: List<GridConnection>,
-    ): Pair<ResultsResponse, Array<MemberSlices>> {
+    ): Triple<ResultsResponse, Array<MemberSlices>, GroupContract?> {
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
@@ -290,7 +290,8 @@ constructor(
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = emptyList(),
         )
-        return resultsResponse to memberSlices
+        val groupContract = timeParameters?.let { builder.groupContract(coop, it) }
+        return Triple(resultsResponse, memberSlices, groupContract)
     }
 
     /**

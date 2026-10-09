@@ -21,7 +21,7 @@
     import Skeleton from "./components/common/Skeleton.svelte"
     import Onboarding from "./components/common/Onboarding.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
-    import { resolveChartSelection } from "./results"
+    import { resolveChartSelection, withEnergyHubCharts } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
@@ -183,6 +183,12 @@
             chartSelection,
             chartSelectionByDataset?.[dataset],
         ),
+    )
+    // While an energy hub is open, the results column also offers the hub's own charts.
+    const resultsChartSelection = $derived(
+        ehubState.phase === "ACTIVE"
+            ? withEnergyHubCharts(resolvedChartSelection)
+            : resolvedChartSelection,
     )
     client
         .fetchDatasets()
@@ -3607,7 +3613,7 @@
                     <ResultsPanel
                         data={results}
                         busy={busy || resultsPending}
-                        chartSelection={resolvedChartSelection}
+                        chartSelection={resultsChartSelection}
                         {dataset}
                         highlightId={selectedGcId}
                         {unrun}
