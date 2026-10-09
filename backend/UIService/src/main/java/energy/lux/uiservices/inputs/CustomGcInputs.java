@@ -41,7 +41,7 @@ public final class CustomGcInputs {
     private static final double MAX_BATTERY_STORAGE_MWH = 20;
     private static final double SLIDER_FP_EPSILON = 1E-10;
 
-    private static final List<String> PV_ORIENTATION_OPTIONS = List.of("Zuid (15°)", "Oost/West (35°)");
+    private static final List<String> PV_ORIENTATION_OPTIONS = List.of("Zuid (35°)", "Oost/West (15°)");
     private static final List<String> BATTERY_ALGORITHM_OPTIONS =
             List.of("Zelfverbruik", "Peak shaving", "Prijssturing");
 
@@ -230,7 +230,7 @@ public final class CustomGcInputs {
         return new InputDef(
                 id,
                 "Curtailment opwek",
-                "Curtail generation",
+                "Generation curtailment",
                 group,
                 0,
                 InputType.CHECKBOX,

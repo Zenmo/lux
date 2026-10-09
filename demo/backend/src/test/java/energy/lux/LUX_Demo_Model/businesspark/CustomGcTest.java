@@ -202,7 +202,7 @@ public class CustomGcTest {
 
         CustomGcControl orientation = control(settings, CustomGcInputs.SOLAR_ORIENTATION);
         assertEquals("ENUM", orientation.getKind());
-        assertEquals(List.of("Zuid (15°)", "Oost/West (35°)"), orientation.getOptions());
+        assertEquals(List.of("Zuid (35°)", "Oost/West (15°)"), orientation.getOptions());
         assertEquals(0.0, orientation.getValue(), 1e-9, "a new park is south-facing");
 
         assertEquals("CHECKBOX", control(settings, CustomGcInputs.SOLAR_CURTAILMENT).getKind());
