@@ -157,8 +157,8 @@
      media queries at the end of this block). */
     --lux-map-control: 44px;
     --lux-map-zoom-btn: 24px;
-    /* The attribution line along the bottom of the map. The zoom buttons and the drawer with the layers and
-     the legend stand on top of it. */
+    /* The attribution line along the bottom of the map. The zoom buttons stand on top of it. So does the
+     drawer with the layers and the legend on a narrow window; on a wider one the drawer stands beside it. */
     --lux-map-attr-h: 18px;
     --lux-map-controls-top: var(--lux-header-gap);
     /* The right edge of the visible map: one gutter left of the results rail. Below lg the app stacks and

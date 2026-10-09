@@ -43,11 +43,20 @@
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
             : 200
+
+    // On a wider window the tabs stand in the row of the map's source text. Their width is published, so
+    // that text can end before them.
+    let tabsWidth = $state(0)
+    $effect(() => {
+        const root = document.documentElement
+        root.style.setProperty("--lux-map-tabs-w", `${tabsWidth}px`)
+        return () => root.style.removeProperty("--lux-map-tabs-w")
+    })
 </script>
 
 <div class="mdr" data-open={open ?? ""}>
     <div class="mdr__box">
-        <div class="mdr__tabs">
+        <div class="mdr__tabs" bind:offsetWidth={tabsWidth}>
             {#each TABS as tab (tab.part)}
                 <button
                     type="button"
@@ -123,9 +132,12 @@
 </div>
 
 <style>
-    /* Centred on the visible map: between the two rails from lg up, in the window below that. It stands on
-     the attribution line, like the zoom buttons in the corner, and stays clear of those buttons. The box
-     itself lets clicks through to the map; only the tabs and the open part take them. */
+    /* Centred on the visible map: between the two rails from lg up, in the window below that. The box
+     itself lets clicks through to the map; only the tabs and the open part take them. The open part stays
+     clear of the zoom buttons in the corner.
+     On a narrow window the tabs stand on the map's source text, like those zoom buttons. From 1280px up
+     the strip of map has room for both in one row: there the tabs stand on the bottom line, level with the
+     rails and the source text, and that text ends before them (see .mapattr in MapView). */
     .mdr {
         --mdr-left: var(--lux-space-3);
         /* The zoom buttons in the bottom-right corner, and the same room on the left to stay centred. */
@@ -146,6 +158,11 @@
     @media (min-width: 1024px) {
         .mdr {
             --mdr-left: var(--lux-dock-left-clear);
+        }
+    }
+    @media (min-width: 1280px) {
+        .mdr {
+            bottom: var(--lux-space-3);
         }
     }
     /* The part stands on its tabs. In the page the tabs come first, so the keyboard goes from a tab into

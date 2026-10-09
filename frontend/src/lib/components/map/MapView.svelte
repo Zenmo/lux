@@ -3877,6 +3877,19 @@
             --mapattr-left: var(--lux-dock-left-clear);
         }
     }
+    /* From 1280px up the tabs of the drawer stand in the middle of this row, and the line ends one gap
+     before them: it gets half of what the tabs leave of the visible map. MapDrawer publishes their width. */
+    @media (min-width: 1280px) {
+        .mapattr {
+            max-width: calc(
+                (
+                        100% - var(--mapattr-left) - var(--lux-map-edge-right) -
+                            var(--lux-map-tabs-w, 0px)
+                    ) /
+                    2 - var(--lux-space-2)
+            );
+        }
+    }
     /* Links a source brings along (MapLibre supplies HTML) must stay visibly links. */
     .mapattr :global(a) {
         color: inherit;
