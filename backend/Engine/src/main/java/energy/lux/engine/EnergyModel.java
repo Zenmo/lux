@@ -93,8 +93,8 @@ public class EnergyModel extends Agent {
     // f_initialize (r.631).
     // Enige aanroeper is f_addEnergyCoop, dat daardoor verbatim kan blijven; onCreate vereist
     // energyModel eerst.
-    public EnergyCoop add_pop_energyCoops() {
-        EnergyCoop __e = new EnergyCoop();
+    public EnergyCoop add_pop_energyCoops(String uid) {
+        EnergyCoop __e = new EnergyCoop(uid);
         pop_energyCoops.add(__e);
         __e.energyModel = this;
         __e.onCreate();
@@ -1301,8 +1301,14 @@ public class EnergyModel extends Agent {
 
     public EnergyCoop f_addEnergyCoop(
             ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
+        return f_addEnergyCoop(gcList, timeParameters, actorId, UUID.randomUUID().toString());
+    }
+
+    /** With the id the coop goes by, for a coop that takes the place of an earlier one. */
+    public EnergyCoop f_addEnergyCoop(
+            ArrayList<GridConnection> gcList, J_TimeParameters timeParameters, String actorId, String uid) {
         // Add energyCoop
-        EnergyCoop energyCoop = add_pop_energyCoops();
+        EnergyCoop energyCoop = add_pop_energyCoops(uid);
         energyCoop.p_actorID = actorId;
         // Connect GCs, connectionOwners and energyCoop and gather data
         /*for(GridConnection gc : gcList) {

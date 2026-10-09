@@ -11,11 +11,20 @@ import java.lang.reflect.*;
 
 public class Actor extends Agent {
     public ZLink connections = new ZLink();
-    public final String p_uid = java.util.UUID.randomUUID().toString();
+    public final String p_uid;
     public String p_actorID;
     public OL_ActorType p_actorType;
     public String p_actorGroup;
     public String p_actorSubgroup;
+
+    public Actor() {
+        this(java.util.UUID.randomUUID().toString());
+    }
+
+    /** An actor that takes the place of an earlier one is made with that one's id. */
+    public Actor(String uid) {
+        this.p_uid = uid;
+    }
 
     // ---- AdditionalClassCode ----
     public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {

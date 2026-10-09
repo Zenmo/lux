@@ -33,8 +33,6 @@ export type MapLegendRow = {
      *  keeps a white swatch visible on a white panel. */
     outline?: string
     count?: number
-    /** The class number drawn on the building. Null marks the "no value" row: a dash where a class shows its number. */
-    rank?: number | null
     /** Outline width in px — the non-colour cue that grows with the rank. Null/absent = no width bar on this row. */
     lineWidth?: number | null
     dashed?: boolean

@@ -3,24 +3,30 @@ package energy.lux.LUX_Demo_Model.businesspark;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.anylogic.engine.UtilitiesCollection;
+import energy.lux.dto.ResultsData;
+import energy.lux.dto.ResultsScope;
+import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
+import energy.lux.service.ResultsScopeRequest;
 import energy.lux.service.SimulationSession;
 import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uiservices.inputs.EnergyHubInputs;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
+import energy.lux.uiservices.scenarios.I_Scenario;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,13 +35,7 @@ import org.junit.jupiter.api.Test;
  * <p>Against a real dataset, because {@code f_initializeCustomCoop} reads live data only the loader fills —
  * a hand-made {@code GridConnection} will not do.
  *
- * <p><b>Two tests are {@link Disabled}.</b> A coop lives on ONE {@link EnergyModel} instance and a scenario
- * press deserializes a new one, so a hub's coop does not come across and its id stops resolving. That is
- * being fixed separately; the two tests are written against the current API so re-enabling them is the only
- * step left.
- *
- * <p>A fresh model per test, since these add and remove coops. Nothing recomputes, so the anchors are
- * untouched.
+ * <p>A fresh model per test, since these add and remove coops. Only the two scenario tests run the year.
  */
 public class EnergyHubCoopLifetimeTest {
 
@@ -148,27 +148,57 @@ public class EnergyHubCoopLifetimeTest {
     }
 
     /**
-     * A hub survives the model being replaced. This is what would let a scenario press leave one standing.
+     * A hub keeps working when a scenario replaces the model. The coop that is put back on the new model goes
+     * by the same id, so the sliders and the results the interface asks for with that id still answer.
      *
-     * <p>The id is the caller's, so it does not change on its own. What has to become true is that the same
-     * id finds the hub's coop again on the model the press deserialized. Until then the hub has to be
-     * configured a second time.
-     *
-     * <p>DISABLED: the coop is not put back on the new model yet, so the lookup answers null after a swap.
+     * <p>The steps are the interface's own: pick a scenario, run the year with the hub's id, then read the
+     * hub's sliders and its results.
      */
     @Test
-    @Disabled("a hub's coop is not yet rebuilt on the model a scenario press deserializes")
-    void aHubKeepsWorkingAfterTheModelIsReplaced() {
-        String coopId = session().configureEnergyHub(pick).getCoopId();
-        assertNotNull(EnergyHubInputs.getCoopByUid(em, coopId), "the coop is on the model it was made for");
+    void aHubKeepsItsIdWhenAScenarioReplacesTheModel() {
+        SimulationSession session = session();
+        em.f_runRapidSimulation();
+        String coopId = session.configureEnergyHub(pick).getCoopId();
 
-        EnergyModel afterTheScenarioPress = businesspark();
+        pickAnotherScenario(session);
+        session.updateValues(new ValuesRequest(null, Map.of(), coopId), true, coopId);
 
-        assertNotNull(EnergyHubInputs.getCoopByUid(afterTheScenarioPress, coopId),
-                "and the same id finds it again on the model that replaced it");
+        assertNotSame(em, session.em, "the scenario replaced the model");
+        assertEquals(coopId, session.getEnergyHub().getCoopId(), "the hub goes by the same id");
+        assertNotNull(session.getCatalog(coopId), "its sliders answer");
+        ResultsData results = session.getResultsData(new ResultsScopeRequest.NamedCoop(coopId));
+        ResultsScope.CoopScope scope = (ResultsScope.CoopScope) results.getScope();
+        assertTrue(List.of(scope.getMemberIds()).containsAll(pick), "its results are still about its members");
+    }
+
+    /** The same for a committed map filter: its results still answer to the id it was given. */
+    @Test
+    void aFilterSelectionKeepsItsIdWhenAScenarioReplacesTheModel() {
+        SimulationSession session = session();
+        em.f_runRapidSimulation();
+        String coopId = session.configureFilterCoop(pick);
+
+        pickAnotherScenario(session);
+
+        assertNotSame(em, session.em, "the scenario replaced the model");
+        ResultsData results = session.getResultsData(new ResultsScopeRequest.NamedCoop(coopId));
+        ResultsScope.CoopScope scope = (ResultsScope.CoopScope) results.getScope();
+        assertEquals(pick, List.of(scope.getMemberIds()), "the selection is the same after the scenario");
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** A scenario pick the way the interface sends it: the scenario goes in, the year is not run. */
+    private static void pickAnotherScenario(SimulationSession session) {
+        for (I_Scenario scenario : session.catalog.scenarios().getScenarios()) {
+            if ("Neighbourhood battery".equals(scenario.getScenarioNameEnglish())) {
+                String scenarioUUID = scenario.getScenarioUUID().toString();
+                session.updateValues(new ValuesRequest(scenarioUUID, Map.of(), null), false);
+                return;
+            }
+        }
+        throw new AssertionError("the businesspark demo serves no scenario named Neighbourhood battery");
+    }
 
     private static EnergyModel businesspark() {
         SurveyProvider.assertFixture();

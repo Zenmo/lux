@@ -9,7 +9,7 @@
 import { t } from "./i18n/labels"
 import { chartById } from "./results"
 import {
-    chartOptions,
+    CHART_ICON,
     currentOpt,
     modeOptions,
     stateOf,
@@ -19,7 +19,6 @@ import {
     type DimCtx,
     type Opt,
 } from "./resultsBar"
-import type { ResultsMode } from "./results"
 
 /** An option's own word: the string table's, or the payload's when the option is named by the engine. */
 export function optLabel(o: Opt): string {
@@ -32,15 +31,15 @@ export function cellHow(dim: Dim, sel: Sel, ctx: DimCtx): DimState {
 }
 
 /** The chart mark for a chart id — the head of the result card and the search rows both draw it. */
-export function chartIconOf(chart: string, mode: ResultsMode): string {
-    return chartOptions(mode).find((c) => c.id === chart)?.icon ?? "totals"
+export function chartIconOf(chart: string): string {
+    return CHART_ICON[chart] ?? "totals"
 }
 
 /** What the dimension currently stands on, in words. */
 export function cellValue(dim: Dim, sel: Sel, ctx: DimCtx): string {
     if (dim === "mode") {
         return t(
-            modeOptions().find((m) => m.id === sel.mode)?.labelKey
+            modeOptions(ctx).find((m) => m.id === sel.mode)?.labelKey
                 ?? "results.mode.energy",
         )
     }

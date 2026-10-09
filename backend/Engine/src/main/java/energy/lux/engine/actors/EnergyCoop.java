@@ -121,6 +121,12 @@ public class EnergyCoop extends Actor {
     public ArrayList<GridConnection> c_memberGridConnections = new ArrayList<>();
     public ArrayList<GridConnection> c_customerGridConnections = new ArrayList<>();
 
+    public EnergyCoop() {}
+
+    public EnergyCoop(String uid) {
+        super(uid);
+    }
+
     public J_RapidRunData getRapidRunData() {
         return v_rapidRunData;
     }
