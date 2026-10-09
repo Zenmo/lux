@@ -254,12 +254,14 @@
         transform: rotate(180deg);
     }
 
-    /* THE OPEN PART. Never narrower than the tabs under it. */
+    /* THE OPEN PART. Never narrower than the tabs under it. Its padding has a name, because what stands on
+     top of the window has to reach its edge from inside (the sub-choices of the layer pictures). */
     .mdr__panel {
+        --mdr-panel-pad: var(--lux-space-2);
         box-sizing: border-box;
         min-width: 100%;
         max-width: 100%;
-        padding: var(--lux-space-2);
+        padding: var(--mdr-panel-pad);
         border: 1px solid var(--lux-border);
         border-radius: var(--lux-radius-md);
         background: var(--lux-surface);

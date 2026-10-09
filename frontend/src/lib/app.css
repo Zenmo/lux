@@ -79,7 +79,8 @@
     /* Type scale — LUX px overrides Tailwind's rem defaults (text-base = 15px, never < 12px).
      12px is a hard floor, not a guideline: there is no step below --lux-text-xs and components must
      not invent one. Arbitrary sizes (`text-[11px]`, `font-size: 11px`) are the thing this bridge
-     exists to make unnecessary — grep confirms none ship. */
+     exists to make unnecessary — grep confirms none ship. One exception, made on purpose: the turned
+     sub-choices above the layer pictures are 10px (MapLayersControl.svelte). */
     --text-xs: var(--lux-text-xs);
     --text-sm: var(--lux-text-sm);
     --text-base: var(--lux-text-base);
