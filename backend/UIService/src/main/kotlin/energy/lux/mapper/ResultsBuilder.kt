@@ -14,6 +14,7 @@ import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.utils.LUXMath
+import energy.lux.uiservices.charts.Co2Chart
 import energy.lux.uiservices.results.RapidRunSerializer
 import java.util.ArrayList
 
@@ -291,47 +292,11 @@ class ResultsBuilder {
         )
     }
 
-    fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto {
-        val carrierOrder = arrayOf(
-            OL_EnergyCarriers.ELECTRICITY,
-            OL_EnergyCarriers.METHANE,
-            OL_EnergyCarriers.PETROLEUM_FUEL,
-            OL_EnergyCarriers.HEAT,
-            OL_EnergyCarriers.HYDROGEN,
-            OL_EnergyCarriers.IRON_POWDER,
-        )
-        val carrierDtos = mutableListOf<Co2CarrierDto>()
-        for (carrier in carrierOrder) {
-            if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) continue
-            if (carrier == OL_EnergyCarriers.HEAT && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue
-            val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(carrier) ?: continue
-            carrierDtos.add(co2CarrierDto(energyModel, accumulator, carrier))
-        }
-        return Co2Dto(carrierDtos)
-    }
+    fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto =
+        Co2Chart.of(energyModel, rapidRunData)
 
-    fun nodeCo2Dto(energyModel: EnergyModel, gridNode: GridNode): Co2Dto? {
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode) ?: return null
-        val carrier =
-            if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
-        return Co2Dto(listOf(co2CarrierDto(energyModel, accumulator, carrier)))
-    }
-
-    private fun co2CarrierDto(
-        energyModel: EnergyModel,
-        accumulator: ZeroAccumulator,
-        carrier: OL_EnergyCarriers,
-    ): Co2CarrierDto {
-        val monthlyKilograms = RapidRunSerializer.monthlyCo2Of(
-            energyModel,
-            accumulator.timeSeries_kW,
-            accumulator.signalResolution_h,
-            carrier,
-        )
-        var totalKilograms = 0.0
-        for (monthlyValue in monthlyKilograms) totalKilograms += monthlyValue
-        return Co2CarrierDto(carrier.toString(), monthlyKilograms.toList(), finiteOrNull(totalKilograms))
-    }
+    fun nodeCo2Dto(energyModel: EnergyModel, gridNode: GridNode): Co2Dto? =
+        Co2Chart.ofGridNode(energyModel, gridNode)
 
     fun modelCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null

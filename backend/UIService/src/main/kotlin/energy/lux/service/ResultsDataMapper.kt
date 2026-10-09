@@ -114,8 +114,11 @@ object ResultsDataMapper {
                     carrier = it.carrier ?: "",
                     monthly_kg = it.monthly_kg?.toTypedArray() ?: emptyArray(),
                     total_kg = it.total_kg,
+                    share_pct = it.share_pct,
                 )
             }.toTypedArray(),
+            monthly_kg = dto.monthly_kg?.toTypedArray() ?: emptyArray(),
+            total_kg = dto.total_kg,
         )
     }
 

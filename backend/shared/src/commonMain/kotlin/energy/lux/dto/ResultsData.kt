@@ -304,12 +304,15 @@ data class Co2Carrier(
     val carrier: String = "",
     val monthly_kg: Array<Double>? = null,
     val total_kg: Double? = null,
+    val share_pct: Double? = null,
 )
 
 @JsExport
 @Serializable
 data class Co2Totals(
     val carriers: Array<Co2Carrier> = emptyArray(),
+    val monthly_kg: Array<Double>? = null,
+    val total_kg: Double? = null,
 )
 
 /** ChartEnergyCosts — one carrier's monthly import cost / export revenue and the year totals, in euro. */
