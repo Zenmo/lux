@@ -290,43 +290,6 @@ export function netStats(
     }
 }
 
-export function hoursOverLimits(
-    balance: readonly number[] | null | undefined,
-    resolution: number,
-    deliveryLimit: number | null | undefined,
-    feedinLimit: number | null | undefined,
-    win?: Win | null,
-    keep?: ((i: number) => boolean) | null,
-): { overDel_h: number; overFeed_h: number } {
-    const series = balance || []
-    const from = win ? Math.max(0, win.from) : 0
-    const to = win
-        ? Math.min(series.length, win.from + win.samples)
-        : series.length
-    let overDeliveryCount = 0,
-        overFeedinCount = 0
-    for (let i = from; i < to; i++) {
-        const value = series[i]
-        if (value == null || !isFinite(value) || (keep && !keep(i))) {
-            continue
-        }
-        if (
-            deliveryLimit != null
-            && deliveryLimit > 0
-            && value > deliveryLimit
-        ) {
-            overDeliveryCount++
-        }
-        if (feedinLimit != null && feedinLimit > 0 && -value > feedinLimit) {
-            overFeedinCount++
-        }
-    }
-    return {
-        overDel_h: overDeliveryCount * resolution,
-        overFeed_h: overFeedinCount * resolution,
-    }
-}
-
 export interface BarPart {
     label: string
     mwh: number
@@ -590,19 +553,19 @@ export function gridCurveRows(
     period: string,
 ): GridCurveRow[] {
     const data = netLoad || {}
-    const peaks = (curve: DurationCurve | undefined) => {
-        const arr = curve?.kW || []
-        return {
-            peakDelivery_kW: arr.length ? Math.max(arr[0], 0) : 0,
-            peakFeedin_kW: arr.length ? Math.max(-arr[arr.length - 1], 0) : 0,
-        }
-    }
     const row = (
         key: string,
         label: string,
         colorVar: string,
         curve: DurationCurve | undefined,
-    ): GridCurveRow => ({ key, label, colorVar, curve, ...peaks(curve) })
+    ): GridCurveRow => ({
+        key,
+        label,
+        colorVar,
+        curve,
+        peakDelivery_kW: curve?.peakDelivery_kW ?? 0,
+        peakFeedin_kW: curve?.peakFeedin_kW ?? 0,
+    })
     if (period === "seizoen") {
         return [
             row("summer", t("chart.ldc.summerWeek"), "--dv-cat-2", data.summer),
@@ -627,32 +590,4 @@ export function gridCurveRows(
         ]
     }
     return [row("total", t("chart.ldc.year"), "--dv-net", data.total)]
-}
-
-export function gridMasksFor(
-    period: string,
-    resolution: number,
-): Array<
-    | { key: string; keep: ((i: number) => boolean) | null; win?: undefined }
-    | { key: string; keep?: undefined; win: "pwFeedin" | "pwOfftake" }
-> {
-    if (period === "dagnacht") {
-        return [
-            { key: "daytime", keep: maskFor("dag", resolution) },
-            { key: "nighttime", keep: maskFor("nacht", resolution) },
-        ]
-    }
-    if (period === "weekweekend") {
-        return [
-            { key: "weekday", keep: maskFor("weekdagen", resolution) },
-            { key: "weekend", keep: maskFor("weekend", resolution) },
-        ]
-    }
-    if (period === "seizoen") {
-        return [
-            { key: "summer", win: "pwFeedin" },
-            { key: "winter", win: "pwOfftake" },
-        ]
-    }
-    return [{ key: "total", keep: null }]
 }

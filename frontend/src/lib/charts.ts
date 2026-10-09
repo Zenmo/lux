@@ -38,10 +38,23 @@ export interface SankeyData {
     exportElectricity_MWh?: number | null
     exportHydrogen_MWh?: number | null
 }
-/** One load-duration curve: sorted kW samples + the hour extent (AnyLogic x-axis) they span. */
+/** One load-duration curve as the server sends it: the sorted points, the hour of each point and the two peaks. */
 export interface DurationCurve {
     kW?: number[] | null
     hours?: number
+    time_h?: number[] | null
+    peakDelivery_kW?: number | null
+    peakFeedin_kW?: number | null
+}
+/** The figures of the curves that are shown together, as the server sends them. */
+export interface LoadPeriod {
+    peakDelivery_kW?: number | null
+    peakFeedin_kW?: number | null
+    deliveryLimitUsed_pct?: number | null
+    feedinLimitUsed_pct?: number | null
+    overDeliveryLimit_h?: number | null
+    overFeedinLimit_h?: number | null
+    axisEnd_h?: number | null
 }
 export interface NetLoadData {
     total?: DurationCurve
@@ -57,8 +70,29 @@ export interface NetLoadData {
     feedinCapacityKnown?: boolean
     peakDelivery_kW?: number | null
     peakFeedin_kW?: number | null
+    year?: LoadPeriod
+    season?: LoadPeriod
+    dayNight?: LoadPeriod
+    weekWeekend?: LoadPeriod
 }
 export type NetLoadMode = "jaar" | "seizoen" | "dagnacht" | "week"
+
+/** The served figures of the period that is shown. */
+export function loadPeriodOf(
+    netLoad: NetLoadData | null | undefined,
+    mode: NetLoadMode,
+): LoadPeriod {
+    if (mode === "seizoen") {
+        return netLoad?.season ?? {}
+    }
+    if (mode === "dagnacht") {
+        return netLoad?.dayNight ?? {}
+    }
+    if (mode === "week") {
+        return netLoad?.weekWeekend ?? {}
+    }
+    return netLoad?.year ?? {}
+}
 /** One carrier from the CO2 serializer block: a monthly series plus a year total, in kg. */
 export interface Co2Carrier {
     carrier?: string
@@ -1294,8 +1328,8 @@ export function sankeyOption(sankey: SankeyData | undefined | null) {
 
 // ChartNetbelasting — net-load duration curves: the electricity balance sorted from peak delivery (+kW, left)
 // down to peak feed-in (-kW, right). `mode` selects the sub-plot (year / summer+winter / day+night /
-// weekday+weekend). The curves are already sorted and downsampled in the serializer; x is the duration as a %
-// of the period. Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
+// weekday+weekend). The server sends each curve sorted and thinned, with the hour of every point.
+// Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
 // capacity is estimated rather than contracted.
 function durationSeries(
     name: string,
@@ -1304,20 +1338,13 @@ function durationSeries(
     dashed = false,
 ) {
     const values = curve?.kW || []
-    const hours = curve?.hours || 0
-    const count = values.length
-    // x = the point's position on the hour axis; samples are uniformly index-sampled, so map the downsampled
-    // index back onto [0, hours]. Different-length sub-curves (weekday vs weekend) keep their true relative
-    // widths instead of both being stretched to full width.
+    const time_h = curve?.time_h || []
     return {
         name,
         type: "line",
         showSymbol: false,
         sampling: "lttb",
-        data: values.map((y, i) => [
-            count > 1 ? (i / (count - 1)) * hours : 0,
-            y,
-        ]),
+        data: values.map((y, i) => [time_h[i] ?? 0, y]),
         lineStyle: { width: 1.6, color, type: dashed ? "dashed" : "solid" },
     }
 }
@@ -1438,14 +1465,7 @@ export function netLoadOption(
     }
 
     // The axis ends where the longest curve ends, on a whole hour: 8760 h for a whole year.
-    const durationMax = Math.ceil(
-        Math.max(
-            0,
-            ...series.map(
-                (curve) => curve.data[curve.data.length - 1]?.[0] ?? 0,
-            ),
-        ),
-    )
+    const durationMax = loadPeriodOf(nl, mode).axisEnd_h ?? 0
     return {
         animation: false,
         textStyle: chartTextStyle(),
