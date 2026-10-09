@@ -369,12 +369,12 @@
         --lyr-line: calc(var(--lyr-text) * 7 / 6);
         --lyr-pic: calc(var(--lyr-size) * 0.62);
         /* The sub-choices: their text, their length, and where they start above their picture. The text is
-       10px, on purpose under the smallest size of the type scale (see app.css): the words stand turned
-       above the window and have to stay short. Every sub-choice is as long as the longest word needs.
-       They start on the top edge of the window, which is the window's own padding above the pictures. */
-        --lyr-opt-text: 10px;
+       the smallest size of the type scale: the words stand turned above the window and have to stay
+       short. Every sub-choice is as long as the longest word needs. They start on the top edge of the
+       window, which is the window's own padding above the pictures. */
+        --lyr-opt-text: var(--lux-text-xs);
         --lyr-opt-len: calc(
-            var(--lyr-opt-text) * (var(--lyr-opt-letters) * 0.56 + 1.6)
+            var(--lyr-opt-text) * (var(--lyr-opt-letters) * 0.5 + 1.2)
         );
         --lyr-rise: var(--mdr-panel-pad, var(--lux-space-2));
         display: flex;
