@@ -2122,6 +2122,13 @@
         } catch {}
     }
 
+    /** A scenario replaces the model, and the new model may hold the selected drawn asset with other settings. */
+    function rereadCustomGcSettings() {
+        if (selectedGcId && isCustomAsset(selectedGcId)) {
+            loadCustomGcs(selectedGcId)
+        }
+    }
+
     $effect(() => {
         const id = selectedGcId
         if (id && isCustomAsset(id)) {
@@ -2809,6 +2816,9 @@
         if (freshGeo) {
             geo = freshGeo
         }
+        if (body.scenarioUUID) {
+            rereadCustomGcSettings()
+        }
         stagedValues = {}
         stagedScenario = null
         // The picture on screen has now been through a year run with every edit made so far, so the button
@@ -3031,6 +3041,7 @@
                 .then((geoData) => {
                     if (geoData && datasetId === dataset) {
                         geo = geoData
+                        rereadCustomGcSettings()
                     }
                 })
                 .catch(() => {})
