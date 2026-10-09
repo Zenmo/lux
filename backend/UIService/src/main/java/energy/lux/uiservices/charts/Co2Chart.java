@@ -63,16 +63,24 @@ public final class Co2Chart {
 
     /**
      * The chart of a grid node: the CO2 of what the node itself takes from the grid, in the node's own carrier.
-     * Null as long as no year has been run.
+     * Null as long as no year has been run. A grid node is for electricity or for heat; any other carrier is
+     * refused.
      */
     public static Co2Dto ofGridNode(EnergyModel energyModel, GridNode gridNode) {
-        boolean isHeatNode = gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT;
-        ZeroAccumulator balance =
-                isHeatNode ? gridNode.acc_annualHeatBalance_kW : gridNode.acc_annualElectricityBalance_kW;
+        OL_EnergyCarriers carrier = gridNode.p_energyCarrier;
+        ZeroAccumulator balance;
+        if (carrier == OL_EnergyCarriers.ELECTRICITY) {
+            balance = gridNode.acc_annualElectricityBalance_kW;
+        } else if (carrier == OL_EnergyCarriers.HEAT) {
+            balance = gridNode.acc_annualHeatBalance_kW;
+        } else {
+            throw new IllegalStateException(
+                    "grid node " + gridNode.p_gridNodeID + " keeps no balance for carrier " + carrier
+            );
+        }
         if (balance == null) {
             return null;
         }
-        OL_EnergyCarriers carrier = isHeatNode ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
         return chartOf(List.of(carrier), List.of(monthlyEmissions_kg(energyModel, balance, carrier)));
     }
 

@@ -2,11 +2,13 @@ package energy.lux.LUX_Demo_Model.businesspark;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.Co2CarrierDto;
 import energy.lux.dto.Co2Dto;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.Loader;
@@ -97,6 +99,16 @@ public class Co2ChartTest {
         double total_kg = carrierOf(Co2Chart.of(energyModel, energyModel.getRapidRunData()), "ELECTRICITY").getTotal_kg();
 
         assertEquals(expected_kg, total_kg, total_kg * ROUNDING);
+    }
+
+    /** A grid node is for electricity or for heat. One with another carrier gets no chart, not a guessed one. */
+    @Test
+    void aGridNodeForAnotherCarrierThanElectricityOrHeatIsRefused() {
+        GridNode gasNode = new GridNode();
+        gasNode.p_gridNodeID = "gas node";
+        gasNode.p_energyCarrier = OL_EnergyCarriers.METHANE;
+
+        assertThrows(IllegalStateException.class, () -> Co2Chart.ofGridNode(energyModel, gasNode));
     }
 
     private static void assertAddsUp(String scope, Co2Dto chart) {
