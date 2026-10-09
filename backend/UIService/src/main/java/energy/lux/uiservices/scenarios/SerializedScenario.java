@@ -105,7 +105,9 @@ public class SerializedScenario implements I_Scenario{
         if (members.isEmpty()) {
             return;
         }
-        deserialized.f_addEnergyCoop(members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID);
+        // The same coop on the new model, so it keeps the id the interface knows it by.
+        deserialized.f_addEnergyCoop(
+                members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID, previousCoop.p_uid);
     }
 
     /**

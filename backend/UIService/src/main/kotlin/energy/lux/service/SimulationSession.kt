@@ -14,16 +14,21 @@ import energy.lux.mapper.CapacitySharingMapper
 import energy.lux.mapper.CarrierBlocks
 import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
+import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.CustomCoop
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
 import energy.lux.engine.actors.EnergyCoop
+import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
-import energy.lux.uiservices.customgc.CustomGcService
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -43,8 +48,6 @@ constructor(
     @JvmField val label: String,
 ) {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
-
-    @JvmField val customGcs = CustomGcService()
 
     private val resultsMapper = ResultsMapper()
 
@@ -225,7 +228,7 @@ constructor(
      * through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData {
-        val (results, memberSlicesArray, carrierBlocks) = synchronized(this) {
+        val coopRead = synchronized(this) {
             val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
             val members = memberIds.distinct().map {
                 byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -246,7 +249,14 @@ constructor(
             }
         }
         val scope = ResultsScope.CoopScope(id = buildingId, memberIds = memberIds.distinct().toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray, carrierBlocks)
+        return ResultsDataMapper.toResultsData(
+            coopRead.response,
+            scenarioUUID,
+            scope,
+            coopRead.memberSlices,
+            coopRead.groupContract,
+            coopRead.carrierBlocks,
+        )
     }
 
     /**
@@ -267,10 +277,24 @@ constructor(
             }
             resultsOfCoop(coop, members) to members.map { it.p_gridConnectionID }
         }
-        val (results, memberSlicesArray, carrierBlocks) = coopRead
         val scope = ResultsScope.CoopScope(id = coopId, memberIds = memberIds.toTypedArray())
-        return ResultsDataMapper.toResultsData(results, scenarioUUID, scope, memberSlicesArray, carrierBlocks)
+        return ResultsDataMapper.toResultsData(
+            coopRead.response,
+            scenarioUUID,
+            scope,
+            coopRead.memberSlices,
+            coopRead.groupContract,
+            coopRead.carrierBlocks,
+        )
     }
+
+    /** What a read of a group brings back, next to its scope. */
+    private class CoopRead(
+        val response: ResultsResponse,
+        val memberSlices: Array<MemberSlices>,
+        val groupContract: GroupContract?,
+        val carrierBlocks: CarrierBlocks,
+    )
 
     /**
      * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
@@ -279,7 +303,7 @@ constructor(
     private fun resultsOfCoop(
         coop: EnergyCoop,
         members: List<GridConnection>,
-    ): Triple<ResultsResponse, Array<MemberSlices>, CarrierBlocks> {
+    ): CoopRead {
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
@@ -302,7 +326,13 @@ constructor(
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = emptyList(),
         )
-        return Triple(resultsResponse, memberSlices, builder.carrierBlocks(rapidRunData, group = true))
+        val groupContract = timeParameters?.let { builder.groupContract(coop, it) }
+        return CoopRead(
+            resultsResponse,
+            memberSlices,
+            groupContract,
+            builder.carrierBlocks(rapidRunData, group = true),
+        )
     }
 
     /**
@@ -471,27 +501,32 @@ constructor(
     }
 
     open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
+        if (request.action == "check") {
+            // Only looks at the drawn shape: the model stays as it is.
+            return@synchronized customGcResponse(null).copy(shapeProblem = CustomSolarfarmAddButton.shapeProblem(ringOf(request)))
+        }
         var touchedId: String? = null
         var applied: List<String> = emptyList()
         when (request.action) {
             "add" -> touchedId = addCustomGc(request)
             "remove" -> {
                 val id = request.id ?: throw IllegalArgumentException("remove needs an id")
-                if (!customGcs.remove(em, id)) {
+                if (!CustomGcUtil.remove(em, id)) {
                     throw IllegalArgumentException("not a custom energy asset: $id")
                 }
             }
-            "removeAll" -> customGcs.removeAll(em)
+            "removeAll" -> CustomGcUtil.removeAll(em)
             "apply" -> {
                 val id = request.id ?: throw IllegalArgumentException("apply needs an id")
-                if (customGcs.kindOf(em, id) == null) {
-                    throw IllegalArgumentException("not a custom energy asset: $id")
-                }
-                applied = customGcs.apply(em, id, request.values)
+                val gridConnection = CustomGcUtil.find(em, id)
+                    ?: throw IllegalArgumentException("not a custom energy asset: $id")
+                applied = request.values.filter { (inputId, value) ->
+                    CustomGcInputs.applyValue(em, gridConnection, inputId, value)
+                }.keys.toList()
                 touchedId = id
             }
             else -> throw IllegalArgumentException(
-                "unknown action: ${request.action} (use add|remove|removeAll|apply)"
+                "unknown action: ${request.action} (use add|remove|removeAll|apply|check)"
             )
         }
         markCustom()
@@ -501,22 +536,22 @@ constructor(
     private fun addCustomGc(request: CustomGcRequest): String {
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
-        val gridConnection = when (request.kind) {
-            "SOLARFARM" -> {
-                val ring = request.polygon
-                    .filter { it.size >= 2 }
-                    .flatMap { listOf(it[0], it[1]) }
-                    .toDoubleArray()
-                customGcs.addCustomSolarfarm(em, ring, gridNodeId)
-            }
-            "WINDFARM" -> customGcs.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
-            "BATTERY" -> customGcs.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
+        val gridConnection = when (OL_GISObjectType.entries.firstOrNull { it.name == request.kind }) {
+            OL_GISObjectType.SOLARFARM -> CustomSolarfarmAddButton.add(em, ringOf(request), gridNodeId)
+            OL_GISObjectType.WINDFARM -> CustomWindfarmAddButton.add(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.BATTERY -> CustomBatteryAddButton.add(em, requireLat(request), requireLon(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
         }
         return gridConnection.p_gridConnectionID
     }
+
+    private fun ringOf(request: CustomGcRequest): DoubleArray =
+        request.polygon
+            .filter { it.size >= 2 }
+            .flatMap { listOf(it[0], it[1]) }
+            .toDoubleArray()
 
     private fun requireLat(request: CustomGcRequest): Double =
         request.lat ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
@@ -526,11 +561,13 @@ constructor(
 
     private fun customGcResponse(id: String?): CustomGcResponse {
         val settings = id?.let {
-            customGcs.settings(em, it) ?: throw IllegalArgumentException("not a custom energy asset: $it")
+            val gridConnection = CustomGcUtil.find(em, it)
+                ?: throw IllegalArgumentException("not a custom energy asset: $it")
+            CustomGcMapper.toSettings(em, gridConnection)
         }
         return CustomGcResponse(
             scenarioUUID = scenarioUUID,
-            assets = customGcs.list(em),
+            minCorners = CustomSolarfarmAddButton.MIN_POLYGON_VERTICES,
             settings = settings,
         )
     }
@@ -950,6 +987,7 @@ constructor(
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
                     name = gc.displayName,
+                    custom = CustomGcUtil.kindOf(gc) != null,
                 ),
             )
         }

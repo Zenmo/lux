@@ -95,7 +95,7 @@
         typeof matchMedia === "function"
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
-            : 160
+            : 320
     // The bar keeps its open shape until the panel under it has slid away.
     let closing = $state(false)
     function fold(): void {
@@ -209,6 +209,24 @@
     }
 
     // ---- the menu ------------------------------------------------------------------------------------------
+    // A second press on the chosen group of periods folds its row in, and the next press folds it out again.
+    // That is not a choice: the chosen period and the picture stay as they are. Choosing a group anew opens
+    // its row.
+    let groupFolded = $state(false)
+    function press(option: MenuOpt): void {
+        if (option.dead) {
+            return
+        }
+        if (option.group && option.on) {
+            groupFolded = !groupFolded
+            onlayout?.()
+            return
+        }
+        if (option.group) {
+            groupFolded = false
+        }
+        commit(option.next())
+    }
     interface MenuOpt {
         id: string
         label: string
@@ -217,6 +235,8 @@
         dead: boolean
         /** A button that stands for several periods. Chosen, it has a row of its own under the period row. */
         group?: boolean
+        /** A chosen group whose row is folded out. */
+        open?: boolean
         next: () => Sel
     }
     interface MenuRow {
@@ -328,6 +348,7 @@
                               on: holds(button),
                               dead: false,
                               group: true,
+                              open: holds(button) && !groupFolded,
                               // The button lands on the first of its periods. Inside the group it changes nothing.
                               next: () =>
                                   holds(button)
@@ -341,9 +362,10 @@
                           },
                 ),
             })
-            // The group that holds the chosen period shows its periods in a row of its own.
+            // The group that holds the chosen period shows its periods in a row of its own, unless the reader
+            // folded that row in.
             const open = buttons.find(holds)
-            if (open) {
+            if (open && !groupFolded) {
                 out.push({
                     key: `period-${open.opt.id}`,
                     dim: "period",
@@ -838,17 +860,16 @@
                     preview(o.next())
                 }
             }}
-            onclick={() => {
-                if (!o.dead) {
-                    commit(o.next())
-                }
-            }}
+            onclick={() => press(o)}
         >
             <span class="rc-opt__ic">
                 {@html icon(o.iconName, 20)}
             </span>
             <span class="rc-opt__w">
-                {o.label}{#if o.on}<span class="rc-opt__check">
+                {o.label}{#if o.on}<span
+                        class="rc-opt__check"
+                        class:is-open={o.open}
+                    >
                         {@html icon(o.group ? "chevron" : "check", 12)}
                     </span>{/if}
             </span>
@@ -1199,6 +1220,11 @@
         display: inline-flex;
         flex: none;
         align-self: center;
+        transition: transform var(--lux-transition);
+    }
+    /* The arrow of a group points up while its row is folded out, like the arrow of a tab. */
+    .rc-opt__check.is-open {
+        transform: rotate(180deg);
     }
     .rc-opt[data-off="yes"] {
         opacity: 0.45;

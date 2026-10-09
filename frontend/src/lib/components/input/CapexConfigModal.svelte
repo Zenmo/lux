@@ -233,7 +233,7 @@
         background: color-mix(in srgb, var(--lux-bg) 62%, transparent);
         /* Literal duration, like Onboarding.svelte: --lux-transition is "140ms ease" and would repeat the timing
        function inside the animation shorthand. */
-        animation: cxfade 0.18s ease both;
+        animation: cxfade 0.32s ease both;
     }
     .cx {
         position: relative;

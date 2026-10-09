@@ -12,6 +12,9 @@ import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.DurationCurve
+import energy.lux.dto.GroupContract
+import energy.lux.dto.GroupContractDirection
+import energy.lux.dto.GroupContractValues
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
@@ -137,6 +140,12 @@ class ClientRoundTripTest {
         )
         val coop = ResultsData(
             scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
+            groupContract = GroupContract(
+                delivery = GroupContractDirection(
+                    scenario = GroupContractValues(groupContractCapacity_kW = 540.0),
+                    currentSituation = GroupContractValues(groupContractCapacity_kW = 620.0),
+                ),
+            ),
         )
         val node = ResultsData(
             scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
@@ -155,11 +164,14 @@ class ClientRoundTripTest {
             assertEquals("GC-1", gcScope.id)
             // The results heading shows this name instead of the id.
             assertEquals("Demo bedrijf D", gcScope.name)
-            assertEquals(listOf("gridConnections"), readGc.scope.notApplicable.toList())
+            assertEquals(listOf("gridConnections", "groupContract"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
             assertEquals(listOf("A", "B"), assertInstanceOf(ResultsScope.CoopScope::class.java, readCoop.scope).memberIds.toList())
+            assertEquals(540.0, readCoop.groupContract?.delivery?.scenario?.groupContractCapacity_kW)
+            assertEquals(620.0, readCoop.groupContract?.delivery?.currentSituation?.groupContractCapacity_kW)
+            assertNull(readCoop.groupContract?.feedin?.currentSituation)
 
             // The node's type and carrier are the two fields only this scope carries, and the column locks
             // its Drager cell to the second one.

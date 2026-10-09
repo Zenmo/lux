@@ -7,9 +7,8 @@
     //
     // COLOURBLIND RULE: colour never carries meaning alone. Each row carries three cues: (1) a swatch
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring, line, triangle or diamond, (2) the label in words,
-    // and (3) the count in digits where known. A map-layer class adds one more: its `rank`, the class
-    // number. A row may also give a `size`: the shape is then drawn smaller inside its swatch, and the
-    // labels still start on one line.
+    // and (3) the count in digits where known. A row may also give a `size`: the shape is then drawn
+    // smaller inside its swatch, and the labels still start on one line.
     import { t } from "../i18n/labels"
     import type { LegendGroup } from "./mapChrome.svelte.js"
 
@@ -37,16 +36,6 @@
                         data-testid="map-legend-row"
                         data-shape={row.shape || "square"}
                     >
-                        <!-- `rank: null` marks the "no value" row: a dash where a class shows its number, so it never
-             reads as class 1. -->
-                        {#if row.rank !== undefined}
-                            <span
-                                class="mlg__rank"
-                                class:mlg__rank--none={row.rank == null}
-                            >
-                                {row.rank ?? "-"}
-                            </span>
-                        {/if}
                         <!-- class:-directives instead of a composed class string, so the compiler sees all the
              shape classes and doesn't prune them as "unused CSS". -->
                         <span
@@ -206,21 +195,5 @@
     .mlg__sw--outlined {
         box-sizing: border-box;
         border: 1.5px solid var(--sw-outline);
-    }
-
-    .mlg__rank {
-        display: inline-grid;
-        place-items: center;
-        flex: none;
-        width: 18px;
-        height: 18px;
-        border-radius: var(--lux-radius-sm);
-        border: 1px solid var(--lux-border);
-        background: var(--lux-surface-2);
-        font-weight: 700;
-        color: var(--lux-text);
-    }
-    .mlg__rank--none {
-        color: var(--lux-text-faint);
     }
 </style>

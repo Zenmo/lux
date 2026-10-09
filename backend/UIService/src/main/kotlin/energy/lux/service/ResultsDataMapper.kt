@@ -13,6 +13,7 @@ object ResultsDataMapper {
         scenarioUUID: String?,
         scope: ResultsScope,
         members: Array<MemberSlices> = emptyArray(),
+        groupContract: GroupContract? = null,
         carrierBlocks: CarrierBlocks = CarrierBlocks(),
     ): ResultsData = ResultsData(
         scope = scope,
@@ -32,6 +33,7 @@ object ResultsDataMapper {
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
         members = members,
+        groupContract = groupContract,
         heatTotals = carrierBlocks.heatTotals,
         carrierTotals = carrierBlocks.carrierTotals,
         carrierProfiles = carrierBlocks.carrierProfiles,
@@ -117,8 +119,11 @@ object ResultsDataMapper {
                     carrier = it.carrier ?: "",
                     monthly_kg = it.monthly_kg?.toTypedArray() ?: emptyArray(),
                     total_kg = it.total_kg,
+                    share_pct = it.share_pct,
                 )
             }.toTypedArray(),
+            monthly_kg = dto.monthly_kg?.toTypedArray() ?: emptyArray(),
+            total_kg = dto.total_kg,
         )
     }
 

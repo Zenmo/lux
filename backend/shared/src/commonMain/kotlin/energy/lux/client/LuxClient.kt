@@ -320,6 +320,11 @@ abstract class LuxClient<T : RapidRunResult>(
         ),
     )
 
+    suspend fun checkCustomGcShape(dataset: String, polygon: Array<Double>): CustomGcResponse = postCustomGc(
+        dataset,
+        CustomGcRequest(action = "check", polygon = polygon.toList().chunked(2).filter { it.size == 2 }),
+    )
+
     suspend fun removeCustomGc(dataset: String, gridConnectionId: String): CustomGcResponse =
         postCustomGc(dataset, CustomGcRequest(action = "remove", id = gridConnectionId))
 

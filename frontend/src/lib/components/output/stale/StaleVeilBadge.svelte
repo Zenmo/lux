@@ -64,13 +64,13 @@
         background: color-mix(in srgb, var(--lux-surface) 78%, transparent);
         backdrop-filter: blur(2px);
         pointer-events: none;
-        transition: opacity 220ms ease;
+        transition: opacity 320ms ease;
     }
     :global(.rc-band--scope + .stale-host) .stale-veil {
         border-radius: 0 0 14px 14px;
     }
     :global(.stale-host[data-stale="yes"] .rc-result) {
-        transition: border-color 220ms ease;
+        transition: border-color 320ms ease;
     }
     /* Clear again, and now the amber line the badge belongs to. Only the colour of the existing border
      changes; width and radius stay, so nothing shifts. */
@@ -97,7 +97,7 @@
         color: var(--lux-text);
         text-align: center;
         pointer-events: none;
-        transition: opacity 180ms ease;
+        transition: opacity 320ms ease;
     }
     .stale-pill__what {
         font: 800 var(--lux-text-sm)/1.2 var(--lux-font-heading);
@@ -134,7 +134,7 @@
         white-space: nowrap;
         opacity: 0;
         pointer-events: none;
-        transition: opacity 180ms ease;
+        transition: opacity 320ms ease;
     }
 
     /* The handover: veil and pill out, badge in. */

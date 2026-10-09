@@ -11,8 +11,10 @@
     // (class names and counts) is in the legend.
     //
     // A layer with a sub-choice (the congestion map's offtake/feed-in, the congestion colouring's direction)
-    // slides it out right after its own picture. The pictures follow the window's height, so the strip is
-    // smaller on a laptop and larger on a tall screen. A strip too long for the map wraps onto a next row.
+    // shows it on top of the window, straight above its own picture and turned a quarter. The strip keeps
+    // its width that way, so a sub-choice never pushes the pictures onto a next row. The pictures follow the
+    // window's height, so the strip is smaller on a laptop and larger on a tall screen. A strip too long for
+    // the map wraps onto a next row.
     //
     // Colour is never the only carrier: a picture that is on has a ring AND a check mark AND a bold name; a
     // colouring that cannot be chosen is dashed and faded, with the reason in its tooltip.
@@ -57,7 +59,7 @@
         typeof matchMedia === "function"
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
-            : 160
+            : 320
 
     const slots = $derived<readonly OverlaySlot[]>(
         loadedOverlays(activeOverlayTypes),
@@ -131,6 +133,15 @@
         { id: "teruglevering", key: "map.overlay.congestion.teruglevering" },
         { id: "beide", key: "map.overlay.congestion.beide" },
     ]
+    // The longest word among the sub-choices, in letters. Every sub-choice is made that long, so the two
+    // groups are equally high.
+    const longestChoice = $derived(
+        Math.max(
+            ...[...CONG_MODES, ...DIRECTIONS].map(
+                (choice) => t(choice.key).length,
+            ),
+        ),
+    )
 </script>
 
 {#snippet buildings(colors: readonly string[])}
@@ -213,27 +224,17 @@
     </span>
 {/snippet}
 
-<!-- One option's face. The tick slot is always there, empty when unchosen, so the words never shift
-     as the choice moves down the column — and the chosen one is marked by shape, not only by fill. -->
+<!-- One option's face: its word, with room kept for the bold form, so nothing shifts as the choice moves. -->
 {#snippet optFace(label: string)}
-    <span class="lyr__opttick" aria-hidden="true">
-        <svg
-            viewBox="0 0 24 24"
-            width="9"
-            height="9"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-        >
-            <path d="m5 12.5 4.5 4.5L19 7.5" />
-        </svg>
-    </span>
     <span class="lyr__optw" data-text={label}>{label}</span>
 {/snippet}
 
-<div class="lyr" id="map-layers-strip" data-testid="map-layers-strip">
+<div
+    class="lyr"
+    id="map-layers-strip"
+    data-testid="map-layers-strip"
+    style:--lyr-opt-letters={longestChoice}
+>
     <!-- GEBOUWLAGEN -->
     <div
         class="lyr__set"
@@ -367,10 +368,27 @@
         --lyr-tile: calc(var(--lyr-text) * 6.5);
         --lyr-line: calc(var(--lyr-text) * 7 / 6);
         --lyr-pic: calc(var(--lyr-size) * 0.62);
+        /* The sub-choices: their text, their length, and where they start above their picture. The text is
+       the smallest size of the type scale: the words stand turned above the window and have to stay
+       short. Every sub-choice is as long as the longest word needs. They start on the top edge of the
+       window, which is the window's own padding above the pictures. */
+        --lyr-opt-text: var(--lux-text-xs);
+        --lyr-opt-len: calc(
+            var(--lyr-opt-text) * (var(--lyr-opt-letters) * 0.5 + 1.2)
+        );
+        --lyr-rise: var(--mdr-panel-pad, var(--lux-space-2));
         display: flex;
         flex-wrap: wrap;
         row-gap: var(--lux-space-1);
         overflow: hidden;
+    }
+    /* On a window too narrow for one row of pictures, a sub-choice can belong to a picture in a lower row.
+     The rows then move apart for as long as it shows, so it stands between them and covers nothing. */
+    .lyr:has(.lyr__set--map .lyr__opts),
+    .lyr__set:has(.lyr__opts) {
+        row-gap: calc(
+            var(--lyr-opt-len) + var(--lyr-rise) + var(--lux-space-1)
+        );
     }
 
     .lyr__svg {
@@ -420,7 +438,7 @@
         padding-right: 0;
         border-left: 2px solid var(--lux-border-strong);
     }
-    /* A picture and, right after it, its sub-choice. */
+    /* A picture and its sub-choice. The sub-choice takes no room here: it stands on top of the window. */
     .lyr__item {
         display: flex;
         align-items: center;
@@ -521,34 +539,37 @@
         opacity: 0.4;
     }
 
-    /* The sub-choice right after a picture — the congestion map's afname/invoeding and the congestion
-     colouring's afname/teruglevering/beide, one control drawn by one set of rules. A segmented
-     groove, not loose outlined pills: those read as buttons you may press in any combination, which
-     is the opposite of a radiogroup. */
+    /* THE SUB-CHOICE OF A LAYER — the congestion map's afname/invoeding and the congestion colouring's
+     afname/teruglevering/beide, one control drawn by one set of rules. It stands on top of the window,
+     straight above its picture, and takes no room in the strip.
+     It is laid out as a short column and then turned a quarter: its rows stand side by side and the words
+     read upwards. So in these rules "left" is the foot of the group on screen, "width" is its height, and
+     sliding it open sideways makes it rise out of the window.
+     Like the tabs of the drawer it is one shape with the window: the chosen option has the window's own
+     surface and no line at its foot, the others are a shade apart. It hangs on the drawer and not on the
+     strip, so the strip, which cuts off what sticks out of it, leaves it whole. */
     .lyr__opts {
-        flex: none;
+        position: absolute;
+        align-self: flex-start;
         display: flex;
         flex-direction: column;
-        gap: 2px;
-        margin-left: var(--lux-space-1);
-        padding: 2px;
-        border: 1px solid var(--lux-border);
-        border-radius: var(--lux-radius-sm);
-        background: var(--lux-surface-2);
+        transform-origin: top left;
+        transform: rotate(-90deg)
+            translate(var(--lyr-rise), calc((var(--lyr-tile) - 100%) / 2));
     }
-    /* Grid, not flex: the tick column is one width on every row, so the words start on one line. */
     .lyr__opt {
-        display: grid;
-        grid-template-columns: 9px auto;
+        display: flex;
         align-items: center;
-        gap: 4px;
-        min-height: calc(var(--lyr-line) + 3px);
-        padding: 0 var(--lux-space-1_5) 0 var(--lux-space-1);
-        border: 0;
-        border-radius: 5px;
-        background: transparent;
+        justify-content: center;
+        box-sizing: border-box;
+        width: var(--lyr-opt-len);
+        min-width: max-content;
+        padding: var(--lux-space-1) var(--lux-space-1_5);
+        border: 1px solid var(--lux-border);
+        border-left-color: transparent;
+        background: var(--lux-surface-2);
         color: var(--lux-text-muted);
-        font-size: var(--lyr-text);
+        font-size: var(--lyr-opt-text);
         line-height: 1;
         white-space: nowrap;
         cursor: pointer;
@@ -556,29 +577,32 @@
             background var(--lux-transition),
             color var(--lux-transition);
     }
+    /* Joined: two options share the line between them. */
+    .lyr__opt + .lyr__opt {
+        margin-top: -1px;
+    }
     .lyr__opt:hover {
-        background: var(--lux-surface);
         color: var(--lux-text);
     }
+    /* corner-audit: exempt — an option keeps its own corners while it has the focus; the app's focus style
+     would round them all. */
     .lyr__opt:focus-visible {
         outline: 2px solid var(--lux-focus);
-        outline-offset: 1px;
+        outline-offset: -2px;
+        border-radius: 0;
     }
-    /* Chosen: the fill, the tick and the weight, three cues for one state — colour alone never carries it. */
+    /* corner-audit: exempt — the group is turned a quarter, so this is its top-left corner on screen. */
+    .lyr__opt:first-child,
+    .lyr__opt:first-child:focus-visible {
+        border-radius: 0 6px 0 0;
+    }
+    /* Chosen: the window's surface, the full ink and the weight. Colour alone never carries it. */
     .lyr__opt[aria-checked="true"] {
-        background: var(--lux-accent-fill);
-        color: var(--lux-on-accent);
+        background: var(--lux-surface);
+        color: var(--lux-text);
         font-weight: 700;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
     }
-    .lyr__opttick {
-        display: inline-flex;
-        visibility: hidden;
-    }
-    .lyr__opt[aria-checked="true"] .lyr__opttick {
-        visibility: visible;
-    }
-    /* The bold copy of the word is wider than the plain one, so the groove would widen as the choice
+    /* The bold copy of the word is wider than the plain one, so an option would grow as the choice
      moves. Reserve the bold width on every row up front. */
     .lyr__optw {
         display: inline-flex;

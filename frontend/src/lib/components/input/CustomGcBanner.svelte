@@ -5,7 +5,6 @@
         promptText,
         bannerTitle,
         canFinishPolygon,
-        MIN_VERTICES,
         isSingleClick,
     } from "../../customGc.svelte"
 
@@ -77,7 +76,7 @@
             </p>
             {#if showFinish && customGcState.phase === "polygon"}
                 <p class="cgc__hint" data-testid="customgc-vertex-count">
-                    {customGcState.vertices.length}/{MIN_VERTICES}
+                    {customGcState.vertices.length}/{customGcState.minCorners}
                 </p>
             {/if}
         </div>

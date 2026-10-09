@@ -90,6 +90,16 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
     heatmap: { id: "heatmap", labelKey: "rc.view.heatmap", icon: "heatmap" },
     maand: { id: "maand", labelKey: "rc.view.perMonth", icon: "cal-month" },
     verdeling: { id: "verdeling", labelKey: "rc.view.pie", icon: "pie" },
+    afname: {
+        id: "afname",
+        labelKey: "ehub.nfato.direction.afname",
+        icon: "peak-day-high",
+    },
+    teruglevering: {
+        id: "teruglevering",
+        labelKey: "ehub.nfato.direction.teruglevering",
+        icon: "peak-day-low",
+    },
 }
 
 /**
@@ -217,6 +227,7 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     totalCosts: "totalcost",
     co2: "co2",
     kpiSummary: "totals",
+    gto: "merge",
 }
 export const MODE_ICON: Readonly<Record<ResultsMode, string>> = {
     energy: "bolt",
@@ -253,6 +264,9 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
                 && context.co2Carriers.length > 1
                 ? optsFromIds(["maand", "verdeling"], VIEW_OPTS)
                 : []
+        // The two directions of a group contract.
+        case "gto":
+            return optsFromIds(["afname", "teruglevering"], VIEW_OPTS)
         default:
             return []
     }
@@ -418,6 +432,7 @@ export function carrierChoicesFor(
                 lock: null,
             }
         case "netbelasting":
+        case "gto":
             return { opts: [carrierOpt("ELECTRICITY")], lock: "ELECTRICITY" }
         default:
             return { opts: [], lock: null } // capexOpex, connectionCosts, totalCosts: no carrier at all

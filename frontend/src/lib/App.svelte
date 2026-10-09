@@ -21,7 +21,7 @@
     import Skeleton from "./components/common/Skeleton.svelte"
     import Onboarding from "./components/common/Onboarding.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
-    import { resolveChartSelection } from "./results"
+    import { resolveChartSelection, withEnergyHubCharts } from "./results"
     import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
@@ -97,7 +97,6 @@
         canFinishPolygon,
         previewRing,
         applyServerState,
-        isCustomAsset,
         isSingleClick,
     } from "./customGc.svelte"
 
@@ -183,6 +182,12 @@
             chartSelection,
             chartSelectionByDataset?.[dataset],
         ),
+    )
+    // While an energy hub is open, the results column also offers the hub's own charts.
+    const resultsChartSelection = $derived(
+        ehubState.phase === "ACTIVE"
+            ? withEnergyHubCharts(resolvedChartSelection)
+            : resolvedChartSelection,
     )
     client
         .fetchDatasets()
@@ -655,6 +660,11 @@
         }
         return byId
     })
+    const isCustomAsset = (gcId: string | null | undefined) =>
+        !!gcId && mapConns.get(gcId)?.custom === true
+    const hasCustomGcs = $derived(
+        (geo?.connectionsArray ?? []).some((conn) => conn.custom),
+    )
     const nodeById = $derived.by(() => {
         const byId = new Map<string, GeoGridNode>()
         for (const node of geo?.gridNodesArray ?? []) {
@@ -1930,12 +1940,12 @@
             (g) => g.id === selectedGcId,
         )
         if (!row) {
-            return isCustomAsset(selectedGcId) || mapConns.has(selectedGcId)
+            return mapConns.has(selectedGcId)
         }
         return hasNoYearNumbers(row)
     })
     const awaitingGcName = $derived(
-        customGcState.assets.find((a) => a.id === selectedGcId)?.name
+        customGcSettings?.name
             ?? tf("rc.scope.connection", {
                 name:
                     gcRows.get(selectedGcId ?? "")?.name
@@ -1963,7 +1973,12 @@
         response: CustomGcResponse,
         unrunId: string,
     ) {
-        applyServerState(response)
+        // The settings of a newly drawn asset wait until that asset is selected (`selectNewCustomGc`). Put in
+        // place here, while another drawn asset is still selected, they make that other asset's page go
+        // away and come back for a moment.
+        if (!response.settings || response.settings.id === selectedGcId) {
+            applyServerState(response)
+        }
         applyScenarioState(response)
         markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
@@ -1987,18 +2002,19 @@
         unrunId: string,
     ) {
         if (customGcState.busy) {
-            return
+            return null
         }
         customGcState.busy = true
         customGcState.error = null
         try {
-            await afterCustomGcChange(await work(), unrunId)
-            return true
+            const response = await work()
+            await afterCustomGcChange(response, unrunId)
+            return response
         } catch (e) {
             customGcState.error = tf("customgc.err.failed", {
                 message: errText(e),
             })
-            return false
+            return null
         } finally {
             customGcState.busy = false
         }
@@ -2046,9 +2062,8 @@
                 where.lon ?? null,
             )
             stopDrawing()
-            selectNewCustomGc(response)
             return response
-        }, "(custom-gc:add)")
+        }, "(custom-gc:add)").then(selectNewCustomGc)
     })
 
     registerMapClickHandler("REMOVE_CUSTOMGC", (p: any) => {
@@ -2067,8 +2082,24 @@
         }, "(custom-gc:remove)")
     })
 
-    function finishCustomGcPolygon() {
-        finishPolygon()
+    async function finishCustomGcPolygon() {
+        if (!canFinishPolygon() || customGcState.busy) {
+            return
+        }
+        customGcState.busy = true
+        try {
+            const response = await client.checkCustomGcShape(
+                dataset,
+                customGcState.vertices.flatMap((v) => [v.lat, v.lng]),
+            )
+            finishPolygon(response.shapeProblem ?? null)
+        } catch (e) {
+            customGcState.error = tf("customgc.err.failed", {
+                message: errText(e),
+            })
+        } finally {
+            customGcState.busy = false
+        }
     }
 
     function removeAllCustomGc() {
@@ -2095,6 +2126,13 @@
         try {
             applyServerState(await client.fetchCustomGcs(dataset, id))
         } catch {}
+    }
+
+    /** A scenario replaces the model, and the new model may hold the selected drawn asset with other settings. */
+    function rereadCustomGcSettings() {
+        if (selectedGcId && isCustomAsset(selectedGcId)) {
+            loadCustomGcs(selectedGcId)
+        }
     }
 
     $effect(() => {
@@ -2784,6 +2822,9 @@
         if (freshGeo) {
             geo = freshGeo
         }
+        if (body.scenarioUUID) {
+            rereadCustomGcSettings()
+        }
         stagedValues = {}
         stagedScenario = null
         // The picture on screen has now been through a year run with every edit made so far, so the button
@@ -3006,6 +3047,7 @@
                 .then((geoData) => {
                     if (geoData && datasetId === dataset) {
                         geo = geoData
+                        rereadCustomGcSettings()
                     }
                 })
                 .catch(() => {})
@@ -3020,7 +3062,10 @@
     let savingScenario = $state(false)
     let saveScenarioError = $state<LabelKey | null>(null)
 
-    async function onSaveScenario(name: string, overwrite = false): Promise<"saved" | "exists" | "failed"> {
+    async function onSaveScenario(
+        name: string,
+        overwrite = false,
+    ): Promise<"saved" | "exists" | "failed"> {
         if (!catalog || busy || savingScenario) {
             return "failed"
         }
@@ -3052,7 +3097,10 @@
             // edits are left as they are — saving does not move the model. A failed refresh only leaves the
             // list stale: the save itself succeeded, so it must not be reported as a failure.
             try {
-                const freshCatalog = await client.fetchCatalog(datasetId, coopId)
+                const freshCatalog = await client.fetchCatalog(
+                    datasetId,
+                    coopId,
+                )
                 if (datasetId === dataset) {
                     catalog = freshCatalog
                     catalogDataset = datasetId
@@ -3533,7 +3581,7 @@
                         onaddcustomgc={startAddCustomGc}
                         onremovecustomgc={startRemoveCustomGc}
                         onremoveallcustomgc={removeAllCustomGc}
-                        customGcAssets={customGcState.assets}
+                        {hasCustomGcs}
                         {customGcSettings}
                         {customGcDrawing}
                         oncustomgccommit={commitCustomGcValue}
@@ -3607,7 +3655,7 @@
                     <ResultsPanel
                         data={results}
                         busy={busy || resultsPending}
-                        chartSelection={resolvedChartSelection}
+                        chartSelection={resultsChartSelection}
                         {dataset}
                         highlightId={selectedGcId}
                         {unrun}
