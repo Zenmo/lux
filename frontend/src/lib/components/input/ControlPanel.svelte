@@ -907,6 +907,8 @@
             {busy}
         >
             {#if page.custom}
+                <!-- Only a solar park has an area and an installed capacity. For the other kinds the map
+                 gives null for them, not undefined, so the rows below check for both. -->
                 {@const readouts = page.custom.readouts.asJsReadonlyMapView()}
                 {@const areaHa = readouts.get("area_ha")}
                 {@const installedKw = readouts.get("installedCapacity_kW")}
@@ -915,7 +917,7 @@
                         <dt>{t("customgc.readout.name")}</dt>
                         <dd>{page.custom.name}</dd>
                     </div>
-                    {#if areaHa !== undefined}
+                    {#if areaHa != null}
                         <div class="z1-readout">
                             <dt>{t("customgc.readout.area")}</dt>
                             <dd>
@@ -925,7 +927,7 @@
                             </dd>
                         </div>
                     {/if}
-                    {#if installedKw !== undefined}
+                    {#if installedKw != null}
                         <div class="z1-readout">
                             <dt>{t("customgc.readout.installed")}</dt>
                             <dd>
