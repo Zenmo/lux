@@ -1,6 +1,5 @@
 package energy.lux.engine.activitytrackers;
 
-import static java.lang.Math.min;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,7 +21,7 @@ import org.apache.commons.lang3.tuple.Triple;
 import org.junit.jupiter.api.Test;
 
 /**
- * A week of trips laid out over the run must drive the vehicle exactly as the same week repeated by the week path.
+ * A repeated week and the same week given as the trips of the run must drive the vehicle identically.
  */
 public class J_ActivityTrackerTripsTest {
     private static final double timeStep_h = 0.25;
@@ -53,15 +52,7 @@ public class J_ActivityTrackerTripsTest {
             runVehicle.now_h = timeVariables.getT_h();
             weekTracker.manageActivities(timeVariables, noChargePoint);
             runTracker.manageActivities(timeVariables, noChargePoint);
-            // The week path adds the week offset in a different order, which can cost a bit. After the last trip
-            // in the run, the week path points at next week's first trip and the run timeline at the end of the run.
-            double expectedNextEventStartTime_h = min(weekTracker.getNextEventStartTime_h(), runEnd_h);
-            assertEquals(
-                    expectedNextEventStartTime_h,
-                    runTracker.getNextEventStartTime_h(),
-                    1e-9,
-                    "at " + weekVehicle.now_h
-            );
+            assertEquals(weekTracker.getNextEventStartTime_h(), runTracker.getNextEventStartTime_h(), "at " + weekVehicle.now_h);
         }
 
         // Monday 2 January 08:00 is hour 32; three whole weeks of four trips fit in the run.
@@ -72,7 +63,7 @@ public class J_ActivityTrackerTripsTest {
     }
 
     @Test
-    void bothPathsForecastTheSameTripsAcrossTheWeekBoundary() {
+    void bothSourcesForecastTheSameTripsAcrossTheWeekBoundary() {
         RecordingVehicle weekVehicle = new RecordingVehicle();
         RecordingVehicle runVehicle = new RecordingVehicle();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
@@ -100,7 +91,7 @@ public class J_ActivityTrackerTripsTest {
     }
 
     @Test
-    void bothPathsReportWhenTheCurrentTripEnds() {
+    void bothSourcesReportWhenTheCurrentTripEnds() {
         RecordingVehicle weekVehicle = new RecordingVehicle();
         RecordingVehicle runVehicle = new RecordingVehicle();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
@@ -120,6 +111,31 @@ public class J_ActivityTrackerTripsTest {
         assertEquals(14.0, runTracker.getEndTimeOfCurrentTripHourOfDay_h());
         assertEquals(List.of(), weekTracker.getTripsNext24Hours(253.25));
         assertEquals(List.of(), runTracker.getTripsNext24Hours(253.25));
+    }
+
+    // Row 199 of the household trip CSV arrives on Sunday 23:46. Folded into a week, that moment never came and the
+    // vehicle stayed away. A trip over Sunday midnight likewise ends in the next week.
+    @Test
+    void tripsAtTheEndOfTheWeekEnd() {
+        RecordingVehicle vehicle = new RecordingVehicle();
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        List<TripRecord> week = List.of(new TripRecord(160.55, 167.7666, 38), new TripRecord(167.9, 2.0, 10));
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, vehicle, noChargePoint, timeParameters, timeVariables);
+
+        for (int step = 0; step * timeStep_h < 72; step++) {
+            timeVariables.updateTimeVariables(step, timeParameters);
+            vehicle.now_h = timeVariables.getT_h();
+            tracker.manageActivities(timeVariables, noChargePoint);
+        }
+
+        // The run starts on Sunday 1 January, 144 hours into the week, so the first week's trips are at hours 16.55
+        // and 23.9.
+        assertEquals(List.of(16.75, 24.0), vehicle.tripStarts_h);
+        assertEquals(List.of(24.0, 26.0), vehicle.tripEnds_h);
+        assertEquals(
+                List.of(new TripRecord(-144 + 160.55, -144 + 167.7666, 38), new TripRecord(-144 + 167.9, 26.0, 10)),
+                tracker.getTripsActiveBetween_h(20, 25)
+        );
     }
 
     @Test
