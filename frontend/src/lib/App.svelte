@@ -1967,7 +1967,12 @@
         response: CustomGcResponse,
         unrunId: string,
     ) {
-        applyServerState(response)
+        // The settings of a newly drawn asset wait until that asset is selected (`selectNewCustomGc`). Put in
+        // place here, while another drawn asset is still selected, they make that other asset's page go
+        // away and come back for a moment.
+        if (!response.settings || response.settings.id === selectedGcId) {
+            applyServerState(response)
+        }
         applyScenarioState(response)
         markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
