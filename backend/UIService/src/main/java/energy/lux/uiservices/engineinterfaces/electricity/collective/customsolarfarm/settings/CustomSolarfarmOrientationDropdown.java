@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
@@ -8,7 +8,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
@@ -51,7 +51,7 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
     }
 
     public static int orientationIndex(EnergyModel em, GridConnection gc) {
-        J_EAProduction pv = CustomGcService.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv != null && pv.getProfilePointer() == em.pp_PVProduction15DegEastWest_fr) {
             return 1;
         }
@@ -60,7 +60,7 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
 
     // Effect
     public static void setOrientation(EnergyModel em, GridConnection gc, int index) {
-        J_EAProduction pv = CustomGcService.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null || index < 0 || index >= OPTIONS.size()) {
             return;
         }

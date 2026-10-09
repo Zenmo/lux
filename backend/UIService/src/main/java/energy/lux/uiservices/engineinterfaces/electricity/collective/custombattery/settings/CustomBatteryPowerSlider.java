@@ -1,11 +1,11 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
@@ -56,7 +56,7 @@ public class CustomBatteryPowerSlider implements I_InputDefImplementation {
         double ratio = em.avgc_data.avgRatioBatteryCapacity_v_Power();
         return new double[] {
             CustomBatteryStorageSlider.MIN_STORAGE_MWH / ratio / 2,
-            CustomBatteryStorageSlider.storage_MWh(gc) / ratio + CustomGcService.SLIDER_FP_EPSILON
+            CustomBatteryStorageSlider.storage_MWh(gc) / ratio + CustomGcUtil.SLIDER_FP_EPSILON
         };
     }
 

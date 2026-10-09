@@ -3,17 +3,17 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryOperationModeDropdown;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryPowerSlider;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryStorageSlider;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmCapacitySlider;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmCurtailmentCheckbox;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmFeedinCapacitySlider;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmOrientationDropdown;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmCapacitySlider;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmCurtailmentCheckbox;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmFeedinCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings.CustomBatteryOperationModeDropdown;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings.CustomBatteryPowerSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings.CustomBatteryStorageSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmFeedinCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmOrientationDropdown;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings.CustomWindfarmCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings.CustomWindfarmCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings.CustomWindfarmFeedinCapacitySlider;
 import java.util.List;
 
 /**
@@ -59,7 +59,7 @@ public final class CustomGcInputs {
      * @return whether anything was applied
      */
     public static boolean applyValue(EnergyModel em, GridConnection gc, String inputId, double value) {
-        for (InputDef d : inputsOf(CustomGcService.kindOf(gc))) {
+        for (InputDef d : inputsOf(CustomGcUtil.kindOf(gc))) {
             if (d.id().equals(inputId)) {
                 d.effect().apply(em, value, List.of(gc));
                 return true;

@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
@@ -6,7 +6,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
@@ -50,7 +50,7 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     public static double capacity_MW(GridConnection gc) {
-        J_EAProduction turbine = CustomGcService.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+        J_EAProduction turbine = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
         return (turbine != null ? turbine.getCapacityElectric_kW() : 0.0) / 1000.0;
     }
 
@@ -61,7 +61,7 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
 
     // Effect
     public static void setCapacity_MW(GridConnection gc, double capacity_MW) {
-        J_EAProduction turbine = CustomGcService.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+        J_EAProduction turbine = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
         if (turbine == null) {
             return;
         }

@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
@@ -6,7 +6,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
@@ -48,12 +48,12 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     public static double capacity_kW(GridConnection gc) {
-        J_EAProduction pv = CustomGcService.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         return pv != null ? pv.getCapacityElectric_kW() : 0.0;
     }
 
     public static double capacity_kWpha(GridConnection gc) {
-        double area_ha = CustomGcService.solarfarmArea_ha(gc);
+        double area_ha = CustomGcUtil.solarfarmArea_ha(gc);
         return area_ha > 0 ? capacity_kW(gc) / area_ha : 0.0;
     }
 
@@ -65,11 +65,11 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
 
     // Effect
     public static void setCapacity_kWpha(GridConnection gc, double capacity_kWpha) {
-        J_EAProduction pv = CustomGcService.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null) {
             return;
         }
-        double installedCapacity_kW = capacity_kWpha * CustomGcService.solarfarmArea_ha(gc);
+        double installedCapacity_kW = capacity_kWpha * CustomGcUtil.solarfarmArea_ha(gc);
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
         pv.setCapacityElectric_kW(installedCapacity_kW, gc);
         gc.v_liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);

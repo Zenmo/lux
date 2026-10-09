@@ -19,7 +19,10 @@ import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.CustomCoop
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcService
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
@@ -461,7 +464,7 @@ constructor(
     open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
         if (request.action == "check") {
             // Only looks at the drawn shape: the model stays as it is.
-            return@synchronized customGcResponse(null).copy(shapeProblem = CustomGcService.shapeProblem(ringOf(request)))
+            return@synchronized customGcResponse(null).copy(shapeProblem = CustomSolarfarmAddButton.shapeProblem(ringOf(request)))
         }
         var touchedId: String? = null
         var applied: List<String> = emptyList()
@@ -469,14 +472,14 @@ constructor(
             "add" -> touchedId = addCustomGc(request)
             "remove" -> {
                 val id = request.id ?: throw IllegalArgumentException("remove needs an id")
-                if (!CustomGcService.remove(em, id)) {
+                if (!CustomGcUtil.remove(em, id)) {
                     throw IllegalArgumentException("not a custom energy asset: $id")
                 }
             }
-            "removeAll" -> CustomGcService.removeAll(em)
+            "removeAll" -> CustomGcUtil.removeAll(em)
             "apply" -> {
                 val id = request.id ?: throw IllegalArgumentException("apply needs an id")
-                val gridConnection = CustomGcService.find(em, id)
+                val gridConnection = CustomGcUtil.find(em, id)
                     ?: throw IllegalArgumentException("not a custom energy asset: $id")
                 applied = request.values.filter { (inputId, value) ->
                     CustomGcInputs.applyValue(em, gridConnection, inputId, value)
@@ -495,9 +498,9 @@ constructor(
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
         val gridConnection = when (OL_GISObjectType.entries.firstOrNull { it.name == request.kind }) {
-            OL_GISObjectType.SOLARFARM -> CustomGcService.addCustomSolarfarm(em, ringOf(request), gridNodeId)
-            OL_GISObjectType.WINDFARM -> CustomGcService.addCustomWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
-            OL_GISObjectType.BATTERY -> CustomGcService.addCustomBattery(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.SOLARFARM -> CustomSolarfarmAddButton.add(em, ringOf(request), gridNodeId)
+            OL_GISObjectType.WINDFARM -> CustomWindfarmAddButton.add(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.BATTERY -> CustomBatteryAddButton.add(em, requireLat(request), requireLon(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
@@ -519,13 +522,13 @@ constructor(
 
     private fun customGcResponse(id: String?): CustomGcResponse {
         val settings = id?.let {
-            val gridConnection = CustomGcService.find(em, it)
+            val gridConnection = CustomGcUtil.find(em, it)
                 ?: throw IllegalArgumentException("not a custom energy asset: $it")
             CustomGcMapper.toSettings(em, gridConnection)
         }
         return CustomGcResponse(
             scenarioUUID = scenarioUUID,
-            minCorners = CustomGcService.MIN_POLYGON_VERTICES,
+            minCorners = CustomSolarfarmAddButton.MIN_POLYGON_VERTICES,
             settings = settings,
         )
     }
@@ -945,7 +948,7 @@ constructor(
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
                     name = gc.displayName,
-                    custom = CustomGcService.kindOf(gc) != null,
+                    custom = CustomGcUtil.kindOf(gc) != null,
                 ),
             )
         }
