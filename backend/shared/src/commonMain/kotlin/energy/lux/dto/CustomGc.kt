@@ -20,17 +20,10 @@ data class CustomGcRequest(
 
 @JsExport
 @Serializable
-data class CustomGcEntry(
-    val id: String,
-    val kind: String,
-    val name: String,
-)
-
-@JsExport
-@Serializable
 data class CustomGcControl(
     val id: String,
-    val label: String,
+    val labelDutch: String,
+    val labelEnglish: String,
     val kind: String,
     val unit: String = "",
     val min: Double = 0.0,
@@ -38,6 +31,8 @@ data class CustomGcControl(
     val step: Double = 1.0,
     val value: Double = 0.0,
     val options: List<String> = emptyList(),
+    val infoDutch: String? = null,
+    val infoEnglish: String? = null,
 ) {
     /** JS interop */
     val optionsArray get() = options.toTypedArray()
@@ -61,13 +56,11 @@ data class CustomGcSettings(
 @Serializable
 data class CustomGcResponse(
     val scenarioUUID: String? = null,
-    val assets: List<CustomGcEntry> = emptyList(),
+    val minCorners: Int = 0,
+    val shapeProblem: String? = null,
     val settings: CustomGcSettings? = null,
     val applied: List<String> = emptyList(),
 ) {
-    /** JS interop */
-    val assetsArray get() = assets.toTypedArray()
-
     /** JS interop */
     val appliedArray get() = applied.toTypedArray()
 
