@@ -66,7 +66,8 @@
                     data-testid={tab.testid}
                     onclick={() => (open = open === tab.part ? null : tab.part)}
                 >
-                    <!-- A small picture of the part: a stack of layers, or a list of rows. -->
+                    <!-- A small picture of the part: three layers on top of each other, or a list of rows. The
+                         lines of the layers are a little thinner, so they stay apart at this size. -->
                     <svg
                         viewBox="0 0 24 24"
                         width="12"
@@ -79,8 +80,11 @@
                         aria-hidden="true"
                     >
                         {#if tab.part === "layers"}
-                            <path d="m12 4 9 5-9 5-9-5 9-5Z" />
-                            <path d="m3 14.5 9 5 9-5" />
+                            <g stroke-width="2.2">
+                                <path d="m12 2.8 9 4.4-9 4.4-9-4.4 9-4.4Z" />
+                                <path d="m3 12 9 4.4 9-4.4" />
+                                <path d="m3 16.8 9 4.4 9-4.4" />
+                            </g>
                         {:else}
                             <path d="M9 6h12M9 12h12M9 18h12" />
                             <path
