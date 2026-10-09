@@ -1,8 +1,9 @@
 <script lang="ts">
     // THE DRAWER at the bottom centre of the map, with two tabs joined into one control: "Kaartlagen" picks
-    // what the map shows, "Legenda" explains it. A tab folds its part out above the bottom edge and folds it
-    // in again. One part is open at a time: opening the other takes its place. The drawer starts folded in.
-    // While a part is open, the tabs and the part are one shape, with no line between them.
+    // what the map shows, "Legenda" explains it. The tabs stay where they are: a tab folds its part out
+    // above them and folds it in again. One part is open at a time: opening the other takes its place. The
+    // drawer starts folded in. While a part is open, the part and the tabs are one shape, with no line
+    // between them.
     //
     // The layer pictures come from the caller as `layers`. The legend rows come from the shared map-chrome
     // state, published by MapView; LegendBody.svelte draws them.
@@ -42,11 +43,20 @@
         && matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 0
             : 200
+
+    // On a wider window the tabs stand in the row of the map's source text. Their width is published, so
+    // that text can end before them.
+    let tabsWidth = $state(0)
+    $effect(() => {
+        const root = document.documentElement
+        root.style.setProperty("--lux-map-tabs-w", `${tabsWidth}px`)
+        return () => root.style.removeProperty("--lux-map-tabs-w")
+    })
 </script>
 
 <div class="mdr" data-open={open ?? ""}>
     <div class="mdr__box">
-        <div class="mdr__tabs">
+        <div class="mdr__tabs" bind:offsetWidth={tabsWidth}>
             {#each TABS as tab (tab.part)}
                 <button
                     type="button"
@@ -56,7 +66,8 @@
                     data-testid={tab.testid}
                     onclick={() => (open = open === tab.part ? null : tab.part)}
                 >
-                    <!-- A small picture of the part: a stack of layers, or a list of rows. -->
+                    <!-- A small picture of the part: three layers on top of each other, or a list of rows. The
+                         lines of the layers are a little thinner, so they stay apart at this size. -->
                     <svg
                         viewBox="0 0 24 24"
                         width="12"
@@ -69,8 +80,11 @@
                         aria-hidden="true"
                     >
                         {#if tab.part === "layers"}
-                            <path d="m12 4 9 5-9 5-9-5 9-5Z" />
-                            <path d="m3 14.5 9 5 9-5" />
+                            <g stroke-width="2.2">
+                                <path d="m12 2.8 9 4.4-9 4.4-9-4.4 9-4.4Z" />
+                                <path d="m3 12 9 4.4 9-4.4" />
+                                <path d="m3 16.8 9 4.4 9-4.4" />
+                            </g>
                         {:else}
                             <path d="M9 6h12M9 12h12M9 18h12" />
                             <path
@@ -122,9 +136,12 @@
 </div>
 
 <style>
-    /* Centred on the visible map: between the two rails from lg up, in the window below that. It stands on
-     the attribution line, like the zoom buttons in the corner, and stays clear of those buttons. The box
-     itself lets clicks through to the map; only the tabs and the open part take them. */
+    /* Centred on the visible map: between the two rails from lg up, in the window below that. The box
+     itself lets clicks through to the map; only the tabs and the open part take them. The open part stays
+     clear of the zoom buttons in the corner.
+     On a narrow window the tabs stand on the map's source text, like those zoom buttons. From 1280px up
+     the strip of map has room for both in one row: there the tabs stand on the bottom line, level with the
+     rails and the source text, and that text ends before them (see .mapattr in MapView). */
     .mdr {
         --mdr-left: var(--lux-space-3);
         /* The zoom buttons in the bottom-right corner, and the same room on the left to stay centred. */
@@ -147,10 +164,16 @@
             --mdr-left: var(--lux-dock-left-clear);
         }
     }
-    /* The tabs over their part. The box is as wide as the wider of the two. */
+    @media (min-width: 1280px) {
+        .mdr {
+            bottom: var(--lux-space-3);
+        }
+    }
+    /* The part stands on its tabs. In the page the tabs come first, so the keyboard goes from a tab into
+     its part. The box is as wide as the wider of the two. */
     .mdr__box {
         display: flex;
-        flex-direction: column;
+        flex-direction: column-reverse;
         align-items: center;
         max-width: calc(100% - 2 * var(--mdr-side-clear));
     }
@@ -194,22 +217,30 @@
         outline: 2px solid var(--lux-focus);
         outline-offset: 2px;
     }
-    /* OPEN: the tabs are the top of the part. They stand one line over it and have no line at their foot,
-     so the tabs and the part read as one shape. The part's own shadow carries them. The tab that is not
-     open is a shade apart; the open one has the part's own surface, the full ink and the turned arrow. */
+    /* OPEN: the tabs are the foot of the part. They reach one line into it and have no line at their top,
+     so the part and the tabs read as one shape. Only their bottom corners stay rounded. The tab that is
+     not open is a shade apart; the open one has the part's own surface, the full ink and the turned arrow. */
     .mdr:not([data-open=""]) .mdr__tabs {
-        margin-bottom: -1px;
+        margin-top: -1px;
         box-shadow: none;
     }
     .mdr:not([data-open=""]) .mdr__tab {
-        border-bottom-color: transparent;
+        border-top-color: transparent;
         background: var(--lux-surface-2);
     }
     .mdr:not([data-open=""]) .mdr__tab:first-child {
-        border-radius: 10px 0 0 0;
+        border-radius: 0 0 0 10px;
     }
-    .mdr:not([data-open=""]) .mdr__tab:last-child {
-        border-radius: 0;
+    /* The tabs hang under the part, so they keep a shadow of their own. It is cut off at their top edge:
+     it falls beside and below the tabs, and not over the part. */
+    .mdr:not([data-open=""]) .mdr__tabs::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: 0 0 10px 10px;
+        box-shadow: var(--lux-shadow-2);
+        clip-path: inset(0 -40px -40px -40px);
     }
     .mdr:not([data-open=""]) .mdr__tab[aria-expanded="true"] {
         background: var(--lux-surface);
@@ -223,12 +254,14 @@
         transform: rotate(180deg);
     }
 
-    /* THE OPEN PART. Never narrower than the tabs on top of it. */
+    /* THE OPEN PART. Never narrower than the tabs under it. Its padding has a name, because what stands on
+     top of the window has to reach its edge from inside (the sub-choices of the layer pictures). */
     .mdr__panel {
+        --mdr-panel-pad: var(--lux-space-2);
         box-sizing: border-box;
         min-width: 100%;
         max-width: 100%;
-        padding: var(--lux-space-2);
+        padding: var(--mdr-panel-pad);
         border: 1px solid var(--lux-border);
         border-radius: var(--lux-radius-md);
         background: var(--lux-surface);
