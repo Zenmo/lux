@@ -3140,7 +3140,6 @@
                 : 0)
             + (assetsColoured ? assetConnectionsOf(geo).length : 0),
     )
-    // Each class row also carries its rank, the class number, which does not depend on colour.
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
         if (!overlayOn) {
             return null
@@ -3160,7 +3159,6 @@
                     shape: "square",
                     color: overlayVar(overlayId, rank),
                     count: counts.get(rank) ?? 0,
-                    rank,
                 })
             }
         } else {
@@ -3172,7 +3170,6 @@
                     color: overlayVar(overlayId, b.rank),
                     outline: overlayOwnLineVar(overlayId, b.rank),
                     count: counts.get(b.rank) ?? 0,
-                    rank: b.rank,
                 })
             }
         }
@@ -3196,7 +3193,6 @@
                 shape: "square",
                 color: `var(${OVERLAY_UNKNOWN_TOKEN})`,
                 count: unknown,
-                rank: null,
             })
         }
         const def = overlayDef(overlayId)
