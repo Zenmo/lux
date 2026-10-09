@@ -33,8 +33,6 @@
         CatalogResponse,
         CatalogSlider,
         CatalogTab,
-        CustomGcControl,
-        CustomGcEntry,
         CustomGcSettings,
         ScenarioMetaData,
     } from "lux-shared"
@@ -87,7 +85,7 @@
         onaddcustomgc = undefined,
         onremovecustomgc = undefined,
         onremoveallcustomgc = undefined,
-        customGcAssets = [],
+        hasCustomGcs = false,
         customGcSettings = null,
         customGcDrawing = null,
         oncustomgccommit = undefined,
@@ -117,7 +115,7 @@
         onaddcustomgc?: (kind: CustomGcKind) => void
         onremovecustomgc?: () => void
         onremoveallcustomgc?: () => void
-        customGcAssets?: CustomGcEntry[]
+        hasCustomGcs?: boolean
         customGcSettings?: CustomGcSettings | null
         /** Only `mode` and `kind` are read here; it is what App derives while a polygon is being drawn. */
         customGcDrawing?: {
@@ -134,17 +132,6 @@
     const drawingKind = $derived(
         customGcDrawing?.mode === "ADD" ? customGcDrawing.kind : null,
     )
-
-    // The contracted capacity only does anything while curtailment is on — it is the ceiling the curtailment
-    // management feeds back to — so the row is shown only then, per kind.
-    const CURTAILMENT_GATED: Record<string, string> = {
-        customGCSolarfarmContractedCapacity_kW: "customGCSolarfarmCurtailment",
-        customGCWindfarmContractedCapacity_MW: "customGCWindfarmCurtailment",
-    }
-    const customGcControlShown = (def: CustomGcControl) => {
-        const toggle = CURTAILMENT_GATED[def.id]
-        return !toggle || !!customGcValues[toggle]
-    }
 
     let customGcValues = $state<Record<string, number>>({})
     $effect(() => {
@@ -943,36 +930,35 @@
                         </div>
                     {/if}
                 </dl>
-                {#each page.custom.controlsArray as def (def.id)}
-                    {#if customGcControlShown(def)}
-                        <div class="z1-ctl">
-                            <div class="z1-ctl-main">
-                                {#if def.kind === "CHECKBOX"}
-                                    <Checkbox
-                                        {def}
-                                        bind:value={customGcValues[def.id]}
-                                        oninput={oncustomgccommit}
-                                        disabled={busy}
-                                    />
-                                {:else if def.kind === "ENUM"}
-                                    <Dropdown
-                                        {def}
-                                        options={def.optionsArray}
-                                        bind:value={customGcValues[def.id]}
-                                        oninput={oncustomgccommit}
-                                        disabled={busy}
-                                    />
-                                {:else}
-                                    <Slider
-                                        {def}
-                                        bind:value={customGcValues[def.id]}
-                                        oncommit={oncustomgccommit}
-                                        disabled={busy}
-                                    />
-                                {/if}
-                            </div>
+                {#each page.custom.controlsArray as control (control.id)}
+                    {@const def = localized(control)}
+                    <div class="z1-ctl">
+                        <div class="z1-ctl-main">
+                            {#if def.kind === "CHECKBOX"}
+                                <Checkbox
+                                    {def}
+                                    bind:value={customGcValues[def.id]}
+                                    oninput={oncustomgccommit}
+                                    disabled={busy}
+                                />
+                            {:else if def.kind === "ENUM"}
+                                <Dropdown
+                                    {def}
+                                    options={control.optionsArray}
+                                    bind:value={customGcValues[def.id]}
+                                    oninput={oncustomgccommit}
+                                    disabled={busy}
+                                />
+                            {:else}
+                                <Slider
+                                    {def}
+                                    bind:value={customGcValues[def.id]}
+                                    oncommit={oncustomgccommit}
+                                    disabled={busy}
+                                />
+                            {/if}
                         </div>
-                    {/if}
+                    </div>
                 {/each}
             {:else}
                 {#each page.content ?? [] as entry, i (entry.props?.sliderId ?? i)}
@@ -1085,7 +1071,7 @@
                             <span>{t("customgc.add.battery")}</span>
                         </button>
                     </div>
-                    {#if customGcAssets.length > 0}
+                    {#if hasCustomGcs}
                         <div
                             class="z1-local z1-local--danger"
                             data-testid="customgc-delete-buttons"
