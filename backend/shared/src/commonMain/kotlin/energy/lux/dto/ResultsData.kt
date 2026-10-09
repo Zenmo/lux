@@ -249,6 +249,21 @@ data class SankeyTotals(
 data class DurationCurve(
     val kW: Array<Double>? = null,
     val hours: Double = 0.0,
+    val time_h: Array<Double>? = null,
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+)
+
+@JsExport
+@Serializable
+data class LoadPeriod(
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+    val deliveryLimitUsed_pct: Double? = null,
+    val feedinLimitUsed_pct: Double? = null,
+    val overDeliveryLimit_h: Double? = null,
+    val overFeedinLimit_h: Double? = null,
+    val axisEnd_h: Double? = null,
 )
 
 /** ChartNetbelasting — the seven duration curves, the contracted-capacity envelope and the peaks. */
@@ -271,6 +286,10 @@ data class NetLoad(
     val peakFeedin_kW: Double? = null,
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
+    val year: LoadPeriod = LoadPeriod(),
+    val season: LoadPeriod = LoadPeriod(),
+    val dayNight: LoadPeriod = LoadPeriod(),
+    val weekWeekend: LoadPeriod = LoadPeriod(),
 )
 
 /** ChartCO2 — one carrier's monthly emissions and its year total, in kg. */

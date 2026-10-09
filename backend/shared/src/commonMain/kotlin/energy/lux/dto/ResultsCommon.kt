@@ -46,6 +46,21 @@ data class SankeyDto(
 data class LoadCurveDto(
     val kW: List<Double>? = null,
     val hours: Double? = null,
+    val time_h: List<Double>? = null,
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+)
+
+@JsExport
+@Serializable
+data class LoadPeriodDto(
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+    val deliveryLimitUsed_pct: Double? = null,
+    val feedinLimitUsed_pct: Double? = null,
+    val overDeliveryLimit_h: Double? = null,
+    val overFeedinLimit_h: Double? = null,
+    val axisEnd_h: Double? = null,
 )
 
 @JsExport
@@ -67,6 +82,10 @@ data class NetLoadDto(
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
     val capacity_kW: Double? = null,
+    val year: LoadPeriodDto? = null,
+    val season: LoadPeriodDto? = null,
+    val dayNight: LoadPeriodDto? = null,
+    val weekWeekend: LoadPeriodDto? = null,
 )
 
 @JsExport

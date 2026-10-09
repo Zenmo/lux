@@ -99,8 +99,8 @@ public final class RapidRunSerializer {
         root.put("kpis", kpis);
 
         J_RapidRunData r = em.getRapidRunData();
-        // The eight scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
-        // ask for the SAME eight over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
+        // The seven scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
+        // ask for the SAME seven over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
         // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
         root.putAll(scopeBlocks(em, r));
 
@@ -141,13 +141,13 @@ public final class RapidRunSerializer {
     }
 
     /**
-     * THE SCOPE-AGNOSTIC CHART BLOCKS — the eight keys every scope with a {@link J_RapidRunData} can answer.
+     * THE SCOPE-AGNOSTIC CHART BLOCKS — the seven keys every scope with a {@link J_RapidRunData} can answer.
      *
      * <p>Extracted from {@link #toUiMap} unchanged, because that is the whole point: the results column draws
      * the same charts for the whole area, for one GridConnection and for a building total, and those three
      * differ ONLY in which rapid-run object they read. {@code em} is passed for CATALOGUE constants alone —
      * the time step, the CO2 emission factors, the asset price book, the grid-operator tariffs — never for
-     * scope identity. Hand it a different {@code r} and you get the same eight charts for that scope.
+     * scope identity. Hand it a different {@code r} and you get the same seven charts for that scope.
      *
      * <p>Not included here, because they are not scope-agnostic:
      * <ul>
@@ -167,10 +167,6 @@ public final class RapidRunSerializer {
         m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
         // ChartSankey: the per-carrier import/export + self-consumption flow aggregates.
         m.put("sankey", sankeyOf(r));
-        // ChartNetbelasting: the net-load duration curves + contracted-capacity envelope + peaks. Per-GC the
-        // contract comes from r.connectionMetaData (set on every rapid-run reset, EnergyModel:572), so this
-        // works unchanged for the GRIDCONNECTION scope.
-        m.put("netLoad", netLoadOf(r, em.p_timeParameters.getTimeStep_h()));
         // ChartCO2 (L5.2): maandelijkse CO2-uitstoot per actieve verbruiks-drager (import x emissiefactor).
         m.put("co2", co2Of(em, r));
         // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): energie- en CAPEX/OPEX-kosten van deze scope.
@@ -368,47 +364,6 @@ public final class RapidRunSerializer {
     /** Export MWh for a carrier, guarded exactly like ChartSankey (0 when the carrier is not a production carrier). */
     public static double exportMWh(J_RapidRunData r, OL_EnergyCarriers ec) {
         return r.activeProductionEnergyCarriers.contains(ec) ? r.getTotalExport_MWh(ec) : 0.0;
-    }
-
-    /**
-     * ChartNetbelasting (AnyLogic {@code ChartNetbelasting/Functions.java f_addDataToPlots}) — the net electricity
-     * load-duration curves (belastingduurkrommes): the ELECTRICITY balance sorted from peak delivery (+kW) down to
-     * peak feed-in (-kW), for the whole year and the four AnyLogic sub-plots (jaar / zomer+winter / dag+nacht /
-     * weekdag+weekend). Computed by the ported {@link J_LoadDurationCurves} from the exact same ELECTRICITY balance
-     * array already emitted as {@code yearBalance_kW}, so this is a faithful port, not a reconstruction. The sorted
-     * curves are monotonic, so for the UI payload they are index-downsampled (endpoints — i.e. the peaks — kept
-     * exactly); this is a payload concern only, not a physics change. Also emits the contracted-capacity envelope
-     * (+delivery / -feed-in) with its known/estimated flags, the peak KPIs, and the flex/growth potential.
-     */
-    private Map<String, Object> netLoadOf(J_RapidRunData r, double timeStep_h) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        J_LoadDurationCurves ldc = r.getLoadDurationCurves();
-        // Each curve is emitted as {kW: sorted samples, hours: its duration extent} so the frontend plots on a
-        // real hours axis (the AnyLogic x = i*timeStep_h), keeping the different-length sub-curves (e.g. weekday
-        // vs the shorter weekend) in faithful proportion instead of stretching each to a shared 0-100%.
-        m.put("total", curveOf(ldc.loadDuractionCurveTotal_kW, timeStep_h));
-        m.put("summer", curveOf(ldc.ds_loadDurationCurveSummer_kW));
-        m.put("winter", curveOf(ldc.ds_loadDurationCurveWinter_kW));
-        m.put("daytime", curveOf(ldc.ds_loadDurationCurveDaytime_kW));
-        m.put("nighttime", curveOf(ldc.ds_loadDurationCurveNighttime_kW));
-        m.put("weekday", curveOf(ldc.ds_loadDurationCurveWeekday_kW));
-        m.put("weekend", curveOf(ldc.ds_loadDurationCurveWeekend_kW));
-
-        J_ConnectionMetaData cm = r.connectionMetaData;
-        putD(m, "contractedDeliveryCapacity_kW", cm.getContractedDeliveryCapacity_kW());
-        putD(m, "contractedFeedinCapacity_kW", cm.getContractedFeedinCapacity_kW());
-        m.put("deliveryCapacityKnown", cm.getContractedDeliveryCapacityKnown());
-        m.put("feedinCapacityKnown", cm.getContractedFeedinCapacityKnown());
-        putD(m, "peakDelivery_kW", r.getPeakDelivery_kW());
-        putD(m, "peakFeedin_kW", r.getPeakFeedin_kW());
-
-        // Flex/growth potential: getFirst() is null when the delivery capacity is unknown (emit null then).
-        var flex = r.getFlexPotential();
-        Double growthFactor = flex.getFirst();
-        m.put("growthFactor_fr", growthFactor != null && Double.isFinite(growthFactor) ? growthFactor : null);
-        Double batteryCap = flex.getSecond();
-        m.put("requiredBatteryCapacity_kWh", batteryCap != null && Double.isFinite(batteryCap) ? batteryCap : null);
-        return m;
     }
 
     /**
@@ -795,43 +750,6 @@ public final class RapidRunSerializer {
             monthlyPeakElectricityDelivery_kW[currentMonth] = Math.max(monthlyPeakElectricityDelivery_kW[currentMonth], netLoad_kW[i]);
         }
         return monthlyPeakElectricityDelivery_kW;
-    }
-
-    /** Max points emitted per (monotonic) load-duration curve in the UI payload — the peaks (endpoints) are kept. */
-    public static final int CURVE_MAX_POINTS = 2000;
-
-    /** A load-duration curve from the raw total array: {@code {kW: downsampled samples, hours: (len-1)*timeStep}}. */
-    private static Map<String, Object> curveOf(double[] raw, double timeStep_h) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("kW", downsample(raw, CURVE_MAX_POINTS));
-        m.put("hours", raw == null || raw.length == 0 ? 0.0 : (raw.length - 1) * timeStep_h);
-        return m;
-    }
-
-    /** A load-duration curve from a {@link DataSet}: {@code {kW: downsampled Y samples, hours: last X}}. */
-    private static Map<String, Object> curveOf(com.anylogic.engine.analysis.DataSet ds) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        if (ds == null || ds.size() == 0) {
-            m.put("kW", null);
-            m.put("hours", 0.0);
-            return m;
-        }
-        int n = ds.size();
-        double[] ys = new double[n];
-        for (int i = 0; i < n; i++) ys[i] = ds.getY(i);
-        m.put("kW", downsample(ys, CURVE_MAX_POINTS));
-        m.put("hours", ds.getX(n - 1)); // AnyLogic x = i*timeStep_h, so the last X is the curve's hour extent
-        return m;
-    }
-
-    /** Evenly index-sample {@code src} to at most {@code max} points, always keeping the first and last (peaks). */
-    public static double[] downsample(double[] src, int max) {
-        if (src == null || src.length <= max) return src;
-        double[] out = new double[max];
-        for (int j = 0; j < max; j++) {
-            out[j] = src[(int) Math.round((long) j * (src.length - 1) / (double) (max - 1))];
-        }
-        return out;
     }
 
     private Map<String, Object> timeParams(EnergyModel em) {

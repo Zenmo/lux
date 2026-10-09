@@ -45,7 +45,19 @@ class ResultsDataMapperTest {
         winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
         sankey = SankeyDto(selfConsumed_MWh = 100.0, importElectricity_MWh = 50.0),
         netLoad = NetLoadDto(
-            total = LoadCurveDto(kW = listOf(9.0, 1.0, -2.0), hours = 8759.75),
+            total = LoadCurveDto(
+                kW = listOf(9.0, 1.0, -2.0),
+                hours = 8759.75,
+                time_h = listOf(0.0, 4380.0, 8759.75),
+                peakDelivery_kW = 9.0,
+                peakFeedin_kW = 2.0,
+            ),
+            year = LoadPeriodDto(
+                peakDelivery_kW = 9.0,
+                deliveryLimitUsed_pct = 2.25,
+                overDeliveryLimit_h = 0.0,
+                axisEnd_h = 8760.0,
+            ),
             winter = LoadCurveDto(kW = listOf(8.0), hours = 167.75),
             contractedDeliveryCapacity_kW = 400.0,
             deliveryCapacityKnown = true,
@@ -107,6 +119,14 @@ class ResultsDataMapperTest {
         assertEquals(100.0, results.sankey.selfConsumed_MWh)
         assertEquals(listOf(9.0, 1.0, -2.0), results.netLoad.total.kW?.toList())
         assertEquals(8759.75, results.netLoad.total.hours)
+        assertEquals(listOf(0.0, 4380.0, 8759.75), results.netLoad.total.time_h?.toList())
+        assertEquals(9.0, results.netLoad.total.peakDelivery_kW)
+        assertEquals(2.0, results.netLoad.total.peakFeedin_kW)
+        assertEquals(9.0, results.netLoad.year.peakDelivery_kW)
+        assertEquals(2.25, results.netLoad.year.deliveryLimitUsed_pct)
+        assertEquals(0.0, results.netLoad.year.overDeliveryLimit_h)
+        assertEquals(8760.0, results.netLoad.year.axisEnd_h)
+        assertNull(results.netLoad.season.peakDelivery_kW)
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
