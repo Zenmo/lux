@@ -3,7 +3,7 @@ import {
     peakWeekStartIndex,
     assetFlowLabel,
     carrierTotals,
-    SANKEY_NODE,
+    sankeyNode,
     DAY_FROM_H,
     DAY_TO_H,
     JAN1_DOW,
@@ -503,77 +503,16 @@ export function windowBars(stats: NetStats): BarSpec[] {
 export interface FlowRow {
     label: string
     mwh: number
-    sharePct: number
     colorVar: string
 }
 
 export function flowLegendRows(
     sankey: SankeyData | null | undefined,
 ): FlowRow[] {
-    const data = sankey || {}
-    const EPS = 0.001
-    const own =
-        Math.max(0, data.selfConsumed_MWh ?? 0)
-        + Math.max(0, data.exportElectricity_MWh ?? 0)
-        + Math.max(0, data.exportHydrogen_MWh ?? 0)
-    const src: Array<[string, number, string]> = [
-        [t("chart.sankey.ownGeneration"), own, SANKEY_NODE.ownGeneration],
-        [
-            t("chart.sankey.importElectricity"),
-            data.importElectricity_MWh ?? 0,
-            SANKEY_NODE.importElectricity,
-        ],
-        [
-            t("chart.sankey.importGas"),
-            data.importMethane_MWh ?? 0,
-            SANKEY_NODE.importGas,
-        ],
-        [
-            t("chart.sankey.importFuel"),
-            data.importPetroleum_MWh ?? 0,
-            SANKEY_NODE.importFuel,
-        ],
-        [
-            t("chart.sankey.importHeatNet"),
-            data.importHeat_MWh ?? 0,
-            SANKEY_NODE.importHeatNet,
-        ],
-        [
-            t("chart.sankey.importHydrogen"),
-            data.importHydrogen_MWh ?? 0,
-            SANKEY_NODE.importHydrogen,
-        ],
-    ]
-    const use =
-        Math.max(0, data.selfConsumed_MWh ?? 0)
-        + Math.max(0, data.importElectricity_MWh ?? 0)
-        + Math.max(0, data.importMethane_MWh ?? 0)
-        + Math.max(0, data.importPetroleum_MWh ?? 0)
-        + Math.max(0, data.importHeat_MWh ?? 0)
-        + Math.max(0, data.importHydrogen_MWh ?? 0)
-    const dst: Array<[string, number, string]> = [
-        [t("chart.sankey.consumption"), use, SANKEY_NODE.consumption],
-        [
-            t("chart.sankey.exportElectricity"),
-            data.exportElectricity_MWh ?? 0,
-            SANKEY_NODE.exportElectricity,
-        ],
-        [
-            t("chart.sankey.exportHydrogen"),
-            data.exportHydrogen_MWh ?? 0,
-            SANKEY_NODE.exportHydrogen,
-        ],
-    ]
-    const totalIn =
-        src.reduce((sum, [, value]) => sum + Math.max(0, value), 0) || 1
-    return [...src, ...dst]
-        .filter(([, value]) => value > EPS)
-        .map(([label, mwh, colorVar]) => ({
-            label,
-            mwh,
-            sharePct: (Math.max(0, mwh) / totalIn) * 100,
-            colorVar,
-        }))
+    return (sankey?.nodes ?? []).map((node) => {
+        const { name, colorVar } = sankeyNode(node.node)
+        return { label: name, mwh: node.total_MWh ?? 0, colorVar }
+    })
 }
 
 export interface GridCurveRow {
