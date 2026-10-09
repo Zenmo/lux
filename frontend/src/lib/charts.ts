@@ -7,6 +7,7 @@
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
+import type { GroupContractDirection, GroupContractValues } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
@@ -76,33 +77,20 @@ export interface NetLoadData {
     weekWeekend?: LoadPeriod
 }
 export type NetLoadMode = "jaar" | "seizoen" | "dagnacht" | "week"
-
-/** The served figures of the period that is shown. */
-export function loadPeriodOf(
-    netLoad: NetLoadData | null | undefined,
-    mode: NetLoadMode,
-): LoadPeriod {
-    if (mode === "seizoen") {
-        return netLoad?.season ?? {}
-    }
-    if (mode === "dagnacht") {
-        return netLoad?.dayNight ?? {}
-    }
-    if (mode === "week") {
-        return netLoad?.weekWeekend ?? {}
-    }
-    return netLoad?.year ?? {}
-}
-/** One carrier from the CO2 serializer block: a monthly series plus a year total, in kg. */
+/** One carrier of the CO2 block: its months and its year total in kg, and its share of all carriers. */
 export interface Co2Carrier {
     carrier?: string
     monthly_kg?: number[] | null
     total_kg?: number | null
+    share_pct?: number | null
 }
+/** The CO2 block: the carriers, and all carriers together per month and over the year, in kg. */
 export interface Co2Data {
     carriers?: Co2Carrier[] | null
+    monthly_kg?: number[] | null
+    total_kg?: number | null
 }
-/** ChartCO2's carrier selection: an enum name, or 'Totaal' for the sum across all carriers. */
+/** ChartCO2's carrier selection: an enum name, or 'Totaal' for all carriers together. */
 export type Co2Selection = string
 // ---- cost payload shapes ----------------------------------------------------------------------------
 /** One carrier from the energy-costs block: monthly series plus year totals, in euros. */
@@ -949,6 +937,8 @@ export const seriesName = {
      * a connection id like "verbruik" from colliding with the aggregate series above.
      */
     member: (id: string): string => `gc:${id}`,
+    currentSituation: (): string => t("chart.gto.currentSituation"),
+    scenario: (): string => t("chart.gto.scenario"),
 } as const
 
 /**
@@ -1349,6 +1339,23 @@ function durationSeries(
     }
 }
 
+/** The served figures of the period that is shown. */
+export function loadPeriodOf(
+    netLoad: NetLoadData | null | undefined,
+    mode: NetLoadMode,
+): LoadPeriod {
+    if (mode === "seizoen") {
+        return netLoad?.season ?? {}
+    }
+    if (mode === "dagnacht") {
+        return netLoad?.dayNight ?? {}
+    }
+    if (mode === "week") {
+        return netLoad?.weekWeekend ?? {}
+    }
+    return netLoad?.year ?? {}
+}
+
 export function netLoadOption(
     nl: NetLoadData | undefined | null,
     mode: NetLoadMode = "jaar",
@@ -1576,34 +1583,27 @@ export function co2CarrierColorVar(carrier: string): string {
     return CO2_CARRIER_COLOR[carrier] ?? "--dv-base"
 }
 
-/** Monthly series (kg) for the selection: one carrier, or 'Totaal' for the sum across all carriers. */
-export function co2MonthlyKg(
+/** The served numbers of the selection: one carrier, or the whole block for 'Totaal'. */
+function co2Selected(
     co2: Co2Data | undefined | null,
     selected: Co2Selection,
-): number[] {
-    const carriers = co2?.carriers || []
-    const sum = new Array<number>(12).fill(0)
-    for (const carrier of carriers) {
-        if (selected !== "Totaal" && carrier.carrier !== selected) {
-            continue
-        }
-        const monthly = carrier.monthly_kg || []
-        for (let i = 0; i < 12; i++) {
-            sum[i] += monthly[i] ?? 0
-        }
-    }
-    return sum
+): Co2Carrier | Co2Data | undefined | null {
+    return selected === "Totaal"
+        ? co2
+        : co2?.carriers?.find((carrier) => carrier.carrier === selected)
 }
 
-/** Year total (kg) for the selection — the KPI input, summed across months. */
+/** Year total (kg) of the selection, as served — the KPI input. */
 export function co2TotalKg(
     co2: Co2Data | undefined | null,
     selected: Co2Selection,
-): number {
-    return co2MonthlyKg(co2, selected).reduce(
-        (total, value) => total + value,
-        0,
-    )
+): number | null | undefined {
+    return co2Selected(co2, selected)?.total_kg
+}
+
+/** The CO2 block is served in kg; the chart shows ton. */
+export function kgToTon(kilograms: number | null | undefined): number {
+    return (kilograms ?? 0) / 1000
 }
 
 // Monthly CO2 emissions in tonnes, drawn like the Profielen panels: the axis picks its own round ticks, the unit
@@ -1617,6 +1617,7 @@ export function co2MonthlyOption(
     const carriers = (co2?.carriers || []).filter(
         (carrier) => stacked || carrier.carrier === selected,
     )
+    const monthTotals = co2Selected(co2, selected)?.monthly_kg
     const months = MONTHS()
     const tonText = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 2 })
@@ -1639,8 +1640,8 @@ export function co2MonthlyOption(
                     label: point.seriesName,
                     value: Number(point.value) || 0,
                 }))
-                const total = rows.reduce((sum, row) => sum + row.value, 0)
-                const head = `${months[params[0]?.dataIndex ?? 0]} - <b>${tonText(total)} ton</b>`
+                const month = params[0]?.dataIndex ?? 0
+                const head = `${months[month]} - <b>${tonText(kgToTon(monthTotals?.[month]))} ton</b>`
                 const shown = rows
                     .filter((row) => row.value >= 0.005)
                     .sort((a, b) => b.value - a.value)
@@ -1667,9 +1668,8 @@ export function co2MonthlyOption(
                 name: ecName(carrier.carrier ?? "?"),
                 type: "bar",
                 stack: "co2",
-                data: Array.from(
-                    { length: 12 },
-                    (_, month) => (carrier.monthly_kg?.[month] ?? 0) / 1000,
+                data: Array.from({ length: 12 }, (_, month) =>
+                    kgToTon(carrier.monthly_kg?.[month]),
                 ),
                 itemStyle: stacked ? { color, decal: decal(index) } : { color },
                 barMaxWidth: 26,
@@ -1685,12 +1685,20 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
     const carriers = co2?.carriers || []
     const data = carriers.map((carrier, i) => ({
         name: ecName(carrier.carrier ?? "?"),
-        value: (carrier.total_kg ?? 0) / 1000,
+        value: kgToTon(carrier.total_kg),
+        share_pct: carrier.share_pct,
         itemStyle: {
             color: cssVar(co2CarrierColorVar(carrier.carrier ?? "")),
             decal: decal(i),
         },
     }))
+    // The served share of all carriers, so a slice says the same as its legend row.
+    const shareText = (point: { data?: { share_pct?: number | null } }) => {
+        const share = point.data?.share_pct
+        return share == null
+            ? ""
+            : `${share.toLocaleString("nl-NL", { maximumFractionDigits: 1 })}%`
+    }
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -1705,9 +1713,11 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
             formatter: (point: {
                 name?: string
                 value?: number
-                percent?: number
-            }) =>
-                `${point.name}: ${(point.value ?? 0).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} ton (${point.percent ?? 0}%)`,
+                data?: { share_pct?: number | null }
+            }) => {
+                const share = shareText(point)
+                return `${point.name}: ${(point.value ?? 0).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} ton${share ? ` (${share})` : ""}`
+            },
         },
         series: [
             {
@@ -1717,8 +1727,10 @@ export function co2PieOption(co2: Co2Data | undefined | null) {
                 label: {
                     color: cssVar("--lux-text"),
                     fontSize: chartFontSize(),
-                    formatter: (point: { name?: string; percent?: number }) =>
-                        `${point.name} ${point.percent ?? 0}%`,
+                    formatter: (point: {
+                        name?: string
+                        data?: { share_pct?: number | null }
+                    }) => `${point.name} ${shareText(point)}`,
                 },
                 labelLine: {
                     lineStyle: { color: cssVar("--lux-border-strong") },
@@ -2094,6 +2106,70 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
                 },
                 data,
             },
+        ],
+    }
+}
+
+// The group contract of a group of connections: four quantities in kW, the current situation next to the
+// scenario. Without a current situation only the scenario is drawn.
+export function groupContractOption(
+    direction: GroupContractDirection | undefined | null,
+) {
+    const bars = (values: GroupContractValues | undefined | null) => [
+        values?.groupContractCapacity_kW ?? null,
+        values?.cumulativeIndividualPeak_kW ?? null,
+        values?.collectivePeak_kW ?? null,
+        values?.cumulativeContractedCapacity_kW ?? null,
+    ]
+    const bar = (name: string, data: Array<number | null>, token: string) => ({
+        name,
+        type: "bar",
+        data,
+        itemStyle: { color: cssVar(token) },
+        barMaxWidth: 26,
+        emphasis: { focus: "series" },
+    })
+    const base = axisBase()
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left: withNameRoom(56), right: 16, top: 12, bottom: 40 },
+        legend: { show: false },
+        tooltip: {
+            ...tooltipBase(),
+            // `|| 0`: a negative zero would read as "-0".
+            valueFormatter: (value: number | null) =>
+                value == null ? "-" : `${nlInt(value || 0)} kW`,
+        },
+        // Each name on two lines, so all four fit under their bars on a narrow card.
+        xAxis: {
+            type: "category",
+            data: [
+                t("results.chart.gto"),
+                t("chart.gto.peakIndividual"),
+                t("chart.gto.peakCollective"),
+                t("chart.gto.cumulativeGtv"),
+            ],
+            ...base,
+            splitLine: { show: false },
+            axisLabel: {
+                ...base.axisLabel,
+                interval: 0,
+                formatter: (name: string) => name.replace(" ", "\n"),
+            },
+        },
+        yAxis: { type: "value", min: 0, ...yUnit("kW", 56), ...base },
+        series: [
+            ...(direction?.currentSituation
+                ? [
+                      bar(
+                          seriesName.currentSituation(),
+                          bars(direction.currentSituation),
+                          "--dv-cat-1",
+                      ),
+                  ]
+                : []),
+            bar(seriesName.scenario(), bars(direction?.scenario), "--dv-cat-4"),
         ],
     }
 }

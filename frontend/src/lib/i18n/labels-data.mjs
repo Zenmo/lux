@@ -120,6 +120,10 @@ export const LABELS = {
         nl: "Kengetallen",
         en: "Key figures",
     },
+    "results.chart.gto": {
+        nl: "GTO",
+        en: "GTO",
+    },
 
     // --- KPI strip (remake: the redesigned KPISummary tiles; wording kept from lux2) -------------------------
     "results.kpi.production": {
@@ -1560,6 +1564,14 @@ export const LABELS = {
         nl: "Wanneer gebruik je het",
         en: "When to use it",
     },
+    "info.gto.what": {
+        nl: "Wat een gezamenlijk transportcontract van een groep aansluitingen nodig heeft, naast wat de leden afzonderlijk nodig hebben en hebben gecontracteerd.",
+        en: "What a joint transport contract of a group of connections needs, next to what the members need and have contracted on their own.",
+    },
+    "info.gto.read": {
+        nl: "Vier waarden in kW, voor afname of voor teruglevering. GTO: het vermogen dat de groep samen maar 35 kwartieren per jaar overschrijdt. Piek individueel: de hoogste pieken van de leden bij elkaar opgeteld. Piek collectief: de hoogste piek van de groep samen. Cumulatieve GTV: de gecontracteerde capaciteit van de leden bij elkaar opgeteld. Per waarde staat de huidige situatie naast het scenario.",
+        en: "Four values in kW, for offtake or for feed-in. GTO: the power the group together exceeds in only 35 quarter-hours per year. Individual peak: the highest peaks of the members added up. Collective peak: the highest peak of the group together. Cumulative GTV: the contracted capacity of the members added up. For each value the current situation stands next to the scenario.",
+    },
     "info.section.read": {
         nl: "Zo lees je het",
         en: "How to read it",
@@ -2157,6 +2169,26 @@ export const LABELS = {
         nl: "Energiekosten",
         en: "Energy costs",
     },
+    "chart.gto.peakIndividual": {
+        nl: "Piek individueel",
+        en: "Individual peak",
+    },
+    "chart.gto.peakCollective": {
+        nl: "Piek collectief",
+        en: "Collective peak",
+    },
+    "chart.gto.cumulativeGtv": {
+        nl: "Cumulatieve GTV",
+        en: "Cumulative GTV",
+    },
+    "chart.gto.currentSituation": {
+        nl: "Huidige situatie",
+        en: "Current situation",
+    },
+    "chart.gto.scenario": {
+        nl: "Scenario",
+        en: "Scenario",
+    },
     "results.co2.contextAll": {
         nl: "alle dragers, door import",
         en: "all carriers, through import",
@@ -2728,6 +2760,14 @@ export const LABELS = {
         nl: "Geen kostenresultaten voor “{id}” (inactieve aansluiting of geen elektriciteitsbalans).",
         en: "No cost results for “{id}” (inactive connection or no electricity balance).",
     },
+    "results.gto.needGroupTitle": {
+        nl: "Deze grafiek is alleen beschikbaar voor: een groep van aansluitingen.",
+        en: "This chart is available only for: a group of grid connections.",
+    },
+    "results.gto.noCurrentSituation": {
+        nl: "Let op: voor deze selectie is geen huidige situatie bekend, omdat er bedrijven in zitten waarvan geen data is ontvangen. De grafiek toont alleen het scenario.",
+        en: "Note: no current situation is known for this selection, because it holds companies we received no data from. The chart shows the scenario only.",
+    },
     "results.conn.gcLabel": {
         nl: "Aansluiting:",
         en: "Grid connection:",
@@ -2936,6 +2976,10 @@ export const LABELS = {
         nl: "CO₂-uitstoot",
         en: "CO₂ emissions",
     },
+    "results.chartTitle.gto": {
+        nl: "Groepscontract capaciteit",
+        en: "Group contract capacity",
+    },
     "results.chartNote.kpiSummary": {
         nl: "Productie, verbruik, import/export, zelfconsumptie/-voorziening en de balanssluiting.",
         en: "Production, consumption, import/export, self-consumption/self-sufficiency and the balance closure.",
@@ -2975,6 +3019,10 @@ export const LABELS = {
     "results.chartNote.co2": {
         nl: "CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).",
         en: "CO₂ from energy import: per month and per carrier (electricity via the hourly emission profile, other carriers via the life-cycle factors).",
+    },
+    "results.chartNote.gto": {
+        nl: "Wat een gezamenlijk transportcontract van een groep aansluitingen nodig heeft, naast wat de leden afzonderlijk nodig hebben.",
+        en: "What a joint transport contract of a group of connections needs, next to what the members need on their own.",
     },
 
     // --- The grid-node types, named ---------------------------------------------------------

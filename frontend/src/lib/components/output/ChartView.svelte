@@ -70,6 +70,7 @@
         co2MonthlyOption,
         co2PieOption,
         co2TotalKg,
+        kgToTon,
         co2CarrierColorVar,
         ecName,
         assetName,
@@ -78,6 +79,7 @@
         capexOpexKpis,
         connectionCostsOption,
         totalCostsOption,
+        groupContractOption,
         hasAssetFlows,
         weekDaySlice,
         seriesName,
@@ -187,13 +189,21 @@
         chartsNotApplicable(data.scope?.notApplicable ?? []),
     )
     // The two cost charts of one connection say it in their own branch below.
-    const scopeGap = $derived<{ title: LabelKey; note: LabelKey } | null>(
-        scopeDead.has(sel.chart) && scopeKind === "node"
-            ? {
-                  title: "rc.scopeDead.nodeTitle",
-                  note: "rc.scopeDead.nodeNote",
-              }
-            : null,
+    const scopeGap = $derived.by<{ title: LabelKey; note?: LabelKey } | null>(
+        () => {
+            if (!scopeDead.has(sel.chart)) {
+                return null
+            }
+            if (sel.chart === "gto") {
+                return { title: "results.gto.needGroupTitle" }
+            }
+            return scopeKind === "node"
+                ? {
+                      title: "rc.scopeDead.nodeTitle",
+                      note: "rc.scopeDead.nodeNote",
+                  }
+                : null
+        },
     )
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
@@ -628,6 +638,13 @@
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
     const gcCosts = $derived<CostsData | null>(data.costs ?? null)
 
+    // The direction of the group contract the view picked.
+    const groupContract = $derived(
+        sel.view === "teruglevering"
+            ? data.groupContract?.feedin
+            : data.groupContract?.delivery,
+    )
+
     // ---- exports --------------------------------------------------------------------------------------------------
     const scenarioStem = $derived(fileStem(scenarioName || "export"))
     function exportQuarterHourCsv(): void {
@@ -819,11 +836,10 @@
             return rows
         }
         if (c === "co2" && co2Carriers.length > 0) {
-            const kilograms = co2TotalKg(data.co2, co2Effective)
             return [
                 {
                     label: t("results.co2.kpiLabel"),
-                    value: fmt2f(kilograms / 1000),
+                    value: fmt2f(kgToTon(co2TotalKg(data.co2, co2Effective))),
                     unit: "ton",
                     featured: true,
                 },
@@ -1097,20 +1113,37 @@
             }))
             return g
         }
+        if (c === "gto" && groupContract) {
+            g.gto = [
+                ...(groupContract.currentSituation
+                    ? [
+                          {
+                              label: seriesName.currentSituation(),
+                              colorVar: "--dv-cat-1",
+                              toggle: seriesName.currentSituation(),
+                          },
+                      ]
+                    : []),
+                {
+                    label: seriesName.scenario(),
+                    colorVar: "--dv-cat-4",
+                    toggle: seriesName.scenario(),
+                },
+            ]
+            return g
+        }
         if (c === "co2" && co2Effective === "Totaal") {
-            const allCarriersKg = co2TotalKg(data.co2, "Totaal")
             g.co2 = (data.co2?.carriers ?? []).map((carrier) => {
                 const name = ecName(carrier.carrier ?? "?")
-                const carrierKg = carrier.total_kg ?? 0
                 return {
                     label: name,
                     colorVar: co2CarrierColorVar(carrier.carrier ?? ""),
                     toggle: name,
-                    value: `${fmt2f(carrierKg / 1000)} ton`,
+                    value: `${fmt2f(kgToTon(carrier.total_kg))} ton`,
                     share:
-                        allCarriersKg > 0
-                            ? `${fmt1((carrierKg / allCarriersKg) * 100)} %`
-                            : "",
+                        carrier.share_pct == null
+                            ? ""
+                            : `${fmt1(carrier.share_pct)} %`,
                 }
             })
             return g
@@ -1422,6 +1455,7 @@
         connectionCosts: 0.5,
         totalCosts: 0.55,
         heatmap: 0.6,
+        gto: 0.5,
     }
     // THE COLUMN FITS THE WINDOW; THE GRAPHS ARE WHAT GIVES.
     //
@@ -1838,7 +1872,9 @@
                 {:else if scopeGap}
                     <div class="rc-empty" data-testid="chart-scope-gap">
                         <p class="rc-empty__title">{t(scopeGap.title)}</p>
-                        <p class="rc-empty__note">{t(scopeGap.note)}</p>
+                        {#if scopeGap.note}
+                            <p class="rc-empty__note">{t(scopeGap.note)}</p>
+                        {/if}
                     </div>
                 {:else if sel.chart === "profielen"}
                     {#if liveProfile}
@@ -2156,6 +2192,28 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
+                {:else if sel.chart === "gto"}
+                    {#if groupContract}
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t(chartDef.titleKey)}</p>
+                            <ChartPanel
+                                build={() => groupContractOption(groupContract)}
+                                height={chartH("gto")}
+                                hidden={hiddenSeries}
+                                label={`${t(chartDef.titleKey)} ${cellValue("view", sel, ctx)}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.gto ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
+                        {#if !groupContract.currentSituation}
+                            <p class="rc-note" data-testid="gto-no-current">
+                                {t("results.gto.noCurrentSituation")}
+                            </p>
+                        {/if}
+                    {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}
                         <p class="rc-empty__note">{t("results.co2.noData")}</p>

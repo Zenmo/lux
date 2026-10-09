@@ -65,7 +65,11 @@ class ResultsDataMapperTest {
             peakDelivery_kW = 9.0,
         ),
         co2 = Co2Dto(
-            carriers = listOf(Co2CarrierDto(carrier = "ELECTRICITY", monthly_kg = listOf(1.0, 2.0), total_kg = 3.0)),
+            carriers = listOf(
+                Co2CarrierDto(carrier = "ELECTRICITY", monthly_kg = listOf(1.0, 2.0), total_kg = 3.0, share_pct = 100.0),
+            ),
+            monthly_kg = listOf(1.0, 2.0),
+            total_kg = 3.0,
         ),
         costs = ModelCostsDto(
             tariffsAvailable = true,
@@ -131,7 +135,11 @@ class ResultsDataMapperTest {
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
         assertEquals("ELECTRICITY", results.co2?.carriers?.single()?.carrier)
+        assertEquals(listOf(1.0, 2.0), results.co2?.carriers?.single()?.monthly_kg?.toList())
         assertEquals(3.0, results.co2?.carriers?.single()?.total_kg)
+        assertEquals(100.0, results.co2?.carriers?.single()?.share_pct)
+        assertEquals(listOf(1.0, 2.0), results.co2?.monthly_kg?.toList())
+        assertEquals(3.0, results.co2?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
         assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
         assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
@@ -179,8 +187,32 @@ class ResultsDataMapperTest {
         val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
-        // A single connection carries no connection table.
-        assertEquals(listOf("gridConnections"), results.scope.notApplicable.toList())
+        // A single connection carries no connection table and no group contract.
+        assertEquals(listOf("gridConnections", "groupContract"), results.scope.notApplicable.toList())
+    }
+
+    @Test
+    fun theGroupContractTravelsWithAGroupsPayload() {
+        val groupContract = GroupContract(
+            delivery = GroupContractDirection(
+                scenario = GroupContractValues(groupContractCapacity_kW = 540.0, collectivePeak_kW = 610.0),
+                currentSituation = GroupContractValues(groupContractCapacity_kW = 620.0),
+            ),
+            feedin = GroupContractDirection(scenario = GroupContractValues(cumulativeIndividualPeak_kW = 90.0)),
+        )
+        val scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
+
+        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, scope, groupContract = groupContract)
+
+        assertFalse(results.scope.notApplicable.contains("groupContract"))
+        assertEquals(540.0, results.groupContract?.delivery?.scenario?.groupContractCapacity_kW)
+        assertEquals(610.0, results.groupContract?.delivery?.scenario?.collectivePeak_kW)
+        assertEquals(620.0, results.groupContract?.delivery?.currentSituation?.groupContractCapacity_kW)
+        assertEquals(90.0, results.groupContract?.feedin?.scenario?.cumulativeIndividualPeak_kW)
+        // No current situation for feed-in was given, so none is served.
+        assertNull(results.groupContract?.feedin?.currentSituation)
+        // Every other selection carries no group contract.
+        assertNull(ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope()).groupContract)
     }
 
     @Test

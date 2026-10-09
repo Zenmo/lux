@@ -104,6 +104,17 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.sankey",
     },
+    // Only offered in an energy hub: see ENERGY_HUB_CHARTS.
+    {
+        id: "gto",
+        titleKey: "results.chartTitle.gto",
+        labelKey: "results.chart.gto",
+        mode: "energy",
+        chartType: "GTO",
+        source: "ChartGTO",
+        available: true,
+        noteKey: "results.chartNote.gto",
+    },
 
     // --- Financial ---
     {
@@ -184,7 +195,51 @@ export function resolveChartSelection(
     base: ChartSelection | undefined,
     perDataset: ChartSelection | undefined,
 ): ResolvedChartSelection {
-    return { ...DEFAULT_CHART_SELECTION, ...base, ...perDataset }
+    const selection = { ...DEFAULT_CHART_SELECTION, ...base, ...perDataset }
+    // A project cannot select the charts of an energy hub.
+    return perCategory(selection, (ids) =>
+        ids.filter((id) => {
+            if (!isEnergyHubChart(id)) {
+                return true
+            }
+            reportBadId(
+                id,
+                `Selected chart "${id}" is only offered in an energy hub`,
+            )
+            return false
+        }),
+    )
+}
+
+/**
+ * The charts an energy hub adds to the end of a category's list, whatever the project selected. A project
+ * cannot select these itself, so they are offered in an energy hub only.
+ */
+const ENERGY_HUB_CHARTS: ChartSelection = {
+    energy: ["gto"],
+}
+const isEnergyHubChart = (id: string): boolean =>
+    Object.values(ENERGY_HUB_CHARTS).some((ids) => ids.includes(id))
+
+/** [selection] as the results of an open energy hub offer it: with the hub's own charts added. */
+export function withEnergyHubCharts(
+    selection: ResolvedChartSelection,
+): ResolvedChartSelection {
+    return perCategory(selection, (ids, mode) => [
+        ...ids,
+        ...(ENERGY_HUB_CHARTS[mode] ?? []),
+    ])
+}
+
+function perCategory(
+    selection: ResolvedChartSelection,
+    change: (ids: readonly string[], mode: ResultsMode) => readonly string[],
+): ResolvedChartSelection {
+    return {
+        energy: change(selection.energy, "energy"),
+        economic: change(selection.economic, "economic"),
+        sustainability: change(selection.sustainability, "sustainability"),
+    }
 }
 
 const byId: ReadonlyMap<string, ChartDef> = new Map(
@@ -217,6 +272,8 @@ const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
     // point, which has no import/self-consumption/export decomposition (issue #149).
     sankey: ["sankey"],
     aansluitingen: ["sankey"],
+    // Only a group of connections has group contract numbers.
+    gto: ["groupContract"],
 }
 
 /** The charts a scope cannot answer, given the payload fields it says it cannot produce. */
