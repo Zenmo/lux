@@ -434,7 +434,7 @@ class ApiServerTest {
         val response = handler(Request(GET, "/custom-gc?dataset=businesspark"))
 
         assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("assets"))
+        assertTrue(response.bodyString().contains("minCorners"))
     }
 
     @Test

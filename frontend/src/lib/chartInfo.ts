@@ -220,6 +220,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.sankey.purpose",
         read: "info.sankey.read",
     },
+    gto: {
+        what: "info.gto.what",
+        read: "info.gto.read",
+    },
     energyCosts: {
         what: "info.energyCosts.what",
         purpose: "info.energyCosts.purpose",

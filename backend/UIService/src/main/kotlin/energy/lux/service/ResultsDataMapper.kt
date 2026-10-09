@@ -12,6 +12,7 @@ object ResultsDataMapper {
         scenarioUUID: String?,
         scope: ResultsScope,
         members: Array<MemberSlices> = emptyArray(),
+        groupContract: GroupContract? = null,
     ): ResultsData = ResultsData(
         scope = scope,
         scenarioUUID = scenarioUUID,
@@ -30,6 +31,7 @@ object ResultsDataMapper {
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
         members = members,
+        groupContract = groupContract,
     )
 
     private fun timeParameters(dto: TimeParametersDto?): ResultsTimeParameters = ResultsTimeParameters(
@@ -112,8 +114,11 @@ object ResultsDataMapper {
                     carrier = it.carrier ?: "",
                     monthly_kg = it.monthly_kg?.toTypedArray() ?: emptyArray(),
                     total_kg = it.total_kg,
+                    share_pct = it.share_pct,
                 )
             }.toTypedArray(),
+            monthly_kg = dto.monthly_kg?.toTypedArray() ?: emptyArray(),
+            total_kg = dto.total_kg,
         )
     }
 
