@@ -78,8 +78,9 @@ public final class LoadDurationChart {
     }
 
     /**
-     * The curves of a grid node without limits, for the place that shows the capacity of the node by itself.
-     * Null as long as no year has been run, and any other carrier than electricity or heat is refused.
+     * The curves of a grid node on their own: the capacity of the node is passed along, but nothing is measured
+     * against it. Null as long as no year has been run, and any other carrier than electricity or heat is
+     * refused.
      */
     public static NetLoadDto ofGridNodeWithoutLimits(GridNode gridNode, J_TimeParameters timeParameters) {
         ZeroAccumulator balance = balanceOf(gridNode);
