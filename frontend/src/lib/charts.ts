@@ -1338,13 +1338,14 @@ export const LDC_COLOR: Readonly<Record<DurationCurveKind["name"], string>> = {
     WEEKEND: "--dv-cat-1",
 }
 
-/** The served period the menu's choice stands for: its curves and its figures. */
+/** The served period the menu's choice stands for: its curves and its figures. Any other choice reads as the year. */
 export function loadPeriodOf(
     netLoad: NetLoadData | null | undefined,
     period: string | null | undefined,
 ): LoadPeriod | undefined {
+    const name = SERVED_LOAD_PERIOD[period ?? ""] ?? "YEAR"
     return (netLoad?.periods || []).find(
-        (served) => served.period.name === SERVED_LOAD_PERIOD[period ?? "jaar"],
+        (served) => served.period.name === name,
     )
 }
 
