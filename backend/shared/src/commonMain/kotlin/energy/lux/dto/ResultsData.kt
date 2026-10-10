@@ -271,6 +271,7 @@ data class SankeyTotals(
 @JsExport
 @Serializable
 data class DurationCurve(
+    val kind: DurationCurveKind,
     val kW: Array<Double>? = null,
     val hours: Double = 0.0,
     val time_h: Array<Double>? = null,
@@ -280,7 +281,21 @@ data class DurationCurve(
 
 @JsExport
 @Serializable
+enum class DurationCurveKind {
+    TOTAL,
+    SUMMER,
+    WINTER,
+    DAYTIME,
+    NIGHTTIME,
+    WEEKDAY,
+    WEEKEND,
+}
+
+@JsExport
+@Serializable
 data class LoadPeriod(
+    val period: LoadDurationPeriod,
+    val curves: Array<DurationCurve> = emptyArray(),
     val peakDelivery_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
     val deliveryLimitUsed_pct: Double? = null,
@@ -290,17 +305,20 @@ data class LoadPeriod(
     val axisEnd_h: Double? = null,
 )
 
+@JsExport
+@Serializable
+enum class LoadDurationPeriod {
+    YEAR,
+    SEASON,
+    DAY_NIGHT,
+    WEEK_WEEKEND,
+}
+
 /** ChartNetbelasting — the seven duration curves, the contracted-capacity envelope and the peaks. */
 @JsExport
 @Serializable
 data class NetLoad(
-    val total: DurationCurve = DurationCurve(),
-    val summer: DurationCurve = DurationCurve(),
-    val winter: DurationCurve = DurationCurve(),
-    val daytime: DurationCurve = DurationCurve(),
-    val nighttime: DurationCurve = DurationCurve(),
-    val weekday: DurationCurve = DurationCurve(),
-    val weekend: DurationCurve = DurationCurve(),
+    val periods: Array<LoadPeriod> = emptyArray(),
     val contractedDeliveryCapacity_kW: Double? = null,
     val contractedFeedinCapacity_kW: Double? = null,
     /** False when the capacity above is the engine's ESTIMATE rather than a contracted figure. */
@@ -310,10 +328,6 @@ data class NetLoad(
     val peakFeedin_kW: Double? = null,
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
-    val year: LoadPeriod = LoadPeriod(),
-    val season: LoadPeriod = LoadPeriod(),
-    val dayNight: LoadPeriod = LoadPeriod(),
-    val weekWeekend: LoadPeriod = LoadPeriod(),
 )
 
 /** ChartCO2 — one carrier's monthly emissions and its year total, in kg. */

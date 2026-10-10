@@ -45,20 +45,31 @@ class ResultsDataMapperTest {
         winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
         sankey = SankeyDto(selfConsumed_MWh = 100.0, importElectricity_MWh = 50.0),
         netLoad = NetLoadDto(
-            total = LoadCurveDto(
-                kW = listOf(9.0, 1.0, -2.0),
-                hours = 8759.75,
-                time_h = listOf(0.0, 4380.0, 8759.75),
-                peakDelivery_kW = 9.0,
-                peakFeedin_kW = 2.0,
+            periods = listOf(
+                LoadPeriodDto(
+                    period = LoadDurationPeriod.YEAR,
+                    curves = listOf(
+                        LoadCurveDto(
+                            kind = DurationCurveKind.TOTAL,
+                            kW = listOf(9.0, 1.0, -2.0),
+                            hours = 8759.75,
+                            time_h = listOf(0.0, 4380.0, 8759.75),
+                            peakDelivery_kW = 9.0,
+                            peakFeedin_kW = 2.0,
+                        ),
+                    ),
+                    peakDelivery_kW = 9.0,
+                    deliveryLimitUsed_pct = 2.25,
+                    overDeliveryLimit_h = 0.0,
+                    axisEnd_h = 8760.0,
+                ),
+                LoadPeriodDto(
+                    period = LoadDurationPeriod.SEASON,
+                    curves = listOf(
+                        LoadCurveDto(kind = DurationCurveKind.WINTER, kW = listOf(8.0), hours = 167.75),
+                    ),
+                ),
             ),
-            year = LoadPeriodDto(
-                peakDelivery_kW = 9.0,
-                deliveryLimitUsed_pct = 2.25,
-                overDeliveryLimit_h = 0.0,
-                axisEnd_h = 8760.0,
-            ),
-            winter = LoadCurveDto(kW = listOf(8.0), hours = 167.75),
             contractedDeliveryCapacity_kW = 400.0,
             deliveryCapacityKnown = true,
             feedinCapacityKnown = false,
@@ -121,16 +132,25 @@ class ResultsDataMapperTest {
         assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
         assertNull(results.summerWeek.consumption_kW)
         assertEquals(100.0, results.sankey.selfConsumed_MWh)
-        assertEquals(listOf(9.0, 1.0, -2.0), results.netLoad.total.kW?.toList())
-        assertEquals(8759.75, results.netLoad.total.hours)
-        assertEquals(listOf(0.0, 4380.0, 8759.75), results.netLoad.total.time_h?.toList())
-        assertEquals(9.0, results.netLoad.total.peakDelivery_kW)
-        assertEquals(2.0, results.netLoad.total.peakFeedin_kW)
-        assertEquals(9.0, results.netLoad.year.peakDelivery_kW)
-        assertEquals(2.25, results.netLoad.year.deliveryLimitUsed_pct)
-        assertEquals(0.0, results.netLoad.year.overDeliveryLimit_h)
-        assertEquals(8760.0, results.netLoad.year.axisEnd_h)
-        assertNull(results.netLoad.season.peakDelivery_kW)
+        assertEquals(
+            listOf(LoadDurationPeriod.YEAR, LoadDurationPeriod.SEASON),
+            results.netLoad.periods.map { it.period },
+        )
+        val year = results.netLoad.periods[0]
+        val total = year.curves.single()
+        assertEquals(DurationCurveKind.TOTAL, total.kind)
+        assertEquals(listOf(9.0, 1.0, -2.0), total.kW?.toList())
+        assertEquals(8759.75, total.hours)
+        assertEquals(listOf(0.0, 4380.0, 8759.75), total.time_h?.toList())
+        assertEquals(9.0, total.peakDelivery_kW)
+        assertEquals(2.0, total.peakFeedin_kW)
+        assertEquals(9.0, year.peakDelivery_kW)
+        assertEquals(2.25, year.deliveryLimitUsed_pct)
+        assertEquals(0.0, year.overDeliveryLimit_h)
+        assertEquals(8760.0, year.axisEnd_h)
+        val season = results.netLoad.periods[1]
+        assertEquals(DurationCurveKind.WINTER, season.curves.single().kind)
+        assertNull(season.peakDelivery_kW)
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
@@ -177,8 +197,7 @@ class ResultsDataMapperTest {
         assertNull(results.co2)
         assertNull(results.costs)
         assertNull(results.kpis.totalElectricityConsumed_MWh)
-        assertNull(results.netLoad.total.kW)
-        assertEquals(0.0, results.netLoad.total.hours)
+        assertEquals(0, results.netLoad.periods.size)
         assertEquals(0.25, results.timeParameters.timeStep_h) // the engine's own step, not 0
     }
 

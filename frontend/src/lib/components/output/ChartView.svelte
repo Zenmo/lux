@@ -98,7 +98,6 @@
         hasWeekFlows,
         drawnYExtent,
         pinnedXWindow,
-        type NetLoadMode,
         type WeekSlice,
         type TotalsCarrier,
         type CostsData,
@@ -525,9 +524,6 @@
     const gridPeriod = $derived(
         sel.chart === "netbelasting" ? (sel.period ?? "jaar") : "jaar",
     )
-    const gridMode = $derived<NetLoadMode>(
-        gridPeriod === "weekweekend" ? "week" : (gridPeriod as NetLoadMode),
-    )
     const gridCurves = $derived(
         sel.chart === "netbelasting"
             ? gridCurveRows(data.netLoad, gridPeriod)
@@ -537,7 +533,7 @@
     const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
     const capDelKnown = $derived(data.netLoad?.deliveryCapacityKnown ?? false)
     const capFeedKnown = $derived(data.netLoad?.feedinCapacityKnown ?? false)
-    const gridFigures = $derived(loadPeriodOf(data.netLoad, gridMode))
+    const gridFigures = $derived(loadPeriodOf(data.netLoad, gridPeriod))
     const hDec = (v: number): string =>
         v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v)
     let heatScale = $state<HeatScaleId>("max")
@@ -756,13 +752,13 @@
             const rows: KeyFigureRow[] = [
                 {
                     label: t("common.peakOfftake"),
-                    value: fmt1(gridFigures.peakDelivery_kW ?? 0),
+                    value: fmt1(gridFigures?.peakDelivery_kW ?? 0),
                     unit: "kW",
                     featured: true,
                 },
                 {
                     label: t("common.peakFeedin"),
-                    value: fmt1(gridFigures.peakFeedin_kW ?? 0),
+                    value: fmt1(gridFigures?.peakFeedin_kW ?? 0),
                     unit: "kW",
                     featured: true,
                 },
@@ -808,28 +804,28 @@
             if (hasDel) {
                 rows.push({
                     label: t("rc.grid.importLimitUsed"),
-                    value: fmt1(gridFigures.deliveryLimitUsed_pct ?? 0),
+                    value: fmt1(gridFigures?.deliveryLimitUsed_pct ?? 0),
                     unit: "%",
                 })
             }
             if (hasFeed) {
                 rows.push({
                     label: t("rc.grid.exportLimitUsed"),
-                    value: fmt1(gridFigures.feedinLimitUsed_pct ?? 0),
+                    value: fmt1(gridFigures?.feedinLimitUsed_pct ?? 0),
                     unit: "%",
                 })
             }
             if (hasDel) {
                 rows.push({
                     label: t("rc.grid.timeOverImport"),
-                    value: hDec(gridFigures.overDeliveryLimit_h ?? 0),
+                    value: hDec(gridFigures?.overDeliveryLimit_h ?? 0),
                     unit: t("chart.ldc.hourSuffix"),
                 })
             }
             if (hasFeed) {
                 rows.push({
                     label: t("rc.grid.timeOverExport"),
-                    value: hDec(gridFigures.overFeedinLimit_h ?? 0),
+                    value: hDec(gridFigures?.overFeedinLimit_h ?? 0),
                     unit: t("chart.ldc.hourSuffix"),
                 })
             }
@@ -1080,7 +1076,7 @@
             const rows: LegRow[] = gridCurves.map((cv) => ({
                 label: cv.label,
                 colorVar: cv.colorVar,
-                toggle: seriesName.ldc(cv.key),
+                toggle: seriesName.ldc(cv.kind),
             }))
             // The same colour and line as the limit on the chart: solid when contracted, dashed when estimated.
             if (capDel != null && capDel > 0) {
@@ -2167,7 +2163,7 @@
                                 build={() =>
                                     netLoadOption(
                                         data.netLoad,
-                                        gridMode,
+                                        gridPeriod,
                                         hiddenSeries,
                                     )}
                                 height={chartH("grid")}

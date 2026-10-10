@@ -1,9 +1,11 @@
-import { t } from "./i18n/labels"
+import { t, type LabelKey } from "./i18n/labels"
 import {
     peakWeekStartIndex,
     assetFlowLabel,
     carrierTotals,
     SANKEY_NODE,
+    LDC_COLOR,
+    loadPeriodOf,
     DAY_FROM_H,
     DAY_TO_H,
     JAN1_DOW,
@@ -13,9 +15,9 @@ import type {
     SankeyData,
     NetLoadData,
     AssetFlow,
-    DurationCurve,
     TotalsCarrier,
 } from "./charts.js"
+import type { DurationCurveKind } from "lux-shared"
 
 export interface Win {
     from: number
@@ -540,54 +542,34 @@ export function flowLegendRows(
 }
 
 export interface GridCurveRow {
-    key: string
+    kind: DurationCurveKind["name"]
     label: string
     colorVar: string
-    curve: DurationCurve | undefined
     peakDelivery_kW: number
     peakFeedin_kW: number
 }
 
+/** How the legend names each duration curve. */
+const CURVE_LABEL: Readonly<Record<DurationCurveKind["name"], LabelKey>> = {
+    TOTAL: "chart.ldc.year",
+    SUMMER: "chart.ldc.summerWeek",
+    WINTER: "chart.ldc.winterWeek",
+    DAYTIME: "rc.period.daytime",
+    NIGHTTIME: "rc.period.night",
+    WEEKDAY: "common.weekdays",
+    WEEKEND: "common.weekend",
+}
+
+/** One legend row per curve of the period, as the results give them. */
 export function gridCurveRows(
     netLoad: NetLoadData | null | undefined,
     period: string,
 ): GridCurveRow[] {
-    const data = netLoad || {}
-    const row = (
-        key: string,
-        label: string,
-        colorVar: string,
-        curve: DurationCurve | undefined,
-    ): GridCurveRow => ({
-        key,
-        label,
-        colorVar,
-        curve,
-        peakDelivery_kW: curve?.peakDelivery_kW ?? 0,
-        peakFeedin_kW: curve?.peakFeedin_kW ?? 0,
-    })
-    if (period === "seizoen") {
-        return [
-            row("summer", t("chart.ldc.summerWeek"), "--dv-cat-2", data.summer),
-            row("winter", t("chart.ldc.winterWeek"), "--dv-cat-1", data.winter),
-        ]
-    }
-    if (period === "dagnacht") {
-        return [
-            row("daytime", t("rc.period.daytime"), "--dv-cat-2", data.daytime),
-            row(
-                "nighttime",
-                t("rc.period.night"),
-                "--dv-cat-1",
-                data.nighttime,
-            ),
-        ]
-    }
-    if (period === "weekweekend") {
-        return [
-            row("weekday", t("common.weekdays"), "--dv-cat-2", data.weekday),
-            row("weekend", t("common.weekend"), "--dv-cat-1", data.weekend),
-        ]
-    }
-    return [row("total", t("chart.ldc.year"), "--dv-net", data.total)]
+    return (loadPeriodOf(netLoad, period)?.curves ?? []).map((curve) => ({
+        kind: curve.kind.name,
+        label: t(CURVE_LABEL[curve.kind.name]),
+        colorVar: LDC_COLOR[curve.kind.name],
+        peakDelivery_kW: curve.peakDelivery_kW ?? 0,
+        peakFeedin_kW: curve.peakFeedin_kW ?? 0,
+    }))
 }

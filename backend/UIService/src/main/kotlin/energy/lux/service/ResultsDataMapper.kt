@@ -84,13 +84,7 @@ object ResultsDataMapper {
     )
 
     private fun netLoad(dto: NetLoadDto?): NetLoad = NetLoad(
-        total = durationCurve(dto?.total),
-        summer = durationCurve(dto?.summer),
-        winter = durationCurve(dto?.winter),
-        daytime = durationCurve(dto?.daytime),
-        nighttime = durationCurve(dto?.nighttime),
-        weekday = durationCurve(dto?.weekday),
-        weekend = durationCurve(dto?.weekend),
+        periods = dto?.periods?.map(::loadPeriod)?.toTypedArray() ?: emptyArray(),
         contractedDeliveryCapacity_kW = dto?.contractedDeliveryCapacity_kW,
         contractedFeedinCapacity_kW = dto?.contractedFeedinCapacity_kW,
         deliveryCapacityKnown = dto?.deliveryCapacityKnown ?: false,
@@ -99,28 +93,27 @@ object ResultsDataMapper {
         peakFeedin_kW = dto?.peakFeedin_kW,
         growthFactor_fr = dto?.growthFactor_fr,
         requiredBatteryCapacity_kWh = dto?.requiredBatteryCapacity_kWh,
-        year = loadPeriod(dto?.year),
-        season = loadPeriod(dto?.season),
-        dayNight = loadPeriod(dto?.dayNight),
-        weekWeekend = loadPeriod(dto?.weekWeekend),
     )
 
-    private fun durationCurve(dto: LoadCurveDto?): DurationCurve = DurationCurve(
-        kW = dto?.kW?.toTypedArray(),
-        hours = dto?.hours ?: 0.0,
-        time_h = dto?.time_h?.toTypedArray(),
-        peakDelivery_kW = dto?.peakDelivery_kW,
-        peakFeedin_kW = dto?.peakFeedin_kW,
+    private fun loadPeriod(dto: LoadPeriodDto): LoadPeriod = LoadPeriod(
+        period = dto.period,
+        curves = dto.curves.map(::durationCurve).toTypedArray(),
+        peakDelivery_kW = dto.peakDelivery_kW,
+        peakFeedin_kW = dto.peakFeedin_kW,
+        deliveryLimitUsed_pct = dto.deliveryLimitUsed_pct,
+        feedinLimitUsed_pct = dto.feedinLimitUsed_pct,
+        overDeliveryLimit_h = dto.overDeliveryLimit_h,
+        overFeedinLimit_h = dto.overFeedinLimit_h,
+        axisEnd_h = dto.axisEnd_h,
     )
 
-    private fun loadPeriod(dto: LoadPeriodDto?): LoadPeriod = LoadPeriod(
-        peakDelivery_kW = dto?.peakDelivery_kW,
-        peakFeedin_kW = dto?.peakFeedin_kW,
-        deliveryLimitUsed_pct = dto?.deliveryLimitUsed_pct,
-        feedinLimitUsed_pct = dto?.feedinLimitUsed_pct,
-        overDeliveryLimit_h = dto?.overDeliveryLimit_h,
-        overFeedinLimit_h = dto?.overFeedinLimit_h,
-        axisEnd_h = dto?.axisEnd_h,
+    private fun durationCurve(dto: LoadCurveDto): DurationCurve = DurationCurve(
+        kind = dto.kind,
+        kW = dto.kW?.toTypedArray(),
+        hours = dto.hours ?: 0.0,
+        time_h = dto.time_h?.toTypedArray(),
+        peakDelivery_kW = dto.peakDelivery_kW,
+        peakFeedin_kW = dto.peakFeedin_kW,
     )
 
     private fun co2(dto: Co2Dto?): Co2Totals? {

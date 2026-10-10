@@ -44,6 +44,7 @@ data class SankeyDto(
 @JsExport
 @Serializable
 data class LoadCurveDto(
+    val kind: DurationCurveKind,
     val kW: List<Double>? = null,
     val hours: Double? = null,
     val time_h: List<Double>? = null,
@@ -54,6 +55,8 @@ data class LoadCurveDto(
 @JsExport
 @Serializable
 data class LoadPeriodDto(
+    val period: LoadDurationPeriod,
+    val curves: List<LoadCurveDto> = emptyList(),
     val peakDelivery_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
     val deliveryLimitUsed_pct: Double? = null,
@@ -66,13 +69,7 @@ data class LoadPeriodDto(
 @JsExport
 @Serializable
 data class NetLoadDto(
-    val total: LoadCurveDto? = null,
-    val summer: LoadCurveDto? = null,
-    val winter: LoadCurveDto? = null,
-    val daytime: LoadCurveDto? = null,
-    val nighttime: LoadCurveDto? = null,
-    val weekday: LoadCurveDto? = null,
-    val weekend: LoadCurveDto? = null,
+    val periods: List<LoadPeriodDto> = emptyList(),
     val contractedDeliveryCapacity_kW: Double? = null,
     val contractedFeedinCapacity_kW: Double? = null,
     val deliveryCapacityKnown: Boolean? = null,
@@ -82,10 +79,6 @@ data class NetLoadDto(
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
     val capacity_kW: Double? = null,
-    val year: LoadPeriodDto? = null,
-    val season: LoadPeriodDto? = null,
-    val dayNight: LoadPeriodDto? = null,
-    val weekWeekend: LoadPeriodDto? = null,
 )
 
 @JsExport

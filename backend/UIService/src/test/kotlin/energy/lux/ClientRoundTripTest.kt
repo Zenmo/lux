@@ -12,9 +12,12 @@ import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.DurationCurve
+import energy.lux.dto.DurationCurveKind
 import energy.lux.dto.GroupContract
 import energy.lux.dto.GroupContractDirection
 import energy.lux.dto.GroupContractValues
+import energy.lux.dto.LoadDurationPeriod
+import energy.lux.dto.LoadPeriod
 import energy.lux.dto.NetLoad
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
@@ -98,7 +101,14 @@ class ClientRoundTripTest {
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
             summerWeek = WeekSlice(production_kW = arrayOf(1.0, 2.0)),
             netLoad = NetLoad(
-                total = DurationCurve(kW = arrayOf(9.0, -2.0), hours = 8759.75),
+                periods = arrayOf(
+                    LoadPeriod(
+                        period = LoadDurationPeriod.YEAR,
+                        curves = arrayOf(
+                            DurationCurve(kind = DurationCurveKind.TOTAL, kW = arrayOf(9.0, -2.0), hours = 8759.75),
+                        ),
+                    ),
+                ),
                 contractedDeliveryCapacity_kW = 400.0,
                 deliveryCapacityKnown = true,
             ),
@@ -115,7 +125,10 @@ class ClientRoundTripTest {
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
             assertEquals(listOf(1.0, 2.0), result.summerWeek.production_kW?.toList())
             assertNull(result.summerWeek.consumption_kW)
-            assertEquals(8759.75, result.netLoad.total.hours)
+            val year = result.netLoad.periods.single()
+            assertEquals(LoadDurationPeriod.YEAR, year.period)
+            assertEquals(DurationCurveKind.TOTAL, year.curves.single().kind)
+            assertEquals(8759.75, year.curves.single().hours)
             assertEquals(400.0, result.netLoad.contractedDeliveryCapacity_kW)
             assertTrue(result.netLoad.deliveryCapacityKnown)
             assertEquals(0, result.gridConnections.size)
