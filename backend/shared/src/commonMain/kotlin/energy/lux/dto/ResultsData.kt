@@ -272,17 +272,32 @@ data class SankeyTotals(
 @JsExport
 @Serializable
 data class SankeyFlow(
-    val source: String = "",
-    val target: String = "",
+    val source: SankeyNodeId,
+    val target: SankeyNodeId,
     val value_MWh: Double = 0.0,
 )
 
 @JsExport
 @Serializable
 data class SankeyNode(
-    val node: String = "",
+    val node: SankeyNodeId,
     val total_MWh: Double = 0.0,
 )
+
+/** The bars of the Sankey chart, in the order the chart lists them: where the energy comes from, then where it goes. */
+@JsExport
+@Serializable
+enum class SankeyNodeId {
+    OWN_GENERATION,
+    IMPORT_ELECTRICITY,
+    IMPORT_METHANE,
+    IMPORT_PETROLEUM_FUEL,
+    IMPORT_HEAT,
+    IMPORT_HYDROGEN,
+    CONSUMPTION,
+    EXPORT_ELECTRICITY,
+    EXPORT_HYDROGEN,
+}
 
 /** One load-duration curve: sorted kW samples plus the hour extent they span. */
 @JsExport

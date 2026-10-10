@@ -11,6 +11,7 @@ import energy.lux.dto.SankeyFlow;
 import energy.lux.dto.SankeyFlowDto;
 import energy.lux.dto.SankeyNode;
 import energy.lux.dto.SankeyNodeDto;
+import energy.lux.dto.SankeyNodeId;
 import energy.lux.dto.SankeyTotals;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
@@ -77,12 +78,12 @@ public class SankeyChartTest {
         );
         assertEquals(
                 List.of(
-                        "OWN_GENERATION",
-                        "IMPORT_ELECTRICITY",
-                        "IMPORT_METHANE",
-                        "IMPORT_PETROLEUM_FUEL",
-                        "CONSUMPTION",
-                        "EXPORT_ELECTRICITY"
+                        SankeyNodeId.OWN_GENERATION,
+                        SankeyNodeId.IMPORT_ELECTRICITY,
+                        SankeyNodeId.IMPORT_METHANE,
+                        SankeyNodeId.IMPORT_PETROLEUM_FUEL,
+                        SankeyNodeId.CONSUMPTION,
+                        SankeyNodeId.EXPORT_ELECTRICITY
                 ),
                 chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
         );
@@ -122,9 +123,9 @@ public class SankeyChartTest {
 
         SankeyDto chart = SankeyChart.of(onlyTakes.getRapidRunData());
 
-        List<String> bars = chart.getNodes().stream().map(SankeyNodeDto::getNode).toList();
-        assertFalse(bars.contains("OWN_GENERATION"), onlyTakes.p_gridConnectionID + " has the bars " + bars);
-        assertTrue(bars.contains("CONSUMPTION"), onlyTakes.p_gridConnectionID + " has the bars " + bars);
+        List<SankeyNodeId> bars = chart.getNodes().stream().map(SankeyNodeDto::getNode).toList();
+        assertFalse(bars.contains(SankeyNodeId.OWN_GENERATION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
+        assertTrue(bars.contains(SankeyNodeId.CONSUMPTION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
     }
 
     @Test
@@ -169,11 +170,13 @@ public class SankeyChartTest {
 
     /** The model's own year total behind a flow, found from the names of the two bars it runs between. */
     private static double yearTotalOf(J_RapidRunData yearResults, SankeyFlowDto flow) {
-        if (flow.getSource().startsWith("IMPORT_")) {
-            return yearResults.getTotalImport_MWh(OL_EnergyCarriers.valueOf(flow.getSource().substring("IMPORT_".length())));
+        String source = flow.getSource().name();
+        String target = flow.getTarget().name();
+        if (source.startsWith("IMPORT_")) {
+            return yearResults.getTotalImport_MWh(OL_EnergyCarriers.valueOf(source.substring("IMPORT_".length())));
         }
-        if (flow.getTarget().startsWith("EXPORT_")) {
-            return yearResults.getTotalExport_MWh(OL_EnergyCarriers.valueOf(flow.getTarget().substring("EXPORT_".length())));
+        if (target.startsWith("EXPORT_")) {
+            return yearResults.getTotalExport_MWh(OL_EnergyCarriers.valueOf(target.substring("EXPORT_".length())));
         }
         assertEquals("OWN_GENERATION > CONSUMPTION", nameOf(flow));
         return yearResults.getTotalEnergySelfConsumed_MWh();
@@ -184,7 +187,7 @@ public class SankeyChartTest {
             double sumOfFlows_MWh = 0;
             int flows = 0;
             for (SankeyFlowDto flow : chart.getFlows()) {
-                if (node.getNode().equals(flow.getSource()) || node.getNode().equals(flow.getTarget())) {
+                if (node.getNode() == flow.getSource() || node.getNode() == flow.getTarget()) {
                     sumOfFlows_MWh += flow.getValue_MWh();
                     flows++;
                 }
@@ -192,7 +195,7 @@ public class SankeyChartTest {
             assertTrue(flows > 0, scope + ": " + node.getNode() + " has a flow");
             assertEquals(sumOfFlows_MWh, node.getTotal_MWh(), sumOfFlows_MWh * ROUNDING, scope + ": " + node.getNode());
         }
-        List<String> bars = chart.getNodes().stream().map(SankeyNodeDto::getNode).toList();
+        List<SankeyNodeId> bars = chart.getNodes().stream().map(SankeyNodeDto::getNode).toList();
         for (SankeyFlowDto flow : chart.getFlows()) {
             assertTrue(bars.contains(flow.getSource()) && bars.contains(flow.getTarget()), scope + ": " + nameOf(flow));
         }

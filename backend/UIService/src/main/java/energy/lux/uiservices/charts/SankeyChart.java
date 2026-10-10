@@ -3,10 +3,11 @@ package energy.lux.uiservices.charts;
 import energy.lux.dto.SankeyDto;
 import energy.lux.dto.SankeyFlowDto;
 import energy.lux.dto.SankeyNodeDto;
+import energy.lux.dto.SankeyNodeId;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,26 +21,6 @@ public final class SankeyChart {
      * A flow smaller than this is not drawn, so a carrier the scope does not use leaves no bar behind.
      */
     private static final double SMALLEST_FLOW_MWH = 0.001;
-
-    private static final String OWN_GENERATION = "OWN_GENERATION";
-    private static final String CONSUMPTION = "CONSUMPTION";
-    private static final String IMPORT = "IMPORT_";
-    private static final String EXPORT = "EXPORT_";
-
-    /**
-     * The order in which the chart lists the bars: first where the energy comes from, then where it goes.
-     */
-    private static final List<String> NODE_ORDER = List.of(
-            OWN_GENERATION,
-            importOf(OL_EnergyCarriers.ELECTRICITY),
-            importOf(OL_EnergyCarriers.METHANE),
-            importOf(OL_EnergyCarriers.PETROLEUM_FUEL),
-            importOf(OL_EnergyCarriers.HEAT),
-            importOf(OL_EnergyCarriers.HYDROGEN),
-            CONSUMPTION,
-            exportOf(OL_EnergyCarriers.ELECTRICITY),
-            exportOf(OL_EnergyCarriers.HYDROGEN)
-    );
 
     private SankeyChart() {
     }
@@ -60,14 +41,14 @@ public final class SankeyChart {
         // What the scope generates itself is used by the scope or fed back in. The rest of what it uses is
         // taken from the grid.
         List<SankeyFlowDto> flows = new ArrayList<>();
-        addFlow(flows, OWN_GENERATION, CONSUMPTION, selfConsumed_MWh);
-        addFlow(flows, importOf(OL_EnergyCarriers.ELECTRICITY), CONSUMPTION, importElectricity_MWh);
-        addFlow(flows, importOf(OL_EnergyCarriers.METHANE), CONSUMPTION, importMethane_MWh);
-        addFlow(flows, importOf(OL_EnergyCarriers.PETROLEUM_FUEL), CONSUMPTION, importPetroleum_MWh);
-        addFlow(flows, importOf(OL_EnergyCarriers.HEAT), CONSUMPTION, importHeat_MWh);
-        addFlow(flows, importOf(OL_EnergyCarriers.HYDROGEN), CONSUMPTION, importHydrogen_MWh);
-        addFlow(flows, OWN_GENERATION, exportOf(OL_EnergyCarriers.ELECTRICITY), exportElectricity_MWh);
-        addFlow(flows, OWN_GENERATION, exportOf(OL_EnergyCarriers.HYDROGEN), exportHydrogen_MWh);
+        addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.CONSUMPTION, selfConsumed_MWh);
+        addFlow(flows, SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION, importElectricity_MWh);
+        addFlow(flows, SankeyNodeId.IMPORT_METHANE, SankeyNodeId.CONSUMPTION, importMethane_MWh);
+        addFlow(flows, SankeyNodeId.IMPORT_PETROLEUM_FUEL, SankeyNodeId.CONSUMPTION, importPetroleum_MWh);
+        addFlow(flows, SankeyNodeId.IMPORT_HEAT, SankeyNodeId.CONSUMPTION, importHeat_MWh);
+        addFlow(flows, SankeyNodeId.IMPORT_HYDROGEN, SankeyNodeId.CONSUMPTION, importHydrogen_MWh);
+        addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_ELECTRICITY, exportElectricity_MWh);
+        addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_HYDROGEN, exportHydrogen_MWh);
 
         return new SankeyDto(
                 finiteOrNull(selfConsumed_MWh),
@@ -103,37 +84,24 @@ public final class SankeyChart {
         return rapidRunData.getTotalExport_MWh(carrier);
     }
 
-    private static void addFlow(List<SankeyFlowDto> flows, String source, String target, double value_MWh) {
+    private static void addFlow(List<SankeyFlowDto> flows, SankeyNodeId source, SankeyNodeId target, double value_MWh) {
         if (value_MWh > SMALLEST_FLOW_MWH) {
             flows.add(new SankeyFlowDto(source, target, value_MWh));
         }
     }
 
     /**
-     * Every bar that has a flow, with the sum of its flows.
+     * Every bar that has a flow, with the sum of its flows, in the order the chart lists the bars.
      */
     private static List<SankeyNodeDto> nodesOf(List<SankeyFlowDto> flows) {
-        Map<String, Double> totals_MWh = new HashMap<>();
+        Map<SankeyNodeId, Double> totals_MWh = new EnumMap<>(SankeyNodeId.class);
         for (SankeyFlowDto flow : flows) {
             totals_MWh.merge(flow.getSource(), flow.getValue_MWh(), Double::sum);
             totals_MWh.merge(flow.getTarget(), flow.getValue_MWh(), Double::sum);
         }
         List<SankeyNodeDto> nodes = new ArrayList<>();
-        for (String node : NODE_ORDER) {
-            Double total_MWh = totals_MWh.get(node);
-            if (total_MWh != null) {
-                nodes.add(new SankeyNodeDto(node, total_MWh));
-            }
-        }
+        totals_MWh.forEach((node, total_MWh) -> nodes.add(new SankeyNodeDto(node, total_MWh)));
         return nodes;
-    }
-
-    private static String importOf(OL_EnergyCarriers carrier) {
-        return IMPORT + carrier;
-    }
-
-    private static String exportOf(OL_EnergyCarriers carrier) {
-        return EXPORT + carrier;
     }
 
     private static Double finiteOrNull(double value) {

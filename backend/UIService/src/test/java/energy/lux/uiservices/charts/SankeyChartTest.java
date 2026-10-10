@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import energy.lux.dto.SankeyDto;
 import energy.lux.dto.SankeyFlowDto;
 import energy.lux.dto.SankeyNodeDto;
+import energy.lux.dto.SankeyNodeId;
 import energy.lux.engine.dataclasses.J_AssetsMetaData;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
@@ -52,7 +53,13 @@ public class SankeyChartTest {
         );
         assertFlows(chart, 2.16, 2.4, 0.24, 1.2);
         assertEquals(
-                List.of("OWN_GENERATION", "IMPORT_ELECTRICITY", "IMPORT_METHANE", "CONSUMPTION", "EXPORT_ELECTRICITY"),
+                List.of(
+                        SankeyNodeId.OWN_GENERATION,
+                        SankeyNodeId.IMPORT_ELECTRICITY,
+                        SankeyNodeId.IMPORT_METHANE,
+                        SankeyNodeId.CONSUMPTION,
+                        SankeyNodeId.EXPORT_ELECTRICITY
+                ),
                 chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
         );
         assertNodes(chart, 2.16 + 1.2, 2.4, 0.24, 2.16 + 2.4 + 0.24, 1.2);
@@ -79,7 +86,7 @@ public class SankeyChartTest {
                 chart.getFlows().stream().map(flow -> flow.getSource() + " > " + flow.getTarget()).toList()
         );
         assertEquals(
-                List.of("IMPORT_ELECTRICITY", "CONSUMPTION"),
+                List.of(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION),
                 chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
         );
         assertNodes(chart, 2.4, 2.4);
@@ -113,7 +120,12 @@ public class SankeyChartTest {
         );
         assertFlows(chart, 2.4, 0.72);
         assertEquals(
-                List.of("OWN_GENERATION", "IMPORT_ELECTRICITY", "CONSUMPTION", "EXPORT_HYDROGEN"),
+                List.of(
+                        SankeyNodeId.OWN_GENERATION,
+                        SankeyNodeId.IMPORT_ELECTRICITY,
+                        SankeyNodeId.CONSUMPTION,
+                        SankeyNodeId.EXPORT_HYDROGEN
+                ),
                 chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
         );
         assertNodes(chart, 0.72, 2.4, 2.4, 0.72);
@@ -163,7 +175,7 @@ public class SankeyChartTest {
         List<SankeyNodeDto> nodes = chart.getNodes();
         assertEquals(expected_MWh.length, nodes.size());
         for (int index = 0; index < expected_MWh.length; index++) {
-            assertEquals(expected_MWh[index], nodes.get(index).getTotal_MWh(), ROUNDING, nodes.get(index).getNode());
+            assertEquals(expected_MWh[index], nodes.get(index).getTotal_MWh(), ROUNDING, nodes.get(index).getNode().name());
         }
     }
 }

@@ -47,13 +47,13 @@ class ResultsDataMapperTest {
             selfConsumed_MWh = 100.0,
             importElectricity_MWh = 50.0,
             flows = listOf(
-                SankeyFlowDto(source = "OWN_GENERATION", target = "CONSUMPTION", value_MWh = 100.0),
-                SankeyFlowDto(source = "IMPORT_ELECTRICITY", target = "CONSUMPTION", value_MWh = 50.0),
+                SankeyFlowDto(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
+                SankeyFlowDto(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
             ),
             nodes = listOf(
-                SankeyNodeDto(node = "OWN_GENERATION", total_MWh = 100.0),
-                SankeyNodeDto(node = "IMPORT_ELECTRICITY", total_MWh = 50.0),
-                SankeyNodeDto(node = "CONSUMPTION", total_MWh = 150.0),
+                SankeyNodeDto(node = SankeyNodeId.OWN_GENERATION, total_MWh = 100.0),
+                SankeyNodeDto(node = SankeyNodeId.IMPORT_ELECTRICITY, total_MWh = 50.0),
+                SankeyNodeDto(node = SankeyNodeId.CONSUMPTION, total_MWh = 150.0),
             ),
         ),
         netLoad = NetLoadDto(
@@ -123,16 +123,16 @@ class ResultsDataMapperTest {
         assertEquals(100.0, results.sankey.selfConsumed_MWh)
         assertEquals(
             listOf(
-                SankeyFlow(source = "OWN_GENERATION", target = "CONSUMPTION", value_MWh = 100.0),
-                SankeyFlow(source = "IMPORT_ELECTRICITY", target = "CONSUMPTION", value_MWh = 50.0),
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
+                SankeyFlow(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
             ),
             results.sankey.flows.toList(),
         )
         assertEquals(
             listOf(
-                SankeyNode(node = "OWN_GENERATION", total_MWh = 100.0),
-                SankeyNode(node = "IMPORT_ELECTRICITY", total_MWh = 50.0),
-                SankeyNode(node = "CONSUMPTION", total_MWh = 150.0),
+                SankeyNode(node = SankeyNodeId.OWN_GENERATION, total_MWh = 100.0),
+                SankeyNode(node = SankeyNodeId.IMPORT_ELECTRICITY, total_MWh = 50.0),
+                SankeyNode(node = SankeyNodeId.CONSUMPTION, total_MWh = 150.0),
             ),
             results.sankey.nodes.toList(),
         )

@@ -86,13 +86,13 @@ object ResultsDataMapper {
     )
 
     private fun sankeyFlow(dto: SankeyFlowDto): SankeyFlow = SankeyFlow(
-        source = dto.source ?: "",
-        target = dto.target ?: "",
+        source = dto.source,
+        target = dto.target,
         value_MWh = dto.value_MWh ?: 0.0,
     )
 
     private fun sankeyNode(dto: SankeyNodeDto): SankeyNode = SankeyNode(
-        node = dto.node ?: "",
+        node = dto.node,
         total_MWh = dto.total_MWh ?: 0.0,
     )
 

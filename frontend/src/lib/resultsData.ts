@@ -511,7 +511,7 @@ export function flowLegendRows(
 ): FlowRow[] {
     return (sankey?.nodes ?? []).map((node) => {
         const { name, colorVar } = sankeyNode(node.node)
-        return { label: name, mwh: node.total_MWh ?? 0, colorVar }
+        return { label: name, mwh: node.total_MWh, colorVar }
     })
 }
 

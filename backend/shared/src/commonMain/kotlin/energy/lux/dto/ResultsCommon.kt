@@ -31,15 +31,15 @@ data class WeekSliceDto(
 @JsExport
 @Serializable
 data class SankeyFlowDto(
-    val source: String? = null,
-    val target: String? = null,
+    val source: SankeyNodeId,
+    val target: SankeyNodeId,
     val value_MWh: Double? = null,
 )
 
 @JsExport
 @Serializable
 data class SankeyNodeDto(
-    val node: String? = null,
+    val node: SankeyNodeId,
     val total_MWh: Double? = null,
 )
 

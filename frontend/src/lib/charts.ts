@@ -8,6 +8,7 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type { GroupContractDirection, GroupContractValues } from "lux-shared"
+import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
@@ -38,19 +39,8 @@ export interface SankeyData {
     importHydrogen_MWh?: number | null
     exportElectricity_MWh?: number | null
     exportHydrogen_MWh?: number | null
-    flows?: SankeyFlowData[] | null
-    nodes?: SankeyNodeData[] | null
-}
-/** One flow the Sankey chart draws, from one bar to another. The bars are named by their code. */
-export interface SankeyFlowData {
-    source?: string
-    target?: string
-    value_MWh?: number | null
-}
-/** One bar the Sankey chart draws, with the total of its flows. */
-export interface SankeyNodeData {
-    node?: string
-    total_MWh?: number | null
+    flows?: readonly SankeyFlow[] | null
+    nodes?: readonly SankeyNode[] | null
 }
 /** One load-duration curve: sorted kW samples + the hour extent (AnyLogic x-axis) they span. */
 export interface DurationCurve {
@@ -1207,10 +1197,10 @@ export function weekOption(week: WeekSlice | undefined | null) {
     }
 }
 
-// ChartSankey — the energy flow diagram. The service decides which flows and bars are drawn and names each bar
-// by a code. Here a bar gets its name, from the string table, and its colour.
+// ChartSankey — the energy flow diagram. The service decides which flows and bars are drawn. Here a bar gets
+// its name, from the string table, and its colour.
 const SANKEY_NODE: Readonly<
-    Record<string, { labelKey: LabelKey; colorVar: string }>
+    Record<SankeyNodeId["name"], { labelKey: LabelKey; colorVar: string }>
 > = {
     OWN_GENERATION: {
         labelKey: "chart.sankey.ownGeneration",
@@ -1249,35 +1239,32 @@ const SANKEY_NODE: Readonly<
         colorVar: "--dv-cat-3",
     },
 }
-/** The name and the colour of a bar. A code this table does not know is shown as it is. */
-export function sankeyNode(code: string | undefined): {
+/** The name and the colour of a bar. */
+export function sankeyNode(id: SankeyNodeId): {
     name: string
     colorVar: string
 } {
-    const known = SANKEY_NODE[code ?? ""]
-    return known
-        ? { name: t(known.labelKey), colorVar: known.colorVar }
-        : { name: code ?? "", colorVar: "--dv-base" }
+    const { labelKey, colorVar } = SANKEY_NODE[id.name]
+    return { name: t(labelKey), colorVar }
 }
 
 export function sankeyOption(sankey: SankeyData | undefined | null) {
-    const links = (sankey?.flows ?? []).map((flow) => ({
+    const flows = sankey?.flows ?? []
+    const links = flows.map((flow) => ({
         source: sankeyNode(flow.source).name,
         target: sankeyNode(flow.target).name,
-        value: flow.value_MWh ?? 0,
-        srcId: flow.source ?? "",
-        tgtId: flow.target ?? "",
+        value: flow.value_MWh,
     }))
-    const used = new Set<string>()
-    for (const link of links) {
-        used.add(link.srcId)
-        used.add(link.tgtId)
+    const used = new Set<SankeyNodeId>()
+    for (const flow of flows) {
+        used.add(flow.source)
+        used.add(flow.target)
     }
     // A sink's name sits inside the picture. ECharts labels every node on its right by default, which would put
     // the last column's text off the diagram against the panel edge, where it wraps or clips in a rail this
     // narrow. Nodes that are only ever a target are labelled on their left instead, so both columns read inward.
-    const isSink = (id: string): boolean =>
-        links.every((link) => link.srcId !== id)
+    const isSink = (id: SankeyNodeId): boolean =>
+        flows.every((flow) => flow.source !== id)
     const data = [...used].map((id) => ({
         name: sankeyNode(id).name,
         itemStyle: { color: cssVar(sankeyNode(id).colorVar) },
