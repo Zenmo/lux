@@ -1199,7 +1199,7 @@ export function weekOption(week: WeekSlice | undefined | null) {
 
 // ChartSankey — the energy flow diagram. The service decides which flows and bars are drawn. Here a bar gets
 // its name, from the string table, and its colour.
-const SANKEY_NODE: Readonly<
+export const SANKEY_NODE: Readonly<
     Record<SankeyNodeId["name"], { labelKey: LabelKey; colorVar: string }>
 > = {
     OWN_GENERATION: {
@@ -1239,20 +1239,14 @@ const SANKEY_NODE: Readonly<
         colorVar: "--dv-cat-3",
     },
 }
-/** The name and the colour of a bar. */
-export function sankeyNode(id: SankeyNodeId): {
-    name: string
-    colorVar: string
-} {
-    const { labelKey, colorVar } = SANKEY_NODE[id.name]
-    return { name: t(labelKey), colorVar }
-}
+const sankeyName = (id: SankeyNodeId): string =>
+    t(SANKEY_NODE[id.name].labelKey)
 
 export function sankeyOption(sankey: SankeyData | undefined | null) {
     const flows = sankey?.flows ?? []
     const links = flows.map((flow) => ({
-        source: sankeyNode(flow.source).name,
-        target: sankeyNode(flow.target).name,
+        source: sankeyName(flow.source),
+        target: sankeyName(flow.target),
         value: flow.value_MWh,
     }))
     const used = new Set<SankeyNodeId>()
@@ -1266,8 +1260,8 @@ export function sankeyOption(sankey: SankeyData | undefined | null) {
     const isSink = (id: SankeyNodeId): boolean =>
         flows.every((flow) => flow.source !== id)
     const data = [...used].map((id) => ({
-        name: sankeyNode(id).name,
-        itemStyle: { color: cssVar(sankeyNode(id).colorVar) },
+        name: sankeyName(id),
+        itemStyle: { color: cssVar(SANKEY_NODE[id.name].colorVar) },
         ...(isSink(id) ? { label: { position: "left" as const } } : {}),
     }))
     return {

@@ -3,7 +3,7 @@ import {
     peakWeekStartIndex,
     assetFlowLabel,
     carrierTotals,
-    sankeyNode,
+    SANKEY_NODE,
     DAY_FROM_H,
     DAY_TO_H,
     JAN1_DOW,
@@ -510,8 +510,8 @@ export function flowLegendRows(
     sankey: SankeyData | null | undefined,
 ): FlowRow[] {
     return (sankey?.nodes ?? []).map((node) => {
-        const { name, colorVar } = sankeyNode(node.node)
-        return { label: name, mwh: node.total_MWh, colorVar }
+        const { labelKey, colorVar } = SANKEY_NODE[node.node.name]
+        return { label: t(labelKey), mwh: node.total_MWh, colorVar }
     })
 }
 
