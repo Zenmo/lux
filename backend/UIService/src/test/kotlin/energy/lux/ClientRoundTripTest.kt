@@ -204,7 +204,6 @@ class ClientRoundTripTest {
                 winterWeekNumber = 3,
                 simDuration_h = 8760.0,
                 isPublicModel = false,
-                activeMapOverlayTypes = listOf("DEFAULT"),
                 source = mapOf("timeStep_h" to "model"),
             ),
             tabs = listOf(

@@ -20,20 +20,7 @@ public class ProjectSettings extends LoaderProjectSettings {
 		Double map_centre_longitude;
 		Double map_scale;
 
-		//Selected map overlays
-		@lombok.Builder.Default
-		List<String> active_map_overlay_types = List.of("DEFAULT", "ELECTRICITY_CONSUMPTION", "PV_PRODUCTION", "GRID_NEIGHBOURS", "CONGESTION");
-
 		//Custom project scenarios
 		@lombok.Builder.Default
 		List<I_Scenario> projectScenarios = new ArrayList<>();
-
-		/**
-		 * Hand-written accessor. Lombok's fluent getter for this field is invisible to kotlinc because
-		 * it is generated in the same module, so the Kotlin mapper
-		 * ({@code energy.lux.mapper.CatalogMapper}) reads it through this.
-		 */
-		public List<String> mapOverlayTypes() {
-				return active_map_overlay_types;
-		}
 }
