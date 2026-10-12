@@ -17,6 +17,7 @@ import java.util.Map;
  * RowReader backed by an Excel (.xlsx) file via Apache POI.
  * The first sheet is used; the first row is the header.
  * Sparse rows (cells absent in XML) are handled correctly via column index lookup.
+ * A formula cell is read as the value it shows, see {@link ExcelCells}.
  */
 class ExcelRowReader implements RowReader {
 
@@ -79,10 +80,10 @@ class ExcelRowReader implements RowReader {
     @Override
     public String getString(String column) {
         Cell c = cell(column);
-        if (c == null || c.getCellType() == CellType.BLANK) {
+        if (c == null || ExcelCells.shownType(c) == CellType.BLANK) {
             return null;
         }
-        switch (c.getCellType()) {
+        switch (ExcelCells.shownType(c)) {
             case STRING:  return c.getStringCellValue();
             case NUMERIC: {
                 double v = c.getNumericCellValue();
@@ -99,13 +100,13 @@ class ExcelRowReader implements RowReader {
     @Override
     public Double getDoubleN(String column) {
         Cell c = cell(column);
-        if (c == null || c.getCellType() == CellType.BLANK) {
+        if (c == null || ExcelCells.shownType(c) == CellType.BLANK) {
             return null;
         }
-        if (c.getCellType() == CellType.NUMERIC) {
+        if (ExcelCells.shownType(c) == CellType.NUMERIC) {
             return c.getNumericCellValue();
         }
-        if (c.getCellType() == CellType.STRING) {
+        if (ExcelCells.shownType(c) == CellType.STRING) {
             String s = c.getStringCellValue().trim();
             return s.isEmpty() ? null : Double.parseDouble(s);
         }
@@ -139,10 +140,10 @@ class ExcelRowReader implements RowReader {
     @Override
     public Boolean getBooleanN(String column) {
         Cell c = cell(column);
-        if (c == null || c.getCellType() == CellType.BLANK) {
+        if (c == null || ExcelCells.shownType(c) == CellType.BLANK) {
             return null;
         }
-        switch (c.getCellType()) {
+        switch (ExcelCells.shownType(c)) {
             case BOOLEAN: return c.getBooleanCellValue();
             case NUMERIC: return c.getNumericCellValue() != 0.0;
             case STRING: {
