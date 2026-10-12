@@ -44,7 +44,7 @@
         overlay?: MapOverlay
         /** does the engine payload carry per-connection results? gates the colourings that need a year run */
         resultsReady?: boolean
-        /** `catalog.settings.activeMapOverlayTypes`, parsed; null = no project list (catalog not loaded yet) */
+        /** the project's building colourings, parsed; null = no project list */
         activeOverlayTypes?: readonly MapOverlay[] | null
         congestionDirection?: CongestionDirection
         showNet?: boolean

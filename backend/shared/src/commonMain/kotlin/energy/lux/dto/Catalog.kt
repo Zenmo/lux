@@ -104,9 +104,5 @@ data class CatalogSettings(
     val winterWeekNumber: Int,
     val simDuration_h: Double,
     val isPublicModel: Boolean,
-    val activeMapOverlayTypes: List<String>,
     val source: Map<String, String>,
-) {
-    /** JS interop */
-    val activeMapOverlayTypesArray get() = activeMapOverlayTypes.toTypedArray()
-}
+)

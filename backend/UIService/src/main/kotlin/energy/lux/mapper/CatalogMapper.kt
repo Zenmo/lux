@@ -184,14 +184,12 @@ object CatalogMapper {
             winterWeekNumber = time.winterWeekNumber,
             simDuration_h = time.runEndTime_h - time.runStartTime_h,
             isPublicModel = project.is_public_model(),
-            activeMapOverlayTypes = project.mapOverlayTypes().toList(),
             source = mapOf(
                 "timeStep_h" to "model",
                 "summerWeekNumber" to "model",
                 "winterWeekNumber" to "model",
                 "simDuration_h" to "model",
                 "isPublicModel" to "project",
-                "activeMapOverlayTypes" to "project",
             ),
         )
     }

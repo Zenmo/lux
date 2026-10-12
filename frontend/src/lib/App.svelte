@@ -540,12 +540,11 @@
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
     // Which overlays this project offers, and so which get a button in the picker: the project's own list,
-    // per dataset where it has one. Falls back to what the backend still serves — see resolveBuildingOverlays.
+    // per dataset where it has one.
     const activeOverlayTypes = $derived(
         resolveBuildingOverlays(
             buildingOverlays,
             buildingOverlaysByDataset?.[dataset],
-            catalog?.settings?.activeMapOverlayTypesArray,
         ),
     )
     /** offtake / feed-in / both — the same union MapLayersControl declares. */

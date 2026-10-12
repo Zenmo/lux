@@ -11,10 +11,8 @@ export interface LuxRenderOptions {
     chartSelectionByDataset?: Record<string, ChartSelection>
     /**
      * Which building colourings the Gebouwlagen strip offers, in the order it shows them. DEFAULT is always
-     * offered, so a list that leaves it out still gets it first. Start from `defaultBuildingOverlays`.
-     *
-     * Left out, the project's `active_map_overlay_types` off `GET /catalog` still decides, which is where
-     * this choice used to live. That fallback is deprecated and goes once no project's backend sets it.
+     * offered, so a list that leaves it out still gets it first. Start from `defaultBuildingOverlays`;
+     * left out, the strip holds DEFAULT alone.
      */
     buildingOverlays?: readonly MapOverlay[]
     /** Keyed by dataset id: the building colourings for that one dataset, instead of `buildingOverlays`. */
