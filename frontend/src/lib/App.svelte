@@ -15,6 +15,7 @@
     import FilterPanel from "./components/input/FilterPanel.svelte"
     import EHubCard from "./components/input/EHubCard.svelte"
     import EHubSelectionBanner from "./components/input/EHubSelectionBanner.svelte"
+    import EHubActiveBanner from "./components/input/EHubActiveBanner.svelte"
     import CapacitySharingModal from "./components/input/CapacitySharingModal.svelte"
     import CustomGcBanner from "./components/input/CustomGcBanner.svelte"
     import FloatingStack from "./components/common/FloatingStack.svelte"
@@ -2206,6 +2207,10 @@
     )
     // The hub branches read `phase`, not `open`: a configured hub keeps its members coloured while the
     // rail shows another type's sliders (#155 — "the selection coloring should not disappear").
+    // The members branch carries kind: 'hub' — a MODE, not a pick — so MapView paints them in the
+    // hub's own teal (--lux-map-hub), dims every non-member to a ghost (the spotlight), and the legend's
+    // selection row says "Energiehub" instead of "Selectie". The NFATO pick above stays an ordinary
+    // selection: it is a live click-pick of two connections, exactly like a filter pick.
     const mapSelectionScope = $derived(
         ehubState.open && nfatoIds.length
             ? {
@@ -2220,6 +2225,8 @@
                     pandids: ehubPandIds,
                     gcIds: ehubState.members,
                     activeGcId: null,
+                    // Only a standing hub is the mode; while picking, the rest of the map must stay clickable.
+                    kind: ehubState.phase === "ACTIVE" ? "hub" : undefined,
                 }
               : filterOpen && (selectionIds.length || shownManualPick)
                 ? {
@@ -3300,6 +3307,13 @@
     {@render filterPanel(true, true)}
 {/if}
 
+<!-- The standing hub's signpost: the same corner the selection banner left, now saying the mode is on.
+     Passive (pointer-events: none), so it never takes a click off the map — the NFATO pick needs them
+     all. Stays up on every type tab, because the hub stands regardless of which sliders are showing. -->
+{#if ehubState.phase === "ACTIVE" && data}
+    <EHubActiveBanner count={ehubState.members.length} />
+{/if}
+
 <!-- The capacity-sharing modal, which only the hub card can open. -->
 {#if ehubState.open && data && ehubState.tab === "NFATO"}
     <CapacitySharingModal
@@ -3573,6 +3587,10 @@
                         onehub={setEHubOpen}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
+                        ehubActive={ehubState.phase === "ACTIVE"}
+                        ehubSliderScope={coopId && ehubState.phase === "ACTIVE"
+                            ? { members: ehubState.members.length }
+                            : null}
                         {ehubCard}
                         ehubTitle={ehubState.phase === "ACTIVE"
                             ? t("ehub.dashboard.title")

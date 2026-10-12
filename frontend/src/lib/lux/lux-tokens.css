@@ -225,6 +225,10 @@
     --lux-type-heat-card: #ffe4e1;
     --lux-type-transport: #b1cdfb;
     --lux-type-transport-card: #ebeef8;
+    /* E-hub wears the app's own teal (= --lux-accent): the hub is OF this app, not a fifth hue. The
+       mode's apparentness is not the hue's job: while
+       a hub stands, the map SPOTLIGHTS it — MapView dims every non-member building to a ghost and
+       the members carry the map (see --lux-map-hub below). */
     --lux-type-ehub: #3aacb1; /* = --lux-accent, the same teal the E-hub icon carries */
     --lux-type-ehub-card: #bae5e1;
     --lux-type-ink: #1d1d1b; /* label colour ON any of the four fills */
@@ -248,6 +252,24 @@
     --lux-map-standard: #008080; /* standaard bedrijf */
     --lux-map-selected: #ffff00; /* selectie — always with an outline as well. CONSUMER: MapView.svelte
                                      (houses-sel-fill, houses-ext, grid-nodes, 3D+ roofs). */
+    /* The members of a STANDING energy hub — not the yellow above: while a hub stands, its members
+       are a mode, not a click-select, and they wear the hub's own teal family (the same hue as
+       --lux-type-ehub / the "Start een energiehub" go-button's --lux-accent-fill). The teal alone
+       read as more app chrome — the whole interface is teal — so the mode's apparentness is the
+       SPOTLIGHT's job, not the hue's: while a hub stands, MapView dims every NON-member building
+       to a ghost and the members carry the map (MapView's applyOverlayPaint).
+       Light raster #dfe4ea 3.80:1, PDOK grijs #e8e5dd 3.86:1 (the aerial photo #c2c6b6 lands at
+       2.79:1 — the basemap where the selection yellow itself drops to 1.62:1; the outline carries
+       there). Vienot-1999 deuteranopia distance to what it sits among, measured by this file's
+       method: the selection yellow 238.8, house navy 39.6 (protan 39.0 — the tight pair; the
+       members keep the selection OUTLINE and the legend prints the row's name and count),
+       generic-company blue 128.9, mixed amber 157.9, other-buildings grey 186.4. NB only 4.5 from
+       the DORMANT --lux-map-standard #008080 (no consumer since the building-type layers replaced
+       the four classes): if that class ever returns, this pair has to be re-measured first.
+       CONSUMER: MapView.svelte (houses-sel-fill, houses-ext, 3D+ roofs, gis-asset-sel-fill,
+       nbh-sel-fill, the legend's hub row) and ControlPanel's rail-scope note (the same colour, so
+       the note in the rail points at the objects on the map). */
+    --lux-map-hub: #007e84; /* energiehub-deelnemers — always with an outline as well */
     --lux-map-other: #dcdcdc; /* overige gebouwen */
     --lux-map-marker: #008000; /* de groene driehoek-markers */
     --lux-map-water: #00ffff;
@@ -504,11 +526,21 @@
          vangnet-stip was on this list until #157 removed that layer) — and each of those keeps a shape
          cue next to the colour, which is what the "always with an outline as well" note above asks for.
          --lux-map-other paints the buildings the DEFAULT map layer finds no building type for. The other
-         four still have no consumer. --- */
+         four still have no consumer.
+         The HUB-MEMBER teal lifts instead of inheriting: the light theme's #007e84 already clears the
+         dark raster (4.00:1), but the hub is a mode and wants the presence — the E-hub accent teal
+         #3aacb1 measures 7.15:1 on #0a0d12. The apparentness is the SPOTLIGHT's job, not the hue's
+         (see the light block's --lux-map-hub note): MapView dims every non-member to a ghost while
+         a hub stands. Vienot-1999 deuteranopia distance by this file's method: the selection yellow
+         225.7, house navy 63.6 (protan 70.3), generic-company blue 59.4, mixed amber 179.9,
+         other-buildings grey 102.7, the dormant --lux-map-standard 75.4. Same rule as the yellow:
+         the selection OUTLINE stays on every member building, so colour never carries the hub
+         alone. --- */
     --lux-map-detailed: #aecbff;
     --lux-map-other: #5a6068;
     --lux-map-marker: #3fbf63;
     --lux-map-water: #1b4f63;
+    --lux-map-hub: #3aacb1;
 
     /* --- Chart fills. INHERITED: all twelve --lux-series-* pastels. Measured on --lux-surface they run
          4.51:1 (fuel #848484) to 12.04:1, so every one of them already reads on dark, and the set's

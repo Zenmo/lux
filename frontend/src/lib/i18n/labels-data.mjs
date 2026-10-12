@@ -779,6 +779,18 @@ export const LABELS = {
         nl: "ENERGIEHUB SAMENSTELLEN",
         en: "BUILD AN ENERGY HUB",
     },
+    /** lux2 — the standing hub's signpost on the map (EHubActiveBanner), the counterpart of the
+        selection title above: the same band stays up while the hub is ACTIVE and says so passively */
+    "ehub.title.active": {
+        nl: "ENERGIEHUB",
+        en: "ENERGY HUB",
+    },
+    /** lux2 — the rail's note while a hub stands: the ONE slider set addresses the hub's members
+        instead of every connection in the dataset, on every type tab, and the rail says so */
+    "ehub.rail.scope": {
+        nl: "Deze schuifbalken hebben alleen effect op de {n} aansluitingen van de energiehub.",
+        en: "These sliders only affect the {n} grid connections of the energy hub.",
+    },
     "ehub.selection.prompt": {
         nl: "Klik de gebouwen aan die in de energiehub komen.",
         en: "Click the buildings that will join the energy hub.",
@@ -3302,6 +3314,12 @@ export const LABELS = {
         nl: "Selectie (gekozen pand)",
         en: "Selection (chosen building)",
     },
+    /** lux2 — the legend's row for a STANDING energy hub's members: the same row as the selection
+        rows above, with the hub's own word and the hub teal the map paints them in */
+    "map.legend.hubMembers": {
+        nl: "Energiehub",
+        en: "Energy hub",
+    },
     "map.legend.selectionRing": {
         nl: "Aansluitingen van het gekozen pand",
         en: "Grid connections of the chosen building",
@@ -4170,6 +4188,10 @@ export const LABELS = {
     "controls.ehub.configured": {
         nl: "Er staat een energiehub open",
         en: "An energy hub is open",
+    },
+    "controls.ehub.active": {
+        nl: "De energiehub staat aan",
+        en: "The energy hub is on",
     },
     "onboarding.aria": {
         nl: "Welkom bij LUX energy twin",

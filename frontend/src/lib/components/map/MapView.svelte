@@ -773,6 +773,11 @@
         ["zoom"],
         ...BUILDING_FILL_OPACITY_STOPS.flat(),
     ]
+    // The flat grades the other DEFAULT layers paint with. Named because the spotlight below restates
+    // them as its "undimmed" value, and a grade that lived in two places would drift.
+    const BUILDING_LINE_OPACITY = 0.8
+    const ASSET_FILL_OPACITY = 0.82
+    const ASSET_LINE_OPACITY = 1
     function buildingFillOpacityAt(zoom: number) {
         const stops = BUILDING_FILL_OPACITY_STOPS
         if (zoom <= stops[0][0]) {
@@ -805,6 +810,20 @@
         // 3D+ needs no selection logic of its own.
         const selectedIds = selPandIds()
         if (!overlayActive()) {
+            // The spotlight's 3D+ half: a standing hub's members' table and a ghost fallback — every
+            // other roof takes the other-buildings grey, so the members carry the skyline alone. (A
+            // three.js material can't dim per building either; one grey is the roof-side ghost.)
+            if (isHubSel()) {
+                const colors: Record<string, string> = {}
+                for (const pandid of selectedIds) {
+                    colors[pandid] = selColor()
+                }
+                setRoofColors(map, {
+                    colors,
+                    fallback: dv(OTHER_BUILDING_TOKEN),
+                })
+                return
+            }
             const colors: Record<string, string> = {}
             for (const [pandid, type] of Object.entries(
                 overlayPaint?.buildingTypes ?? {},
@@ -860,6 +879,8 @@
                     ? ovlMatch(colors, overlayUnknown())
                     : buildingTypeColor(),
             )
+            // The spotlight's 2D half: no layer on and a hub standing -> members keep the normal
+            // zoom grade, every other building dims to a ghost.
             map.setPaintProperty(
                 "houses-fill",
                 "fill-opacity",
@@ -875,7 +896,7 @@
                           19,
                           0.68,
                       ]
-                    : BUILDING_FILL_OPACITY,
+                    : hubDim(isSelPand(), BUILDING_FILL_OPACITY, HUB_DIM_FILL),
             )
         }
         if (map.getLayer("houses-line")) {
@@ -889,7 +910,9 @@
             map.setPaintProperty(
                 "houses-line",
                 "line-opacity",
-                overlayIsActive ? 0.95 : 0.8,
+                overlayIsActive
+                    ? 0.95
+                    : hubDim(isSelPand(), BUILDING_LINE_OPACITY, HUB_DIM_LINE),
             )
         }
         // The loose assets: the class colour under a layer that applies to them, else their own colour.
@@ -909,11 +932,31 @@
                     ? ovlMatch(lineColors, overlayUnknown())
                     : assetColor(ASSET_LINE_TOKENS),
             )
+            // The spotlight takes the non-member assets too.
+            map.setPaintProperty(
+                "gis-asset-fill",
+                "fill-opacity",
+                assetsColoured
+                    ? ASSET_FILL_OPACITY
+                    : hubDim(isSelAsset(), ASSET_FILL_OPACITY, HUB_DIM_FILL),
+            )
+            map.setPaintProperty(
+                "gis-asset-line",
+                "line-opacity",
+                assetsColoured
+                    ? ASSET_LINE_OPACITY
+                    : hubDim(isSelAsset(), ASSET_LINE_OPACITY, HUB_DIM_LINE),
+            )
         }
         if (map.getLayer("houses-ext")) {
+            // The spotlight's 3D half: fill-extrusion-opacity is NOT data-driven, so the extrusion
+            // cannot dim per building — under a standing hub the non-members take the
+            // other-buildings grey as their colour instead, and the members carry the skyline.
             const extBase = overlayIsActive
                 ? ovlMatch(colors, overlayUnknown())
-                : buildingTypeColor()
+                : isHubSel()
+                  ? dv(OTHER_BUILDING_TOKEN)
+                  : buildingTypeColor()
             map.setPaintProperty(
                 "houses-ext",
                 "fill-extrusion-color",
@@ -960,16 +1003,48 @@
     }
 
     // Selection on the map: the object itself colours. selection = { pandid, pandids:[...], gcIds:[...],
-    // activeGcId, nodeId }.
+    // activeGcId, nodeId, kind }, where kind: 'hub' marks the one selection that is a MODE rather than a
+    // pick: the members of a STANDING energy hub.
     //
     // COLOUR says WHICH OBJECT is selected — the building (2D fill, 3D extrusion, and 3D+ roof) and the
-    // transformer node. One selection colour for both: `--lux-map-selected`. Which ADDRESS within the
-    // selection is open is shown by the right-hand panel.
+    // transformer node. Two selection colours: the ordinary `--lux-map-selected` yellow, and the hub's
+    // own `--lux-map-hub` teal for a standing hub's members, so the members read as energy-hub mode
+    // rather than as an ordinary click-select — the same distinction the source made by re-parenting
+    // the map into UI_EnergyHub's dashboard. Which ADDRESS within the selection is open is shown by the
+    // right-hand panel.
+    //
+    // THE SPOTLIGHT: teal alone reads as more app chrome — the whole interface is teal — so while a hub
+    // stands the map does what the source's dashboard did with the whole screen: it takes over. Every
+    // NON-member building dims to a ghost and the members carry the map alone.
+    // It rides `kind: 'hub'`, so it is on exactly while the standing hub's members are the map's
+    // selection: the NFATO pick and a reconfigure switch the kind, and the whole map lights back up.
+    // Under an active map LAYER there is no dim — a layer's class colours are data, and ghosting them
+    // would make the instrument lie. The 3D extrusion cannot dim per building (fill-extrusion-opacity
+    // is not data-driven), so there the non-members take the other-buildings grey as their colour.
     //
     // Colourblind rule: colour never carries this alone. The building keeps its thick outline and the
     // transformer grows and gets a thicker halo — needed because an active map layer's class-1 viridis
     // colour (#fde725) sits close to this selection yellow (#ffff00), and shape is what tells them apart.
-    const selColor = () => dv("--lux-map-selected")
+    // The hub teal keeps that same outline on every member building (lux-tokens.css, both --lux-map-hub
+    // rows say so).
+    const isHubSel = () => selection?.kind === "hub"
+    const selColor = () =>
+        dv(isHubSel() ? "--lux-map-hub" : "--lux-map-selected")
+    // The spotlight's ghost grades: members keep their normal fill and line, everything else dims to
+    // these. Line stays a step above fill so the ghost keeps a readable outline (a wireframe town).
+    const HUB_DIM_FILL = 0.15
+    const HUB_DIM_LINE = 0.3
+    /**
+     * `normal` while no hub stands — or under a standing hub, `pred`'s buildings keep `normal` and
+     * the rest dim to `dim`. One wrapper for every dimmed paint below, so the values live in one place.
+     */
+    type PaintGrade = ExpressionSpecification | number
+    const hubDim = (
+        pred: ExpressionSpecification,
+        normal: PaintGrade | unknown[],
+        dim: number,
+    ): PaintGrade =>
+        isHubSel() ? expr(["case", pred, normal, dim]) : (normal as PaintGrade)
     /** A FILTER selection can cover multiple buildings; a single building click counts as a list of one. */
     function selPandIds() {
         return selection?.pandids?.length
@@ -1012,6 +1087,18 @@
         }
         const pands = selPandIds()
         const inPands = expr(["in", ["get", "pandid"], ["literal", pands]])
+        // The three sel-fill layers bake their colour at creation; the hub/ordinary switch and a
+        // theme swap both change what selColor() resolves to, so the colour travels with every
+        // apply. The extrusion, the roofs and the nodes read it through applyOverlayPaint below.
+        for (const layer of [
+            "houses-sel-fill",
+            "gis-asset-sel-fill",
+            "nbh-sel-fill",
+        ]) {
+            if (map.getLayer(layer)) {
+                map.setPaintProperty(layer, "fill-color", selColor())
+            }
+        }
         if (map.getLayer("houses-sel-fill")) {
             map.setFilter("houses-sel-fill", inPands)
         }
@@ -1672,7 +1759,7 @@
             // farm this is the only lever, since nothing is lighter than white.
             paint: {
                 "fill-color": assetColor(ASSET_TYPE_TOKENS),
-                "fill-opacity": 0.82,
+                "fill-opacity": ASSET_FILL_OPACITY,
             },
         })
         // Selected asset: the same selection-yellow fill as a selected building (--lux-map-selected), over
@@ -2187,7 +2274,7 @@
             paint: {
                 "line-color": dv(BUILDING_LINE_TOKEN),
                 "line-width": SHAPE_LINE_WIDTH,
-                "line-opacity": 0.8,
+                "line-opacity": BUILDING_LINE_OPACITY,
             },
         })
         // Selection outline of the clicked building (thick + accent; a shape cue alongside the fill above).
@@ -3214,14 +3301,19 @@
         }
         const base: MapLegendRow[] = []
         if (legendSelCount) {
+            // A standing hub's members are the same row with the hub's own word and colour: the
+            // swatch prints what the map paints (the hub teal), never the ordinary yellow.
+            const selToken = isHubSel() ? "--lux-map-hub" : "--lux-map-selected"
             base.push({
                 label: t(
-                    legendSelCount > 1
-                        ? "map.legend.selectionMany"
-                        : "map.legend.selectionOne",
+                    isHubSel()
+                        ? "map.legend.hubMembers"
+                        : legendSelCount > 1
+                          ? "map.legend.selectionMany"
+                          : "map.legend.selectionOne",
                 ),
                 shape: "square",
-                color: "var(--lux-map-selected)",
+                color: `var(${selToken})`,
                 count: legendSelCount,
             })
         }
