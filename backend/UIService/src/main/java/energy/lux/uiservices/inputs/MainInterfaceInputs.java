@@ -25,6 +25,11 @@ public class MainInterfaceInputs {
         return this.inputObjects;
     }
 
+    /// The pages a project adds to the standard ones. There are none unless a project says so.
+    public List<InputPage> getExtraPages() {
+        return List.of();
+    }
+
     public ElectricityInputs electricity() {
         return this.electricity;
     }

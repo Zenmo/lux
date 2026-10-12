@@ -50,6 +50,10 @@ public class InputCatalog {
         return this.mainInterface.getInputObjects();
     }
 
+    public List<InputPage> getExtraPages() {
+        return this.mainInterface.getExtraPages();
+    }
+
     public List<GridConnection> connectionsOf(EnergyModel em, String coopId) {
         if (coopId == null) {
             return em.f_getAllGridConnections();

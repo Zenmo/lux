@@ -10,6 +10,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputPage
 import energy.lux.uiservices.inputs.InputType
 
 /**
@@ -17,6 +18,7 @@ import energy.lux.uiservices.inputs.InputType
  *
  * [GROUP_ORDER] is the display order of tabs.
  * It does not affect the order of operations.
+ * A project can add pages of its own to that order, see [InputPage].
  */
 object CatalogMapper {
 
@@ -25,7 +27,7 @@ object CatalogMapper {
     /**
      * The groups an energy hub shows. A hub is about businesses, so it shows the company pages and the
      * collective page. The household pages are left out, including "Publieke laadpalen", which is a
-     * household page even though it is about public chargers.
+     * household page even though it is about public chargers. The pages a project adds are left out too.
      *
      * Which sliders EXIST is settled once, when the model is loaded. Inputs with a `shown` check can still
      * drop out per scope, see [toResponse].
@@ -69,6 +71,29 @@ object CatalogMapper {
     )
 
     /**
+     * The standard pages together with the pages the project adds. An added page comes right after the
+     * standard page it names, under the same tab. Pages added after the same page keep the order the project
+     * gave them.
+     */
+    private fun groupOrderWith(extraPages: List<InputPage>): List<GroupDef> {
+        if (extraPages.isEmpty()) {
+            return GROUP_ORDER
+        }
+        val standardIds = GROUP_ORDER.map { it.id }.toSet()
+        val seenIds = HashSet(standardIds)
+        for (page in extraPages) {
+            check(page.after() in standardIds) {
+                "page '${page.id()}' comes after '${page.after()}', which is not a standard page"
+            }
+            check(seenIds.add(page.id())) { "there are two pages with the id '${page.id()}'" }
+        }
+        return GROUP_ORDER.flatMap { standard ->
+            val added = extraPages.filter { it.after() == standard.id }
+            listOf(standard) + added.map { GroupDef(it.id(), standard.tab, standard.tabLabel, it.label()) }
+        }
+    }
+
+    /**
      * Build the catalogue document.
      *
      * [coopId] says which connections the values and ranges are read over. Null means the whole area.
@@ -85,7 +110,8 @@ object CatalogMapper {
     ): CatalogResponse {
         // The scope is one coop id — null for the whole area — and becomes connections once, here.
         val gcs = catalog.connectionsOf(em, coopId)
-        val groupOrder = if (energyHub) GROUP_ORDER.filter { it.id in ENERGY_HUB_GROUPS } else GROUP_ORDER
+        val allGroups = groupOrderWith(catalog.extraPages)
+        val groupOrder = if (energyHub) allGroups.filter { it.id in ENERGY_HUB_GROUPS } else allGroups
         // Bucket the inputs by their group id, preserving first-seen order within a group. Which inputs
         // there ARE was settled when the catalogue was built (f_initializeElectricityPages' "no houses, no
         // household page"). An input with a `shown` check is left out while it has nothing to act on in
@@ -110,7 +136,7 @@ object CatalogMapper {
             }
         }
         val sameNameSeen = LinkedHashMap<String, MutableMap<String, Int>>()
-        // Walk GROUP_ORDER, nesting each non-empty group under its tab (tabs appear in first-seen order).
+        // Walk the group order, nesting each non-empty group under its tab (tabs appear in first-seen order).
         val tabs = ArrayList<CatalogTab>()
         val tabsById = LinkedHashMap<String, MutableList<CatalogGroup>>()
         val tabLabels = LinkedHashMap<String, String>()
