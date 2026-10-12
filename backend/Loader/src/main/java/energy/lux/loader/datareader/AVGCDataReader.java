@@ -2,7 +2,10 @@ package energy.lux.loader.datareader;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.anylogic.engine.Utilities;
@@ -27,6 +30,20 @@ import energy.lux.loader.LoaderProjectSettings;
 public class AVGCDataReader {
 
     protected final String AVGC_DATA_FILE_NAME = "AVGC_data";
+    protected final String AVGC_ECONOMIC_DATA_FILE_NAME = "AVGC_economic_data";
+
+    /**
+     * One row of the economic data file: a number, with the year, carrier, tax bracket and asset type it
+     * belongs to. A column that does not apply to the number is empty.
+     */
+    protected record EconomicValue(
+            String name,
+            Integer year,
+            OL_EnergyCarriers energyCarrier,
+            OL_EnergyTaxesBracket taxBracket,
+            OL_EnergyAssetType assetType,
+            double value
+    ) {}
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -104,28 +121,29 @@ public class AVGCDataReader {
         avgcData.map_insulationLabel_cooldownPeriod_hr(getMap(avgc, "map_insulationLabel_cooldownPeriod_hr", new TypeReference<Map<OL_GridConnectionInsulationLabel, Double>>() {}));
         avgcData.map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh(getMap(avgc, "map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh", new TypeReference<Map<OL_EnergyCarriers, Double>>() {}));
         avgcData.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh(getMap(avgc, "map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh", new TypeReference<Map<OL_EnergyCarriers, Double>>() {}));
-        avgcData.economicAVGC(buildEconomicAVGC(project, avgc));
+        avgcData.economicAVGC(buildEconomicAVGC(project));
         return avgcData.build();
     }
 
-    protected J_AVGC_Economic_data buildEconomicAVGC(LoaderProjectSettings project, Map<String, String> avgc) {
+    protected J_AVGC_Economic_data buildEconomicAVGC(LoaderProjectSettings project) {
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
+        List<EconomicValue> economicValues = readEconomicValues();
 
         J_AVGC_Economic_data economicAVGC = new J_AVGC_Economic_data();
 
-        economicAVGC.setMap_avgCostOfEnergyCarrier_eurpkWh(getMap(avgc, "map_avgCostOfEnergyCarrier_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
-        economicAVGC.setMap_energyTaxesECImport_eurpkWh(getMap(avgc, "map_energyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
-        economicAVGC.setMap_bracketDependentEnergyTaxesECImport_eurpkWh(getMap(avgc, "map_bracketDependentEnergyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>>>>() {}).get(year));
-        economicAVGC.setReductionInEnergyTaxes_eurpyr(getMap(avgc, "reductionInEnergyTaxes_eurpyr", new TypeReference<Map<Integer, Double>>() {}).get(year));
-        economicAVGC.setVAT_energy_fr(getDouble(avgc, "VAT_energy_fr"));
+        economicAVGC.setMap_avgCostOfEnergyCarrier_eurpkWh(getCarrierValues(economicValues, "map_avgCostOfEnergyCarrier_eurpkWh", year));
+        economicAVGC.setMap_energyTaxesECImport_eurpkWh(getCarrierValues(economicValues, "map_energyTaxesECImport_eurpkWh", year));
+        economicAVGC.setMap_bracketDependentEnergyTaxesECImport_eurpkWh(getBracketValues(economicValues, "map_bracketDependentEnergyTaxesECImport_eurpkWh", year));
+        economicAVGC.setReductionInEnergyTaxes_eurpyr(getYearValue(economicValues, "reductionInEnergyTaxes_eurpyr", year));
+        economicAVGC.setVAT_energy_fr(getSingleValue(economicValues, "VAT_energy_fr"));
 
-        economicAVGC.setMap_avgAssetBaseCAPEX_eur(getMap(avgc, "map_avgAssetBaseCAPEX_eur", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetSizeDependentCAPEX_eurpkW(getMap(avgc, "map_avgAssetSizeDependentCAPEX_eurpkW", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetBaseOPEX_eurpyr(getMap(avgc, "map_avgAssetBaseOPEX_eurpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetSizeDependentOPEX_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentOPEX_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetLifeTime_yr(getMap(avgc, "map_avgAssetLifeTime_yr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setVAT_CAPEXAndOPEX_fr(getDouble(avgc, "VAT_CAPEXAndOPEX_fr"));
+        economicAVGC.setMap_avgAssetBaseCAPEX_eur(getAssetValues(economicValues, "map_avgAssetBaseCAPEX_eur"));
+        economicAVGC.setMap_avgAssetSizeDependentCAPEX_eurpkW(getAssetValues(economicValues, "map_avgAssetSizeDependentCAPEX_eurpkW"));
+        economicAVGC.setMap_avgAssetBaseOPEX_eurpyr(getAssetValues(economicValues, "map_avgAssetBaseOPEX_eurpyr"));
+        economicAVGC.setMap_avgAssetSizeDependentOPEX_eurpkWpyr(getAssetValues(economicValues, "map_avgAssetSizeDependentOPEX_eurpkWpyr"));
+        economicAVGC.setMap_avgAssetLifeTime_yr(getAssetValues(economicValues, "map_avgAssetLifeTime_yr"));
+        economicAVGC.setVAT_CAPEXAndOPEX_fr(getSingleValue(economicValues, "VAT_CAPEXAndOPEX_fr"));
 
         if(gridOperator != null){
             try {
@@ -139,6 +157,93 @@ public class AVGCDataReader {
             Utilities.traceln("No GridOperator found -> Connection costs chart won't be supported.");
         }
         return economicAVGC;
+    }
+
+    ////Economic AVGC file reading
+
+    protected List<EconomicValue> readEconomicValues() {
+        Path file = DataReader.GENERIC_DATA_DIR.resolve(AVGC_ECONOMIC_DATA_FILE_NAME + ".xlsx");
+        List<EconomicValue> values = new ArrayList<>();
+        try (RowReader r = RowReader.openIfPresent(file)) {
+            while (r.next()) {
+                String name = r.getString("name");
+                Double value = r.getDoubleN("value");
+                if (name != null && value != null) {
+                    values.add(new EconomicValue(
+                            name,
+                            r.getIntN("year"),
+                            r.getEnum(OL_EnergyCarriers.class, "energy_carrier"),
+                            r.getEnum(OL_EnergyTaxesBracket.class, "tax_bracket"),
+                            r.getEnum(OL_EnergyAssetType.class, "asset_type"),
+                            value
+                    ));
+                }
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed reading economic AVGC data from " + file, e);
+        }
+        return values;
+    }
+
+    // A parameter that has numbers, but none for this year, gives null.
+    protected Map<OL_EnergyCarriers, Double> getCarrierValues(List<EconomicValue> values, String name, int year) {
+        Map<OL_EnergyCarriers, Double> carrierValues = null;
+        for (EconomicValue value : getValues(values, name)) {
+            if (value.year() != null && value.year() == year) {
+                if (carrierValues == null) {
+                    carrierValues = new LinkedHashMap<>();
+                }
+                carrierValues.put(value.energyCarrier(), value.value());
+            }
+        }
+        return carrierValues;
+    }
+
+    protected Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>> getBracketValues(List<EconomicValue> values, String name, int year) {
+        Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>> bracketValues = null;
+        for (EconomicValue value : getValues(values, name)) {
+            if (value.year() != null && value.year() == year) {
+                if (bracketValues == null) {
+                    bracketValues = new LinkedHashMap<>();
+                }
+                bracketValues.computeIfAbsent(value.energyCarrier(), carrier -> new LinkedHashMap<>()).put(value.taxBracket(), value.value());
+            }
+        }
+        return bracketValues;
+    }
+
+    protected Double getYearValue(List<EconomicValue> values, String name, int year) {
+        for (EconomicValue value : getValues(values, name)) {
+            if (value.year() != null && value.year() == year) {
+                return value.value();
+            }
+        }
+        return null;
+    }
+
+    protected Map<OL_EnergyAssetType, Double> getAssetValues(List<EconomicValue> values, String name) {
+        Map<OL_EnergyAssetType, Double> assetValues = new LinkedHashMap<>();
+        for (EconomicValue value : getValues(values, name)) {
+            assetValues.put(value.assetType(), value.value());
+        }
+        return assetValues;
+    }
+
+    protected double getSingleValue(List<EconomicValue> values, String name) {
+        return getValues(values, name).get(0).value();
+    }
+
+    protected List<EconomicValue> getValues(List<EconomicValue> values, String name) {
+        List<EconomicValue> valuesOfName = new ArrayList<>();
+        for (EconomicValue value : values) {
+            if (value.name().equals(name)) {
+                valuesOfName.add(value);
+            }
+        }
+        if (valuesOfName.isEmpty()) {
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in " + AVGC_ECONOMIC_DATA_FILE_NAME);
+        }
+        return valuesOfName;
     }
 
     ////AVGC file reading
