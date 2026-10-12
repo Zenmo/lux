@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
 import type { ChartSelection } from "./results"
 
@@ -17,6 +18,13 @@ export interface LuxRenderOptions {
     buildingOverlays?: readonly MapOverlay[]
     /** Keyed by dataset id: the building colourings for that one dataset, instead of `buildingOverlays`. */
     buildingOverlaysByDataset?: Record<string, readonly MapOverlay[]>
+    /**
+     * Which layers the Kaartlagen strip offers, in the order it shows them. Start from `defaultMapLayers`.
+     * A layer the strip has no tile for is skipped with a console warning.
+     */
+    mapLayers?: readonly MapLayerId[]
+    /** Keyed by dataset id: the map layers for that one dataset, instead of `mapLayers`. */
+    mapLayersByDataset?: Record<string, readonly MapLayerId[]>
     /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
      *  override on that one tab (issue #225), not that any tab id works. */
     inputTabs?: Record<string, { electricity?: InputTab }>
