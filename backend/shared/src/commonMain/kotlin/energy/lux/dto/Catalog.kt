@@ -104,21 +104,9 @@ data class CatalogSettings(
     val winterWeekNumber: Int,
     val simDuration_h: Double,
     val isPublicModel: Boolean,
-    val resultsUISelectedChartTypes_Energy: List<String>,
-    val resultsUISelectedChartTypes_Economic: List<String>,
-    val resultsUISelectedChartTypes_Sustainability: List<String>,
     val activeMapOverlayTypes: List<String>,
     val source: Map<String, String>,
 ) {
-    /** JS interop */
-    val energyChartTypesArray get() = resultsUISelectedChartTypes_Energy.toTypedArray()
-
-    /** JS interop */
-    val economicChartTypesArray get() = resultsUISelectedChartTypes_Economic.toTypedArray()
-
-    /** JS interop */
-    val sustainabilityChartTypesArray get() = resultsUISelectedChartTypes_Sustainability.toTypedArray()
-
     /** JS interop */
     val activeMapOverlayTypesArray get() = activeMapOverlayTypes.toTypedArray()
 }
