@@ -228,6 +228,17 @@
     --lux-type-ehub: #3aacb1; /* = --lux-accent, the same teal the E-hub icon carries */
     --lux-type-ehub-card: #bae5e1;
     --lux-type-ink: #1d1d1b; /* label colour ON any of the four fills */
+    /* The four TITLE accents — each type's own colour deepened to carry TEXT on the card surface,
+       because the fills are too pale on white. Read by TypeCard's title and icon chip, and through
+       --card-accent by Slider's value text and knob borders. TypeCard referenced these names before
+       they existed, so the electricity/heat/transport card titles fell back to inherited text colour
+       and Slider fell back to the teal accent. Light values, measured: title on --lux-surface
+       4.92 / 5.88 / 5.92 / 4.86:1, icon on the pale chip above 4.59 / 4.88 / 5.11 / 3.56:1 — all AA.
+       The dark counterparts sit in the dark block. */
+    --lux-type-electricity-strong: #8a6d00;
+    --lux-type-heat-strong: #b52f68;
+    --lux-type-transport-strong: #2c62b8;
+    --lux-type-ehub-strong: #007e84;
 
     /* --- Larger surfaces of the original. The petrol canvas is the BEDRIJVENPORTAAL page background;
          on it only --lux-canvas-petrol-ink is AA (7.58:1) — muted (3.22) and faint (2.50) are NOT,
@@ -457,6 +468,14 @@
     --lux-type-heat-card: #cf6888;
     --lux-type-transport-card: #5f87dc;
     --lux-type-ehub-card: #2e988e;
+    /* The TITLE accents' dark counterparts: the three pastel fills double as their own title colour
+       on the dark surface (10.34 / 6.50 / 10.45:1) and as icons on the 18% chip mixes above
+       (8.08 / 5.10 / 8.19:1). The e-hub row is the accent's own bright teal — title 6.20:1 on the
+       surface, icon 4.89:1 on the #203330 chip. */
+    --lux-type-electricity-strong: #fcc200;
+    --lux-type-heat-strong: #f279a9;
+    --lux-type-transport-strong: #b1cdfb;
+    --lux-type-ehub-strong: #3aacb1;
 
     /* --- Larger surfaces.
          PORTAL CANVAS: no word sits on it (CompanyPanel puts every text on a card), so it can go deep
