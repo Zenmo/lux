@@ -802,7 +802,7 @@ constructor(
             gridConnections.add(
                 GridConnectionAssetData(
                     id = gc.p_gridConnectionID,
-                    installedPVPower_kW = gc.v_liveAssetsMetaData.totalInstalledPVPower_kW ?: 0.0,
+                    installedPVPower_kW = gc.f_getInstalledPVPower_kW(),
                 ),
             )
         }
