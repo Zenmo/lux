@@ -73,14 +73,7 @@ object ResultsDataMapper {
     )
 
     private fun sankey(dto: SankeyDto?): SankeyTotals = SankeyTotals(
-        selfConsumed_MWh = dto?.selfConsumed_MWh,
-        importElectricity_MWh = dto?.importElectricity_MWh,
-        importMethane_MWh = dto?.importMethane_MWh,
-        importPetroleum_MWh = dto?.importPetroleum_MWh,
-        importHeat_MWh = dto?.importHeat_MWh,
-        importHydrogen_MWh = dto?.importHydrogen_MWh,
-        exportElectricity_MWh = dto?.exportElectricity_MWh,
-        exportHydrogen_MWh = dto?.exportHydrogen_MWh,
+        flows = dto?.flows?.toTypedArray() ?: emptyArray(),
     )
 
     private fun netLoad(dto: NetLoadDto?): NetLoad = NetLoad(

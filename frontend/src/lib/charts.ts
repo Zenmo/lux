@@ -8,6 +8,7 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type { GroupContractDirection, GroupContractValues } from "lux-shared"
+import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
@@ -38,6 +39,8 @@ export interface SankeyData {
     importHydrogen_MWh?: number | null
     exportElectricity_MWh?: number | null
     exportHydrogen_MWh?: number | null
+    flows?: readonly SankeyFlow[] | null
+    nodes?: readonly SankeyNode[] | null
 }
 /** One load-duration curve: sorted kW samples + the hour extent (AnyLogic x-axis) they span. */
 export interface DurationCurve {
@@ -1194,65 +1197,71 @@ export function weekOption(week: WeekSlice | undefined | null) {
     }
 }
 
-// ChartSankey — the whole-area energy flow diagram. An edge is drawn only when its value exceeds a 0.001 MWh
-// threshold; nodes appear only if an edge touches them. Node ids stay English/internal; the displayed name
-// comes from the string table.
-export const SANKEY_NODE = {
-    ownGeneration: "--dv-pv",
-    consumption: "--dv-base",
-    importElectricity: "--dv-cat-2",
-    importGas: "--dv-cat-4",
-    importFuel: "--dv-cat-7",
-    importHeatNet: "--dv-cap",
-    importHydrogen: "--dv-cat-3",
-    exportElectricity: "--dv-cat-1",
-    exportHydrogen: "--dv-cat-3",
-} as const
-const sankeyName = (id: keyof typeof SANKEY_NODE): string =>
-    t(`chart.sankey.${id}` as LabelKey)
+// ChartSankey — the energy flow diagram. The service decides which flows and bars are drawn. Here a bar gets
+// its name, from the string table, and its colour.
+export const SANKEY_NODE: Readonly<
+    Record<SankeyNodeId["name"], { labelKey: LabelKey; colorVar: string }>
+> = {
+    OWN_GENERATION: {
+        labelKey: "chart.sankey.ownGeneration",
+        colorVar: "--dv-pv",
+    },
+    CONSUMPTION: {
+        labelKey: "chart.sankey.consumption",
+        colorVar: "--dv-base",
+    },
+    IMPORT_ELECTRICITY: {
+        labelKey: "chart.sankey.importElectricity",
+        colorVar: "--dv-cat-2",
+    },
+    IMPORT_METHANE: {
+        labelKey: "chart.sankey.importGas",
+        colorVar: "--dv-cat-4",
+    },
+    IMPORT_PETROLEUM_FUEL: {
+        labelKey: "chart.sankey.importFuel",
+        colorVar: "--dv-cat-7",
+    },
+    IMPORT_HEAT: {
+        labelKey: "chart.sankey.importHeatNet",
+        colorVar: "--dv-cap",
+    },
+    IMPORT_HYDROGEN: {
+        labelKey: "chart.sankey.importHydrogen",
+        colorVar: "--dv-cat-3",
+    },
+    EXPORT_ELECTRICITY: {
+        labelKey: "chart.sankey.exportElectricity",
+        colorVar: "--dv-cat-1",
+    },
+    EXPORT_HYDROGEN: {
+        labelKey: "chart.sankey.exportHydrogen",
+        colorVar: "--dv-cat-3",
+    },
+}
+const sankeyName = (id: SankeyNodeId): string =>
+    t(SANKEY_NODE[id.name].labelKey)
 
 export function sankeyOption(sankey: SankeyData | undefined | null) {
-    const data0 = sankey || {}
-    const EPS = 0.001 // only draw a flow above 0.001 MWh
-    // [source, target, value]
-    const candidates: Array<
-        [keyof typeof SANKEY_NODE, keyof typeof SANKEY_NODE, number]
-    > = [
-        ["ownGeneration", "consumption", data0.selfConsumed_MWh ?? 0],
-        ["importElectricity", "consumption", data0.importElectricity_MWh ?? 0],
-        ["importGas", "consumption", data0.importMethane_MWh ?? 0],
-        ["importFuel", "consumption", data0.importPetroleum_MWh ?? 0],
-        ["importHeatNet", "consumption", data0.importHeat_MWh ?? 0],
-        ["importHydrogen", "consumption", data0.importHydrogen_MWh ?? 0],
-        [
-            "ownGeneration",
-            "exportElectricity",
-            data0.exportElectricity_MWh ?? 0,
-        ],
-        ["ownGeneration", "exportHydrogen", data0.exportHydrogen_MWh ?? 0],
-    ]
-    const links = candidates
-        .filter(([, , value]) => value > EPS)
-        .map(([source, target, value]) => ({
-            source: sankeyName(source),
-            target: sankeyName(target),
-            value,
-            srcId: source,
-            tgtId: target,
-        }))
-    const used = new Set<keyof typeof SANKEY_NODE>()
-    for (const link of links) {
-        used.add(link.srcId)
-        used.add(link.tgtId)
+    const flows = sankey?.flows ?? []
+    const links = flows.map((flow) => ({
+        source: sankeyName(flow.source),
+        target: sankeyName(flow.target),
+        value: flow.value_MWh,
+    }))
+    const used = new Set<SankeyNodeId>()
+    for (const flow of flows) {
+        used.add(flow.source)
+        used.add(flow.target)
     }
     // A sink's name sits inside the picture. ECharts labels every node on its right by default, which would put
     // the last column's text off the diagram against the panel edge, where it wraps or clips in a rail this
     // narrow. Nodes that are only ever a target are labelled on their left instead, so both columns read inward.
-    const isSink = (id: keyof typeof SANKEY_NODE): boolean =>
-        links.every((link) => link.srcId !== id)
+    const isSink = (id: SankeyNodeId): boolean =>
+        flows.every((flow) => flow.source !== id)
     const data = [...used].map((id) => ({
         name: sankeyName(id),
-        itemStyle: { color: cssVar(SANKEY_NODE[id]) },
+        itemStyle: { color: cssVar(SANKEY_NODE[id.name].colorVar) },
         ...(isSink(id) ? { label: { position: "left" as const } } : {}),
     }))
     return {
