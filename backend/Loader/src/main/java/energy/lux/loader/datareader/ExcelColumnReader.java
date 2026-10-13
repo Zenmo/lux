@@ -45,7 +45,7 @@ class ExcelColumnReader implements ColumnReader {
         if (headerRow != null) {
             for (int i = 0; i < headerRow.getLastCellNum(); i++) {
                 Cell cell = headerRow.getCell(i);
-                if (cell != null && cell.getCellType() != CellType.BLANK) {
+                if (!ExcelCells.isBlank(cell)) {
                     headerIndex.put(cell.getStringCellValue().trim(), i);
                 }
             }
@@ -72,7 +72,7 @@ class ExcelColumnReader implements ColumnReader {
                 break;
             }
             Cell cell = row.getCell(colIdx);
-            if (cell == null || ExcelCells.shownType(cell) == CellType.BLANK) {
+            if (ExcelCells.isBlank(cell)) {
                 break;
             }
             if (ExcelCells.shownType(cell) != CellType.NUMERIC) {
@@ -94,7 +94,7 @@ class ExcelColumnReader implements ColumnReader {
                 break;
             }
             Cell cell = row.getCell(colIdx);
-            if (cell == null || ExcelCells.shownType(cell) == CellType.BLANK) {
+            if (ExcelCells.isBlank(cell)) {
                 break;
             }
             result.add(ExcelCells.shownText(cell).trim());

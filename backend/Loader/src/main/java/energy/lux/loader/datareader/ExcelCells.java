@@ -43,6 +43,15 @@ final class ExcelCells {
     }
 
     /**
+     * Whether a cell shows nothing: either there is no cell at that place, or the cell is empty.
+     *
+     * <p>A row only holds the cells that were ever filled in, so a reader gets no cell at all for a gap in a row.
+     */
+    static boolean isBlank(Cell cell) {
+        return cell == null || shownType(cell) == CellType.BLANK;
+    }
+
+    /**
      * The text a cell shows. A formula cell gives the text of its result, written the way a plain cell is.
      *
      * <p>A formula that results in a date stops the read. A date is stored as a number, and writing it out the

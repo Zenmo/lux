@@ -50,7 +50,7 @@ class ExcelRowReader implements RowReader {
         if (headerRow != null) {
             for (int i = 0; i < headerRow.getLastCellNum(); i++) {
                 Cell cell = headerRow.getCell(i);
-                if (cell != null && cell.getCellType() != CellType.BLANK) {
+                if (!ExcelCells.isBlank(cell)) {
                     headerIndex.put(cell.getStringCellValue().trim(), i);
                 }
             }
@@ -80,7 +80,7 @@ class ExcelRowReader implements RowReader {
     @Override
     public String getString(String column) {
         Cell c = cell(column);
-        if (c == null || ExcelCells.shownType(c) == CellType.BLANK) {
+        if (ExcelCells.isBlank(c)) {
             return null;
         }
         switch (ExcelCells.shownType(c)) {
@@ -100,7 +100,7 @@ class ExcelRowReader implements RowReader {
     @Override
     public Double getDoubleN(String column) {
         Cell c = cell(column);
-        if (c == null || ExcelCells.shownType(c) == CellType.BLANK) {
+        if (ExcelCells.isBlank(c)) {
             return null;
         }
         if (ExcelCells.shownType(c) == CellType.NUMERIC) {
@@ -140,7 +140,7 @@ class ExcelRowReader implements RowReader {
     @Override
     public Boolean getBooleanN(String column) {
         Cell c = cell(column);
-        if (c == null || ExcelCells.shownType(c) == CellType.BLANK) {
+        if (ExcelCells.isBlank(c)) {
             return null;
         }
         switch (ExcelCells.shownType(c)) {
