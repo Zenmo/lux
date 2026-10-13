@@ -69,7 +69,7 @@ public final class SankeyChart {
      */
     private static double imported_MWh(J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) {
-            return 0;
+            return 0.0;
         }
         return rapidRunData.getTotalImport_MWh(carrier);
     }
@@ -79,7 +79,7 @@ public final class SankeyChart {
      */
     private static double exported_MWh(J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         if (!rapidRunData.activeProductionEnergyCarriers.contains(carrier)) {
-            return 0;
+            return 0.0;
         }
         return rapidRunData.getTotalExport_MWh(carrier);
     }
