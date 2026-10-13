@@ -1,16 +1,16 @@
-package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
+package energy.lux.engine.holonalgorithms;
 
 /**
  * J_Market
  */
-public class J_Market {
+public class J_VirtualMarket {
     private double[] dailyPriceCurve_eurpMWh;
     private double marketFeedback_eurpMWhpkW;
     private double selfConsumptionSaving_eurpMWh;
     private double congestionDeadzone_kW;
     private double congestionFactor_eurpMWhpkW;
 
-    public J_Market(
+    public J_VirtualMarket(
             double[] dailyPriceCurve_eurpMWh,
             double marketFeedback_eurpMWhpkW,
             double selfConsumptionSaving_eurpMWh,

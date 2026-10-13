@@ -1,4 +1,4 @@
-package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
+package energy.lux.engine.holonalgorithms;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -44,7 +44,7 @@ public class J_BatteryScheduler {
     public static double[] scheduleWrapper(
             double[] previousLoadProfile_kW,
             J_VirtualBattery battery,
-            J_Market market,
+            J_VirtualMarket market,
             double timeStep_h,
             double priceSpreadThreshold_eurpMWh,
             boolean separateMarketAndCongestion

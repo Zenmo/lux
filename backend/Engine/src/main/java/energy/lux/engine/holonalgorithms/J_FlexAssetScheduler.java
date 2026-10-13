@@ -1,4 +1,4 @@
-package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
+package energy.lux.engine.holonalgorithms;
 
 import energy.lux.engine.utils.DoubleCompare;
 import java.util.Arrays;
@@ -22,7 +22,7 @@ public class J_FlexAssetScheduler {
             double[] previousLoadProfile_kW,
             J_VirtualFlexAsset asset,
             double work_kWh,
-            J_Market market,
+            J_VirtualMarket market,
             double timeStep_h,
             boolean separateMarketAndCongestion
     ) {
@@ -62,7 +62,7 @@ public class J_FlexAssetScheduler {
             double[] loadProfile_kW,
             J_VirtualFlexAsset asset,
             double workRemaining_kWh,
-            J_Market market,
+            J_VirtualMarket market,
             double timeStep_h,
             double[] localMarginalPriceCurve_eurpMWh
     ) {

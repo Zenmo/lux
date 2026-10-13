@@ -14,6 +14,7 @@ import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.holonalgorithms.*;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
 import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorbatterymanagements.I_AggregatorBatteryManagement;
 import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorchargingmanagements.I_AggregatorChargingManagement;
@@ -295,7 +296,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     allowedOperatingTimes
             );
 
-            J_Market market = new J_Market(
+            J_VirtualMarket market = new J_VirtualMarket(
                     dailyPriceCurve_eurpMWh,
                     marketFeedback_eurpMWhpkW,
                     this.SELFCONSUMPTIONSAVING_EURPMWH,
@@ -342,7 +343,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
                 * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
                 / maxPower_kW;
-        J_Market market = new J_Market(
+        J_VirtualMarket market = new J_VirtualMarket(
                 dailyPriceCurve_eurpMWh,
                 marketFeedback_eurpMWhpkW,
                 this.SELFCONSUMPTIONSAVING_EURPMWH,
@@ -435,7 +436,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
         double marketFeedback_eurpMWhpkW =
                 this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / maxPower_kW;
-        J_Market market = new J_Market(
+        J_VirtualMarket market = new J_VirtualMarket(
                 dailyPriceCurve_eurpMWh,
                 marketFeedback_eurpMWhpkW,
                 this.SELFCONSUMPTIONSAVING_EURPMWH,

@@ -1,4 +1,4 @@
-package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
+package energy.lux.engine.holonalgorithms;
 
 import java.util.Arrays;
 
