@@ -16,7 +16,6 @@ import energy.lux.endpoints.EnergyHubGetEndpoint
 import energy.lux.endpoints.EnergyHubPostEndpoint
 import energy.lux.endpoints.FilterCoopPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
-import energy.lux.endpoints.RapidRunResultEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioSavePostEndpoint
 import energy.lux.endpoints.ScopeEndpoint
@@ -97,7 +96,6 @@ fun createHandler(
         .then(corsFilter)
         .then(
             routes(
-                createSessionSpecificRouteHandler(sessions, RapidRunResultEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
                 DatasetsEndpoint(sessions).route,
                 createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
