@@ -44,16 +44,10 @@ class ResultsDataMapperTest {
         ),
         winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
         sankey = SankeyDto(
-            selfConsumed_MWh = 100.0,
-            importElectricity_MWh = 50.0,
             flows = listOf(
-                SankeyFlowDto(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
-                SankeyFlowDto(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
-            ),
-            nodes = listOf(
-                SankeyNodeDto(node = SankeyNodeId.OWN_GENERATION, total_MWh = 100.0),
-                SankeyNodeDto(node = SankeyNodeId.IMPORT_ELECTRICITY, total_MWh = 50.0),
-                SankeyNodeDto(node = SankeyNodeId.CONSUMPTION, total_MWh = 150.0),
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
+                SankeyFlow(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.EXPORT_ELECTRICITY, value_MWh = 25.0),
             ),
         ),
         netLoad = NetLoadDto(
@@ -120,22 +114,21 @@ class ResultsDataMapperTest {
         assertEquals(listOf(2.5, -1.0), results.yearBalanceDaily_kW.toList())
         assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
         assertNull(results.summerWeek.consumption_kW)
-        assertEquals(100.0, results.sankey.selfConsumed_MWh)
+        assertEquals(fullPayload().sankey?.flows, results.sankey.flows.toList())
+        // The bars and the year totals follow from the flows.
         assertEquals(
             listOf(
-                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
-                SankeyFlow(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
-            ),
-            results.sankey.flows.toList(),
-        )
-        assertEquals(
-            listOf(
-                SankeyNode(node = SankeyNodeId.OWN_GENERATION, total_MWh = 100.0),
+                SankeyNode(node = SankeyNodeId.OWN_GENERATION, total_MWh = 125.0),
                 SankeyNode(node = SankeyNodeId.IMPORT_ELECTRICITY, total_MWh = 50.0),
                 SankeyNode(node = SankeyNodeId.CONSUMPTION, total_MWh = 150.0),
+                SankeyNode(node = SankeyNodeId.EXPORT_ELECTRICITY, total_MWh = 25.0),
             ),
             results.sankey.nodes.toList(),
         )
+        assertEquals(100.0, results.sankey.selfConsumed_MWh)
+        assertEquals(50.0, results.sankey.importElectricity_MWh)
+        assertEquals(25.0, results.sankey.exportElectricity_MWh)
+        assertNull(results.sankey.importMethane_MWh)
         assertEquals(listOf(9.0, 1.0, -2.0), results.netLoad.total.kW?.toList())
         assertEquals(8759.75, results.netLoad.total.hours)
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)

@@ -257,17 +257,37 @@ data class WeekFlow(
 @JsExport
 @Serializable
 data class SankeyTotals(
-    val selfConsumed_MWh: Double? = null,
-    val importElectricity_MWh: Double? = null,
-    val importMethane_MWh: Double? = null,
-    val importPetroleum_MWh: Double? = null,
-    val importHeat_MWh: Double? = null,
-    val importHydrogen_MWh: Double? = null,
-    val exportElectricity_MWh: Double? = null,
-    val exportHydrogen_MWh: Double? = null,
     val flows: Array<SankeyFlow> = emptyArray(),
-    val nodes: Array<SankeyNode> = emptyArray(),
-)
+) {
+    /** Every bar that has a flow, with the sum of its flows, in the order the chart lists the bars. */
+    val nodes: Array<SankeyNode>
+        get() = SankeyNodeId.entries.mapNotNull { node ->
+            val flowsOfNode = flows.filter { it.source == node || it.target == node }
+            if (flowsOfNode.isEmpty()) null else SankeyNode(node, flowsOfNode.sumOf { it.value_MWh })
+        }.toTypedArray()
+
+    // The Totalen chart still reads these year totals. Each of them is one flow of this chart, so it is
+    // looked up in the flows and not sent a second time.
+    val selfConsumed_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.OWN_GENERATION, SankeyNodeId.CONSUMPTION)
+    val importElectricity_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION)
+    val importMethane_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_METHANE, SankeyNodeId.CONSUMPTION)
+    val importPetroleum_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_PETROLEUM_FUEL, SankeyNodeId.CONSUMPTION)
+    val importHeat_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_HEAT, SankeyNodeId.CONSUMPTION)
+    val importHydrogen_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_HYDROGEN, SankeyNodeId.CONSUMPTION)
+    val exportElectricity_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_ELECTRICITY)
+    val exportHydrogen_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_HYDROGEN)
+
+    private fun flow_MWh(source: SankeyNodeId, target: SankeyNodeId): Double? =
+        flows.find { it.source == source && it.target == target }?.value_MWh
+}
 
 @JsExport
 @Serializable

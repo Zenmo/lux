@@ -1,15 +1,12 @@
 package energy.lux.uiservices.charts;
 
 import energy.lux.dto.SankeyDto;
-import energy.lux.dto.SankeyFlowDto;
-import energy.lux.dto.SankeyNodeDto;
+import energy.lux.dto.SankeyFlow;
 import energy.lux.dto.SankeyNodeId;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The numbers of the Sankey chart, the picture of the energy flows: where the energy of a scope comes from in
@@ -40,7 +37,7 @@ public final class SankeyChart {
 
         // What the scope generates itself is used by the scope or fed back in. The rest of what it uses is
         // taken from the grid.
-        List<SankeyFlowDto> flows = new ArrayList<>();
+        List<SankeyFlow> flows = new ArrayList<>();
         addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.CONSUMPTION, selfConsumed_MWh);
         addFlow(flows, SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION, importElectricity_MWh);
         addFlow(flows, SankeyNodeId.IMPORT_METHANE, SankeyNodeId.CONSUMPTION, importMethane_MWh);
@@ -50,18 +47,7 @@ public final class SankeyChart {
         addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_ELECTRICITY, exportElectricity_MWh);
         addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_HYDROGEN, exportHydrogen_MWh);
 
-        return new SankeyDto(
-                finiteOrNull(selfConsumed_MWh),
-                finiteOrNull(importElectricity_MWh),
-                finiteOrNull(importMethane_MWh),
-                finiteOrNull(importPetroleum_MWh),
-                finiteOrNull(importHeat_MWh),
-                finiteOrNull(importHydrogen_MWh),
-                finiteOrNull(exportElectricity_MWh),
-                finiteOrNull(exportHydrogen_MWh),
-                flows,
-                nodesOf(flows)
-        );
+        return new SankeyDto(flows);
     }
 
     /**
@@ -84,27 +70,9 @@ public final class SankeyChart {
         return rapidRunData.getTotalExport_MWh(carrier);
     }
 
-    private static void addFlow(List<SankeyFlowDto> flows, SankeyNodeId source, SankeyNodeId target, double value_MWh) {
+    private static void addFlow(List<SankeyFlow> flows, SankeyNodeId source, SankeyNodeId target, double value_MWh) {
         if (value_MWh > SMALLEST_FLOW_MWH) {
-            flows.add(new SankeyFlowDto(source, target, value_MWh));
+            flows.add(new SankeyFlow(source, target, value_MWh));
         }
-    }
-
-    /**
-     * Every bar that has a flow, with the sum of its flows, in the order the chart lists the bars.
-     */
-    private static List<SankeyNodeDto> nodesOf(List<SankeyFlowDto> flows) {
-        Map<SankeyNodeId, Double> totals_MWh = new EnumMap<>(SankeyNodeId.class);
-        for (SankeyFlowDto flow : flows) {
-            totals_MWh.merge(flow.getSource(), flow.getValue_MWh(), Double::sum);
-            totals_MWh.merge(flow.getTarget(), flow.getValue_MWh(), Double::sum);
-        }
-        List<SankeyNodeDto> nodes = new ArrayList<>();
-        totals_MWh.forEach((node, total_MWh) -> nodes.add(new SankeyNodeDto(node, total_MWh)));
-        return nodes;
-    }
-
-    private static Double finiteOrNull(double value) {
-        return Double.isFinite(value) ? value : null;
     }
 }

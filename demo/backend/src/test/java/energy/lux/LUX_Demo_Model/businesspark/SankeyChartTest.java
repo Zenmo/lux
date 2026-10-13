@@ -6,11 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.ResultsData;
-import energy.lux.dto.SankeyDto;
 import energy.lux.dto.SankeyFlow;
-import energy.lux.dto.SankeyFlowDto;
 import energy.lux.dto.SankeyNode;
-import energy.lux.dto.SankeyNodeDto;
 import energy.lux.dto.SankeyNodeId;
 import energy.lux.dto.SankeyTotals;
 import energy.lux.engine.EnergyModel;
@@ -64,7 +61,7 @@ public class SankeyChartTest {
 
     @Test
     void theAreaGetsItsOwnGenerationWhatItTakesFromTheGridAndWhatItFeedsBackIn() {
-        SankeyDto chart = SankeyChart.of(energyModel.getRapidRunData());
+        SankeyTotals chart = chartOf(energyModel.getRapidRunData());
 
         assertEquals(
                 List.of(
@@ -74,7 +71,7 @@ public class SankeyChartTest {
                         "IMPORT_PETROLEUM_FUEL > CONSUMPTION",
                         "OWN_GENERATION > EXPORT_ELECTRICITY"
                 ),
-                chart.getFlows().stream().map(SankeyChartTest::nameOf).toList()
+                Arrays.stream(chart.getFlows()).map(SankeyChartTest::nameOf).toList()
         );
         assertEquals(
                 List.of(
@@ -85,7 +82,7 @@ public class SankeyChartTest {
                         SankeyNodeId.CONSUMPTION,
                         SankeyNodeId.EXPORT_ELECTRICITY
                 ),
-                chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
+                barsOf(chart)
         );
     }
 
@@ -100,10 +97,10 @@ public class SankeyChartTest {
 
     @Test
     void everyBarIsTheSumOfItsFlows() {
-        assertBarsAddUp("area", SankeyChart.of(energyModel.getRapidRunData()));
+        assertBarsAddUp("area", chartOf(energyModel.getRapidRunData()));
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
-            assertBarsAddUp(gridConnection.p_gridConnectionID, SankeyChart.of(gridConnection.getRapidRunData()));
+            assertBarsAddUp(gridConnection.p_gridConnectionID, chartOf(gridConnection.getRapidRunData()));
         }
     }
 
@@ -121,9 +118,7 @@ public class SankeyChartTest {
         }
         assertNotNull(onlyTakes, "the demo needs a connection that generates nothing itself");
 
-        SankeyDto chart = SankeyChart.of(onlyTakes.getRapidRunData());
-
-        List<SankeyNodeId> bars = chart.getNodes().stream().map(SankeyNodeDto::getNode).toList();
+        List<SankeyNodeId> bars = barsOf(chartOf(onlyTakes.getRapidRunData()));
         assertFalse(bars.contains(SankeyNodeId.OWN_GENERATION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
         assertTrue(bars.contains(SankeyNodeId.CONSUMPTION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
     }
@@ -139,11 +134,11 @@ public class SankeyChartTest {
         assertEquals(3, companies.size(), "the demo needs three active companies");
 
         assertCarries(
-                SankeyChart.of(energyModel.getRapidRunData()),
+                chartOf(energyModel.getRapidRunData()),
                 session.getResultsData(ResultsScopeRequest.Model.INSTANCE)
         );
         assertCarries(
-                SankeyChart.of(companies.get(0).getRapidRunData()),
+                chartOf(companies.get(0).getRapidRunData()),
                 session.getResultsData(new ResultsScopeRequest.Connection(companies.get(0).p_gridConnectionID))
         );
         ResultsData ofGroup = session.getResultsData(new ResultsScopeRequest.Coop(
@@ -152,7 +147,7 @@ public class SankeyChartTest {
         ));
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(companies), energyModel.p_timeParameters, "test group");
         try {
-            assertCarries(SankeyChart.of(group.v_rapidRunData), ofGroup);
+            assertCarries(chartOf(group.v_rapidRunData), ofGroup);
         } finally {
             energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
@@ -161,15 +156,24 @@ public class SankeyChartTest {
 
     // ------------------------------------------------------------------ helpers
 
+    /** The chart as the results carry it: its flows, and the bars that follow from them. */
+    private static SankeyTotals chartOf(J_RapidRunData yearResults) {
+        return new SankeyTotals(SankeyChart.of(yearResults).getFlows().toArray(new SankeyFlow[0]));
+    }
+
+    private static List<SankeyNodeId> barsOf(SankeyTotals chart) {
+        return Arrays.stream(chart.getNodes()).map(SankeyNode::getNode).toList();
+    }
+
     private static void assertFlowsAreYearTotals(String scope, J_RapidRunData yearResults) {
-        for (SankeyFlowDto flow : SankeyChart.of(yearResults).getFlows()) {
+        for (SankeyFlow flow : SankeyChart.of(yearResults).getFlows()) {
             assertEquals(yearTotalOf(yearResults, flow), flow.getValue_MWh(), 0.0, scope + ": " + nameOf(flow));
             assertTrue(flow.getValue_MWh() > ONE_KILOWATT_HOUR_MWH, scope + ": " + nameOf(flow) + " is drawn");
         }
     }
 
     /** The model's own year total behind a flow, found from the names of the two bars it runs between. */
-    private static double yearTotalOf(J_RapidRunData yearResults, SankeyFlowDto flow) {
+    private static double yearTotalOf(J_RapidRunData yearResults, SankeyFlow flow) {
         String source = flow.getSource().name();
         String target = flow.getTarget().name();
         if (source.startsWith("IMPORT_")) {
@@ -182,11 +186,11 @@ public class SankeyChartTest {
         return yearResults.getTotalEnergySelfConsumed_MWh();
     }
 
-    private static void assertBarsAddUp(String scope, SankeyDto chart) {
-        for (SankeyNodeDto node : chart.getNodes()) {
+    private static void assertBarsAddUp(String scope, SankeyTotals chart) {
+        for (SankeyNode node : chart.getNodes()) {
             double sumOfFlows_MWh = 0;
             int flows = 0;
-            for (SankeyFlowDto flow : chart.getFlows()) {
+            for (SankeyFlow flow : chart.getFlows()) {
                 if (node.getNode() == flow.getSource() || node.getNode() == flow.getTarget()) {
                     sumOfFlows_MWh += flow.getValue_MWh();
                     flows++;
@@ -195,32 +199,19 @@ public class SankeyChartTest {
             assertTrue(flows > 0, scope + ": " + node.getNode() + " has a flow");
             assertEquals(sumOfFlows_MWh, node.getTotal_MWh(), sumOfFlows_MWh * ROUNDING, scope + ": " + node.getNode());
         }
-        List<SankeyNodeId> bars = chart.getNodes().stream().map(SankeyNodeDto::getNode).toList();
-        for (SankeyFlowDto flow : chart.getFlows()) {
+        List<SankeyNodeId> bars = barsOf(chart);
+        for (SankeyFlow flow : chart.getFlows()) {
             assertTrue(bars.contains(flow.getSource()) && bars.contains(flow.getTarget()), scope + ": " + nameOf(flow));
         }
     }
 
-    /** The results answer holds the same flows and bars, in the same order, as the chart worked out here. */
-    private static void assertCarries(SankeyDto chart, ResultsData results) {
-        SankeyTotals served = results.getSankey();
-        assertFalse(chart.getFlows().isEmpty(), "the chart has flows");
-        assertEquals(
-                chart.getFlows().stream()
-                        .map(flow -> new SankeyFlow(flow.getSource(), flow.getTarget(), flow.getValue_MWh()))
-                        .toList(),
-                Arrays.asList(served.getFlows())
-        );
-        assertEquals(
-                chart.getNodes().stream().map(node -> new SankeyNode(node.getNode(), node.getTotal_MWh())).toList(),
-                Arrays.asList(served.getNodes())
-        );
-        assertEquals(chart.getSelfConsumed_MWh(), served.getSelfConsumed_MWh());
-        assertEquals(chart.getImportElectricity_MWh(), served.getImportElectricity_MWh());
-        assertEquals(chart.getExportElectricity_MWh(), served.getExportElectricity_MWh());
+    /** The results answer holds the same flows, in the same order, as the chart worked out here. */
+    private static void assertCarries(SankeyTotals chart, ResultsData results) {
+        assertTrue(chart.getFlows().length > 0, "the chart has flows");
+        assertEquals(Arrays.asList(chart.getFlows()), Arrays.asList(results.getSankey().getFlows()));
     }
 
-    private static String nameOf(SankeyFlowDto flow) {
+    private static String nameOf(SankeyFlow flow) {
         return flow.getSource() + " > " + flow.getTarget();
     }
 }

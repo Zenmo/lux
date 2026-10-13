@@ -1,11 +1,12 @@
 package energy.lux.uiservices.charts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-import energy.lux.dto.SankeyDto;
-import energy.lux.dto.SankeyFlowDto;
-import energy.lux.dto.SankeyNodeDto;
+import energy.lux.dto.SankeyFlow;
+import energy.lux.dto.SankeyNode;
 import energy.lux.dto.SankeyNodeId;
+import energy.lux.dto.SankeyTotals;
 import energy.lux.engine.dataclasses.J_AssetsMetaData;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
@@ -13,6 +14,7 @@ import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,7 @@ public class SankeyChartTest {
         // The scope uses 4.8 MWh, so 2.16 MWh of it is its own generation.
         addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 200);
 
-        SankeyDto chart = SankeyChart.of(yearResults);
+        SankeyTotals chart = chartOf(yearResults);
 
         assertEquals(
                 List.of(
@@ -49,7 +51,7 @@ public class SankeyChartTest {
                         "IMPORT_METHANE > CONSUMPTION",
                         "OWN_GENERATION > EXPORT_ELECTRICITY"
                 ),
-                chart.getFlows().stream().map(flow -> flow.getSource() + " > " + flow.getTarget()).toList()
+                flowsOf(chart)
         );
         assertFlows(chart, 2.16, 2.4, 0.24, 1.2);
         assertEquals(
@@ -60,7 +62,7 @@ public class SankeyChartTest {
                         SankeyNodeId.CONSUMPTION,
                         SankeyNodeId.EXPORT_ELECTRICITY
                 ),
-                chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
+                barsOf(chart)
         );
         assertNodes(chart, 2.16 + 1.2, 2.4, 0.24, 2.16 + 2.4 + 0.24, 1.2);
     }
@@ -78,23 +80,17 @@ public class SankeyChartTest {
         addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 100);
         addHour(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 0.5);
 
-        SankeyDto chart = SankeyChart.of(yearResults);
+        SankeyTotals chart = chartOf(yearResults);
 
-        assertEquals(0.0005, chart.getImportMethane_MWh(), ROUNDING);
-        assertEquals(
-                List.of("IMPORT_ELECTRICITY > CONSUMPTION"),
-                chart.getFlows().stream().map(flow -> flow.getSource() + " > " + flow.getTarget()).toList()
-        );
-        assertEquals(
-                List.of(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION),
-                chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
-        );
+        assertNull(chart.getImportMethane_MWh());
+        assertEquals(List.of("IMPORT_ELECTRICITY > CONSUMPTION"), flowsOf(chart));
+        assertEquals(List.of(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION), barsOf(chart));
         assertNodes(chart, 2.4, 2.4);
     }
 
     /**
-     * Hydrogen is produced here and not used. What the balance shows as taken does not count as import, and a
-     * carrier the scope does not have at all counts as zero.
+     * Hydrogen is produced here and not used. What the balance shows as taken does not count as import, and
+     * neither does a carrier the scope does not have at all.
      */
     @Test
     void aCarrierTheScopeDoesNotUseIsNotTakenFromTheGrid() {
@@ -109,14 +105,14 @@ public class SankeyChartTest {
         addDay(hydrogen, -30);
         addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 100);
 
-        SankeyDto chart = SankeyChart.of(yearResults);
+        SankeyTotals chart = chartOf(yearResults);
 
-        assertEquals(0.0, chart.getImportHydrogen_MWh());
-        assertEquals(0.0, chart.getImportMethane_MWh());
+        assertNull(chart.getImportHydrogen_MWh());
+        assertNull(chart.getImportMethane_MWh());
         assertEquals(0.72, chart.getExportHydrogen_MWh(), ROUNDING);
         assertEquals(
                 List.of("IMPORT_ELECTRICITY > CONSUMPTION", "OWN_GENERATION > EXPORT_HYDROGEN"),
-                chart.getFlows().stream().map(flow -> flow.getSource() + " > " + flow.getTarget()).toList()
+                flowsOf(chart)
         );
         assertFlows(chart, 2.4, 0.72);
         assertEquals(
@@ -126,7 +122,7 @@ public class SankeyChartTest {
                         SankeyNodeId.CONSUMPTION,
                         SankeyNodeId.EXPORT_HYDROGEN
                 ),
-                chart.getNodes().stream().map(SankeyNodeDto::getNode).toList()
+                barsOf(chart)
         );
         assertNodes(chart, 0.72, 2.4, 2.4, 0.72);
     }
@@ -162,20 +158,33 @@ public class SankeyChartTest {
         accumulator.addStep(power_kW);
     }
 
-    private static void assertFlows(SankeyDto chart, double... expected_MWh) {
-        List<SankeyFlowDto> flows = chart.getFlows();
-        assertEquals(expected_MWh.length, flows.size());
+    /** The chart as the results carry it: its flows, and the bars and year totals that follow from them. */
+    private static SankeyTotals chartOf(J_RapidRunData yearResults) {
+        return new SankeyTotals(SankeyChart.of(yearResults).getFlows().toArray(new SankeyFlow[0]));
+    }
+
+    private static List<String> flowsOf(SankeyTotals chart) {
+        return Arrays.stream(chart.getFlows()).map(flow -> flow.getSource() + " > " + flow.getTarget()).toList();
+    }
+
+    private static List<SankeyNodeId> barsOf(SankeyTotals chart) {
+        return Arrays.stream(chart.getNodes()).map(SankeyNode::getNode).toList();
+    }
+
+    private static void assertFlows(SankeyTotals chart, double... expected_MWh) {
+        SankeyFlow[] flows = chart.getFlows();
+        assertEquals(expected_MWh.length, flows.length);
         for (int index = 0; index < expected_MWh.length; index++) {
-            SankeyFlowDto flow = flows.get(index);
+            SankeyFlow flow = flows[index];
             assertEquals(expected_MWh[index], flow.getValue_MWh(), ROUNDING, flow.getSource() + " > " + flow.getTarget());
         }
     }
 
-    private static void assertNodes(SankeyDto chart, double... expected_MWh) {
-        List<SankeyNodeDto> nodes = chart.getNodes();
-        assertEquals(expected_MWh.length, nodes.size());
+    private static void assertNodes(SankeyTotals chart, double... expected_MWh) {
+        SankeyNode[] nodes = chart.getNodes();
+        assertEquals(expected_MWh.length, nodes.length);
         for (int index = 0; index < expected_MWh.length; index++) {
-            assertEquals(expected_MWh[index], nodes.get(index).getTotal_MWh(), ROUNDING, nodes.get(index).getNode().name());
+            assertEquals(expected_MWh[index], nodes[index].getTotal_MWh(), ROUNDING, nodes[index].getNode().name());
         }
     }
 }
