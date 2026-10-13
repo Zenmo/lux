@@ -482,7 +482,10 @@
     function clearMapSelection() {
         buildingSel = null
         selectedGcId = null
-        scopeSel = null
+        // During a hub session the results scope stays put until finalize moves it.
+        if (ehubState.phase === "IDLE") {
+            scopeSel = null
+        }
     }
 
     // DEFAULT mode: grid node wins over building (same order as f_selectGISRegion), then building, then a bare
@@ -1090,6 +1093,7 @@
             loopOf: ringOfConn,
             geoIds,
             regionOf,
+            installedPVOf: installedPV.ofConnection,
         }),
     )
     const gridLoopIds = $derived(new Set<string>(ringNodeIds.map(String)))
@@ -1264,7 +1268,9 @@
         manualPicksAtStart = null
         manualPick = null
         filterError = null
-        if (scopeSel?.kind === "selection") {
+        // Same freeze as clearMapSelection. From exitEnergyHub the phase is already IDLE, so the
+        // column does return to the area there.
+        if (scopeSel?.kind === "selection" && ehubState.phase === "IDLE") {
             scopeSel = null
             selectedGcId = null
         }
@@ -1574,10 +1580,10 @@
     // A filter scopes the RESULTS only. The rail keeps reading the whole area, because a filter is a way of
     // looking at the model rather than of editing part of it — unlike a hub, which narrows both.
     //
-    // Skipped while a hub is ACTIVE: there the results column belongs to the hub, and opening the filter
-    // to look at something on the map must not quietly replace what it is showing (#155).
+    // Skipped while a hub is not IDLE. ACTIVE: the results column belongs to the hub (#155). SELECTING: the
+    // filter is the member picker, and the results stay frozen until finalize, not updated per pick.
     $effect(() => {
-        if (!filterOpen || ehubState.phase === "ACTIVE") {
+        if (!filterOpen || ehubState.phase !== "IDLE") {
             return
         }
         const ids = selectionIds
@@ -2151,7 +2157,7 @@
         if (ehubState.members.length === 0) {
             return []
         }
-        const pandIds = new Set()
+        const pandIds = new Set<string>()
         for (const id of ehubState.members) {
             const buildingId = engineBuildingOf.get(id)
             if (buildingId) {
@@ -2205,12 +2211,16 @@
     const selectedNodeId = $derived(
         scopeSel?.type === "node" ? scopeSel.id : null,
     )
+    // A standing hub's members, for MapView's cut: only these stay on the map, even during the NFATO pick.
+    const mapHub = $derived(
+        ehubState.phase === "ACTIVE"
+            ? { pandids: ehubPandIds, gcIds: ehubState.members }
+            : null,
+    )
     // The hub branches read `phase`, not `open`: a configured hub keeps its members coloured while the
     // rail shows another type's sliders (#155 — "the selection coloring should not disappear").
-    // The members branch carries kind: 'hub' — a MODE, not a pick — so MapView paints them in the
-    // hub's own teal (--lux-map-hub), dims every non-member to a ghost (the spotlight), and the legend's
-    // selection row says "Energiehub" instead of "Selectie". The NFATO pick above stays an ordinary
-    // selection: it is a live click-pick of two connections, exactly like a filter pick.
+    // kind: 'hub' paints the members in the hub teal and labels the legend row "Energiehub". The NFATO
+    // pick above stays an ordinary selection, like a filter pick.
     const mapSelectionScope = $derived(
         ehubState.open && nfatoIds.length
             ? {
@@ -2225,7 +2235,7 @@
                     pandids: ehubPandIds,
                     gcIds: ehubState.members,
                     activeGcId: null,
-                    // Only a standing hub is the mode; while picking, the rest of the map must stay clickable.
+                    // Only a standing hub; while picking members they are an ordinary selection.
                     kind: ehubState.phase === "ACTIVE" ? "hub" : undefined,
                 }
               : filterOpen && (selectionIds.length || shownManualPick)
@@ -3156,6 +3166,7 @@
             onbackground={onMapBackground}
             {overlayPaint}
             selection={mapSelection}
+            hub={mapHub}
             drawing={customGcDrawing}
         />
     </div>

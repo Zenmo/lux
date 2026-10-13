@@ -532,8 +532,8 @@ export const LABELS = {
         en: "With solar panels",
     },
     "filter.option.hasPv.note": {
-        nl: "AFGELEID: de engine test op een actieve PV-assetstroom; hier op jaaropwek > 0. De tweede helft van de test — de slider-zonneparken buiten de selectie houden — is wél exact: isSliderGC en het ontbreken van een GIS-object komen sinds G3-U6/U5 uit de engine.",
-        en: "DERIVED: the engine tests for an active PV asset flow; here it tests annual generation > 0. The second half of the test — keeping the slider solar farms out of the selection — IS exact: isSliderGC and the absence of a GIS object have come from the engine since G3-U6/U5.",
+        nl: "EXACT: geïnstalleerd PV-vermogen > 0, per aansluiting uit /assets. De GIS-check houdt de slider-zonneparken buiten de selectie.",
+        en: "EXACT: installed PV capacity > 0, per connection from /assets. The GIS check keeps the slider solar farms out of the selection.",
     },
     /** remake — OL_FilterOptionsGC.HAS_TRANSPORT */
     "filter.option.hasTransport": {

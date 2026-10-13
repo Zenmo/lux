@@ -20,13 +20,14 @@
 </aside>
 
 <style>
-    /* The same band the selection banner wears, docked at its edge so the eye stays put when the
-       hub lands. accent-fill + on-accent are the same hex in either theme (4.86:1), so it reads
-       identically light and dark. */
+    /* Centred under the top bar: the hub is a state of the whole screen. --lux-header-offset
+       already clears the Calculate bar. accent-fill + on-accent are the same hex in both themes
+       (4.86:1). */
     .eha {
         position: fixed;
         top: var(--lux-header-offset);
-        left: var(--lux-space-3);
+        left: 50%;
+        transform: translateX(-50%);
         z-index: 26;
         display: flex;
         flex-direction: column;
@@ -36,18 +37,8 @@
         border-radius: var(--lux-radius-md);
         background: color-mix(in srgb, var(--lux-accent-fill) 94%, transparent);
         backdrop-filter: blur(8px);
-        /* The clicks it would swallow belong to the map: the capacity-sharing pick works this corner. */
+        /* Clicks go through to the map: the capacity-sharing pick needs them. */
         pointer-events: none;
-    }
-    /* Level with the selection banner's docked edge, by the same formula. The filter button that
-       sits left of it is hidden while a hub stands, so the corner is free. */
-    @media (min-width: 1024px) {
-        .eha {
-            left: calc(
-                var(--lux-dock-left-clear) + var(--lux-map-control) +
-                    var(--lux-zone-gap)
-            );
-        }
     }
 
     .eha__title {
