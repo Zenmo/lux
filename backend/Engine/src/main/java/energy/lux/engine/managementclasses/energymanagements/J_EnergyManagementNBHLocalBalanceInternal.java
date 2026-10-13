@@ -266,16 +266,8 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
 
                 if (!tripsInHorizon.isEmpty()) {
                     J_ActivityTrackerTrips.TripRecord first = tripsInHorizon.get(0);
-                    double firstStart_h = toAbsoluteTime_h(first.startTime_h(), horizonStart_h);
-                    if (firstStart_h > horizonStart_h) {
-                        firstStart_h -= 168.0;
-                    }
-
-                    double firstDuration_h = first.endTime_h() - first.startTime_h();
-                    if (firstDuration_h < 0) {
-                        firstDuration_h += 168.0;
-                    }
-                    double firstEnd_h = firstStart_h + firstDuration_h;
+                    double firstStart_h = first.startTime_h();
+                    double firstEnd_h = first.endTime_h();
 
                     if (firstStart_h <= horizonStart_h && firstEnd_h > horizonStart_h) {
                         windowStart_h = firstEnd_h;
@@ -328,7 +320,7 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                         break;
                     }
 
-                    double leaveTime_h = toAbsoluteTime_h(trip.startTime_h(), horizonStart_h);
+                    double leaveTime_h = trip.startTime_h();
                     if (leaveTime_h <= windowStart_h) {
                         continue;
                     }
@@ -376,11 +368,7 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                             ) - tripEnergy_kWh
                     );
 
-                    double tripDuration_h = trip.endTime_h() - trip.startTime_h();
-                    if (tripDuration_h < 0) {
-                        tripDuration_h += 168.0;
-                    }
-                    windowStart_h = leaveTime_h + tripDuration_h;
+                    windowStart_h = trip.endTime_h();
                 }
             }
 
@@ -583,15 +571,6 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
         return chargingSetpointArray_kW;
     }
 
-    private double toAbsoluteTime_h(double weekClockTime_h, double referenceTime_h) {
-        double timeSinceWeekStart_h = (referenceTime_h + (timeParameters.getDayOfWeek1jan() - 1) * 24.0) % (7 * 24);
-        double weekStartOffset_h = referenceTime_h - timeSinceWeekStart_h;
-        double absolute_h = weekClockTime_h + weekStartOffset_h;
-        while (absolute_h < referenceTime_h) {
-            absolute_h += 168.0;
-        }
-        return absolute_h;
-    }
 
     private int[] eligibleSteps(
             double windowStart_h,

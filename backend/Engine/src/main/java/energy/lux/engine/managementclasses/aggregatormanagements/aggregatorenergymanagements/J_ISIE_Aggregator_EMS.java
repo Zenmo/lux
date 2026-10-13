@@ -1,0 +1,854 @@
+package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
+
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+import static java.lang.Math.*;
+
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
+import energy.lux.engine.J_ProfilePointer;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.actors.EnergyCoop;
+import energy.lux.engine.dataclasses.J_HeatingPreferences;
+import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.energyassets.*;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.holonalgorithms.*;
+import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
+import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorbatterymanagements.I_AggregatorBatteryManagement;
+import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorchargingmanagements.I_AggregatorChargingManagement;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementExternalSetpoint;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargePoint;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementExternalSetpoint;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementSimple;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingFunctionLibrary;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementPIcontrol;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementPIcontrolHybridHeatpump;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.engine.utils.DoubleCompare;
+import java.util.*;
+import org.apache.commons.lang3.tuple.Pair;
+import org.apache.commons.lang3.tuple.Triple;
+
+/**
+ * J_ISIE_Aggregator_EMS
+ */
+public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
+    private EnergyCoop energyCoop;
+    private J_TimeParameters timeParameters;
+
+    // Inherent asset management that the EMS handles itself
+    List<Class<? extends I_AggregatorAssetManagement>> internalAggregatorAssetManagements = new ArrayList<>(
+            Arrays.asList(I_AggregatorChargingManagement.class, I_AggregatorBatteryManagement.class)
+    );
+    List<Class<? extends I_AggregatorAssetManagement>> supportedExternalAggregatorAssetManagements = new ArrayList<>();
+    Map<Class<? extends I_AggregatorAssetManagement>, I_AggregatorAssetManagement> activeExternalAggregatorAssetManagements =
+            new HashMap<>();
+
+    // Changing this requires updating the trip tracker
+    private final double FORECAST_TIME_H = 24.0;
+    private final int TIMESTEPS_IN_FORECAST = 96;
+
+    // The (for now hardcoded) values of the national energy system. The market feedback parameters are based on these.
+    private double NATIONAL_PRICE_ELASTICITY_EURPMWHPGW = 5.0;
+    private double NATIONAL_COMMUTER_EV_POWER_GW = 33.0;
+    private double NATIONAL_NON_COMMUTER_EV_POWER_GW = 22.0;
+    private double NATIONAL_HEATPUMP_POWER_GW = 8.0;
+    private double NATIONAL_BATTERY_POWER_GW = 20.0;
+
+    private int POWERSTEPS_NR = 20;
+
+    private double SELFCONSUMPTIONSAVING_EURPMWH = 0.0;
+    private double CONGESTIONFACTOR_EURPMWHPKW = 1000.0;
+    private double CONGESTIONDEADZONE_FR = 0.9;
+    private double congestionDeadzone_kW;
+
+    private double PRICE_SPREAD_THRESHOLD_EURPMWH = 10.0;
+    private boolean SEPERATE_MARKET_AND_CONGESTION = true;
+
+    // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
+    private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
+    // GridConnection ID to the (24 hour) battery profile. Supports only one battery per GC.
+    private Map<String, double[]> batteryProfilesMap = new HashMap<String, double[]>();
+
+    private static final long SCHEDULE_SEED = 20260916L;
+    private Random scheduleRandom = new Random(SCHEDULE_SEED);
+
+    // Stored
+    private Random scheduleRandomStored;
+    private Map<String, double[]> evProfilesMapStored;
+    private Map<String, double[]> batteryProfilesMapStored;
+
+    /**
+     * Empty constructor for serialization
+     */
+    public J_ISIE_Aggregator_EMS() {
+    }
+
+    /**
+     * Default constructor
+     */
+    public J_ISIE_Aggregator_EMS(EnergyCoop energyCoop, J_TimeParameters timeParameters) {
+        this.energyCoop = energyCoop;
+        EnergyModel energyModel = energyCoop.energyModel;
+        this.timeParameters = timeParameters;
+        if (energyCoop.f_getAllChildMemberGridConnections().size() > 0) {
+            String parentNodeId = energyCoop.f_getAllChildMemberGridConnections().get(0).p_parentNodeElectricID;
+            GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(parentNodeId));
+            if (gn != null) {
+                this.congestionDeadzone_kW = this.CONGESTIONDEADZONE_FR * gn.p_capacity_kW;
+            }
+        }
+    }
+
+    private record EnergyPosition(double[] load_kW, double[] marketPriceCurve_eurpMWh) {}
+
+    public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
+        this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
+    }
+
+    /**
+     * Makes the schedule at the start of the simulation and every day one timestep before midnight, and executes it.
+     * Before the first schedule the assets have no defined behaviour; the external setpoint asset managements operate
+     * them in that first timestep (with powerFraction 0 by default).
+     */
+    public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
+        double timeAtStartForecast_h;
+        if (timeVariables.getT_h() == 0.0) {
+            timeAtStartForecast_h = 0.0;
+            this.evProfilesMap.clear();
+            this.createFlexAssetSchedules(timeAtStartForecast_h);
+        } else if (DoubleCompare.equals(timeVariables.getTimeOfDay_h(), 24.0 - this.timeParameters.getTimeStep_h())) {
+            timeAtStartForecast_h = timeVariables.getT_h() + this.timeParameters.getTimeStep_h();
+            this.evProfilesMap.clear();
+            this.createFlexAssetSchedules(timeAtStartForecast_h);
+        }
+
+        int timeStepOfToday = (roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h()) + 1)
+                % this.TIMESTEPS_IN_FORECAST;
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            // EVs
+            if (gc.c_electricVehicles.size() > 0) {
+                if (gc.f_getChargingManagement() instanceof J_ChargingManagementExternalSetpoint chargingManagement) {
+                    J_ChargePoint chargePoint = gc.f_getChargePoint();
+                    // Only while the vehicle is at the GC, not on a trip
+                    if (chargePoint.getCurrentActiveChargingRequests().size() > 0) {
+                        I_ChargingRequest chargingRequest = chargePoint.getCurrentActiveChargingRequests().get(0);
+                        double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
+                        Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
+                        chargingSetpoints.put(chargingRequest, evProfile_kW[timeStepOfToday]);
+                        chargingManagement.setChargingSetpoints(chargingSetpoints);
+                    }
+                }
+            }
+
+            // Batteries
+            if (gc.p_batteryAsset != null) {
+                if (gc.f_getBatteryManagement() instanceof J_BatteryManagementExternalSetpoint batteryManagement) {
+                    double[] batteryProfile_kW = batteryProfilesMap.get(gc.p_gridConnectionID);
+                    batteryManagement.setChargeSetpoint_kW(batteryProfile_kW[timeStepOfToday]);
+                }
+            }
+        }
+    }
+
+    private void createFlexAssetSchedules(double timeAtStartForecast_h) {
+        double[] dailyPriceCurve_eurpMWh = this.getDailyPriceCurve(timeAtStartForecast_h);
+
+        // Start with the load of the fixed assets and of the gridconnections the aggregator does not manage
+        double[] totalLoad_kW = this.estimateTotalLoadOtherGridConnectionsAndAssets(timeAtStartForecast_h);
+
+        // Shuffle a copy of the GCs, so that it is random which GCs get 'the most' flexibility. Sorted first, so the
+        // shuffle does not depend on the order the coop happens to hold its members in.
+        List<GridConnection> gcList = new ArrayList<>(this.energyCoop.f_getAllChildMemberGridConnections());
+        gcList.sort(Comparator.comparing(gc -> gc.p_gridConnectionID));
+        Collections.shuffle(gcList, this.scheduleRandom);
+
+        EnergyPosition energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+
+        energyPosition = this.createEVSchedules(timeAtStartForecast_h, gcList, energyPosition);
+        energyPosition = this.createBatterySchedules(timeAtStartForecast_h, gcList, energyPosition);
+    }
+
+    private EnergyPosition createEVSchedules(
+            double timeAtStartForecast_h,
+            List<GridConnection> gcList,
+            EnergyPosition energyPosition
+    ) {
+        for (GridConnection gc : gcList) {
+            if (gc.c_electricVehicles.size() > 0) {
+                energyPosition = createGridConnectionEVSchedule(timeAtStartForecast_h, gc, energyPosition);
+            }
+        }
+        return energyPosition;
+    }
+
+    private EnergyPosition createGridConnectionEVSchedule(
+            double timeAtStartForecast_h,
+            GridConnection gc,
+            EnergyPosition energyPosition
+    ) {
+        double[] evProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+        // Assumes one EV per GC
+        J_EAEV ev = gc.c_electricVehicles.get(0);
+
+        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+        List<Triple<Double, Double, Double>> trips = tripTracker.getTripsNext24Hours(timeAtStartForecast_h);
+
+        // Are these values like current SOC off by one timestep? The schedule is made at 23:45, not 00:00?
+        double currentSOC_kWh = ev.getCurrentSOC_kWh();
+        double maximalStorageCapacity_kWh = ev.getStorageCapacity_kWh();
+        double endTimeLastTrip_h = ev.getAvailability() ? 0.0 : tripTracker.getEndTimeOfCurrentTripHourOfDay_h();
+        // Scaled, like the storage capacity above and the charge point that executes the setpoints. The AnyLogic
+        // source read the unscaled capacityElectric_kW field.
+        double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+
+        if (trips.size() > 0) {
+            Pair<EnergyPosition, double[]> pair = createGridConnectionEVScheduleWithTrips(
+                    timeAtStartForecast_h,
+                    energyPosition,
+                    ev,
+                    trips,
+                    currentSOC_kWh,
+                    maximalStorageCapacity_kWh,
+                    endTimeLastTrip_h,
+                    maxPower_kW
+            );
+            energyPosition = pair.getLeft();
+            evProfile_kW = pair.getRight();
+        } else {
+            Pair<EnergyPosition, double[]> pair = createGridConnectionEVScheduleWithoutTrips(
+                    timeAtStartForecast_h,
+                    energyPosition,
+                    ev,
+                    currentSOC_kWh,
+                    maximalStorageCapacity_kWh,
+                    endTimeLastTrip_h,
+                    maxPower_kW
+            );
+            energyPosition = pair.getLeft();
+            evProfile_kW = pair.getRight();
+        }
+
+        evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
+
+        return energyPosition;
+    }
+
+    /**
+     * Returns the energy position (total load and market price with feedback) and the EV profile.
+     */
+    private Pair<EnergyPosition, double[]> createGridConnectionEVScheduleWithTrips(
+            double timeAtStartForecast_h,
+            EnergyPosition energyPosition,
+            J_EAEV ev,
+            List<Triple<Double, Double, Double>> trips,
+            double currentSOC_kWh,
+            double maximalStorageCapacity_kWh,
+            double endTimeLastTrip_h,
+            double maxPower_kW
+    ) {
+        double[] totalLoad_kW = energyPosition.load_kW();
+        double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
+        double[] evProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
+                * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
+                / maxPower_kW;
+
+        for (Triple<Double, Double, Double> trip : trips) {
+            double startTime_h = trip.getLeft();
+            double endTime_h = trip.getMiddle();
+            double distance_km = trip.getRight();
+
+            double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
+
+            // Cap the work for an 'impossible trip'
+            double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
+                    * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
+            double lastAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
+                    * Math.floor(startTime_h / this.timeParameters.getTimeStep_h());
+            double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+            if (maxWork_kWh < work_kWh) {
+                work_kWh = max(0, maxWork_kWh);
+            }
+
+            boolean[] allowedOperatingTimes = new boolean[this.TIMESTEPS_IN_FORECAST];
+            Arrays.fill(allowedOperatingTimes, true);
+            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                double t = i * this.timeParameters.getTimeStep_h();
+                if (t < firstAvailableChargingTime_h) {
+                    allowedOperatingTimes[i] = false;
+                }
+                if (t > lastAvailableChargingTime_h) {
+                    allowedOperatingTimes[i] = false;
+                }
+            }
+
+            J_VirtualFlexAsset trip_ev = new J_VirtualFlexAsset(
+                    maxPower_kW,
+                    this.POWERSTEPS_NR,
+                    this.timeParameters.getTimeStep_h(),
+                    this.FORECAST_TIME_H,
+                    allowedOperatingTimes
+            );
+
+            J_VirtualMarket market = new J_VirtualMarket(
+                    dailyPriceCurve_eurpMWh,
+                    marketFeedback_eurpMWhpkW,
+                    this.SELFCONSUMPTIONSAVING_EURPMWH,
+                    this.congestionDeadzone_kW,
+                    this.CONGESTIONFACTOR_EURPMWHPKW
+            );
+
+            totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
+                    totalLoad_kW,
+                    trip_ev,
+                    work_kWh,
+                    market,
+                    this.timeParameters.getTimeStep_h(),
+                    this.SEPERATE_MARKET_AND_CONGESTION
+            );
+            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                evProfile_kW[i] += trip_ev.profile_kW[i];
+            }
+            // The price curve for the other flex assets
+            dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(trip_ev.profile_kW);
+            // The state for the next trip of this EV
+            currentSOC_kWh += work_kWh - distance_km * ev.getEnergyConsumption_kWhpkm();
+            endTimeLastTrip_h = endTime_h;
+        }
+
+        energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        return Pair.of(energyPosition, evProfile_kW);
+    }
+
+    /**
+     * As createGridConnectionEVScheduleWithTrips, with one charging session from arrival until the end of the day.
+     */
+    private Pair<EnergyPosition, double[]> createGridConnectionEVScheduleWithoutTrips(
+            double timeAtStartForecast_h,
+            EnergyPosition energyPosition,
+            J_EAEV ev,
+            double currentSOC_kWh,
+            double maximalStorageCapacity_kWh,
+            double endTimeLastTrip_h,
+            double maxPower_kW
+    ) {
+        double[] totalLoad_kW = energyPosition.load_kW();
+        double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
+        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
+                * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
+                / maxPower_kW;
+        J_VirtualMarket market = new J_VirtualMarket(
+                dailyPriceCurve_eurpMWh,
+                marketFeedback_eurpMWhpkW,
+                this.SELFCONSUMPTIONSAVING_EURPMWH,
+                this.congestionDeadzone_kW,
+                this.CONGESTIONFACTOR_EURPMWHPKW
+        );
+
+        double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
+        double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
+                * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
+        double lastAvailableChargingTime_h = 24.0;
+        double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+        if (maxWork_kWh < work_kWh) {
+            work_kWh = max(0, maxWork_kWh);
+        }
+        boolean[] allowedOperatingTimes = new boolean[this.TIMESTEPS_IN_FORECAST];
+        Arrays.fill(allowedOperatingTimes, true);
+        for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+            double t = i * this.timeParameters.getTimeStep_h();
+            if (t < firstAvailableChargingTime_h) {
+                allowedOperatingTimes[i] = false;
+            }
+        }
+        J_VirtualFlexAsset trip_ev = new J_VirtualFlexAsset(
+                maxPower_kW,
+                this.POWERSTEPS_NR,
+                this.timeParameters.getTimeStep_h(),
+                this.FORECAST_TIME_H,
+                allowedOperatingTimes
+        );
+        totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
+                totalLoad_kW,
+                trip_ev,
+                work_kWh,
+                market,
+                this.timeParameters.getTimeStep_h(),
+                this.SEPERATE_MARKET_AND_CONGESTION
+        );
+        double[] evProfile_kW = trip_ev.profile_kW;
+        dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(evProfile_kW);
+
+        energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        return Pair.of(energyPosition, evProfile_kW);
+    }
+
+    private EnergyPosition createBatterySchedules(
+            double timeAtStartForecast_h,
+            List<GridConnection> gcList,
+            EnergyPosition energyPosition
+    ) {
+        for (GridConnection gc : gcList) {
+            if (gc.p_batteryAsset != null) {
+                energyPosition = createGridConnectionBatterySchedule(timeAtStartForecast_h, gc, energyPosition);
+            }
+        }
+        return energyPosition;
+    }
+
+    private EnergyPosition createGridConnectionBatterySchedule(
+            double timeAtStartForecast_h,
+            GridConnection gc,
+            EnergyPosition energyPosition
+    ) {
+        J_EAStorageElectric battery = gc.p_batteryAsset;
+        double[] totalLoad_kW = energyPosition.load_kW();
+        double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
+
+        // Are these values like current SOC off by one timestep? The schedule is made at 23:45, not 00:00?
+        double maxPower_kW = battery.getCapacityElectric_kW();
+        double batteryPowerStep_kW = maxPower_kW / this.POWERSTEPS_NR;
+        double storageCapacity_kWh = battery.getStorageCapacity_kWh();
+        double initialSOC_fr = battery.getCurrentStateOfCharge_fr();
+        double etaCharge_fr = battery.getChargingEfficiency_r();
+        double etaDischarge_fr = battery.getDischargingEfficiency_r();
+
+        boolean[] allowedOperatingTimes = new boolean[this.TIMESTEPS_IN_FORECAST];
+        Arrays.fill(allowedOperatingTimes, true);
+
+        J_VirtualBattery virtualBattery = new J_VirtualBattery(
+                maxPower_kW,
+                batteryPowerStep_kW,
+                storageCapacity_kWh,
+                initialSOC_fr,
+                etaCharge_fr,
+                etaDischarge_fr,
+                this.timeParameters.getTimeStep_h(),
+                this.FORECAST_TIME_H,
+                allowedOperatingTimes
+        );
+
+        double marketFeedback_eurpMWhpkW =
+                this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / maxPower_kW;
+        J_VirtualMarket market = new J_VirtualMarket(
+                dailyPriceCurve_eurpMWh,
+                marketFeedback_eurpMWhpkW,
+                this.SELFCONSUMPTIONSAVING_EURPMWH,
+                this.congestionDeadzone_kW,
+                this.CONGESTIONFACTOR_EURPMWHPKW
+        );
+
+        // Unlike J_FlexAssetScheduler, the battery scheduler returns the battery load, not the total load.
+        double[] batteryProfile_kW = J_BatteryScheduler.scheduleWrapper(
+                totalLoad_kW,
+                virtualBattery,
+                market,
+                this.timeParameters.getTimeStep_h(),
+                this.PRICE_SPREAD_THRESHOLD_EURPMWH,
+                this.SEPERATE_MARKET_AND_CONGESTION
+        );
+        for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+            totalLoad_kW[i] += batteryProfile_kW[i];
+        }
+
+        batteryProfilesMap.put(gc.p_gridConnectionID, batteryProfile_kW);
+
+        dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(batteryProfile_kW);
+
+        energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        return energyPosition;
+    }
+
+    private double[] getDailyPriceCurve(double timeAtStartForecast_h) {
+        J_ProfilePointer pp_dayAheadElectricityPricing_eurpMWh =
+                this.energyCoop.energyModel.pp_dayAheadElectricityPricing_eurpMWh;
+
+        int priceProfileTimeStepsInForecast =
+                roundToInt(this.FORECAST_TIME_H / pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h());
+        int indexAtStartForecast =
+                roundToInt(timeAtStartForecast_h / pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h());
+        int indexAtEndForecast = indexAtStartForecast + priceProfileTimeStepsInForecast;
+
+        double[] dailyPriceCurve_eurpMWh = Arrays.copyOfRange(
+                pp_dayAheadElectricityPricing_eurpMWh.getAllValues(),
+                indexAtStartForecast,
+                indexAtEndForecast
+        );
+        if (priceProfileTimeStepsInForecast != this.TIMESTEPS_IN_FORECAST) {
+            int profileTimeStep_min = roundToInt(pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h() * 60);
+            int modelTimeStep_min = roundToInt(this.timeParameters.getTimeStep_h() * 60);
+            dailyPriceCurve_eurpMWh = this.resample(dailyPriceCurve_eurpMWh, profileTimeStep_min, modelTimeStep_min);
+        }
+
+        return dailyPriceCurve_eurpMWh;
+    }
+
+    private double[] estimateTotalLoadOtherGridConnectionsAndAssets(double timeAtStartForecast_h) {
+        double[] totalLoad_kW = this.estimateTotalBaseLoad(timeAtStartForecast_h);
+        double[] heatingAssetsLoad_kW = this.estimateTotalHeatingLoad_kW(timeAtStartForecast_h);
+        double[] simpleChargingEVsLoad_kW = this.estimateSimpleChargingEVsLoad(timeAtStartForecast_h);
+
+        for (int i = 0; i < totalLoad_kW.length; i++) {
+            totalLoad_kW[i] += heatingAssetsLoad_kW[i] + simpleChargingEVsLoad_kW[i];
+        }
+
+        // TODO: Forecasting of SELFCONSUMPTION batteries
+
+        return totalLoad_kW;
+    }
+
+    private double[] estimateTotalBaseLoad(double timeAtStartForecast_h) {
+        double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            double[] gcLoad_kW = this.estimateGridConnectionBaseLoad(timeAtStartForecast_h, gc);
+            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                loadProfile_kW[i] += gcLoad_kW[i];
+            }
+        }
+
+        return loadProfile_kW;
+    }
+
+    private double[] estimateGridConnectionBaseLoad(double timeAtStartForecast_h, GridConnection gc) {
+        double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+
+        int indexAtStartForecast = roundToInt(timeAtStartForecast_h / timeParameters.getTimeStep_h());
+
+        List<J_EAProfile> electricityProfiles = new ArrayList<>();
+        electricityProfiles.addAll(
+                findAll(gc.c_profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
+        );
+
+        for (J_EAProfile profile : electricityProfiles) {
+            double scalar = profile.getProfileScaling_fr() * profile.getProfileUnitScaler_fr();
+            if (profile instanceof J_EAProduction) {
+                scalar *= -1;
+            }
+            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                loadProfile_kW[i] += scalar
+                        * profile.getProfilePointer().getValue((i + indexAtStartForecast) * timeParameters.getTimeStep_h());
+            }
+        }
+
+        return loadProfile_kW;
+    }
+
+    private double[] estimateTotalHeatingLoad_kW(double timeAtStartForecast_h) {
+        double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            double[] gcLoad_kW = this.estimateGridConnectionHeatingLoad_kW(timeAtStartForecast_h, gc);
+
+            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                loadProfile_kW[i] += gcLoad_kW[i];
+            }
+        }
+
+        return loadProfile_kW;
+    }
+
+    private double[] estimateGridConnectionHeatingLoad_kW(double timeAtStartForecast_h, GridConnection gc) {
+        double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+
+        // A GC that does not heat with electricity gets a profile of zeros
+        switch (gc.f_getCurrentHeatingType()) {
+            case ELECTRIC_HEATPUMP:
+            case HYBRID_HEATPUMP:
+                break;
+            case CUSTOM:
+                for (J_EAConversion heatingAsset : gc.c_heatingAssets) {
+                    if (heatingAsset.getActiveConsumptionEnergyCarriers().contains(OL_EnergyCarriers.ELECTRICITY)) {
+                        throw new RuntimeException(String.format(
+                                "J_ISIE_Aggregator_EMS can not forecast the custom heating strategy in GridConnection: %s",
+                                gc.p_gridConnectionID
+                        ));
+                    }
+                }
+                break;
+            default:
+                return loadProfile_kW;
+        }
+
+        J_EAConversionHeatPump hp =
+                (J_EAConversionHeatPump) findFirst(gc.c_heatingAssets, ea -> ea instanceof J_EAConversionHeatPump);
+        J_ProfilePointer ambientTemperatures = this.energyCoop.energyModel.pp_ambientTemperature_degC;
+
+        List<J_EAProfile> heatProfiles = new ArrayList<>();
+        heatProfiles.addAll(findAll(gc.c_profileAssets, ea -> ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
+
+        double[] buildingHeatDemandProfile_kW =
+                this.getBuildingHeatDemandProfile(timeAtStartForecast_h, gc, ambientTemperatures);
+
+        for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+            double t = timeAtStartForecast_h + i * timeParameters.getTimeStep_h();
+            double heatDemand_kW = buildingHeatDemandProfile_kW[i];
+            for (J_EAProfile profile : heatProfiles) {
+                heatDemand_kW += profile.getProfilePointer().getValue(t);
+            }
+            double efficiency_fr = hp.calculateCOP(hp.getOutputTemperature_degC(), ambientTemperatures.getValue(t));
+            double load_kW = heatDemand_kW / efficiency_fr;
+            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.HYBRID_HEATPUMP) {
+                J_EAConversionGasBurner gasBurner = (J_EAConversionGasBurner) findFirst(
+                        gc.c_heatingAssets,
+                        ea -> ea instanceof J_EAConversionGasBurner
+                );
+                double gasBurnerOutputCapacity_kW = gasBurner.getOutputCapacity_kW();
+                // Not getOutputCapacity_kW: that depends on the current ambient temperature
+                double heatPumpOutputCapacity_kW = hp.getInputCapacity_kW() * efficiency_fr;
+                if (efficiency_fr < 3.0) {
+                    load_kW = max(0, heatDemand_kW - gasBurnerOutputCapacity_kW) / efficiency_fr;
+                } else {
+                    load_kW = min(heatDemand_kW, heatPumpOutputCapacity_kW) / efficiency_fr;
+                }
+            }
+            loadProfile_kW[i] += load_kW;
+        }
+
+        return loadProfile_kW;
+    }
+
+    private double[] getBuildingHeatDemandProfile(
+            double timeAtStartForecast_h,
+            GridConnection gc,
+            J_ProfilePointer ambientTemperatures
+    ) {
+        double[] buildingHeatDemandProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+        if (gc.p_BuildingThermalAsset == null) {
+            return buildingHeatDemandProfile_kW;
+        }
+
+        J_EABuilding building = gc.p_BuildingThermalAsset;
+        J_HeatingPreferences heatingPreferences = gc.getHeatingPreferences();
+
+        double dayStartTime_h = heatingPreferences.getStartOfDayTime_h();
+        double nightStartTime_h = heatingPreferences.getStartOfNightTime_h();
+        double daySetpoint_degC = heatingPreferences.getDayTimeSetPoint_degC();
+        double nightSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
+        double avgTemp24h_degC = gc.energyModel.pf_ambientTemperature_degC.getForecast();
+
+        // Seed from the ACTUAL controller state at the moment the forecast is made,
+        // not from equilibrium - the integrator and filtered setpoint carry real memory.
+        double simBuildingTemp_degC = building.getCurrentTemperature();
+
+        // Both PI controllers run the same loop but neither extends the other, so the state
+        // has to be read per type. A house on any other kind of heating management has no PI
+        // state to forecast from.
+        I_HeatingManagement heatingManagement = gc.f_getHeatingManagement();
+        double simFilteredSetpoint_degC;
+        double simIState_hDegC;
+        double pGain_kWpDegC;
+        double iGain_kWphDegC;
+        double filterTimeScale_h;
+        if (heatingManagement instanceof J_HeatingManagementPIcontrol piControl) {
+            simFilteredSetpoint_degC = piControl.getFilteredCurrentSetpoint_degC();
+            simIState_hDegC = piControl.getIState_hDegC();
+            pGain_kWpDegC = piControl.getPGain_kWpDegC();
+            iGain_kWphDegC = piControl.getIGain_kWphDegC();
+            filterTimeScale_h = piControl.getSetpointFilterTimeScale_h();
+        } else if (heatingManagement instanceof J_HeatingManagementPIcontrolHybridHeatpump hybridPIcontrol) {
+            simFilteredSetpoint_degC = hybridPIcontrol.getFilteredCurrentSetpoint_degC();
+            simIState_hDegC = hybridPIcontrol.getIState_hDegC();
+            pGain_kWpDegC = hybridPIcontrol.getPGain_kWpDegC();
+            iGain_kWphDegC = hybridPIcontrol.getIGain_kWphDegC();
+            filterTimeScale_h = hybridPIcontrol.getSetpointFilterTimeScale_h();
+        } else {
+            traceln(
+                    "Aggregator EMS cannot forecast building heat demand of grid connection %s: heating management %s has no PI control state.",
+                    gc.p_gridConnectionID,
+                    heatingManagement == null ? "none" : heatingManagement.getClass().getSimpleName()
+            );
+            return buildingHeatDemandProfile_kW;
+        }
+        double timeStep_h = this.timeParameters.getTimeStep_h();
+
+        double lossFactor_WpK = building.getLossFactor_WpK();
+        double lossScalingFactor_fr = building.getLossScalingFactor_fr();
+        double heatCapacity_kWhpK = building.getHeatCapacity_JpK() / 3.6e6;
+
+        for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+            double t = timeAtStartForecast_h + i * timeStep_h;
+            double timeOfDay_h = t % 24.0;
+            double ambientTemp_degC = ambientTemperatures.getValue(t);
+
+            // Same setpoint-selection logic as manageHeating, incl. the heating-season hysteresis
+            double currentSetpoint_degC = daySetpoint_degC;
+            if (avgTemp24h_degC > J_HeatingFunctionLibrary.heatingDaysAvgTempTreshold_degC) {
+                currentSetpoint_degC = nightSetpoint_degC;
+            } else if (timeOfDay_h < dayStartTime_h || timeOfDay_h >= nightStartTime_h) {
+                currentSetpoint_degC = nightSetpoint_degC;
+            }
+
+            // Same order of operations as manageHeating: filter first, then deltaT vs *previous* building temp
+            simFilteredSetpoint_degC += (timeStep_h / filterTimeScale_h) * (currentSetpoint_degC - simFilteredSetpoint_degC);
+            double deltaT_degC = simFilteredSetpoint_degC - simBuildingTemp_degC;
+            simIState_hDegC = max(0, simIState_hDegC + deltaT_degC * timeStep_h);
+            double heatingDemand_kW = max(0, deltaT_degC * pGain_kWpDegC + simIState_hDegC * iGain_kWphDegC);
+
+            buildingHeatDemandProfile_kW[i] = heatingDemand_kW;
+
+            // Advance building temperature under this heat input for the next step
+            double heatLoss_kW = (lossFactor_WpK * (simBuildingTemp_degC - ambientTemp_degC) / 1000) * lossScalingFactor_fr;
+            double netHeat_kW = heatingDemand_kW - heatLoss_kW;
+            simBuildingTemp_degC += (netHeat_kW / heatCapacity_kWhpK) * timeStep_h;
+        }
+
+        return buildingHeatDemandProfile_kW;
+    }
+
+    private double[] estimateSimpleChargingEVsLoad(double timeAtStartForecast_h) {
+        double[] EVsLoad_kW = new double[this.TIMESTEPS_IN_FORECAST];
+
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            if (gc.f_getChargingManagement() instanceof J_ChargingManagementSimple) {
+                double[] EVLoad_kW = this.estimateSimpleChargingEVLoad(timeAtStartForecast_h, gc);
+
+                for (int i = 0; i < EVsLoad_kW.length; i++) {
+                    EVsLoad_kW[i] += EVLoad_kW[i];
+                }
+            }
+        }
+
+        return EVsLoad_kW;
+    }
+
+    private double[] estimateSimpleChargingEVLoad(double timeAtStartForecast_h, GridConnection gc) {
+        double[] EVLoad_kW = new double[this.TIMESTEPS_IN_FORECAST];
+
+        J_EAEV ev = gc.c_electricVehicles.get(0);
+        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+        List<Triple<Double, Double, Double>> trips = tripTracker.getTripsNext24Hours(timeAtStartForecast_h);
+
+        double currentSOC_kWh = ev.getCurrentSOC_kWh();
+        double maximalStorageCapacity_kWh = ev.getStorageCapacity_kWh();
+        double endTimeLastTrip_h = ev.getAvailability() ? 0.0 : tripTracker.getEndTimeOfCurrentTripHourOfDay_h();
+        // Scaled, see createGridConnectionEVSchedule
+        double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+
+        if (trips.size() > 0) {
+            for (Triple<Double, Double, Double> trip : trips) {
+                double startTime_h = trip.getLeft();
+                double endTime_h = trip.getMiddle();
+                double distance_km = trip.getRight();
+
+                double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
+                double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
+                        * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
+                double lastAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
+                        * Math.floor(startTime_h / this.timeParameters.getTimeStep_h());
+                double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+                if (maxWork_kWh < work_kWh) {
+                    work_kWh = max(0, maxWork_kWh);
+                }
+                for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                    double t = i * this.timeParameters.getTimeStep_h();
+                    if (t >= firstAvailableChargingTime_h && t <= lastAvailableChargingTime_h) {
+                        EVLoad_kW[i] = max(0, min(maxPower_kW, work_kWh / this.timeParameters.getTimeStep_h()));
+                        work_kWh -= EVLoad_kW[i] * this.timeParameters.getTimeStep_h();
+                        if (work_kWh == 0 || DoubleCompare.lessThanZero(work_kWh)) {
+                            break;
+                        }
+                    }
+                }
+                if (DoubleCompare.greaterThanZero((work_kWh))) {
+                    throw new RuntimeException(
+                            "charging requirement of EV with simple charging strategy exceeded limit, when it should have been capped."
+                    );
+                }
+                // The state for the next trip of this EV
+                currentSOC_kWh += work_kWh - distance_km * ev.getEnergyConsumption_kWhpkm();
+                endTimeLastTrip_h = endTime_h;
+            }
+        } else {
+            double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
+            double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
+                    * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
+            double lastAvailableChargingTime_h = 24.0;
+            double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+            if (maxWork_kWh < work_kWh) {
+                work_kWh = max(0, maxWork_kWh);
+            }
+            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+                double t = i * this.timeParameters.getTimeStep_h();
+                if (t >= firstAvailableChargingTime_h && t <= lastAvailableChargingTime_h) {
+                    EVLoad_kW[i] = max(0, min(maxPower_kW, work_kWh / this.timeParameters.getTimeStep_h()));
+                    work_kWh -= EVLoad_kW[i] * this.timeParameters.getTimeStep_h();
+                    if (work_kWh == 0 || DoubleCompare.lessThanZero(work_kWh)) {
+                        break;
+                    }
+                }
+            }
+            if (DoubleCompare.greaterThanZero((work_kWh))) {
+                throw new RuntimeException(
+                        "charging requirement of EV with simple charging strategy exceeded limit, when it should have been capped."
+                );
+            }
+        }
+        return EVLoad_kW;
+    }
+
+    // Get inherent, supported and active Asset management classes
+    public List<Class<? extends I_AggregatorAssetManagement>> getInternalAggregatorAssetManagements() {
+        return this.internalAggregatorAssetManagements;
+    }
+
+    public List<Class<? extends I_AggregatorAssetManagement>> getSupportedExternalAggregatorAssetManagements() {
+        return this.supportedExternalAggregatorAssetManagements;
+    }
+
+    public Map<Class<? extends I_AggregatorAssetManagement>, I_AggregatorAssetManagement> getActiveExternalAggregatorAssetManagements() {
+        return this.activeExternalAggregatorAssetManagements;
+    }
+
+    // Store and reset states
+    public void storeStatesAndReset() {
+        scheduleRandomStored = scheduleRandom;
+        evProfilesMapStored = evProfilesMap;
+        batteryProfilesMapStored = batteryProfilesMap;
+        // New objects rather than clear() or a reseed: the stored ones must keep the live state. Every rapid run
+        // shuffles from the seed, so running it twice gives the same result.
+        scheduleRandom = new Random(SCHEDULE_SEED);
+        evProfilesMap = new HashMap<>();
+        batteryProfilesMap = new HashMap<>();
+    }
+
+    public void restoreStates() {
+        scheduleRandom = scheduleRandomStored;
+        evProfilesMap = evProfilesMapStored;
+        batteryProfilesMap = batteryProfilesMapStored;
+    }
+
+    @Override
+    public String toString() {
+        return super.toString();
+    }
+
+    public static double[] resample(double[] values, int sourceMinutes, int targetMinutes) {
+        if (values == null || values.length == 0) {
+            return new double[0];
+        }
+        if (sourceMinutes == targetMinutes) {
+            return values.clone();
+        }
+
+        int resultLength = values.length * sourceMinutes / targetMinutes;
+        double[] result = new double[resultLength];
+
+        for (int i = 0; i < resultLength; i++) {
+            double srcIndex = (double) i * targetMinutes / sourceMinutes;
+            int lo = (int) srcIndex;
+            int hi = Math.min(lo + 1, values.length - 1);
+            double t = srcIndex - lo;
+
+            result[i] = values[lo] + t * (values[hi] - values[lo]);
+        }
+
+        return result;
+    }
+}

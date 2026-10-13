@@ -233,7 +233,9 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
             throw new RuntimeException(this.getClass() + " requires at least one heating asset.");
         }
         if (gc.c_heatingAssets.size() > 1) {
-            throw new RuntimeException(this.getClass() + " does not support more than one heating asset.");
+            throw new RuntimeException(
+                    this.getClass() + " does not support more than one heating asset in GC: " + gc.p_gridConnectionID
+            );
         }
         this.heatingAsset = gc.c_heatingAssets.get(0);
         if (heatingAsset instanceof J_EAConversionGasBurner) {
@@ -286,6 +288,26 @@ public class J_HeatingManagementPIcontrol implements I_HeatingManagement {
 
     public J_HeatingPreferences getHeatingPreferences() {
         return this.heatingPreferences;
+    }
+
+    public double getFilteredCurrentSetpoint_degC() {
+        return this.filteredCurrentSetpoint_degC;
+    }
+
+    public double getIState_hDegC() {
+        return this.I_state_hDegC;
+    }
+
+    public double getPGain_kWpDegC() {
+        return this.P_gain_kWpDegC;
+    }
+
+    public double getIGain_kWphDegC() {
+        return this.I_gain_kWphDegC;
+    }
+
+    public double getSetpointFilterTimeScale_h() {
+        return this.setpointFilterTimeScale_h;
     }
 
     public void restoreStates() {

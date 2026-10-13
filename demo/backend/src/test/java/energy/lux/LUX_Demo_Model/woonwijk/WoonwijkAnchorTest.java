@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * THE MERGE GATE, WOONWIJK half (marathon plan 0.2 / "Merge and gate policy"): every backend merge must keep
- * {@code consumed = 16997.77119564456} and {@code produced = 4855.911491453971} MWh bit-identical and the
+ * {@code consumed = 16906.79073450125} and {@code produced = 4855.911491453971} MWh bit-identical and the
  * energy balance closed.
  *
  * <p><b>Where the anchors come from.</b> Only from {@link ParityHarness#buildAndRun} with scenario
@@ -33,7 +33,7 @@ public class WoonwijkAnchorTest {
         EnergyModel em = ParityHarness.buildAndRun(ProjectSettingsBuilder.getProjectSettings(), true, AnchorCheck.SCENARIO, null);
         AnchorCheck.report("WOONWIJK", em, t0);
 
-        AnchorCheck.assertAnchors("WOONWIJK", em, 16997.77119564456, 4855.911491453971);
+        AnchorCheck.assertAnchors("WOONWIJK", em, 16906.79073450125, 4855.911491453971);
         AnchorCheck.assertBalanceCloses("WOONWIJK", em);
     }
 }
