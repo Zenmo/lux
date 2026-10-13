@@ -253,6 +253,20 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         prepareNextActivity(timeVariables, chargePointRegistration);
     }
 
+    /**
+     * Starts the trips over at the time in timeVariables, for when the clock jumps back instead of stepping. A
+     * vehicle that is away ends its trip first, so an EV still pays for it.
+     */
+    public void restartAt(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+        if (!vehicle.getAvailability()) {
+            vehicle.endTrip(tripDistance_km);
+        } else if (vehicle instanceof J_EAEV ev && chargePointRegistration.isRegistered(ev)) {
+            // setStartIndex registers it again.
+            chargePointRegistration.deregisterChargingRequest(ev);
+        }
+        setStartIndex(timeVariables, chargePointRegistration);
+    }
+
     /*
      * This method is called after the previous trip ended. It calculates the time to and distance of the coming
      * trip. If the vehicle is an EV it also calculates the charging need, including possible future trips. The

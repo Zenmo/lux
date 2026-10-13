@@ -714,17 +714,14 @@ public class GridConnection extends Agent implements I_AssetOwner {
             // Fast forward time dependent energy assets (if present)
             c_chargingSessions.forEach(cs -> cs.fastForwardCharingSessions(timeVariables.getT_h(), p_chargePoint));
             c_vehicleAssets.forEach(vehicle -> vehicle.setAvailability(true));
-            if (p_chargePoint != null) {
-                c_tripTrackers.forEach(tt -> {
-                    if (tt.getVehicle() instanceof J_EAEV ev && p_chargePoint.isRegistered(ev)) {
-                        p_chargePoint.deregisterChargingRequest(ev);
-                    }
-                    tt.setStartIndex(timeVariables, f_getChargePoint());
-                });
-            }
+            restartTripTrackers(timeVariables);
             // Initialize datasets for all EC and AssetFlowCategories and clear all.
             v_liveData.createNewLiveDataSets(timeParameters, timeVariables);
         }
+    }
+
+    public void restartTripTrackers(J_TimeVariables timeVariables) {
+        c_tripTrackers.forEach(tt -> tt.restartAt(timeVariables, p_chargePoint));
     }
 
     public void f_startAfterDeserialisation(J_TimeParameters timeParameters, J_TimeVariables timeVariables) {

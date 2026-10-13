@@ -1633,6 +1633,7 @@ public class EnergyModel extends Agent {
         // v_hourOfYearStart=hourOfYearPerMonth[getMonth()] + (getDayOfMonth()-1)*24;
         v_timeStepsElapsed = 0;
         p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
+        c_gridConnections.forEach(GC -> GC.restartTripTrackers(p_timeVariables));
         /*
     Date startDate = date();
     p_year = startDate.getYear() + 1900;
@@ -1737,6 +1738,9 @@ public class EnergyModel extends Agent {
     void f_loopSimulation() {
         v_liveSimLoopCount++;
         v_timeStepsElapsed = 0;
+        // The trip trackers restart from the clock, which f_runTimestep only moves after this.
+        p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
+        c_gridConnections.forEach(GC -> GC.restartTripTrackers(p_timeVariables));
         f_clearAllLiveDatasets();
         traceln("The simulation has been looped.");
     }

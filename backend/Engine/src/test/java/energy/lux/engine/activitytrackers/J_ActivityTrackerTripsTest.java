@@ -1,6 +1,7 @@
 package energy.lux.engine.activitytrackers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.I_AssetOwner;
@@ -15,13 +16,15 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.tuple.Triple;
 import org.junit.jupiter.api.Test;
 
 /**
- * A repeated week and the same week given as the trips of the run must drive the vehicle identically.
+ * A repeated week and the same week given as the trips of the run must drive the vehicle identically. A run that
+ * does not go from 1 January to 31 December must drive exactly the trips that fall inside it.
  */
 public class J_ActivityTrackerTripsTest {
     private static final double timeStep_h = 0.25;
@@ -175,6 +178,106 @@ public class J_ActivityTrackerTripsTest {
         assertEquals(1, registered.size());
         assertEquals(0.0, registered.get(0).getEnergyNeedForNextTrip_kWh());
         assertEquals(runEnd_h, registered.get(0).getLeaveTime_h());
+    }
+
+    @Test
+    void aShortRunDrivesOnlyTheTripsInsideIt() {
+        assertRunDrivesTheTripsInsideIt(2025, 0, 1000);
+    }
+
+    // Tuesday 11 April 2023
+    @Test
+    void aRunStartingInAprilDrivesFromItsFirstTripOn() {
+        assertRunDrivesTheTripsInsideIt(2023, 2400, 2400 + 3 * 168);
+    }
+
+    // Wednesday 12 April 2023 12:00, the moment the Wednesday trip starts
+    @Test
+    void aRunStartingAtATripsStartDrivesThatTrip() {
+        assertRunDrivesTheTripsInsideIt(2023, 2436, 2436 + 200);
+    }
+
+    // 1 July 2025 to 1 July 2026
+    @Test
+    void aYearFromJulyDrivesOnThroughNewYear() {
+        assertRunDrivesTheTripsInsideIt(2025, 4344, 4344 + 8760);
+    }
+
+    // The live simulation loops back to the start of the run while the vehicle is on the Wednesday trip.
+    @Test
+    void aRestartEndsTheTripUnderwayAndDrivesTheRunAgain() {
+        J_TimeParameters loopParameters = new J_TimeParameters(timeStep_h, 2023, 0, 85, 26, 2);
+        J_TimeVariables timeVariables = new J_TimeVariables(0, loopParameters);
+        RecordingVehicle vehicle = new RecordingVehicle();
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, vehicle, noChargePoint, loopParameters, timeVariables);
+
+        for (int loop = 0; loop < 2; loop++) {
+            for (int step = 0; step * timeStep_h < 85; step++) {
+                timeVariables.updateTimeVariables(step, loopParameters);
+                vehicle.now_h = timeVariables.getT_h();
+                tracker.manageActivities(timeVariables, noChargePoint);
+            }
+            assertFalse(vehicle.getAvailability());
+            timeVariables.updateTimeVariables(0, loopParameters);
+            tracker.restartAt(timeVariables, noChargePoint);
+            assertTrue(vehicle.getAvailability());
+        }
+
+        assertEquals(List.of(32.0, 41.0, 84.0, 32.0, 41.0, 84.0), vehicle.tripStarts_h);
+        assertEquals(List.of(32.5, 41.75, 84.75, 32.5, 41.75, 84.75), vehicle.tripEnds_h);
+    }
+
+    @Test
+    void aRestartLeavesAnEVAtHomeRegisteredOnce() {
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, List.of(new TripRecord(10.0, 11.0, 30)));
+        new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        List<I_ChargingRequest> registered = new ArrayList<>();
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        tracker.setStartIndex(timeVariables, recordingChargePoint(registered));
+
+        tracker.restartAt(timeVariables, recordingChargePoint(registered));
+
+        assertEquals(1, registered.size());
+    }
+
+    private static void assertRunDrivesTheTripsInsideIt(int year, double runStart_h, double runEnd_h) {
+        J_TimeParameters runParameters = new J_TimeParameters(timeStep_h, year, runStart_h, runEnd_h, 26, 2);
+        // Built at hour 0 as the loader does; only the reset at the start of the rapid run moves it to the run start.
+        J_TimeVariables timeVariables = new J_TimeVariables();
+        RecordingVehicle vehicle = new RecordingVehicle();
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, vehicle, noChargePoint, runParameters, timeVariables);
+        timeVariables.updateTimeVariables(0, runParameters);
+        tracker.storeStatesAndReset();
+        tracker.setStartIndex(timeVariables, noChargePoint);
+
+        for (int step = 0; step < (runEnd_h - runStart_h) / timeStep_h; step++) {
+            timeVariables.updateTimeVariables(step, runParameters);
+            vehicle.now_h = timeVariables.getT_h();
+            tracker.manageActivities(timeVariables, noChargePoint);
+        }
+
+        // The week laid out on the calendar by java.time, not by the tracker's own arithmetic.
+        List<Double> expectedStarts_h = new ArrayList<>();
+        List<Double> expectedEnds_h = new ArrayList<>();
+        int daysSinceMondayAt1jan = LocalDate.of(year, 1, 1).getDayOfWeek().getValue() - 1;
+        for (double weekStart_h = -24.0 * daysSinceMondayAt1jan; weekStart_h < runEnd_h; weekStart_h += 168) {
+            for (TripRecord trip : week) {
+                double start_h = firstTimestepAtOrAfter(weekStart_h + trip.startTime_h());
+                double end_h = firstTimestepAtOrAfter(weekStart_h + trip.endTime_h());
+                if (weekStart_h + trip.startTime_h() >= runStart_h && start_h < runEnd_h) {
+                    expectedStarts_h.add(start_h);
+                    if (end_h < runEnd_h) {
+                        expectedEnds_h.add(end_h);
+                    }
+                }
+            }
+        }
+        assertEquals(expectedStarts_h, vehicle.tripStarts_h);
+        assertEquals(expectedEnds_h, vehicle.tripEnds_h);
+    }
+
+    private static double firstTimestepAtOrAfter(double time_h) {
+        return Math.ceil(time_h / timeStep_h) * timeStep_h;
     }
 
     private static J_ActivityTrackerTrips weekTracker(I_Vehicle vehicle, J_TimeVariables timeVariables) {
