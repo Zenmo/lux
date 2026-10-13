@@ -1023,7 +1023,7 @@ public class GridConnection extends Agent implements I_AssetOwner {
         if (initialPV_kW != null && f_hasPVInsideMeasuredLoad()) {
             return initialPV_kW;
         }
-        return 0;
+        return 0.0;
     }
 
     /**
