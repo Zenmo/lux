@@ -184,20 +184,12 @@ object CatalogMapper {
             winterWeekNumber = time.winterWeekNumber,
             simDuration_h = time.runEndTime_h - time.runStartTime_h,
             isPublicModel = project.is_public_model(),
-            resultsUISelectedChartTypes_Energy = project.uiChartTypesEnergy().toList(),
-            resultsUISelectedChartTypes_Economic = project.uiChartTypesEconomic().toList(),
-            resultsUISelectedChartTypes_Sustainability = project.uiChartTypesSustainability().toList(),
-            activeMapOverlayTypes = project.mapOverlayTypes().toList(),
             source = mapOf(
                 "timeStep_h" to "model",
                 "summerWeekNumber" to "model",
                 "winterWeekNumber" to "model",
                 "simDuration_h" to "model",
                 "isPublicModel" to "project",
-                "resultsUISelectedChartTypes_Energy" to "project",
-                "resultsUISelectedChartTypes_Economic" to "project",
-                "resultsUISelectedChartTypes_Sustainability" to "project",
-                "activeMapOverlayTypes" to "project",
             ),
         )
     }

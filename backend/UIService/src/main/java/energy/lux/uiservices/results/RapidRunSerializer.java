@@ -99,8 +99,8 @@ public final class RapidRunSerializer {
         root.put("kpis", kpis);
 
         J_RapidRunData r = em.getRapidRunData();
-        // The six scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
-        // ask for the SAME six over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
+        // The scope-agnostic chart blocks. Lifted verbatim into scopeBlocks() so the results column can
+        // ask for the SAME blocks over a GridConnection's or an EnergyCoop's rapid-run data; this call keeps
         // the model-scope payload built by exactly the code it was built by before. See scopeBlocks().
         root.putAll(scopeBlocks(em, r));
 
@@ -141,13 +141,13 @@ public final class RapidRunSerializer {
     }
 
     /**
-     * THE SCOPE-AGNOSTIC CHART BLOCKS — the six keys every scope with a {@link J_RapidRunData} can answer.
+     * THE SCOPE-AGNOSTIC CHART BLOCKS — the keys every scope with a {@link J_RapidRunData} can answer.
      *
      * <p>Extracted from {@link #toUiMap} unchanged, because that is the whole point: the results column draws
      * the same charts for the whole area, for one GridConnection and for a building total, and those three
      * differ ONLY in which rapid-run object they read. {@code em} is passed for CATALOGUE constants alone —
      * the time parameters, the asset price book, the grid-operator tariffs — never for
-     * scope identity. Hand it a different {@code r} and you get the same six charts for that scope.
+     * scope identity. Hand it a different {@code r} and you get the same charts for that scope.
      *
      * <p>Not included here, because they are not scope-agnostic:
      * <ul>
@@ -165,8 +165,6 @@ public final class RapidRunSerializer {
         m.put("yearBalance_kW", seriesOf(r.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)));
         m.put("summerWeek", weekSlice(r.am_summerWeekProductionAccumulators_kW, r.am_summerWeekConsumptionAccumulators_kW, r.am_assetFlowsSummerWeek_kW, r));
         m.put("winterWeek", weekSlice(r.am_winterWeekProductionAccumulators_kW, r.am_winterWeekConsumptionAccumulators_kW, r.am_assetFlowsWinterWeek_kW, r));
-        // ChartSankey: the per-carrier import/export + self-consumption flow aggregates.
-        m.put("sankey", sankeyOf(r));
         // ChartEnergyCosts/ChartCAPEXAndOPEX (L5.3): energie- en CAPEX/OPEX-kosten van deze scope.
         m.put("costs", modelCostsOf(em, r));
         // ChartProfielen (L5.5): per-apparaat-uitsplitsing van de stromen — jaartotaal per actieve asset-flow.
@@ -332,36 +330,6 @@ public final class RapidRunSerializer {
         }
         m.put("flows", out);
         return m;
-    }
-
-    /**
-     * ChartSankey (AnyLogic {@code ChartSankey/Functions.java f_addFlows}) — the whole-area energy flow diagram:
-     * self-consumption (eigen opwek -> verbruik), per-carrier grid import (import -> verbuik) and the two
-     * exportable carriers (eigen opwek -> export). Emitted as MWh scalars; the frontend draws an edge only when a
-     * value exceeds the AnyLogic 0.001 MWh threshold. The per-carrier import/export getters THROW when a carrier
-     * is not active, so we replicate the chart's exact guards on the {@code activeConsumption/Production} subsets.
-     */
-    private Map<String, Object> sankeyOf(J_RapidRunData r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        putD(m, "selfConsumed_MWh", r.getTotalEnergySelfConsumed_MWh());
-        putD(m, "importElectricity_MWh", importMWh(r, OL_EnergyCarriers.ELECTRICITY));
-        putD(m, "importMethane_MWh", importMWh(r, OL_EnergyCarriers.METHANE));
-        putD(m, "importPetroleum_MWh", importMWh(r, OL_EnergyCarriers.PETROLEUM_FUEL));
-        putD(m, "importHeat_MWh", importMWh(r, OL_EnergyCarriers.HEAT));
-        putD(m, "importHydrogen_MWh", importMWh(r, OL_EnergyCarriers.HYDROGEN));
-        putD(m, "exportElectricity_MWh", exportMWh(r, OL_EnergyCarriers.ELECTRICITY));
-        putD(m, "exportHydrogen_MWh", exportMWh(r, OL_EnergyCarriers.HYDROGEN));
-        return m;
-    }
-
-    /** Import MWh for a carrier, guarded exactly like ChartSankey (0 when the carrier is not a consumption carrier). */
-    public static double importMWh(J_RapidRunData r, OL_EnergyCarriers ec) {
-        return r.activeConsumptionEnergyCarriers.contains(ec) ? r.getTotalImport_MWh(ec) : 0.0;
-    }
-
-    /** Export MWh for a carrier, guarded exactly like ChartSankey (0 when the carrier is not a production carrier). */
-    public static double exportMWh(J_RapidRunData r, OL_EnergyCarriers ec) {
-        return r.activeProductionEnergyCarriers.contains(ec) ? r.getTotalExport_MWh(ec) : 0.0;
     }
 
     /**

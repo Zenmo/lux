@@ -43,7 +43,13 @@ class ResultsDataMapperTest {
             ),
         ),
         winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
-        sankey = SankeyDto(selfConsumed_MWh = 100.0, importElectricity_MWh = 50.0),
+        sankey = SankeyDto(
+            flows = listOf(
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
+                SankeyFlow(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.EXPORT_ELECTRICITY, value_MWh = 25.0),
+            ),
+        ),
         netLoad = NetLoadGrowthPotentialDto(
             loadDurationCurveCharts = listOf(
                 LoadDurationCurveChartDto(
@@ -131,7 +137,21 @@ class ResultsDataMapperTest {
         assertEquals(listOf(2.5, -1.0), results.yearBalanceDaily_kW.toList())
         assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
         assertNull(results.summerWeek.consumption_kW)
+        assertEquals(fullPayload().sankey?.flows, results.sankey.flows.toList())
+        // The bars and the year totals follow from the flows.
+        assertEquals(
+            listOf(
+                SankeyNode(node = SankeyNodeId.OWN_GENERATION, total_MWh = 125.0),
+                SankeyNode(node = SankeyNodeId.IMPORT_ELECTRICITY, total_MWh = 50.0),
+                SankeyNode(node = SankeyNodeId.CONSUMPTION, total_MWh = 150.0),
+                SankeyNode(node = SankeyNodeId.EXPORT_ELECTRICITY, total_MWh = 25.0),
+            ),
+            results.sankey.nodes.toList(),
+        )
         assertEquals(100.0, results.sankey.selfConsumed_MWh)
+        assertEquals(50.0, results.sankey.importElectricity_MWh)
+        assertEquals(25.0, results.sankey.exportElectricity_MWh)
+        assertNull(results.sankey.importMethane_MWh)
         assertEquals(
             listOf(LoadDurationCurvePeriodGrouped.YEAR, LoadDurationCurvePeriodGrouped.SEASON),
             results.netLoad.loadDurationCurveCharts.map { it.periodGrouped },
@@ -193,6 +213,8 @@ class ResultsDataMapperTest {
         assertEquals(0, results.gridConnections.size)
         assertEquals(0, results.assetFlows.size)
         assertEquals(0, results.carrierBalances.size)
+        assertEquals(0, results.sankey.flows.size)
+        assertEquals(0, results.sankey.nodes.size)
         assertNull(results.timeParameters.startYear)
         assertNull(results.co2)
         assertNull(results.costs)

@@ -1101,9 +1101,7 @@
             return g
         }
         if (c === "sankey") {
-            // Only the absolute number — the percentage column is off. `FlowRow.sharePct` is still computed in
-            // resultsData.ts but read by nothing here; cheaper to leave it than to reshape the data model for a
-            // column that could come back.
+            // Only the absolute number — the percentage column is off.
             g.flow = flowRows.map((r) => ({
                 label: r.label,
                 colorVar: r.colorVar,

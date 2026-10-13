@@ -15,6 +15,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.charts.Co2Chart
 import energy.lux.uiservices.charts.LoadDurationCurveChart
+import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.results.RapidRunSerializer
 import java.util.ArrayList
 
@@ -133,19 +134,8 @@ class ResultsBuilder {
         )
     }
 
-    fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? {
-        if (rapidRunData == null) return null
-        return SankeyDto(
-            selfConsumed_MWh = finiteOrNull(rapidRunData.totalEnergySelfConsumed_MWh),
-            importElectricity_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY)),
-            importMethane_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.METHANE)),
-            importPetroleum_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.PETROLEUM_FUEL)),
-            importHeat_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.HEAT)),
-            importHydrogen_MWh = finiteOrNull(RapidRunSerializer.importMWh(rapidRunData, OL_EnergyCarriers.HYDROGEN)),
-            exportElectricity_MWh = finiteOrNull(RapidRunSerializer.exportMWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY)),
-            exportHydrogen_MWh = finiteOrNull(RapidRunSerializer.exportMWh(rapidRunData, OL_EnergyCarriers.HYDROGEN)),
-        )
-    }
+    fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? =
+        rapidRunData?.let { SankeyChart.of(it) }
 
     fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadGrowthPotentialDto =
         LoadDurationCurveChart.of(rapidRunData, timeStep_h)

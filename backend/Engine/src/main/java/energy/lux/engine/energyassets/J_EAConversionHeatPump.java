@@ -163,7 +163,7 @@ public class J_EAConversionHeatPump extends J_EAConversion implements I_HeatingA
                 max(
                 // Limit deltaT to at least 1 degree.
         1,
-                this.outputTemperature_degC - this.baseTemperature_degC);
+                outputTemperature_degC - baseTemperature_degC);
         double COP_r = 8.74 - 0.190 * deltaT + 0.00126 * deltaT * deltaT;
         return COP_r;
     }

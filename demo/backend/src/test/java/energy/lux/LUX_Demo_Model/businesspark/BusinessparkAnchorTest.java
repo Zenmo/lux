@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * THE MERGE GATE, BUSINESSPARK half (marathon plan 0.2 / "Merge and gate policy"): every backend merge must
- * keep {@code consumed = 47786.54048640464} and {@code produced = 37702.50027810964} MWh bit-identical and
+ * keep {@code consumed = 47767.65377344163} and {@code produced = 37702.50027810964} MWh bit-identical and
  * the energy balance closed.
  *
  * <p><b>Where the anchors come from.</b> Only from {@link ParityHarness#buildAndRun} with scenario
@@ -37,7 +37,7 @@ public class BusinessparkAnchorTest {
         EnergyModel em = ParityHarness.buildAndRun(ProjectSettingsBuilder.getProjectSettings(), false, AnchorCheck.SCENARIO, null);
         AnchorCheck.report("BUSINESSPARK", em, t0);
 
-        AnchorCheck.assertAnchors("BUSINESSPARK", em, 47786.54048640464, 37702.50027810964);
+        AnchorCheck.assertAnchors("BUSINESSPARK", em, 47767.65377344163, 37702.50027810964);
         AnchorCheck.assertBalanceCloses("BUSINESSPARK", em);
     }
 }

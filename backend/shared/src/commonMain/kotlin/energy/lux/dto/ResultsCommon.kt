@@ -31,14 +31,7 @@ data class WeekSliceDto(
 @JsExport
 @Serializable
 data class SankeyDto(
-    val selfConsumed_MWh: Double? = null,
-    val importElectricity_MWh: Double? = null,
-    val importMethane_MWh: Double? = null,
-    val importPetroleum_MWh: Double? = null,
-    val importHeat_MWh: Double? = null,
-    val importHydrogen_MWh: Double? = null,
-    val exportElectricity_MWh: Double? = null,
-    val exportHydrogen_MWh: Double? = null,
+    val flows: List<SankeyFlow> = emptyList(),
 )
 
 @JsExport

@@ -276,6 +276,28 @@ public class J_HeatingManagementPIcontrolHybridHeatpump implements I_HeatingMana
         return this.heatingPreferences;
     }
 
+    // The aggregator EMS reads the PI state to forecast heat demand. This class is a sibling of
+    // J_HeatingManagementPIcontrol, not a subclass, so both carry these getters.
+    public double getFilteredCurrentSetpoint_degC() {
+        return this.filteredCurrentSetpoint_degC;
+    }
+
+    public double getIState_hDegC() {
+        return this.I_state_hDegC;
+    }
+
+    public double getPGain_kWpDegC() {
+        return this.P_gain_kWpDegC;
+    }
+
+    public double getIGain_kWphDegC() {
+        return this.I_gain_kWphDegC;
+    }
+
+    public double getSetpointFilterTimeScale_h() {
+        return this.setpointFilterTimeScale_h;
+    }
+
     public void restoreStates() {
         this.I_state_hDegC = this.storedI_state_hDegC;
         this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;

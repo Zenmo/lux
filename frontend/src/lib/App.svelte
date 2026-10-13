@@ -57,6 +57,7 @@
         ENERGY_LABEL_ORDER,
         parkingOrdinalOfBuilding,
     } from "./overlays"
+    import type { MapLayerId } from "./mapLayers"
     import { buildingTypeOf } from "./map/buildingTypes"
     import { assetConnectionsOf } from "./map/assetTypes"
     import {
@@ -106,6 +107,8 @@
         chartSelectionByDataset = undefined,
         buildingOverlays = undefined,
         buildingOverlaysByDataset = undefined,
+        mapLayers = undefined,
+        mapLayersByDataset = undefined,
         inputTabs = undefined,
     }: import("./render-options").LuxRenderOptions = $props()
 
@@ -244,16 +247,20 @@
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
     // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
-    let showNet = $state(true) // net-laag aan/uit
     let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
-    let showChargers = $state(false)
     let congestie = $state<any>(null) // grid congestion (national capacity map), feeder-area choropleth
-    let showCongestie = $state(false)
     let congMode = $state<"afname" | "opwek">("afname") // offtake | feed-in
     let storingen = $state<any>(null) // grid outages (Liander iStoringen, PC4, rolling 12mo)
-    let showStoringen = $state(false)
     let feeders = $state<any>(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
-    let showFeeders = $state(false)
+    // Which map layers are switched on, by id. One record rather than a flag each, so the strip can toggle a
+    // layer it only knows by id.
+    let layerOn = $state<Record<MapLayerId, boolean>>({
+        net: true,
+        congestion: false,
+        chargers: false,
+        outages: false,
+        feeders: false,
+    })
     let feederLevel = $state<"LV" | "MS" | "HV">("LV") // which level to show
     let catalog = $state<CatalogResponse | null>(null) // slider catalog
     // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
@@ -540,12 +547,11 @@
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
     // Which overlays this project offers, and so which get a button in the picker: the project's own list,
-    // per dataset where it has one. Falls back to what the backend still serves — see resolveBuildingOverlays.
+    // per dataset where it has one.
     const activeOverlayTypes = $derived(
         resolveBuildingOverlays(
             buildingOverlays,
             buildingOverlaysByDataset?.[dataset],
-            catalog?.settings?.activeMapOverlayTypesArray,
         ),
     )
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
@@ -3134,12 +3140,12 @@
             {congestie}
             {storingen}
             {feeders}
-            {showNet}
-            {showChargers}
-            {showCongestie}
+            showNet={layerOn.net}
+            showChargers={layerOn.chargers}
+            showCongestie={layerOn.congestion}
             {congMode}
-            {showStoringen}
-            {showFeeders}
+            showStoringen={layerOn.outages}
+            showFeeders={layerOn.feeders}
             {feederLevel}
             {viewDim}
             basemap={resolvedBasemap}
@@ -3180,8 +3186,10 @@
                 overlay={mapOverlay as MapOverlay}
                 {resultsReady}
                 {activeOverlayTypes}
-                bind:showNet
-                bind:showCongestie
+                {mapLayers}
+                mapLayersForDataset={mapLayersByDataset?.[dataset]}
+                {layerOn}
+                ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
                 bind:congMode
                 {congestionDirection}
                 onselect={selectOverlay}
