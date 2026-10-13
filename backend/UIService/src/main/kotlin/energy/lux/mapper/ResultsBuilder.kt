@@ -193,9 +193,6 @@ class ResultsBuilder {
         )
     }
 
-    fun nodeLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? =
-        LoadDurationChart.ofGridNodeWithoutLimits(gridNode, timeParameters)
-
     /**
      * A node's own chronological balance over the year, `+` offtake and `−` feed-in — the same convention as
      * the model's `yearBalance_kW`, and the only chronological series a transformer has. Null before the

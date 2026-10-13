@@ -186,23 +186,6 @@ public class LoadDurationChartTest {
         assertNotNull(year.getOverFeedinLimit_h());
     }
 
-    @Test
-    void theCurvesOfAGridNodeWithoutLimitsCarryNoFiguresAboutLimits() {
-        GridNode node = aNodeWithCapacity();
-
-        NetLoadDto chart = LoadDurationChart.ofGridNodeWithoutLimits(node, energyModel.p_timeParameters);
-        NetLoadDto withLimits = LoadDurationChart.ofGridNode(node, energyModel.p_timeParameters);
-
-        LoadPeriodDto year = periodOf(chart, LoadDurationPeriod.YEAR);
-        LoadPeriodDto yearWithLimits = periodOf(withLimits, LoadDurationPeriod.YEAR);
-        assertEquals(yearWithLimits.getCurves(), year.getCurves(), "the same curve either way");
-        assertEquals(node.p_capacity_kW, chart.getCapacity_kW());
-        assertNull(chart.getContractedDeliveryCapacity_kW());
-        assertNull(year.getDeliveryLimitUsed_pct());
-        assertNull(year.getOverDeliveryLimit_h());
-        assertEquals(yearWithLimits.getPeakDelivery_kW(), year.getPeakDelivery_kW());
-    }
-
     /** A grid node is for electricity or for heat. One with another carrier gets no chart, not a guessed one. */
     @Test
     void aGridNodeForAnotherCarrierThanElectricityOrHeatIsRefused() {
@@ -213,10 +196,6 @@ public class LoadDurationChartTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> LoadDurationChart.ofGridNode(gasNode, energyModel.p_timeParameters)
-        );
-        assertThrows(
-                IllegalStateException.class,
-                () -> LoadDurationChart.ofGridNodeWithoutLimits(gasNode, energyModel.p_timeParameters)
         );
     }
 

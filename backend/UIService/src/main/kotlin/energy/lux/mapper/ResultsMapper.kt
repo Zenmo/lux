@@ -109,7 +109,7 @@ class ResultsMapper(
             periods = builder.nodePeriodsDto(gridNode),
             gridConnectionIds = gridNode.c_connectedGridConnections?.map { it.p_gridConnectionID } ?: emptyList(),
             childNodeIds = gridNode.c_connectedGridNodes?.map { it.p_gridNodeID } ?: emptyList(),
-            netLoad = timeParameters?.let { builder.nodeLoadDto(gridNode, it) },
+            netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
         )
     }
 

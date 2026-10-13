@@ -78,7 +78,6 @@ data class NetLoadDto(
     val peakFeedin_kW: Double? = null,
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
-    val capacity_kW: Double? = null,
 )
 
 @JsExport

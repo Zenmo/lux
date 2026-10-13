@@ -48,8 +48,7 @@ public final class LoadDurationChart {
                 finiteOrNull(rapidRunData.getPeakDelivery_kW()),
                 finiteOrNull(rapidRunData.getPeakFeedin_kW()),
                 finiteOrNull(flexPotential.getFirst()),
-                finiteOrNull(flexPotential.getSecond()),
-                null
+                finiteOrNull(flexPotential.getSecond())
         );
     }
 
@@ -74,33 +73,7 @@ public final class LoadDurationChart {
                 finiteOrNull(Math.max(0, balance.getMaxPower_kW())),
                 finiteOrNull(Math.max(0, -balance.getMinPower_kW())),
                 null,
-                null,
-                capacity_kW
-        );
-    }
-
-    /**
-     * The curves of a grid node on their own: the capacity of the node is passed along, but nothing is measured
-     * against it. Null as long as no year has been run, and any other carrier than electricity or heat is
-     * refused.
-     */
-    public static NetLoadDto ofGridNodeWithoutLimits(GridNode gridNode, J_TimeParameters timeParameters) {
-        ZeroAccumulator balance = balanceOf(gridNode);
-        if (balance == null) {
-            return null;
-        }
-        return chartOf(
-                new J_LoadDurationCurves(balance.getTimeSeries_kW(), timeParameters),
-                timeParameters.getTimeStep_h(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                finiteOrNull(gridNode.p_capacity_kW)
+                null
         );
     }
 
@@ -117,8 +90,7 @@ public final class LoadDurationChart {
             Double peakDelivery_kW,
             Double peakFeedin_kW,
             Double growthFactor_fr,
-            Double requiredBatteryCapacity_kWh,
-            Double capacity_kW
+            Double requiredBatteryCapacity_kWh
     ) {
         List<LoadPeriodDto> periods = List.of(
                 periodOf(
@@ -150,8 +122,7 @@ public final class LoadDurationChart {
                 peakDelivery_kW,
                 peakFeedin_kW,
                 growthFactor_fr,
-                requiredBatteryCapacity_kWh,
-                capacity_kW
+                requiredBatteryCapacity_kWh
         );
     }
 
