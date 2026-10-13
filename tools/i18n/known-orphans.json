@@ -144,11 +144,8 @@
       ]
     },
     {
-      "reason": "20 Aug 2026, the layers menu lost three choices and the grid stations lost their carrier. Auke: the `Kabels & lijnen` checkbox (renamed from `Net-lijnen & stations`) may no longer draw netstations, and `Publieke laadpalen`, `Storingen (12 mnd, PC4)` and `Verzorgingsgebieden (LV/MS/HV)` are off the menu altogether. `app.layers.publicChargers` / `outages` / `feeders` / `feedersNote` named those three checkboxes; `map.legend.hvStation` / `mainStation` / `lvTrafo` were the three dots in the net legend, which had to go with the circles they described - a legend that promises a symbol the map never draws is worse than a shorter legend. Measured with check-key-parity.mjs before and after, not assumed: exactly these seven fell dead, and `map.level.lvTrafo` / `mvStation` / `hvStation` did NOT - those three words are read elsewhere too, so removing the LV/MS/HV picker did not kill them. Kept rather than deleted because the layers themselves still exist behind their `show*` flags (only the buttons went), so wiring any of them back up is one line of markup and the reviewed Dutch is already there.",
+      "reason": "20 Aug 2026: the layers menu lost its LV/MS/HV picker, and the net legend lost `map.legend.hvStation`, `mainStation` and `lvTrafo` with the station circles they described. `app.layers.feedersNote` is the sentence under the Verzorgingsgebieden tile, which has no tile yet (#410). Kept rather than deleted: the layers still exist behind their `show*` flags, so the reviewed Dutch is already there when a tile comes back.",
       "keys": [
-        "app.layers.publicChargers",
-        "app.layers.outages",
-        "app.layers.feeders",
         "app.layers.feedersNote",
         "map.legend.hvStation",
         "map.legend.mainStation",
