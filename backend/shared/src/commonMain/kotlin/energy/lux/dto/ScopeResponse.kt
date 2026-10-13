@@ -35,7 +35,7 @@ data class ScopeResponse(
     val sankey: SankeyDto? = null,
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,
-    val netLoad: NetLoadDto? = null,
+    val netLoad: NetLoadGrowthPotentialDto? = null,
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto>? = null,
     val periods: NodePeriodsDto? = null,

@@ -65,7 +65,7 @@
         weekSeriesOption,
         daySeriesOption,
         sankeyOption,
-        loadPeriodOf,
+        loadDurationCurveChartOf,
         netLoadOption,
         co2MonthlyOption,
         co2PieOption,
@@ -533,7 +533,9 @@
     const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
     const capDelKnown = $derived(data.netLoad?.deliveryCapacityKnown ?? false)
     const capFeedKnown = $derived(data.netLoad?.feedinCapacityKnown ?? false)
-    const gridFigures = $derived(loadPeriodOf(data.netLoad, gridPeriod))
+    const gridFigures = $derived(
+        loadDurationCurveChartOf(data.netLoad, gridPeriod),
+    )
     const hDec = (v: number): string =>
         v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v)
     let heatScale = $state<HeatScaleId>("max")
@@ -1076,7 +1078,7 @@
             const rows: LegRow[] = gridCurves.map((cv) => ({
                 label: cv.label,
                 colorVar: cv.colorVar,
-                toggle: seriesName.ldc(cv.kind),
+                toggle: seriesName.ldc(cv.period),
             }))
             // The same colour and line as the limit on the chart: solid when contracted, dashed when estimated.
             if (capDel != null && capDel > 0) {

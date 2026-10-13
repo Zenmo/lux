@@ -8,12 +8,12 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
-    DurationCurve,
-    DurationCurveKind,
     GroupContractDirection,
     GroupContractValues,
-    LoadDurationPeriod,
-    LoadPeriod,
+    LoadDurationCurve,
+    LoadDurationCurveChart,
+    LoadDurationCurvePeriod,
+    LoadDurationCurvePeriodGrouped,
 } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
@@ -47,7 +47,7 @@ export interface SankeyData {
     exportHydrogen_MWh?: number | null
 }
 export interface NetLoadData {
-    periods?: readonly LoadPeriod[] | null
+    loadDurationCurveCharts?: readonly LoadDurationCurveChart[] | null
     contractedDeliveryCapacity_kW?: number | null
     contractedFeedinCapacity_kW?: number | null
     deliveryCapacityKnown?: boolean
@@ -889,9 +889,9 @@ export const seriesName = {
         t("rc.grid.importLimit") + (known ? "" : ` (${t("common.estimated")})`),
     capFeedin: (known: boolean): string =>
         t("rc.grid.exportLimit") + (known ? "" : ` (${t("common.estimated")})`),
-    /** One duration curve, by the kind the results give it. */
-    ldc: (kind: DurationCurveKind["name"]): string => {
-        switch (kind) {
+    /** One duration curve, by the period the results give it. */
+    ldc: (period: LoadDurationCurvePeriod["name"]): string => {
+        switch (period) {
             case "TOTAL":
                 return t("chart.ldc.year")
             case "SUMMER":
@@ -1295,14 +1295,14 @@ export function sankeyOption(sankey: SankeyData | undefined | null) {
 }
 
 // ChartNetbelasting — net-load duration curves: the electricity balance sorted from peak delivery (+kW, left)
-// down to peak feed-in (-kW, right). The menu's period picks one of the four served periods (year /
-// summer+winter / day+night / weekday+weekend), and each period brings the curves it shows. The server
+// down to peak feed-in (-kW, right). The menu's period picks one of the four served charts (year /
+// summer+winter / day+night / weekday+weekend), and each chart brings the curves it shows. The server
 // sends each curve sorted and thinned, with the hour of every point.
 // Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
 // capacity is estimated rather than contracted.
 function durationSeries(
     name: string,
-    curve: DurationCurve | null | undefined,
+    curve: LoadDurationCurve | null | undefined,
     color: string,
     dashed = false,
 ) {
@@ -1318,17 +1318,20 @@ function durationSeries(
     }
 }
 
-/** The menu's period ids, as the results name the same periods. */
-const SERVED_LOAD_PERIOD: Readonly<Record<string, LoadDurationPeriod["name"]>> =
-    {
-        jaar: "YEAR",
-        seizoen: "SEASON",
-        dagnacht: "DAY_NIGHT",
-        weekweekend: "WEEK_WEEKEND",
-    }
+/** The menu's period ids, as the results name the same grouped periods. */
+const SERVED_PERIOD_GROUPED: Readonly<
+    Record<string, LoadDurationCurvePeriodGrouped["name"]>
+> = {
+    jaar: "YEAR",
+    seizoen: "SEASON",
+    dagnacht: "DAY_NIGHT",
+    weekweekend: "WEEK_WEEKEND",
+}
 
 /** The colour of each duration curve. In a pair the first curve is blue and the second green. */
-export const LDC_COLOR: Readonly<Record<DurationCurveKind["name"], string>> = {
+export const LDC_COLOR: Readonly<
+    Record<LoadDurationCurvePeriod["name"], string>
+> = {
     TOTAL: "--dv-net",
     SUMMER: "--dv-cat-2",
     WINTER: "--dv-cat-1",
@@ -1338,14 +1341,14 @@ export const LDC_COLOR: Readonly<Record<DurationCurveKind["name"], string>> = {
     WEEKEND: "--dv-cat-1",
 }
 
-/** The served period the menu's choice stands for: its curves and its figures. Any other choice reads as the year. */
-export function loadPeriodOf(
+/** The served chart the menu's choice stands for: its curves and its figures. Any other choice reads as the year. */
+export function loadDurationCurveChartOf(
     netLoad: NetLoadData | null | undefined,
     period: string | null | undefined,
-): LoadPeriod | undefined {
-    const name = SERVED_LOAD_PERIOD[period ?? ""] ?? "YEAR"
-    return (netLoad?.periods || []).find(
-        (served) => served.period.name === name,
+): LoadDurationCurveChart | undefined {
+    const name = SERVED_PERIOD_GROUPED[period ?? ""] ?? "YEAR"
+    return (netLoad?.loadDurationCurveCharts || []).find(
+        (served) => served.periodGrouped.name === name,
     )
 }
 
@@ -1355,15 +1358,15 @@ export function netLoadOption(
     hidden: readonly string[] = [],
 ) {
     const netLoad = nl || {}
-    const served = loadPeriodOf(nl, period)
+    const served = loadDurationCurveChartOf(nl, period)
     const cap = cssVar("--dv-cap")
 
-    // The results give the curves of the period in the order they are drawn.
+    // The results give the curves of the chart in the order they are drawn.
     const series = (served?.curves ?? []).map((curve) =>
         durationSeries(
-            seriesName.ldc(curve.kind.name),
+            seriesName.ldc(curve.period.name),
             curve,
-            cssVar(LDC_COLOR[curve.kind.name]),
+            cssVar(LDC_COLOR[curve.period.name]),
         ),
     )
 

@@ -1,11 +1,11 @@
 package energy.lux.uiservices.charts;
 
 import com.anylogic.engine.analysis.DataSet;
-import energy.lux.dto.DurationCurveKind;
-import energy.lux.dto.LoadCurveDto;
-import energy.lux.dto.LoadDurationPeriod;
-import energy.lux.dto.LoadPeriodDto;
-import energy.lux.dto.NetLoadDto;
+import energy.lux.dto.LoadDurationCurveChartDto;
+import energy.lux.dto.LoadDurationCurveDto;
+import energy.lux.dto.LoadDurationCurvePeriod;
+import energy.lux.dto.LoadDurationCurvePeriodGrouped;
+import energy.lux.dto.NetLoadGrowthPotentialDto;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.J_LoadDurationCurves;
 import energy.lux.engine.dataclasses.J_ConnectionMetaData;
@@ -17,28 +17,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The numbers of the load duration chart: the net load of a year sorted from the highest offtake to the
- * highest feed-in, for the whole year and split by season, by day and night and by weekdays and weekend.
- * With each curve come its peaks, and with each period how much of the limits is used and for how long
- * the load is over them. Worked out on every request, nothing is kept.
+ * The numbers of the load duration curve charts: the net load of a year sorted from the highest offtake to
+ * the highest feed-in, as one chart for the whole year and one each for the split by season, by day and
+ * night and by weekdays and weekend. With each curve come its peaks, and with each chart how much of the
+ * limits is used and for how long the load is over them. Worked out on every request, nothing is kept.
  */
-public final class LoadDurationChart {
+public final class LoadDurationCurveChart {
     /**
      * A curve is thinned to this many points before it is sent. Its two ends, the peaks, are always kept.
      */
     private static final int MAX_POINTS_PER_CURVE = 2000;
 
-    private LoadDurationChart() {
+    private LoadDurationCurveChart() {
     }
 
     /**
-     * The chart of a scope with year results of its own: the area, a connection or a group of connections.
+     * The charts of a scope with year results of its own: the area, a connection or a group of connections.
      * The limits are the contracted capacities.
      */
-    public static NetLoadDto of(J_RapidRunData rapidRunData, double timeStep_h) {
+    public static NetLoadGrowthPotentialDto of(J_RapidRunData rapidRunData, double timeStep_h) {
         J_ConnectionMetaData connection = rapidRunData.connectionMetaData;
         var flexPotential = rapidRunData.getFlexPotential();
-        return chartOf(
+        return netLoadOf(
                 rapidRunData.getLoadDurationCurves(),
                 timeStep_h,
                 connection == null ? null : finiteOrNull(connection.getContractedDeliveryCapacity_kW()),
@@ -53,17 +53,17 @@ public final class LoadDurationChart {
     }
 
     /**
-     * The chart of a grid node, from the node's own balance. Both limits are the capacity of the node, which
+     * The charts of a grid node, from the node's own balance. Both limits are the capacity of the node, which
      * comes from the grid data and is never an estimate. Null as long as no year has been run. A grid node is
      * for electricity or for heat; any other carrier is refused.
      */
-    public static NetLoadDto ofGridNode(GridNode gridNode, J_TimeParameters timeParameters) {
+    public static NetLoadGrowthPotentialDto ofGridNode(GridNode gridNode, J_TimeParameters timeParameters) {
         ZeroAccumulator balance = balanceOf(gridNode);
         if (balance == null) {
             return null;
         }
         Double capacity_kW = finiteOrNull(gridNode.p_capacity_kW);
-        return chartOf(
+        return netLoadOf(
                 new J_LoadDurationCurves(balance.getTimeSeries_kW(), timeParameters),
                 timeParameters.getTimeStep_h(),
                 capacity_kW,
@@ -78,9 +78,10 @@ public final class LoadDurationChart {
     }
 
     /**
-     * The four periods of the chart, each with the curves it shows in the order they are drawn.
+     * The four charts, each with the curves it shows in the order they are drawn, and next to them the limits,
+     * the peaks and the growth potential.
      */
-    private static NetLoadDto chartOf(
+    private static NetLoadGrowthPotentialDto netLoadOf(
             J_LoadDurationCurves curves,
             double timeStep_h,
             Double deliveryLimit_kW,
@@ -92,29 +93,29 @@ public final class LoadDurationChart {
             Double growthFactor_fr,
             Double requiredBatteryCapacity_kWh
     ) {
-        List<LoadPeriodDto> periods = List.of(
-                periodOf(
-                        LoadDurationPeriod.YEAR, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        new SortedCurve(DurationCurveKind.TOTAL, curves.loadDuractionCurveTotal_kW)
+        List<LoadDurationCurveChartDto> charts = List.of(
+                chartOf(
+                        LoadDurationCurvePeriodGrouped.YEAR, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
+                        new SortedCurve(LoadDurationCurvePeriod.TOTAL, curves.loadDuractionCurveTotal_kW)
                 ),
-                periodOf(
-                        LoadDurationPeriod.SEASON, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        sortedCurveOf(DurationCurveKind.SUMMER, curves.ds_loadDurationCurveSummer_kW),
-                        sortedCurveOf(DurationCurveKind.WINTER, curves.ds_loadDurationCurveWinter_kW)
+                chartOf(
+                        LoadDurationCurvePeriodGrouped.SEASON, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
+                        sortedCurveOf(LoadDurationCurvePeriod.SUMMER, curves.ds_loadDurationCurveSummer_kW),
+                        sortedCurveOf(LoadDurationCurvePeriod.WINTER, curves.ds_loadDurationCurveWinter_kW)
                 ),
-                periodOf(
-                        LoadDurationPeriod.DAY_NIGHT, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        sortedCurveOf(DurationCurveKind.DAYTIME, curves.ds_loadDurationCurveDaytime_kW),
-                        sortedCurveOf(DurationCurveKind.NIGHTTIME, curves.ds_loadDurationCurveNighttime_kW)
+                chartOf(
+                        LoadDurationCurvePeriodGrouped.DAY_NIGHT, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
+                        sortedCurveOf(LoadDurationCurvePeriod.DAYTIME, curves.ds_loadDurationCurveDaytime_kW),
+                        sortedCurveOf(LoadDurationCurvePeriod.NIGHTTIME, curves.ds_loadDurationCurveNighttime_kW)
                 ),
-                periodOf(
-                        LoadDurationPeriod.WEEK_WEEKEND, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        sortedCurveOf(DurationCurveKind.WEEKDAY, curves.ds_loadDurationCurveWeekday_kW),
-                        sortedCurveOf(DurationCurveKind.WEEKEND, curves.ds_loadDurationCurveWeekend_kW)
+                chartOf(
+                        LoadDurationCurvePeriodGrouped.WEEK_WEEKEND, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
+                        sortedCurveOf(LoadDurationCurvePeriod.WEEKDAY, curves.ds_loadDurationCurveWeekday_kW),
+                        sortedCurveOf(LoadDurationCurvePeriod.WEEKEND, curves.ds_loadDurationCurveWeekend_kW)
                 )
         );
-        return new NetLoadDto(
-                periods,
+        return new NetLoadGrowthPotentialDto(
+                charts,
                 deliveryLimit_kW,
                 feedinLimit_kW,
                 deliveryLimitKnown,
@@ -127,11 +128,11 @@ public final class LoadDurationChart {
     }
 
     /**
-     * One period: its curves as they are drawn, and the figures of those curves together. A limit that is not
+     * One chart: its curves as they are drawn, and the figures of those curves together. A limit that is not
      * there gives no figures about it.
      */
-    private static LoadPeriodDto periodOf(
-            LoadDurationPeriod period,
+    private static LoadDurationCurveChartDto chartOf(
+            LoadDurationCurvePeriodGrouped periodGrouped,
             double timeStep_h,
             Double deliveryLimit_kW,
             Double feedinLimit_kW,
@@ -139,7 +140,7 @@ public final class LoadDurationChart {
     ) {
         boolean hasDeliveryLimit = deliveryLimit_kW != null && deliveryLimit_kW > 0;
         boolean hasFeedinLimit = feedinLimit_kW != null && feedinLimit_kW > 0;
-        List<LoadCurveDto> drawnCurves = new ArrayList<>(curves.length);
+        List<LoadDurationCurveDto> drawnCurves = new ArrayList<>(curves.length);
         double peakDelivery_kW = 0;
         double peakFeedin_kW = 0;
         int stepsOverDeliveryLimit = 0;
@@ -147,7 +148,7 @@ public final class LoadDurationChart {
         double longestCurve_h = 0;
         for (SortedCurve curve : curves) {
             double[] sorted_kW = curve.load_kW();
-            drawnCurves.add(curveOf(curve.kind(), sorted_kW, timeStep_h));
+            drawnCurves.add(curveOf(curve.period(), sorted_kW, timeStep_h));
             if (sorted_kW.length == 0) {
                 continue;
             }
@@ -163,8 +164,8 @@ public final class LoadDurationChart {
                 }
             }
         }
-        return new LoadPeriodDto(
-                period,
+        return new LoadDurationCurveChartDto(
+                periodGrouped,
                 drawnCurves,
                 finiteOrNull(peakDelivery_kW),
                 finiteOrNull(peakFeedin_kW),
@@ -179,10 +180,10 @@ public final class LoadDurationChart {
     /**
      * One curve as it is drawn: the thinned points with the hour of each, and the two peaks.
      */
-    private static LoadCurveDto curveOf(DurationCurveKind kind, double[] sorted_kW, double timeStep_h) {
+    private static LoadDurationCurveDto curveOf(LoadDurationCurvePeriod period, double[] sorted_kW, double timeStep_h) {
         int size = sorted_kW.length;
         if (size == 0) {
-            return new LoadCurveDto(kind, null, 0.0, null, null, null);
+            return new LoadDurationCurveDto(period, null, 0.0, null, null, null);
         }
         int points = Math.min(size, MAX_POINTS_PER_CURVE);
         List<Double> load_kW = new ArrayList<>(points);
@@ -192,8 +193,8 @@ public final class LoadDurationChart {
             load_kW.add(sorted_kW[index]);
             time_h.add(index * timeStep_h);
         }
-        return new LoadCurveDto(
-                kind,
+        return new LoadDurationCurveDto(
+                period,
                 load_kW,
                 (size - 1) * timeStep_h,
                 time_h,
@@ -214,21 +215,21 @@ public final class LoadDurationChart {
     }
 
     /**
-     * One curve before it is thinned: which curve it is and its load, from the highest offtake to the highest
-     * feed-in.
+     * One curve before it is thinned: the period it covers and its load, from the highest offtake to the
+     * highest feed-in.
      */
-    private record SortedCurve(DurationCurveKind kind, double[] load_kW) {
+    private record SortedCurve(LoadDurationCurvePeriod period, double[] load_kW) {
     }
 
-    private static SortedCurve sortedCurveOf(DurationCurveKind kind, DataSet curve) {
+    private static SortedCurve sortedCurveOf(LoadDurationCurvePeriod period, DataSet curve) {
         if (curve == null) {
-            return new SortedCurve(kind, new double[0]);
+            return new SortedCurve(period, new double[0]);
         }
         double[] load_kW = new double[curve.size()];
         for (int index = 0; index < load_kW.length; index++) {
             load_kW[index] = curve.getY(index);
         }
-        return new SortedCurve(kind, load_kW);
+        return new SortedCurve(period, load_kW);
     }
 
     private static ZeroAccumulator balanceOf(GridNode gridNode) {

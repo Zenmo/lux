@@ -18,7 +18,7 @@ data class ResultsResponse(
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,
     val sankey: SankeyDto? = null,
-    val netLoad: NetLoadDto? = null,
+    val netLoad: NetLoadGrowthPotentialDto? = null,
     val co2: Co2Dto? = null,
     val costs: ModelCostsDto? = null,
     val assetFlows: List<AssetFlowDto> = emptyList(),

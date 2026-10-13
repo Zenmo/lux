@@ -14,7 +14,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.charts.Co2Chart
-import energy.lux.uiservices.charts.LoadDurationChart
+import energy.lux.uiservices.charts.LoadDurationCurveChart
 import energy.lux.uiservices.results.RapidRunSerializer
 import java.util.ArrayList
 
@@ -147,8 +147,8 @@ class ResultsBuilder {
         )
     }
 
-    fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadDto =
-        LoadDurationChart.of(rapidRunData, timeStep_h)
+    fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadGrowthPotentialDto =
+        LoadDurationCurveChart.of(rapidRunData, timeStep_h)
 
     /**
      * The group contract numbers of a group of connections, as the engine holds them after the last year run.
@@ -207,8 +207,8 @@ class ResultsBuilder {
     fun yearBalanceDailyDto(rapidRunData: J_RapidRunData?): List<Double>? =
         dailySeriesOf(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY))
 
-    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? =
-        LoadDurationChart.ofGridNode(gridNode, timeParameters)
+    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadGrowthPotentialDto? =
+        LoadDurationCurveChart.ofGridNode(gridNode, timeParameters)
 
     fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto =
         Co2Chart.of(energyModel, rapidRunData)

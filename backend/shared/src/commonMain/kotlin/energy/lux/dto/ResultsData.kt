@@ -38,7 +38,7 @@ data class ResultsData(
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
-    val netLoad: NetLoad = NetLoad(),
+    val netLoad: NetLoadGrowthPotential = NetLoadGrowthPotential(),
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
@@ -270,8 +270,8 @@ data class SankeyTotals(
 /** One load-duration curve: sorted kW samples plus the hour extent they span. */
 @JsExport
 @Serializable
-data class DurationCurve(
-    val kind: DurationCurveKind,
+data class LoadDurationCurve(
+    val period: LoadDurationCurvePeriod,
     val kW: Array<Double>? = null,
     val hours: Double = 0.0,
     val time_h: Array<Double>? = null,
@@ -281,7 +281,7 @@ data class DurationCurve(
 
 @JsExport
 @Serializable
-enum class DurationCurveKind {
+enum class LoadDurationCurvePeriod {
     TOTAL,
     SUMMER,
     WINTER,
@@ -293,9 +293,9 @@ enum class DurationCurveKind {
 
 @JsExport
 @Serializable
-data class LoadPeriod(
-    val period: LoadDurationPeriod,
-    val curves: Array<DurationCurve> = emptyArray(),
+data class LoadDurationCurveChart(
+    val periodGrouped: LoadDurationCurvePeriodGrouped,
+    val curves: Array<LoadDurationCurve> = emptyArray(),
     val peakDelivery_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
     val deliveryLimitUsed_pct: Double? = null,
@@ -307,7 +307,7 @@ data class LoadPeriod(
 
 @JsExport
 @Serializable
-enum class LoadDurationPeriod {
+enum class LoadDurationCurvePeriodGrouped {
     YEAR,
     SEASON,
     DAY_NIGHT,
@@ -317,8 +317,8 @@ enum class LoadDurationPeriod {
 /** ChartNetbelasting — the seven duration curves, the contracted-capacity envelope and the peaks. */
 @JsExport
 @Serializable
-data class NetLoad(
-    val periods: Array<LoadPeriod> = emptyArray(),
+data class NetLoadGrowthPotential(
+    val loadDurationCurveCharts: Array<LoadDurationCurveChart> = emptyArray(),
     val contractedDeliveryCapacity_kW: Double? = null,
     val contractedFeedinCapacity_kW: Double? = null,
     /** False when the capacity above is the engine's ESTIMATE rather than a contracted figure. */

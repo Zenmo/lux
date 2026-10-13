@@ -6,11 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.dto.DurationCurveKind;
-import energy.lux.dto.LoadCurveDto;
-import energy.lux.dto.LoadDurationPeriod;
-import energy.lux.dto.LoadPeriodDto;
-import energy.lux.dto.NetLoadDto;
+import energy.lux.dto.LoadDurationCurveChartDto;
+import energy.lux.dto.LoadDurationCurveDto;
+import energy.lux.dto.LoadDurationCurvePeriod;
+import energy.lux.dto.LoadDurationCurvePeriodGrouped;
+import energy.lux.dto.NetLoadGrowthPotentialDto;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.J_RapidRunData;
@@ -18,18 +18,18 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
-import energy.lux.uiservices.charts.LoadDurationChart;
+import energy.lux.uiservices.charts.LoadDurationCurveChart;
 
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The numbers of the load duration chart, on the real business park after a year run.
+ * The numbers of the load duration curve charts, on the real business park after a year run.
  *
  * <p>One model load and one run for the class; nothing here changes the model.
  */
-public class LoadDurationChartTest {
+public class LoadDurationCurveChartTest {
 
     private static final double ROUNDING = 1e-9;
     private static final int MAX_POINTS_PER_CURVE = 2000;
@@ -51,41 +51,44 @@ public class LoadDurationChartTest {
         timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
     }
 
-    /** The year is one curve. Every other period sets two curves side by side, the first one drawn first. */
+    /** The year is one curve. Every other chart sets two curves side by side, the first one drawn first. */
     @Test
-    void everyPeriodShowsItsOwnCurvesInTheOrderTheyAreDrawn() {
-        NetLoadDto chart = LoadDurationChart.of(energyModel.getRapidRunData(), timeStep_h);
+    void everyChartShowsItsOwnCurvesInTheOrderTheyAreDrawn() {
+        NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(energyModel.getRapidRunData(), timeStep_h);
 
         assertEquals(
                 List.of(
-                        LoadDurationPeriod.YEAR,
-                        LoadDurationPeriod.SEASON,
-                        LoadDurationPeriod.DAY_NIGHT,
-                        LoadDurationPeriod.WEEK_WEEKEND
+                        LoadDurationCurvePeriodGrouped.YEAR,
+                        LoadDurationCurvePeriodGrouped.SEASON,
+                        LoadDurationCurvePeriodGrouped.DAY_NIGHT,
+                        LoadDurationCurvePeriodGrouped.WEEK_WEEKEND
                 ),
-                chart.getPeriods().stream().map(LoadPeriodDto::getPeriod).toList()
-        );
-        assertEquals(List.of(DurationCurveKind.TOTAL), curveKindsOf(chart, LoadDurationPeriod.YEAR));
-        assertEquals(
-                List.of(DurationCurveKind.SUMMER, DurationCurveKind.WINTER),
-                curveKindsOf(chart, LoadDurationPeriod.SEASON)
+                netLoad.getLoadDurationCurveCharts().stream().map(LoadDurationCurveChartDto::getPeriodGrouped).toList()
         );
         assertEquals(
-                List.of(DurationCurveKind.DAYTIME, DurationCurveKind.NIGHTTIME),
-                curveKindsOf(chart, LoadDurationPeriod.DAY_NIGHT)
+                List.of(LoadDurationCurvePeriod.TOTAL),
+                curvePeriodsOf(netLoad, LoadDurationCurvePeriodGrouped.YEAR)
         );
         assertEquals(
-                List.of(DurationCurveKind.WEEKDAY, DurationCurveKind.WEEKEND),
-                curveKindsOf(chart, LoadDurationPeriod.WEEK_WEEKEND)
+                List.of(LoadDurationCurvePeriod.SUMMER, LoadDurationCurvePeriod.WINTER),
+                curvePeriodsOf(netLoad, LoadDurationCurvePeriodGrouped.SEASON)
+        );
+        assertEquals(
+                List.of(LoadDurationCurvePeriod.DAYTIME, LoadDurationCurvePeriod.NIGHTTIME),
+                curvePeriodsOf(netLoad, LoadDurationCurvePeriodGrouped.DAY_NIGHT)
+        );
+        assertEquals(
+                List.of(LoadDurationCurvePeriod.WEEKDAY, LoadDurationCurvePeriod.WEEKEND),
+                curvePeriodsOf(netLoad, LoadDurationCurvePeriodGrouped.WEEK_WEEKEND)
         );
     }
 
     @Test
     void everyCurveRunsFromItsHighestOfftakeToItsHighestFeedinWithAnHourForEachPoint() {
-        NetLoadDto chart = LoadDurationChart.of(energyModel.getRapidRunData(), timeStep_h);
+        NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(energyModel.getRapidRunData(), timeStep_h);
 
-        for (LoadPeriodDto period : chart.getPeriods()) {
-            for (LoadCurveDto curve : period.getCurves()) {
+        for (LoadDurationCurveChartDto chart : netLoad.getLoadDurationCurveCharts()) {
+            for (LoadDurationCurveDto curve : chart.getCurves()) {
                 List<Double> load_kW = curve.getKW();
                 List<Double> time_h = curve.getTime_h();
                 assertTrue(load_kW.size() > 1 && load_kW.size() <= MAX_POINTS_PER_CURVE);
@@ -106,10 +109,10 @@ public class LoadDurationChartTest {
     void theYearCurveCoversTheWholeYearAndHasThePeaksOfTheYear() {
         J_RapidRunData rapidRunData = energyModel.getRapidRunData();
 
-        NetLoadDto chart = LoadDurationChart.of(rapidRunData, timeStep_h);
+        NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(rapidRunData, timeStep_h);
 
-        LoadPeriodDto year = periodOf(chart, LoadDurationPeriod.YEAR);
-        LoadCurveDto yearCurve = year.getCurves().get(0);
+        LoadDurationCurveChartDto year = chartOf(netLoad, LoadDurationCurvePeriodGrouped.YEAR);
+        LoadDurationCurveDto yearCurve = year.getCurves().get(0);
         assertEquals(8760.0, year.getAxisEnd_h());
         assertEquals(rapidRunData.getPeakDelivery_kW(), yearCurve.getPeakDelivery_kW());
         assertEquals(rapidRunData.getPeakFeedin_kW(), yearCurve.getPeakFeedin_kW());
@@ -125,10 +128,10 @@ public class LoadDurationChartTest {
             J_RapidRunData rapidRunData = gridConnection.getRapidRunData();
             if (rapidRunData == null) continue;
             if (rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY) == null) continue;
-            NetLoadDto chart = LoadDurationChart.of(rapidRunData, timeStep_h);
-            Double deliveryLimit_kW = chart.getContractedDeliveryCapacity_kW();
-            Double feedinLimit_kW = chart.getContractedFeedinCapacity_kW();
-            LoadPeriodDto year = periodOf(chart, LoadDurationPeriod.YEAR);
+            NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(rapidRunData, timeStep_h);
+            Double deliveryLimit_kW = netLoad.getContractedDeliveryCapacity_kW();
+            Double feedinLimit_kW = netLoad.getContractedFeedinCapacity_kW();
+            LoadDurationCurveChartDto year = chartOf(netLoad, LoadDurationCurvePeriodGrouped.YEAR);
             if (deliveryLimit_kW == null || deliveryLimit_kW <= 0) {
                 assertNull(year.getOverDeliveryLimit_h(), "no limit, no figures about it");
                 assertNull(year.getDeliveryLimitUsed_pct(), "no limit, no figures about it");
@@ -151,14 +154,14 @@ public class LoadDurationChartTest {
             assertEquals(year.getPeakDelivery_kW() / deliveryLimit_kW * 100, year.getDeliveryLimitUsed_pct(), ROUNDING, id);
 
             // Every step of the year is in the day or in the night, and on a weekday or in the weekend.
-            LoadPeriodDto dayNight = periodOf(chart, LoadDurationPeriod.DAY_NIGHT);
-            LoadPeriodDto weekWeekend = periodOf(chart, LoadDurationPeriod.WEEK_WEEKEND);
+            LoadDurationCurveChartDto dayNight = chartOf(netLoad, LoadDurationCurvePeriodGrouped.DAY_NIGHT);
+            LoadDurationCurveChartDto weekWeekend = chartOf(netLoad, LoadDurationCurvePeriodGrouped.WEEK_WEEKEND);
             assertEquals(year.getOverDeliveryLimit_h(), dayNight.getOverDeliveryLimit_h(), ROUNDING, id);
             assertEquals(year.getOverDeliveryLimit_h(), weekWeekend.getOverDeliveryLimit_h(), ROUNDING, id);
             assertEquals(year.getPeakDelivery_kW(), dayNight.getPeakDelivery_kW(), id);
             assertEquals(year.getPeakDelivery_kW(), weekWeekend.getPeakDelivery_kW(), id);
             // The season curves are the week around each peak of the year.
-            LoadPeriodDto season = periodOf(chart, LoadDurationPeriod.SEASON);
+            LoadDurationCurveChartDto season = chartOf(netLoad, LoadDurationCurvePeriodGrouped.SEASON);
             assertEquals(year.getPeakDelivery_kW(), season.getPeakDelivery_kW(), id);
             assertEquals(year.getPeakFeedin_kW(), season.getPeakFeedin_kW(), id);
             if (stepsOverDelivery > 0 || stepsOverFeedin > 0) connectionsOverALimit++;
@@ -170,16 +173,16 @@ public class LoadDurationChartTest {
     void aGridNodeIsMeasuredAgainstItsOwnCapacity() {
         GridNode node = aNodeWithCapacity();
 
-        NetLoadDto chart = LoadDurationChart.ofGridNode(node, energyModel.p_timeParameters);
+        NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.ofGridNode(node, energyModel.p_timeParameters);
 
-        assertNotNull(chart);
-        assertEquals(node.p_capacity_kW, chart.getContractedDeliveryCapacity_kW());
-        assertEquals(node.p_capacity_kW, chart.getContractedFeedinCapacity_kW());
-        assertTrue(chart.getDeliveryCapacityKnown());
-        assertTrue(chart.getFeedinCapacityKnown());
-        LoadPeriodDto year = periodOf(chart, LoadDurationPeriod.YEAR);
-        assertEquals(chart.getPeakDelivery_kW(), year.getPeakDelivery_kW());
-        assertEquals(chart.getPeakFeedin_kW(), year.getPeakFeedin_kW());
+        assertNotNull(netLoad);
+        assertEquals(node.p_capacity_kW, netLoad.getContractedDeliveryCapacity_kW());
+        assertEquals(node.p_capacity_kW, netLoad.getContractedFeedinCapacity_kW());
+        assertTrue(netLoad.getDeliveryCapacityKnown());
+        assertTrue(netLoad.getFeedinCapacityKnown());
+        LoadDurationCurveChartDto year = chartOf(netLoad, LoadDurationCurvePeriodGrouped.YEAR);
+        assertEquals(netLoad.getPeakDelivery_kW(), year.getPeakDelivery_kW());
+        assertEquals(netLoad.getPeakFeedin_kW(), year.getPeakFeedin_kW());
         assertEquals(year.getPeakDelivery_kW() / node.p_capacity_kW * 100, year.getDeliveryLimitUsed_pct(), ROUNDING);
         assertEquals(year.getPeakFeedin_kW() / node.p_capacity_kW * 100, year.getFeedinLimitUsed_pct(), ROUNDING);
         assertNotNull(year.getOverDeliveryLimit_h());
@@ -195,19 +198,25 @@ public class LoadDurationChartTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> LoadDurationChart.ofGridNode(gasNode, energyModel.p_timeParameters)
+                () -> LoadDurationCurveChart.ofGridNode(gasNode, energyModel.p_timeParameters)
         );
     }
 
-    private static LoadPeriodDto periodOf(NetLoadDto chart, LoadDurationPeriod period) {
-        return chart.getPeriods().stream()
-                .filter(candidate -> candidate.getPeriod() == period)
+    private static LoadDurationCurveChartDto chartOf(
+            NetLoadGrowthPotentialDto netLoad,
+            LoadDurationCurvePeriodGrouped periodGrouped
+    ) {
+        return netLoad.getLoadDurationCurveCharts().stream()
+                .filter(candidate -> candidate.getPeriodGrouped() == periodGrouped)
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("the chart has no " + period));
+                .orElseThrow(() -> new AssertionError("there is no chart for " + periodGrouped));
     }
 
-    private static List<DurationCurveKind> curveKindsOf(NetLoadDto chart, LoadDurationPeriod period) {
-        return periodOf(chart, period).getCurves().stream().map(LoadCurveDto::getKind).toList();
+    private static List<LoadDurationCurvePeriod> curvePeriodsOf(
+            NetLoadGrowthPotentialDto netLoad,
+            LoadDurationCurvePeriodGrouped periodGrouped
+    ) {
+        return chartOf(netLoad, periodGrouped).getCurves().stream().map(LoadDurationCurveDto::getPeriod).toList();
     }
 
     private static GridNode aNodeWithCapacity() {

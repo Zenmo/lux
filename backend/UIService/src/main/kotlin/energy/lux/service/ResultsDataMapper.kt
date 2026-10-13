@@ -83,8 +83,9 @@ object ResultsDataMapper {
         exportHydrogen_MWh = dto?.exportHydrogen_MWh,
     )
 
-    private fun netLoad(dto: NetLoadDto?): NetLoad = NetLoad(
-        periods = dto?.periods?.map(::loadPeriod)?.toTypedArray() ?: emptyArray(),
+    private fun netLoad(dto: NetLoadGrowthPotentialDto?): NetLoadGrowthPotential = NetLoadGrowthPotential(
+        loadDurationCurveCharts = dto?.loadDurationCurveCharts?.map(::loadDurationCurveChart)?.toTypedArray()
+            ?: emptyArray(),
         contractedDeliveryCapacity_kW = dto?.contractedDeliveryCapacity_kW,
         contractedFeedinCapacity_kW = dto?.contractedFeedinCapacity_kW,
         deliveryCapacityKnown = dto?.deliveryCapacityKnown ?: false,
@@ -95,20 +96,21 @@ object ResultsDataMapper {
         requiredBatteryCapacity_kWh = dto?.requiredBatteryCapacity_kWh,
     )
 
-    private fun loadPeriod(dto: LoadPeriodDto): LoadPeriod = LoadPeriod(
-        period = dto.period,
-        curves = dto.curves.map(::durationCurve).toTypedArray(),
-        peakDelivery_kW = dto.peakDelivery_kW,
-        peakFeedin_kW = dto.peakFeedin_kW,
-        deliveryLimitUsed_pct = dto.deliveryLimitUsed_pct,
-        feedinLimitUsed_pct = dto.feedinLimitUsed_pct,
-        overDeliveryLimit_h = dto.overDeliveryLimit_h,
-        overFeedinLimit_h = dto.overFeedinLimit_h,
-        axisEnd_h = dto.axisEnd_h,
-    )
+    private fun loadDurationCurveChart(dto: LoadDurationCurveChartDto): LoadDurationCurveChart =
+        LoadDurationCurveChart(
+            periodGrouped = dto.periodGrouped,
+            curves = dto.curves.map(::loadDurationCurve).toTypedArray(),
+            peakDelivery_kW = dto.peakDelivery_kW,
+            peakFeedin_kW = dto.peakFeedin_kW,
+            deliveryLimitUsed_pct = dto.deliveryLimitUsed_pct,
+            feedinLimitUsed_pct = dto.feedinLimitUsed_pct,
+            overDeliveryLimit_h = dto.overDeliveryLimit_h,
+            overFeedinLimit_h = dto.overFeedinLimit_h,
+            axisEnd_h = dto.axisEnd_h,
+        )
 
-    private fun durationCurve(dto: LoadCurveDto): DurationCurve = DurationCurve(
-        kind = dto.kind,
+    private fun loadDurationCurve(dto: LoadDurationCurveDto): LoadDurationCurve = LoadDurationCurve(
+        period = dto.period,
         kW = dto.kW?.toTypedArray(),
         hours = dto.hours ?: 0.0,
         time_h = dto.time_h?.toTypedArray(),

@@ -5,7 +5,7 @@ import {
     carrierTotals,
     SANKEY_NODE,
     LDC_COLOR,
-    loadPeriodOf,
+    loadDurationCurveChartOf,
     DAY_FROM_H,
     DAY_TO_H,
     JAN1_DOW,
@@ -17,7 +17,7 @@ import type {
     AssetFlow,
     TotalsCarrier,
 } from "./charts.js"
-import type { DurationCurveKind } from "lux-shared"
+import type { LoadDurationCurvePeriod } from "lux-shared"
 
 export interface Win {
     from: number
@@ -542,7 +542,7 @@ export function flowLegendRows(
 }
 
 export interface GridCurveRow {
-    kind: DurationCurveKind["name"]
+    period: LoadDurationCurvePeriod["name"]
     label: string
     colorVar: string
     peakDelivery_kW: number
@@ -550,26 +550,29 @@ export interface GridCurveRow {
 }
 
 /** How the legend names each duration curve. */
-const CURVE_LABEL: Readonly<Record<DurationCurveKind["name"], LabelKey>> = {
-    TOTAL: "chart.ldc.year",
-    SUMMER: "chart.ldc.summerWeek",
-    WINTER: "chart.ldc.winterWeek",
-    DAYTIME: "rc.period.daytime",
-    NIGHTTIME: "rc.period.night",
-    WEEKDAY: "common.weekdays",
-    WEEKEND: "common.weekend",
-}
+const CURVE_LABEL: Readonly<Record<LoadDurationCurvePeriod["name"], LabelKey>> =
+    {
+        TOTAL: "chart.ldc.year",
+        SUMMER: "chart.ldc.summerWeek",
+        WINTER: "chart.ldc.winterWeek",
+        DAYTIME: "rc.period.daytime",
+        NIGHTTIME: "rc.period.night",
+        WEEKDAY: "common.weekdays",
+        WEEKEND: "common.weekend",
+    }
 
-/** One legend row per curve of the period, as the results give them. */
+/** One legend row per curve of the chart, as the results give them. */
 export function gridCurveRows(
     netLoad: NetLoadData | null | undefined,
     period: string,
 ): GridCurveRow[] {
-    return (loadPeriodOf(netLoad, period)?.curves ?? []).map((curve) => ({
-        kind: curve.kind.name,
-        label: t(CURVE_LABEL[curve.kind.name]),
-        colorVar: LDC_COLOR[curve.kind.name],
-        peakDelivery_kW: curve.peakDelivery_kW ?? 0,
-        peakFeedin_kW: curve.peakFeedin_kW ?? 0,
-    }))
+    return (loadDurationCurveChartOf(netLoad, period)?.curves ?? []).map(
+        (curve) => ({
+            period: curve.period.name,
+            label: t(CURVE_LABEL[curve.period.name]),
+            colorVar: LDC_COLOR[curve.period.name],
+            peakDelivery_kW: curve.peakDelivery_kW ?? 0,
+            peakFeedin_kW: curve.peakFeedin_kW ?? 0,
+        }),
+    )
 }
