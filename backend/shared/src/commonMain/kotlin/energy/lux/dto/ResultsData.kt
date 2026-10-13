@@ -38,7 +38,7 @@ data class ResultsData(
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
-    val netLoad: NetLoad = NetLoad(),
+    val netLoad: NetLoadGrowthPotential = NetLoadGrowthPotential(),
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
@@ -322,22 +322,55 @@ enum class SankeyNodeId {
 /** One load-duration curve: sorted kW samples plus the hour extent they span. */
 @JsExport
 @Serializable
-data class DurationCurve(
+data class LoadDurationCurve(
+    val period: LoadDurationCurvePeriod,
     val kW: Array<Double>? = null,
     val hours: Double = 0.0,
+    val time_h: Array<Double>? = null,
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
 )
+
+@JsExport
+@Serializable
+enum class LoadDurationCurvePeriod {
+    TOTAL,
+    SUMMER,
+    WINTER,
+    DAYTIME,
+    NIGHTTIME,
+    WEEKDAY,
+    WEEKEND,
+}
+
+@JsExport
+@Serializable
+data class LoadDurationCurveChart(
+    val periodGrouped: LoadDurationCurvePeriodGrouped,
+    val curves: Array<LoadDurationCurve> = emptyArray(),
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+    val deliveryLimitUsed_pct: Double? = null,
+    val feedinLimitUsed_pct: Double? = null,
+    val overDeliveryLimit_h: Double? = null,
+    val overFeedinLimit_h: Double? = null,
+    val axisEnd_h: Double? = null,
+)
+
+@JsExport
+@Serializable
+enum class LoadDurationCurvePeriodGrouped {
+    YEAR,
+    SEASON,
+    DAY_NIGHT,
+    WEEK_WEEKEND,
+}
 
 /** ChartNetbelasting — the seven duration curves, the contracted-capacity envelope and the peaks. */
 @JsExport
 @Serializable
-data class NetLoad(
-    val total: DurationCurve = DurationCurve(),
-    val summer: DurationCurve = DurationCurve(),
-    val winter: DurationCurve = DurationCurve(),
-    val daytime: DurationCurve = DurationCurve(),
-    val nighttime: DurationCurve = DurationCurve(),
-    val weekday: DurationCurve = DurationCurve(),
-    val weekend: DurationCurve = DurationCurve(),
+data class NetLoadGrowthPotential(
+    val loadDurationCurveCharts: Array<LoadDurationCurveChart> = emptyArray(),
     val contractedDeliveryCapacity_kW: Double? = null,
     val contractedFeedinCapacity_kW: Double? = null,
     /** False when the capacity above is the engine's ESTIMATE rather than a contracted figure. */

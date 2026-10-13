@@ -7,7 +7,14 @@
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
-import type { GroupContractDirection, GroupContractValues } from "lux-shared"
+import type {
+    GroupContractDirection,
+    GroupContractValues,
+    LoadDurationCurve,
+    LoadDurationCurveChart,
+    LoadDurationCurvePeriod,
+    LoadDurationCurvePeriodGrouped,
+} from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
@@ -42,19 +49,8 @@ export interface SankeyData {
     flows?: readonly SankeyFlow[] | null
     nodes?: readonly SankeyNode[] | null
 }
-/** One load-duration curve: sorted kW samples + the hour extent (AnyLogic x-axis) they span. */
-export interface DurationCurve {
-    kW?: number[] | null
-    hours?: number
-}
 export interface NetLoadData {
-    total?: DurationCurve
-    summer?: DurationCurve
-    winter?: DurationCurve
-    daytime?: DurationCurve
-    nighttime?: DurationCurve
-    weekday?: DurationCurve
-    weekend?: DurationCurve
+    loadDurationCurveCharts?: readonly LoadDurationCurveChart[] | null
     contractedDeliveryCapacity_kW?: number | null
     contractedFeedinCapacity_kW?: number | null
     deliveryCapacityKnown?: boolean
@@ -62,7 +58,6 @@ export interface NetLoadData {
     peakDelivery_kW?: number | null
     peakFeedin_kW?: number | null
 }
-export type NetLoadMode = "jaar" | "seizoen" | "dagnacht" | "week"
 /** One carrier of the CO2 block: its months and its year total in kg, and its share of all carriers. */
 export interface Co2Carrier {
     carrier?: string
@@ -897,23 +892,23 @@ export const seriesName = {
         t("rc.grid.importLimit") + (known ? "" : ` (${t("common.estimated")})`),
     capFeedin: (known: boolean): string =>
         t("rc.grid.exportLimit") + (known ? "" : ` (${t("common.estimated")})`),
-    /** One duration curve, keyed the way `gridCurveRows` keys its rows. */
-    ldc: (key: string): string => {
-        switch (key) {
-            case "summer":
-                return t("chart.ldc.summerWeek")
-            case "winter":
-                return t("chart.ldc.winterWeek")
-            case "daytime":
-                return "overdag"
-            case "nighttime":
-                return "'s nachts"
-            case "weekday":
-                return "weekdagen"
-            case "weekend":
-                return "weekenddagen"
-            default:
+    /** One duration curve, by the period the results give it. */
+    ldc: (period: LoadDurationCurvePeriod["name"]): string => {
+        switch (period) {
+            case "TOTAL":
                 return t("chart.ldc.year")
+            case "SUMMER":
+                return t("chart.ldc.summerWeek")
+            case "WINTER":
+                return t("chart.ldc.winterWeek")
+            case "DAYTIME":
+                return "overdag"
+            case "NIGHTTIME":
+                return "'s nachts"
+            case "WEEKDAY":
+                return "weekdagen"
+            case "WEEKEND":
+                return "weekenddagen"
         }
     },
     /**
@@ -1309,72 +1304,80 @@ export function sankeyOption(sankey: SankeyData | undefined | null) {
 }
 
 // ChartNetbelasting — net-load duration curves: the electricity balance sorted from peak delivery (+kW, left)
-// down to peak feed-in (-kW, right). `mode` selects the sub-plot (year / summer+winter / day+night /
-// weekday+weekend). The curves are already sorted and downsampled in the serializer; x is the duration as a %
-// of the period. Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
+// down to peak feed-in (-kW, right). The menu's period picks one of the four served charts (year /
+// summer+winter / day+night / weekday+weekend), and each chart brings the curves it shows. The server
+// sends each curve sorted and thinned, with the hour of every point.
+// Contracted-capacity envelope: +delivery / -feed-in reference lines, dashed+faint when the
 // capacity is estimated rather than contracted.
 function durationSeries(
     name: string,
-    curve: DurationCurve | null | undefined,
+    curve: LoadDurationCurve | null | undefined,
     color: string,
     dashed = false,
 ) {
     const values = curve?.kW || []
-    const hours = curve?.hours || 0
-    const count = values.length
-    // x = the point's position on the hour axis; samples are uniformly index-sampled, so map the downsampled
-    // index back onto [0, hours]. Different-length sub-curves (weekday vs weekend) keep their true relative
-    // widths instead of both being stretched to full width.
+    const time_h = curve?.time_h || []
     return {
         name,
         type: "line",
         showSymbol: false,
         sampling: "lttb",
-        data: values.map((y, i) => [
-            count > 1 ? (i / (count - 1)) * hours : 0,
-            y,
-        ]),
+        data: values.map((y, i) => [time_h[i] ?? 0, y]),
         lineStyle: { width: 1.6, color, type: dashed ? "dashed" : "solid" },
     }
 }
 
+/** The menu's period ids, as the results name the same grouped periods. */
+const SERVED_PERIOD_GROUPED: Readonly<
+    Record<string, LoadDurationCurvePeriodGrouped["name"]>
+> = {
+    jaar: "YEAR",
+    seizoen: "SEASON",
+    dagnacht: "DAY_NIGHT",
+    weekweekend: "WEEK_WEEKEND",
+}
+
+/** The colour of each duration curve. In a pair the first curve is blue and the second green. */
+export const LDC_COLOR: Readonly<
+    Record<LoadDurationCurvePeriod["name"], string>
+> = {
+    TOTAL: "--dv-net",
+    SUMMER: "--dv-cat-2",
+    WINTER: "--dv-cat-1",
+    DAYTIME: "--dv-cat-2",
+    NIGHTTIME: "--dv-cat-1",
+    WEEKDAY: "--dv-cat-2",
+    WEEKEND: "--dv-cat-1",
+}
+
+/** The served chart the menu's choice stands for: its curves and its figures. Any other choice reads as the year. */
+export function loadDurationCurveChartOf(
+    netLoad: NetLoadData | null | undefined,
+    period: string | null | undefined,
+): LoadDurationCurveChart | undefined {
+    const name = SERVED_PERIOD_GROUPED[period ?? ""] ?? "YEAR"
+    return (netLoad?.loadDurationCurveCharts || []).find(
+        (served) => served.periodGrouped.name === name,
+    )
+}
+
 export function netLoadOption(
     nl: NetLoadData | undefined | null,
-    mode: NetLoadMode = "jaar",
+    period: string | null = "jaar",
     hidden: readonly string[] = [],
 ) {
     const netLoad = nl || {}
-    const netColor = cssVar("--dv-net")
-    const blue = cssVar("--dv-cat-2")
-    const green = cssVar("--dv-cat-1")
+    const served = loadDurationCurveChartOf(nl, period)
     const cap = cssVar("--dv-cap")
 
-    // The first plotted curve is blue, the second green.
-    let series: ReturnType<typeof durationSeries>[]
-    if (mode === "seizoen") {
-        series = [
-            durationSeries(seriesName.ldc("summer"), netLoad.summer, blue),
-            durationSeries(seriesName.ldc("winter"), netLoad.winter, green),
-        ]
-    } else if (mode === "dagnacht") {
-        series = [
-            durationSeries(seriesName.ldc("daytime"), netLoad.daytime, blue),
-            durationSeries(
-                seriesName.ldc("nighttime"),
-                netLoad.nighttime,
-                green,
-            ),
-        ]
-    } else if (mode === "week") {
-        series = [
-            durationSeries(seriesName.ldc("weekday"), netLoad.weekday, blue),
-            durationSeries(seriesName.ldc("weekend"), netLoad.weekend, green),
-        ]
-    } else {
-        series = [
-            durationSeries(seriesName.ldc("total"), netLoad.total, netColor),
-        ]
-    }
+    // The results give the curves of the chart in the order they are drawn.
+    const series = (served?.curves ?? []).map((curve) =>
+        durationSeries(
+            seriesName.ldc(curve.period.name),
+            curve,
+            cssVar(LDC_COLOR[curve.period.name]),
+        ),
+    )
 
     // Contracted-capacity envelope, one flat line each (only when a finite capacity exists).
     const delivery = netLoad.contractedDeliveryCapacity_kW
@@ -1454,14 +1457,7 @@ export function netLoadOption(
     }
 
     // The axis ends where the longest curve ends, on a whole hour: 8760 h for a whole year.
-    const durationMax = Math.ceil(
-        Math.max(
-            0,
-            ...series.map(
-                (curve) => curve.data[curve.data.length - 1]?.[0] ?? 0,
-            ),
-        ),
-    )
+    const durationMax = served?.axisEnd_h ?? 0
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -1470,7 +1466,7 @@ export function netLoadOption(
         // would appear here too; they are switched from the legend UNDER the chart instead, which is where every
         // other row of this card lives.
         legend:
-            mode === "jaar"
+            series.length < 2
                 ? { show: false }
                 : {
                       top: 0,
@@ -3014,11 +3010,11 @@ export function carrierTotalsOption(
 //
 // The three period definitions are measured against the engine's own duration curves rather than chosen
 // arbitrarily, and match them exactly on both datasets:
-//   DAY        hour-of-day in (6, 18] is day, else night — checked against netLoad.daytime/nighttime
-//   WEEKEND    Saturday+Sunday, with 1 January = Wednesday — checked against netLoad.weekday/weekend
+//   DAY        hour-of-day in (6, 18] is day, else night — checked against the daytime and nighttime curves
+//   WEEKEND    Saturday+Sunday, with 1 January = Wednesday — checked against the weekday and weekend curves
 //   PEAK WEEK  the 672 quarter-hours around the year's extreme, clamped to the year: winter around the
 //              maximum (highest offtake), summer around the minimum (highest feed-in) — checked against
-//              netLoad.winter/summer
+//              the winter and summer curves
 //
 // Scope: electricity only. Gas, diesel & petrol, heat and hydrogen have year totals, monthly amounts and
 // monthly CO2 figures but no time series at any resolution, so there is nothing to slice for those carriers —

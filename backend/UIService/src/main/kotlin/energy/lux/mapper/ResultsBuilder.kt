@@ -7,7 +7,6 @@ import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_AccumulatorMap
-import energy.lux.engine.J_LoadDurationCurves
 import energy.lux.engine.datastructures.ZeroAccumulator
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
@@ -15,6 +14,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.charts.Co2Chart
+import energy.lux.uiservices.charts.LoadDurationCurveChart
 import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.results.RapidRunSerializer
 import java.util.ArrayList
@@ -137,49 +137,8 @@ class ResultsBuilder {
     fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? =
         rapidRunData?.let { SankeyChart.of(it) }
 
-    fun loadCurveDto(rawSeries: DoubleArray?, timeStep_h: Double): LoadCurveDto =
-        LoadCurveDto(
-            kW = RapidRunSerializer.downsample(rawSeries, RapidRunSerializer.CURVE_MAX_POINTS)?.toList(),
-            hours = if (rawSeries == null || rawSeries.isEmpty()) 0.0 else (rawSeries.size - 1) * timeStep_h,
-        )
-
-    fun loadCurveDto(dataSet: com.anylogic.engine.analysis.DataSet?): LoadCurveDto {
-        if (dataSet == null || dataSet.size() == 0) {
-            return LoadCurveDto(null, 0.0)
-        }
-        val pointCount = dataSet.size()
-        val yValues = DoubleArray(pointCount) { index -> dataSet.getY(index) }
-        return LoadCurveDto(
-            kW = RapidRunSerializer.downsample(yValues, RapidRunSerializer.CURVE_MAX_POINTS)?.toList(),
-            hours = dataSet.getX(pointCount - 1),
-        )
-    }
-
-    fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadDto {
-        val loadDurationCurves = rapidRunData.loadDurationCurves
-        val connectionMetaData = rapidRunData.connectionMetaData
-        val flexPotential = rapidRunData.flexPotential
-        val growthFactor = flexPotential.first
-        val batteryCapacity = flexPotential.second
-        return NetLoadDto(
-            total = loadCurveDto(loadDurationCurves.loadDuractionCurveTotal_kW, timeStep_h),
-            summer = loadCurveDto(loadDurationCurves.ds_loadDurationCurveSummer_kW),
-            winter = loadCurveDto(loadDurationCurves.ds_loadDurationCurveWinter_kW),
-            daytime = loadCurveDto(loadDurationCurves.ds_loadDurationCurveDaytime_kW),
-            nighttime = loadCurveDto(loadDurationCurves.ds_loadDurationCurveNighttime_kW),
-            weekday = loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekday_kW),
-            weekend = loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekend_kW),
-            contractedDeliveryCapacity_kW = connectionMetaData?.let { finiteOrNull(it.contractedDeliveryCapacity_kW) },
-            contractedFeedinCapacity_kW = connectionMetaData?.let { finiteOrNull(it.contractedFeedinCapacity_kW) },
-            deliveryCapacityKnown = connectionMetaData?.contractedDeliveryCapacityKnown,
-            feedinCapacityKnown = connectionMetaData?.contractedFeedinCapacityKnown,
-            peakDelivery_kW = finiteOrNull(rapidRunData.peakDelivery_kW),
-            peakFeedin_kW = finiteOrNull(rapidRunData.peakFeedin_kW),
-            growthFactor_fr = if (growthFactor != null && growthFactor.isFinite()) growthFactor else null,
-            requiredBatteryCapacity_kWh = if (batteryCapacity != null && batteryCapacity.isFinite()) batteryCapacity else null,
-            capacity_kW = null,
-        )
-    }
+    fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadGrowthPotentialDto =
+        LoadDurationCurveChart.of(rapidRunData, timeStep_h)
 
     /**
      * The group contract numbers of a group of connections, as the engine holds them after the last year run.
@@ -224,29 +183,6 @@ class ResultsBuilder {
         )
     }
 
-    fun nodeLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? {
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode) ?: return null
-        val loadDurationCurves = J_LoadDurationCurves(accumulator.timeSeries_kW, timeParameters)
-        return NetLoadDto(
-            total = loadCurveDto(loadDurationCurves.loadDuractionCurveTotal_kW, timeParameters.timeStep_h),
-            summer = loadCurveDto(loadDurationCurves.ds_loadDurationCurveSummer_kW),
-            winter = loadCurveDto(loadDurationCurves.ds_loadDurationCurveWinter_kW),
-            daytime = loadCurveDto(loadDurationCurves.ds_loadDurationCurveDaytime_kW),
-            nighttime = loadCurveDto(loadDurationCurves.ds_loadDurationCurveNighttime_kW),
-            weekday = loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekday_kW),
-            weekend = loadCurveDto(loadDurationCurves.ds_loadDurationCurveWeekend_kW),
-            contractedDeliveryCapacity_kW = null,
-            contractedFeedinCapacity_kW = null,
-            deliveryCapacityKnown = null,
-            feedinCapacityKnown = null,
-            peakDelivery_kW = null,
-            peakFeedin_kW = null,
-            growthFactor_fr = null,
-            requiredBatteryCapacity_kWh = null,
-            capacity_kW = finiteOrNull(gridNode.p_capacity_kW),
-        )
-    }
-
     /**
      * A node's own chronological balance over the year, `+` offtake and `−` feed-in — the same convention as
      * the model's `yearBalance_kW`, and the only chronological series a transformer has. Null before the
@@ -261,26 +197,8 @@ class ResultsBuilder {
     fun yearBalanceDailyDto(rapidRunData: J_RapidRunData?): List<Double>? =
         dailySeriesOf(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY))
 
-    /**
-     * [nodeLoadDto]'s curves for the RESULTS COLUMN, which draws a limit rather than reading a capacity field.
-     *
-     * A transformer's capacity comes from the grid data, so unlike a connection's contracted capacity it is
-     * never an estimate: the envelope is marked KNOWN and the column draws it as a solid line. The peaks are
-     * magnitudes, the convention [netLoadDto] uses (`J_RapidRunData.getPeakFeedin_kW` is `max(0, -lowest)`),
-     * and not the signed minimum [gridNodeDto] reports.
-     */
-    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadDto? {
-        val curves = nodeLoadDto(gridNode, timeParameters) ?: return null
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode)
-        return curves.copy(
-            contractedDeliveryCapacity_kW = curves.capacity_kW,
-            contractedFeedinCapacity_kW = curves.capacity_kW,
-            deliveryCapacityKnown = true,
-            feedinCapacityKnown = true,
-            peakDelivery_kW = accumulator?.let { finiteOrNull(maxOf(0.0, it.maxPower_kW)) },
-            peakFeedin_kW = accumulator?.let { finiteOrNull(maxOf(0.0, -it.minPower_kW)) },
-        )
-    }
+    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadGrowthPotentialDto? =
+        LoadDurationCurveChart.ofGridNode(gridNode, timeParameters)
 
     fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto =
         Co2Chart.of(energyModel, rapidRunData)

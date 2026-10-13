@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.Co2Carrier;
 import energy.lux.dto.Co2CarrierDto;
+import energy.lux.dto.LoadDurationCurveChart;
+import energy.lux.dto.LoadDurationCurvePeriodGrouped;
 import energy.lux.dto.ResultsData;
 import energy.lux.dto.ResultsScope;
 import energy.lux.engine.EnergyModel;
@@ -81,8 +83,10 @@ public class GridNodeResultsDataTest {
         // Magnitudes, the convention netLoadDto uses for a connection - never a signed minimum.
         assertTrue(results.getNetLoad().getPeakDelivery_kW() >= 0.0);
         assertTrue(results.getNetLoad().getPeakFeedin_kW() >= 0.0);
-        assertNotNull(results.getNetLoad().getTotal().getKW(), "the duration curve is drawn");
-        assertTrue(results.getNetLoad().getTotal().getKW().length > 0, "the duration curve is drawn");
+        LoadDurationCurveChart year = results.getNetLoad().getLoadDurationCurveCharts()[0];
+        assertEquals(LoadDurationCurvePeriodGrouped.YEAR, year.getPeriodGrouped());
+        assertNotNull(year.getCurves()[0].getKW(), "the duration curve is drawn");
+        assertTrue(year.getCurves()[0].getKW().length > 0, "the duration curve is drawn");
     }
 
     /**

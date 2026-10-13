@@ -27,7 +27,7 @@ data class CoopResponse(
     val sankey: SankeyDto? = null,
     val summerWeek: WeekSliceDto? = null,
     val winterWeek: WeekSliceDto? = null,
-    val netLoad: NetLoadDto? = null,
+    val netLoad: NetLoadGrowthPotentialDto? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }

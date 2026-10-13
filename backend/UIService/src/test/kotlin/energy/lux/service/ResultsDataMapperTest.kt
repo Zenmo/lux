@@ -50,9 +50,32 @@ class ResultsDataMapperTest {
                 SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.EXPORT_ELECTRICITY, value_MWh = 25.0),
             ),
         ),
-        netLoad = NetLoadDto(
-            total = LoadCurveDto(kW = listOf(9.0, 1.0, -2.0), hours = 8759.75),
-            winter = LoadCurveDto(kW = listOf(8.0), hours = 167.75),
+        netLoad = NetLoadGrowthPotentialDto(
+            loadDurationCurveCharts = listOf(
+                LoadDurationCurveChartDto(
+                    periodGrouped = LoadDurationCurvePeriodGrouped.YEAR,
+                    curves = listOf(
+                        LoadDurationCurveDto(
+                            period = LoadDurationCurvePeriod.TOTAL,
+                            kW = listOf(9.0, 1.0, -2.0),
+                            hours = 8759.75,
+                            time_h = listOf(0.0, 4380.0, 8759.75),
+                            peakDelivery_kW = 9.0,
+                            peakFeedin_kW = 2.0,
+                        ),
+                    ),
+                    peakDelivery_kW = 9.0,
+                    deliveryLimitUsed_pct = 2.25,
+                    overDeliveryLimit_h = 0.0,
+                    axisEnd_h = 8760.0,
+                ),
+                LoadDurationCurveChartDto(
+                    periodGrouped = LoadDurationCurvePeriodGrouped.SEASON,
+                    curves = listOf(
+                        LoadDurationCurveDto(period = LoadDurationCurvePeriod.WINTER, kW = listOf(8.0), hours = 167.75),
+                    ),
+                ),
+            ),
             contractedDeliveryCapacity_kW = 400.0,
             deliveryCapacityKnown = true,
             feedinCapacityKnown = false,
@@ -129,8 +152,25 @@ class ResultsDataMapperTest {
         assertEquals(50.0, results.sankey.importElectricity_MWh)
         assertEquals(25.0, results.sankey.exportElectricity_MWh)
         assertNull(results.sankey.importMethane_MWh)
-        assertEquals(listOf(9.0, 1.0, -2.0), results.netLoad.total.kW?.toList())
-        assertEquals(8759.75, results.netLoad.total.hours)
+        assertEquals(
+            listOf(LoadDurationCurvePeriodGrouped.YEAR, LoadDurationCurvePeriodGrouped.SEASON),
+            results.netLoad.loadDurationCurveCharts.map { it.periodGrouped },
+        )
+        val year = results.netLoad.loadDurationCurveCharts[0]
+        val total = year.curves.single()
+        assertEquals(LoadDurationCurvePeriod.TOTAL, total.period)
+        assertEquals(listOf(9.0, 1.0, -2.0), total.kW?.toList())
+        assertEquals(8759.75, total.hours)
+        assertEquals(listOf(0.0, 4380.0, 8759.75), total.time_h?.toList())
+        assertEquals(9.0, total.peakDelivery_kW)
+        assertEquals(2.0, total.peakFeedin_kW)
+        assertEquals(9.0, year.peakDelivery_kW)
+        assertEquals(2.25, year.deliveryLimitUsed_pct)
+        assertEquals(0.0, year.overDeliveryLimit_h)
+        assertEquals(8760.0, year.axisEnd_h)
+        val season = results.netLoad.loadDurationCurveCharts[1]
+        assertEquals(LoadDurationCurvePeriod.WINTER, season.curves.single().period)
+        assertNull(season.peakDelivery_kW)
         assertEquals(400.0, results.netLoad.contractedDeliveryCapacity_kW)
         assertTrue(results.netLoad.deliveryCapacityKnown)
         assertFalse(results.netLoad.feedinCapacityKnown)
@@ -179,8 +219,7 @@ class ResultsDataMapperTest {
         assertNull(results.co2)
         assertNull(results.costs)
         assertNull(results.kpis.totalElectricityConsumed_MWh)
-        assertNull(results.netLoad.total.kW)
-        assertEquals(0.0, results.netLoad.total.hours)
+        assertEquals(0, results.netLoad.loadDurationCurveCharts.size)
         assertEquals(0.25, results.timeParameters.timeStep_h) // the engine's own step, not 0
     }
 
