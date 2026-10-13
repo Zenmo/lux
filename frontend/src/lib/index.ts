@@ -17,6 +17,11 @@ export { default as StandardControl } from "./components/input/StandardControl.s
 export { getControlContext } from "./controlContext"
 export type { ControlContext, LocalizedControl } from "./controlContext"
 
+// What is on screen: the open dataset, the scope the results describe, that scope's values and results.
+export { getLuxContext } from "./luxContext"
+export type { LuxContext } from "./luxContext"
+export type { ResultsView, ScopeView } from "./resultsUi"
+
 // Kotlin/JS exports the `object` as a singleton behind `getInstance()` — flattened here.
 import { ElectricitySliderIds as _ElectricitySliderIds } from "lux-shared"
 export const ElectricitySliderIds = _ElectricitySliderIds.getInstance()

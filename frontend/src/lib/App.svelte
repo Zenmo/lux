@@ -58,6 +58,7 @@
         parkingOrdinalOfBuilding,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
+    import { setLuxContext } from "./luxContext"
     import { buildingTypeOf } from "./map/buildingTypes"
     import { assetConnectionsOf } from "./map/assetTypes"
     import {
@@ -280,6 +281,15 @@
     let busy = $state(false) // a recompute is in flight
     let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
     let error = $state<string | null>(null)
+
+    // What the app is showing, see lib/luxContext.ts. A function rather than an object, so a reader sees
+    // the state of the moment it reads.
+    setLuxContext(() => ({
+        dataset,
+        scope: results?.scope ?? null,
+        values: sliderValues,
+        results,
+    }))
 
     // Splash screen: shown on every start.
     let showIntro = $state(true)
@@ -2270,17 +2280,21 @@
     // Whether the results on screen were read while an energy hub was being put together. It is noted per
     // read and kept with those results, so the heading still fits them while the next read is under way.
     let resultsOfHubInMaking = $state(false)
-    // Which scope the column reads. A single connection and a building total are the same charts over a
+    // Which read to make for the column. A single connection and a building total are the same charts over a
     // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
     // plus a long `notApplicable`, and the same column draws that.
-    type ResultsScope = {
+    //
+    // A request, not a scope: `coopId` and `ids` pick between two calls for the same coop scope, which only
+    // the caller cares about. The answer carries the scope itself, `ResultsData.scope`, and that is what
+    // luxContext publishes.
+    type ScopeRequest = {
         kind: "gc" | "coop" | "node"
         id?: string | null
         ids?: string[]
         coopId?: string | null
     } | null
-    const resultsScope = $derived.by((): ResultsScope => {
+    const resultsScope = $derived.by((): ScopeRequest => {
         const sel = scopeSel
         if (!sel) {
             return null
@@ -2300,7 +2314,7 @@
         return null
     })
     /** The results column's read: the four scopes are one call shape with a different query. */
-    function fetchScopedResultsData(scope: ResultsScope): Promise<ResultsData> {
+    function fetchScopedResultsData(scope: ScopeRequest): Promise<ResultsData> {
         if (scope?.kind === "gc" && scope.id) {
             return client.fetchConnectionResultsData(dataset, scope.id)
         }
