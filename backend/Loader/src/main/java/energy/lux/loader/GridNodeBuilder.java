@@ -165,6 +165,8 @@ public class GridNodeBuilder {
     protected void f_addGridNodeProfile(GridNode GN, GridNodeData GNData, EnergyAssetCreator energyAssetCreator, DataReader dataReader, EnergyModel energyModel){
         //Create gridconnection where the profile is attached to
         GridConnection GC_GridNode_profile = energyModel.add_pop_gridConnections();
+        GC_GridNode_profile.energyModel = energyModel;
+        GC_GridNode_profile.onCreate();   // registers into c_gridConnections; without it attaching the profile fails
 
         //Set GC id
         GC_GridNode_profile.p_gridConnectionID = "GridNode " + GN.p_gridNodeID + " profile GC";
