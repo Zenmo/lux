@@ -2,6 +2,7 @@ package energy.lux.loader.datareader;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 
 /**
@@ -19,33 +20,57 @@ final class ExcelCells {
     /**
      * The type of the value a cell shows.
      *
-     * <p>A formula without a stored result shows nothing and counts as blank. That happens when a program wrote
-     * the file and Excel never calculated it. Without this check such a cell would read as zero.
+     * <p>A formula without a stored result stops the read. Excel stores a result with every formula, so this only
+     * happens when a program wrote the file and Excel never calculated it. Such a cell would otherwise read as
+     * zero. An empty text is a result like any other: Excel stores it as a text without content.
      */
     static CellType shownType(Cell cell) {
         if (cell.getCellType() != CellType.FORMULA) {
             return cell.getCellType();
         }
-        boolean hasStoredResult = ((XSSFCell) cell).getRawValue() != null;
-        return hasStoredResult ? cell.getCachedFormulaResultType() : CellType.BLANK;
+        CellType resultType = cell.getCachedFormulaResultType();
+        String storedResult = ((XSSFCell) cell).getRawValue();
+        boolean isText = resultType == CellType.STRING;
+        boolean hasStoredResult = storedResult != null && (isText || !storedResult.isEmpty());
+        if (!hasStoredResult) {
+            throw new RuntimeException(
+                    "The formula in "
+                    + describe(cell)
+                    + " has no stored result. Open the file in Excel and save it again, so every formula is calculated."
+            );
+        }
+        return resultType;
     }
 
     /**
      * The text a cell shows. A formula cell gives the text of its result, written the way a plain cell is.
+     *
+     * <p>A formula that results in a date stops the read. A date is stored as a number, and writing it out the
+     * way a plain date cell is written is not supported here.
      */
     static String shownText(Cell cell) {
         if (cell.getCellType() != CellType.FORMULA) {
             return cell.toString();
         }
-        switch (shownType(cell)) {
-            case STRING:
-                return cell.getStringCellValue();
-            case NUMERIC:
-                return Double.toString(cell.getNumericCellValue());
-            case BOOLEAN:
-                return cell.getBooleanCellValue() ? "TRUE" : "FALSE";
-            default:
-                return "";
-        }
+        return switch (shownType(cell)) {
+            case STRING -> cell.getStringCellValue();
+            case NUMERIC -> {
+                if (DateUtil.isCellDateFormatted(cell)) {
+                    throw new RuntimeException(
+                            "The formula in " + describe(cell) + " results in a date, which cannot be read as text."
+                    );
+                }
+                yield Double.toString(cell.getNumericCellValue());
+            }
+            case BOOLEAN -> cell.getBooleanCellValue() ? "TRUE" : "FALSE";
+            default -> "";
+        };
+    }
+
+    /**
+     * Where a cell is, for an error message.
+     */
+    private static String describe(Cell cell) {
+        return "cell " + cell.getAddress().formatAsString() + " of sheet '" + cell.getSheet().getSheetName() + "'";
     }
 }

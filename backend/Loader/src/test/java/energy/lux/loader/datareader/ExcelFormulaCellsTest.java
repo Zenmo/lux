@@ -10,9 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -55,7 +57,7 @@ public class ExcelFormulaCellsTest {
     }
 
     @Test
-    void aFormulaThatWasNeverCalculatedCountsAsBlank() throws IOException {
+    void aFormulaThatWasNeverCalculatedStopsTheRead() throws IOException {
         Path file = directory.resolve("never-calculated.xlsx");
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("solarfarms");
@@ -68,9 +70,92 @@ public class ExcelFormulaCellsTest {
 
         try (RowReader reader = RowReader.open(file)) {
             assertTrue(reader.next());
-            assertNull(reader.getDoubleN("capacity_electric_kw"));
-            assertNull(reader.getString("capacity_electric_kw"));
-            assertThrows(RuntimeException.class, () -> reader.getDouble("capacity_electric_kw"));
+            RuntimeException problem =
+                    assertThrows(RuntimeException.class, () -> reader.getDoubleN("capacity_electric_kw"));
+            // The message says where to look.
+            assertTrue(problem.getMessage().contains("B2"));
+            assertTrue(problem.getMessage().contains("solarfarms"));
+            assertThrows(RuntimeException.class, () -> reader.getString("capacity_electric_kw"));
+            assertThrows(RuntimeException.class, () -> reader.getBooleanN("capacity_electric_kw"));
+        }
+        try (ColumnReader reader = ColumnReader.openExcel(file, "solarfarms")) {
+            assertThrows(RuntimeException.class, () -> reader.readColumn("capacity_electric_kw"));
+            assertThrows(RuntimeException.class, () -> reader.readStringColumn("capacity_electric_kw"));
+        }
+    }
+
+    /**
+     * Some programs write a formula with an empty result next to it, rather than no result at all. For a number
+     * that is just as much a missing result, and without the check it would read as zero.
+     */
+    @Test
+    void aNumberFormulaWithAnEmptyResultStopsTheRead() throws IOException {
+        Path file = directory.resolve("empty-result.xlsx");
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("solarfarms");
+            header(sheet, "panel_count", "capacity_electric_kw");
+            Row row = sheet.createRow(1);
+            row.createCell(0).setCellValue(6);
+            XSSFCell cell = (XSSFCell) row.createCell(1);
+            cell.setCellFormula("A2*0.25");
+            cell.getCTCell().setV("");
+            save(workbook, file);
+        }
+
+        try (RowReader reader = RowReader.open(file)) {
+            assertTrue(reader.next());
+            assertThrows(RuntimeException.class, () -> reader.getDoubleN("capacity_electric_kw"));
+        }
+    }
+
+    /**
+     * An empty text is a result, not a missing one: a formula such as IF(A2="","",A2) is common in input files.
+     */
+    @Test
+    void aFormulaThatResultsInAnEmptyTextReadsAsAnEmptyText() throws IOException {
+        Path file = directory.resolve("empty-text.xlsx");
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("solarfarms");
+            header(sheet, "gc_name", "annotation");
+            Row row = sheet.createRow(1);
+            row.createCell(0).setCellValue("farm");
+            calculatedFormula(row.createCell(1), "IF(A2=\"farm\",\"\",A2)");
+            save(workbook, file);
+        }
+
+        try (RowReader reader = RowReader.open(file)) {
+            assertTrue(reader.next());
+            assertEquals("", reader.getString("annotation"));
+            assertNull(reader.getDoubleN("annotation"));
+            assertNull(reader.getBooleanN("annotation"));
+        }
+        try (ColumnReader reader = ColumnReader.openExcel(file, "solarfarms")) {
+            assertEquals(List.of(""), reader.readStringColumn("annotation"));
+        }
+    }
+
+    /**
+     * A date is a number with a date format. As a number it reads like any other; as text it is refused, because
+     * the text would be the bare day number where a plain date cell gives a written-out date.
+     */
+    @Test
+    void aFormulaThatResultsInADateCannotBeReadAsText() throws IOException {
+        Path file = directory.resolve("date.xlsx");
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("profiles");
+            header(sheet, "start_date");
+            CellStyle dateStyle = workbook.createCellStyle();
+            dateStyle.setDataFormat(workbook.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd"));
+            Cell cell = sheet.createRow(1).createCell(0);
+            cell.setCellStyle(dateStyle);
+            calculatedFormula(cell, "DATE(2024,1,1)");
+            save(workbook, file);
+        }
+
+        try (ColumnReader reader = ColumnReader.openExcel(file, "profiles")) {
+            assertEquals(List.of(45292.0), reader.readColumn("start_date"));
+            RuntimeException problem = assertThrows(RuntimeException.class, () -> reader.readStringColumn("start_date"));
+            assertTrue(problem.getMessage().contains("A2"));
         }
     }
 
