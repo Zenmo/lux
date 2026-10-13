@@ -219,18 +219,7 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
 ] as const
 
 /**
- * Which colourings the strip offers: the dataset's own list, else the project's. Returns null when neither
- * names any, which `loadedOverlays` reads as "no list" and answers with DEFAULT alone.
- */
-export function resolveBuildingOverlays(
-    forProject: readonly MapOverlay[] | undefined,
-    forDataset: readonly MapOverlay[] | undefined,
-): MapOverlay[] | null {
-    return parseBuildingOverlays(forDataset ?? forProject)
-}
-
-/**
- * A project's list to the enum values this frontend knows.
+ * The colourings a project asked for, as the enum values this frontend knows.
  *
  * The list crosses a package boundary from a project that may not be typed, so a typo or a value from a
  * newer engine arrives as an ordinary string. Unknown and duplicate entries are dropped HERE rather than at
@@ -240,7 +229,7 @@ export function resolveBuildingOverlays(
  * Returns null when there is no usable list at all (none passed, or nothing recognisable) — the signal
  * `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
-function parseBuildingOverlays(
+export function resolveBuildingOverlays(
     raw: readonly string[] | null | undefined,
 ): MapOverlay[] | null {
     if (!raw) {
