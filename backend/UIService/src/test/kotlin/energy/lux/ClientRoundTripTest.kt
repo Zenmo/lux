@@ -51,23 +51,6 @@ import org.junit.jupiter.api.Test
 class ClientRoundTripTest {
 
     @Test
-    fun ktorClientFetchesSimulationResult() {
-        val energyModel = EnergyModel()
-        energyModel.v_totalEnergyConsumed_MWh = 10.0
-        energyModel.v_totalEnergyProduced_MWh = 4.0
-        val server = createServer(testSessionService(energyModel), 0).start()
-        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
-        try {
-            val result = await { client.fetchSimulationResult("businesspark") }
-            assertEquals(10.0, result.totalEnergyConsumed_MWh)
-            assertEquals(4.0, result.totalEnergyProduced_MWh)
-        } finally {
-            client.close()
-            server.stop()
-        }
-    }
-
-    @Test
     fun ktorClientFetchesDatasets() {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(

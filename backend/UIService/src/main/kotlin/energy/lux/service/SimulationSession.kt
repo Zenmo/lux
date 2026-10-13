@@ -130,11 +130,6 @@ constructor(
         )
     }
 
-    open fun getSimulationResult(): RapidRunResult = DefaultRapidRunResult(
-        totalEnergyConsumed_MWh = em.v_totalEnergyConsumed_MWh,
-        totalEnergyProduced_MWh = em.v_totalEnergyProduced_MWh,
-    )
-
     /**
      * Everything the results column draws, for ONE SCOPE of this session's model as of the last rapid run.
      *
@@ -778,7 +773,7 @@ constructor(
     }
 
     /** See [energy.lux.endpoints.AssetDataEndpoint]. */
-    open fun getAssetData(): AssetDataResponse = synchronized(this) {
+    open fun getAssetData(): AssetDataResult = synchronized(this) {
         assetDataPayload()
     }
 

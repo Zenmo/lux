@@ -37,20 +37,6 @@ import org.junit.jupiter.api.Test
 class ApiServerTest {
 
     @Test
-    fun getSimulationResultReturnsJson() {
-        val energyModel = EnergyModel()
-        energyModel.v_totalEnergyConsumed_MWh = 10.0
-        energyModel.v_totalEnergyProduced_MWh = 4.0
-        val handler = createHandler(testSessionService(energyModel))
-
-        val response = handler(Request(GET, "/simulation-result?dataset=businesspark"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("totalEnergyConsumed_MWh"))
-        assertTrue(response.bodyString().contains("totalEnergyProduced_MWh"))
-    }
-
-    @Test
     fun getDatasetsReturnsJson() {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
@@ -242,7 +228,7 @@ class ApiServerTest {
     fun everyRouteThisServerAnswersCarriesTheCorsHeader() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
-        for (path in listOf("/results-data", "/simulation-result", "/datasets")) {
+        for (path in listOf("/results-data", "/datasets")) {
             val response = handler(Request(GET, "$path?dataset=businesspark"))
             assertEquals("*", response.header("access-control-allow-origin"), "no CORS header on $path")
         }
