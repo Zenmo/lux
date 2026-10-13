@@ -59,6 +59,11 @@
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
     import { setLuxContext, type LuxScope } from "./luxContext"
+    import {
+        resolveOption,
+        type LuxRenderOptions,
+        type OptionContext,
+    } from "./render-options"
     import { buildingTypeOf } from "./map/buildingTypes"
     import { assetConnectionsOf } from "./map/assetTypes"
     import {
@@ -105,13 +110,10 @@
     let {
         logos = [],
         chartSelection = undefined,
-        chartSelectionByDataset = undefined,
         buildingOverlays = undefined,
-        buildingOverlaysByDataset = undefined,
         mapLayers = undefined,
-        mapLayersByDataset = undefined,
         inputTabs = undefined,
-    }: import("./render-options").LuxRenderOptions = $props()
+    }: LuxRenderOptions = $props()
 
     initTheme()
     initLang()
@@ -179,20 +181,6 @@
         return list[0]?.id ?? ""
     }
     let dataset = $state("")
-    // The charts the results offer: the project's chart selection, with the open dataset's own on top.
-    // Opening another dataset builds the screen anew, so the results menu follows it.
-    const resolvedChartSelection = $derived(
-        resolveChartSelection(
-            chartSelection,
-            chartSelectionByDataset?.[dataset],
-        ),
-    )
-    // While an energy hub is open, the results column also offers the hub's own charts.
-    const resultsChartSelection = $derived(
-        ehubState.phase === "ACTIVE"
-            ? withEnergyHubCharts(resolvedChartSelection)
-            : resolvedChartSelection,
-    )
     client
         .fetchDatasets()
         .then((list) => {
@@ -326,6 +314,25 @@
         sliderValues,
         results,
     }))
+
+    // The project's options, resolved against what is on screen — see `Resolved` in render-options.ts.
+    // Only the dataset and the scope, so dragging a slider does not rebuild a menu.
+    const optionContext = $derived<OptionContext>({
+        dataset,
+        scope: results?.scope ?? null,
+    })
+    /** The charts the results column offers, per category. */
+    const resolvedChartSelection = $derived(
+        resolveChartSelection(resolveOption(chartSelection, optionContext)),
+    )
+    // While an energy hub is open, the results column also offers the hub's own charts.
+    const resultsChartSelection = $derived(
+        ehubState.phase === "ACTIVE"
+            ? withEnergyHubCharts(resolvedChartSelection)
+            : resolvedChartSelection,
+    )
+    /** The layers the Kaartlagen strip offers, in the project's order. */
+    const activeMapLayers = $derived(resolveOption(mapLayers, optionContext))
 
     // Splash screen: shown on every start.
     let showIntro = $state(true)
@@ -592,13 +599,9 @@
 
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
-    // Which overlays this project offers, and so which get a button in the picker: the project's own list,
-    // per dataset where it has one.
+    // Which overlays this project offers, and so which get a button in the picker.
     const activeOverlayTypes = $derived(
-        resolveBuildingOverlays(
-            buildingOverlays,
-            buildingOverlaysByDataset?.[dataset],
-        ),
+        resolveBuildingOverlays(resolveOption(buildingOverlays, optionContext)),
     )
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
     type CongestionDirection = "afname" | "teruglevering" | "beide"
@@ -3234,8 +3237,7 @@
                 overlay={mapOverlay as MapOverlay}
                 {resultsReady}
                 {activeOverlayTypes}
-                {mapLayers}
-                mapLayersForDataset={mapLayersByDataset?.[dataset]}
+                mapLayers={activeMapLayers}
                 {layerOn}
                 ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
                 bind:congMode

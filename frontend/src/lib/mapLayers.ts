@@ -84,10 +84,8 @@ export const defaultMapLayers: readonly MapLayerId[] = ["net", "congestion"]
 
 /** The layers a project asked for, in its own order, with anything the strip cannot draw left out. */
 export function resolveMapLayers(
-    forProject: readonly MapLayerId[] | undefined,
-    forDataset: readonly MapLayerId[] | undefined,
+    asked: readonly MapLayerId[] = defaultMapLayers,
 ): readonly MapLayerDef[] {
-    const asked = forDataset ?? forProject ?? defaultMapLayers
     const seen = new Set<MapLayerId>()
     const out: MapLayerDef[] = []
     for (const id of asked) {
