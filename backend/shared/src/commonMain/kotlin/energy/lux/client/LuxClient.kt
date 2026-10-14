@@ -13,8 +13,6 @@ import energy.lux.dto.CapacitySharingPostResponse
 import energy.lux.dto.CapacitySharingRefusal
 import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
-import energy.lux.dto.CoopRequest
-import energy.lux.dto.CoopResponse
 import energy.lux.dto.CustomGcRequest
 import energy.lux.dto.CustomGcResponse
 import energy.lux.dto.DatasetList
@@ -25,7 +23,6 @@ import energy.lux.dto.TripConfigRequest
 import energy.lux.dto.ResultsData
 import energy.lux.dto.SaveScenarioRequest
 import energy.lux.dto.SaveScenarioResponse
-import energy.lux.dto.ScopeResponse
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
 import energy.lux.dto.dtoJson
@@ -240,34 +237,6 @@ abstract class LuxClient<T : AssetDataResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(ResultsData.serializer(), response.bodyAsText())
-    }
-
-    /** See [energy.lux.endpoints.ScopeEndpoint]. */
-    suspend fun fetchScope(dataset: String, type: String, id: String): ScopeResponse {
-        val response = http.request("$baseUrl/scope") {
-            parameter("dataset", dataset)
-            parameter("type", type)
-            parameter("id", id)
-        }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(ScopeResponse.serializer(), response.bodyAsText())
-    }
-
-    /** See [energy.lux.endpoints.CoopPostEndpoint]. */
-    suspend fun fetchCoop(dataset: String, ids: Array<String>): CoopResponse {
-        val payload = CoopRequest(ids.toList()).toJsonString()
-        val response = http.request("$baseUrl/coop") {
-            method = HttpMethod.Post
-            parameter("dataset", dataset)
-            contentType(ContentType.Application.Json)
-            setBody(payload)
-        }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(CoopResponse.serializer(), response.bodyAsText())
     }
 
     suspend fun fetchCustomGcs(dataset: String, gridConnectionId: String? = null): CustomGcResponse {

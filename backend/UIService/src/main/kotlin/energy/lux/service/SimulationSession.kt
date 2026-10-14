@@ -15,7 +15,6 @@ import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
-import energy.lux.mapper.ResultsMapper
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.CustomCoop
@@ -47,8 +46,6 @@ constructor(
     @JvmField val label: String,
 ) {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
-
-    private val resultsMapper = ResultsMapper()
 
     fun markCustom() {
         scenarioUUID = null
@@ -213,7 +210,7 @@ constructor(
     }
 
     /**
-     * A building total — the same aggregate `POST /coop` already served, now with the whole chart set.
+     * A building total over several connections.
      *
      * Ad-hoc: the coop is built, read and removed inside one `synchronized` block. Nothing is recomputed, the
      * aggregate only sums accumulators its members already have, and the model is left byte-identical. A
@@ -357,22 +354,6 @@ constructor(
                 winterWeek = winter,
             )
         }.toTypedArray()
-
-    /** See [energy.lux.endpoints.ScopeEndpoint]. */
-    open fun getScope(type: ScopeType, id: String): ScopeResponse = synchronized(this) {
-        when (type) {
-            ScopeType.gc -> resultsMapper.toGcScope(em, id)
-            ScopeType.node -> resultsMapper.toNodeScope(em, id)
-        }
-    }
-
-    /** See [energy.lux.endpoints.CoopGetEndpoint] / [energy.lux.endpoints.CoopPostEndpoint]. */
-    open fun getCoop(ids: List<String>): CoopResponse = synchronized(this) {
-        if (ids.isEmpty()) {
-            throw IllegalArgumentException("missing ids (query ?ids=a,b or POST body {\"ids\":[...]})")
-        }
-        resultsMapper.toCoop(em, ids)
-    }
 
     /**
      * The hub configurator's control metadata and contract state.
