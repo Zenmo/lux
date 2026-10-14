@@ -241,6 +241,9 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertEquals("*", response.header("access-control-allow-origin"))
+        val allowedHeaders = response.header("access-control-allow-headers").orEmpty().lowercase()
+        assertTrue(allowedHeaders.contains("content-type"), allowedHeaders)
+        assertTrue(allowedHeaders.contains("cache-control"), allowedHeaders)
     }
 
     @Test
