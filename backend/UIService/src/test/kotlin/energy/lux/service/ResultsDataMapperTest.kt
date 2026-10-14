@@ -16,18 +16,37 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * Validates strongly typed mapping from [ResultsResponse] -> [ResultsData].
+ * Validates strongly typed mapping from [ResultsBuilder] blocks to [ResultsData].
  */
 class ResultsDataMapperTest {
 
     private val SCENARIO_UUID = "11111111-1111-1111-1111-111111111111"
 
-    private fun fullPayload(): ResultsResponse = ResultsResponse(
+    private fun mapFullPayload(
+        scope: ResultsScope = gcScope(),
+        scenarioUUID: String? = SCENARIO_UUID,
+        costs: ModelCostsDto? = ModelCostsDto(
+            tariffsAvailable = true,
+            energy = EnergyCostsDto(
+                carriers = listOf(
+                    EnergyCostCarrierDto(carrier = "ELECTRICITY", monthlyImport_eur = listOf(7.0), totalImport_eur = 7.0),
+                ),
+            ),
+            capexOpex = CapexOpexDto(
+                assets = listOf(CapexOpexAssetDto(asset = "SOLAR_PANELS", count = 3.0, capex_eurpyr = 11.0)),
+            ),
+            connection = ConnectionCostsDto(total_eur = 1000.0, monthlyTransport_eur = listOf(25.0, 25.0)),
+            total = TotalCostsDto(total_eurpyr = 1010.0),
+        ),
+        groupContract: GroupContract? = null,
+    ): ResultsData = ResultsDataMapper.toResultsData(
+        scope = scope,
+        scenarioUUID = scenarioUUID,
         engineVersion = "zero-headless-phase2",
         timeParameters = TimeParametersDto(
             timeStep_h = 0.25, runStartTime_h = 0.0, runEndTime_h = 8760.0, steps = 35040, startYear = 2023,
         ),
-        kpis = ResultsKpisDto(
+        kpis = ResultsKpis(
             totalElectricityConsumed_MWh = 1234.5,
             totalElectricityProduced_MWh = 678.9,
             collectiveSelfConsumption_fr = 0.42,
@@ -88,19 +107,7 @@ class ResultsDataMapperTest {
             monthly_kg = listOf(1.0, 2.0),
             total_kg = 3.0,
         ),
-        costs = ModelCostsDto(
-            tariffsAvailable = true,
-            energy = EnergyCostsDto(
-                carriers = listOf(
-                    EnergyCostCarrierDto(carrier = "ELECTRICITY", monthlyImport_eur = listOf(7.0), totalImport_eur = 7.0),
-                ),
-            ),
-            capexOpex = CapexOpexDto(
-                assets = listOf(CapexOpexAssetDto(asset = "SOLAR_PANELS", count = 3.0, capex_eurpyr = 11.0)),
-            ),
-            connection = ConnectionCostsDto(total_eur = 1000.0, monthlyTransport_eur = listOf(25.0, 25.0)),
-            total = TotalCostsDto(total_eurpyr = 1010.0),
-        ),
+        costs = costs,
         assetFlows = listOf(
             AssetFlowDto(
                 category = "pvProductionElectric_kW",
@@ -116,8 +123,8 @@ class ResultsDataMapperTest {
             CarrierBalanceDto(carrier = "ELECTRICITY", series_kW = listOf(10.0, -5.0, 0.0), resolution_h = 0.25),
             CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
         ),
-        gridConnections = listOf(
-            ResultsGridConnectionDto(
+        gridConnections = arrayOf(
+            GridConnectionSummary(
                 id = "GC-1",
                 name = "Demo bedrijf D",
                 scope = "GRIDCONNECTION",
@@ -136,10 +143,10 @@ class ResultsDataMapperTest {
                 peakDelivery_kW = 42.0,
                 peakFeedin_kW = 11.0,
             ),
-            ResultsGridConnectionDto(id = "GC-2", scope = "GRIDCONNECTION", active = false),
+            GridConnectionSummary(id = "GC-2", scope = "GRIDCONNECTION", active = false),
         ),
-        gridNodes = listOf(
-            ResultsGridNodeDto(
+        gridNodes = arrayOf(
+            GridNodeSummary(
                 id = "GN-1",
                 parentId = "SUBMV-1",
                 type = "MVLV",
@@ -153,11 +160,12 @@ class ResultsDataMapperTest {
                 peakFeedin_kW = -210.0,
             ),
         ),
+        groupContract = groupContract,
     )
 
     @Test
     fun mapsEveryBlockOfAFullPayload() {
-        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
+        val results = mapFullPayload()
 
         assertEquals(SCENARIO_UUID, results.scenarioUUID)
         assertEquals("zero-headless-phase2", results.engineVersion)
@@ -170,7 +178,14 @@ class ResultsDataMapperTest {
         assertEquals(listOf(2.5, -1.0), results.yearBalanceDaily_kW.toList())
         assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
         assertNull(results.summerWeek.consumption_kW)
-        assertEquals(fullPayload().sankey?.flows, results.sankey.flows.toList())
+        assertEquals(
+            listOf(
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
+                SankeyFlow(source = SankeyNodeId.IMPORT_ELECTRICITY, target = SankeyNodeId.CONSUMPTION, value_MWh = 50.0),
+                SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.EXPORT_ELECTRICITY, value_MWh = 25.0),
+            ),
+            results.sankey.flows.toList(),
+        )
         // The bars and the year totals follow from the flows.
         assertEquals(
             listOf(
@@ -264,7 +279,7 @@ class ResultsDataMapperTest {
 
     @Test
     fun absentBlocksBecomeNullsAndDefaultsRatherThanFailures() {
-        val results = ResultsDataMapper.toResultsData(ResultsResponse(), null, ResultsScope.ModelScope())
+        val results = ResultsDataMapper.toResultsData(scope = ResultsScope.ModelScope(), scenarioUUID = null)
 
         assertNull(results.scenarioUUID)
         assertEquals(0, results.yearBalance_kW.size)
@@ -285,7 +300,7 @@ class ResultsDataMapperTest {
 
     @Test
     fun theScopeBlockTravelsWithThePayload() {
-        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
+        val results = mapFullPayload()
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
         // A single connection carries no connection table, no node list, and no group contract.
@@ -303,7 +318,7 @@ class ResultsDataMapperTest {
         )
         val scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
 
-        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, scope, groupContract = groupContract)
+        val results = mapFullPayload(scope = scope, groupContract = groupContract)
 
         assertFalse(results.scope.notApplicable.contains("groupContract"))
         assertEquals(540.0, results.groupContract?.delivery?.scenario?.groupContractCapacity_kW)
@@ -313,12 +328,12 @@ class ResultsDataMapperTest {
         // No current situation for feed-in was given, so none is served.
         assertNull(results.groupContract?.feedin?.currentSituation)
         // Every other selection carries no group contract.
-        assertNull(ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope()).groupContract)
+        assertNull(mapFullPayload().groupContract)
     }
 
     @Test
     fun theConnectionOnlyCostPairRidesOnTheSameCostBlock() {
-        val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
+        val results = mapFullPayload()
 
         assertEquals(1000.0, results.costs?.connection?.total_eur)
         assertEquals(listOf(25.0, 25.0), results.costs?.connection?.monthlyTransport_eur?.toList())
@@ -330,10 +345,10 @@ class ResultsDataMapperTest {
 
     @Test
     fun anAreaPayloadCarriesNoConnectionCostPair() {
-        val results = ResultsDataMapper.toResultsData(
-            fullPayload().copy(costs = ModelCostsDto(tariffsAvailable = true)),
-            "Custom",
-            ResultsScope.ModelScope(),
+        val results = mapFullPayload(
+            scope = ResultsScope.ModelScope(),
+            scenarioUUID = "Custom",
+            costs = ModelCostsDto(tariffsAvailable = true),
         )
 
         assertInstanceOf(ResultsScope.ModelScope::class.java, results.scope)
@@ -380,11 +395,12 @@ class ResultsDataMapperTest {
         assertEquals(168, summerDto.flows[0].series_kW?.size)
         assertEquals(50.0, summerDto.flows[0].series_kW?.get(0))
 
-        val resultsResponse = ResultsResponse(
+        val resultsData = ResultsDataMapper.toResultsData(
+            scope = ResultsScope.ModelScope(),
+            scenarioUUID = "Custom",
             assetFlows = flowsDto,
             summerWeek = summerDto,
         )
-        val resultsData = ResultsDataMapper.toResultsData(resultsResponse, "Custom", ResultsScope.ModelScope())
         assertEquals(1, resultsData.assetFlows.size)
         assertEquals(168, resultsData.assetFlows[0].series_kW.size)
         assertEquals(100.0, resultsData.assetFlows[0].series_kW[0])

@@ -41,10 +41,10 @@ class ResultsBuilder {
         )
     }
 
-    fun resultsKpisDto(energyModel: EnergyModel): ResultsKpisDto {
+    fun resultsKpis(energyModel: EnergyModel): ResultsKpis {
         val closure = energyModel.v_totalEnergyImport_MWh + energyModel.v_totalEnergyProduced_MWh -
             (energyModel.v_totalEnergyExport_MWh + energyModel.v_totalEnergyConsumed_MWh + energyModel.v_totalDeltaStoredEnergy_MWh)
-        return ResultsKpisDto(
+        return ResultsKpis(
             totalEnergyProduced_MWh = finiteOrNull(energyModel.v_totalEnergyProduced_MWh),
             totalEnergyConsumed_MWh = finiteOrNull(energyModel.v_totalEnergyConsumed_MWh),
             totalEnergyImport_MWh = finiteOrNull(energyModel.v_totalEnergyImport_MWh),
@@ -64,14 +64,14 @@ class ResultsBuilder {
         )
     }
 
-    fun rapidRunResultsKpisDto(rapidRunData: J_RapidRunData?): ResultsKpisDto? {
-        if (rapidRunData == null) return null
+    fun rapidRunResultsKpis(rapidRunData: J_RapidRunData?): ResultsKpis {
+        if (rapidRunData == null) return ResultsKpis()
         val consumedElectricity = rapidRunData.totalElectricityConsumed_MWh
         val producedElectricity = rapidRunData.totalElectricityProduced_MWh
         val consumedEnergy = rapidRunData.totalEnergyConsumed_MWh
         val selfConsumedEnergy = rapidRunData.totalEnergySelfConsumed_MWh
         val selfConsumedElectricity = rapidRunData.totalElectricitySelfConsumed_MWh
-        return ResultsKpisDto(
+        return ResultsKpis(
             totalEnergyProduced_MWh = finiteOrNull(rapidRunData.totalEnergyProduced_MWh),
             totalEnergyConsumed_MWh = finiteOrNull(consumedEnergy),
             totalEnergyImport_MWh = finiteOrNull(rapidRunData.totalEnergyImport_MWh),
@@ -411,12 +411,12 @@ class ResultsBuilder {
         return balances
     }
 
-    fun gridConnectionDto(gridConnection: GridConnection): ResultsGridConnectionDto {
+    fun gridConnectionSummary(gridConnection: GridConnection): GridConnectionSummary {
         val connectionRapidRun = gridConnection.rapidRunData
-        return ResultsGridConnectionDto(
-            id = gridConnection.p_gridConnectionID,
+        return GridConnectionSummary(
+            id = gridConnection.p_gridConnectionID ?: "",
             name = gridConnection.displayName,
-            scope = gridConnection.scope.toString(),
+            scope = gridConnection.scope?.toString() ?: "",
             active = gridConnection.v_isActive,
             type = gridConnection.javaClass.simpleName,
             energyLabel = gridConnection.p_energyLabel?.toString(),
@@ -434,10 +434,10 @@ class ResultsBuilder {
         )
     }
 
-    fun gridNodeDto(gridNode: GridNode): ResultsGridNodeDto {
+    fun gridNodeSummary(gridNode: GridNode): GridNodeSummary {
         val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode)
-        return ResultsGridNodeDto(
-            id = gridNode.p_gridNodeID,
+        return GridNodeSummary(
+            id = gridNode.p_gridNodeID ?: "",
             parentId = gridNode.p_parentNodeID,
             type = gridNode.p_nodeType?.toString(),
             carrier = gridNode.p_energyCarrier?.toString(),

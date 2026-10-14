@@ -5,17 +5,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * THE WIRE CONTRACT OF THE RESULTS COLUMN.
+ * Wire contract for simulation results across all scopes.
  *
- * Everything the redesigned right-hand results panel draws, for one dataset, as of the last rapid run —
- * served by `GET /results-data` and read by `LuxClient.fetchResultsData`. Living in `shared` means the JVM
- * server and the JS frontend agree on the shape by construction; the legacy `GET /results` payload
- * (hand-built LinkedHashMaps in `RapidRunSerializer.toUiMap`) had no such guard.
+ * Served by `GET /results-data`, `POST /values` (when recomputing), and `POST /capacity-sharing`, and read by
+ * `LuxClient`. Living in `shared` means the JVM server and the JS frontend agree on the shape by construction.
  *
- * The field NAMES are deliberately identical to that legacy payload: the mapper that feeds this reads
- * `toUiMap`, so the physics extraction keeps ONE source of truth.
- *
- * Series are `Array<Double>`, NOT `DoubleArray`: Kotlin/JS compiles `DoubleArray` to a `Float64Array`, whose
+ * Series are `Array<Double>`, not `DoubleArray`: Kotlin/JS compiles `DoubleArray` to a `Float64Array`, whose
  * `.map()` coerces its result back to a float — and the chart builders map series to `[x, y]` pairs, which
  * would come out as NaN. `Array<Double>` is a plain JS array of numbers, which is what the builders expect.
  *

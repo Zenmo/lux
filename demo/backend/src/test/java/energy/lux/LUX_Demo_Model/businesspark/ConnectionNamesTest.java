@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.dto.ResultsGridConnectionDto;
+import energy.lux.dto.GridConnectionSummary;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gridconnections.GCUtility;
@@ -88,7 +88,7 @@ public class ConnectionNamesTest {
     void theRowTheInterfaceReadsCarriesThatName() {
         ResultsBuilder builder = new ResultsBuilder();
         for (GridConnection gc : em.c_gridConnections) {
-            ResultsGridConnectionDto row = builder.gridConnectionDto(gc);
+            GridConnectionSummary row = builder.gridConnectionSummary(gc);
             assertEquals(gc.getDisplayName(), row.getName(), gc.p_gridConnectionID);
         }
     }

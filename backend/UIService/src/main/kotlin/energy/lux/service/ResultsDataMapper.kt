@@ -3,34 +3,48 @@ package energy.lux.service
 import energy.lux.dto.*
 
 /**
- * Strongly typed mapper from [ResultsResponse] -> [ResultsData] wire contract.
+ * Strongly typed mapper from [energy.lux.mapper.ResultsBuilder] blocks to the [ResultsData] wire contract.
  */
 object ResultsDataMapper {
 
     fun toResultsData(
-        results: ResultsResponse,
-        scenarioUUID: String?,
         scope: ResultsScope,
+        scenarioUUID: String? = null,
+        engineVersion: String = "zero-headless-phase2",
+        timeParameters: TimeParametersDto? = null,
+        kpis: ResultsKpis = ResultsKpis(),
+        yearBalance_kW: List<Double>? = null,
+        yearBalanceDaily_kW: List<Double>? = null,
+        summerWeek: WeekSliceDto? = null,
+        winterWeek: WeekSliceDto? = null,
+        sankey: SankeyDto? = null,
+        netLoad: NetLoadGrowthPotentialDto? = null,
+        co2: Co2Dto? = null,
+        costs: ModelCostsDto? = null,
+        assetFlows: List<AssetFlowDto> = emptyList(),
+        carrierBalances: List<CarrierBalanceDto> = emptyList(),
+        gridConnections: Array<GridConnectionSummary> = emptyArray(),
+        gridNodes: Array<GridNodeSummary> = emptyArray(),
         members: Array<MemberSlices> = emptyArray(),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsData(
         scope = scope,
         scenarioUUID = scenarioUUID,
-        engineVersion = results.engineVersion ?: "",
-        timeParameters = timeParameters(results.timeParameters),
-        kpis = kpis(results.kpis),
-        yearBalance_kW = results.yearBalance_kW?.toTypedArray() ?: emptyArray(),
-        yearBalanceDaily_kW = results.yearBalanceDaily_kW?.toTypedArray() ?: emptyArray(),
-        summerWeek = weekSlice(results.summerWeek),
-        winterWeek = weekSlice(results.winterWeek),
-        sankey = sankey(results.sankey),
-        netLoad = netLoad(results.netLoad),
-        co2 = co2(results.co2),
-        costs = costs(results.costs),
-        assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
-        carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
-        gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
-        gridNodes = results.gridNodes.map(::gridNode).toTypedArray(),
+        engineVersion = engineVersion,
+        timeParameters = timeParameters(timeParameters),
+        kpis = kpis,
+        yearBalance_kW = yearBalance_kW?.toTypedArray() ?: emptyArray(),
+        yearBalanceDaily_kW = yearBalanceDaily_kW?.toTypedArray() ?: emptyArray(),
+        summerWeek = weekSlice(summerWeek),
+        winterWeek = weekSlice(winterWeek),
+        sankey = sankey(sankey),
+        netLoad = netLoad(netLoad),
+        co2 = co2(co2),
+        costs = costs(costs),
+        assetFlows = assetFlows.map(::assetFlow).toTypedArray(),
+        carrierBalances = carrierBalances.map(::carrierBalance).toTypedArray(),
+        gridConnections = gridConnections,
+        gridNodes = gridNodes,
         members = members,
         groupContract = groupContract,
     )
@@ -41,25 +55,6 @@ object ResultsDataMapper {
         runEndTime_h = dto?.runEndTime_h ?: 0.0,
         steps = dto?.steps ?: 0,
         startYear = dto?.startYear,
-    )
-
-    private fun kpis(dto: ResultsKpisDto?): ResultsKpis = ResultsKpis(
-        totalEnergyProduced_MWh = dto?.totalEnergyProduced_MWh,
-        totalEnergyConsumed_MWh = dto?.totalEnergyConsumed_MWh,
-        totalEnergyImport_MWh = dto?.totalEnergyImport_MWh,
-        totalEnergyExport_MWh = dto?.totalEnergyExport_MWh,
-        totalEnergyCurtailed_MWh = dto?.totalEnergyCurtailed_MWh,
-        totalElectricityProduced_MWh = dto?.totalElectricityProduced_MWh,
-        totalElectricityConsumed_MWh = dto?.totalElectricityConsumed_MWh,
-        totalElectricitySelfConsumed_MWh = dto?.totalElectricitySelfConsumed_MWh,
-        individualSelfConsumption_fr = dto?.individualSelfConsumption_fr,
-        collectiveSelfConsumption_fr = dto?.collectiveSelfConsumption_fr,
-        individualSelfSufficiency_fr = dto?.individualSelfSufficiency_fr,
-        totalEnergySelfConsumed_MWh = dto?.totalEnergySelfConsumed_MWh,
-        modelSelfConsumption_fr = dto?.modelSelfConsumption_fr,
-        modelSelfSufficiency_fr = dto?.modelSelfSufficiency_fr,
-        batteryStoredEnergyDelta_MWh = dto?.batteryStoredEnergyDelta_MWh,
-        energyBalanceClosure_MWh = dto?.energyBalanceClosure_MWh,
     )
 
     private fun weekSlice(dto: WeekSliceDto?): WeekSlice = WeekSlice(
@@ -196,39 +191,5 @@ object ResultsDataMapper {
         carrier = dto.carrier ?: "",
         series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
         resolution_h = dto.resolution_h,
-    )
-
-    private fun gridConnection(dto: ResultsGridConnectionDto): GridConnectionSummary = GridConnectionSummary(
-        id = dto.id ?: "",
-        name = dto.name,
-        scope = dto.scope ?: "",
-        active = dto.active ?: false,
-        type = dto.type,
-        energyLabel = dto.energyLabel,
-        eigenOprit = dto.eigenOprit,
-        buildYear = dto.buildYear,
-        detailed = dto.detailed,
-        vehicleCount = dto.vehicleCount,
-        evCount = dto.evCount,
-        produced_MWh = dto.produced_MWh,
-        consumed_MWh = dto.consumed_MWh,
-        import_MWh = dto.import_MWh,
-        export_MWh = dto.export_MWh,
-        peakDelivery_kW = dto.peakDelivery_kW,
-        peakFeedin_kW = dto.peakFeedin_kW,
-    )
-
-    private fun gridNode(dto: ResultsGridNodeDto): GridNodeSummary = GridNodeSummary(
-        id = dto.id ?: "",
-        parentId = dto.parentId,
-        type = dto.type,
-        carrier = dto.carrier,
-        capacity_kW = dto.capacity_kW,
-        import_MWh = dto.import_MWh,
-        export_MWh = dto.export_MWh,
-        excessImport_MWh = dto.excessImport_MWh,
-        excessExport_MWh = dto.excessExport_MWh,
-        peakLoad_kW = dto.peakLoad_kW,
-        peakFeedin_kW = dto.peakFeedin_kW,
     )
 }
