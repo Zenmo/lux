@@ -17,12 +17,11 @@ import energy.lux.uiservices.charts.Co2Chart
 import energy.lux.uiservices.charts.LoadDurationCurveChart
 import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.results.RapidRunSerializer
-import java.util.ArrayList
 
 private const val HOURS_PER_DAY = 24.0
 
 /**
- * Builds strongly-typed sub-DTOs for results, scope, and coop payloads.
+ * Builds strongly-typed sub-DTOs for results payloads.
  */
 class ResultsBuilder {
 
@@ -88,20 +87,6 @@ class ResultsBuilder {
             modelSelfSufficiency_fr = if (consumedEnergy > 0) finiteOrNull(selfConsumedEnergy / consumedEnergy) else null,
             batteryStoredEnergyDelta_MWh = null,
             energyBalanceClosure_MWh = null,
-        )
-    }
-
-    fun scopeKpisDto(rapidRunData: J_RapidRunData?): ScopeKpisDto? {
-        if (rapidRunData == null) return null
-        return ScopeKpisDto(
-            produced_MWh = finiteOrNull(rapidRunData.totalElectricityProduced_MWh),
-            consumed_MWh = finiteOrNull(rapidRunData.totalElectricityConsumed_MWh),
-            import_MWh = finiteOrNull(rapidRunData.totalEnergyImport_MWh),
-            export_MWh = finiteOrNull(rapidRunData.totalEnergyExport_MWh),
-            peakDelivery_kW = finiteOrNull(rapidRunData.peakDelivery_kW),
-            peakFeedin_kW = finiteOrNull(rapidRunData.peakFeedin_kW),
-            selfConsumed_MWh = finiteOrNull(rapidRunData.totalEnergySelfConsumed_MWh),
-            curtailed_MWh = finiteOrNull(rapidRunData.totalEnergyCurtailed_MWh),
         )
     }
 
@@ -450,29 +435,6 @@ class ResultsBuilder {
             peakFeedin_kW = accumulator?.let { finiteOrNull(it.minPower_kW) },
         )
     }
-
-    fun nodePeriodsDto(gridNode: GridNode): NodePeriodsDto =
-        NodePeriodsDto(
-            summerWeek = periodDto(gridNode.v_summerWeekImport_MWh, gridNode.v_summerWeekExport_MWh, gridNode.v_summerWeekExcessImport_MWh, gridNode.v_summerWeekExcessExport_MWh),
-            winterWeek = periodDto(gridNode.v_winterWeekImport_MWh, gridNode.v_winterWeekExport_MWh, gridNode.v_winterWeekExcessImport_MWh, gridNode.v_winterWeekExcessExport_MWh),
-            daytime = periodDto(gridNode.v_daytimeImport_MWh, gridNode.v_daytimeExport_MWh, gridNode.v_daytimeExcessImport_MWh, gridNode.v_daytimeExcessExport_MWh),
-            nighttime = periodDto(gridNode.v_nighttimeImport_MWh, gridNode.v_nighttimeExport_MWh, gridNode.v_nighttimeExcessImport_MWh, gridNode.v_nighttimeExcessExport_MWh),
-            weekday = periodDto(gridNode.v_weekdayImport_MWh, gridNode.v_weekdayExport_MWh, gridNode.v_weekdayExcessImport_MWh, gridNode.v_weekdayExcessExport_MWh),
-            weekend = periodDto(gridNode.v_weekendImport_MWh, gridNode.v_weekendExport_MWh, gridNode.v_weekendExcessImport_MWh, gridNode.v_weekendExcessExport_MWh),
-        )
-
-    private fun periodDto(
-        import_MWh: Double,
-        export_MWh: Double,
-        excessImport_MWh: Double,
-        excessExport_MWh: Double,
-    ): NodePeriodDto =
-        NodePeriodDto(
-            import_MWh = finiteOrNull(import_MWh),
-            export_MWh = finiteOrNull(export_MWh),
-            excessImport_MWh = finiteOrNull(excessImport_MWh),
-            excessExport_MWh = finiteOrNull(excessExport_MWh),
-        )
 
     private fun seriesOf(accumulator: ZeroAccumulator?): DoubleArray? =
         accumulator?.timeSeries_kW

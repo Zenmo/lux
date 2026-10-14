@@ -178,36 +178,3 @@ data class CarrierBalanceDto(
     val series_kW: List<Double>? = null,
     val resolution_h: Double? = null,
 )
-
-@JsExport
-@Serializable
-data class ScopeKpisDto(
-    val produced_MWh: Double? = null,
-    val consumed_MWh: Double? = null,
-    val import_MWh: Double? = null,
-    val export_MWh: Double? = null,
-    val peakDelivery_kW: Double? = null,
-    val peakFeedin_kW: Double? = null,
-    val selfConsumed_MWh: Double? = null,
-    val curtailed_MWh: Double? = null,
-)
-
-@JsExport
-@Serializable
-data class NodePeriodDto(
-    val import_MWh: Double? = null,
-    val export_MWh: Double? = null,
-    val excessImport_MWh: Double? = null,
-    val excessExport_MWh: Double? = null,
-)
-
-@JsExport
-@Serializable
-data class NodePeriodsDto(
-    val summerWeek: NodePeriodDto? = null,
-    val winterWeek: NodePeriodDto? = null,
-    val daytime: NodePeriodDto? = null,
-    val nighttime: NodePeriodDto? = null,
-    val weekday: NodePeriodDto? = null,
-    val weekend: NodePeriodDto? = null,
-)

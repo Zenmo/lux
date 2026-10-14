@@ -404,15 +404,6 @@ class ApiServerTest {
     }
 
     @Test
-    fun getScopeWithoutIdIsBadRequest() {
-        val handler = createHandler(testSessionService(EnergyModel()))
-
-        val response = handler(Request(GET, "/scope?dataset=businesspark&type=gc"))
-
-        assertEquals(BAD_REQUEST, response.status)
-    }
-
-    @Test
     fun getCustomGcReturnsJson() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
@@ -420,32 +411,6 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("minCorners"))
-    }
-
-    @Test
-    fun getScopeGcReturnsTypedScopeResponse() {
-        val energyModel = EnergyModel()
-        val gridConnection = energyModel.add_pop_gridConnections()
-        gridConnection.p_gridConnectionID = "GC-1"
-        val handler = createHandler(testSessionService(energyModel))
-
-        val response = handler(Request(GET, "/scope?dataset=businesspark&type=gc&id=GC-1"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("\"id\":\"GC-1\""))
-    }
-
-    @Test
-    fun getScopeNodeReturnsTypedScopeResponse() {
-        val energyModel = EnergyModel()
-        val gridNode = energyModel.add_pop_gridNodes()
-        gridNode.p_gridNodeID = "GN-1"
-        val handler = createHandler(testSessionService(energyModel))
-
-        val response = handler(Request(GET, "/scope?dataset=businesspark&type=node&id=GN-1"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("\"id\":\"GN-1\""))
     }
 
     @Test
