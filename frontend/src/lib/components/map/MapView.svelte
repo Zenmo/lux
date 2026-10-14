@@ -819,7 +819,7 @@
         // Selection wins over the map-layer colour, on all three surfaces. A three.js material can't read an
         // expression, so the selected buildings are just written last into the same table — one rule, and
         // 3D+ needs no selection logic of its own.
-        const selectedIds = selPandIds()
+        const selectedIds = selectionFills() ? selPandIds() : []
         if (!overlayActive()) {
             // Three.js roofs can't be filtered, so under a hub the non-members go grey instead.
             if (hub) {
@@ -958,7 +958,7 @@
             map.setPaintProperty(
                 "houses-ext",
                 "fill-extrusion-color",
-                withSel(isSelPand(), selColor(), extBase),
+                withSel(isSelFillPand(), selColor(), extBase),
             )
         }
         // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
@@ -994,6 +994,7 @@
         if (!map || !loaded) {
             return
         }
+        applySelectionFills()
         applyParking()
         geojsonSource("houses")?.setData(buildingsFC(geo))
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
@@ -1022,6 +1023,12 @@
     const isHubSel = () => selection?.kind === "hub"
     const selColor = () =>
         dv(isHubSel() ? "--lux-map-hub" : "--lux-map-selected")
+    /**
+     * Does the selection fill its shapes? Not while a hub stands with a map layer on: the hub IS the
+     * selection, so filling every member would hide the layer the user just picked. Nothing is lost,
+     * because the map holds only members then, and each keeps its teal outline.
+     */
+    const selectionFills = () => !isHubSel() || !overlayActive()
     /** A FILTER selection can cover multiple buildings; a single building click counts as a list of one. */
     function selPandIds() {
         return selection?.pandids?.length
@@ -1032,8 +1039,12 @@
     }
     // Predicates per object kind. `to-string` because the engine serves node/connection ids both numeric
     // (e.g. survey-derived connections) and textual, and `in` doesn't compare across types.
-    const isSelPand = () =>
-        expr(["in", ["get", "pandid"], ["literal", selPandIds()]])
+    const isSelFillPand = () =>
+        expr([
+            "in",
+            ["get", "pandid"],
+            ["literal", selectionFills() ? selPandIds() : []],
+        ])
     // Asset shapes also light up on a bare click on a connection (selection.gcId), not only when that
     // connection sits in a building, filter, or e-hub selection. Each asset is one feature (MultiPolygon),
     // so all four turbines of a wind farm light up together.
@@ -1113,15 +1124,17 @@
         }
     }
 
-    function applySelection() {
+    /**
+     * The selection's own fill on the three 2D layers. They bake their colour at creation; the
+     * hub/ordinary switch and a theme swap both change what selColor() resolves to, so the colour
+     * travels with every apply. Which shapes are filled follows the map layer, so applyOverlay calls
+     * this too — see selectionFills.
+     */
+    function applySelectionFills() {
         if (!map || !loaded) {
             return
         }
-        const pands = selPandIds()
-        const inPands = expr(["in", ["get", "pandid"], ["literal", pands]])
-        // The three sel-fill layers bake their colour at creation; the hub/ordinary switch and a
-        // theme swap both change what selColor() resolves to, so the colour travels with every
-        // apply. The extrusion, the roofs and the nodes read it through applyOverlayPaint below.
+        const fills = selectionFills()
         for (const layer of [
             "houses-sel-fill",
             "gis-asset-sel-fill",
@@ -1131,10 +1144,39 @@
                 map.setPaintProperty(layer, "fill-color", selColor())
             }
         }
-        applyHubFilter()
         if (map.getLayer("houses-sel-fill")) {
-            map.setFilter("houses-sel-fill", inPands)
+            map.setFilter(
+                "houses-sel-fill",
+                expr([
+                    "in",
+                    ["get", "pandid"],
+                    ["literal", fills ? selPandIds() : []],
+                ]),
+            )
         }
+        const assetFill = expr([
+            "in",
+            ["to-string", ["get", "id"]],
+            ["literal", fills ? selAssetIds() : []],
+        ])
+        for (const layer of ["gis-asset-sel-fill", "nbh-sel-fill"]) {
+            if (map.getLayer(layer)) {
+                map.setFilter(layer, assetFill)
+            }
+        }
+    }
+
+    function applySelection() {
+        if (!map || !loaded) {
+            return
+        }
+        const inPands = expr([
+            "in",
+            ["get", "pandid"],
+            ["literal", selPandIds()],
+        ])
+        applySelectionFills()
+        applyHubFilter()
         if (map.getLayer("houses-sel")) {
             map.setFilter("houses-sel", inPands)
             map.setPaintProperty(
@@ -1142,12 +1184,6 @@
                 "line-color",
                 tok("--lux-accent-strong", "#6cc5c9"),
             )
-        }
-        if (map.getLayer("gis-asset-sel-fill")) {
-            map.setFilter("gis-asset-sel-fill", isSelAsset())
-        }
-        if (map.getLayer("nbh-sel-fill")) {
-            map.setFilter("nbh-sel-fill", isSelAsset())
         }
         // The extrusion and the transformer node share their paint property with the map layer, so they go
         // through the same helper — the paint half, without re-uploading the sources.
