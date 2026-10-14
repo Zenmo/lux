@@ -1,13 +1,15 @@
 package energy.lux.dto
 
-import kotlinx.serialization.SerialName
+import kotlin.js.JsExport
 import kotlin.time.Duration
 import kotlin.time.Instant
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
  * One live-data event: the points since the previous event, per series.
  */
+@JsExport
 @Serializable
 data class LiveDataEvent(
     val scope: LiveDataScope,
@@ -17,19 +19,27 @@ data class LiveDataEvent(
     val timeStep: Duration,
     val timeSeries: List<LiveTimeSeries>,
 ) {
+    /** JS interop */
+    val timeSeriesArray: Array<LiveTimeSeries> get() = timeSeries.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
+@JsExport
 @Serializable
 data class LiveTimeSeries(
     val values_kW: List<Double>,
     val meta: TimeSeriesMeta,
-)
+) {
+    /** JS interop */
+    val valuesKwArray: Array<Double> get() = values_kW.toTypedArray()
+}
 
 /**
  * What a [LiveTimeSeries] shows. Sealed so every series is either an asset flow or a carrier flow —
  * never both, never neither.
  */
+@JsExport
 @Serializable
 sealed interface TimeSeriesMeta {
     @Serializable
@@ -38,6 +48,9 @@ sealed interface TimeSeriesMeta {
         init {
             require(assetFlowCategories.isNotEmpty()) { "assetFlowCategories requires at least one category" }
         }
+
+        /** JS interop */
+        val assetFlowCategoriesArray: Array<AssetFlowCategory> get() = assetFlowCategories.toTypedArray()
     }
 
     @Serializable
@@ -46,5 +59,8 @@ sealed interface TimeSeriesMeta {
         init {
             require(energyCarriers.isNotEmpty()) { "energyCarriers requires at least one carrier" }
         }
+
+        /** JS interop */
+        val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
     }
 }

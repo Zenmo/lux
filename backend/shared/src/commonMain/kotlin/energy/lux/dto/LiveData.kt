@@ -44,6 +44,7 @@ sealed interface LiveDataScope {
 }
 
 /** The energy carriers the engine tracks. Same literals as `OL_EnergyCarriers`. */
+@JsExport
 @Serializable
 enum class EnergyCarrier {
     ELECTRICITY,
@@ -60,6 +61,7 @@ enum class EnergyCarrier {
  * `DELIVERY` is the signed net flow: positive is taken from the grid, negative is fed in.
  * `CONSUMPTION` and `PRODUCTION` are non-negative magnitudes.
  */
+@JsExport
 @Serializable
 enum class Direction {
     DELIVERY,
@@ -71,6 +73,7 @@ enum class Direction {
  * The asset flow categories the engine tracks. Same literals as `OL_AssetFlowCategories`.
  * Asset flow series can not be split by carrier and direction.
  */
+@JsExport
 @Serializable
 enum class AssetFlowCategory {
     fixedConsumptionElectric_kW,

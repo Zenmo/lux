@@ -200,7 +200,7 @@ private fun sessionHandler(
 val corsFilter: Filter = ServerFilters.Cors(
     CorsPolicy(
         originPolicy = AllowAllOriginPolicy,
-        headers = listOf("content-type"),
+        headers = listOf("content-type", "cache-control", "last-event-id"),
         methods = Method.entries,
         credentials = false,
     )

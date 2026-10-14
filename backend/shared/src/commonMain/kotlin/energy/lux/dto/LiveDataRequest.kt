@@ -49,6 +49,7 @@ data class LiveDataRequest(
 /**
  * One series or a sum of them, per kind of flow.
  */
+@JsExport
 @Serializable
 enum class SplitOrSum {
     SPLIT,
