@@ -107,7 +107,7 @@ constructor(
             )
         } else {
             em.f_runRapidSimulation()
-            ValuesResult.Recomputed(getResults())
+            ValuesResult.Recomputed(getResultsData())
         }
     }
 
@@ -439,7 +439,7 @@ constructor(
             CapacitySharingMutation(
                 state = CapacitySharingMapper.state(em),
                 contract = contract,
-                results = resultsMapper.toResults(em, scenarioUUID),
+                results = getResultsData(),
             )
         }
 
@@ -454,7 +454,7 @@ constructor(
         em.f_runRapidSimulation()
         CapacitySharingMutation(
             state = CapacitySharingMapper.state(em),
-            results = resultsMapper.toResults(em, scenarioUUID),
+            results = getResultsData(),
         )
     }
 

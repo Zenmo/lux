@@ -44,15 +44,19 @@ data class ResultsData(
     val assetFlows: Array<AssetFlow> = emptyArray(),
     /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
-    /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
+    /** One row per grid connection — the panel's CSV export and the map's connection facts. Area scope only. */
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
+    /** One row per grid node — the map's congestion overlay. Area scope only. */
+    val gridNodes: Array<GridNodeSummary> = emptyArray(),
     /**
      * Each member's OWN week slices, so the profile charts can be split per connection. COOP scope only;
      * empty everywhere else, which is also what makes the results column's split toggle appear or not.
      */
     val members: Array<MemberSlices> = emptyArray(),
     val groupContract: GroupContract? = null,
-)
+) {
+    fun toJsonString(): String = encodeDto(serializer())
+}
 
 @JsExport
 @Serializable
@@ -143,12 +147,12 @@ sealed interface ResultsScope {
         get() = when (this) {
             // The original draws connection and total costs at GRIDCONNECTION scope only.
             is ModelScope -> arrayOf("connectionCosts", "totalCosts", "groupContract")
-            is ConnectionScope -> arrayOf("gridConnections", "groupContract")
-            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
+            is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "groupContract")
+            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
-                "gridConnections", "connectionCosts", "totalCosts", "groupContract",
+                "gridConnections", "gridNodes", "connectionCosts", "totalCosts", "groupContract",
             )
         }
 
@@ -511,18 +515,42 @@ data class CarrierBalance(
     val resolution_h: Double? = null,
 )
 
-/** One grid connection, as the results column needs it: identity plus the six per-scope totals. */
+/** One grid connection: identity, map/filter attributes, and the six per-scope totals. */
 @JsExport
 @Serializable
 data class GridConnectionSummary(
     val id: String = "",
+    val name: String? = null,
     val scope: String = "",
     val active: Boolean = false,
     val type: String? = null,
+    val energyLabel: String? = null,
+    val eigenOprit: Boolean? = null,
+    val buildYear: Int? = null,
+    val detailed: Boolean? = null,
+    val vehicleCount: Int? = null,
+    val evCount: Int? = null,
     val produced_MWh: Double? = null,
     val consumed_MWh: Double? = null,
     val import_MWh: Double? = null,
     val export_MWh: Double? = null,
     val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+)
+
+/** One grid node (transformer or station): topology and rapid-run metering scalars for the map overlay. */
+@JsExport
+@Serializable
+data class GridNodeSummary(
+    val id: String = "",
+    val parentId: String? = null,
+    val type: String? = null,
+    val carrier: String? = null,
+    val capacity_kW: Double? = null,
+    val import_MWh: Double? = null,
+    val export_MWh: Double? = null,
+    val excessImport_MWh: Double? = null,
+    val excessExport_MWh: Double? = null,
+    val peakLoad_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
 )

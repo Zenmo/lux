@@ -34,10 +34,9 @@
         type GeoConnection,
         type GeoGridNode,
         type GeoResponse,
+        type GridConnectionSummary,
+        type GridNodeSummary,
         type ResultsData,
-        type ResultsGridConnectionDto,
-        type ResultsGridNodeDto,
-        type ResultsResponse,
         type ValuesAppliedResponse,
     } from "lux-shared"
     import { client } from "./client.js"
@@ -236,7 +235,7 @@
     )
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
-    let data = $state<ResultsResponse | null>(null) // the bulk results payload (KPIs + series + per-GC)
+    let data = $state<ResultsData | null>(null) // the area's results payload (KPIs + series + per-GC/per-node summaries)
     // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
     // re-reads after every recompute.
     let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
@@ -301,8 +300,8 @@
     }
     let scopeSel = $state<ScopeSel | null>(null)
     const selectedGc = $derived(
-        selectedGcId && data?.gridConnectionsArray
-            ? data.gridConnectionsArray.find((conn) => conn.id === selectedGcId)
+        selectedGcId && data?.gridConnections
+            ? data.gridConnections.find((conn) => conn.id === selectedGcId)
             : null,
     )
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
@@ -314,7 +313,7 @@
         // The results column follows a connection the last year run covered. One that came onto the map after
         // that run has no results yet: the column lets go of the previous selection and shows the "no results
         // yet" note instead (see `gcAwaitingResults`).
-        scopeSel = data?.gridConnectionsArray.some((conn) => conn.id === id)
+        scopeSel = data?.gridConnections.some((conn) => conn.id === id)
             ? { type: "gc", id }
             : null
     }
@@ -330,7 +329,7 @@
     let rightView = $state<"scope" | "company">("scope")
     const selectedGcType = $derived(
         scopeSel?.type === "gc"
-            ? ((data?.gridConnectionsArray ?? []).find(
+            ? ((data?.gridConnections ?? []).find(
                   (conn) => conn.id === scopeSel?.id,
               )?.type ?? null)
             : null,
@@ -388,7 +387,7 @@
     // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
     const gcIds = $derived(
         new Set<string>(
-            (data?.gridConnectionsArray ?? []).map((conn) => String(conn.id)),
+            (data?.gridConnections ?? []).map((conn) => String(conn.id)),
         ),
     )
     /** index 0 = the building total, k = connIds[k-1]. */
@@ -559,7 +558,7 @@
     let congestionDirection = $state<CongestionDirection>("afname")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
     const resultsReady = $derived(
-        !!data && data.gridConnectionsArray.length > 0,
+        !!data && data.gridConnections.length > 0,
     )
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
@@ -645,14 +644,14 @@
     // in a building has no mark on the map.
     const pandConns = $derived(engineBuildingConns)
     const gcRows = $derived.by(() => {
-        const rows = new Map<string, ResultsGridConnectionDto>()
-        for (const conn of data?.gridConnectionsArray ?? []) {
+        const rows = new Map<string, GridConnectionSummary>()
+        for (const conn of data?.gridConnections ?? []) {
             rows.set(conn.id ?? "", conn)
         }
         return rows
     })
     /** A connection the last year run did not cover has a row without year numbers. */
-    const hasNoYearNumbers = (row: ResultsGridConnectionDto) =>
+    const hasNoYearNumbers = (row: GridConnectionSummary) =>
         row.import_MWh == null
         && row.export_MWh == null
         && row.consumed_MWh == null
@@ -720,7 +719,7 @@
         return ringOfNode(connParent.get(gcId) ?? null)
     }
     // A transformer's load ratio, per direction (offtake / feed-in / both).
-    function nodeRatioOf(node: ResultsGridNodeDto, dir: string) {
+    function nodeRatioOf(node: GridNodeSummary, dir: string) {
         const cap = node?.capacity_kW ?? 0
         if (!(cap > 0)) {
             return null
@@ -872,7 +871,7 @@
 
         if (id === "CONGESTION") {
             const ratioByNode = new Map<string, number | null>()
-            for (const node of data?.gridNodesArray ?? []) {
+            for (const node of data?.gridNodes ?? []) {
                 ratioByNode.set(
                     String(node.id),
                     nodeRatioOf(node, congestionDirection),
@@ -980,7 +979,7 @@
         // The DEMO DATA badge stays (lib/demoData.ts): it is not there because the number was fake, but
         // because the CHOICE of this field is ours and not the project's. That doesn't change here.
         if (isCategorical(id as MapOverlay)) {
-            const valueOf = (row: ResultsGridConnectionDto | undefined) =>
+            const valueOf = (row: GridConnectionSummary | undefined) =>
                 id === "ENERGY_LABEL"
                     ? row?.energyLabel
                     : id === "CUSTOM"
@@ -1091,7 +1090,7 @@
     )
     const gcFacts = $derived(
         buildFacts({
-            rows: data?.gridConnectionsArray ?? [],
+            rows: data?.gridConnections ?? [],
             buildingOf: engineBuildingOf,
             loopOf: ringOfConn,
             geoIds,
@@ -1607,7 +1606,7 @@
     // CAPACITY_SHARING_SELECTION (pick two connections for a contract). State lives in lib/ehub.svelte.ts;
     // this file only wires it to the map, the engine and the results panel.
     const gcOptions = $derived(
-        (data?.gridConnectionsArray ?? []).map((conn) => ({
+        (data?.gridConnections ?? []).map((conn) => ({
             id: String(conn.id),
             type: conn.type ?? undefined,
         })),
@@ -1942,7 +1941,7 @@
         if (!selectedGcId) {
             return false
         }
-        const row = (data?.gridConnectionsArray ?? []).find(
+        const row = (data?.gridConnections ?? []).find(
             (g) => g.id === selectedGcId,
         )
         if (!row) {
@@ -1968,7 +1967,7 @@
             return
         }
         if (
-            (data?.gridConnectionsArray ?? []).some((g) => g.id === id)
+            (data?.gridConnections ?? []).some((g) => g.id === id)
             && scopeSel?.id !== id
         ) {
             scopeSel = { type: "gc", id }
@@ -2326,9 +2325,15 @@
             resultsPending = false
             return
         }
+        const hubInMaking = untrack(() => hubSelectionMode)
+        if (!scope) {
+            results = payload
+            resultsOfHubInMaking = hubInMaking
+            resultsPending = false
+            return
+        }
         let cancelled = false
         resultsPending = true
-        const hubInMaking = untrack(() => hubSelectionMode)
         fetchScopedResultsData(scope)
             .then((result) => {
                 if (!cancelled) {
@@ -2463,7 +2468,7 @@
         try {
             const [catalogData, initialResults] = await Promise.all([
                 client.fetchCatalog(datasetId),
-                client.fetchResults(datasetId),
+                client.fetchResultsData(datasetId),
             ])
             if (cancelled()) {
                 return
@@ -2665,7 +2670,7 @@
     // After a reload that list starts empty, while the model may still hold a connection that was added or
     // switched on without a year run. The results say so themselves, and that counts as one change.
     const connectionAwaitsRun = $derived(
-        (data?.gridConnectionsArray ?? []).some(hasNoYearNumbers),
+        (data?.gridConnections ?? []).some(hasNoYearNumbers),
     )
     const unrun = $derived(Math.max(unrunIds.size, connectionAwaitsRun ? 1 : 0))
     /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */

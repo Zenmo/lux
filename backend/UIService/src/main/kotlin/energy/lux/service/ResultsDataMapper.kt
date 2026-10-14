@@ -30,6 +30,7 @@ object ResultsDataMapper {
         assetFlows = results.assetFlows.map(::assetFlow).toTypedArray(),
         carrierBalances = results.carrierBalances.map(::carrierBalance).toTypedArray(),
         gridConnections = results.gridConnections.map(::gridConnection).toTypedArray(),
+        gridNodes = results.gridNodes.map(::gridNode).toTypedArray(),
         members = members,
         groupContract = groupContract,
     )
@@ -199,14 +200,35 @@ object ResultsDataMapper {
 
     private fun gridConnection(dto: ResultsGridConnectionDto): GridConnectionSummary = GridConnectionSummary(
         id = dto.id ?: "",
+        name = dto.name,
         scope = dto.scope ?: "",
         active = dto.active ?: false,
         type = dto.type,
+        energyLabel = dto.energyLabel,
+        eigenOprit = dto.eigenOprit,
+        buildYear = dto.buildYear,
+        detailed = dto.detailed,
+        vehicleCount = dto.vehicleCount,
+        evCount = dto.evCount,
         produced_MWh = dto.produced_MWh,
         consumed_MWh = dto.consumed_MWh,
         import_MWh = dto.import_MWh,
         export_MWh = dto.export_MWh,
         peakDelivery_kW = dto.peakDelivery_kW,
+        peakFeedin_kW = dto.peakFeedin_kW,
+    )
+
+    private fun gridNode(dto: ResultsGridNodeDto): GridNodeSummary = GridNodeSummary(
+        id = dto.id ?: "",
+        parentId = dto.parentId,
+        type = dto.type,
+        carrier = dto.carrier,
+        capacity_kW = dto.capacity_kW,
+        import_MWh = dto.import_MWh,
+        export_MWh = dto.export_MWh,
+        excessImport_MWh = dto.excessImport_MWh,
+        excessExport_MWh = dto.excessExport_MWh,
+        peakLoad_kW = dto.peakLoad_kW,
         peakFeedin_kW = dto.peakFeedin_kW,
     )
 }

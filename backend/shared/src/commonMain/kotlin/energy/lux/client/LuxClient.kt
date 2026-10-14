@@ -103,14 +103,14 @@ abstract class LuxClient<T : RapidRunResult>(
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
         coopId: String? = null,
-    ): ResultsResponse =
+    ): ResultsData =
         postValuesRequest(dataset, ValuesRequest(scenarioUUID, valuesMap(controlIds, values), coopId))
 
     /**
      * The same write as [postValues], for a request the caller built itself — the frontend does, because
      * its `id -> value` record does not cross the Kotlin/JS boundary as a `Map`.
      */
-    suspend fun postValuesRequest(dataset: String, request: ValuesRequest): ResultsResponse {
+    suspend fun postValuesRequest(dataset: String, request: ValuesRequest): ResultsData {
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
@@ -120,7 +120,7 @@ abstract class LuxClient<T : RapidRunResult>(
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
-        return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
+        return json.decodeFromString(ResultsData.serializer(), response.bodyAsText())
     }
 
     suspend fun applyValues(

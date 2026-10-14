@@ -179,7 +179,7 @@ data class CapacitySharingRefusal(
 data class CapacitySharingMutation(
     val state: CapacitySharingState = CapacitySharingState(),
     val contract: CapacitySharingContract? = null,
-    val results: ResultsResponse = ResultsResponse(),
+    val results: ResultsData = ResultsData(),
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -200,7 +200,7 @@ data class CapacitySharingPostResponse(
     val error: String? = null,
     val state: CapacitySharingState? = null,
     val contract: CapacitySharingContract? = null,
-    val results: ResultsResponse? = null,
+    val results: ResultsData? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }
