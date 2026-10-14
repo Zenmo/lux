@@ -9,7 +9,7 @@
 // Flip a row to 'engine' the moment the field is served — nothing else in this file has to change.
 
 import type { LabelKey } from "./i18n/labels"
-import type { ResultsGridConnectionDto } from "lux-shared"
+import type { GridConnectionSummary } from "lux-shared"
 
 export const FILTER_IDS = [
     // --- original filter set ---
@@ -313,7 +313,7 @@ export function gcTypeLabelKey(type: string): LabelKey {
 }
 
 export interface FactsInput {
-    readonly rows: readonly ResultsGridConnectionDto[]
+    readonly rows: readonly GridConnectionSummary[]
     /** gcId → engine building id */
     readonly buildingOf: ReadonlyMap<string, string>
     /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */

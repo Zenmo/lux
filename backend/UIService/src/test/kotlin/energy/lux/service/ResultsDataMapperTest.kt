@@ -117,8 +117,41 @@ class ResultsDataMapperTest {
             CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
         ),
         gridConnections = listOf(
-            ResultsGridConnectionDto(id = "GC-1", scope = "GRIDCONNECTION", active = true, type = "Company", peakDelivery_kW = 42.0),
+            ResultsGridConnectionDto(
+                id = "GC-1",
+                name = "Demo bedrijf D",
+                scope = "GRIDCONNECTION",
+                active = true,
+                type = "GCUtility",
+                energyLabel = "A",
+                eigenOprit = true,
+                buildYear = 1998,
+                detailed = true,
+                vehicleCount = 4,
+                evCount = 2,
+                produced_MWh = 12.0,
+                consumed_MWh = 34.0,
+                import_MWh = 25.0,
+                export_MWh = 3.0,
+                peakDelivery_kW = 42.0,
+                peakFeedin_kW = 11.0,
+            ),
             ResultsGridConnectionDto(id = "GC-2", scope = "GRIDCONNECTION", active = false),
+        ),
+        gridNodes = listOf(
+            ResultsGridNodeDto(
+                id = "GN-1",
+                parentId = "SUBMV-1",
+                type = "MVLV",
+                carrier = "ELECTRICITY",
+                capacity_kW = 630.0,
+                import_MWh = 500.0,
+                export_MWh = 120.0,
+                excessImport_MWh = 5.0,
+                excessExport_MWh = 0.0,
+                peakLoad_kW = 580.0,
+                peakFeedin_kW = -210.0,
+            ),
         ),
     )
 
@@ -199,8 +232,34 @@ class ResultsDataMapperTest {
         assertEquals(0.25, results.carrierBalances[0].resolution_h)
         assertEquals(24.0, results.carrierBalances[1].resolution_h)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
+        assertEquals("Demo bedrijf D", results.gridConnections[0].name)
+        assertEquals("GCUtility", results.gridConnections[0].type)
+        assertEquals("A", results.gridConnections[0].energyLabel)
+        assertEquals(true, results.gridConnections[0].eigenOprit)
+        assertEquals(1998, results.gridConnections[0].buildYear)
+        assertEquals(true, results.gridConnections[0].detailed)
+        assertEquals(4, results.gridConnections[0].vehicleCount)
+        assertEquals(2, results.gridConnections[0].evCount)
+        assertEquals(12.0, results.gridConnections[0].produced_MWh)
+        assertEquals(34.0, results.gridConnections[0].consumed_MWh)
+        assertEquals(25.0, results.gridConnections[0].import_MWh)
+        assertEquals(3.0, results.gridConnections[0].export_MWh)
         assertEquals(42.0, results.gridConnections[0].peakDelivery_kW)
+        assertEquals(11.0, results.gridConnections[0].peakFeedin_kW)
+        assertNull(results.gridConnections[1].name)
         assertNull(results.gridConnections[1].peakDelivery_kW)
+        val gridNode = results.gridNodes.single()
+        assertEquals("GN-1", gridNode.id)
+        assertEquals("SUBMV-1", gridNode.parentId)
+        assertEquals("MVLV", gridNode.type)
+        assertEquals("ELECTRICITY", gridNode.carrier)
+        assertEquals(630.0, gridNode.capacity_kW)
+        assertEquals(500.0, gridNode.import_MWh)
+        assertEquals(120.0, gridNode.export_MWh)
+        assertEquals(5.0, gridNode.excessImport_MWh)
+        assertEquals(0.0, gridNode.excessExport_MWh)
+        assertEquals(580.0, gridNode.peakLoad_kW)
+        assertEquals(-210.0, gridNode.peakFeedin_kW)
     }
 
     @Test
@@ -211,6 +270,7 @@ class ResultsDataMapperTest {
         assertEquals(0, results.yearBalance_kW.size)
         assertEquals(0, results.yearBalanceDaily_kW.size)
         assertEquals(0, results.gridConnections.size)
+        assertEquals(0, results.gridNodes.size)
         assertEquals(0, results.assetFlows.size)
         assertEquals(0, results.carrierBalances.size)
         assertEquals(0, results.sankey.flows.size)
@@ -228,8 +288,8 @@ class ResultsDataMapperTest {
         val results = ResultsDataMapper.toResultsData(fullPayload(), SCENARIO_UUID, gcScope())
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
-        // A single connection carries no connection table and no group contract.
-        assertEquals(listOf("gridConnections", "groupContract"), results.scope.notApplicable.toList())
+        // A single connection carries no connection table, no node list, and no group contract.
+        assertEquals(listOf("gridConnections", "gridNodes", "groupContract"), results.scope.notApplicable.toList())
     }
 
     @Test

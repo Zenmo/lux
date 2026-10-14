@@ -552,7 +552,7 @@ class ApiServerTest {
     fun postValuesRecomputesAndReturnsTypedResults() {
         // Route wiring only: the real write runs the engine, so the session answers with a fixture.
         val session = valuesSession(
-            ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))
+            ValuesResult.Recomputed(ResultsData(scenarioUUID = null, engineVersion = "test"))
         )
         val handler = createHandler(testSessionService(session.em, session = session))
 
