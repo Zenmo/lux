@@ -236,9 +236,8 @@
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
     let data = $state<ResultsData | null>(null) // the area's results payload (KPIs + series + per-GC/per-node summaries)
-    // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
-    // re-reads after every recompute.
-    let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
+    // The results column's payload: reuses `data` at area scope and fetches from GET /results-data for narrower scopes.
+    let results = $state<ResultsData | null>(null)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
     // What is installed on each building and connection (GET /asset-data) — see the $effect near
     // `assetConnections` below, which reads it again whenever the map data is read again.

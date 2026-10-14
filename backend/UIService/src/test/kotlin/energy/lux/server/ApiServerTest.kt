@@ -8,7 +8,6 @@ import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.GeoResponse
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
-import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
@@ -435,18 +434,6 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("minCorners"))
-    }
-
-    @Test
-    fun getResultsReturnsTypedResultsResponse() {
-        val energyModel = EnergyModel()
-        val handler = createHandler(testSessionService(energyModel))
-
-        val response = handler(Request(GET, "/results?dataset=businesspark"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("engineVersion"))
-        assertTrue(response.bodyString().contains("timeParameters"))
     }
 
     @Test

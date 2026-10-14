@@ -169,7 +169,7 @@ data class AssetFlowDto(
 
 /**
  * One carrier's year balance (`am_totalBalanceAccumulators_kW`). ELECTRICITY is also carried on its own as
- * [ResultsResponse.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
+ * [ResultsData.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
  */
 @JsExport
 @Serializable

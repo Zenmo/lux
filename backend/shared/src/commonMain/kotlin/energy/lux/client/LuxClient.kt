@@ -24,7 +24,6 @@ import energy.lux.dto.GeoResponse
 import energy.lux.dto.TripConfigRequest
 import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
-import energy.lux.dto.ResultsResponse
 import energy.lux.dto.SaveScenarioRequest
 import energy.lux.dto.SaveScenarioResponse
 import energy.lux.dto.ScopeResponse
@@ -181,17 +180,6 @@ abstract class LuxClient<T : RapidRunResult>(
         controlIds.indices
             .filter { it < values.size }
             .associate { controlIds[it] to values[it] }
-
-    /** See [energy.lux.endpoints.ResultsEndpoint]. */
-    suspend fun fetchResults(dataset: String): ResultsResponse {
-        val response = http.request("$baseUrl/results") {
-            parameter("dataset", dataset)
-        }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
-    }
 
     /**
      * Everything the results column draws for THE WHOLE AREA of one dataset, as of the last rapid run. Read
