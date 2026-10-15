@@ -16,8 +16,6 @@ import org.junit.jupiter.api.Test;
  * <p><b>Where the anchors come from.</b> Only from {@link ParityHarness#buildAndRun} with scenario
  * {@code "Huidige situatie"} — the same code path as
  * {@code java -Xmx6g … energy.lux.parity.ParityHarness <db> - businesspark <out> "Huidige situatie"}.
- * The Gradle {@code run*} tasks are NOT anchor sources: {@code runResidentialElectricity} applies no scenario
- * presets and legitimately prints 17052.48 / 2462.59 — a different measurement, not a regression.
  *
  * <p>Needs the survey fixture (13 surveys → 225 grid connections / 1491 energy assets). Without it the model
  * loads 223 connections and every anchor shifts; {@link SurveyProvider#assertFixture()} says so instead of letting

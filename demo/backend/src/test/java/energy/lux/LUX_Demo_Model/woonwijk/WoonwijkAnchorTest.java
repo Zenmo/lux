@@ -17,8 +17,7 @@ import org.junit.jupiter.api.Test;
  * {@code "Huidige situatie"} — the same code path as
  * {@code java -Xmx6g … energy.lux.parity.ParityHarness <db> - woonwijk <out> "Huidige situatie"}, which for
  * the residential project applies the {@code f_setSliderPresets_Demo_Woonwijk} presets (dakzon 20 % →
- * elektrisch koken 30 % → warmtepomp 20 %) before the run. Skipping those presets is what makes the
- * {@code runResidentialElectricity} task print 17052.48 / 2462.59 — a different measurement, not a regression.
+ * elektrisch koken 30 % → warmtepomp 20 %) before the run.
  *
  * <p>One model per JVM — see {@link AnchorCheck} for the process-wide-RNG measurement behind that rule, and
  * {@link RngResetOrderIndependenceTest} for the per-load reset that made it a precaution rather than a must.
