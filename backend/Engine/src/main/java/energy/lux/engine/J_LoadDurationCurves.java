@@ -7,6 +7,7 @@ import java.util.Arrays;
 import static com.anylogic.engine.Utilities.roundToInt;
 import com.anylogic.engine.analysis.DataSet;
 
+import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
@@ -106,6 +107,14 @@ public class J_LoadDurationCurves implements Serializable {
                 minIndex = i;
             }
         }
+        // The peak weeks stay inside the year, so they always hold a whole week.
+        int weekSteps = roundToInt(168 / timeStep_h);
+        int summerWeekStart = roundToInt(
+                J_RapidRunData.getPeakWindowStart_h(minIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
+        );
+        int winterWeekStart = roundToInt(
+                J_RapidRunData.getPeakWindowStart_h(maxIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
+        );
         // double[] annualElectricityBalanceTimeSeries_kW =
         // acc_annualElectricityBalance_kW.getTimeSeries();
         boolean replaceSummerWinterWithPeaks = true;
@@ -118,12 +127,12 @@ public class J_LoadDurationCurves implements Serializable {
 
             if (replaceSummerWinterWithPeaks) {
                 // peak weeks
-                if (i >= (minIndex - roundToInt(84 / timeStep_h)) && i < (minIndex + roundToInt(84 / timeStep_h))) {
+                if (i >= summerWeekStart && i < summerWeekStart + weekSteps) {
                     netLoadArraySummerweek_kW[i_summer] = -netLoadArrayAnnual_kW[i];
                     i_summer++;
                 }
 
-                if (i >= (maxIndex - roundToInt(84 / timeStep_h)) && i < (maxIndex + roundToInt(84 / timeStep_h))) {
+                if (i >= winterWeekStart && i < winterWeekStart + weekSteps) {
                     netLoadArrayWinterweek_kW[i_winter] = -netLoadArrayAnnual_kW[i];
                     i_winter++;
                 }

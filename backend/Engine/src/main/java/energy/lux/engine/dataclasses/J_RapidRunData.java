@@ -967,17 +967,25 @@ public class J_RapidRunData {
     }
 
     public double getPeakWeekStart_h(double peakTime_h) {
-        double duration_h = am_totalBalanceAccumulators_kW
-            .get(OL_EnergyCarriers.ELECTRICITY)
-            // Take random balance accumulator for sim duration
-            .getDuration();
-        return min(
-                duration_h - 7 * 24,
-                max(
-                // return start of week hour, capped between 0 and simDuration_h - 7*24
-                0,
-                peakTime_h - 3.5 * 24)
-        );
+        return getPeakWindowStart_h(peakTime_h, 7 * 24, getRunDuration_h());
+    }
+
+    public double getPeakDayStart_h(double peakTime_h) {
+        return getPeakWindowStart_h(peakTime_h, 24, getRunDuration_h());
+    }
+
+    /**
+     * Where a window of the given length around a peak starts: centred on the peak, but kept inside the run, so
+     * a peak close to the start or the end gives the first or the last window. The window never wraps around
+     * the year and never holds fewer hours.
+     */
+    public static double getPeakWindowStart_h(double peakTime_h, double window_h, double duration_h) {
+        return min(duration_h - window_h, max(0, peakTime_h - window_h / 2));
+    }
+
+    private double getRunDuration_h() {
+        // Take random balance accumulator for sim duration
+        return am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
     }
 
     public ZeroTimeSeries getBatteriesSOCts_fr() {
