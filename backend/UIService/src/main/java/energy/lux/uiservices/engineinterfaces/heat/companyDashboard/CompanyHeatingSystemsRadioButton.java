@@ -8,6 +8,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 
@@ -94,6 +95,12 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 .map(Map.Entry::getKey)
                 .findFirst()
                 .orElseThrow();
+
+        // A new heating system is sized on the company's heat demand, so a company without one keeps its heating.
+        if (selectedHeatingType != gc.f_getCurrentHeatingType() && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
+            throw new IllegalArgumentException("Dit bedrijf heeft geen eigen warmtevraag in het model, dus er kan"
+                    + " geen ander verwarmingssysteem gekozen worden.");
+        }
 
         setCompanyHeatingType(em, gc, selectedHeatingType);
     }

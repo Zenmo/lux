@@ -7,6 +7,7 @@ import energy.lux.dto.CompanyResponse;
 import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
 import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
+import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.loader.Loader;
@@ -294,6 +295,47 @@ public class CompanyInputsTest {
         assertEquals(OL_GridConnectionHeatingType.NONE, subject.f_getCurrentHeatingType(),
                 "a refused choice must change nothing");
         assertTrue(subject.c_heatingAssets.isEmpty(), "a refused choice must not build a heating installation");
+    }
+
+    @Test
+    void aCompanyWithoutHeatDemandShowsItsHeatingButCannotChangeIt() {
+        // Two survey companies have a hybrid heat pump whose heat use is read from their gas data, so they have no
+        // heat demand of their own. Their screen still shows the heating choice, but another heating type is
+        // refused: a new heating system would be sized on a heat demand they do not have.
+        GridConnection noDemand = null;
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE
+                    && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
+                noDemand = gc;
+                break;
+            }
+        }
+        assertNotNull(noDemand, "businesspark must hold a company with heating but no heat demand");
+        GridConnection subject = noDemand;
+        System.out.println("[G4-4] company without heat demand = " + subject.p_gridConnectionID
+                + "  owner=" + subject.p_ownerID + "  heating=" + subject.f_getCurrentHeatingType());
+
+        List<CompanyControl> controls = flatten(CompanyMapper.INSTANCE.toResponse(INPUTS, em, subject));
+        CompanyControl radio = controls.stream()
+                .filter(c -> "rb_heatingTypePrivateUI".equals(c.getId())).findFirst().orElseThrow();
+        assertTrue(controls.stream().noneMatch(c -> "sl_heatDemandCompanyReduction".equals(c.getId())),
+                "without heat demand there is nothing for the heat saving slider to change");
+
+        var heatingBefore = subject.f_getCurrentHeatingType();
+        int heatingAssetsBefore = subject.c_heatingAssets.size();
+        int current = (int) Math.round(radio.getValue());
+        for (int option = 0; option < 4; option++) {
+            if (option == current) {
+                continue;
+            }
+            double value = option;
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
+            assertTrue(refused.getMessage().contains("warmtevraag"), refused.getMessage());
+        }
+        assertEquals(heatingBefore, subject.f_getCurrentHeatingType(), "a refused choice must change nothing");
+        assertEquals(heatingAssetsBefore, subject.c_heatingAssets.size(),
+                "a refused choice must not build a heating installation");
     }
 
     @Test
