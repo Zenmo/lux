@@ -439,7 +439,7 @@
      * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate
      * with extra words. It is also only offered on the two views that draw the week slices — the net-balance
      * view draws the whole year, and the payload deliberately carries no per-member year series (see
-     * RapidRunSerializer.memberSlices).
+     * `MemberSlices`).
      */
     // NOT on the year panels: those already stack, by device, and stacking a stack has no reading. The two
     // breakdowns answer different questions and the period picks which one is on screen.

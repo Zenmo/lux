@@ -1,4 +1,4 @@
-// ECharts option builders from the toUiJson payload, themed with LUX dataviz tokens (DESIGN.md §8): grid =
+// ECharts option builders from the results data, themed with LUX dataviz tokens (DESIGN.md §8): grid =
 // --lux-border, axis labels = --lux-text-faint, series differ in SHAPE (solid vs dashed) not colour alone,
 // capacity = a red dashed line with a right-edge label.
 //
@@ -20,7 +20,7 @@ import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
 
-// ---- payload shapes (subset of the toUiMap contract we plot) --------------------------------------------------
+// ---- payload shapes (the parts of the results data we plot) ---------------------------------------------------
 export interface WeekSlice {
     production_kW?: number[] | null
     consumption_kW?: number[] | null
