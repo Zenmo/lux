@@ -532,8 +532,8 @@ export const LABELS = {
         en: "With solar panels",
     },
     "filter.option.hasPv.note": {
-        nl: "AFGELEID: de engine test op een actieve PV-assetstroom; hier op jaaropwek > 0. De tweede helft van de test — de slider-zonneparken buiten de selectie houden — is wél exact: isSliderGC en het ontbreken van een GIS-object komen sinds G3-U6/U5 uit de engine.",
-        en: "DERIVED: the engine tests for an active PV asset flow; here it tests annual generation > 0. The second half of the test — keeping the slider solar farms out of the selection — IS exact: isSliderGC and the absence of a GIS object have come from the engine since G3-U6/U5.",
+        nl: "EXACT: geïnstalleerd PV-vermogen > 0, per aansluiting uit /assets. De GIS-check houdt de slider-zonneparken buiten de selectie.",
+        en: "EXACT: installed PV capacity > 0, per connection from /assets. The GIS check keeps the slider solar farms out of the selection.",
     },
     /** remake — OL_FilterOptionsGC.HAS_TRANSPORT */
     "filter.option.hasTransport": {
@@ -778,6 +778,18 @@ export const LABELS = {
     "ehub.title.selection": {
         nl: "ENERGIEHUB SAMENSTELLEN",
         en: "BUILD AN ENERGY HUB",
+    },
+    /** lux2 — the standing hub's signpost on the map (EHubActiveBanner), the counterpart of the
+        selection title above: the same band stays up while the hub is ACTIVE and says so passively */
+    "ehub.title.active": {
+        nl: "ENERGIEHUB",
+        en: "ENERGY HUB",
+    },
+    /** lux2 — the rail's note while a hub stands: the ONE slider set addresses the hub's members
+        instead of every connection in the dataset, on every type tab, and the rail says so */
+    "ehub.rail.scope": {
+        nl: "Deze schuifbalken hebben alleen effect op de {n} aansluitingen van de energiehub.",
+        en: "These sliders only affect the {n} grid connections of the energy hub.",
     },
     "ehub.selection.prompt": {
         nl: "Klik de gebouwen aan die in de energiehub komen.",
@@ -3302,6 +3314,12 @@ export const LABELS = {
         nl: "Selectie (gekozen pand)",
         en: "Selection (chosen building)",
     },
+    /** lux2 — the legend's row for a STANDING energy hub's members: the same row as the selection
+        rows above, with the hub's own word and the hub teal the map paints them in */
+    "map.legend.hubMembers": {
+        nl: "Energiehub",
+        en: "Energy hub",
+    },
     "map.legend.selectionRing": {
         nl: "Aansluitingen van het gekozen pand",
         en: "Grid connections of the chosen building",
@@ -4170,6 +4188,10 @@ export const LABELS = {
     "controls.ehub.configured": {
         nl: "Er staat een energiehub open",
         en: "An energy hub is open",
+    },
+    "controls.ehub.active": {
+        nl: "De energiehub staat aan",
+        en: "The energy hub is on",
     },
     "onboarding.aria": {
         nl: "Welkom bij LUX energy twin",

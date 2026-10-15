@@ -14,7 +14,7 @@ dependencies {
 
     // api, not implementation: `InputCatalog.forProject` takes a UserScenarioRepository, so the type is part
     // of this module's public signature and every consumer needs it on their compile classpath.
-    api(files("libs/uplux-5.jar"))
+    api("energy.lux:uplux:v6")
 
     implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
 

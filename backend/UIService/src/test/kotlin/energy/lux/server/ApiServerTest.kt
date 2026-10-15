@@ -8,7 +8,6 @@ import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.GeoResponse
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
-import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
@@ -35,20 +34,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ApiServerTest {
-
-    @Test
-    fun getSimulationResultReturnsJson() {
-        val energyModel = EnergyModel()
-        energyModel.v_totalEnergyConsumed_MWh = 10.0
-        energyModel.v_totalEnergyProduced_MWh = 4.0
-        val handler = createHandler(testSessionService(energyModel))
-
-        val response = handler(Request(GET, "/simulation-result?dataset=businesspark"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("totalEnergyConsumed_MWh"))
-        assertTrue(response.bodyString().contains("totalEnergyProduced_MWh"))
-    }
 
     @Test
     fun getDatasetsReturnsJson() {
@@ -242,7 +227,7 @@ class ApiServerTest {
     fun everyRouteThisServerAnswersCarriesTheCorsHeader() {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
-        for (path in listOf("/results-data", "/simulation-result", "/datasets")) {
+        for (path in listOf("/results-data", "/datasets")) {
             val response = handler(Request(GET, "$path?dataset=businesspark"))
             assertEquals("*", response.header("access-control-allow-origin"), "no CORS header on $path")
         }
@@ -438,18 +423,6 @@ class ApiServerTest {
     }
 
     @Test
-    fun getResultsReturnsTypedResultsResponse() {
-        val energyModel = EnergyModel()
-        val handler = createHandler(testSessionService(energyModel))
-
-        val response = handler(Request(GET, "/results?dataset=businesspark"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("engineVersion"))
-        assertTrue(response.bodyString().contains("timeParameters"))
-    }
-
-    @Test
     fun getScopeGcReturnsTypedScopeResponse() {
         val energyModel = EnergyModel()
         val gridConnection = energyModel.add_pop_gridConnections()
@@ -552,7 +525,7 @@ class ApiServerTest {
     fun postValuesRecomputesAndReturnsTypedResults() {
         // Route wiring only: the real write runs the engine, so the session answers with a fixture.
         val session = valuesSession(
-            ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))
+            ValuesResult.Recomputed(ResultsData(scenarioUUID = null, engineVersion = "test"))
         )
         val handler = createHandler(testSessionService(session.em, session = session))
 

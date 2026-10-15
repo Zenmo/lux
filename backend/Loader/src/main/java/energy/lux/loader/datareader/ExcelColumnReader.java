@@ -18,6 +18,7 @@ import java.util.Map;
 /**
  * ColumnReader backed by an Excel (.xlsx) file via Apache POI.
  * Reads one column at a time by scanning all rows in the sheet.
+ * A formula cell is read as the value it shows, see {@link ExcelCells}.
  * Adapted from ExcelProfileReader (energy.lux.esdl.core).
  */
 class ExcelColumnReader implements ColumnReader {
@@ -44,7 +45,7 @@ class ExcelColumnReader implements ColumnReader {
         if (headerRow != null) {
             for (int i = 0; i < headerRow.getLastCellNum(); i++) {
                 Cell cell = headerRow.getCell(i);
-                if (cell != null && cell.getCellType() != CellType.BLANK) {
+                if (!ExcelCells.isBlank(cell)) {
                     headerIndex.put(cell.getStringCellValue().trim(), i);
                 }
             }
@@ -71,10 +72,10 @@ class ExcelColumnReader implements ColumnReader {
                 break;
             }
             Cell cell = row.getCell(colIdx);
-            if (cell == null || cell.getCellType() == CellType.BLANK) {
+            if (ExcelCells.isBlank(cell)) {
                 break;
             }
-            if (cell.getCellType() != CellType.NUMERIC) {
+            if (ExcelCells.shownType(cell) != CellType.NUMERIC) {
                 throw new RuntimeException("Non-numeric cell at row " + i
                         + ", column '" + header + "', sheet '" + sheet.getSheetName() + "'");
             }
@@ -93,10 +94,10 @@ class ExcelColumnReader implements ColumnReader {
                 break;
             }
             Cell cell = row.getCell(colIdx);
-            if (cell == null || cell.getCellType() == CellType.BLANK) {
+            if (ExcelCells.isBlank(cell)) {
                 break;
             }
-            result.add(cell.toString().trim());
+            result.add(ExcelCells.shownText(cell).trim());
         }
         return result;
     }

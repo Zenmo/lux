@@ -24,6 +24,10 @@
         readonly marked?: boolean
         /** What the dot means, for screen readers. Required for the dot to carry any meaning at all. */
         readonly markLabel?: string
+        /** The thing behind the dot is not just there but ON right now — the dot breathes (scales up
+            and down). E-hub passes this while a hub is ACTIVE: the mode is findable from every type
+            tab without opening the fourth one. Size only; the colour never changes. */
+        readonly pulsing?: boolean
     }
 
     let {
@@ -74,6 +78,7 @@
             {#if tab.marked}
                 <span
                     class="type__dot"
+                    class:type__dot--pulse={tab.pulsing}
                     data-testid="type-tab-dot"
                     aria-hidden="true"
                 ></span>
@@ -148,6 +153,31 @@
         background: var(--lux-type-ink);
         box-shadow: none;
     }
+    /* The dot BREATHES while the thing behind it is on (a standing energy hub): it scales up and
+       down and nothing else moves — no colour change, no blinking — so the mark reads the same on
+       any screenshot and for anyone who cannot see the motion. While on, the dot also grows a
+       THICK BORDER in a lighter shade of its own colour (the accent-fill teal, 55% into white),
+       so the breathing reads at 11px, not 7px, and the small dot stays findable inside the
+       active button's fill. Reduced motion gets the steady bordered dot: the mark stays, only
+       the breathing stops (same rule as lux-progress in App.svelte). */
+    @keyframes type-dot-pulse {
+        0%,
+        100% {
+            transform: scale(1);
+        }
+        50% {
+            transform: scale(1.5);
+        }
+    }
+    .type__dot--pulse {
+        border: 2px solid color-mix(in srgb, var(--lux-accent-fill) 55%, #fff);
+        animation: type-dot-pulse 1.6s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .type__dot--pulse {
+            animation: none;
+        }
+    }
     .type__sr {
         position: absolute;
         width: 1px;
@@ -159,8 +189,10 @@
         white-space: nowrap;
     }
 
-    /* Inactive: the icon carries the type's own colour, so the row reads as four different things before
-     anything is selected. */
+    /* Inactive: the icon carries the type's own colour, so the row reads as four different things
+     before anything is selected. The E-hub's own colour happens to BE the app accent's teal —
+     the hub is of this app, and the standing hub's apparentness is the map's spotlight's job,
+     not the fourth tab's hue. */
     .type[data-type="electricity"] .type__icon {
         color: var(--lux-type-electricity);
     }
@@ -172,7 +204,7 @@
     }
     .type[data-type="ehub"] .type__icon,
     .type[data-type="connection"] .type__icon {
-        color: var(--lux-accent);
+        color: var(--lux-type-ehub);
     }
 
     /* Active: fill + weight 800 + a lifted shadow + the word, cues on top of the hue. */

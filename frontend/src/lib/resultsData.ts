@@ -1,9 +1,11 @@
-import { t } from "./i18n/labels"
+import { t, type LabelKey } from "./i18n/labels"
 import {
     peakWeekStartIndex,
     assetFlowLabel,
     carrierTotals,
     SANKEY_NODE,
+    LDC_COLOR,
+    loadDurationCurveChartOf,
     DAY_FROM_H,
     DAY_TO_H,
     JAN1_DOW,
@@ -13,9 +15,9 @@ import type {
     SankeyData,
     NetLoadData,
     AssetFlow,
-    DurationCurve,
     TotalsCarrier,
 } from "./charts.js"
+import type { LoadDurationCurvePeriod } from "lux-shared"
 
 export interface Win {
     from: number
@@ -290,43 +292,6 @@ export function netStats(
     }
 }
 
-export function hoursOverLimits(
-    balance: readonly number[] | null | undefined,
-    resolution: number,
-    deliveryLimit: number | null | undefined,
-    feedinLimit: number | null | undefined,
-    win?: Win | null,
-    keep?: ((i: number) => boolean) | null,
-): { overDel_h: number; overFeed_h: number } {
-    const series = balance || []
-    const from = win ? Math.max(0, win.from) : 0
-    const to = win
-        ? Math.min(series.length, win.from + win.samples)
-        : series.length
-    let overDeliveryCount = 0,
-        overFeedinCount = 0
-    for (let i = from; i < to; i++) {
-        const value = series[i]
-        if (value == null || !isFinite(value) || (keep && !keep(i))) {
-            continue
-        }
-        if (
-            deliveryLimit != null
-            && deliveryLimit > 0
-            && value > deliveryLimit
-        ) {
-            overDeliveryCount++
-        }
-        if (feedinLimit != null && feedinLimit > 0 && -value > feedinLimit) {
-            overFeedinCount++
-        }
-    }
-    return {
-        overDel_h: overDeliveryCount * resolution,
-        overFeed_h: overFeedinCount * resolution,
-    }
-}
-
 export interface BarPart {
     label: string
     mwh: number
@@ -503,156 +468,50 @@ export function windowBars(stats: NetStats): BarSpec[] {
 export interface FlowRow {
     label: string
     mwh: number
-    sharePct: number
     colorVar: string
 }
 
 export function flowLegendRows(
     sankey: SankeyData | null | undefined,
 ): FlowRow[] {
-    const data = sankey || {}
-    const EPS = 0.001
-    const own =
-        Math.max(0, data.selfConsumed_MWh ?? 0)
-        + Math.max(0, data.exportElectricity_MWh ?? 0)
-        + Math.max(0, data.exportHydrogen_MWh ?? 0)
-    const src: Array<[string, number, string]> = [
-        [t("chart.sankey.ownGeneration"), own, SANKEY_NODE.ownGeneration],
-        [
-            t("chart.sankey.importElectricity"),
-            data.importElectricity_MWh ?? 0,
-            SANKEY_NODE.importElectricity,
-        ],
-        [
-            t("chart.sankey.importGas"),
-            data.importMethane_MWh ?? 0,
-            SANKEY_NODE.importGas,
-        ],
-        [
-            t("chart.sankey.importFuel"),
-            data.importPetroleum_MWh ?? 0,
-            SANKEY_NODE.importFuel,
-        ],
-        [
-            t("chart.sankey.importHeatNet"),
-            data.importHeat_MWh ?? 0,
-            SANKEY_NODE.importHeatNet,
-        ],
-        [
-            t("chart.sankey.importHydrogen"),
-            data.importHydrogen_MWh ?? 0,
-            SANKEY_NODE.importHydrogen,
-        ],
-    ]
-    const use =
-        Math.max(0, data.selfConsumed_MWh ?? 0)
-        + Math.max(0, data.importElectricity_MWh ?? 0)
-        + Math.max(0, data.importMethane_MWh ?? 0)
-        + Math.max(0, data.importPetroleum_MWh ?? 0)
-        + Math.max(0, data.importHeat_MWh ?? 0)
-        + Math.max(0, data.importHydrogen_MWh ?? 0)
-    const dst: Array<[string, number, string]> = [
-        [t("chart.sankey.consumption"), use, SANKEY_NODE.consumption],
-        [
-            t("chart.sankey.exportElectricity"),
-            data.exportElectricity_MWh ?? 0,
-            SANKEY_NODE.exportElectricity,
-        ],
-        [
-            t("chart.sankey.exportHydrogen"),
-            data.exportHydrogen_MWh ?? 0,
-            SANKEY_NODE.exportHydrogen,
-        ],
-    ]
-    const totalIn =
-        src.reduce((sum, [, value]) => sum + Math.max(0, value), 0) || 1
-    return [...src, ...dst]
-        .filter(([, value]) => value > EPS)
-        .map(([label, mwh, colorVar]) => ({
-            label,
-            mwh,
-            sharePct: (Math.max(0, mwh) / totalIn) * 100,
-            colorVar,
-        }))
+    return (sankey?.nodes ?? []).map((node) => {
+        const { labelKey, colorVar } = SANKEY_NODE[node.node.name]
+        return { label: t(labelKey), mwh: node.total_MWh, colorVar }
+    })
 }
 
 export interface GridCurveRow {
-    key: string
+    period: LoadDurationCurvePeriod["name"]
     label: string
     colorVar: string
-    curve: DurationCurve | undefined
     peakDelivery_kW: number
     peakFeedin_kW: number
 }
 
+/** How the legend names each duration curve. */
+const CURVE_LABEL: Readonly<Record<LoadDurationCurvePeriod["name"], LabelKey>> =
+    {
+        TOTAL: "chart.ldc.year",
+        SUMMER: "chart.ldc.summerWeek",
+        WINTER: "chart.ldc.winterWeek",
+        DAYTIME: "rc.period.daytime",
+        NIGHTTIME: "rc.period.night",
+        WEEKDAY: "common.weekdays",
+        WEEKEND: "common.weekend",
+    }
+
+/** One legend row per curve of the chart, as the results give them. */
 export function gridCurveRows(
     netLoad: NetLoadData | null | undefined,
     period: string,
 ): GridCurveRow[] {
-    const data = netLoad || {}
-    const peaks = (curve: DurationCurve | undefined) => {
-        const arr = curve?.kW || []
-        return {
-            peakDelivery_kW: arr.length ? Math.max(arr[0], 0) : 0,
-            peakFeedin_kW: arr.length ? Math.max(-arr[arr.length - 1], 0) : 0,
-        }
-    }
-    const row = (
-        key: string,
-        label: string,
-        colorVar: string,
-        curve: DurationCurve | undefined,
-    ): GridCurveRow => ({ key, label, colorVar, curve, ...peaks(curve) })
-    if (period === "seizoen") {
-        return [
-            row("summer", t("chart.ldc.summerWeek"), "--dv-cat-2", data.summer),
-            row("winter", t("chart.ldc.winterWeek"), "--dv-cat-1", data.winter),
-        ]
-    }
-    if (period === "dagnacht") {
-        return [
-            row("daytime", t("rc.period.daytime"), "--dv-cat-2", data.daytime),
-            row(
-                "nighttime",
-                t("rc.period.night"),
-                "--dv-cat-1",
-                data.nighttime,
-            ),
-        ]
-    }
-    if (period === "weekweekend") {
-        return [
-            row("weekday", t("common.weekdays"), "--dv-cat-2", data.weekday),
-            row("weekend", t("common.weekend"), "--dv-cat-1", data.weekend),
-        ]
-    }
-    return [row("total", t("chart.ldc.year"), "--dv-net", data.total)]
-}
-
-export function gridMasksFor(
-    period: string,
-    resolution: number,
-): Array<
-    | { key: string; keep: ((i: number) => boolean) | null; win?: undefined }
-    | { key: string; keep?: undefined; win: "pwFeedin" | "pwOfftake" }
-> {
-    if (period === "dagnacht") {
-        return [
-            { key: "daytime", keep: maskFor("dag", resolution) },
-            { key: "nighttime", keep: maskFor("nacht", resolution) },
-        ]
-    }
-    if (period === "weekweekend") {
-        return [
-            { key: "weekday", keep: maskFor("weekdagen", resolution) },
-            { key: "weekend", keep: maskFor("weekend", resolution) },
-        ]
-    }
-    if (period === "seizoen") {
-        return [
-            { key: "summer", win: "pwFeedin" },
-            { key: "winter", win: "pwOfftake" },
-        ]
-    }
-    return [{ key: "total", keep: null }]
+    return (loadDurationCurveChartOf(netLoad, period)?.curves ?? []).map(
+        (curve) => ({
+            period: curve.period.name,
+            label: t(CURVE_LABEL[curve.period.name]),
+            colorVar: LDC_COLOR[curve.period.name],
+            peakDelivery_kW: curve.peakDelivery_kW ?? 0,
+            peakFeedin_kW: curve.peakFeedin_kW ?? 0,
+        }),
+    )
 }

@@ -19,7 +19,9 @@ import org.junit.jupiter.api.Test;
  * and ASSERT the structural invariants + the regression anchors.
  *
  * <p>Regression anchors (2026-08-19, re-pinned when the default profiles went from hourly to
- * quarter-hourly): consumed 47786.54048640464 / produced 37702.50027810964 MWh — against the in-repo demo db. These are the same
+ * quarter-hourly; consumed re-pinned 2026-10-09 when trips moved onto the run's timeline and a trip arriving
+ * Sunday 23:46 stopped keeping its vehicle away for good): consumed 47767.65377344163 / produced
+ * 37702.50027810964 MWh — against the in-repo demo db. These are the same
  * anchors {@code energy.lux.parity.AnchorTest} pins on the parity path; this test pins them on the RAW
  * loader path (no scenario apply), so the two together prove the BUSINESSPARK "Huidige situatie" scenario
  * apply is the idempotent no-op it claims to be.
@@ -36,7 +38,7 @@ import org.junit.jupiter.api.Test;
  */
 public class RunTest {
     /** Regression anchors, bit-exact (Double.doubleToLongBits comparison — JUnit's no-delta assertEquals). */
-    static final double EXPECT_CONSUMED_MWh = 47786.54048640464;
+    static final double EXPECT_CONSUMED_MWh = 47767.65377344163;
     static final double EXPECT_PRODUCED_MWh = 37702.50027810964;
     /** Plan 0.2 sentinel: 1e-9 MWh, against a measured worst case of -7.28e-11 MWh. */
     static final double BALANCE_TOLERANCE_MWh = 1e-9;

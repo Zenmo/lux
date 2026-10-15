@@ -456,11 +456,21 @@ public class GridNode extends Agent {
     }
 
     public ArrayList<GridNode> f_getConnectedGridNodes() {
-        return this.c_connectedGridNodes;
+        if (energyModel.b_isInitialized) {
+            return this.c_connectedGridNodes;
+        } else {
+            throw new RuntimeException("GridNode f_getConnectedGridNodes is not available before initialization.");
+        }
     }
 
     public ArrayList<GridConnection> f_getConnectedGridConnections() {
-        return this.c_connectedGridConnections;
+        if (energyModel.b_isInitialized) {
+            return this.c_connectedGridConnections;
+        } else {
+            throw new RuntimeException(
+                    "GridNode f_getConnectedGridConnections is not available before initialization."
+            );
+        }
     }
 
     void f_propagateNodalPricing() {
@@ -503,6 +513,8 @@ public class GridNode extends Agent {
             v_totalInstalledWindPower_kW += GN.v_totalInstalledWindPower_kW;
             v_totalInstalledPVPower_kW += GN.v_totalInstalledPVPower_kW;
         }
+
+        p_originalCapacity_kW = p_capacity_kW;
         /*
     if ( p_energyType == OL_EnergyCarriers.HEAT ) {
     	double capacityHeat_kW = 1000000;
@@ -553,16 +565,22 @@ public class GridNode extends Agent {
     }
 
     public List<GridNode> f_getLowerLVLConnectedGridNodes() {
-        List<GridNode> allConnectedGridNodes = new ArrayList<GridNode>();
+        if (energyModel.b_isInitialized) {
+            List<GridNode> allConnectedGridNodes = new ArrayList<GridNode>();
 
-        for (GridNode GN : c_connectedGridNodes) {
-            allConnectedGridNodes.addAll(GN.f_getAllConnectedGridNodes_recursion(new ArrayList<GridNode>()));
+            for (GridNode GN : c_connectedGridNodes) {
+                allConnectedGridNodes.addAll(GN.f_getAllConnectedGridNodes_recursion(new ArrayList<GridNode>()));
+            }
+
+            return allConnectedGridNodes;
+        } else {
+            throw new RuntimeException(
+                    "GridNode f_getLowerLVLConnectedGridNodes is not available before initialization."
+            );
         }
-
-        return allConnectedGridNodes;
     }
 
-    List<GridNode> f_getAllConnectedGridNodes_recursion(List<GridNode> allConnectedGridNodes) {
+    private List<GridNode> f_getAllConnectedGridNodes_recursion(List<GridNode> allConnectedGridNodes) {
         // Add to collection
         allConnectedGridNodes.add(this);
         // Recursive loop (repeat this function till bottom)
@@ -578,15 +596,21 @@ public class GridNode extends Agent {
     }
 
     public ArrayList<GridConnection> f_getAllLowerLVLConnectedGridConnections() {
-        ArrayList<GridConnection> AllLowerLVLConnectedGridConnections = new ArrayList<GridConnection>();
+        if (energyModel.b_isInitialized) {
+            ArrayList<GridConnection> AllLowerLVLConnectedGridConnections = new ArrayList<GridConnection>();
 
-        for (GridNode GN : f_getLowerLVLConnectedGridNodes()) {
-            AllLowerLVLConnectedGridConnections.addAll(GN.f_getConnectedGridConnections());
+            for (GridNode GN : f_getLowerLVLConnectedGridNodes()) {
+                AllLowerLVLConnectedGridConnections.addAll(GN.f_getConnectedGridConnections());
+            }
+
+            AllLowerLVLConnectedGridConnections.addAll(this.c_connectedGridConnections);
+
+            return AllLowerLVLConnectedGridConnections;
+        } else {
+            throw new RuntimeException(
+                    "GridNode f_getAllLowerLVLConnectedGridConnections is not available before initialization."
+            );
         }
-
-        AllLowerLVLConnectedGridConnections.addAll(this.c_connectedGridConnections);
-
-        return AllLowerLVLConnectedGridConnections;
     }
 
     public J_LoadDurationCurves f_getDuurkrommes(J_TimeParameters timeParameters) {

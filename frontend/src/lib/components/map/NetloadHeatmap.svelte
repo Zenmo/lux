@@ -247,7 +247,7 @@
                     strongest: t("heat.strongestQuarter"),
                     field: coverage,
                     single: t("heat.single"),
-                    results: "/results",
+                    results: "/results-data",
                 })}
             </p>
         </div>

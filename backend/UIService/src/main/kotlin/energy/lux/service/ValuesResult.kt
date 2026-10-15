@@ -1,6 +1,6 @@
 package energy.lux.service
 
-import energy.lux.dto.ResultsResponse
+import energy.lux.dto.ResultsData
 import energy.lux.dto.ValuesAppliedResponse
 
 /** What a `POST /values` write produced. */
@@ -9,5 +9,5 @@ sealed interface ValuesResult {
     data class Applied(val response: ValuesAppliedResponse) : ValuesResult
 
     /** The simulation results after applying the values. */
-    data class Recomputed(val results: ResultsResponse) : ValuesResult
+    data class Recomputed(val results: ResultsData) : ValuesResult
 }

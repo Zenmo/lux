@@ -9,7 +9,7 @@
 // Flip a row to 'engine' the moment the field is served — nothing else in this file has to change.
 
 import type { LabelKey } from "./i18n/labels"
-import type { ResultsGridConnectionDto } from "lux-shared"
+import type { GridConnectionSummary } from "lux-shared"
 
 export const FILTER_IDS = [
     // --- original filter set ---
@@ -261,6 +261,8 @@ export interface GcFacts {
     readonly export_MWh: number
     readonly peakDelivery_kW: number
     readonly peakFeedin_kW: number
+    /** installed PV capacity in kW, joined in from /assets — see FactsInput.installedPVOf */
+    readonly installedPV_kW: number
     /** engine building this connection sits in, or null when it has no outline */
     readonly buildingId: string | null
     /** id of the MS ring the connection hangs under, null under no ring or without a `/geo` entry */
@@ -313,7 +315,7 @@ export function gcTypeLabelKey(type: string): LabelKey {
 }
 
 export interface FactsInput {
-    readonly rows: readonly ResultsGridConnectionDto[]
+    readonly rows: readonly GridConnectionSummary[]
     /** gcId → engine building id */
     readonly buildingOf: ReadonlyMap<string, string>
     /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */
@@ -322,6 +324,11 @@ export interface FactsInput {
     readonly geoIds: ReadonlySet<string>
     /** gcId → neighbourhood id */
     readonly regionOf?: ReadonlyMap<string, string>
+    /**
+     * Installed PV in kW per connection id. `/assets` (AssetData.gridConnections[]) is the only
+     * endpoint that serves it — `/results` does not — so App joins it in from its own read.
+     */
+    readonly installedPVOf?: ReadonlyMap<string, number>
 }
 
 export function buildFacts(input: FactsInput): readonly GcFacts[] {
@@ -340,6 +347,7 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
             export_MWh: toNumber(row.export_MWh),
             peakDelivery_kW: toNumber(row.peakDelivery_kW),
             peakFeedin_kW: toNumber(row.peakFeedin_kW),
+            installedPV_kW: toNumber(input.installedPVOf?.get(id)),
             buildingId,
             loopId: input.geoIds.has(id) ? input.loopOf(id) : null,
             hasGisObject: buildingId != null || input.geoIds.has(id),
@@ -527,15 +535,10 @@ function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
             return fact.type === GC_TYPE_HOUSE
         case "COMPANIES":
             return fact.type === GC_TYPE_UTILITY
-        // An active PV asset AND a real GIS object. Yearly production is a stated proxy for "has an active
-        // PV asset flow"; the GIS-object check is exact.
-        //
-        // That check is also what keeps the area's slider solar farms out: the loader builds them at
-        // latitude/longitude 0, `/geo` skips anything at 0,0, and they sit in no building — so they never
-        // have a GIS object. There used to be an explicit `!isSliderGC` here as well; it excluded exactly
-        // the same connections, and the flag behind it is being taken out of the loader and the engine.
+        // Installed PV > 0 (from /assets), so wind farms and batteries don't match. The GIS-object check
+        // also keeps the area's slider solar farms out: they sit at 0,0, which `/geo` skips.
         case "HAS_PV":
-            return fact.produced_MWh > 0 && fact.hasGisObject
+            return fact.installedPV_kW > 0 && fact.hasGisObject
         case "DETAILED":
             return fact.detailed === true
         case "NONDETAILED":

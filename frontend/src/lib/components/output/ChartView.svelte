@@ -65,6 +65,7 @@
         weekSeriesOption,
         daySeriesOption,
         sankeyOption,
+        loadDurationCurveChartOf,
         netLoadOption,
         co2MonthlyOption,
         co2PieOption,
@@ -97,7 +98,6 @@
         hasWeekFlows,
         drawnYExtent,
         pinnedXWindow,
-        type NetLoadMode,
         type WeekSlice,
         type TotalsCarrier,
         type CostsData,
@@ -124,7 +124,6 @@
         resolveWin,
         maskFor,
         netStats,
-        hoursOverLimits,
         peakDayStart,
         selfconsBars,
         deviceBars,
@@ -132,7 +131,6 @@
         windowBars,
         flowLegendRows,
         gridCurveRows,
-        gridMasksFor,
         periodShape,
         fixedDayIndex,
         type BarSpec,
@@ -441,7 +439,7 @@
      * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate
      * with extra words. It is also only offered on the two views that draw the week slices — the net-balance
      * view draws the whole year, and the payload deliberately carries no per-member year series (see
-     * RapidRunSerializer.memberSlices).
+     * `MemberSlices`).
      */
     // NOT on the year panels: those already stack, by device, and stacking a stack has no reading. The two
     // breakdowns answer different questions and the period picks which one is on screen.
@@ -526,9 +524,6 @@
     const gridPeriod = $derived(
         sel.chart === "netbelasting" ? (sel.period ?? "jaar") : "jaar",
     )
-    const gridMode = $derived<NetLoadMode>(
-        gridPeriod === "weekweekend" ? "week" : (gridPeriod as NetLoadMode),
-    )
     const gridCurves = $derived(
         sel.chart === "netbelasting"
             ? gridCurveRows(data.netLoad, gridPeriod)
@@ -538,33 +533,8 @@
     const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
     const capDelKnown = $derived(data.netLoad?.deliveryCapacityKnown ?? false)
     const capFeedKnown = $derived(data.netLoad?.feedinCapacityKnown ?? false)
-    const gridOver = $derived.by<{ del: number; feed: number }>(() => {
-        if (sel.chart !== "netbelasting") {
-            return { del: 0, feed: 0 }
-        }
-        let del = 0,
-            feed = 0
-        for (const m of gridMasksFor(gridPeriod, timeStep)) {
-            const w =
-                "win" in m && m.win ? resolveWin(m.win, bal, timeStep) : null
-            const o = hoursOverLimits(
-                bal,
-                timeStep,
-                capDel,
-                capFeed,
-                w,
-                "keep" in m ? m.keep : null,
-            )
-            del += o.overDel_h
-            feed += o.overFeed_h
-        }
-        return { del, feed }
-    })
-    const gridPeakDel = $derived(
-        Math.max(0, ...gridCurves.map((c) => c.peakDelivery_kW)),
-    )
-    const gridPeakFeed = $derived(
-        Math.max(0, ...gridCurves.map((c) => c.peakFeedin_kW)),
+    const gridFigures = $derived(
+        loadDurationCurveChartOf(data.netLoad, gridPeriod),
     )
     const hDec = (v: number): string =>
         v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v)
@@ -784,13 +754,13 @@
             const rows: KeyFigureRow[] = [
                 {
                     label: t("common.peakOfftake"),
-                    value: fmt1(gridPeakDel),
+                    value: fmt1(gridFigures?.peakDelivery_kW ?? 0),
                     unit: "kW",
                     featured: true,
                 },
                 {
                     label: t("common.peakFeedin"),
-                    value: fmt1(gridPeakFeed),
+                    value: fmt1(gridFigures?.peakFeedin_kW ?? 0),
                     unit: "kW",
                     featured: true,
                 },
@@ -836,28 +806,28 @@
             if (hasDel) {
                 rows.push({
                     label: t("rc.grid.importLimitUsed"),
-                    value: fmt1((gridPeakDel / capDel) * 100),
+                    value: fmt1(gridFigures?.deliveryLimitUsed_pct ?? 0),
                     unit: "%",
                 })
             }
             if (hasFeed) {
                 rows.push({
                     label: t("rc.grid.exportLimitUsed"),
-                    value: fmt1((gridPeakFeed / capFeed) * 100),
+                    value: fmt1(gridFigures?.feedinLimitUsed_pct ?? 0),
                     unit: "%",
                 })
             }
             if (hasDel) {
                 rows.push({
                     label: t("rc.grid.timeOverImport"),
-                    value: hDec(gridOver.del),
+                    value: hDec(gridFigures?.overDeliveryLimit_h ?? 0),
                     unit: t("chart.ldc.hourSuffix"),
                 })
             }
             if (hasFeed) {
                 rows.push({
                     label: t("rc.grid.timeOverExport"),
-                    value: hDec(gridOver.feed),
+                    value: hDec(gridFigures?.overFeedinLimit_h ?? 0),
                     unit: t("chart.ldc.hourSuffix"),
                 })
             }
@@ -1108,7 +1078,7 @@
             const rows: LegRow[] = gridCurves.map((cv) => ({
                 label: cv.label,
                 colorVar: cv.colorVar,
-                toggle: seriesName.ldc(cv.key),
+                toggle: seriesName.ldc(cv.period),
             }))
             // The same colour and line as the limit on the chart: solid when contracted, dashed when estimated.
             if (capDel != null && capDel > 0) {
@@ -1131,9 +1101,7 @@
             return g
         }
         if (c === "sankey") {
-            // Only the absolute number — the percentage column is off. `FlowRow.sharePct` is still computed in
-            // resultsData.ts but read by nothing here; cheaper to leave it than to reshape the data model for a
-            // column that could come back.
+            // Only the absolute number — the percentage column is off.
             g.flow = flowRows.map((r) => ({
                 label: r.label,
                 colorVar: r.colorVar,
@@ -2195,7 +2163,7 @@
                                 build={() =>
                                     netLoadOption(
                                         data.netLoad,
-                                        gridMode,
+                                        gridPeriod,
                                         hiddenSeries,
                                     )}
                                 height={chartH("grid")}

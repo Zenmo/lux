@@ -83,6 +83,12 @@
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import type { GeoConnection, GeoResponse } from "lux-shared"
 
+    /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
+    type HubMembers = {
+        readonly pandids: readonly string[]
+        readonly gcIds: readonly string[]
+    }
+
     let {
         geo = null,
         chargers = null,
@@ -106,6 +112,7 @@
         overlayPaint = null,
         selection = null,
         drawing = null,
+        hub = null,
     }: {
         /** `/geo` — the geo DTO, plus parsed JSON payloads for the static layers. */
         geo?: GeoResponse | null
@@ -139,6 +146,11 @@
         selection?: any
         /** What App derives while a custom GC is being drawn. */
         drawing?: any
+        /**
+         * The standing hub's members, or null. While set, the map shows only these connections
+         * (whatever the selection is) and frames them once when the hub lands.
+         */
+        hub?: HubMembers | null
     } = $props()
 
     let container: HTMLDivElement
@@ -773,6 +785,10 @@
         ["zoom"],
         ...BUILDING_FILL_OPACITY_STOPS.flat(),
     ]
+    // The flat grades the other DEFAULT layers paint with. Named so a grade never lives in two
+    // places: the layer definitions below and applyOverlayPaint paint from the same row.
+    const BUILDING_LINE_OPACITY = 0.8
+    const ASSET_FILL_OPACITY = 0.82
     function buildingFillOpacityAt(zoom: number) {
         const stops = BUILDING_FILL_OPACITY_STOPS
         if (zoom <= stops[0][0]) {
@@ -803,8 +819,23 @@
         // Selection wins over the map-layer colour, on all three surfaces. A three.js material can't read an
         // expression, so the selected buildings are just written last into the same table — one rule, and
         // 3D+ needs no selection logic of its own.
-        const selectedIds = selPandIds()
+        const selectedIds = selectionFills() ? selPandIds() : []
         if (!overlayActive()) {
+            // Three.js roofs can't be filtered, so under a hub the non-members go grey instead.
+            if (hub) {
+                const colors: Record<string, string> = {}
+                for (const pandid of hubPandIds()) {
+                    colors[pandid] = dv("--lux-map-hub")
+                }
+                for (const pandid of selectedIds) {
+                    colors[pandid] = selColor()
+                }
+                setRoofColors(map, {
+                    colors,
+                    fallback: dv(OTHER_BUILDING_TOKEN),
+                })
+                return
+            }
             const colors: Record<string, string> = {}
             for (const [pandid, type] of Object.entries(
                 overlayPaint?.buildingTypes ?? {},
@@ -817,14 +848,24 @@
             setRoofColors(map, { colors, fallback: dv(OTHER_BUILDING_TOKEN) })
             return
         }
+        const members = hub ? new Set(hubPandIds()) : null
         const colors: Record<string, string> = {}
         for (const [pandid, rank] of Object.entries(overlayPaint.ranks ?? {})) {
+            if (members && !members.has(pandid)) {
+                continue
+            }
             colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
+        }
+        for (const pandid of members ?? []) {
+            colors[pandid] ??= overlayUnknown()
         }
         for (const pandid of selectedIds) {
             colors[pandid] = selColor()
         }
-        setRoofColors(map, { colors, fallback: overlayUnknown() })
+        setRoofColors(map, {
+            colors,
+            fallback: members ? dv(OTHER_BUILDING_TOKEN) : overlayUnknown(),
+        })
     }
     function ovlMatch(table: any, fallback: any): ExpressionSpecification {
         const expr: any[] = ["match", ["get", "ovl"]]
@@ -858,7 +899,7 @@
                 "fill-color",
                 overlayIsActive
                     ? ovlMatch(colors, overlayUnknown())
-                    : buildingTypeColor(),
+                    : memberColor(buildingTypeColor()),
             )
             map.setPaintProperty(
                 "houses-fill",
@@ -889,7 +930,7 @@
             map.setPaintProperty(
                 "houses-line",
                 "line-opacity",
-                overlayIsActive ? 0.95 : 0.8,
+                overlayIsActive ? 0.95 : BUILDING_LINE_OPACITY,
             )
         }
         // The loose assets: the class colour under a layer that applies to them, else their own colour.
@@ -900,7 +941,7 @@
                 "fill-color",
                 assetsColoured
                     ? ovlMatch(colors, overlayUnknown())
-                    : assetColor(ASSET_TYPE_TOKENS),
+                    : memberColor(assetColor(ASSET_TYPE_TOKENS)),
             )
             map.setPaintProperty(
                 "gis-asset-line",
@@ -913,11 +954,11 @@
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
                 ? ovlMatch(colors, overlayUnknown())
-                : buildingTypeColor()
+                : memberColor(buildingTypeColor())
             map.setPaintProperty(
                 "houses-ext",
                 "fill-extrusion-color",
-                withSel(isSelPand(), selColor(), extBase),
+                withSel(isSelFillPand(), selColor(), extBase),
             )
         }
         // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
@@ -953,6 +994,7 @@
         if (!map || !loaded) {
             return
         }
+        applySelectionFills()
         applyParking()
         geojsonSource("houses")?.setData(buildingsFC(geo))
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
@@ -960,16 +1002,33 @@
     }
 
     // Selection on the map: the object itself colours. selection = { pandid, pandids:[...], gcIds:[...],
-    // activeGcId, nodeId }.
+    // activeGcId, nodeId, kind }, where kind: 'hub' marks the one selection that is a MODE rather than a
+    // pick: the members of a STANDING energy hub.
     //
     // COLOUR says WHICH OBJECT is selected — the building (2D fill, 3D extrusion, and 3D+ roof) and the
-    // transformer node. One selection colour for both: `--lux-map-selected`. Which ADDRESS within the
-    // selection is open is shown by the right-hand panel.
+    // transformer node. Two selection colours: the ordinary `--lux-map-selected` yellow, and the hub's
+    // own `--lux-map-hub` teal for a standing hub's members, so the members read as energy-hub mode
+    // rather than as an ordinary click-select — the same distinction the source made by re-parenting
+    // the map into UI_EnergyHub's dashboard. Which ADDRESS within the selection is open is shown by the
+    // right-hand panel.
+    //
+    // While a hub stands (the `hub` prop), everything that is not a member is taken off the map — see
+    // applyHubFilter. That follows `hub`, not the selection, so it holds during the NFATO pick too.
     //
     // Colourblind rule: colour never carries this alone. The building keeps its thick outline and the
     // transformer grows and gets a thicker halo — needed because an active map layer's class-1 viridis
     // colour (#fde725) sits close to this selection yellow (#ffff00), and shape is what tells them apart.
-    const selColor = () => dv("--lux-map-selected")
+    // The hub teal keeps that same outline on every member building (lux-tokens.css, both --lux-map-hub
+    // rows say so).
+    const isHubSel = () => selection?.kind === "hub"
+    const selColor = () =>
+        dv(isHubSel() ? "--lux-map-hub" : "--lux-map-selected")
+    /**
+     * Does the selection fill its shapes? Not while a hub stands with a map layer on: the hub IS the
+     * selection, so filling every member would hide the layer the user just picked. Nothing is lost,
+     * because the map holds only members then, and each keeps its teal outline.
+     */
+    const selectionFills = () => !isHubSel() || !overlayActive()
     /** A FILTER selection can cover multiple buildings; a single building click counts as a list of one. */
     function selPandIds() {
         return selection?.pandids?.length
@@ -980,8 +1039,12 @@
     }
     // Predicates per object kind. `to-string` because the engine serves node/connection ids both numeric
     // (e.g. survey-derived connections) and textual, and `in` doesn't compare across types.
-    const isSelPand = () =>
-        expr(["in", ["get", "pandid"], ["literal", selPandIds()]])
+    const isSelFillPand = () =>
+        expr([
+            "in",
+            ["get", "pandid"],
+            ["literal", selectionFills() ? selPandIds() : []],
+        ])
     // Asset shapes also light up on a bare click on a connection (selection.gcId), not only when that
     // connection sits in a building, filter, or e-hub selection. Each asset is one feature (MultiPolygon),
     // so all four turbines of a wind farm light up together.
@@ -1006,15 +1069,114 @@
         whenNot: any,
     ): ExpressionSpecification => expr(["case", pred, whenSelected, whenNot])
 
+    const hubPandIds = () => (hub?.pandids ?? []).map(String)
+    /** With no map layer on, a hub's members all wear the hub teal; otherwise their own colour. */
+    const memberColor = (own: ExpressionSpecification | string) =>
+        hub ? dv("--lux-map-hub") : own
+    const hubGcIds = () => (hub?.gcIds ?? []).map(String)
+
+    /**
+     * While a hub stands, the building, asset and neighbourhood layers hold only its members, and
+     * the public chargers are hidden. `null` restores a layer's own filter; only `houses-ext` has
+     * one (`has h`). Cables, transformers and parking stay as the user set them.
+     */
+    function applyHubFilter() {
+        if (!map || !loaded) {
+            return
+        }
+        const inPands = hub
+            ? expr(["in", ["get", "pandid"], ["literal", hubPandIds()]])
+            : null
+        const inAssets = hub
+            ? expr([
+                  "in",
+                  ["to-string", ["get", "id"]],
+                  ["literal", hubGcIds()],
+              ])
+            : null
+        for (const layer of ["houses-fill", "houses-line"]) {
+            if (map.getLayer(layer)) {
+                map.setFilter(layer, inPands)
+            }
+        }
+        for (const layer of [
+            "gis-asset-fill",
+            "gis-asset-line",
+            "nbh-fill",
+            "nbh-line",
+        ]) {
+            if (map.getLayer(layer)) {
+                map.setFilter(layer, inAssets)
+            }
+        }
+        if (map.getLayer("houses-ext")) {
+            map.setFilter(
+                "houses-ext",
+                inPands ? ["all", ["has", "h"], inPands] : ["has", "h"],
+            )
+        }
+        if (map.getLayer("chargers")) {
+            map.setLayoutProperty(
+                "chargers",
+                "visibility",
+                showChargers && !hub ? "visible" : "none",
+            )
+        }
+    }
+
+    /**
+     * The selection's own fill on the three 2D layers. They bake their colour at creation; the
+     * hub/ordinary switch and a theme swap both change what selColor() resolves to, so the colour
+     * travels with every apply. Which shapes are filled follows the map layer, so applyOverlay calls
+     * this too — see selectionFills.
+     */
+    function applySelectionFills() {
+        if (!map || !loaded) {
+            return
+        }
+        const fills = selectionFills()
+        for (const layer of [
+            "houses-sel-fill",
+            "gis-asset-sel-fill",
+            "nbh-sel-fill",
+        ]) {
+            if (map.getLayer(layer)) {
+                map.setPaintProperty(layer, "fill-color", selColor())
+            }
+        }
+        if (map.getLayer("houses-sel-fill")) {
+            map.setFilter(
+                "houses-sel-fill",
+                expr([
+                    "in",
+                    ["get", "pandid"],
+                    ["literal", fills ? selPandIds() : []],
+                ]),
+            )
+        }
+        const assetFill = expr([
+            "in",
+            ["to-string", ["get", "id"]],
+            ["literal", fills ? selAssetIds() : []],
+        ])
+        for (const layer of ["gis-asset-sel-fill", "nbh-sel-fill"]) {
+            if (map.getLayer(layer)) {
+                map.setFilter(layer, assetFill)
+            }
+        }
+    }
+
     function applySelection() {
         if (!map || !loaded) {
             return
         }
-        const pands = selPandIds()
-        const inPands = expr(["in", ["get", "pandid"], ["literal", pands]])
-        if (map.getLayer("houses-sel-fill")) {
-            map.setFilter("houses-sel-fill", inPands)
-        }
+        const inPands = expr([
+            "in",
+            ["get", "pandid"],
+            ["literal", selPandIds()],
+        ])
+        applySelectionFills()
+        applyHubFilter()
         if (map.getLayer("houses-sel")) {
             map.setFilter("houses-sel", inPands)
             map.setPaintProperty(
@@ -1022,12 +1184,6 @@
                 "line-color",
                 tok("--lux-accent-strong", "#6cc5c9"),
             )
-        }
-        if (map.getLayer("gis-asset-sel-fill")) {
-            map.setFilter("gis-asset-sel-fill", isSelAsset())
-        }
-        if (map.getLayer("nbh-sel-fill")) {
-            map.setFilter("nbh-sel-fill", isSelAsset())
         }
         // The extrusion and the transformer node share their paint property with the map layer, so they go
         // through the same helper — the paint half, without re-uploading the sources.
@@ -1513,7 +1669,7 @@
             id: "chargers",
             type: "circle",
             source: "chargers",
-            layout: { visibility: showChargers ? "visible" : "none" },
+            layout: { visibility: showChargers && !hub ? "visible" : "none" },
             paint: {
                 "circle-radius": [
                     "interpolate",
@@ -1672,7 +1828,7 @@
             // farm this is the only lever, since nothing is lighter than white.
             paint: {
                 "fill-color": assetColor(ASSET_TYPE_TOKENS),
-                "fill-opacity": 0.82,
+                "fill-opacity": ASSET_FILL_OPACITY,
             },
         })
         // Selected asset: the same selection-yellow fill as a selected building (--lux-map-selected), over
@@ -2077,6 +2233,82 @@
         }
     }
 
+    /** A layout CSS var in pixels, `calc()` included: a hidden probe lets the browser resolve it. */
+    function pxOf(name: string): number {
+        const probe = document.createElement("div")
+        probe.style.position = "fixed"
+        probe.style.visibility = "hidden"
+        probe.style.left = `var(${name}, 0px)`
+        container.appendChild(probe)
+        const px = probe.offsetLeft
+        probe.remove()
+        return px
+    }
+
+    // Room the fit leaves for the hub banner under the header, and a gutter next to the rails.
+    const HUB_BANNER_CLEAR = 76
+    const RAIL_GUTTER = 12
+
+    /** Frame the hub's members — their outlines, not just their points — inside the free map area. */
+    function fitToHub(members: HubMembers) {
+        const bounds = new maplibregl.LngLatBounds()
+        const gcIds = new Set(members.gcIds.map(String))
+        for (const conn of geo?.connectionsArray ?? []) {
+            if (!gcIds.has(String(conn.id))) {
+                continue
+            }
+            bounds.extend([conn.lon, conn.lat])
+            for (const ring of conn.ringsArray ?? []) {
+                for (const [lat, lon] of ring) {
+                    bounds.extend([lon, lat])
+                }
+            }
+        }
+        const pandids = new Set(members.pandids.map(String))
+        for (const building of drawnBuildings(geo)) {
+            if (pandids.has(String(building.id))) {
+                for (const [lat, lon] of building.pointsArray ?? []) {
+                    bounds.extend([lon, lat])
+                }
+            }
+        }
+        if (bounds.isEmpty()) {
+            return
+        }
+        map.fitBounds(bounds, {
+            padding: {
+                top: pxOf("--lux-header-offset") + HUB_BANNER_CLEAR,
+                left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
+                right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
+                bottom: 80,
+            },
+            maxZoom: 17,
+            duration: 600,
+        })
+    }
+    // Fit once per hub: when it lands, or lands again with other members after a reconfigure.
+    // App re-derives `hub` freely, so this keys on the member list, not the object.
+    let fittedHub: string | null = null
+    $effect(() => {
+        const key = hub ? [...hub.gcIds].map(String).sort().join(",") : null
+        if (!key) {
+            fittedHub = null
+            return
+        }
+        if (map && loaded && key !== fittedHub) {
+            fittedHub = key
+            fitToHub(hub!)
+        }
+    })
+    // The cut follows `hub` on its own: a hub can land or go without the selection changing.
+    $effect(() => {
+        const hubDep = hub // eslint-disable-line no-unused-vars
+        if (map && loaded) {
+            applyHubFilter()
+            applyOverlayPaint()
+        }
+    })
+
     // The string branch is still needed, even now that `buildingsFC` builds the features itself and puts
     // `conn_ids` in as a REAL array: MapLibre runs a geojson source through its own vector-tile encoding,
     // which hands a composite property back as JSON text in `e.features`. What goes in is therefore not
@@ -2187,7 +2419,7 @@
             paint: {
                 "line-color": dv(BUILDING_LINE_TOKEN),
                 "line-width": SHAPE_LINE_WIDTH,
-                "line-opacity": 0.8,
+                "line-opacity": BUILDING_LINE_OPACITY,
             },
         })
         // Selection outline of the clicked building (thick + accent; a shape cue alongside the fill above).
@@ -2882,7 +3114,7 @@
             map.setLayoutProperty(
                 "chargers",
                 "visibility",
-                showChargersDep ? "visible" : "none",
+                showChargersDep && !hub ? "visible" : "none",
             )
         }
     }) // eslint-disable-line no-unused-vars
@@ -2994,7 +3226,16 @@
     // type in its own shade (lib/map/buildingTypes.ts), and each type on the map gets a row.
     //
     // The counts are derived, not tallied during drawing: once per data change.
-    const legendBuildingCount = $derived(drawnBuildings(geo).length)
+    // While a hub stands the legend counts its members only, because that is all the map draws.
+    const legendBuildings = $derived.by(() => {
+        const all = drawnBuildings(geo)
+        if (!hub) {
+            return all
+        }
+        const members = new Set(hubPandIds())
+        return all.filter((building) => members.has(String(building.id)))
+    })
+    const legendBuildingCount = $derived(legendBuildings.length)
     // The zoom level at the end of the last zoom, so a swatch can take the fill opacity the map paints at.
     let legendZoom = $state(13)
     /** The 2D fill is translucent, so the swatch takes its opacity at the current zoom. The 3D extrusion and
@@ -3005,7 +3246,7 @@
     /** Drawn buildings per DEFAULT building type; the `null` key counts those without one. */
     const legendBuildingTypeCounts = $derived.by(() => {
         const counts = new Map<string | null, number>()
-        for (const building of drawnBuildings(geo)) {
+        for (const building of legendBuildings) {
             const type =
                 overlayPaint?.buildingTypes?.[String(building.id)] ?? null
             counts.set(type, (counts.get(type) ?? 0) + 1)
@@ -3021,16 +3262,28 @@
         }
         return counts
     })
+    const hubGcIdSet = $derived(hub ? new Set(hubGcIds()) : null)
+    const legendAssets = $derived.by(() => {
+        const all = assetConnectionsOf(geo)
+        return hubGcIdSet
+            ? all.filter((conn) => hubGcIdSet.has(String(conn.id)))
+            : all
+    })
     /** The loose assets on the map, counted per kind. */
     const legendAssetCounts = $derived.by(() => {
         const counts = new Map<string, number>()
-        for (const conn of assetConnectionsOf(geo)) {
+        for (const conn of legendAssets) {
             const type = conn.gisType ?? ""
             counts.set(type, (counts.get(type) ?? 0) + 1)
         }
         return counts
     })
-    const legendNeighbourhoodCount = $derived(nbhAreasOf(geo).length)
+    const legendNeighbourhoodCount = $derived.by(() => {
+        const all = nbhAreasOf(geo)
+        return hubGcIdSet
+            ? all.filter((conn) => hubGcIdSet.has(String(conn.id))).length
+            : all.length
+    })
     // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
     // click, more for a filter selection.
     const legendSelCount = $derived(
@@ -3106,16 +3359,25 @@
     const nodesColoured = $derived(
         overlayOn && Object.keys(overlayPaint?.nodeRanks ?? {}).length > 0,
     )
-    // Counted from the same rank table the map paints with, so the legend can't quote a different number
-    // than what's on screen.
+    // Counted from the same rank table the map paints with, so the legend can't quote a different
+    // number than what's on screen. Under a hub, only the members are on screen.
     const overlayCounts = $derived.by(() => {
         const counts = new Map()
-        for (const rank of Object.values(overlayPaint?.ranks ?? {})) {
+        const pandIds = hub ? new Set(hubPandIds()) : null
+        for (const [pandid, rank] of Object.entries(overlayPaint?.ranks ?? {})) {
+            if (pandIds && !pandIds.has(pandid)) {
+                continue
+            }
             counts.set(rank, (counts.get(rank) ?? 0) + 1)
         }
         // A layer that colours the loose assets counts them in its classes, next to the buildings.
         if (assetsColoured) {
-            for (const rank of Object.values(overlayPaint?.assetRanks ?? {})) {
+            for (const [id, rank] of Object.entries(
+                overlayPaint?.assetRanks ?? {},
+            )) {
+                if (hubGcIdSet && !hubGcIdSet.has(id)) {
+                    continue
+                }
                 counts.set(rank, (counts.get(rank) ?? 0) + 1)
             }
         }
@@ -3138,7 +3400,7 @@
             + (overlayId === "PARKING_TYPE"
                 ? (geo?.parkingSpacesArray ?? []).length
                 : 0)
-            + (assetsColoured ? assetConnectionsOf(geo).length : 0),
+            + (assetsColoured ? legendAssets.length : 0),
     )
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
         if (!overlayOn) {
@@ -3213,7 +3475,16 @@
             out.push(overlayLegendGroup)
         }
         const base: MapLegendRow[] = []
-        if (legendSelCount) {
+        if (hub) {
+            base.push({
+                label: t("map.legend.hubMembers"),
+                shape: "square",
+                color: "var(--lux-map-hub)",
+                count: hub.gcIds.length,
+            })
+        }
+        // A hub's own members are already the row above; only a pick on top of them gets a row.
+        if (legendSelCount && !isHubSel()) {
             base.push({
                 label: t(
                     legendSelCount > 1
@@ -3226,8 +3497,8 @@
             })
         }
         // The building-type rows only apply when no building layer is on. With a layer on, the buildings take
-        // the layer's class colours, and the block above already lists those.
-        if (!overlayOn) {
+        // the layer's class colours, and the block above already lists those. Under a hub they are all teal.
+        if (!overlayOn && !hub) {
             for (const type of BUILDING_TYPES) {
                 const count = legendBuildingTypeCounts.get(type)
                 if (!count) {
@@ -3264,7 +3535,7 @@
         }
         // The loose assets have a row per kind while they are drawn in their own colour. Under a layer that
         // colours them, they are counted in that layer's classes instead.
-        if (!assetsColoured) {
+        if (!assetsColoured && !hub) {
             for (const type of ASSET_TYPES) {
                 const count = legendAssetCounts.get(type)
                 if (!count) {
@@ -3403,7 +3674,7 @@
                 ],
             })
         }
-        if (showChargers && chargers) {
+        if (showChargers && chargers && !hub) {
             out.push({
                 title: t("map.legend.chargersTitle"),
                 rows: [

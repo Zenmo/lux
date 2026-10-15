@@ -15,6 +15,7 @@
     import FilterPanel from "./components/input/FilterPanel.svelte"
     import EHubCard from "./components/input/EHubCard.svelte"
     import EHubSelectionBanner from "./components/input/EHubSelectionBanner.svelte"
+    import EHubActiveBanner from "./components/input/EHubActiveBanner.svelte"
     import CapacitySharingModal from "./components/input/CapacitySharingModal.svelte"
     import CustomGcBanner from "./components/input/CustomGcBanner.svelte"
     import FloatingStack from "./components/common/FloatingStack.svelte"
@@ -34,10 +35,9 @@
         type GeoConnection,
         type GeoGridNode,
         type GeoResponse,
+        type GridConnectionSummary,
+        type GridNodeSummary,
         type ResultsData,
-        type ResultsGridConnectionDto,
-        type ResultsGridNodeDto,
-        type ResultsResponse,
         type ValuesAppliedResponse,
     } from "lux-shared"
     import { client } from "./client.js"
@@ -236,10 +236,9 @@
     )
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
-    let data = $state<ResultsResponse | null>(null) // the bulk results payload (KPIs + series + per-GC)
-    // results comes from the typesafe API (GET /results-data) — see the $effect near `results` below, which
-    // re-reads after every recompute.
-    let results = $state<ResultsData | null>(null) // the results column's payload (GET /results-data)
+    let data = $state<ResultsData | null>(null) // the area's results payload (KPIs + series + per-GC/per-node summaries)
+    // The results column's payload: reuses `data` at area scope and fetches from GET /results-data for narrower scopes.
+    let results = $state<ResultsData | null>(null)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
     // What is installed on each building and connection (GET /asset-data) — see the $effect near
     // `assetConnections` below, which reads it again whenever the map data is read again.
@@ -301,8 +300,8 @@
     }
     let scopeSel = $state<ScopeSel | null>(null)
     const selectedGc = $derived(
-        selectedGcId && data?.gridConnectionsArray
-            ? data.gridConnectionsArray.find((conn) => conn.id === selectedGcId)
+        selectedGcId && data?.gridConnections
+            ? data.gridConnections.find((conn) => conn.id === selectedGcId)
             : null,
     )
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
@@ -314,7 +313,7 @@
         // The results column follows a connection the last year run covered. One that came onto the map after
         // that run has no results yet: the column lets go of the previous selection and shows the "no results
         // yet" note instead (see `gcAwaitingResults`).
-        scopeSel = data?.gridConnectionsArray.some((conn) => conn.id === id)
+        scopeSel = data?.gridConnections.some((conn) => conn.id === id)
             ? { type: "gc", id }
             : null
     }
@@ -330,7 +329,7 @@
     let rightView = $state<"scope" | "company">("scope")
     const selectedGcType = $derived(
         scopeSel?.type === "gc"
-            ? ((data?.gridConnectionsArray ?? []).find(
+            ? ((data?.gridConnections ?? []).find(
                   (conn) => conn.id === scopeSel?.id,
               )?.type ?? null)
             : null,
@@ -388,7 +387,7 @@
     // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
     const gcIds = $derived(
         new Set<string>(
-            (data?.gridConnectionsArray ?? []).map((conn) => String(conn.id)),
+            (data?.gridConnections ?? []).map((conn) => String(conn.id)),
         ),
     )
     /** index 0 = the building total, k = connIds[k-1]. */
@@ -488,7 +487,10 @@
     function clearMapSelection() {
         buildingSel = null
         selectedGcId = null
-        scopeSel = null
+        // During a hub session the results scope stays put until finalize moves it.
+        if (ehubState.phase === "IDLE") {
+            scopeSel = null
+        }
     }
 
     // DEFAULT mode: grid node wins over building (same order as f_selectGISRegion), then building, then a bare
@@ -559,7 +561,7 @@
     let congestionDirection = $state<CongestionDirection>("afname")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
     const resultsReady = $derived(
-        !!data && data.gridConnectionsArray.length > 0,
+        !!data && data.gridConnections.length > 0,
     )
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
@@ -645,14 +647,14 @@
     // in a building has no mark on the map.
     const pandConns = $derived(engineBuildingConns)
     const gcRows = $derived.by(() => {
-        const rows = new Map<string, ResultsGridConnectionDto>()
-        for (const conn of data?.gridConnectionsArray ?? []) {
+        const rows = new Map<string, GridConnectionSummary>()
+        for (const conn of data?.gridConnections ?? []) {
             rows.set(conn.id ?? "", conn)
         }
         return rows
     })
     /** A connection the last year run did not cover has a row without year numbers. */
-    const hasNoYearNumbers = (row: ResultsGridConnectionDto) =>
+    const hasNoYearNumbers = (row: GridConnectionSummary) =>
         row.import_MWh == null
         && row.export_MWh == null
         && row.consumed_MWh == null
@@ -720,7 +722,7 @@
         return ringOfNode(connParent.get(gcId) ?? null)
     }
     // A transformer's load ratio, per direction (offtake / feed-in / both).
-    function nodeRatioOf(node: ResultsGridNodeDto, dir: string) {
+    function nodeRatioOf(node: GridNodeSummary, dir: string) {
         const cap = node?.capacity_kW ?? 0
         if (!(cap > 0)) {
             return null
@@ -872,7 +874,7 @@
 
         if (id === "CONGESTION") {
             const ratioByNode = new Map<string, number | null>()
-            for (const node of data?.gridNodesArray ?? []) {
+            for (const node of data?.gridNodes ?? []) {
                 ratioByNode.set(
                     String(node.id),
                     nodeRatioOf(node, congestionDirection),
@@ -980,7 +982,7 @@
         // The DEMO DATA badge stays (lib/demoData.ts): it is not there because the number was fake, but
         // because the CHOICE of this field is ours and not the project's. That doesn't change here.
         if (isCategorical(id as MapOverlay)) {
-            const valueOf = (row: ResultsGridConnectionDto | undefined) =>
+            const valueOf = (row: GridConnectionSummary | undefined) =>
                 id === "ENERGY_LABEL"
                     ? row?.energyLabel
                     : id === "CUSTOM"
@@ -1091,11 +1093,12 @@
     )
     const gcFacts = $derived(
         buildFacts({
-            rows: data?.gridConnectionsArray ?? [],
+            rows: data?.gridConnections ?? [],
             buildingOf: engineBuildingOf,
             loopOf: ringOfConn,
             geoIds,
             regionOf,
+            installedPVOf: installedPV.ofConnection,
         }),
     )
     const gridLoopIds = $derived(new Set<string>(ringNodeIds.map(String)))
@@ -1270,7 +1273,9 @@
         manualPicksAtStart = null
         manualPick = null
         filterError = null
-        if (scopeSel?.kind === "selection") {
+        // Same freeze as clearMapSelection. From exitEnergyHub the phase is already IDLE, so the
+        // column does return to the area there.
+        if (scopeSel?.kind === "selection" && ehubState.phase === "IDLE") {
             scopeSel = null
             selectedGcId = null
         }
@@ -1580,10 +1585,10 @@
     // A filter scopes the RESULTS only. The rail keeps reading the whole area, because a filter is a way of
     // looking at the model rather than of editing part of it — unlike a hub, which narrows both.
     //
-    // Skipped while a hub is ACTIVE: there the results column belongs to the hub, and opening the filter
-    // to look at something on the map must not quietly replace what it is showing (#155).
+    // Skipped while a hub is not IDLE. ACTIVE: the results column belongs to the hub (#155). SELECTING: the
+    // filter is the member picker, and the results stay frozen until finalize, not updated per pick.
     $effect(() => {
-        if (!filterOpen || ehubState.phase === "ACTIVE") {
+        if (!filterOpen || ehubState.phase !== "IDLE") {
             return
         }
         const ids = selectionIds
@@ -1607,7 +1612,7 @@
     // CAPACITY_SHARING_SELECTION (pick two connections for a contract). State lives in lib/ehub.svelte.ts;
     // this file only wires it to the map, the engine and the results panel.
     const gcOptions = $derived(
-        (data?.gridConnectionsArray ?? []).map((conn) => ({
+        (data?.gridConnections ?? []).map((conn) => ({
             id: String(conn.id),
             type: conn.type ?? undefined,
         })),
@@ -1942,7 +1947,7 @@
         if (!selectedGcId) {
             return false
         }
-        const row = (data?.gridConnectionsArray ?? []).find(
+        const row = (data?.gridConnections ?? []).find(
             (g) => g.id === selectedGcId,
         )
         if (!row) {
@@ -1968,7 +1973,7 @@
             return
         }
         if (
-            (data?.gridConnectionsArray ?? []).some((g) => g.id === id)
+            (data?.gridConnections ?? []).some((g) => g.id === id)
             && scopeSel?.id !== id
         ) {
             scopeSel = { type: "gc", id }
@@ -2157,7 +2162,7 @@
         if (ehubState.members.length === 0) {
             return []
         }
-        const pandIds = new Set()
+        const pandIds = new Set<string>()
         for (const id of ehubState.members) {
             const buildingId = engineBuildingOf.get(id)
             if (buildingId) {
@@ -2211,8 +2216,16 @@
     const selectedNodeId = $derived(
         scopeSel?.type === "node" ? scopeSel.id : null,
     )
+    // A standing hub's members, for MapView's cut: only these stay on the map, even during the NFATO pick.
+    const mapHub = $derived(
+        ehubState.phase === "ACTIVE"
+            ? { pandids: ehubPandIds, gcIds: ehubState.members }
+            : null,
+    )
     // The hub branches read `phase`, not `open`: a configured hub keeps its members coloured while the
     // rail shows another type's sliders (#155 — "the selection coloring should not disappear").
+    // kind: 'hub' paints the members in the hub teal and labels the legend row "Energiehub". The NFATO
+    // pick above stays an ordinary selection, like a filter pick.
     const mapSelectionScope = $derived(
         ehubState.open && nfatoIds.length
             ? {
@@ -2227,6 +2240,8 @@
                     pandids: ehubPandIds,
                     gcIds: ehubState.members,
                     activeGcId: null,
+                    // Only a standing hub; while picking members they are an ordinary selection.
+                    kind: ehubState.phase === "ACTIVE" ? "hub" : undefined,
                 }
               : filterOpen && (selectionIds.length || shownManualPick)
                 ? {
@@ -2326,9 +2341,15 @@
             resultsPending = false
             return
         }
+        const hubInMaking = untrack(() => hubSelectionMode)
+        if (!scope) {
+            results = payload
+            resultsOfHubInMaking = hubInMaking
+            resultsPending = false
+            return
+        }
         let cancelled = false
         resultsPending = true
-        const hubInMaking = untrack(() => hubSelectionMode)
         fetchScopedResultsData(scope)
             .then((result) => {
                 if (!cancelled) {
@@ -2463,7 +2484,7 @@
         try {
             const [catalogData, initialResults] = await Promise.all([
                 client.fetchCatalog(datasetId),
-                client.fetchResults(datasetId),
+                client.fetchResultsData(datasetId),
             ])
             if (cancelled()) {
                 return
@@ -2665,7 +2686,7 @@
     // After a reload that list starts empty, while the model may still hold a connection that was added or
     // switched on without a year run. The results say so themselves, and that counts as one change.
     const connectionAwaitsRun = $derived(
-        (data?.gridConnectionsArray ?? []).some(hasNoYearNumbers),
+        (data?.gridConnections ?? []).some(hasNoYearNumbers),
     )
     const unrun = $derived(Math.max(unrunIds.size, connectionAwaitsRun ? 1 : 0))
     /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
@@ -3156,6 +3177,7 @@
             onbackground={onMapBackground}
             {overlayPaint}
             selection={mapSelection}
+            hub={mapHub}
             drawing={customGcDrawing}
         />
     </div>
@@ -3307,6 +3329,13 @@
     </FloatingStack>
 {:else if filterOpen && data}
     {@render filterPanel(true, true)}
+{/if}
+
+<!-- The standing hub's signpost: the same corner the selection banner left, now saying the mode is on.
+     Passive (pointer-events: none), so it never takes a click off the map — the NFATO pick needs them
+     all. Stays up on every type tab, because the hub stands regardless of which sliders are showing. -->
+{#if ehubState.phase === "ACTIVE" && data}
+    <EHubActiveBanner count={ehubState.members.length} />
 {/if}
 
 <!-- The capacity-sharing modal, which only the hub card can open. -->
@@ -3582,6 +3611,10 @@
                         onehub={setEHubOpen}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
+                        ehubActive={ehubState.phase === "ACTIVE"}
+                        ehubSliderScope={coopId && ehubState.phase === "ACTIVE"
+                            ? { members: ehubState.members.length }
+                            : null}
                         {ehubCard}
                         ehubTitle={ehubState.phase === "ACTIVE"
                             ? t("ehub.dashboard.title")
