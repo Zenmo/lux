@@ -90,20 +90,6 @@ tasks.named("processResources") {
     dependsOn(syncFrontendDist)
 }
 
-tasks.register<JavaExec>("runBusinessparkElectricity") {
-    workingDir = repoRoot
-    group = "application"
-    mainClass.set("energy.lux.LUX_Demo_Model.businesspark.RunBusinessparkElectricity")
-    classpath = sourceSets["main"].runtimeClasspath
-}
-
-tasks.register<JavaExec>("runResidentialElectricity") {
-    workingDir = repoRoot
-    group = "application"
-    mainClass.set("energy.lux.LUX_Demo_Model.woonwijk.RunResidentialElectricity")
-    classpath = sourceSets["main"].runtimeClasspath
-}
-
 tasks.register<JavaExec>("runWoonwijkScenarios") {
     workingDir = repoRoot
     group = "application"

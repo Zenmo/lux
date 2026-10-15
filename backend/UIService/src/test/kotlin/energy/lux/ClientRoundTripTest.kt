@@ -11,14 +11,18 @@ import energy.lux.dto.CatalogTab
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
-import energy.lux.dto.DurationCurve
+import energy.lux.dto.LoadDurationCurve
+import energy.lux.dto.LoadDurationCurvePeriod
+import energy.lux.dto.GridConnectionSummary
+import energy.lux.dto.GridNodeSummary
 import energy.lux.dto.GroupContract
 import energy.lux.dto.GroupContractDirection
 import energy.lux.dto.GroupContractValues
-import energy.lux.dto.NetLoad
+import energy.lux.dto.LoadDurationCurvePeriodGrouped
+import energy.lux.dto.LoadDurationCurveChart
+import energy.lux.dto.NetLoadGrowthPotential
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
-import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
@@ -46,23 +50,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ClientRoundTripTest {
-
-    @Test
-    fun ktorClientFetchesSimulationResult() {
-        val energyModel = EnergyModel()
-        energyModel.v_totalEnergyConsumed_MWh = 10.0
-        energyModel.v_totalEnergyProduced_MWh = 4.0
-        val server = createServer(testSessionService(energyModel), 0).start()
-        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
-        try {
-            val result = await { client.fetchSimulationResult("businesspark") }
-            assertEquals(10.0, result.totalEnergyConsumed_MWh)
-            assertEquals(4.0, result.totalEnergyProduced_MWh)
-        } finally {
-            client.close()
-            server.stop()
-        }
-    }
 
     @Test
     fun ktorClientFetchesDatasets() {
@@ -97,8 +84,19 @@ class ClientRoundTripTest {
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
             summerWeek = WeekSlice(production_kW = arrayOf(1.0, 2.0)),
-            netLoad = NetLoad(
-                total = DurationCurve(kW = arrayOf(9.0, -2.0), hours = 8759.75),
+            netLoad = NetLoadGrowthPotential(
+                loadDurationCurveCharts = arrayOf(
+                    LoadDurationCurveChart(
+                        periodGrouped = LoadDurationCurvePeriodGrouped.YEAR,
+                        curves = arrayOf(
+                            LoadDurationCurve(
+                                period = LoadDurationCurvePeriod.TOTAL,
+                                kW = arrayOf(9.0, -2.0),
+                                hours = 8759.75,
+                            ),
+                        ),
+                    ),
+                ),
                 contractedDeliveryCapacity_kW = 400.0,
                 deliveryCapacityKnown = true,
             ),
@@ -115,7 +113,10 @@ class ClientRoundTripTest {
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
             assertEquals(listOf(1.0, 2.0), result.summerWeek.production_kW?.toList())
             assertNull(result.summerWeek.consumption_kW)
-            assertEquals(8759.75, result.netLoad.total.hours)
+            val year = result.netLoad.loadDurationCurveCharts.single()
+            assertEquals(LoadDurationCurvePeriodGrouped.YEAR, year.periodGrouped)
+            assertEquals(LoadDurationCurvePeriod.TOTAL, year.curves.single().period)
+            assertEquals(8759.75, year.curves.single().hours)
             assertEquals(400.0, result.netLoad.contractedDeliveryCapacity_kW)
             assertTrue(result.netLoad.deliveryCapacityKnown)
             assertEquals(0, result.gridConnections.size)
@@ -164,7 +165,7 @@ class ClientRoundTripTest {
             assertEquals("GC-1", gcScope.id)
             // The results heading shows this name instead of the id.
             assertEquals("Demo bedrijf D", gcScope.name)
-            assertEquals(listOf("gridConnections", "groupContract"), readGc.scope.notApplicable.toList())
+            assertEquals(listOf("gridConnections", "gridNodes", "groupContract"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
@@ -204,10 +205,6 @@ class ClientRoundTripTest {
                 winterWeekNumber = 3,
                 simDuration_h = 8760.0,
                 isPublicModel = false,
-                resultsUISelectedChartTypes_Energy = listOf("PROFILES"),
-                resultsUISelectedChartTypes_Economic = emptyList(),
-                resultsUISelectedChartTypes_Sustainability = emptyList(),
-                activeMapOverlayTypes = listOf("DEFAULT"),
                 source = mapOf("timeStep_h" to "model"),
             ),
             tabs = listOf(
@@ -287,7 +284,37 @@ class ClientRoundTripTest {
                 coopId: String?,
             ): ValuesResult =
                 if (recompute) {
-                    ValuesResult.Recomputed(ResultsResponse(scenarioUUID = null, engineVersion = "test"))
+                    ValuesResult.Recomputed(
+                        ResultsData(
+                            scenarioUUID = null,
+                            engineVersion = "test",
+                            gridConnections = arrayOf(
+                                GridConnectionSummary(
+                                    id = "GC-1",
+                                    name = "Demo bedrijf D",
+                                    scope = "GRIDCONNECTION",
+                                    active = true,
+                                    type = "GCUtility",
+                                    energyLabel = "A",
+                                    eigenOprit = false,
+                                    buildYear = 2001,
+                                    detailed = true,
+                                    vehicleCount = 3,
+                                    evCount = 1,
+                                    peakDelivery_kW = 42.0,
+                                ),
+                            ),
+                            gridNodes = arrayOf(
+                                GridNodeSummary(
+                                    id = "GN-1",
+                                    type = "MVLV",
+                                    carrier = "ELECTRICITY",
+                                    capacity_kW = 630.0,
+                                    peakLoad_kW = 580.0,
+                                ),
+                            ),
+                        )
+                    )
                 } else {
                     ValuesResult.Applied(
                         ValuesAppliedResponse(
@@ -306,6 +333,18 @@ class ClientRoundTripTest {
             }
             assertNull(recomputed.scenarioUUID)
             assertEquals("test", recomputed.engineVersion)
+            val connection = recomputed.gridConnections.single()
+            assertEquals("GC-1", connection.id)
+            assertEquals("Demo bedrijf D", connection.name)
+            assertEquals("A", connection.energyLabel)
+            assertEquals(2001, connection.buildYear)
+            assertEquals(true, connection.detailed)
+            assertEquals(3, connection.vehicleCount)
+            assertEquals(1, connection.evCount)
+            val node = recomputed.gridNodes.single()
+            assertEquals("GN-1", node.id)
+            assertEquals(630.0, node.capacity_kW)
+            assertEquals(580.0, node.peakLoad_kW)
 
             val applied = await {
                 client.applyValues("businesspark", arrayOf("household_rooftop_pv_pct"), arrayOf(42.0))

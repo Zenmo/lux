@@ -35,7 +35,8 @@ public abstract class J_HeatingFunctionLibrary {
         // Heating asset should always try to fill the heat buffer as fast as possible.
         double hotWaterDemandFromHeatingAsset_kW = min(
                 availableHeatingPower_kWth,
-                hotWaterDemand_kW + (hotWaterBuffer.getStorageCapacity_kWh() - hotWaterBuffer.getCurrentStateOfCharge_kWh())
+                hotWaterDemand_kW
+                + (hotWaterBuffer.getStorageCapacity_kWh() - hotWaterBuffer.getCurrentStateOfCharge_kWh()) / timeStep_h
         );
         double heatIntoBuffer_kW = hotWaterDemandFromHeatingAsset_kW - hotWaterDemand_kW;
 

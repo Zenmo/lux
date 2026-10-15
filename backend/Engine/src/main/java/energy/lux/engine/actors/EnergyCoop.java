@@ -168,6 +168,16 @@ public class EnergyCoop extends Actor {
                 // f_initializeAccumulators();
                 v_liveData.activeProductionEnergyCarriers
         );
+
+        if (p_aggregatorEnergyManagement != null) {
+            p_aggregatorEnergyManagement.storeStatesAndReset();
+        }
+    }
+
+    public void resetStatesAfterRapidRun() {
+        if (p_aggregatorEnergyManagement != null) {
+            p_aggregatorEnergyManagement.restoreStates();
+        }
     }
 
     public void f_calculateKPIs() {
@@ -207,7 +217,7 @@ public class EnergyCoop extends Actor {
     }
 
     public ArrayList<GridConnection> f_getAllChildMemberGridConnections() {
-        return new ArrayList(f_getAllChildMemberGridConnections_recursion(new HashSet<GridConnection>()));
+        return new ArrayList(f_getAllChildMemberGridConnections_recursion(new LinkedHashSet<GridConnection>()));
     }
 
     public ArrayList<GridConnection> f_getAllChildCustomerGridConnections() {
@@ -1380,9 +1390,9 @@ public class EnergyCoop extends Actor {
         v_rapidRunData = new J_RapidRunData(timeParameters, true);
         v_rapidRunData.assetsMetaData = new J_AssetsMetaData(this);
 
-        EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.noneOf(OL_EnergyCarriers.class);
-        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.noneOf(OL_EnergyCarriers.class);
-        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers_rapidRun = EnumSet.noneOf(OL_EnergyCarriers.class);
+        EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         EnumSet<OL_AssetFlowCategories> activeAssetFlows_rapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
         Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets_rapidRun = new HashMap<>();
         Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW_rapidRun = new HashMap<>();
@@ -1615,9 +1625,9 @@ public class EnergyCoop extends Actor {
         v_originalRapidRunData = new J_RapidRunData(timeParameters, true);
         v_originalRapidRunData.assetsMetaData = new J_AssetsMetaData(this);
 
-        EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.noneOf(OL_EnergyCarriers.class);
-        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.noneOf(OL_EnergyCarriers.class);
-        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers_rapidRun = EnumSet.noneOf(OL_EnergyCarriers.class);
+        EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         EnumSet<OL_AssetFlowCategories> activeAssetFlows_rapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
         Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets_rapidRun = new HashMap<>();
         Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW_rapidRun = new HashMap<>();

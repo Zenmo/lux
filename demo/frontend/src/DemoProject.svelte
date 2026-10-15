@@ -37,8 +37,8 @@
         ],
     }
 
-    // Was ProjectSettings.active_map_overlay_types on the backend, one list per dataset. Only the
-    // neighbourhood differs: its homes carry the driveway field the parking colouring reads.
+    // One list per dataset. Only the neighbourhood differs: its homes carry the driveway field the
+    // parking colouring reads.
     const woonwijkOverlays = [
         ...defaultBuildingOverlays,
         "PARKING_TYPE",

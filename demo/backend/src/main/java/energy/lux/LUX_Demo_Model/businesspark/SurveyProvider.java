@@ -5,16 +5,15 @@ import com.zenmo.zummon.JsonDecodeSettingsKt;
 import com.zenmo.zummon.companysurvey.Survey;
 import java.nio.file.*;
 import java.util.*;
-import kotlinx.serialization.KSerializer;
-import kotlinx.serialization.builtins.BuiltinSerializersKt;
-import kotlinx.serialization.json.Json;
+
+import static com.zenmo.zummon.companysurvey.SurveyKt.surveysFromJson;
 
 /**
  * Supplies the BUSINESSPARK ZORM survey data to the headless loader from a deterministic, local
  * fixture (captured once by tools/fixture/capture_survey_fixture.ps1 via the live Vallum API).
  *
- * <p>Decoding uses the SAME kotlinx.serialization {@code Json} that the Vallum client uses to decode
- * the API response ({@link JsonDecodeSettingsKt#getJsonDecoder()}), so the {@link Survey} object graph
+ * <p>Decoding uses the SAME kotlinx.serialization that the Vallum client uses to decode
+ * the API response, so the {@link Survey} object graph
  * the loader consumes is byte-for-byte what AnyLogic's {@code f_getSurveys} would receive.
  *
  * <p>If the fixture is absent (Woonwijk always), this returns an EMPTY list and the survey branch
@@ -41,10 +40,7 @@ public final class SurveyProvider {
                 return Collections.emptyList();
             }
             String content = Files.readString(p);
-            Json json = JsonDecodeSettingsKt.getJsonDecoder();
-            KSerializer<Survey> surveySer = Survey.Companion.serializer();
-            KSerializer<List<Survey>> listSer = BuiltinSerializersKt.ListSerializer(surveySer);
-            List<Survey> surveys = json.decodeFromString(listSer, content);
+            List<Survey> surveys = List.of(surveysFromJson(content));
             System.out.println("[SurveyProvider] loaded " + surveys.size() + " surveys from fixture " + p);
             return surveys;
         } catch (Exception e) {

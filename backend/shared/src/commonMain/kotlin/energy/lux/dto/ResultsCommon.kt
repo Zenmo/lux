@@ -31,33 +31,38 @@ data class WeekSliceDto(
 @JsExport
 @Serializable
 data class SankeyDto(
-    val selfConsumed_MWh: Double? = null,
-    val importElectricity_MWh: Double? = null,
-    val importMethane_MWh: Double? = null,
-    val importPetroleum_MWh: Double? = null,
-    val importHeat_MWh: Double? = null,
-    val importHydrogen_MWh: Double? = null,
-    val exportElectricity_MWh: Double? = null,
-    val exportHydrogen_MWh: Double? = null,
+    val flows: List<SankeyFlow> = emptyList(),
 )
 
 @JsExport
 @Serializable
-data class LoadCurveDto(
+data class LoadDurationCurveDto(
+    val period: LoadDurationCurvePeriod,
     val kW: List<Double>? = null,
     val hours: Double? = null,
+    val time_h: List<Double>? = null,
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
 )
 
 @JsExport
 @Serializable
-data class NetLoadDto(
-    val total: LoadCurveDto? = null,
-    val summer: LoadCurveDto? = null,
-    val winter: LoadCurveDto? = null,
-    val daytime: LoadCurveDto? = null,
-    val nighttime: LoadCurveDto? = null,
-    val weekday: LoadCurveDto? = null,
-    val weekend: LoadCurveDto? = null,
+data class LoadDurationCurveChartDto(
+    val periodGrouped: LoadDurationCurvePeriodGrouped,
+    val curves: List<LoadDurationCurveDto> = emptyList(),
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+    val deliveryLimitUsed_pct: Double? = null,
+    val feedinLimitUsed_pct: Double? = null,
+    val overDeliveryLimit_h: Double? = null,
+    val overFeedinLimit_h: Double? = null,
+    val axisEnd_h: Double? = null,
+)
+
+@JsExport
+@Serializable
+data class NetLoadGrowthPotentialDto(
+    val loadDurationCurveCharts: List<LoadDurationCurveChartDto> = emptyList(),
     val contractedDeliveryCapacity_kW: Double? = null,
     val contractedFeedinCapacity_kW: Double? = null,
     val deliveryCapacityKnown: Boolean? = null,
@@ -66,7 +71,6 @@ data class NetLoadDto(
     val peakFeedin_kW: Double? = null,
     val growthFactor_fr: Double? = null,
     val requiredBatteryCapacity_kWh: Double? = null,
-    val capacity_kW: Double? = null,
 )
 
 @JsExport
@@ -165,7 +169,7 @@ data class AssetFlowDto(
 
 /**
  * One carrier's year balance (`am_totalBalanceAccumulators_kW`). ELECTRICITY is also carried on its own as
- * [ResultsResponse.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
+ * [ResultsData.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
  */
 @JsExport
 @Serializable

@@ -367,26 +367,4 @@
             var(--lux-warning-dialog-bg)
         );
     }
-
-    .eh__blocked {
-        border-top: 1px solid var(--lux-border);
-        padding-top: var(--lux-space-1_5);
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
-    }
-    .eh__blocked > summary {
-        cursor: pointer;
-        font-weight: 700;
-        color: var(--lux-text-muted);
-    }
-    .eh__blocked-row {
-        margin-top: var(--lux-space-1);
-        line-height: 1.35;
-    }
-    .eh__blocked-extra {
-        display: block;
-        margin-top: 2px;
-        color: var(--lux-text-muted);
-        font-weight: 600;
-    }
 </style>

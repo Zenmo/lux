@@ -101,12 +101,13 @@
         --card-hue: var(--lux-type-transport);
         --card-accent: var(--lux-type-transport-strong);
     }
-    /* E-hub's pale teal tint, on the same card shell the other three types share. */
+    /* E-hub's pale teal tint, on the same card shell the other three types share. Its title accent
+       reads the type's own -strong token, like the other three. */
     .card[data-type="ehub"],
     .card[data-type="connection"] {
         --card-tint: var(--lux-type-ehub-card);
         --card-hue: var(--lux-type-ehub);
-        --card-accent: var(--lux-accent-fill);
+        --card-accent: var(--lux-type-ehub-strong);
     }
     :global([data-theme="dark"]) .card {
         --chip-bg: color-mix(in srgb, var(--card-tint) 18%, var(--lux-surface));

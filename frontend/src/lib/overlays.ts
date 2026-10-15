@@ -16,8 +16,7 @@
 // served, so they no longer documented a gap: they were eight offers where the project made five, and CUSTOM
 // — an override hook whose button text in the source is literally `OVERSCHRIJF DIT VELD`, filled here with an
 // example — sat in the picker of every project that never asked for it. The deviation is withdrawn. What the
-// strip offers is now exactly `ProjectSettings.active_map_overlay_types`, served as
-// `catalog.settings.activeMapOverlayTypes` (SliderCatalog.settingsMap), in that list's own order.
+// strip offers is now exactly the list the project passed to <App>, in that list's own order.
 //
 // BLOCKED-HONEST RULE, what survives of it. `served` still says whether the engine's JSON carries the numbers
 // an overlay paints with, and a slot the project DID list that is unserved still renders DISABLED with the
@@ -191,9 +190,9 @@ export interface OverlaySlot {
 }
 
 export function loadedOverlays(
-    activeMapOverlayTypes: readonly MapOverlay[] | null = null,
+    buildingOverlays: readonly MapOverlay[] | null = null,
 ): readonly OverlaySlot[] {
-    let ordered = (activeMapOverlayTypes ?? []).filter((id) => byId.has(id))
+    let ordered = (buildingOverlays ?? []).filter((id) => byId.has(id))
     if (!ordered.includes("DEFAULT")) {
         ordered.unshift("DEFAULT")
     }
@@ -208,9 +207,8 @@ export function loadedOverlays(
 }
 
 /**
- * The building colourings a project gets without saying anything. Same five the backend's
- * `ProjectSettings.active_map_overlay_types` has defaulted to, so a project that drops the backend setting
- * and says nothing in the frontend keeps the strip it had.
+ * The five building colourings every LUX project has offered. A starting point for a project's own list,
+ * not a default: say nothing and the strip holds DEFAULT alone.
  */
 export const defaultBuildingOverlays: readonly MapOverlay[] = [
     "DEFAULT",
@@ -220,48 +218,29 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
     "CONGESTION",
 ] as const
 
-let warnedAboutCatalogOverlays = false
-
 /**
- * Which colourings the strip offers: the dataset's own list, else the project's, else — deprecated — the
- * list the backend still serves. Returns null when nothing names any, which `loadedOverlays` reads as
- * "no list" and answers with DEFAULT alone.
- *
- * The backend fallback is the migration step. `active_map_overlay_types` is presentation, and this is the
- * one place it is still read from the engine; it goes once no project's `ProjectSettings` sets it.
+ * Which colourings the strip offers: the dataset's own list, else the project's. Returns null when neither
+ * names any, which `loadedOverlays` reads as "no list" and answers with DEFAULT alone.
  */
 export function resolveBuildingOverlays(
     forProject: readonly MapOverlay[] | undefined,
     forDataset: readonly MapOverlay[] | undefined,
-    fromCatalog: readonly string[] | null | undefined,
 ): MapOverlay[] | null {
-    const chosen = forDataset ?? forProject
-    if (chosen) {
-        return parseActiveMapOverlayTypes(chosen)
-    }
-    const served = parseActiveMapOverlayTypes(fromCatalog)
-    if (served && !warnedAboutCatalogOverlays) {
-        warnedAboutCatalogOverlays = true
-        console.warn(
-            "Building overlays are coming from the backend's active_map_overlay_types. Pass `buildingOverlays` to <App> instead; the backend setting is going away.",
-        )
-    }
-    return served
+    return parseBuildingOverlays(forDataset ?? forProject)
 }
 
 /**
- * `catalog.settings.activeMapOverlayTypes` — the DTO's native array — to the enum values this frontend
- * knows.
+ * A project's list to the enum values this frontend knows.
  *
- * The backend serves `ProjectSettings.active_map_overlay_types()`, a `List<String>` nothing checks against
- * `OL_MapOverlayTypes`, so a typo or a value from a newer engine arrives as an ordinary string. Unknown and
- * duplicate entries are dropped HERE rather than at the render site: one place decides what the project asked
- * for, and `loadedOverlays()` never has to reason about strings that are not overlays.
+ * The list crosses a package boundary from a project that may not be typed, so a typo or a value from a
+ * newer engine arrives as an ordinary string. Unknown and duplicate entries are dropped HERE rather than at
+ * the render site: one place decides what the project asked for, and `loadedOverlays()` never has to reason
+ * about strings that are not overlays.
  *
- * Returns null when there is no usable list at all (block absent or nothing recognisable) — the signal
+ * Returns null when there is no usable list at all (none passed, or nothing recognisable) — the signal
  * `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
-export function parseActiveMapOverlayTypes(
+function parseBuildingOverlays(
     raw: readonly string[] | null | undefined,
 ): MapOverlay[] | null {
     if (!raw) {

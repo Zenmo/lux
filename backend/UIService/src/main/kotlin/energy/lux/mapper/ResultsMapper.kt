@@ -1,47 +1,18 @@
 package energy.lux.mapper
 
 import energy.lux.dto.CoopResponse
-import energy.lux.dto.ResultsResponse
 import energy.lux.dto.ScopeResponse
 import energy.lux.uiservices.CustomCoop
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
-import energy.lux.engine.optionlists.OL_EnergyCarriers
 
 /**
- * Builds typed results / scope / coop DTOs directly from a loaded [EnergyModel].
+ * Builds typed scope and coop DTOs directly from a loaded [EnergyModel].
  */
 class ResultsMapper(
     private val builder: ResultsBuilder = ResultsBuilder(),
 ) {
-
-    fun toResults(
-        energyModel: EnergyModel,
-        scenarioUUID: String?,
-    ): ResultsResponse {
-        val rapidRunData = energyModel.rapidRunData
-        val timeParameters = energyModel.p_timeParameters
-        val timeStep_h = timeParameters?.timeStep_h ?: 0.25
-        return ResultsResponse(
-            scenarioUUID = scenarioUUID,
-            engineVersion = "zero-headless-phase2",
-            timeParameters = builder.timeParametersDto(energyModel),
-            kpis = builder.resultsKpisDto(energyModel),
-            yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
-            yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = rapidRunData?.let { builder.weekSliceDto(it.am_summerWeekProductionAccumulators_kW, it.am_summerWeekConsumptionAccumulators_kW, it.am_assetFlowsSummerWeek_kW, it) },
-            winterWeek = rapidRunData?.let { builder.weekSliceDto(it.am_winterWeekProductionAccumulators_kW, it.am_winterWeekConsumptionAccumulators_kW, it.am_assetFlowsWinterWeek_kW, it) },
-            sankey = builder.sankeyDto(rapidRunData),
-            netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) },
-            co2 = rapidRunData?.let { builder.co2Dto(energyModel, it) },
-            costs = rapidRunData?.takeIf { energyModel.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(energyModel, it) },
-            assetFlows = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.assetFlowsDto(rr, tp) } } ?: emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
-            gridConnections = energyModel.c_gridConnections.map { builder.gridConnectionDto(it) },
-            gridNodes = energyModel.pop_gridNodes.map { builder.gridNodeDto(it) },
-        )
-    }
 
     fun toGcScope(energyModel: EnergyModel, gridConnectionId: String): ScopeResponse {
         val gridConnection = energyModel.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
@@ -90,7 +61,7 @@ class ResultsMapper(
     fun toNodeScope(energyModel: EnergyModel, gridNodeId: String): ScopeResponse {
         val gridNode = energyModel.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
             ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
-        val summary = builder.gridNodeDto(gridNode)
+        val summary = builder.gridNodeSummary(gridNode)
         val originalCapacity = gridNode.p_originalCapacity_kW
         val timeParameters = energyModel.p_timeParameters
         return ScopeResponse(
@@ -109,7 +80,7 @@ class ResultsMapper(
             periods = builder.nodePeriodsDto(gridNode),
             gridConnectionIds = gridNode.c_connectedGridConnections?.map { it.p_gridConnectionID } ?: emptyList(),
             childNodeIds = gridNode.c_connectedGridNodes?.map { it.p_gridNodeID } ?: emptyList(),
-            netLoad = timeParameters?.let { builder.nodeLoadDto(gridNode, it) },
+            netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
         )
     }
 

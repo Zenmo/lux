@@ -57,9 +57,8 @@ public class GIS_Object extends Agent {
     public double f_getInstalledPVPower_kW() {
         double installedPVPower_kW = 0;
         for (GridConnection gridConnection : c_containedGridConnections) {
-            Double connectionPVPower_kW = gridConnection.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-            if (gridConnection.v_isActive && connectionPVPower_kW != null) {
-                installedPVPower_kW += connectionPVPower_kW;
+            if (gridConnection.v_isActive) {
+                installedPVPower_kW += gridConnection.f_getInstalledPVPower_kW();
             }
         }
         return installedPVPower_kW;

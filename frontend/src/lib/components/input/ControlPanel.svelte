@@ -78,6 +78,15 @@
         /** Does a hub EXIST right now? Marks the type button, so a configured hub stays findable from the
         other three types — leaving the tab no longer takes the hub down (issue #155). */
         ehubConfigured = false,
+        /** Is that hub not just configured but ON right now (phase ACTIVE)? Breathes the type
+        button's dot, so the mode reads from every type tab. App owns this; no second copy here. */
+        ehubActive = false,
+        /** While a hub stands, the WHOLE rail addresses the hub's members instead of every
+        connection in the dataset — on every type tab, because App re-reads the catalog for the
+        hub's coop. That scope as { members: N }, or null when the rail addresses the whole area.
+        Shown above the sliders, on the catalog slider pages only: the E-hub card and a
+        self-drawn asset's settings page address something else and say so themselves. */
+        ehubSliderScope = null,
         /** The e-hub card BODY, rendered by App inside this component's context-card slot. */
         ehubCard = undefined,
         /** Blocky card title for the e-hub slot; App varies it with the hub's phase. */
@@ -110,6 +119,10 @@
         onehub?: (on: boolean) => void
         ehubOpen?: boolean
         ehubConfigured?: boolean
+        /** The hub is not just configured but ON (App's ehubState.phase === "ACTIVE"). */
+        ehubActive?: boolean
+        /** The rail's scope while a hub stands: the hub's member count, or null for the whole area. */
+        ehubSliderScope?: { members: number } | null
         ehubCard?: Snippet
         ehubTitle?: string
         onaddcustomgc?: (kind: CustomGcKind) => void
@@ -186,7 +199,15 @@
             disabled: !onehub,
             testid: "z1-type-ehub",
             marked: ehubConfigured,
-            markLabel: t("controls.ehub.configured"),
+            // The dot breathes while the hub is ACTIVE — a configured-but-not-on hub (a selection
+            // running, a reconfigure) keeps the steady dot: something is IN there, not ON. The hidden
+            // word changes with it, so the ON state does not ride on motion alone.
+            pulsing: ehubActive,
+            markLabel: t(
+                ehubActive
+                    ? "controls.ehub.active"
+                    : "controls.ehub.configured",
+            ),
             title: t(
                 ehubConfigured
                     ? "controls.ehub.configured"
@@ -906,6 +927,19 @@
             scroll
             {busy}
         >
+            <!-- The rail's scope note, above every slider page while a hub stands: the same sliders
+                 address the hub's members instead of every connection in the dataset, and nothing
+                 else on this tab says so. Not on a self-drawn asset's page — those sliders address
+                 the asset, not the hub's members. -->
+            {#if ehubSliderScope && !page.custom}
+                {@const [before, after = ""] =
+                    t("ehub.rail.scope").split("{n}")}
+                <p class="z1-scope" data-testid="ehub-slider-scope">
+                    {before}
+                    <strong>{ehubSliderScope.members}</strong>
+                    {after}
+                </p>
+            {/if}
             {#if page.custom}
                 <!-- Only a solar park has an area and an installed capacity. For the other kinds the map
                  gives null for them, not undefined, so the rows below check for both. -->
@@ -1363,6 +1397,28 @@
     .z1-section {
         margin-bottom: calc(-1 * var(--lux-space-2));
         font: 700 var(--lux-text-sm)/1.3 var(--lux-font-body);
+        color: var(--lux-text);
+    }
+
+    /* The rail's scope note, in the teal the map paints the hub's members in. Sticky so it stays
+     in view while the sliders scroll; the background is opaque for that reason. */
+    .z1-scope {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        margin: 0;
+        padding: var(--lux-space-2);
+        border: 1px solid var(--lux-map-hub);
+        border-left-width: 4px;
+        border-radius: var(--lux-radius-sm);
+        background: color-mix(
+            in srgb,
+            var(--lux-map-hub) 12%,
+            var(--lux-surface)
+        );
+        font-size: var(--lux-text-sm);
+        font-weight: 600;
+        line-height: 1.35;
         color: var(--lux-text);
     }
 

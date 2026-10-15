@@ -1,6 +1,6 @@
 package energy.lux.client
 
-import energy.lux.dto.AssetDataResponse
+import energy.lux.dto.AssetDataResult
 import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
@@ -22,9 +22,7 @@ import energy.lux.dto.EnergyHubRequest
 import energy.lux.dto.EnergyHubState
 import energy.lux.dto.GeoResponse
 import energy.lux.dto.TripConfigRequest
-import energy.lux.dto.RapidRunResult
 import energy.lux.dto.ResultsData
-import energy.lux.dto.ResultsResponse
 import energy.lux.dto.SaveScenarioRequest
 import energy.lux.dto.SaveScenarioResponse
 import energy.lux.dto.ScopeResponse
@@ -52,22 +50,12 @@ import kotlinx.serialization.json.jsonPrimitive
  * to the backend.
  */
 @JsExport
-abstract class LuxClient<T : RapidRunResult>(
+abstract class LuxClient<T : AssetDataResult>(
     private val deserializer: DeserializationStrategy<T>,
     private val baseUrl: String = "http://localhost:8080",
 ) {
     private val http = createHttpClient()
     private val json = dtoJson
-
-    suspend fun fetchSimulationResult(dataset: String): T {
-        val response = http.request("$baseUrl/simulation-result") {
-            parameter("dataset", dataset)
-        }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(deserializer, response.bodyAsText())
-    }
 
     /** See [energy.lux.endpoints.DatasetsEndpoint]. */
     suspend fun fetchDatasets(): DatasetList {
@@ -103,14 +91,14 @@ abstract class LuxClient<T : RapidRunResult>(
         controlIds: Array<String> = emptyArray(),
         values: Array<Double> = emptyArray(),
         coopId: String? = null,
-    ): ResultsResponse =
+    ): ResultsData =
         postValuesRequest(dataset, ValuesRequest(scenarioUUID, valuesMap(controlIds, values), coopId))
 
     /**
      * The same write as [postValues], for a request the caller built itself — the frontend does, because
      * its `id -> value` record does not cross the Kotlin/JS boundary as a `Map`.
      */
-    suspend fun postValuesRequest(dataset: String, request: ValuesRequest): ResultsResponse {
+    suspend fun postValuesRequest(dataset: String, request: ValuesRequest): ResultsData {
         val response = http.request("$baseUrl/values") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
@@ -120,7 +108,7 @@ abstract class LuxClient<T : RapidRunResult>(
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
-        return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
+        return json.decodeFromString(ResultsData.serializer(), response.bodyAsText())
     }
 
     suspend fun applyValues(
@@ -181,17 +169,6 @@ abstract class LuxClient<T : RapidRunResult>(
         controlIds.indices
             .filter { it < values.size }
             .associate { controlIds[it] to values[it] }
-
-    /** See [energy.lux.endpoints.ResultsEndpoint]. */
-    suspend fun fetchResults(dataset: String): ResultsResponse {
-        val response = http.request("$baseUrl/results") {
-            parameter("dataset", dataset)
-        }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(ResultsResponse.serializer(), response.bodyAsText())
-    }
 
     /**
      * Everything the results column draws for THE WHOLE AREA of one dataset, as of the last rapid run. Read
@@ -376,14 +353,14 @@ abstract class LuxClient<T : RapidRunResult>(
     }
 
     /** See [energy.lux.endpoints.AssetDataEndpoint]. */
-    suspend fun fetchAssetData(dataset: String): AssetDataResponse {
+    suspend fun fetchAssetData(dataset: String): T {
         val response = http.request("$baseUrl/asset-data") {
             parameter("dataset", dataset)
         }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
-        return json.decodeFromString(AssetDataResponse.serializer(), response.bodyAsText())
+        return json.decodeFromString(deserializer, response.bodyAsText())
     }
 
     /**

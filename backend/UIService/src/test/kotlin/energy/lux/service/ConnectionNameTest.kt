@@ -20,7 +20,7 @@ class ConnectionNameTest {
             p_address = J_Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
         }
 
-        val row = ResultsBuilder().gridConnectionDto(company)
+        val row = ResultsBuilder().gridConnectionSummary(company)
 
         assertEquals("addressuid.0505010000050472", row.id)
         assertEquals("Rijksstraatweg 52", row.name)

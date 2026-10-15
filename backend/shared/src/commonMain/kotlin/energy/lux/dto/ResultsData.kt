@@ -5,17 +5,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * THE WIRE CONTRACT OF THE RESULTS COLUMN.
+ * Wire contract for simulation results across all scopes.
  *
- * Everything the redesigned right-hand results panel draws, for one dataset, as of the last rapid run —
- * served by `GET /results-data` and read by `LuxClient.fetchResultsData`. Living in `shared` means the JVM
- * server and the JS frontend agree on the shape by construction; the legacy `GET /results` payload
- * (hand-built LinkedHashMaps in `RapidRunSerializer.toUiMap`) had no such guard.
+ * Served by `GET /results-data`, `POST /values` (when recomputing), and `POST /capacity-sharing`, and read by
+ * `LuxClient`. Living in `shared` means the JVM server and the JS frontend agree on the shape by construction.
  *
- * The field NAMES are deliberately identical to that legacy payload: the mapper that feeds this reads
- * `toUiMap`, so the physics extraction keeps ONE source of truth.
- *
- * Series are `Array<Double>`, NOT `DoubleArray`: Kotlin/JS compiles `DoubleArray` to a `Float64Array`, whose
+ * Series are `Array<Double>`, not `DoubleArray`: Kotlin/JS compiles `DoubleArray` to a `Float64Array`, whose
  * `.map()` coerces its result back to a float — and the chart builders map series to `[x, y]` pairs, which
  * would come out as NaN. `Array<Double>` is a plain JS array of numbers, which is what the builders expect.
  *
@@ -38,14 +33,16 @@ data class ResultsData(
     val summerWeek: WeekSlice = WeekSlice(),
     val winterWeek: WeekSlice = WeekSlice(),
     val sankey: SankeyTotals = SankeyTotals(),
-    val netLoad: NetLoad = NetLoad(),
+    val netLoad: NetLoadGrowthPotential = NetLoadGrowthPotential(),
     val co2: Co2Totals? = null,
     val costs: Costs? = null,
     val assetFlows: Array<AssetFlow> = emptyArray(),
     /** Every active carrier's year balance. Empty at NODE scope, which has no `J_RapidRunData`. */
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
-    /** One row per grid connection — the panel's CSV export and its "is this id ours?" test. Area scope only. */
+    /** One row per grid connection — the panel's CSV export and the map's connection facts. Area scope only. */
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
+    /** One row per grid node — the map's congestion overlay. Area scope only. */
+    val gridNodes: Array<GridNodeSummary> = emptyArray(),
     /**
      * Each member's OWN week slices, so the profile charts can be split per connection. COOP scope only;
      * empty everywhere else, which is also what makes the results column's split toggle appear or not.
@@ -55,7 +52,9 @@ data class ResultsData(
     val heatTotals: Array<PeriodBars> = emptyArray(),
     val carrierTotals: Array<PeriodBars> = emptyArray(),
     val carrierProfiles: Array<CarrierProfile> = emptyArray(),
-)
+) {
+    fun toJsonString(): String = encodeDto(serializer())
+}
 
 @JsExport
 @Serializable
@@ -246,12 +245,12 @@ sealed interface ResultsScope {
         get() = when (this) {
             // The original draws connection and total costs at GRIDCONNECTION scope only.
             is ModelScope -> arrayOf("connectionCosts", "totalCosts", "groupContract")
-            is ConnectionScope -> arrayOf("gridConnections", "groupContract")
-            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections")
+            is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "groupContract")
+            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
-                "gridConnections", "connectionCosts", "totalCosts", "groupContract",
+                "gridConnections", "gridNodes", "connectionCosts", "totalCosts", "groupContract",
             )
         }
 
@@ -360,35 +359,120 @@ data class WeekFlow(
 @JsExport
 @Serializable
 data class SankeyTotals(
-    val selfConsumed_MWh: Double? = null,
-    val importElectricity_MWh: Double? = null,
-    val importMethane_MWh: Double? = null,
-    val importPetroleum_MWh: Double? = null,
-    val importHeat_MWh: Double? = null,
-    val importHydrogen_MWh: Double? = null,
-    val exportElectricity_MWh: Double? = null,
-    val exportHydrogen_MWh: Double? = null,
+    val flows: Array<SankeyFlow> = emptyArray(),
+) {
+    /** Every bar that has a flow, with the sum of its flows, in the order the chart lists the bars. */
+    val nodes: Array<SankeyNode>
+        get() = SankeyNodeId.entries.mapNotNull { node ->
+            val flowsOfNode = flows.filter { it.source == node || it.target == node }
+            if (flowsOfNode.isEmpty()) null else SankeyNode(node, flowsOfNode.sumOf { it.value_MWh })
+        }.toTypedArray()
+
+    // The Totalen chart still reads these year totals. Each of them is one flow of this chart, so it is
+    // looked up in the flows and not sent a second time.
+    val selfConsumed_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.OWN_GENERATION, SankeyNodeId.CONSUMPTION)
+    val importElectricity_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION)
+    val importMethane_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_METHANE, SankeyNodeId.CONSUMPTION)
+    val importPetroleum_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_PETROLEUM_FUEL, SankeyNodeId.CONSUMPTION)
+    val importHeat_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_HEAT, SankeyNodeId.CONSUMPTION)
+    val importHydrogen_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.IMPORT_HYDROGEN, SankeyNodeId.CONSUMPTION)
+    val exportElectricity_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_ELECTRICITY)
+    val exportHydrogen_MWh: Double?
+        get() = flow_MWh(SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_HYDROGEN)
+
+    private fun flow_MWh(source: SankeyNodeId, target: SankeyNodeId): Double? =
+        flows.find { it.source == source && it.target == target }?.value_MWh
+}
+
+@JsExport
+@Serializable
+data class SankeyFlow(
+    val source: SankeyNodeId,
+    val target: SankeyNodeId,
+    val value_MWh: Double = 0.0,
 )
+
+@JsExport
+@Serializable
+data class SankeyNode(
+    val node: SankeyNodeId,
+    val total_MWh: Double = 0.0,
+)
+
+/** The bars of the Sankey chart, in the order the chart lists them: where the energy comes from, then where it goes. */
+@JsExport
+@Serializable
+enum class SankeyNodeId {
+    OWN_GENERATION,
+    IMPORT_ELECTRICITY,
+    IMPORT_METHANE,
+    IMPORT_PETROLEUM_FUEL,
+    IMPORT_HEAT,
+    IMPORT_HYDROGEN,
+    CONSUMPTION,
+    EXPORT_ELECTRICITY,
+    EXPORT_HYDROGEN,
+}
 
 /** One load-duration curve: sorted kW samples plus the hour extent they span. */
 @JsExport
 @Serializable
-data class DurationCurve(
+data class LoadDurationCurve(
+    val period: LoadDurationCurvePeriod,
     val kW: Array<Double>? = null,
     val hours: Double = 0.0,
+    val time_h: Array<Double>? = null,
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
 )
+
+@JsExport
+@Serializable
+enum class LoadDurationCurvePeriod {
+    TOTAL,
+    SUMMER,
+    WINTER,
+    DAYTIME,
+    NIGHTTIME,
+    WEEKDAY,
+    WEEKEND,
+}
+
+@JsExport
+@Serializable
+data class LoadDurationCurveChart(
+    val periodGrouped: LoadDurationCurvePeriodGrouped,
+    val curves: Array<LoadDurationCurve> = emptyArray(),
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+    val deliveryLimitUsed_pct: Double? = null,
+    val feedinLimitUsed_pct: Double? = null,
+    val overDeliveryLimit_h: Double? = null,
+    val overFeedinLimit_h: Double? = null,
+    val axisEnd_h: Double? = null,
+)
+
+@JsExport
+@Serializable
+enum class LoadDurationCurvePeriodGrouped {
+    YEAR,
+    SEASON,
+    DAY_NIGHT,
+    WEEK_WEEKEND,
+}
 
 /** ChartNetbelasting — the seven duration curves, the contracted-capacity envelope and the peaks. */
 @JsExport
 @Serializable
-data class NetLoad(
-    val total: DurationCurve = DurationCurve(),
-    val summer: DurationCurve = DurationCurve(),
-    val winter: DurationCurve = DurationCurve(),
-    val daytime: DurationCurve = DurationCurve(),
-    val nighttime: DurationCurve = DurationCurve(),
-    val weekday: DurationCurve = DurationCurve(),
-    val weekend: DurationCurve = DurationCurve(),
+data class NetLoadGrowthPotential(
+    val loadDurationCurveCharts: Array<LoadDurationCurveChart> = emptyArray(),
     val contractedDeliveryCapacity_kW: Double? = null,
     val contractedFeedinCapacity_kW: Double? = null,
     /** False when the capacity above is the engine's ESTIMATE rather than a contracted figure. */
@@ -529,18 +613,42 @@ data class CarrierBalance(
     val resolution_h: Double? = null,
 )
 
-/** One grid connection, as the results column needs it: identity plus the six per-scope totals. */
+/** One grid connection: identity, map/filter attributes, and the six per-scope totals. */
 @JsExport
 @Serializable
 data class GridConnectionSummary(
     val id: String = "",
+    val name: String? = null,
     val scope: String = "",
     val active: Boolean = false,
     val type: String? = null,
+    val energyLabel: String? = null,
+    val eigenOprit: Boolean? = null,
+    val buildYear: Int? = null,
+    val detailed: Boolean? = null,
+    val vehicleCount: Int? = null,
+    val evCount: Int? = null,
     val produced_MWh: Double? = null,
     val consumed_MWh: Double? = null,
     val import_MWh: Double? = null,
     val export_MWh: Double? = null,
     val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+)
+
+/** One grid node (transformer or station): topology and rapid-run metering scalars for the map overlay. */
+@JsExport
+@Serializable
+data class GridNodeSummary(
+    val id: String = "",
+    val parentId: String? = null,
+    val type: String? = null,
+    val carrier: String? = null,
+    val capacity_kW: Double? = null,
+    val import_MWh: Double? = null,
+    val export_MWh: Double? = null,
+    val excessImport_MWh: Double? = null,
+    val excessExport_MWh: Double? = null,
+    val peakLoad_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
 )
