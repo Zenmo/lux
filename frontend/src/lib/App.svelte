@@ -321,7 +321,6 @@
         dataset,
         scope: scopeOnScreen(),
     })
-    /** The charts the results column offers, per category. */
     const resolvedChartSelection = $derived(
         resolveChartSelection(resolveOption(chartSelection, optionContext)),
     )

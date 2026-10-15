@@ -222,7 +222,7 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
  * The colourings a project asked for, as the enum values this frontend knows.
  *
  * The list crosses a package boundary from a project that may not be typed, so a typo or a value from a
- * newer engine arrives as an ordinary string. Unknown and duplicate entries are dropped HERE rather than at
+ * newer engine arrives as an ordinary string. Unknown and duplicate entries are dropped here rather than at
  * the render site: one place decides what the project asked for, and `loadedOverlays()` never has to reason
  * about strings that are not overlays.
  *
