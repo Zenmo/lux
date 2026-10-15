@@ -31,6 +31,8 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
             "\"Custom\" is geen optie die geselecteerd kan worden voor bedrijven. Deze optie is gereserveerd voor"
             + " bedrijven die ingeladen worden met verwarmingssystemen die niet onder bovenstaande opties vallen,"
             + " of een combinatie zijn van meerdere van deze opties.";
+    private static final String WHY_NO_HEATING =
+            "Dit bedrijf heeft geen verwarming, dus er is geen verwarmingssysteem om te vervangen.";
 
     @Override
     public String getDutchDescription() {
@@ -60,7 +62,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 HEATING_LABELS,
                 List.of(HEATING_CUSTOM),
                 WHY_HEATING_CUSTOM
-        );
+        ).withShown((m, gcs) -> hasHeatingOption(getSingle(gcs)));
     }
 
     // Reader
@@ -69,8 +71,16 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         return HEATING_LABELS.indexOf(HEATING_LABELS_MAP.get(heatingType));
     }
 
+    // Whether the company's heating is one of the options. A company without heating has nothing to choose here.
+    private static boolean hasHeatingOption(GridConnection gc) {
+        return HEATING_LABELS_MAP.containsKey(gc.f_getCurrentHeatingType());
+    }
+
     // Effect
     public static void setCompanyHeatingTypeFromLabelIndex(EnergyModel em, double v, GridConnection gc) {
+        if (!hasHeatingOption(gc)) {
+            throw new IllegalArgumentException(WHY_NO_HEATING);
+        }
         if ((v % 1) != 0) {
             throw new IllegalArgumentException("value for setCompanyHeatingType should be an integer");
         }

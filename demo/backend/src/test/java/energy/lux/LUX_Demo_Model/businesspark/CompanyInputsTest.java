@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.*;
 import energy.lux.engine.gridconnections.*;
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -31,7 +32,8 @@ import org.junit.jupiter.api.*;
  * <ul>
  *   <li><b>The denominator.</b> {@code UI_company}'s controls must ALL be emitted, live or not. A screen
  *       that quietly drops the ones it cannot serve is exactly the "coverage looks fine" failure the
- *       marathon plan's scope-honesty rule exists to prevent.</li>
+ *       marathon plan's scope-honesty rule exists to prevent. A control with nothing to act on for the
+ *       connection is left out on purpose: a company without heating has no heating choice.</li>
  *   <li><b>The coverage split.</b> Asserted as numbers, so when a gap closes or a row turns out not to be
  *       a control at all, this test says so instead of the claim drifting in a note.</li>
  *   <li><b>Blocked means explained.</b> Every {@code served:false} row carries a non-empty reason; every
@@ -258,6 +260,39 @@ public class CompanyInputsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", 5.0, company), "past the last option");
         assertEquals(heatingBefore, company.f_getCurrentHeatingType(), "a refused option must change nothing");
+    }
+
+    @Test
+    void aCompanyWithoutHeatingOpensWithoutAHeatingChoice() {
+        // Two survey companies of the business park have no heating and no gas. Their screen opens without the
+        // heating choice, and a heating type sent anyway is refused.
+        GridConnection unheated = null;
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
+                unheated = gc;
+                break;
+            }
+        }
+        assertNotNull(unheated, "businesspark must hold a company without heating");
+        GridConnection subject = unheated;
+        System.out.println("[G4-4] company without heating = " + subject.p_gridConnectionID
+                + "  owner=" + subject.p_ownerID);
+
+        List<CompanyControl> controls = flatten(CompanyMapper.INSTANCE.toResponse(INPUTS, em, subject));
+        assertTrue(controls.stream().noneMatch(c -> "rb_heatingTypePrivateUI".equals(c.getId())),
+                "a company without heating has no heating choice on its screen");
+        assertEquals(EXPECT_TOTAL - 1, controls.size(), "every other control is still on the screen");
+
+        // Each of the four heating types the choice can build.
+        for (int option = 0; option < 4; option++) {
+            double value = option;
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
+            assertTrue(refused.getMessage().contains("geen verwarming"), refused.getMessage());
+        }
+        assertEquals(OL_GridConnectionHeatingType.NONE, subject.f_getCurrentHeatingType(),
+                "a refused choice must change nothing");
+        assertTrue(subject.c_heatingAssets.isEmpty(), "a refused choice must not build a heating installation");
     }
 
     @Test
