@@ -57,8 +57,9 @@ public final class TotalsChart {
         Map<TotalsPeriod, PeriodNumbers> periods = periodNumbersOf(data, timeParameters);
         boolean electricity = data.activeEnergyCarriers.contains(OL_EnergyCarriers.ELECTRICITY);
         boolean heat = data.activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT);
-        boolean hasDevices = data.assetsMetaData.activeAssetFlows.stream()
-                .anyMatch(category -> ResultsEnums.deviceOf(category).getCarrier() == EnergyCarrier.ELECTRICITY);
+        boolean hasDevices = data.assetsMetaData.activeAssetFlows
+            .stream()
+            .anyMatch(category -> ResultsEnums.deviceOf(category).getCarrier() == EnergyCarrier.ELECTRICITY);
         List<TotalsPeriodTotal> totals = new ArrayList<>();
         for (Map.Entry<TotalsPeriod, PeriodNumbers> entry : periods.entrySet()) {
             TotalsPeriod period = entry.getKey();
@@ -72,7 +73,8 @@ public final class TotalsChart {
             if (heat) {
                 totals.add(heat(period, numbers));
             }
-            boolean nettedForGroup = period == TotalsPeriod.YEAR
+            boolean nettedForGroup =
+                    period == TotalsPeriod.YEAR
                     || period == TotalsPeriod.WINTER_WEEK
                     || period == TotalsPeriod.SUMMER_WEEK;
             if (!group || nettedForGroup) {
@@ -83,18 +85,25 @@ public final class TotalsChart {
     }
 
     // ---- the four splits ----------------------------------------------------------------------------------------
-
     private static TotalsPeriodTotal selfConsumption(TotalsPeriod period, PeriodNumbers numbers) {
         double imported_MWh = numbers.import_MWh(OL_EnergyCarriers.ELECTRICITY);
         double exported_MWh = numbers.export_MWh(OL_EnergyCarriers.ELECTRICITY);
         double selfConsumed_MWh = Math.max(0, numbers.electricityConsumed_MWh - imported_MWh);
         Parts consumption = new Parts()
-                .item(TotalsItem.LOCALLY_GENERATED, selfConsumed_MWh)
-                .item(TotalsItem.EXTERNAL_SOURCES, imported_MWh);
-        Parts production = new Parts()
-                .item(TotalsItem.LOCALLY_USED, selfConsumed_MWh)
-                .item(TotalsItem.RETURNED_TO_GRID, exported_MWh);
-        return periodTotal(period, TotalsSplit.SELF_CONSUMPTION, TotalsSide.CONSUMPTION, consumption, TotalsSide.PRODUCTION, production);
+            .item(TotalsItem.LOCALLY_GENERATED, selfConsumed_MWh)
+            .item(TotalsItem.EXTERNAL_SOURCES, imported_MWh);
+        Parts production =
+                new Parts()
+            .item(TotalsItem.LOCALLY_USED, selfConsumed_MWh)
+            .item(TotalsItem.RETURNED_TO_GRID, exported_MWh);
+        return periodTotal(
+                period,
+                TotalsSplit.SELF_CONSUMPTION,
+                TotalsSide.CONSUMPTION,
+                consumption,
+                TotalsSide.PRODUCTION,
+                production
+        );
     }
 
     private static TotalsPeriodTotal devices(TotalsPeriod period, PeriodNumbers numbers, J_RapidRunData data) {
@@ -108,7 +117,14 @@ public final class TotalsChart {
             double value_MWh = Math.abs(numbers.flow_MWh(category));
             (device.getSide() == AssetFlowSide.CONSUMPTION ? consumption : production).device(device, value_MWh);
         }
-        return periodTotal(period, TotalsSplit.DEVICES, TotalsSide.CONSUMPTION, consumption, TotalsSide.PRODUCTION, production);
+        return periodTotal(
+                period,
+                TotalsSplit.DEVICES,
+                TotalsSide.CONSUMPTION,
+                consumption,
+                TotalsSide.PRODUCTION,
+                production
+        );
     }
 
     /**
@@ -118,12 +134,16 @@ public final class TotalsChart {
      */
     private static TotalsPeriodTotal heat(TotalsPeriod period, PeriodNumbers numbers) {
         Parts use = new Parts()
-                .device(AssetFlowCategory.spaceHeating_kW, numbers.flow_MWh(OL_AssetFlowCategories.spaceHeating_kW))
-                .device(AssetFlowCategory.hotWaterConsumption_kW, numbers.flow_MWh(OL_AssetFlowCategories.hotWaterConsumption_kW));
+            .device(AssetFlowCategory.spaceHeating_kW, numbers.flow_MWh(OL_AssetFlowCategories.spaceHeating_kW))
+            .device(
+                    AssetFlowCategory.hotWaterConsumption_kW,
+                    numbers.flow_MWh(OL_AssetFlowCategories.hotWaterConsumption_kW)
+            );
         Parts source = new Parts();
         for (EnergyCarrier carrier : EnergyCarrier.values()) {
             OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
-            if (carrier == EnergyCarrier.HEAT || carrier == EnergyCarrier.ELECTRICITY
+            if (carrier == EnergyCarrier.HEAT
+                    || carrier == EnergyCarrier.ELECTRICITY
                     || !numbers.heatFromCarrier_MWh.containsKey(engineCarrier)) {
                 continue;
             }
@@ -148,7 +168,10 @@ public final class TotalsChart {
                 AssetFlowCategory.electricHeaterElectricityConsumption_kW,
                 numbers.flow_MWh(OL_AssetFlowCategories.electricHeaterElectricityConsumption_kW)
         );
-        source.device(AssetFlowCategory.ptProductionHeat_kW, numbers.flow_MWh(OL_AssetFlowCategories.ptProductionHeat_kW));
+        source.device(
+                AssetFlowCategory.ptProductionHeat_kW,
+                numbers.flow_MWh(OL_AssetFlowCategories.ptProductionHeat_kW)
+        );
         return periodTotal(period, TotalsSplit.HEAT, TotalsSide.USE, use, TotalsSide.SOURCE, source);
     }
 
@@ -175,13 +198,19 @@ public final class TotalsChart {
             TotalsSide secondSide,
             Parts second
     ) {
-        return new TotalsPeriodTotal(period, split, new TotalsSideTotal[] {
+        return new TotalsPeriodTotal(
+                period,
+                split,
+                new TotalsSideTotal[] {
                 new TotalsSideTotal(firstSide, first.toArray()),
-                new TotalsSideTotal(secondSide, second.toArray()),
-        });
+                new TotalsSideTotal(secondSide, second.toArray())
+                }
+        );
     }
 
-    /** The parts of one side, in the order they are added. A part under the cut-off is left out. */
+    /**
+     * The parts of one side, in the order they are added. A part under the cut-off is left out.
+     */
     private static final class Parts {
         private final List<TotalsPart> parts = new ArrayList<>();
 
@@ -214,8 +243,9 @@ public final class TotalsChart {
     }
 
     // ---- the numbers of one period ------------------------------------------------------------------------------
-
-    /** The totals of one period that the splits are made of, in MWh. */
+    /**
+     * The totals of one period that the splits are made of, in MWh.
+     */
     private static final class PeriodNumbers {
         final Map<OL_AssetFlowCategories, Double> flows_MWh = new EnumMap<>(OL_AssetFlowCategories.class);
         final Map<OL_EnergyCarriers, Double> consumptionForHeating_MWh = new EnumMap<>(OL_EnergyCarriers.class);
@@ -237,7 +267,9 @@ public final class TotalsChart {
             return exports_MWh.getOrDefault(carrier, 0.0);
         }
 
-        /** This period without [part]: the night is the year without the day, weekdays the year without the weekend. */
+        /**
+         * This period without [part]: the night is the year without the day, weekdays the year without the weekend.
+         */
         PeriodNumbers minus(PeriodNumbers part) {
             PeriodNumbers rest = new PeriodNumbers();
             subtract(flows_MWh, part.flows_MWh, rest.flows_MWh);
@@ -257,7 +289,10 @@ public final class TotalsChart {
         }
     }
 
-    private static Map<TotalsPeriod, PeriodNumbers> periodNumbersOf(J_RapidRunData data, J_TimeParameters timeParameters) {
+    private static Map<TotalsPeriod, PeriodNumbers> periodNumbersOf(
+            J_RapidRunData data,
+            J_TimeParameters timeParameters
+    ) {
         PeriodNumbers year = new PeriodNumbers();
         PeriodNumbers winter = new PeriodNumbers();
         PeriodNumbers summer = new PeriodNumbers();

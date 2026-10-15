@@ -44,7 +44,12 @@ public final class NetLoadHeatmapChart {
         NetLoadHeatmapCell[] cells = new NetLoadHeatmapCell[12 * 24];
         for (int month = 0; month < 12; month++) {
             for (int hour = 0; hour < 24; hour++) {
-                cells[month * 24 + hour] = new NetLoadHeatmapCell(month, hour, strongest_kW[month][hour], samples[month][hour]);
+                cells[month * 24 + hour] = new NetLoadHeatmapCell(
+                        month,
+                        hour,
+                        strongest_kW[month][hour],
+                        samples[month][hour]
+                );
             }
         }
         return new NetLoadHeatmap(cells, samplesExpected);

@@ -1,7 +1,6 @@
 package energy.lux.engine.dataclasses;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import energy.lux.engine.J_LoadDurationCurves;
 import org.junit.jupiter.api.Test;
 
@@ -40,8 +39,10 @@ public class PeakWindowTest {
         for (int i = 0; i < steps; i++) {
             load_kW[i] = 1 + i % 7;
         }
-        load_kW[5] = 1000; // highest offtake in the first hours
-        load_kW[steps - 2] = -1000; // highest feed-in in the last hours
+        // highest offtake in the first hours
+        load_kW[5] = 1000;
+        // highest feed-in in the last hours
+        load_kW[steps - 2] = -1000;
         J_TimeParameters timeParameters = new J_TimeParameters(timeStep_h, 2023, 0, year_h, 18, 49);
 
         J_LoadDurationCurves curves = new J_LoadDurationCurves(load_kW, timeParameters);
