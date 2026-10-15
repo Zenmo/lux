@@ -1,0 +1,132 @@
+package energy.lux.service
+
+import energy.lux.dto.CarrierSelection
+import energy.lux.dto.ProfilesPeriod
+import energy.lux.dto.TotalsItem
+import energy.lux.dto.TotalsPart
+import energy.lux.dto.TotalsPeriod
+import energy.lux.dto.TotalsSplit
+import energy.lux.engine.dataclasses.J_AssetsMetaData
+import energy.lux.engine.dataclasses.J_RapidRunData
+import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.optionlists.OL_AssetFlowCategories
+import energy.lux.engine.optionlists.OL_EnergyCarriers
+import energy.lux.uiservices.charts.NetLoadHeatmapChart
+import energy.lux.uiservices.charts.ProfilesChart
+import energy.lux.uiservices.charts.TotalsChart
+import java.util.EnumSet
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * The profile, totals and heatmap numbers on a small run of two weeks per hour, with the highest offtake at
+ * hour 200 and the highest feed-in at hour 10.
+ */
+class ChartClassesTest {
+    private val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 14 * 24.0, 26, 2)
+
+    private fun run(): J_RapidRunData {
+        val data = J_RapidRunData(timeParameters, true)
+        data.assetsMetaData = J_AssetsMetaData()
+        val electricity = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
+        data.initializeAccumulators(
+            electricity,
+            electricity,
+            electricity,
+            EnumSet.of(OL_AssetFlowCategories.fixedConsumptionElectric_kW, OL_AssetFlowCategories.pvProductionElectric_kW),
+        )
+        val fixed = data.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.fixedConsumptionElectric_kW)
+        val pv = data.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        fixed.setTimeStep_h(1.0)
+        pv.setTimeStep_h(1.0)
+        balance.setTimeStep_h(1.0)
+        for (hour in 0 until 14 * 24) {
+            fixed.addStep(1000.0 + hour)
+            pv.addStep(hour.toDouble())
+            balance.addStep(
+                when (hour) {
+                    200 -> 5000.0
+                    10 -> -5000.0
+                    else -> if (hour % 24 in 7..17) -2.0 else 3.0
+                },
+            )
+        }
+        return data
+    }
+
+    @Test
+    fun aPeakWeekAndAPeakDayAreCutOutOfTheYearData() {
+        val profiles = ProfilesChart.of(run(), timeParameters, emptyList())
+
+        assertEquals(
+            listOf(
+                ProfilesPeriod.YEAR,
+                ProfilesPeriod.PEAK_WEEK_DELIVERY,
+                ProfilesPeriod.PEAK_WEEK_FEEDIN,
+                ProfilesPeriod.PEAK_DAY_DELIVERY,
+                ProfilesPeriod.PEAK_DAY_FEEDIN,
+            ),
+            profiles.windows.map { it.period },
+        )
+        val week = profiles.windows[1]
+        assertEquals(200.0 - 84, week.start_h)
+        val electricity = week.stacks.single { it.carrier == CarrierSelection.ELECTRICITY }
+        val fixed = electricity.consumption.series.single()
+        assertEquals("fixedConsumptionElectric_kW", fixed.key)
+        assertEquals((116 until 116 + 168).map { 1000.0 + it }, fixed.kW.toList())
+        assertEquals(fixed.kW.toList(), electricity.consumption.total_kW.toList())
+        assertEquals((116 until 116 + 168).map { it.toDouble() }, electricity.production.series.single().kW.toList())
+        assertEquals(5000.0, week.balance_kW[84])
+
+        // The feed-in peak lies in the first half week, so its week is the first week of the run.
+        assertEquals(0.0, profiles.windows[2].start_h)
+        val day = profiles.windows[3]
+        assertEquals(200.0 - 12, day.start_h)
+        assertEquals(24, day.balance_kW.size)
+        assertEquals(0.0, profiles.windows[4].start_h)
+    }
+
+    @Test
+    fun electricityByPeriodAddsUpToTheYear() {
+        val totals = TotalsChart.of(run(), timeParameters, false)
+        fun imported(period: TotalsPeriod): Double =
+            totals.periodTotals
+                .single { it.period == period && it.split == TotalsSplit.SELF_CONSUMPTION }
+                .sides[0].parts
+                .filterIsInstance<TotalsPart.Item>()
+                .single { it.item == TotalsItem.EXTERNAL_SOURCES }
+                .value_MWh
+
+        val year_MWh = imported(TotalsPeriod.YEAR)
+        assertEquals(year_MWh, imported(TotalsPeriod.DAYTIME) + imported(TotalsPeriod.NIGHTTIME), 1e-9)
+        assertEquals(year_MWh, imported(TotalsPeriod.WEEKDAY) + imported(TotalsPeriod.WEEKEND), 1e-9)
+        // Every hour outside 7 to 17 o'clock takes 3 kW, and hour 200 takes 5000 kW.
+        assertEquals(14 * 13 * 3.0 / 1000 + 5.0, year_MWh, 1e-9)
+        assertTrue(totals.periodTotals.any { it.split == TotalsSplit.DEVICES })
+    }
+
+    @Test
+    fun theHeatmapKeepsTheStrongestQuarterHourOfEachMonthAndHour() {
+        val balance_kW = DoubleArray(8760 * 4) { if (it == 4 * 13) -40.0 else 1.0 }
+        balance_kW[4 * 24 * 40 + 4 * 18] = 25.0
+
+        val heatmap = NetLoadHeatmapChart.of(balance_kW, 0.25)
+
+        assertEquals(12 * 24, heatmap.cells.size)
+        assertEquals(-40.0, heatmap.strongestFeedin?.value_kW)
+        assertEquals(0, heatmap.strongestFeedin?.month)
+        assertEquals(13, heatmap.strongestFeedin?.hour)
+        assertEquals(25.0, heatmap.strongestOfftake?.value_kW)
+        assertEquals(1, heatmap.strongestOfftake?.month)
+        assertEquals(18, heatmap.strongestOfftake?.hour)
+        assertEquals(31 * 4, heatmap.cells[0].samples)
+    }
+
+    @Test
+    fun heatUseIsItsOwnStackOnlyWhenTheRunHasIt() {
+        val profiles = ProfilesChart.of(run(), timeParameters, emptyList())
+        assertTrue(profiles.windows.all { window -> window.stacks.none { it.carrier == CarrierSelection.HEAT } })
+    }
+}

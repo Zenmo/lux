@@ -21,12 +21,27 @@ import energy.lux.dto.GroupContractValues
 import energy.lux.dto.LoadDurationCurvePeriodGrouped
 import energy.lux.dto.LoadDurationCurveChart
 import energy.lux.dto.NetLoadGrowthPotential
+import energy.lux.dto.AssetFlowCategory
+import energy.lux.dto.CarrierSelection
+import energy.lux.dto.EnergyCarrier
+import energy.lux.dto.Profiles
+import energy.lux.dto.ProfilesPeriod
+import energy.lux.dto.ProfilesSeries
+import energy.lux.dto.ProfilesSide
+import energy.lux.dto.ProfilesStack
+import energy.lux.dto.ProfilesWindow
+import energy.lux.dto.Totals
+import energy.lux.dto.TotalsPart
+import energy.lux.dto.TotalsPeriod
+import energy.lux.dto.TotalsPeriodTotal
+import energy.lux.dto.TotalsSide
+import energy.lux.dto.TotalsSideTotal
+import energy.lux.dto.TotalsSplit
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
-import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
@@ -83,7 +98,30 @@ class ClientRoundTripTest {
             engineVersion = "test",
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
-            summerWeek = WeekSlice(production_kW = arrayOf(1.0, 2.0)),
+            profiles = Profiles(
+                windows = arrayOf(
+                    ProfilesWindow(
+                        period = ProfilesPeriod.PEAK_DAY_DELIVERY,
+                        stacks = arrayOf(
+                            ProfilesStack(
+                                carrier = CarrierSelection.ELECTRICITY,
+                                production = ProfilesSide(
+                                    series = arrayOf(ProfilesSeries.Device(AssetFlowCategory.pvProductionElectric_kW, arrayOf(1.0, 2.0))),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            totals = Totals(
+                periodTotals = arrayOf(
+                    TotalsPeriodTotal(
+                        period = TotalsPeriod.WEEKEND,
+                        split = TotalsSplit.ALL_CARRIERS,
+                        sides = arrayOf(TotalsSideTotal(TotalsSide.IMPORT, arrayOf(TotalsPart.Carrier(EnergyCarrier.METHANE, 5.0)))),
+                    ),
+                ),
+            ),
             netLoad = NetLoadGrowthPotential(
                 loadDurationCurveCharts = arrayOf(
                     LoadDurationCurveChart(
@@ -111,8 +149,12 @@ class ClientRoundTripTest {
             assertEquals(1234.5, result.kpis.totalElectricityConsumed_MWh)
             assertNull(result.kpis.modelSelfSufficiency_fr)
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
-            assertEquals(listOf(1.0, 2.0), result.summerWeek.production_kW?.toList())
-            assertNull(result.summerWeek.consumption_kW)
+            val production = result.profiles.windows.single().stacks.single().production.series.single()
+            assertEquals(listOf(1.0, 2.0), production.kW.toList())
+            assertEquals("pvProductionElectric_kW", production.key)
+            val part = result.totals.periodTotals.single().sides.single().parts.single()
+            assertEquals("carrier", part.kind)
+            assertEquals(5.0, part.value_MWh)
             val year = result.netLoad.loadDurationCurveCharts.single()
             assertEquals(LoadDurationCurvePeriodGrouped.YEAR, year.periodGrouped)
             assertEquals(LoadDurationCurvePeriod.TOTAL, year.curves.single().period)

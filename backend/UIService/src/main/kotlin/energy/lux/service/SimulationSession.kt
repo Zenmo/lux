@@ -164,14 +164,13 @@ constructor(
             kpis = builder.resultsKpis(em),
             yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = rapidRunData?.let { builder.weekSliceDto(it.am_summerWeekProductionAccumulators_kW, it.am_summerWeekConsumptionAccumulators_kW, it.am_assetFlowsSummerWeek_kW, it) },
-            winterWeek = rapidRunData?.let { builder.weekSliceDto(it.am_winterWeekProductionAccumulators_kW, it.am_winterWeekConsumptionAccumulators_kW, it.am_assetFlowsWinterWeek_kW, it) },
+            profiles = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.profiles(rr, tp) } },
+            totals = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.totals(rr, tp, group = false) } },
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) },
             co2 = rapidRunData?.let { builder.co2Dto(em, it) },
             costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(em, it) },
-            assetFlows = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.assetFlowsDto(rr, tp) } } ?: emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
             gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
         )
@@ -198,14 +197,13 @@ constructor(
             kpis = builder.rapidRunResultsKpis(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it) },
+            totals = timeParameters?.let { builder.totals(rapidRunData, it, group = false) },
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
             co2 = builder.co2Dto(em, rapidRunData),
             costs = builder.gcCostsDto(em, rapidRunData),
-            assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
         )
     }
 
@@ -277,15 +275,13 @@ constructor(
             kpis = builder.rapidRunResultsKpis(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, members) },
+            totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
             co2 = builder.co2Dto(em, rapidRunData),
             costs = builder.modelCostsDto(em, rapidRunData),
-            assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
-            members = memberSlices(members),
             groupContract = timeParameters?.let { builder.groupContract(coop, it) },
         )
     }
@@ -305,9 +301,11 @@ constructor(
      *    as the envelope — see [ResultsBuilder.nodeResultsLoadDto].
      *  - `co2`, the emissions of the offtake in that same accumulator, in the node's own carrier.
      *
+     * The profiles and the heatmap are read off that same balance: the net line around the node's own peaks,
+     * and no consumption or production, because there is none behind a metering point to tell apart.
+     *
      * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
-     * strikes those charts through. Without `summerWeek`/`winterWeek` and `assetFlows` there is no
-     * consumption/production reading, so the profile chart shows only import/export.
+     * strikes those charts through.
      *
      * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
      * place, and `J_LoadDurationCurves` copies before sorting.
@@ -329,31 +327,12 @@ constructor(
             timeParameters = builder.timeParametersDto(em),
             yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
             yearBalanceDaily_kW = builder.nodeYearBalanceDailyDto(gridNode),
+            profiles = timeParameters?.let { builder.nodeProfiles(gridNode, it) },
+            netLoadHeatmap = builder.nodeNetLoadHeatmap(gridNode, timeParameters?.timeStep_h ?: 0.25),
             netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
             co2 = builder.nodeCo2Dto(em, gridNode),
         )
     }
-
-    private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
-        members.map { memberConnection ->
-            val memberRapidRun = memberConnection.rapidRunData
-            val summer = memberRapidRun?.let {
-                val productionAccumulator = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val consumptionAccumulator = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
-            } ?: WeekSlice()
-            val winter = memberRapidRun?.let {
-                val productionAccumulator = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val consumptionAccumulator = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
-            } ?: WeekSlice()
-            MemberSlices(
-                id = memberConnection.p_gridConnectionID,
-                label = memberConnection.displayName,
-                summerWeek = summer,
-                winterWeek = winter,
-            )
-        }.toTypedArray()
 
     /**
      * The hub configurator's control metadata and contract state.
