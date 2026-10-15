@@ -21,6 +21,7 @@
     // colour per card: the app has a standing rule that colour is never the only carrier, and uniform cards
     // read more quietly behind a graph.
     import type { KeyFigureRow } from "./keyFigures"
+    import InfoPopover from "../common/InfoPopover.svelte"
     import { t } from "../../i18n/labels"
 
     let {
@@ -76,7 +77,13 @@
             <div class="kengetallen__cards" data-count={cards.length}>
                 {#each cards as r (r.label)}
                     <div class="kengetallen__card">
-                        <span class="kengetallen__label">{r.label}</span>
+                        <span class="kengetallen__head">
+                            <span class="kengetallen__label">{r.label}</span>
+                            {#if r.info}<InfoPopover
+                                    title={r.label}
+                                    info={{ what: r.info }}
+                                />{/if}
+                        </span>
                         <span class="kengetallen__value">
                             <span class="kengetallen__number">{r.value}</span>
                             {#if r.unit}<span class="kengetallen__unit">
@@ -123,7 +130,13 @@
                 >
                     {#each listRows as r (r.label)}
                         <div class="kengetallen__row">
-                            <span class="kengetallen__rowlabel">{r.label}</span>
+                            <span class="kengetallen__rowlabel">
+                                {r.label}
+                                {#if r.info}<InfoPopover
+                                        title={r.label}
+                                        info={{ what: r.info }}
+                                    />{/if}
+                            </span>
                             <span class="kengetallen__rowvalue">
                                 {r.value}{#if r.unit}<span
                                         class="kengetallen__unit"
@@ -182,6 +195,16 @@
         border: 1px solid var(--lux-border);
         border-radius: var(--lux-radius-sm);
         padding: var(--lux-space-2);
+    }
+    /* The label, with the info icon in the corner of the card when the figure has one. */
+    .kengetallen__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    .kengetallen__head :global(button) {
+        margin: -4px -4px -4px 0;
     }
     .kengetallen__label {
         font-size: var(--lux-text-xs);
@@ -296,9 +319,17 @@
     .kengetallen__row:nth-last-of-type(-n + 2) {
         border-bottom: 0;
     }
+    /* The label gives way before the value does: a long label breaks, the value stays on the first line. */
     .kengetallen__rowlabel {
+        flex: 1 1 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
         color: var(--lux-text-muted);
         min-width: 0;
+    }
+    .kengetallen__rowlabel :global(button) {
+        margin: -4px 0;
     }
     .kengetallen__rowvalue {
         font-weight: 800;

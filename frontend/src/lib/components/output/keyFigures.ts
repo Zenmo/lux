@@ -17,6 +17,8 @@ export interface KeyFigureRow {
     delta?: string
     /** Whether that difference is good or bad for the reader. Without it the difference is shown neutrally. */
     deltaTone?: "good" | "bad"
+    /** What the figure is made of, already put into words. Shown behind an info icon. */
+    info?: string
     /** Drawn as a card above the graph instead of as a row in the folded list. */
     featured?: boolean
 }

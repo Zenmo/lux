@@ -145,19 +145,7 @@ object ResultsDataMapper {
                     }.toTypedArray(),
                 )
             },
-            connection = dto.connection?.let { connectionCostsDto ->
-                ConnectionCosts(
-                    physical_eurpyr = connectionCostsDto.physical_eurpyr,
-                    contract_eurpyr = connectionCostsDto.contract_eurpyr,
-                    transport_eur = connectionCostsDto.transport_eur,
-                    peak_eur = connectionCostsDto.peak_eur,
-                    total_eur = connectionCostsDto.total_eur,
-                    monthlyPhysical_eur = connectionCostsDto.monthlyPhysical_eur,
-                    monthlyContract_eur = connectionCostsDto.monthlyContract_eur,
-                    monthlyTransport_eur = connectionCostsDto.monthlyTransport_eur?.toTypedArray() ?: emptyArray(),
-                    monthlyPeak_eur = connectionCostsDto.monthlyPeak_eur?.toTypedArray() ?: emptyArray(),
-                )
-            },
+            connection = dto.connection,
             total = dto.total?.let { totalCostsDto ->
                 TotalCosts(
                     energy_eurpyr = totalCostsDto.energy_eurpyr,

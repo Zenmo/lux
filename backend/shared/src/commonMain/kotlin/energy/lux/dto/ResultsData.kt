@@ -141,10 +141,15 @@ sealed interface ResultsScope {
      */
     val notApplicable: Array<String>
         get() = when (this) {
-            // The original draws connection and total costs at GRIDCONNECTION scope only.
+            // Connection and total costs are those of one connection, not of the whole area.
             is ModelScope -> arrayOf("connectionCosts", "totalCosts", "groupContract")
             is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
-            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes", "buildings")
+            // Only the group of an energy hub has a group contract to charge connection costs on.
+            is CoopScope -> if (energyHub) {
+                arrayOf("totalCosts", "gridConnections", "gridNodes", "buildings")
+            } else {
+                arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes", "buildings")
+            }
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
@@ -172,7 +177,7 @@ sealed interface ResultsScope {
     /** A building total: the building (pand) id it was built over, and the connections the engine aggregated. */
     @Serializable
     @SerialName(COOP)
-    data class CoopScope(val id: String?, val memberIds: Array<String>) : ResultsScope
+    data class CoopScope(val id: String?, val memberIds: Array<String>, val energyHub: Boolean = false) : ResultsScope
 
     /**
      * One transformer/station.
@@ -536,20 +541,75 @@ data class CapexOpex(
     val assets: Array<CapexOpexAsset> = emptyArray(),
 )
 
-/** ChartConnectionCosts — the four yearly components plus the monthly build-up. GRIDCONNECTION scope only. */
+@JsExport
+@Serializable
+enum class ConnectionCostPart {
+    PHYSICAL_CONNECTION,
+    FIXED_CONTRACT,
+    TRANSPORT,
+    MONTHLY_PEAKS,
+}
+
+@JsExport
+@Serializable
+enum class ConnectionCostBilling {
+    SMALL_CONNECTION,
+    LARGE_CONNECTION,
+    GROUP_CONTRACT,
+}
+
+@JsExport
+@Serializable
+data class ConnectionCostPartAmounts(
+    val part: ConnectionCostPart,
+    val monthly_eur: Array<Double> = emptyArray(),
+    val currentSituation_eur: Double? = null,
+) {
+    /** The amount of the year is that of its months added up. */
+    val amount: ComparedAmount
+        get() = ComparedAmount(monthly_eur.sum(), currentSituation_eur, higherIsBetter = false)
+}
+
+@JsExport
+@Serializable
+data class ConnectionCostBasis(
+    val memberCount: Int? = null,
+    val physicalCapacity_kW: Double? = null,
+    val contractFixedAmount_eurpyr: Double? = null,
+    val contractedCapacity_kW: Double? = null,
+    val contractPrice_eurpkWpyr: Double? = null,
+    val offtake_kWh: Double? = null,
+    val transportPrice_eurpkWh: Double? = null,
+    val summedMonthlyPeaks_kW: Double? = null,
+    val peakPrice_eurpkWpmonth: Double? = null,
+) {
+    val contractCapacityAmount_eurpyr: Double?
+        get() = if (contractedCapacity_kW == null || contractPrice_eurpkWpyr == null) {
+            null
+        } else {
+            contractedCapacity_kW * contractPrice_eurpkWpyr
+        }
+}
+
 @JsExport
 @Serializable
 data class ConnectionCosts(
-    val physical_eurpyr: Double? = null,
-    val contract_eurpyr: Double? = null,
-    val transport_eur: Double? = null,
-    val peak_eur: Double? = null,
-    val total_eur: Double? = null,
-    val monthlyPhysical_eur: Double? = null,
-    val monthlyContract_eur: Double? = null,
-    val monthlyTransport_eur: Array<Double>? = null,
-    val monthlyPeak_eur: Array<Double>? = null,
-)
+    val billing: ConnectionCostBilling,
+    val parts: Array<ConnectionCostPartAmounts> = emptyArray(),
+    val basis: ConnectionCostBasis = ConnectionCostBasis(),
+    val withoutGroupContract_eur: Double? = null,
+) {
+    /** All cost parts together, and the same for the current situation when every part has one. */
+    val total: ComparedAmount
+        get() {
+            val currentAmounts = parts.mapNotNull { it.currentSituation_eur }
+            return ComparedAmount(
+                parts.sumOf { it.monthly_eur.sum() },
+                if (parts.isEmpty() || currentAmounts.size < parts.size) null else currentAmounts.sum(),
+                higherIsBetter = false,
+            )
+        }
+}
 
 /** ChartTotalCosts — the three yearly posts plus their sum. GRIDCONNECTION scope only. */
 @JsExport
@@ -564,8 +624,9 @@ data class TotalCosts(
 /**
  * The cost block of a scope. `tariffsAvailable` is false where the project has no grid-operator tariff engine.
  *
- * `energy` and `capexOpex` exist at every scope. The original draws [connection] and [total] at GRIDCONNECTION
- * scope only, so they are null everywhere else and the scope block names them in `notApplicable`.
+ * `energy` and `capexOpex` exist at every scope. [connection] exists for one connection and for the group of
+ * an energy hub, [total] for one connection only. They are null everywhere else and the scope block names
+ * them in `notApplicable`.
  */
 @JsExport
 @Serializable

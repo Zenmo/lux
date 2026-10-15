@@ -8,6 +8,8 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
+    ConnectionCostPart,
+    ConnectionCosts,
     CurrentSituation,
     EnergyCostAmounts,
     EnergyCosts,
@@ -91,18 +93,6 @@ export interface CapexOpexAsset {
 export interface CapexOpexData {
     assets?: CapexOpexAsset[] | null
 }
-/** The four yearly connection-cost components, plus their monthly breakdown for the stacked bars. */
-export interface ConnectionCostsData {
-    physical_eurpyr?: number | null
-    contract_eurpyr?: number | null
-    transport_eur?: number | null
-    peak_eur?: number | null
-    total_eur?: number | null
-    monthlyPhysical_eur?: number | null
-    monthlyContract_eur?: number | null
-    monthlyTransport_eur?: number[] | null
-    monthlyPeak_eur?: number[] | null
-}
 /** The three yearly cost totals, plus their sum. */
 export interface TotalCostsData {
     energy_eurpyr?: number | null
@@ -116,7 +106,7 @@ export interface CostsData {
     currentSituation?: CurrentSituation
     energy?: EnergyCosts | null
     capexOpex?: CapexOpexData | null
-    connection?: ConnectionCostsData | null
+    connection?: ConnectionCosts | null
     total?: TotalCostsData | null
 }
 
@@ -1874,26 +1864,26 @@ export function capexOpexKpis(
     }
 }
 
-// Monthly connection costs: 12 stacked bars with four components — physical and contract as yearly amount/12,
-// transport and peak per month — on a fixed scale.
+/** The twelve months of one cost part of the connection costs, as served. */
+function connectionCostMonths(
+    connectionCosts: ConnectionCosts | undefined | null,
+    part: ConnectionCostPart["name"],
+): number[] {
+    const months =
+        connectionCosts?.parts.find((candidate) => candidate.part.name === part)
+            ?.monthly_eur ?? []
+    return Array.from({ length: 12 }, (_, i) => months[i] ?? 0)
+}
+
+// Monthly connection costs: 12 stacked bars with the four cost parts, on a fixed scale.
 export function connectionCostsOption(
-    connectionCosts: ConnectionCostsData | undefined | null,
+    connectionCosts: ConnectionCosts | undefined | null,
 ) {
-    const connectionCostsSafe = connectionCosts || {}
-    const phys = new Array<number>(12).fill(
-        connectionCostsSafe.monthlyPhysical_eur ?? 0,
-    )
-    const contract = new Array<number>(12).fill(
-        connectionCostsSafe.monthlyContract_eur ?? 0,
-    )
-    const transport = Array.from(
-        { length: 12 },
-        (_, i) => connectionCostsSafe.monthlyTransport_eur?.[i] ?? 0,
-    )
-    const peak = Array.from(
-        { length: 12 },
-        (_, i) => connectionCostsSafe.monthlyPeak_eur?.[i] ?? 0,
-    )
+    const phys = connectionCostMonths(connectionCosts, "PHYSICAL_CONNECTION")
+    const contract = connectionCostMonths(connectionCosts, "FIXED_CONTRACT")
+    const transport = connectionCostMonths(connectionCosts, "TRANSPORT")
+    const peak = connectionCostMonths(connectionCosts, "MONTHLY_PEAKS")
+    // Room above the highest bar.
     let maxChart = 0
     for (let i = 0; i < 12; i++) {
         maxChart = Math.max(
@@ -1929,7 +1919,7 @@ export function connectionCostsOption(
         },
         xAxis: {
             type: "category",
-            data: MONTHS,
+            data: MONTHS(),
             ...axisBase(),
             splitLine: { show: false },
         },

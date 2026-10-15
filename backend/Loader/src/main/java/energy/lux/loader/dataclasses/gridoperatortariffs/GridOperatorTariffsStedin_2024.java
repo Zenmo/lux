@@ -149,6 +149,44 @@ public class GridOperatorTariffsStedin_2024 implements I_GridOperatorTariffs {
     		return monthlyPeakLoad_kW*maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
     	}
     }
+    
+    public double getContractCapacityFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 365 * transportCostsVastRecht_smallConnections_eurpday;
+    	}
+    	return baseContractCapacityCostsTable_eurpyr.get(getLargeConnectionContractKey(connectionMetaData));
+    }
+    
+    public double getContractCapacityPrice_eurpkWpyr(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 0.0;
+    	}
+    	return contractCapacityCostsTable_eurpkWpyr.get(getLargeConnectionContractKey(connectionMetaData));
+    }
+    
+    public double getContractCapacityCharged_kW(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getContractedDeliveryCapacity_kW() > 0) {
+    		return connectionMetaData.getContractedDeliveryCapacity_kW();
+    	}
+    	else if(connectionMetaData.getContractedFeedinCapacity_kW() > 0){
+    		return connectionMetaData.getContractedFeedinCapacity_kW();
+    	}
+    	return 0.0;
+    }
+    
+    public double getTransportPrice_eurpkWh(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 0.0;
+    	}
+    	return transportCostsTable_largeConnections_normalTarif_eurpkWh.get(getLargeConnectionContractKey(connectionMetaData));
+    }
+    
+    public double getMonthlyPeakPrice_eurpkWpmonth(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 0.0;
+    	}
+    	return maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
+    }
 
     private String getPhysicalConnectionKey(J_ConnectionMetaData connectionMetaData) {
     	String keyString = null;

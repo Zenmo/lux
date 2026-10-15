@@ -113,6 +113,7 @@
         fmtEurChange,
     } from "../../format.js"
     import { monthsShort } from "../../charts.js"
+    import { connectionCostInfo } from "../../connectionCostInfo"
     import { chartById, chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
     import {
@@ -144,7 +145,11 @@
         type BarSpec,
     } from "../../resultsData"
     import type { ResultsView } from "../../resultsUi"
-    import type { ComparedAmount, GridConnectionSummary } from "lux-shared"
+    import type {
+        ComparedAmount,
+        ConnectionCostPart,
+        GridConnectionSummary,
+    } from "lux-shared"
 
     let {
         data,
@@ -751,10 +756,10 @@
     // know what the rows mean.
     /** A euro amount with, where the model keeps one, the current situation and the difference with it. */
     function comparedEur(
-        amount: ComparedAmount,
+        amount: ComparedAmount | undefined,
     ): Pick<KeyFigureRow, "value" | "reference" | "delta" | "deltaTone"> {
-        if (amount.currentSituation_eur == null) {
-            return { value: fmtEur(amount.scenario_eur) }
+        if (amount?.currentSituation_eur == null) {
+            return { value: fmtEur(amount?.scenario_eur) }
         }
         // A difference that shows as zero euro gets no colour.
         const showsAsZero = Math.round(amount.change_eur ?? 0) === 0
@@ -932,36 +937,44 @@
             // the monthly peak charge. The physical connection and the fixed contract are tariff, the same every
             // year whatever is simulated, so they read as the breakdown they are and go behind the fold.
             const cc = gcCosts.connection
-            return [
-                {
-                    label: t("results.conn.physical"),
-                    value: fmtEur(cc.physical_eurpyr),
-                    unit: t("results.unit.perYear"),
-                },
-                {
-                    label: t("results.conn.fixedContract"),
-                    value: fmtEur(cc.contract_eurpyr),
-                    unit: t("results.unit.perYear"),
-                },
-                {
-                    label: t("results.conn.transport"),
-                    value: fmtEur(cc.transport_eur),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("results.conn.monthlyPeaks"),
-                    value: fmtEur(cc.peak_eur),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
+            // Each cost part says behind its info icon which amounts and prices it follows from.
+            const partRow = (
+                part: ConnectionCostPart["name"],
+                label: LabelKey,
+                featured: boolean,
+            ): KeyFigureRow => ({
+                label: t(label),
+                ...comparedEur(
+                    cc.parts.find((candidate) => candidate.part.name === part)
+                        ?.amount,
+                ),
+                unit: t("results.unit.perYear"),
+                info: connectionCostInfo(cc, part),
+                featured,
+            })
+            const rows: KeyFigureRow[] = [
+                partRow("PHYSICAL_CONNECTION", "results.conn.physical", false),
+                partRow("FIXED_CONTRACT", "results.conn.fixedContract", false),
+                partRow("TRANSPORT", "results.conn.transport", true),
+                partRow("MONTHLY_PEAKS", "results.conn.monthlyPeaks", true),
                 {
                     label: t("common.total"),
-                    value: fmtEur(cc.total_eur),
+                    ...comparedEur(cc.total),
                     unit: t("results.unit.perYear"),
                     featured: true,
                 },
             ]
+            // A group: the same scenario with every member charged on its own.
+            if (cc.withoutGroupContract_eur != null) {
+                rows.push({
+                    label: t("results.conn.withoutGroupContract"),
+                    value: fmtEur(cc.withoutGroupContract_eur),
+                    unit: t("results.unit.perYear"),
+                    info: t("info.connCosts.group.without"),
+                    featured: true,
+                })
+            }
+            return rows
         }
         if (c === "totalCosts" && gcCosts?.total) {
             const tc = gcCosts.total
@@ -2401,10 +2414,14 @@
                         <!-- The gate is the PAYLOAD's scope, not `highlightId`: that prop is the map's highlight and can
                move independently of what this column is describing (a building total clears it while the
                column still holds a connection's numbers). Reading the payload keeps the two from disagreeing. -->
-                    {:else if scopeKind !== "gc"}
+                    {:else if scopeDead.has(sel.chart)}
                         <div class="rc-empty">
                             <p class="rc-empty__title">
-                                {t("results.conn.needGcTitle")}
+                                {t(
+                                    sel.chart === "totalCosts"
+                                        ? "results.conn.needGcTitle"
+                                        : "results.conn.needGcOrHubTitle",
+                                )}
                             </p>
                             <p class="rc-empty__note">
                                 {tf("results.conn.needGcNote", {
@@ -2417,14 +2434,27 @@
                             </p>
                         </div>
                     {:else if !gcCosts || (sel.chart === "connectionCosts" ? !gcCosts.connection : !gcCosts.total)}
-                        <p class="rc-empty__note">
-                            {tf("results.conn.noResults", { id: scopeId })}
-                        </p>
+                        {#if scopeKind === "coop"}
+                            <div class="rc-empty">
+                                <p class="rc-empty__title">
+                                    {t("results.conn.noGroupContractTitle")}
+                                </p>
+                                <p class="rc-empty__note">
+                                    {t("results.conn.noGroupContractNote")}
+                                </p>
+                            </div>
+                        {:else}
+                            <p class="rc-empty__note">
+                                {tf("results.conn.noResults", { id: scopeId })}
+                            </p>
+                        {/if}
                     {:else if sel.chart === "connectionCosts"}
-                        <p class="rc-note">
-                            {t("results.conn.gcLabel")}
-                            <span class="rc-strong">{scopeId}</span>
-                        </p>
+                        {#if scopeKind === "gc"}
+                            <p class="rc-note">
+                                {t("results.conn.gcLabel")}
+                                <span class="rc-strong">{scopeId}</span>
+                            </p>
+                        {/if}
                         {#if isFullYear}
                             <ChartPanel
                                 build={() =>

@@ -290,13 +290,15 @@ constructor(
         val scope = ResultsScope.CoopScope(
             id = coopId,
             memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
+            energyHub = isEnergyHubCoop(coop),
         )
         resultsOfCoop(scope, coop, members)
     }
 
     /**
      * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
-     * paths so the two cannot drift — they differ only in who owns the coop's lifetime.
+     * paths so the two cannot drift — they differ only in who owns the coop's lifetime. Only the coop of an
+     * energy hub has connection costs: those with a group contract.
      */
     private fun resultsOfCoop(
         scope: ResultsScope.CoopScope,
@@ -320,7 +322,11 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members)),
+            costs = if (scope.energyHub) {
+                builder.energyHubCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
+            } else {
+                builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members))
+            },
             assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             members = memberSlices(members),
