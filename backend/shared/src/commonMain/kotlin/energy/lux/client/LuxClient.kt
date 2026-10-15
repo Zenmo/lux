@@ -6,6 +6,7 @@ import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.FilterCoopRequest
 import energy.lux.dto.FilterCoopState
+import energy.lux.dto.FilterMatchesResponse
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.CapacitySharingMutation
@@ -24,6 +25,7 @@ import energy.lux.dto.ResultsData
 import energy.lux.dto.SaveScenarioRequest
 import energy.lux.dto.SaveScenarioResponse
 import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValueFilter
 import energy.lux.dto.ValuesRequest
 import energy.lux.dto.dtoJson
 import io.ktor.client.request.HttpRequestBuilder
@@ -330,6 +332,19 @@ abstract class LuxClient<T : AssetDataResult>(
             throw Exception("HTTP error! status: ${response.status}")
         }
         return json.decodeFromString(deserializer, response.bodyAsText())
+    }
+
+    /** See [energy.lux.endpoints.FilterMatchesEndpoint]. */
+    suspend fun fetchFilterMatches(dataset: String, filter: ValueFilter, threshold: Double): FilterMatchesResponse {
+        val response = http.request("$baseUrl/filter-matches") {
+            parameter("dataset", dataset)
+            parameter("filter", filter.name)
+            parameter("threshold", threshold)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+        return json.decodeFromString(FilterMatchesResponse.serializer(), response.bodyAsText())
     }
 
     /**
