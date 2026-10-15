@@ -8,6 +8,8 @@ const LUX_CONTEXT_KEY = Symbol("lux-context")
 
 /** The scope on screen. The app knows its own selection, so this is already right before results are in. */
 export interface LuxScope {
+    /** The whole model, one grid connection (`gc`), a building total over several (`coop`), or one
+        transformer (`node`). The four the server names too, so both ends switch on the same word. */
     readonly kind: "model" | "gc" | "coop" | "node"
     /** Null at model scope. */
     readonly id: string | null
@@ -16,7 +18,7 @@ export interface LuxScope {
 export interface LuxContext {
     readonly dataset: string
     readonly scope: LuxScope
-    /** Keyed by slider id. To set one, a control goes through the rail's context instead. */
+    /** Keyed by slider id. To set one, a control goes through the rail's context. */
     readonly values: Readonly<Record<string, number>>
     /**
      * Null until the first read answers, and a scope behind while the next one is under way. Read
