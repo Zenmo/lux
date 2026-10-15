@@ -9,7 +9,6 @@
     } from "lux-frontend"
 
     const controlContext = getControlContext()
-    // The other context is what the app is showing, read here to say what the chosen ambition produced.
     const luxContext = getLuxContext()
 
     const AMBITION_LEVELS = [
@@ -33,7 +32,7 @@
 
     /** What the last run produced, when the whole model is on screen. */
     const produced_MWh = $derived(
-        luxContext.scope?.kind === "model"
+        luxContext.scope.kind === "model"
             ? luxContext.results?.kpis.totalElectricityProduced_MWh
             : null,
     )

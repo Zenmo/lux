@@ -1,37 +1,35 @@
-// What the app is showing: the open dataset, the scope the results describe, that scope's slider values and
-// the results themselves.
-//
-// The counterpart of controlContext.ts, which carries what a control needs to draw itself. A project's own
-// chart cannot be written without the payload, and a control that proposes a value from the last run needs
-// it too (issue #336, §6.2 of the design doc).
+// What the app is showing, for a project's own chart or control to draw from. The counterpart of
+// controlContext.ts, which carries what a control needs to draw itself (issue #336).
 
 import { getContext, setContext } from "svelte"
-import type { ResultsView, ScopeView } from "./resultsUi"
+import type { ResultsView } from "./resultsUi"
 
 const LUX_CONTEXT_KEY = Symbol("lux-context")
 
+/** The scope on screen. The app knows its own selection, so this is already right before results are in. */
+export interface LuxScope {
+    readonly kind: "model" | "gc" | "coop" | "node"
+    /** Null at model scope. */
+    readonly id: string | null
+}
+
 export interface LuxContext {
-    /** The open dataset's id. */
     readonly dataset: string
-    /**
-     * What the results on screen describe, as the server sent it — the same four scopes the backend
-     * serialises, not a second set of names for them. Null until the first read answers, so "nothing read
-     * yet" and "the whole model" stay different things.
-     */
-    readonly scope: ScopeView | null
-    /** Every slider's current value, by id. Read-only here: a control writes through the rail's context. */
+    readonly scope: LuxScope
+    /** Keyed by slider id. To set one, a control goes through the rail's context instead. */
     readonly values: Readonly<Record<string, number>>
-    /** The results on screen, null until the first run answers. */
+    /**
+     * Null until the first read answers, and a scope behind while the next one is under way. Read
+     * `results.scope` for what the numbers describe, with the name, node type and carrier.
+     */
     readonly results: ResultsView | null
 }
 
-/** [readContext] is called on every read rather than stored, so a reader always sees the current state. */
+/** [readContext] runs on every read, so a reader sees the current state rather than a snapshot. */
 export function setLuxContext(readContext: () => LuxContext): void {
     setContext(LUX_CONTEXT_KEY, readContext)
 }
 
-/** Throws rather than returning nothing: a component outside the app is a wiring mistake, and answering
- *  with an empty context would hide it. */
 export function getLuxContext(): LuxContext {
     const readContext = getContext<() => LuxContext>(LUX_CONTEXT_KEY)
     if (!readContext) {

@@ -282,11 +282,14 @@
     let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
     let error = $state<string | null>(null)
 
-    // What the app is showing, see lib/luxContext.ts. A function rather than an object, so a reader sees
-    // the state of the moment it reads.
+    // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
+    // it reads. The scope comes from the selection rather than from `results`, so it is right straight away.
     setLuxContext(() => ({
         dataset,
-        scope: results?.scope ?? null,
+        scope: {
+            kind: resultsScope?.kind ?? "model",
+            id: resultsScope?.id ?? null,
+        },
         values: sliderValues,
         results,
     }))
@@ -2285,9 +2288,7 @@
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
     // plus a long `notApplicable`, and the same column draws that.
     //
-    // A request, not a scope: `coopId` and `ids` pick between two calls for the same coop scope, which only
-    // the caller cares about. The answer carries the scope itself, `ResultsData.scope`, and that is what
-    // luxContext publishes.
+    // A request, not a scope: `coopId` and `ids` pick between two calls for the same coop scope.
     type ScopeRequest = {
         kind: "gc" | "coop" | "node"
         id?: string | null
