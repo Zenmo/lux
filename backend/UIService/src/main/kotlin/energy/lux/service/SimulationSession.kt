@@ -1134,7 +1134,7 @@ constructor(
     private companion object {
         val builder = ResultsBuilder()
 
-        /** The same literal `toUiMap` writes, so every scope reports the same engine build. */
+        /** The engine build that every results answer reports. */
         const val ENGINE_VERSION = "zero-headless-phase2"
 
         private val ASSET_SHAPES = setOf(

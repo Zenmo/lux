@@ -35,11 +35,7 @@ import java.util.stream.Collectors;
  *
  * <p><b>Schema self-containment (2026-07-09).</b> The harness builds its OWN headless document in the exact
  * golden schema ({@link #buildHeadlessDoc}: {@code {config, results:{model, gridConnections[]}}}) — a 1:1 mirror
- * of {@code DumpGoldenMaster.appendScope}. It deliberately does NOT route through
- * {@code RapidRunSerializer.toJson}, whose top-level shape ({@code {model, gridConnections}} with no {@code
- * config}/{@code results} envelope) is a UI/API concern that diverged from the golden schema — diffing against it
- * silently skipped every scope and made the self-diff a hollow PASS. Keeping the parity document here also
- * decouples parity from the (UI-session-owned) serializer.
+ * of {@code DumpGoldenMaster.appendScope}.
  *
  * <p><b>{@code --anchors-only}.</b> For the merge gate the only outputs that matter are the totals and the
  * balance closure; the ~500 MB parity document is what makes a run expensive in MEMORY. The flag prints the
@@ -100,8 +96,8 @@ public final class ParityHarness {
     /**
      * Build the headless run as a document in the EXACT schema {@code DumpGoldenMaster} emits, so the diff is
      * 1:1: {@code {config:{gridConnections[],gridNodes[]}, results:{model, gridConnections[]}}}. Iterates
-     * {@code em.c_gridConnections} (active GCs, creation order) — identical to both the golden dump and the
-     * serializer, so counts + order line up.
+     * {@code em.c_gridConnections} (active GCs, creation order) — identical to the golden dump, so counts +
+     * order line up.
      */
     public ObjectNode buildHeadlessDoc(EnergyModel em) {
         ObjectNode root = mapper.createObjectNode();
@@ -175,7 +171,7 @@ public final class ParityHarness {
         return s;
     }
 
-    /** RAW double, but non-finite (NaN/Infinity) -> JSON null — the same rule both golden and serializer apply. */
+    /** RAW double, but non-finite (NaN/Infinity) -> JSON null — the same rule the golden dump applies. */
     private static void putNum(ObjectNode o, String key, double v) {
         if (Double.isFinite(v)) o.put(key, v); else o.putNull(key);
     }

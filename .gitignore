@@ -32,8 +32,8 @@ node_modules/
 lux-vault/assets/*
 !lux-vault/assets/remake/
 
-# Engine run artifacts: the Run* entry points and the ParityHarness CLI write demo/backend/out/*.json and
-# demo/backend/out/ui/*.json uncontrollably. (Was spike/out + spike/ui/data until the spike folder was removed.)
+# Engine run artifacts: the ParityHarness CLI writes demo/backend/out/*.json uncontrollably.
+# (Was spike/out until the spike folder was removed.)
 demo/backend/out/
 # NOT ignored, and must stay committed: the survey fixture at
 # demo/backend/data/Demo_Bedrijventerrein-main/Demo_Bedrijventerrein-main/data_Demo_Bedrijventerrein/survey_fixture_businesspark.json
