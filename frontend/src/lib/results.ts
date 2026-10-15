@@ -178,7 +178,10 @@ export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     sustainability: ["co2"],
 } as const
 
-/** Which charts each category offers, in menu order. A category with an empty list is hidden. */
+/**
+ * Which charts each category offers, listed in the order the menu shows them. The categories themselves
+ * are always in the same order, see [MODES]. A category with an empty list is hidden.
+ */
 export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
 
 /** A selection with every category filled in, which is what the menu reads. */
