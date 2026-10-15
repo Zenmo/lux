@@ -10,6 +10,20 @@
 
 export type Lang = "nl" | "en"
 
+/** A project's own strings, by language. Only the languages it has: a project with Dutch alone writes
+ *  `{ nl: … }`, and English falls back to it the way the library's own rows do. */
+export type ProjectLabels = Partial<
+    Record<Lang, Readonly<Record<string, string>>>
+>
+
+/** The project's table, set once from `LuxRenderOptions.labels` before the first render. `$state` so that
+ *  a label read through it still follows if it is ever set again. */
+export const projectLabelState = $state<{ table: ProjectLabels }>({ table: {} })
+
+export function setProjectLabelTable(table: ProjectLabels | undefined): void {
+    projectLabelState.table = table ?? {}
+}
+
 /** The offered languages, in the order the switch cycles through them. */
 export const LANGS: readonly Lang[] = ["nl", "en"]
 

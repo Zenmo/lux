@@ -10,6 +10,10 @@ export type {
     OptionContext,
 } from "./render-options"
 export type { ChartSelection } from "./results"
+// A project's own strings: the table it passes as `labels`, the label type every option takes, and the
+// reader, for a project component that has text of its own.
+export { labelText } from "./i18n/labels"
+export type { ProjectLabel, ProjectLabels } from "./i18n/labels"
 export { defaultBuildingOverlays } from "./overlays"
 export { defaultMapLayers } from "./mapLayers"
 export type { MapLayerId } from "./mapLayers"

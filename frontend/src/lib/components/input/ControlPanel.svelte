@@ -21,7 +21,7 @@
     import TypeCard from "../common/TypeCard.svelte"
     import PagerControl from "../common/PagerControl.svelte"
     import { untrack } from "svelte"
-    import { t, tf, type LabelKey } from "../../i18n/labels"
+    import { labelText, t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
     import {
         CatalogInputKind,
@@ -385,7 +385,7 @@
             const isLastPage = i + OVERRIDE_PAGE_SIZE >= entries.length
             pages.push({
                 id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
-                label: tab.label,
+                label: labelText(tab.label),
                 content: entries.slice(i, i + OVERRIDE_PAGE_SIZE),
                 localAssets: isLastPage,
             })
@@ -1021,7 +1021,7 @@
                 {#each page.content ?? [] as entry, i (entry.props?.sliderId ?? i)}
                     {@const section = entry.sectionKey
                         ? t(entry.sectionKey)
-                        : entry.sectionLabel}
+                        : entry.sectionLabel && labelText(entry.sectionLabel)}
                     {#if section}
                         <p class="z1-section" data-testid="z1-section">
                             {section}

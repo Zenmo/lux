@@ -5,16 +5,19 @@
     import {
         getControlContext,
         getLuxContext,
+        labelText,
         ElectricitySliderIds,
     } from "lux-frontend"
 
     const controlContext = getControlContext()
     const luxContext = getLuxContext()
 
+    // Keys from the demo's own label table, read with the library's reader, so this control follows the
+    // language switch like a built-in one.
     const AMBITION_LEVELS = [
-        { label: "Laag", householdPv_pct: 10, companyPv_pct: 10 },
-        { label: "Midden", householdPv_pct: 40, companyPv_pct: 35 },
-        { label: "Hoog", householdPv_pct: 80, companyPv_pct: 70 },
+        { label: "demo.pv.low", householdPv_pct: 10, companyPv_pct: 10 },
+        { label: "demo.pv.mid", householdPv_pct: 40, companyPv_pct: 35 },
+        { label: "demo.pv.high", householdPv_pct: 80, companyPv_pct: 70 },
     ]
     type AmbitionLevel = (typeof AMBITION_LEVELS)[number]
 
@@ -46,8 +49,8 @@
 </script>
 
 <div class="pv" data-testid="demo-pv-ambition">
-    <p class="pv__label">Zonne-ambitie</p>
-    <div class="pv__row" role="group" aria-label="Zonne-ambitie">
+    <p class="pv__label">{labelText("demo.pv.title")}</p>
+    <div class="pv__row" role="group" aria-label={labelText("demo.pv.title")}>
         {#each AMBITION_LEVELS as level, index (level.label)}
             <button
                 type="button"
@@ -57,7 +60,7 @@
                 disabled={controlContext.busy}
                 onclick={() => applyLevel(level)}
             >
-                {level.label}
+                {labelText(level.label)}
             </button>
         {/each}
     </div>

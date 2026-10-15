@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { ProjectLabel, ProjectLabels } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
@@ -8,6 +9,12 @@ import type { ChartSelection } from "./results"
 /** Content a project can override on top of the shared LUX layout. */
 export interface LuxRenderOptions {
     logos?: ProjectLogo[]
+    /**
+     * The project's own strings, by language, keyed however it likes: `{ nl: { "festival.tab": "Podia" },
+     * en: { "festival.tab": "Stages" } }`. Any label below takes one of these keys, one of the library's
+     * own, or plain text. The library's table stays closed, so its strings are still type-checked.
+     */
+    labels?: ProjectLabels
     /**
      * Which charts each results category offers, listed in the order the menu shows them. The categories
      * themselves are always in the same order, so which key comes first here makes no difference. An empty
@@ -68,7 +75,7 @@ export interface ProjectLogo {
 /** One custom tab for ControlPanel's Electricity tab. `icon` is accepted for forward-compatibility but not
  *  wired to any glyph yet — Electricity keeps its current icon/colour regardless. */
 export interface InputTab {
-    readonly label: string
+    readonly label: ProjectLabel
     readonly icon?: string
     /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
     readonly content: readonly ControlEntry[]
@@ -85,12 +92,12 @@ export interface ControlEntry {
     readonly component: Component<any>
     readonly props?: Record<string, unknown>
     /** A sub-heading printed above this control. */
-    readonly sectionLabel?: string
+    readonly sectionLabel?: ProjectLabel
 }
 
 /** What an entry can carry besides the component and its props. */
 export interface ControlEntryExtras {
-    readonly sectionLabel?: string
+    readonly sectionLabel?: ProjectLabel
 }
 
 /**
@@ -118,7 +125,7 @@ export function control<T extends Component<any>>(
  *  console error rather than blanking the tab. */
 export function standardControl(
     sliderId: string,
-    settings: { layout?: "auto" | "radio"; sectionLabel?: string } = {},
+    settings: { layout?: "auto" | "radio"; sectionLabel?: ProjectLabel } = {},
 ): ControlEntry {
     return control(
         StandardControl,

@@ -43,7 +43,7 @@
     import { client } from "./client.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
-    import { t, tf, type LabelKey } from "./i18n/labels"
+    import { setProjectLabelTable, t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
     import {
         type MapOverlay,
@@ -109,6 +109,7 @@
 
     let {
         logos = [],
+        labels = undefined,
         chartSelection = undefined,
         buildingOverlays = undefined,
         mapLayers = undefined,
@@ -117,6 +118,9 @@
 
     initTheme()
     initLang()
+    // Read once: the table is project data, fixed for the life of the app, and the first render
+    // already needs it.
+    setProjectLabelTable(untrack(() => labels))
     setFavicon()
 
     // Dataset picker: icon-only (factory/home/region), no visible label and no tooltip. The name lives in a

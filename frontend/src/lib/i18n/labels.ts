@@ -9,13 +9,18 @@
 // THE DUTCH COLUMN IS FROZEN for every row marked "remake": it is verbatim source text, and changing
 // it would silently break the parity claim. Translations go in the `en` column only.
 
-import { langState, setLanguage } from "./lang.svelte"
-import type { Lang } from "./lang.svelte"
+import {
+    langState,
+    projectLabelState,
+    setLanguage,
+    setProjectLabelTable,
+} from "./lang.svelte"
+import type { Lang, ProjectLabels } from "./lang.svelte"
 import { LABELS } from "./labels-data.mjs"
 
-export { LABELS }
+export { LABELS, setProjectLabelTable }
 
-export type { Lang }
+export type { Lang, ProjectLabels }
 
 /** One row of the UI-string table. Mirrors the JSDoc `LabelRow` typedef in `labels-data.mjs`. */
 export interface LabelRow {
@@ -26,6 +31,13 @@ export interface LabelRow {
 }
 
 export type LabelKey = keyof typeof LABELS
+
+/**
+ * A label a project supplies: one of the library's own keys, a key from its own `labels` table, or the
+ * text itself. `(string & {})` rather than plain `string`, which would collapse the union and lose
+ * autocomplete on the library's keys.
+ */
+export type ProjectLabel = LabelKey | (string & {})
 
 /** Switch the UI language. The state itself lives in `lang.svelte.ts` (runes need a `.svelte.ts` module). */
 export function setLang(lang: Lang): void {
@@ -72,6 +84,28 @@ export function tf(
             ? String(vars[name])
             : whole,
     )
+}
+
+/**
+ * Read a project-supplied label: its own table wins, then the library's, else the text is its own label —
+ * so a project can name a tab in both languages, reuse a library string, or just write the words.
+ *
+ * Deliberately not `t()`, which stays closed over `LabelKey` so every library string is still
+ * type-checked and the key-parity check can read the calls (tools/i18n).
+ */
+export function labelText(
+    label: ProjectLabel,
+    lang: Lang = langState.current,
+): string {
+    const own = projectLabelState.table
+    // Dutch covers a key the English column misses, as it does for the library's own rows.
+    const text = own[lang]?.[label] ?? own.nl?.[label]
+    if (text) {
+        return text
+    }
+    return Object.prototype.hasOwnProperty.call(LABELS, label)
+        ? t(label as LabelKey, lang)
+        : label
 }
 
 /**
