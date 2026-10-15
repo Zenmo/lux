@@ -50,6 +50,26 @@
     }
 </script>
 
+{#snippet comparison(r: KeyFigureRow)}
+    <!-- The difference is never colour alone: it carries its sign. -->
+    {#if r.reference}
+        <span class="kengetallen__reference">
+            {t("rc.kf.current")}
+            {r.reference}
+            {#if r.delta}<span
+                    class="kengetallen__delta"
+                    data-tone={r.deltaTone}
+                >
+                    {r.delta}
+                </span>{/if}
+        </span>
+    {:else if r.delta}
+        <span class="kengetallen__delta" data-tone={r.deltaTone}>
+            {r.delta}
+        </span>
+    {/if}
+{/snippet}
+
 {#if rows.length > 0}
     <div class="kengetallen" data-testid="rc-kf">
         {#if cards.length > 0}
@@ -63,9 +83,7 @@
                                     {r.unit}
                                 </span>{/if}
                         </span>
-                        {#if r.delta}<span class="kengetallen__delta">
-                                {r.delta}
-                            </span>{/if}
+                        {@render comparison(r)}
                     </div>
                 {/each}
             </div>
@@ -113,9 +131,7 @@
                                         {r.unit}
                                     </span>{/if}
                             </span>
-                            {#if r.delta}<span class="kengetallen__delta">
-                                    {r.delta}
-                                </span>{/if}
+                            {@render comparison(r)}
                         </div>
                     {/each}
                 </div>
@@ -199,6 +215,33 @@
         color: var(--lux-accent);
         font-variant-numeric: tabular-nums;
     }
+    /* The same figure of the current situation, with the difference behind it. */
+    .kengetallen__reference {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 6px;
+        margin-top: 2px;
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    .kengetallen__reference .kengetallen__delta {
+        margin-top: 0;
+        color: var(--lux-text-muted);
+    }
+    .kengetallen__delta[data-tone] {
+        padding: 0 6px;
+        border-radius: var(--lux-radius-sm);
+    }
+    .kengetallen__delta[data-tone="good"] {
+        color: var(--lux-success-fg);
+        background: var(--lux-success-bg);
+    }
+    .kengetallen__delta[data-tone="bad"] {
+        color: var(--lux-danger-fg);
+        background: var(--lux-danger-bg);
+    }
 
     /* ---- the fold, and the thin rows behind it ------------------------------------------------------------------ */
     .kengetallen__more {
@@ -265,5 +308,14 @@
     }
     .kengetallen__rowvalue .kengetallen__unit {
         margin-left: 4px;
+    }
+    /* In a thin row the current situation takes a line of its own, under the value. */
+    .kengetallen__row:has(.kengetallen__reference) {
+        flex-wrap: wrap;
+    }
+    .kengetallen__row .kengetallen__reference {
+        flex-basis: 100%;
+        justify-content: flex-end;
+        margin-top: 0;
     }
 </style>

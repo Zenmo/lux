@@ -112,7 +112,7 @@
     // offers must not depend on which chart happens to be on screen, so they come off `data` and not off the
     // picture's own state.
     const ecCarriers = $derived<string[]>(
-        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ""),
+        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier),
     )
     const co2Carriers = $derived<string[]>(
         (data.co2?.carriers ?? []).map((c) => c.carrier ?? ""),

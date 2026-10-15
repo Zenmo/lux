@@ -129,19 +129,8 @@ object ResultsDataMapper {
         if (dto == null) return null
         return Costs(
             tariffsAvailable = dto.tariffsAvailable ?: false,
-            energy = dto.energy?.let { energyCostsDto ->
-                EnergyCosts(
-                    carriers = energyCostsDto.carriers.map {
-                        EnergyCostCarrier(
-                            carrier = it.carrier ?: "",
-                            monthlyImport_eur = it.monthlyImport_eur?.toTypedArray() ?: emptyArray(),
-                            monthlyExport_eur = it.monthlyExport_eur?.toTypedArray() ?: emptyArray(),
-                            totalImport_eur = it.totalImport_eur,
-                            totalExport_eur = it.totalExport_eur,
-                        )
-                    }.toTypedArray(),
-                )
-            },
+            currentSituation = dto.currentSituation ?: CurrentSituation.NOT_KEPT,
+            energy = dto.energy,
             capexOpex = dto.capexOpex?.let { capexOpexDto ->
                 CapexOpex(
                     assets = capexOpexDto.assets.map {

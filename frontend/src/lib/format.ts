@@ -20,6 +20,15 @@ export const fmtPct = (v?: number | null) =>
 // Cost KPIs: whole euros with thousands separators (nl-NL uses a period for that).
 export const fmtEur = (v?: number | null) =>
     v == null ? "—" : "€ " + nl0.format(Math.round(v))
+// A difference in whole euros, with its sign in front: "+ € 1.200", "− € 300", "€ 0".
+export function fmtEurChange(v?: number | null): string {
+    if (v == null) {
+        return ""
+    }
+    const rounded = Math.round(v)
+    const sign = rounded > 0 ? "+ " : rounded < 0 ? "− " : ""
+    return sign + "€ " + nl0.format(Math.abs(rounded))
+}
 
 // Resolve a CSS custom property (e.g. '--dv-net') to its computed value — ECharts needs concrete colours,
 // and --dv-net is theme-dependent so this must be called after a theme change.

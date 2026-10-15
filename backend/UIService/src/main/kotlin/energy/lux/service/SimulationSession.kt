@@ -228,7 +228,7 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = builder.gcCostsDto(em, rapidRunData),
+            costs = builder.gcCostsDto(em, rapidRunData, builder.currentSituationOf(gridConnection)),
             assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
         )
@@ -307,7 +307,7 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = builder.modelCostsDto(em, rapidRunData),
+            costs = builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members)),
             assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             members = memberSlices(members),

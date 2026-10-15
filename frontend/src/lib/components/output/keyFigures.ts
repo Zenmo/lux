@@ -11,8 +11,12 @@ export interface KeyFigureRow {
     /** Already formatted (fmtMWh / fmt1 / fmtEur / fmtPct) — nothing downstream of this calculates. */
     value: string
     unit?: string
-    /** Difference against the Huidige situatie, sign included. Shown neutrally: the sign carries direction. */
+    /** The same figure of the Huidige situatie, already formatted. Shown on a second line. */
+    reference?: string
+    /** Difference against the Huidige situatie, sign included. */
     delta?: string
+    /** Whether that difference is good or bad for the reader. Without it the difference is shown neutrally. */
+    deltaTone?: "good" | "bad"
     /** Drawn as a card above the graph instead of as a row in the folded list. */
     featured?: boolean
 }

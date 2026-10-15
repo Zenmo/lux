@@ -1513,8 +1513,8 @@ export const LABELS = {
         en: "Use this chart to see what the selection pays for the energy it imports and earns from what it exports, which months drive the costs, and how that differs per carrier. For the costs of the grid connection itself, use Connection; for all costs of one connection together, use Total.",
     },
     "info.energyCosts.read": {
-        nl: "De drie tegels tonen de jaarlijkse importkosten, exportopbrengst en netto energiekosten. De grafiek toont hetzelfde per maand: staven voor importkosten en exportopbrengst (linkeras) en een lijn voor het netto maandresultaat (rechteras); onder nul is een netto opbrengst. Kies boven de grafiek een energiedrager, of Totaal. Import wordt berekend met de marktprijs of catalogusprijs plus energiebelasting en btw; export levert de energieprijs op zonder belasting en btw.",
-        en: "The three tiles show the yearly import costs, export revenue and net energy costs. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total. Import is priced with the market price or catalogue price plus energy tax and VAT; export earns the energy price without tax and VAT.",
+        nl: "De drie tegels tonen de jaarlijkse importkosten, exportopbrengst en netto energiekosten. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. De grafiek toont hetzelfde per maand: staven voor importkosten en exportopbrengst (linkeras) en een lijn voor het netto maandresultaat (rechteras); onder nul is een netto opbrengst. Kies boven de grafiek een energiedrager, of Totaal, en of de bedragen zonder of met btw zijn. Import wordt berekend met de marktprijs of catalogusprijs plus energiebelasting; export levert de energieprijs op zonder belasting en btw.",
+        en: "The three tiles show the yearly import costs, export revenue and net energy costs. Where the model keeps a current situation, it stands below them with the difference. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total, and whether the amounts are without or with VAT. Import is priced with the market price or catalogue price plus energy tax; export earns the energy price without tax and VAT.",
     },
     "info.capexOpex.what": {
         nl: "De investeringskosten (CAPEX) en operationele kosten (OPEX) van de energie-assets van de huidige selectie, per jaar.",
@@ -2679,6 +2679,10 @@ export const LABELS = {
     "results.costs.monthlyCaption": {
         nl: "Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras).",
         en: "Per month: import costs and export revenue (bars, left axis) and the net energy costs (line, right axis).",
+    },
+    "results.costs.noCurrentSituation": {
+        nl: "Geen vergelijking: voor deze selectie houdt het model geen huidige situatie bij.",
+        en: "No comparison: the model keeps no current situation for this selection.",
     },
     "results.capex.configure": {
         nl: "Klik hier om de CAPEX en OPEX berekening te configureren",
@@ -4401,6 +4405,14 @@ export const LABELS = {
         nl: "Verdeling",
         en: "Distribution",
     },
+    "rc.view.exclVat": {
+        nl: "Excl. btw",
+        en: "Excl. VAT",
+    },
+    "rc.view.inclVat": {
+        nl: "Incl. btw",
+        en: "Incl. VAT",
+    },
     "rc.period.peakWeekOfftake": {
         nl: "Piekweek afname",
         en: "Peak week offtake",
@@ -4635,6 +4647,10 @@ export const LABELS = {
     "rc.kf.less": {
         nl: "Zie minder",
         en: "Show less",
+    },
+    "rc.kf.current": {
+        nl: "Huidig",
+        en: "Current",
     },
     "rc.kf.imported": {
         nl: "Geïmporteerd",
