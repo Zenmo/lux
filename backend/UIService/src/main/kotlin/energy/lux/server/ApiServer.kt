@@ -7,8 +7,6 @@ import energy.lux.endpoints.CapacitySharingPostEndpoint
 import energy.lux.endpoints.CatalogEndpoint
 import energy.lux.endpoints.CompanyGetEndpoint
 import energy.lux.endpoints.CompanyPostEndpoint
-import energy.lux.endpoints.CoopGetEndpoint
-import energy.lux.endpoints.CoopPostEndpoint
 import energy.lux.endpoints.CustomGcGetEndpoint
 import energy.lux.endpoints.CustomGcPostEndpoint
 import energy.lux.endpoints.DatasetsEndpoint
@@ -18,7 +16,6 @@ import energy.lux.endpoints.FilterCoopPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioSavePostEndpoint
-import energy.lux.endpoints.ScopeEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.endpoints.ValuesEndpoint
 import energy.lux.service.SessionRegistry
@@ -100,12 +97,9 @@ fun createHandler(
                 DatasetsEndpoint(sessions).route,
                 createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ValuesEndpoint()),
-                createSessionSpecificRouteHandler(sessions, ScopeEndpoint()),
                 createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
                 createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
                 createSessionSpecificRouteHandler(sessions, AssetDataEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CoopGetEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CoopPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CompanyGetEndpoint()),
