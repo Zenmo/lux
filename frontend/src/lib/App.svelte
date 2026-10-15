@@ -2284,6 +2284,9 @@
     // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
     // own numbers (see the `busy` prop below).
     let resultsPending = $state(false)
+    // Counted up when the prices of a company change: the costs follow from them without a new year run, so
+    // the results are read again.
+    let pricesVersion = $state(0)
     // Whether the results on screen were read while an energy hub was being put together. It is noted per
     // read and kept with those results, so the heading still fits them while the next read is under way.
     let resultsOfHubInMaking = $state(false)
@@ -2340,6 +2343,8 @@
     $effect(() => {
         const payload = data
         const scope = resultsRequest
+        // A new price of a company asks for the results again.
+        void pricesVersion
         if (!payload) {
             results = null
             resultsPending = false
@@ -3679,6 +3684,7 @@
                             scopeSel = { type: "gc", id }
                         }}
                         onedit={markUnrun}
+                        onprices={() => (pricesVersion += 1)}
                         onrun={runCalculation}
                     />
                 {:else if gcAwaitingResults}

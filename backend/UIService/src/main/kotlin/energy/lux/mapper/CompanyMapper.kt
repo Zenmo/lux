@@ -93,6 +93,8 @@ object CompanyMapper {
             contractedFeedin_kW = gc.v_liveConnectionMetaData.contractedFeedinCapacity_kW,
             ownedConnections = ownedConnections(gc),
             groups = groups,
+            // The prices are an addition to the screen: they stand next to the groups, outside their count.
+            tariffs = defsOf("tariffs"),
             coverage = CompanyControlCoverage(
                 total = TOTAL_CONTROLS,
                 emitted = emitted,

@@ -32,6 +32,13 @@ public class ConnectionOwner extends Actor {
     public double v_methanePrice_eurpkWh;
     public double v_hydrogenPrice_eurpkWh;
     public double v_heatPrice_eurpkWh;
+    // The company's own prices. Empty: the standard prices of the area.
+    public Double p_ownElectricityDeliveryPrice_eurpkWh;
+    public Double p_ownElectricityFeedinPrice_eurpkWh;
+    public Double p_ownMethanePrice_eurpkWh;
+    public Double p_ownHeatPrice_eurpkWh;
+    public Double p_ownHydrogenPrice_eurpkWh;
+    public Double p_ownPetroleumFuelPrice_eurpkWh;
     public EnergyCoop p_coopParent;
     @JsonIgnore public tools.jackson.databind.node.ArrayNode p_actorContractList;
     public Actor p_electricitySupplier;

@@ -75,6 +75,7 @@
         onback,
         onpick,
         onedit,
+        onprices,
         onrun,
     }: {
         dataset: string
@@ -101,6 +102,8 @@
         onpick?: (id: string) => void
         /** a change reached the model; `key` names it, so App counts it until the next run */
         onedit?: (key: string) => void
+        /** a price of this company changed: the charts follow without a new run */
+        onprices?: () => void
         /** run the year: App's own run, the one the main screen's button does */
         onrun?: () => Promise<void> | void
     } = $props()
@@ -350,7 +353,7 @@
     /** The knobs, from the server's own numbers. */
     function syncValues(d: CompanyResponse | null) {
         const v: Record<string, number> = {}
-        for (const c of allControls(d)) {
+        for (const c of [...allControls(d), ...(d?.tariffsArray ?? [])]) {
             if (c.served && typeof c.value === "number") {
                 v[c.id] = c.value
             }
@@ -460,6 +463,28 @@
                 client.applyCompanyValue(dataset, gc, id, value),
             )
             show(gc, res.company)
+        } catch (e: unknown) {
+            await refused(gc, e)
+        }
+    }
+
+    // --- THE PRICES OF THIS COMPANY ----------------------------------------------------------------------------
+    // The server sends them next to the groups of the screen, and only the ones this company has a use for. A
+    // price is no input of the year run: a change needs no new run, so it is not counted for the run button
+    // and the charts are read again at once.
+    const tariffRows = $derived<readonly CompanyControl[]>(
+        (doc?.tariffsArray ?? []).filter((c) => c.served),
+    )
+
+    async function onPriceCommit(id: string, value: number) {
+        values = { ...values, [id]: value }
+        const gc = gcId
+        try {
+            const res = await send(() =>
+                client.applyCompanyValue(dataset, gc, id, value),
+            )
+            show(gc, res.company)
+            onprices?.()
         } catch (e: unknown) {
             await refused(gc, e)
         }
@@ -992,6 +1017,34 @@
                             {/each}
                         </TypeCard>
                     </div>
+                {/if}
+
+                <!-- TARIEVEN — the prices this company pays for its energy. Folded at the start: the four types
+             above are what the screen opens on. -->
+                {#if tariffRows.length}
+                    <section
+                        class="lux-panel fold"
+                        data-testid="company-tariffs"
+                    >
+                        {@render foldHead("tariffs", t("company.tariffs"))}
+                        {#if isOpen("tariffs")}
+                            <div class="fold__body">
+                                <div class="space-y-4">
+                                    {#each tariffRows as c (c.id)}
+                                        <CompanyControlRow
+                                            control={c}
+                                            label={labelOf(c)}
+                                            infoText={infoOf(c)}
+                                            value={values[c.id] ?? c.value ?? 0}
+                                            disabled={busy}
+                                            oninput={onControlInput}
+                                            oncommit={onPriceCommit}
+                                        />
+                                    {/each}
+                                </div>
+                            </div>
+                        {/if}
+                    </section>
                 {/if}
             </aside>
 

@@ -72,7 +72,7 @@ public class EnergyCostsChartTest {
 
     @Test
     void theAreaListsItsCarriersInAFixedOrderWithTwelveMonthsEach() {
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null, null);
 
         List<String> carriers = Arrays.stream(chart.getCarriers()).map(EnergyCostCarrier::getCarrier).toList();
         assertTrue(carriers.contains("ELECTRICITY") && carriers.contains("METHANE"), "the area uses electricity and gas");
@@ -90,12 +90,12 @@ public class EnergyCostsChartTest {
 
     @Test
     void monthsYearsAndCarriersAddUpForTheAreaAndForEveryConnection() {
-        assertAddsUp("area", EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null));
+        assertAddsUp("area", EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null, null));
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
             assertAddsUp(
                     gridConnection.p_gridConnectionID,
-                    EnergyCostsChart.of(energyModel, gridConnection.getRapidRunData(), gridConnection.v_originalRapidRunData)
+                    EnergyCostsChart.of(energyModel, gridConnection.getRapidRunData(), gridConnection.v_originalRapidRunData, null)
             );
         }
     }
@@ -103,7 +103,7 @@ public class EnergyCostsChartTest {
     /** VAT is counted on what is taken from the grid, not on what is fed back in. */
     @Test
     void withVatTheCostsAreHigherByTheVatAndTheRevenueIsTheSame() {
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null, null);
         double vat_fr = energyModel.avgc_data.economicAVGC().getVAT_energy_fr();
         assertEquals(vat_fr, chart.getVat_fr(), 0.0);
 
@@ -133,7 +133,7 @@ public class EnergyCostsChartTest {
         double price_eurpkWh = economicData.getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.METHANE);
         double tax_eurpkWh = economicData.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.METHANE, taken_kWh);
 
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, area, null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, area, null, null);
         double costs_eur = carrierOf(chart.variant(EnergyCostVat.EXCLUDING_VAT), "METHANE").getImportCosts().getScenario_eur();
 
         assertTrue(taken_kWh > 0, "the area takes gas from the grid");
@@ -164,7 +164,7 @@ public class EnergyCostsChartTest {
             }
         }
 
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, area, null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, area, null, null);
         EnergyCostAmounts electricity = carrierOf(chart.variant(EnergyCostVat.EXCLUDING_VAT), "ELECTRICITY");
 
         assertEquals(expectedCosts_eur, electricity.getImportCosts().getScenario_eur(), Math.abs(expectedCosts_eur) * ROUNDING);
@@ -173,7 +173,7 @@ public class EnergyCostsChartTest {
 
     @Test
     void withoutACurrentSituationOnlyTheScenarioIsGiven() {
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null, null);
 
         for (EnergyCostVat vat : EnergyCostVat.values()) {
             for (ComparedAmount amount : amountsOf(chart.variant(vat).getAllCarriers())) {
@@ -193,8 +193,8 @@ public class EnergyCostsChartTest {
         assertNotNull(currentSituation, "the company delivered own data, so there is a current situation");
         assertFalse(scenario == currentSituation, "the second run made new results");
 
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, scenario, currentSituation);
-        EnergyCosts ofCurrentSituation = EnergyCostsChart.of(energyModel, currentSituation, null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, scenario, currentSituation, null);
+        EnergyCosts ofCurrentSituation = EnergyCostsChart.of(energyModel, currentSituation, null, null);
 
         for (EnergyCostVat vat : EnergyCostVat.values()) {
             EnergyCostAmounts compared = chart.variant(vat).getAllCarriers();
@@ -214,7 +214,7 @@ public class EnergyCostsChartTest {
     /** The other way round: seen from the scenario, the current situation costs more. That is not good. */
     @Test
     void higherCostsAndLowerRevenueAreMarkedAsNotGood() {
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, changedCompany.v_originalRapidRunData, changedCompany.getRapidRunData());
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, changedCompany.v_originalRapidRunData, changedCompany.getRapidRunData(), null);
         EnergyCostAmounts compared = chart.variant(EnergyCostVat.EXCLUDING_VAT).getAllCarriers();
 
         assertEquals(Boolean.FALSE, compared.getImportCosts().getChangeIsFavourable());

@@ -3,6 +3,7 @@ package energy.lux.mapper
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
+import energy.lux.engine.actors.ConnectionOwner
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
@@ -226,15 +227,16 @@ class ResultsBuilder {
         costsDto(energyModel, rapidRunData, CurrentSituation.NOT_KEPT to null, connection = null, connectionChange_eurpyr = null)
 
     /**
-     * The cost charts of one connection.
+     * The cost charts of one connection. Where its company has prices of its own for energy, those count.
      */
     fun gcCostsDto(
         energyModel: EnergyModel,
         rapidRunData: J_RapidRunData,
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+        company: ConnectionOwner? = null,
     ): ModelCostsDto {
         val connection = ConnectionCostsChart.of(energyModel, rapidRunData, comparison.second)
-        return costsDto(energyModel, rapidRunData, comparison, connection, connection?.total?.change_eur)
+        return costsDto(energyModel, rapidRunData, comparison, connection, connection?.total?.change_eur, company)
     }
 
     /**
@@ -283,8 +285,9 @@ class ResultsBuilder {
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
         connection: ConnectionCosts?,
         connectionChange_eurpyr: Double?,
+        company: ConnectionOwner? = null,
     ): ModelCostsDto {
-        val energy = EnergyCostsChart.of(energyModel, rapidRunData, comparison.second)
+        val energy = EnergyCostsChart.of(energyModel, rapidRunData, comparison.second, company)
         val energyChange_eurpyr = energy.variant(EnergyCostVat.EXCLUDING_VAT).allCarriers.netCosts.change_eur
         val saving_eurpyr = if (comparison.first == CurrentSituation.COMPARED) {
             -((energyChange_eurpyr ?: 0.0) + (connectionChange_eurpyr ?: 0.0))

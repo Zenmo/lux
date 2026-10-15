@@ -51,7 +51,10 @@
     const pct = $derived(
         Math.min(100, Math.max(0, ((Number(value) - lo) / span) * 100)),
     )
-    const decimals = $derived(def.step > 0 && def.step < 1 ? 1 : 0)
+    // As many decimals as the step is written with: a step of 0.1 shows one, a step of 0.001 shows three.
+    const decimals = $derived(
+        Math.min(6, String(def.step).split(".")[1]?.length ?? 0),
+    )
     const readout = $derived(formatted(Number(value)))
 
     /** A number in Dutch notation. Without the thousands dot it is the plain number you would type. */

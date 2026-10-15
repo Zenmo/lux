@@ -2,6 +2,17 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyElectricityDeliveryPriceSlider;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyElectricityFeedinPriceSlider;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyElectricityTariffRadioButton;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyHeatPriceSlider;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyHeatTariffRadioButton;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyHydrogenPriceSlider;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyHydrogenTariffRadioButton;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyMethanePriceSlider;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyMethaneTariffRadioButton;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyPetroleumFuelPriceSlider;
+import energy.lux.uiservices.engineinterfaces.economic.companydashboard.CompanyPetroleumFuelTariffRadioButton;
 import energy.lux.uiservices.engineinterfaces.electricity.companydashboard.CompanyBatterySlider;
 import energy.lux.uiservices.engineinterfaces.electricity.companydashboard.DashboardCurtailmentCheckbox;
 import energy.lux.uiservices.engineinterfaces.electricity.companydashboard.DashboardElectricityReductionSlider;
@@ -25,6 +36,7 @@ public class CompanyInputsFactory {
         inputObjects.addAll(electricityInputs());
         inputObjects.addAll(heatInputs());
         inputObjects.addAll(mobilityInputs());
+        inputObjects.addAll(tariffInputs());
         return new CompanyInputs(inputObjects);
     }
 
@@ -78,6 +90,26 @@ public class CompanyInputsFactory {
             );
         }
         return out;
+    }
+
+    /**
+     * The prices a company can have of its own for its energy. Per carrier a choice between the standard price
+     * and an own price, with the own price behind it.
+     */
+    protected List<InputDef> tariffInputs() {
+        return List.of(
+                new CompanyElectricityTariffRadioButton().getInputDefWithDescriptions(),
+                new CompanyElectricityDeliveryPriceSlider().getInputDefWithDescriptions(),
+                new CompanyElectricityFeedinPriceSlider().getInputDefWithDescriptions(),
+                new CompanyMethaneTariffRadioButton().getInputDefWithDescriptions(),
+                new CompanyMethanePriceSlider().getInputDefWithDescriptions(),
+                new CompanyHeatTariffRadioButton().getInputDefWithDescriptions(),
+                new CompanyHeatPriceSlider().getInputDefWithDescriptions(),
+                new CompanyHydrogenTariffRadioButton().getInputDefWithDescriptions(),
+                new CompanyHydrogenPriceSlider().getInputDefWithDescriptions(),
+                new CompanyPetroleumFuelTariffRadioButton().getInputDefWithDescriptions(),
+                new CompanyPetroleumFuelPriceSlider().getInputDefWithDescriptions()
+        );
     }
 
     /**

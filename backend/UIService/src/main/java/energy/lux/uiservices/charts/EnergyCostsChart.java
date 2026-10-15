@@ -4,12 +4,14 @@ import energy.lux.dto.EnergyCostAmounts;
 import energy.lux.dto.EnergyCostCarrier;
 import energy.lux.dto.EnergyCosts;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.actors.ConnectionOwner;
 import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.utils.LUXMath;
+import energy.lux.uiservices.engineinterfaces.economic.CompanyTariffUtil;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,16 +50,24 @@ public final class EnergyCostsChart {
     /**
      * The chart of a scope with year results of its own: the area, a connection or a group of connections.
      * The current situation is left out when there is none to compare with.
+     *
+     * @param company the company whose own prices count, for the chart of one connection. Null for the
+     *     standard prices of the area
      */
-    public static EnergyCosts of(EnergyModel energyModel, J_RapidRunData scenario, J_RapidRunData currentSituation) {
+    public static EnergyCosts of(
+            EnergyModel energyModel,
+            J_RapidRunData scenario,
+            J_RapidRunData currentSituation,
+            ConnectionOwner company
+    ) {
         // A carrier that only the current situation uses is listed too, so the comparison is complete.
         List<EnergyCostCarrier> carriers = new ArrayList<>();
         for (OL_EnergyCarriers carrier : CARRIER_ORDER) {
             if (!hasCosts(scenario, carrier) && !hasCosts(currentSituation, carrier)) {
                 continue;
             }
-            CarrierMonths months = monthsOf(energyModel, scenario, carrier);
-            CarrierMonths current = currentSituation == null ? null : monthsOf(energyModel, currentSituation, carrier);
+            CarrierMonths months = monthsOf(energyModel, scenario, carrier, company);
+            CarrierMonths current = currentSituation == null ? null : monthsOf(energyModel, currentSituation, carrier, company);
             carriers.add(
                     new EnergyCostCarrier(
                             carrier.toString(),
@@ -95,9 +105,14 @@ public final class EnergyCostsChart {
      *
      * <p>Energy taken from the grid costs the price of the carrier plus energy tax. Energy fed back in earns
      * the price of the carrier. The price of electricity changes through the year, that of the other carriers
-     * is fixed.
+     * is fixed. A company with a price of its own pays and earns that price.
      */
-    private static CarrierMonths monthsOf(EnergyModel energyModel, J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
+    private static CarrierMonths monthsOf(
+            EnergyModel energyModel,
+            J_RapidRunData rapidRunData,
+            OL_EnergyCarriers carrier,
+            ConnectionOwner company
+    ) {
         double[] importCosts_eur = new double[MONTHS_PER_YEAR];
         double[] exportRevenue_eur = new double[MONTHS_PER_YEAR];
         if (!hasCosts(rapidRunData, carrier)) {
@@ -110,6 +125,8 @@ public final class EnergyCostsChart {
         double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
         J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
         double price_eurpkWh = economicData.getAvgCostOfEnergyCarrier_eurpkWh(carrier);
+        Double ownPrice_eurpkWh = CompanyTariffUtil.ownPrice_eurpkWh(company, carrier);
+        Double ownFeedinPrice_eurpkWh = CompanyTariffUtil.ownFeedinPrice_eurpkWh(company, carrier);
         double[] taken_kWh = new double[MONTHS_PER_YEAR];
 
         // The month the run starts in.
@@ -138,10 +155,12 @@ public final class EnergyCostsChart {
                 price_eurpkWh = energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue(time_h % HOURS_PER_YEAR) / 1000.0;
             }
             if (balance_kW[step] > 0.0) {
-                importCosts_eur[month] += price_eurpkWh * balance_kW[step] * timeStep_h;
+                double deliveryPrice_eurpkWh = ownPrice_eurpkWh != null ? ownPrice_eurpkWh : price_eurpkWh;
+                importCosts_eur[month] += deliveryPrice_eurpkWh * balance_kW[step] * timeStep_h;
                 taken_kWh[month] += balance_kW[step] * timeStep_h;
             } else {
-                exportRevenue_eur[month] += price_eurpkWh * -balance_kW[step] * timeStep_h;
+                double feedinPrice_eurpkWh = ownFeedinPrice_eurpkWh != null ? ownFeedinPrice_eurpkWh : price_eurpkWh;
+                exportRevenue_eur[month] += feedinPrice_eurpkWh * -balance_kW[step] * timeStep_h;
             }
         }
         // The energy tax per kWh follows from how much is taken from the grid over the whole year, so it is added

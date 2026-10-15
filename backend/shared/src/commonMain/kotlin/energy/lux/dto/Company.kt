@@ -28,12 +28,16 @@ data class CompanyResponse(
     val ownedConnections: List<CompanyOwnedConnection> = emptyList(),
     val groups: List<CompanyControlGroup> = emptyList(),
     val coverage: CompanyControlCoverage = CompanyControlCoverage(),
+    val tariffs: List<CompanyControl> = emptyList(),
 ) {
     /** JS interop */
     val ownedConnectionsArray get() = ownedConnections.toTypedArray()
 
     /** JS interop */
     val groupsArray get() = groups.toTypedArray()
+
+    /** JS interop */
+    val tariffsArray get() = tariffs.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }

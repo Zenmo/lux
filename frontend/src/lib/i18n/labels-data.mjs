@@ -3220,6 +3220,10 @@ export const LABELS = {
         nl: "Transport",
         en: "Transport",
     },
+    "company.tariffs": {
+        nl: "Tarieven",
+        en: "Tariffs",
+    },
     "company.stack.connection": {
         nl: "Aansluiting",
         en: "Connection",

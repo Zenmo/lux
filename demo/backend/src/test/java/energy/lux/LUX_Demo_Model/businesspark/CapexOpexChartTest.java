@@ -245,7 +245,8 @@ public class CapexOpexChartTest {
         ModelCostsDto costs = new ResultsBuilder().gcCostsDto(
                 energyModel,
                 changedCompany.getRapidRunData(),
-                new Pair<>(CurrentSituation.COMPARED, changedCompany.v_originalRapidRunData)
+                new Pair<>(CurrentSituation.COMPARED, changedCompany.v_originalRapidRunData),
+                changedCompany.p_owner
         );
         double energyChange_eurpyr = costs.getEnergy().variant(EnergyCostVat.EXCLUDING_VAT).getAllCarriers().getNetCosts().getChange_eur();
         double connectionChange_eurpyr = costs.getConnection().getTotal().getChange_eur();
