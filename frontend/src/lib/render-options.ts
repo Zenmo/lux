@@ -42,7 +42,7 @@ export type Provider<T> = T | ((context: OptionContext) => T)
 /**
  * What an option is resolved against.
  *
- * Deliberately less than the full context a control gets. Slider values and results change on every run,
+ * Deliberately less than the whole context in luxContext.ts. Slider values and results change on every run,
  * so an option that could read them would rebuild the menus while a slider is still being dragged.
  */
 export interface OptionContext {
