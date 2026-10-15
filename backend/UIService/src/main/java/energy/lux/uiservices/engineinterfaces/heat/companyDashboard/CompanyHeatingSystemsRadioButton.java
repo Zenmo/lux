@@ -8,6 +8,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 
@@ -60,7 +61,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 HEATING_LABELS,
                 List.of(HEATING_CUSTOM),
                 WHY_HEATING_CUSTOM
-        );
+        ).withShown((m, gcs) -> hasHeatingOption(getSingle(gcs)));
     }
 
     // Reader
@@ -69,8 +70,17 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         return HEATING_LABELS.indexOf(HEATING_LABELS_MAP.get(heatingType));
     }
 
+    // Whether the company's heating is one of the options. A company without heating has nothing to choose here.
+    private static boolean hasHeatingOption(GridConnection gc) {
+        return HEATING_LABELS_MAP.containsKey(gc.f_getCurrentHeatingType());
+    }
+
     // Effect
     public static void setCompanyHeatingTypeFromLabelIndex(EnergyModel em, double v, GridConnection gc) {
+        if (!hasHeatingOption(gc)) {
+            throw new IllegalArgumentException(
+                    "Dit bedrijf heeft geen verwarming, dus er is geen verwarmingssysteem om te vervangen.");
+        }
         if ((v % 1) != 0) {
             throw new IllegalArgumentException("value for setCompanyHeatingType should be an integer");
         }
@@ -85,6 +95,12 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 .map(Map.Entry::getKey)
                 .findFirst()
                 .orElseThrow();
+
+        // A new heating system is sized on the company's heat demand, so a company without one keeps its heating.
+        if (selectedHeatingType != gc.f_getCurrentHeatingType() && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
+            throw new IllegalArgumentException("Dit bedrijf heeft geen eigen warmtevraag in het model, dus er kan"
+                    + " geen ander verwarmingssysteem gekozen worden.");
+        }
 
         setCompanyHeatingType(em, gc, selectedHeatingType);
     }

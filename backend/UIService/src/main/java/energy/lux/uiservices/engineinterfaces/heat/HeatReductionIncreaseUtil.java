@@ -41,4 +41,13 @@ public class HeatReductionIncreaseUtil {
             }
         }
     }
+
+    public static boolean hasHeatDemand(GridConnection gc) {
+        for (J_EAProfile p : gc.c_profileAssets) {
+            if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

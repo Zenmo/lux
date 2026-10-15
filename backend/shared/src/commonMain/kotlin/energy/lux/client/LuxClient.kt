@@ -399,10 +399,17 @@ abstract class LuxClient<T : AssetDataResult>(
             contentType(ContentType.Application.Json)
             setBody(request.toJsonString())
         }
+        // A refused change carries its reason, which the company screen shows.
+        val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
+            val error = try {
+                json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+            } catch (_: Exception) {
+                null
+            }
+            throw Exception(error ?: "HTTP error! status: ${response.status}")
         }
-        return json.decodeFromString(CompanyUpdateResponse.serializer(), response.bodyAsText())
+        return json.decodeFromString(CompanyUpdateResponse.serializer(), text)
     }
 
     /**

@@ -426,6 +426,32 @@ class ClientRoundTripTest {
             server.stop()
         }
     }
+
+    /** A refused company change reaches the caller with the server's reason, so the screen can say why. */
+    @Test
+    fun ktorClientPassesOnTheReasonOfARefusedCompanyValue() {
+        val reason = "Dit bedrijf heeft geen verwarming, dus er is geen verwarmingssysteem om te vervangen."
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(
+            base.em, base.catalog, base.dataset, base.label,
+        ) {
+            override fun updateCompany(request: CompanyRequest): CompanyUpdateResponse {
+                throw IllegalArgumentException(reason)
+            }
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val refused = runCatching {
+                await { client.applyCompanyValue("businesspark", "GC-1", "rb_heatingTypePrivateUI", 0.0) }
+            }.exceptionOrNull()
+
+            assertEquals(reason, refused?.message)
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
 }
 
 private fun <T> await(block: suspend () -> T): T {
