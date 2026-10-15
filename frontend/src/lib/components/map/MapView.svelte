@@ -1996,8 +1996,8 @@
     // /geo.parkingSpaces and the style guide decides the colour — five classes: the three named ones plus
     // two folded silently into "private".
     //
-    // Buildings colour on the SAME scale, from `eigenOprit` (Buildings sheet, column `private_parking`) —
-    // see lib/overlays.ts parkingOrdinalOfBuilding. One legend, two kinds of object; that building half
+    // Buildings colour on the SAME scale, with the parking kind the server works out from the Buildings
+    // sheet's `private_parking` column. One legend, two kinds of object; that building half
     // flows through `overlayPaint.ranks`, same as every other layer.
     //
     // Only visible under this map layer — without it there are no shapes, no legend, no colour without an
