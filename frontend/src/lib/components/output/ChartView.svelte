@@ -100,7 +100,6 @@
         pinnedXWindow,
         type WeekSlice,
         type TotalsCarrier,
-        type CostsData,
         type MemberSeries,
     } from "../../charts.js"
     import {
@@ -147,9 +146,12 @@
     } from "../../resultsData"
     import type { ResultsView } from "../../resultsUi"
     import type {
+        CapexOpexPayback,
         ComparedAmount,
         ConnectionCostPart,
+        Costs,
         GridConnectionSummary,
+        TotalCostPart,
     } from "lux-shared"
     import { CapexOpexAssetType } from "lux-shared"
 
@@ -671,7 +673,9 @@
     // payload already carries them, because the whole column is one read per scope. When the scope cannot
     // produce them the `scope` block says so and the chart row strikes them through, so reaching this code
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
-    const gcCosts = $derived<CostsData | null>(data.costs ?? null)
+    const gcCosts = $derived<Costs | null>(data.costs ?? null)
+    // The total costs follow from the other three cost charts and the ticked asset types.
+    const totalCosts = $derived(gcCosts?.total(tickedAssets) ?? null)
 
     // The direction of the group contract the view picked.
     const groupContract = $derived(
@@ -791,6 +795,60 @@
                       ? "good"
                       : "bad",
         }
+    }
+    /**
+     * When the investment the scenario adds is earned back, and what it returns. Each figure says behind its
+     * info icon which amounts it follows from.
+     */
+    function paybackRows(
+        payback: CapexOpexPayback,
+        lifetime_yr: number | null | undefined,
+    ): KeyFigureRow[] {
+        const numbers = {
+            investment: fmtEur(payback.addedInvestment_eur),
+            saving: fmtEur(payback.savingPerYear_eurpyr),
+            years: fmt1(payback.paybackTime_yr),
+            lifetime: fmt0(lifetime_yr),
+        }
+        return [
+            {
+                label: t("results.capex.payback"),
+                value: fmt1(payback.paybackTime_yr),
+                unit:
+                    payback.paybackTime_yr == null
+                        ? undefined
+                        : t("results.unit.year"),
+                info: tf(
+                    payback.paybackTime_yr == null
+                        ? "info.capex.notEarnedBack"
+                        : "info.capex.payback",
+                    numbers,
+                ),
+                featured: true,
+            },
+            {
+                label: t("results.capex.returnPerYear"),
+                value: fmtPct(payback.returnPerYear_fr),
+                info: tf("info.capex.returnPerYear", numbers),
+                featured: true,
+            },
+            {
+                label: t("results.capex.returnOverLifetime"),
+                value: fmtPct(payback.returnOverLifetime_fr),
+                info: tf("info.capex.returnOverLifetime", numbers),
+            },
+            {
+                label: t("results.capex.addedInvestment"),
+                value: fmtEur(payback.addedInvestment_eur),
+                info: t("info.capex.addedInvestment"),
+            },
+            {
+                label: t("results.capex.savingPerYear"),
+                value: fmtEur(payback.savingPerYear_eurpyr),
+                unit: t("results.unit.perYear"),
+                info: t("info.capex.savingPerYear"),
+            },
+        ]
     }
     const kfRows = $derived.by<KeyFigureRow[]>(() => {
         const c = sel.chart
@@ -937,48 +995,8 @@
                 },
             ]
             if (capexPayback) {
-                // Each figure says behind its info icon which amounts it follows from.
-                const numbers = {
-                    investment: fmtEur(capexPayback.addedInvestment_eur),
-                    saving: fmtEur(capexPayback.savingPerYear_eurpyr),
-                    years: fmt1(capexPayback.paybackTime_yr),
-                    lifetime: fmt0(capexAmounts.lifetime_yr),
-                }
                 rows.push(
-                    {
-                        label: t("results.capex.payback"),
-                        value: fmt1(capexPayback.paybackTime_yr),
-                        unit: years,
-                        info: tf(
-                            capexPayback.paybackTime_yr == null
-                                ? "info.capex.notEarnedBack"
-                                : "info.capex.payback",
-                            numbers,
-                        ),
-                        featured: true,
-                    },
-                    {
-                        label: t("results.capex.returnPerYear"),
-                        value: fmtPct(capexPayback.returnPerYear_fr),
-                        info: tf("info.capex.returnPerYear", numbers),
-                        featured: true,
-                    },
-                    {
-                        label: t("results.capex.returnOverLifetime"),
-                        value: fmtPct(capexPayback.returnOverLifetime_fr),
-                        info: tf("info.capex.returnOverLifetime", numbers),
-                    },
-                    {
-                        label: t("results.capex.addedInvestment"),
-                        value: fmtEur(capexPayback.addedInvestment_eur),
-                        info: t("info.capex.addedInvestment"),
-                    },
-                    {
-                        label: t("results.capex.savingPerYear"),
-                        value: fmtEur(capexPayback.savingPerYear_eurpyr),
-                        unit: perYear,
-                        info: t("info.capex.savingPerYear"),
-                    },
+                    ...paybackRows(capexPayback, capexAmounts.lifetime_yr),
                 )
             }
             rows.push(
@@ -1043,34 +1061,42 @@
             }
             return rows
         }
-        if (c === "totalCosts" && gcCosts?.total) {
-            const tc = gcCosts.total
-            return [
-                {
-                    label: t("chart.totalCosts.energy"),
-                    value: fmtEur(tc.energy_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("common.gridConnectionCosts"),
-                    value: fmtEur(tc.connection_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: "CAPEX & OPEX",
-                    value: fmtEur(tc.capexOpex_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
+        if (c === "totalCosts" && totalCosts) {
+            const tc = totalCosts
+            const partRow = (
+                part: TotalCostPart["name"],
+                label: string,
+            ): KeyFigureRow => ({
+                label,
+                ...comparedEur(
+                    tc.parts.find((candidate) => candidate.part.name === part)
+                        ?.amount,
+                ),
+                unit: t("results.unit.perYear"),
+                featured: true,
+            })
+            const rows: KeyFigureRow[] = [
+                partRow("ENERGY", t("chart.totalCosts.energy")),
+                partRow("CONNECTION", t("common.gridConnectionCosts")),
+                partRow("CAPEX_AND_OPEX", "CAPEX & OPEX"),
                 {
                     label: t("common.totalCosts"),
-                    value: fmtEur(tc.total_eurpyr),
+                    ...comparedEur(tc.total),
                     unit: t("results.unit.perYear"),
                     featured: true,
                 },
             ]
+            const payback = data.costs?.capexOpex?.payback(tickedAssets)
+            if (payback) {
+                rows.push(
+                    ...paybackRows(
+                        payback,
+                        data.costs?.capexOpex?.tickedAssets(tickedAssets)
+                            .lifetime_yr,
+                    ),
+                )
+            }
+            return rows
         }
         return []
     })
@@ -2512,11 +2538,7 @@
                     {:else if scopeDead.has(sel.chart)}
                         <div class="rc-empty">
                             <p class="rc-empty__title">
-                                {t(
-                                    sel.chart === "totalCosts"
-                                        ? "results.conn.needGcTitle"
-                                        : "results.conn.needGcOrHubTitle",
-                                )}
+                                {t("results.conn.needGcOrHubTitle")}
                             </p>
                             <p class="rc-empty__note">
                                 {tf("results.conn.needGcNote", {
@@ -2528,7 +2550,7 @@
                                 })}
                             </p>
                         </div>
-                    {:else if !gcCosts || (sel.chart === "connectionCosts" ? !gcCosts.connection : !gcCosts.total)}
+                    {:else if !gcCosts || (sel.chart === "connectionCosts" ? !gcCosts.connection : !totalCosts)}
                         {#if scopeKind === "coop"}
                             <div class="rc-empty">
                                 <p class="rc-empty__title">
@@ -2559,12 +2581,14 @@
                             />
                         {/if}
                     {:else}
-                        <p class="rc-note">
-                            {t("results.conn.gcLabel")}
-                            <span class="rc-strong">{scopeId}</span>
-                        </p>
+                        {#if scopeKind === "gc"}
+                            <p class="rc-note">
+                                {t("results.conn.gcLabel")}
+                                <span class="rc-strong">{scopeId}</span>
+                            </p>
+                        {/if}
                         <ChartPanel
-                            build={() => totalCostsOption(gcCosts?.total)}
+                            build={() => totalCostsOption(totalCosts)}
                             height={chartH("totalCosts")}
                             label={`${t("common.totalCosts")} ${scopeId}`}
                         />

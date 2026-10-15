@@ -298,7 +298,7 @@ constructor(
     /**
      * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
      * paths so the two cannot drift — they differ only in who owns the coop's lifetime. Only the coop of an
-     * energy hub has connection costs: those with a group contract.
+     * energy hub has connection costs, those with a group contract, and with them total costs.
      */
     private fun resultsOfCoop(
         scope: ResultsScope.CoopScope,

@@ -146,7 +146,7 @@ sealed interface ResultsScope {
             is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
             // Only the group of an energy hub has a group contract to charge connection costs on.
             is CoopScope -> if (energyHub) {
-                arrayOf("totalCosts", "gridConnections", "gridNodes", "buildings")
+                arrayOf("gridConnections", "gridNodes", "buildings")
             } else {
                 arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes", "buildings")
             }
@@ -618,6 +618,14 @@ data class CapexOpexAsset(
     val costsPerYear_eurpyr: Double?
         get() = if (lifetime_yr == null) null else (investment_eur / lifetime_yr + opexPerYear_eurpyr).finiteOrNull()
 
+    /** The same for the current situation, when there is one. */
+    val currentSituationCostsPerYear_eurpyr: Double?
+        get() = if (lifetime_yr == null || currentSituationInvestment_eur == null || currentSituationOpexPerYear_eurpyr == null) {
+            null
+        } else {
+            (currentSituationInvestment_eur / lifetime_yr + currentSituationOpexPerYear_eurpyr).finiteOrNull()
+        }
+
     val amounts: CapexOpexAmounts
         get() = CapexOpexAmounts(
             lifetime_yr,
@@ -654,7 +662,17 @@ data class CapexOpex(
                 if (compared) chosen.sumOf { it.currentSituationOpexPerYear_eurpyr ?: 0.0 } else null,
                 higherIsBetter = false,
             ),
+            costsPerYear(ticked).scenario_eur,
+        )
+    }
+
+    /** The costs of a year of the ticked asset types, every investment spread over the lifetime of its type. */
+    fun costsPerYear(ticked: Array<CapexOpexAssetType>): ComparedAmount {
+        val chosen = assets.filter { ticked.contains(it.asset) }
+        return ComparedAmount(
             chosen.sumOf { it.costsPerYear_eurpyr ?: 0.0 },
+            if (savingOnEnergyAndConnection_eurpyr == null) null else chosen.sumOf { it.currentSituationCostsPerYear_eurpyr ?: 0.0 },
+            higherIsBetter = false,
         )
     }
 
@@ -762,22 +780,44 @@ data class ConnectionCosts(
         }
 }
 
-/** ChartTotalCosts — the three yearly posts plus their sum. GRIDCONNECTION scope only. */
 @JsExport
 @Serializable
-data class TotalCosts(
-    val energy_eurpyr: Double? = null,
-    val connection_eurpyr: Double? = null,
-    val capexOpex_eurpyr: Double? = null,
-    val total_eurpyr: Double? = null,
+enum class TotalCostPart {
+    ENERGY,
+    CONNECTION,
+    CAPEX_AND_OPEX,
+}
+
+/** One cost part of the total costs chart. Not sent: [Costs.total] makes it. */
+@JsExport
+class TotalCostPartAmounts(
+    val part: TotalCostPart,
+    val amount: ComparedAmount,
 )
+
+/** The total costs of a year, built from the numbers of the other three cost charts. Not sent. */
+@JsExport
+class TotalCosts(
+    val parts: Array<TotalCostPartAmounts>,
+) {
+    /** All cost parts together, and the same for the current situation when every part has one. */
+    val total: ComparedAmount
+        get() {
+            val currentAmounts = parts.mapNotNull { it.amount.currentSituation_eur }
+            return ComparedAmount(
+                parts.sumOf { it.amount.scenario_eur ?: 0.0 },
+                if (currentAmounts.size < parts.size) null else currentAmounts.sum(),
+                higherIsBetter = false,
+            )
+        }
+}
 
 /**
  * The cost block of a scope. `tariffsAvailable` is false where the project has no grid-operator tariff engine.
  *
  * `energy` and `capexOpex` exist at every scope. [connection] exists for one connection and for the group of
- * an energy hub, [total] for one connection only. They are null everywhere else and the scope block names
- * them in `notApplicable`.
+ * an energy hub, and so does the total costs chart, which follows from the other three. Both are absent
+ * everywhere else, and the scope block names them in `notApplicable`.
  */
 @JsExport
 @Serializable
@@ -787,8 +827,36 @@ data class Costs(
     val energy: EnergyCosts? = null,
     val capexOpex: CapexOpex? = null,
     val connection: ConnectionCosts? = null,
-    val total: TotalCosts? = null,
-)
+) {
+    /**
+     * The total costs chart: energy without btw, the connection, and the ticked asset types with every
+     * investment spread over its lifetime. Null where there are no connection costs. Next to them stands the
+     * current situation when the connection costs have one.
+     */
+    fun total(ticked: Array<CapexOpexAssetType>): TotalCosts? {
+        val connectionAmount = connection?.total ?: return null
+        val connection_eurpyr = connectionAmount.scenario_eur ?: return null
+        val compared = connectionAmount.currentSituation_eur != null
+        val energyAmount = energy?.variant(EnergyCostVat.EXCLUDING_VAT)?.allCarriers?.netCosts
+        val assetsAmount = capexOpex?.costsPerYear(ticked)
+        return TotalCosts(
+            arrayOf(
+                TotalCostPartAmounts(
+                    TotalCostPart.ENERGY,
+                    ComparedAmount(energyAmount?.scenario_eur ?: 0.0, energyAmount?.currentSituation_eur.takeIf { compared }, higherIsBetter = false),
+                ),
+                TotalCostPartAmounts(
+                    TotalCostPart.CONNECTION,
+                    ComparedAmount(connection_eurpyr, connectionAmount.currentSituation_eur, higherIsBetter = false),
+                ),
+                TotalCostPartAmounts(
+                    TotalCostPart.CAPEX_AND_OPEX,
+                    ComparedAmount(assetsAmount?.scenario_eur ?: 0.0, assetsAmount?.currentSituation_eur.takeIf { compared }, higherIsBetter = false),
+                ),
+            ),
+        )
+    }
+}
 
 /** ChartProfielen's per-device breakdown: the engine's own flow-category name plus the year total. */
 @JsExport

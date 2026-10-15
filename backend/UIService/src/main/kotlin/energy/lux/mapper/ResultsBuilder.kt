@@ -234,8 +234,7 @@ class ResultsBuilder {
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
     ): ModelCostsDto {
         val connection = ConnectionCostsChart.of(energyModel, rapidRunData, comparison.second)
-        val costs = costsDto(energyModel, rapidRunData, comparison, connection, connection?.total?.change_eur)
-        return costs.copy(total = totalCostsDto(connection, costs.energy, costs.capexOpex))
+        return costsDto(energyModel, rapidRunData, comparison, connection, connection?.total?.change_eur)
     }
 
     /**
@@ -275,7 +274,8 @@ class ResultsBuilder {
 
     /**
      * The cost charts of one scope. The CAPEX and OPEX chart needs what the scenario saves on energy and
-     * connection costs, so those two come first.
+     * connection costs, so those two come first. The total costs chart is worked out where it is read, from
+     * the numbers of these three.
      */
     private fun costsDto(
         energyModel: EnergyModel,
@@ -297,23 +297,6 @@ class ResultsBuilder {
             energy = energy,
             capexOpex = CapexOpexChart.of(energyModel, rapidRunData, comparison.second, saving_eurpyr),
             connection = connection,
-            total = null,
-        )
-    }
-
-    /**
-     * The total costs of one connection: energy with btw, connection, and every asset type with its investment
-     * spread over its lifetime.
-     */
-    fun totalCostsDto(connection: ConnectionCosts?, energy: EnergyCosts?, capexOpex: CapexOpex?): TotalCostsDto? {
-        val connection_eurpyr = connection?.total?.scenario_eur ?: return null
-        val energy_eurpyr = energy?.variant(EnergyCostVat.INCLUDING_VAT)?.allCarriers?.netCosts?.scenario_eur ?: 0.0
-        val capexOpex_eurpyr = capexOpex?.tickedAssets(CapexOpexAssetType.entries.toTypedArray())?.costsPerYear_eurpyr ?: 0.0
-        return TotalCostsDto(
-            energy_eurpyr = finiteOrNull(energy_eurpyr),
-            connection_eurpyr = finiteOrNull(connection_eurpyr),
-            capexOpex_eurpyr = finiteOrNull(capexOpex_eurpyr),
-            total_eurpyr = finiteOrNull(energy_eurpyr + connection_eurpyr + capexOpex_eurpyr),
         )
     }
 

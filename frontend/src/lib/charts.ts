@@ -8,10 +8,8 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
-    CapexOpex,
     ConnectionCostPart,
     ConnectionCosts,
-    CurrentSituation,
     EnergyCostAmounts,
     EnergyCosts,
     EnergyCostVariant,
@@ -21,6 +19,8 @@ import type {
     LoadDurationCurveChart,
     LoadDurationCurvePeriod,
     LoadDurationCurvePeriodGrouped,
+    TotalCostPart,
+    TotalCosts,
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 import { EnergyCostVat } from "lux-shared"
@@ -81,24 +81,6 @@ export interface Co2Data {
 }
 /** ChartCO2's carrier selection: an enum name, or 'Totaal' for all carriers together. */
 export type Co2Selection = string
-// ---- cost payload shapes ----------------------------------------------------------------------------
-/** The three yearly cost totals, plus their sum. */
-export interface TotalCostsData {
-    energy_eurpyr?: number | null
-    connection_eurpyr?: number | null
-    capexOpex_eurpyr?: number | null
-    total_eurpyr?: number | null
-}
-/** The costs block: model-scope carries energy + capexOpex; per-connection also carries connection + total. */
-export interface CostsData {
-    tariffsAvailable?: boolean
-    currentSituation?: CurrentSituation
-    energy?: EnergyCosts | null
-    capexOpex?: CapexOpex | null
-    connection?: ConnectionCosts | null
-    total?: TotalCostsData | null
-}
-
 // ---- Type scale and font, read from the design tokens -----------------------------------------------------
 // ECharts draws to a canvas and cannot read CSS custom properties, so tokens are resolved here at build time,
 // the same way every colour in this file is (cssVar). Chart text is never smaller than --lux-text-xs and
@@ -2001,66 +1983,82 @@ export function connectionCostsOption(
     }
 }
 
-// Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
-export function totalCostsOption(total: TotalCostsData | undefined | null) {
-    const totalSafe = total || {}
-    const slices: Array<[string, number | null | undefined, string]> = [
-        [t("chart.totalCosts.energy"), totalSafe.energy_eurpyr, "--dv-cat-1"],
-        [
-            t("common.gridConnectionCosts"),
-            totalSafe.connection_eurpyr,
-            "--dv-cat-6",
-        ],
-        ["CAPEX & OPEX", totalSafe.capexOpex_eurpyr, "--dv-cat-4"],
-    ]
-    const data = slices.map(([name, value, token], i) => ({
-        name,
-        value: Math.round(value ?? 0),
-        itemStyle: { color: cssVar(token), decal: decal(i) },
-    }))
+/** The three cost parts of the total costs chart, from the bottom of a bar to its top. */
+const TOTAL_COST_PARTS: ReadonlyArray<{
+    part: TotalCostPart["name"]
+    name: () => string
+    token: string
+}> = [
+    {
+        part: "ENERGY",
+        name: () => t("chart.totalCosts.energy"),
+        token: "--dv-cat-1",
+    },
+    {
+        part: "CONNECTION",
+        name: () => t("common.gridConnectionCosts"),
+        token: "--dv-cat-6",
+    },
+    { part: "CAPEX_AND_OPEX", name: () => "CAPEX & OPEX", token: "--dv-cat-4" },
+]
+
+// The total costs of a year as two bars: the current situation next to the scenario, each built from the three
+// cost parts. Without a current situation only the scenario is drawn.
+export function totalCostsOption(total: TotalCosts | undefined | null) {
+    const compared = total?.total.currentSituation_eur != null
+    const barNames = compared
+        ? [seriesName.currentSituation(), seriesName.scenario()]
+        : [seriesName.scenario()]
+    const amountsOf = (part: TotalCostPart["name"]): number[] => {
+        const amount = total?.parts.find(
+            (candidate) => candidate.part.name === part,
+        )?.amount
+        const scenario = Math.round(amount?.scenario_eur ?? 0)
+        return compared
+            ? [Math.round(amount?.currentSituation_eur ?? 0), scenario]
+            : [scenario]
+    }
+    const faint = cssVar("--lux-text-faint")
+    const whole = (value: number) =>
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    // Every amount in this chart is an amount per year, and the axis and the tooltip say so.
+    const perYear = t("results.unit.perYear")
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        tooltip: {
-            trigger: "item",
-            backgroundColor: cssVar("--lux-overlay"),
-            borderColor: cssVar("--lux-border-strong"),
-            textStyle: {
-                color: cssVar("--lux-text"),
-                fontSize: chartFontSize(),
-            },
-            formatter: (point: {
-                name?: string
-                value?: number
-                percent?: number
-            }) =>
-                tf("chart.pie.tooltip", {
-                    name: point.name ?? "",
-                    value: (point.value ?? 0).toLocaleString("nl-NL"),
-                    pct: point.percent ?? 0,
-                }),
+        grid: { left: withNameRoom(64), right: 16, top: 44, bottom: 26 },
+        legend: {
+            top: 0,
+            textStyle: { color: faint, fontSize: chartFontSize() },
         },
-        series: [
-            {
-                type: "pie",
-                radius: ["38%", "72%"],
-                center: ["50%", "52%"],
-                label: {
-                    color: cssVar("--lux-text"),
-                    fontSize: chartFontSize(),
-                    formatter: (point: { name?: string; percent?: number }) =>
-                        `${point.name} ${point.percent ?? 0}%`,
-                },
-                labelLine: {
-                    lineStyle: { color: cssVar("--lux-border-strong") },
-                },
-                itemStyle: {
-                    borderColor: cssVar("--lux-surface"),
-                    borderWidth: 1.5,
-                },
-                data,
+        tooltip: {
+            ...tooltipBase(),
+            valueFormatter: (value: number) => `€ ${whole(value)} ${perYear}`,
+        },
+        xAxis: {
+            type: "category",
+            data: barNames,
+            ...axisBase(),
+            splitLine: { show: false },
+        },
+        yAxis: {
+            type: "value",
+            ...yUnit(`€${perYear}`, 64),
+            ...axisBase(),
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (value: number) => whole(value),
             },
-        ],
+        },
+        series: TOTAL_COST_PARTS.map(({ part, name, token }, index) => ({
+            name: name(),
+            type: "bar",
+            stack: "kosten",
+            data: amountsOf(part),
+            itemStyle: { color: cssVar(token), decal: decal(index) },
+            barMaxWidth: 72,
+        })),
     }
 }
 

@@ -257,12 +257,6 @@ public class CapexOpexChartTest {
                 costs.getCapexOpex().payback(ALL_ASSETS).getSavingPerYear_eurpyr(),
                 "saving per year"
         );
-        // The total costs count every asset type.
-        assertClose(
-                costs.getCapexOpex().tickedAssets(ALL_ASSETS).getCostsPerYear_eurpyr(),
-                costs.getTotal().getCapexOpex_eurpyr(),
-                "assets in the total costs"
-        );
     }
 
     /** The costs of each year: the investment at the start, the running costs after it, and all of it added up. */

@@ -92,22 +92,12 @@ data class Co2Dto(
 
 @JsExport
 @Serializable
-data class TotalCostsDto(
-    val energy_eurpyr: Double? = null,
-    val connection_eurpyr: Double? = null,
-    val capexOpex_eurpyr: Double? = null,
-    val total_eurpyr: Double? = null,
-)
-
-@JsExport
-@Serializable
 data class ModelCostsDto(
     val tariffsAvailable: Boolean? = null,
     val currentSituation: CurrentSituation? = null,
     val energy: EnergyCosts? = null,
     val capexOpex: CapexOpex? = null,
     val connection: ConnectionCosts? = null,
-    val total: TotalCostsDto? = null,
 )
 
 @JsExport

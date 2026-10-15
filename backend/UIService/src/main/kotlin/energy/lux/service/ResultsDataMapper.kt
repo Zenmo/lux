@@ -133,14 +133,6 @@ object ResultsDataMapper {
             energy = dto.energy,
             capexOpex = dto.capexOpex,
             connection = dto.connection,
-            total = dto.total?.let { totalCostsDto ->
-                TotalCosts(
-                    energy_eurpyr = totalCostsDto.energy_eurpyr,
-                    connection_eurpyr = totalCostsDto.connection_eurpyr,
-                    capexOpex_eurpyr = totalCostsDto.capexOpex_eurpyr,
-                    total_eurpyr = totalCostsDto.total_eurpyr,
-                )
-            },
         )
     }
 

@@ -67,7 +67,6 @@ class ResultsDataMapperTest {
                 ),
                 basis = ConnectionCostBasis(offtake_kWh = 2000.0, transportPrice_eurpkWh = 0.025),
             ),
-            total = TotalCostsDto(total_eurpyr = 1010.0),
         ),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsDataMapper.toResultsData(
@@ -388,14 +387,14 @@ class ResultsDataMapperTest {
     }
 
     @Test
-    fun onlyTheGroupOfAnEnergyHubHasConnectionCosts() {
+    fun onlyTheGroupOfAnEnergyHubHasConnectionAndTotalCosts() {
         val group = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
         val energyHub = ResultsScope.CoopScope(id = "HUB-1", memberIds = arrayOf("A", "B"), energyHub = true)
 
         assertTrue(group.notApplicable.contains("connectionCosts"))
+        assertTrue(group.notApplicable.contains("totalCosts"))
         assertFalse(energyHub.notApplicable.contains("connectionCosts"))
-        // The total costs are for one connection only.
-        assertTrue(energyHub.notApplicable.contains("totalCosts"))
+        assertFalse(energyHub.notApplicable.contains("totalCosts"))
     }
 
     @Test
@@ -417,7 +416,20 @@ class ResultsDataMapperTest {
         assertEquals(0.025, connection?.basis?.transportPrice_eurpkWh)
         assertNull(connection?.basis?.memberCount)
         assertNull(connection?.withoutGroupContract_eur)
-        assertEquals(1010.0, results.costs?.total?.total_eurpyr)
+        // The total costs follow from the other three: energy without btw, the connection and the ticked assets.
+        val total = results.costs?.total(arrayOf(CapexOpexAssetType.PHOTOVOLTAIC))
+        assertEquals(
+            listOf(TotalCostPart.ENERGY, TotalCostPart.CONNECTION, TotalCostPart.CAPEX_AND_OPEX),
+            total?.parts?.map { it.part },
+        )
+        assertEquals(5.0, total?.parts?.get(0)?.amount?.scenario_eur)
+        assertEquals(8.0, total?.parts?.get(0)?.amount?.currentSituation_eur)
+        assertEquals(50.0, total?.parts?.get(1)?.amount?.scenario_eur)
+        assertEquals(15.0, total?.parts?.get(2)?.amount?.scenario_eur)
+        assertEquals(8.0, total?.parts?.get(2)?.amount?.currentSituation_eur)
+        assertEquals(70.0, total?.total?.scenario_eur)
+        assertEquals(76.0, total?.total?.currentSituation_eur)
+        assertEquals(true, total?.total?.changeIsFavourable)
         // and the two blocks every scope has are still there beside them
         assertEquals(7.0, results.costs?.energy?.carriers?.single()?.amounts?.importCosts?.scenario_eur)
         assertEquals(CapexOpexAssetType.PHOTOVOLTAIC, results.costs?.capexOpex?.assets?.single()?.asset)
@@ -433,7 +445,7 @@ class ResultsDataMapperTest {
 
         assertInstanceOf(ResultsScope.ModelScope::class.java, results.scope)
         assertNull(results.costs?.connection)
-        assertNull(results.costs?.total)
+        assertNull(results.costs?.total(CapexOpexAssetType.entries.toTypedArray()))
         assertEquals(CurrentSituation.NOT_KEPT, results.costs?.currentSituation)
     }
 

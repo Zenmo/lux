@@ -1613,16 +1613,16 @@ export const LABELS = {
         en: "The costs in the same situation when every member is charged on its own, so without a group contract.",
     },
     "info.totalCosts.what": {
-        nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
-        en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & OPEX.",
+        nl: "De totale jaarlijkse kosten van één aansluiting of van een energiehub: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
+        en: "The total yearly costs of one connection or of an energy hub: energy costs, grid connection costs and CAPEX & OPEX.",
     },
     "info.totalCosts.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost en hoe de kosten zijn verdeeld. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
-        en: "Use this chart to see what one connection costs in total and how the costs are divided. For the details per part, use Energy costs, Connection and CAPEX.",
+        nl: "Gebruik deze grafiek om te zien wat een aansluiting of energiehub in totaal kost, hoe de kosten zijn verdeeld en wat het scenario verandert ten opzichte van de huidige situatie. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
+        en: "Use this chart to see what a connection or energy hub costs in total, how the costs are divided and what the scenario changes against the current situation. For the details per part, use Energy costs, Connection and CAPEX.",
     },
     "info.totalCosts.read": {
-        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & OPEX en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & OPEX and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & OPEX en de totale kosten. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil, en tonen twee extra tegels de terugverdientijd en het rendement van wat het scenario extra investeert. De grafiek toont twee staven, de huidige situatie en het scenario, elk opgebouwd uit de drie onderdelen. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken: de energiekosten zonder btw, en CAPEX & OPEX met de investering verdeeld over de levensduur van de aangevinkte assets. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & OPEX and the total. Where the model keeps a current situation, it stands below with the difference, and two more tiles show the payback time and the return of what the scenario invests more. The chart shows two bars, the current situation and the scenario, each built from the three parts. The three parts are the same calculations as in the other cost charts: the energy costs without VAT, and CAPEX & OPEX with the investment spread over the lifetime of the ticked assets. The export button saves the image or the raw data.",
     },
     "info.co2.maand.what": {
         nl: "De CO₂-uitstoot door de energie die de huidige selectie importeert, per maand en per energiedrager.",
@@ -2226,10 +2226,6 @@ export const LABELS = {
     "chart.connCosts.monthlyPeak": {
         nl: "Maandelijkse piek kosten",
         en: "Monthly peak costs",
-    },
-    "chart.pie.tooltip": {
-        nl: "{name}: € {value} /jaar ({pct}%)",
-        en: "{name}: € {value} /year ({pct}%)",
     },
     "chart.axis.mwhPerYear": {
         nl: "MWh/jaar",
@@ -2868,10 +2864,6 @@ export const LABELS = {
         nl: "Voor deze netbeheerder en dit jaar is er geen tariefblad, dus deze grafiek kan niet worden getoond.",
         en: "There is no tariff sheet for this grid operator and year, so this chart cannot be shown.",
     },
-    "results.conn.needGcTitle": {
-        nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting.",
-        en: "This chart is available only for: one grid connection.",
-    },
     "results.conn.needGcOrHubTitle": {
         nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting of een energiehub.",
         en: "This chart is available only for: one grid connection or an energy hub.",
@@ -3169,8 +3161,8 @@ export const LABELS = {
         en: "Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT).",
     },
     "results.chartNote.totalCosts": {
-        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.",
-        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection.",
+        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting of energiehub.",
+        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection or energy hub.",
     },
     "results.chartNote.co2": {
         nl: "CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).",
