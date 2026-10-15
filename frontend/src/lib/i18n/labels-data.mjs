@@ -1172,9 +1172,33 @@ export const LABELS = {
         nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat het modeljaar. De y-as toont het gemiddelde vermogen in kW. De grafiek start op daggemiddelden; met de klokknop schakel je over naar kwartierwaarden. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
         en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the model year. The y-axis shows average power in kW. The chart starts on daily averages; use the clock button to switch to 15-minute values. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
+    "info.profielen.heat.what": {
+        nl: "Het warmtegebruik van de huidige selectie in de gekozen periode, opgestapeld naar ruimteverwarming en warm water.",
+        en: "The heat use of the current selection in the chosen period, stacked into space heating and hot water.",
+    },
+    "info.profielen.heat.purpose": {
+        nl: "Gebruik deze grafiek om te zien wanneer de selectie warmte gebruikt en waarvoor. Waar die warmte vandaan komt, zie je bij Totalen, Warmte. Productie blijft leeg: de bronnen van warmte, zoals gasketels en warmtepompen, worden niet in de tijd bijgehouden.",
+        en: "Use this chart to see when the selection uses heat and what for. Where that heat comes from is shown under Totals, Heat. Production stays empty: the sources of heat, such as gas boilers and heat pumps, are not tracked over time.",
+    },
+    "info.profielen.heat.read": {
+        nl: "Het gebruik (boven) staat in een stapel met één kleur per soort gebruik; de productie (onder) blijft leeg. Over het jaar start de grafiek op daggemiddelden; met de klokknop schakel je over naar kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Use (top) is shown as a stack with one colour per kind of use; production (bottom) stays empty. Over the year the chart starts on daily averages; use the clock button to switch to 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.all.what": {
+        nl: "Verbruik en productie van alle energiedragers in de gekozen periode, opgestapeld per assetcategorie en per energiedrager.",
+        en: "Consumption and production of all energy carriers in the chosen period, stacked by asset category and by energy carrier.",
+    },
+    "info.profielen.all.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe elektriciteit zich verhoudt tot de andere energiedragers, zoals gas, diesel en waterstof, en wanneer elk daarvan wordt gebruikt of geproduceerd. Voor alleen elektriciteit of de netto netbelasting kies je de energiedrager Elektriciteit. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
+        en: "Use this chart to see how electricity compares to the other energy carriers, such as gas, diesel and hydrogen, and when each of them is used or produced. For electricity only, or for the net grid load, choose the energy carrier Electricity. For the totals per energy carrier, use Totals, All energy carriers.",
+    },
+    "info.profielen.all.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels. Elektriciteit is opgedeeld per assetcategorie, met één kleur per categorie. Daarbovenop staat één band per andere energiedrager, en warmte uit het warmtenet of van zonnecollectoren. Over het jaar toont de grafiek daggemiddelden. In een week of op een dag toont hij elektriciteit en warmte per kwartier, en de andere energiedragers als daggemiddelde. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks. Electricity is split by asset category, with one colour per category. On top of it there is one band per other energy carrier, and heat from district heating or from solar collectors. Over the year the chart shows daily averages. In a week or on a day it shows electricity and heat per 15 minutes, and the other energy carriers as daily averages. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
     "info.aansluitingen.selfcons.jaar.what": {
-        nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie over het jaar, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
-        en: "The total electricity consumption and production of the current selection over the year, split into the part that stays local and the part exchanged with the grid.",
+        nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie in de gekozen periode, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
+        en: "The total electricity consumption and production of the current selection in the chosen period, split into the part that stays local and the part exchanged with the grid.",
     },
     "info.aansluitingen.selfcons.jaar.purpose": {
         nl: "Gebruik deze grafiek om te zien hoeveel elektriciteit de selectie in totaal gebruikt en produceert, en hoeveel daarvan met het net wordt uitgewisseld: hoeveel van het verbruik uit lokale opwek komt, en hoeveel van de opwek lokaal wordt gebruikt. Voor waar het verbruik vandaan komt per assetcategorie gebruik je Apparaten. Voor wanneer import en export plaatsvinden gebruik je Import/Export bij Profielen.",
@@ -1185,8 +1209,8 @@ export const LABELS = {
         en: "The top bar is consumption: the part generated locally and the part from external sources. The bottom bar is production: the part used locally and the part returned to the grid. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.apparaten.jaar.what": {
-        nl: "De jaartotalen van elektriciteitsverbruik en -productie per assetcategorie.",
-        en: "The year totals of electricity consumption and production per asset category.",
+        nl: "De totalen van elektriciteitsverbruik en -productie per assetcategorie in de gekozen periode.",
+        en: "The totals of electricity consumption and production per asset category in the chosen period.",
     },
     "info.aansluitingen.apparaten.jaar.purpose": {
         nl: "Gebruik deze grafiek om te zien waar het elektriciteitsverbruik vandaan komt en welke assets produceren. Voor het aandeel van het verbruik dat lokaal is opgewekt gebruik je Zelfconsumptie. Voor hoe de categorieën zich over de tijd ontwikkelen gebruik je Profielen, Consumptie/Productie.",
@@ -1197,8 +1221,8 @@ export const LABELS = {
         en: "The top bar is consumption and the bottom bar is production. Each part is one asset category, the same categories as in the Profiles chart. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.heat.what": {
-        nl: "De totale warmtevraag van de huidige selectie over het jaar, en waardoor die wordt gedekt.",
-        en: "The total heat demand of the current selection over the year, and what supplies it.",
+        nl: "De totale warmtevraag van de huidige selectie in de gekozen periode, en waardoor die wordt gedekt.",
+        en: "The total heat demand of the current selection in the chosen period, and what supplies it.",
     },
     "info.aansluitingen.heat.purpose": {
         nl: "Gebruik deze grafiek om te zien hoeveel warmte de selectie in totaal nodig heeft, waarvoor die warmte wordt gebruikt en waar ze vandaan komt.",
@@ -1209,8 +1233,8 @@ export const LABELS = {
         en: "The top bar is the heat demand, split into for example space heating, hot water and losses such as those of gas burners. The bottom bar is the sources that fulfil the demand, for example gas, electricity for heat pumps and heat from the surroundings. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.all.what": {
-        nl: "De totale import en export van de huidige selectie over het jaar, per energiedrager.",
-        en: "The total import and export of the current selection over the year, per energy carrier.",
+        nl: "De totale import en export van de huidige selectie in de gekozen periode, per energiedrager.",
+        en: "The total import and export of the current selection in the chosen period, per energy carrier.",
     },
     "info.aansluitingen.all.purpose": {
         nl: "Gebruik deze grafiek om de totalen te zien van wat de selectie importeert en exporteert, over alle energiedragers zoals elektriciteit, gas, diesel en waterstof.",
@@ -1718,10 +1742,6 @@ export const LABELS = {
         nl: "Dag",
         en: "Day",
     },
-    "common.night": {
-        nl: "Nacht",
-        en: "Night",
-    },
     "common.weekend": {
         nl: "Weekend",
         en: "Weekend",
@@ -2001,6 +2021,18 @@ export const LABELS = {
         nl: "Brandstof voor transport",
         en: "Fuel for transport",
     },
+    "flow.spaceHeating": {
+        nl: "Ruimteverwarming",
+        en: "Space heating",
+    },
+    "flow.hotWater": {
+        nl: "Warm water",
+        en: "Hot water",
+    },
+    "flow.electricHeater": {
+        nl: "Elektrische kachel",
+        en: "Electric heater",
+    },
 
     // --- Chart internals — series names, axis names, capacity markers, tooltips (lib/charts.ts) -------------------
     "chart.cap.delivery": {
@@ -2026,14 +2058,6 @@ export const LABELS = {
     "chart.dailyAverage": {
         nl: "daggemiddelde",
         en: "daily average",
-    },
-    "chart.series.production": {
-        nl: "productie",
-        en: "production",
-    },
-    "chart.series.consumption": {
-        nl: "verbruik",
-        en: "consumption",
     },
     "chart.sankey.ownGeneration": {
         nl: "eigen opwek",
@@ -2143,40 +2167,8 @@ export const LABELS = {
         nl: "{name}: € {value} /jaar ({pct}%)",
         en: "{name}: € {value} /year ({pct}%)",
     },
-    "chart.axis.mwhPerYear": {
-        nl: "MWh/jaar",
-        en: "MWh/year",
-    },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
-    "period.year.note": {
-        nl: "het hele doorgerekende jaar",
-        en: "the whole computed year",
-    },
-    "period.summerWeek.note": {
-        nl: "de week rond de hoogste invoeding (zelfde week als Netbelasting > Per seizoen)",
-        en: "the week around the highest feed-in (the same week as Grid load > Per season)",
-    },
-    "period.winterWeek.note": {
-        nl: "de week rond de hoogste afname (zelfde week als Netbelasting > Per seizoen)",
-        en: "the week around the highest offtake (the same week as Grid load > Per season)",
-    },
-    "period.day.note": {
-        nl: "elke dag van 06:15 t/m 18:00",
-        en: "every day from 06:15 to 18:00",
-    },
-    "period.night.note": {
-        nl: "elke dag van 18:15 t/m 06:00",
-        en: "every day from 18:15 to 06:00",
-    },
-    "period.weekdays.note": {
-        nl: "maandag t/m vrijdag",
-        en: "Monday to Friday",
-    },
-    "period.weekend.note": {
-        nl: "zaterdag en zondag",
-        en: "Saturday and Sunday",
-    },
     "chart.totalCosts.energy": {
         nl: "Energiekosten",
         en: "Energy costs",
@@ -2833,10 +2825,6 @@ export const LABELS = {
     "heat.how.fromCurve": {
         nl: "de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt",
         en: "the peak offtake and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well",
-    },
-    "heat.how.fromGrid": {
-        nl: "de grootste absolute waarde in het raster zelf (netLoad ontbreekt in deze payload)",
-        en: "the largest absolute value in the grid itself (netLoad is missing from this payload)",
     },
     "heat.blocked.allZero": {
         nl: "De reeks is overal nul, dus er is geen grootste waarde om op te schalen.",
@@ -4485,8 +4473,8 @@ export const LABELS = {
         en: "{label} — cannot be answered for this selection",
     },
     "rc.opt.noData": {
-        nl: "{label} — nog geen engine-data",
-        en: "{label} — no engine data yet",
+        nl: "{label} — niet in deze selectie",
+        en: "{label} — not in this selection",
     },
     "rc.mode.dead": {
         nl: "{label} — niet beschikbaar: nog geen grafieken met data",
@@ -4611,21 +4599,13 @@ export const LABELS = {
         nl: "daggemiddelden",
         en: "daily averages",
     },
-    "rc.prof.noCarrierSeries": {
-        nl: "Geen tijdreeks voor {carrier}",
-        en: "No time series for {carrier}",
-    },
-    "rc.prof.noCarrierSeriesNote": {
-        nl: "De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen.",
-        en: "The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier.",
-    },
     "rc.prof.noYearSeries": {
-        nl: "Geen jaarreeks voor consumptie en productie",
-        en: "No year series for consumption and production",
+        nl: "Geen consumptie en productie voor deze keuze",
+        en: "No consumption and production for this choice",
     },
     "rc.prof.noYearSeriesNote": {
-        nl: "Het jaarprofiel wordt per apparaat opgebouwd uit de asset-flow-reeksen van de motor, en deze doorrekening heeft er geen. Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar.",
-        en: "The year profile is built per device from the engine asset-flow series, and this run carries none. Pick a peak week or peak day, or use Import/Export for the whole year.",
+        nl: "Voor deze energiedrager en periode heeft de doorrekening geen reeksen. Kies een andere energiedrager of periode, of bekijk Import/Export.",
+        en: "For this energy carrier and period the run has no series. Pick another energy carrier or period, or use Import/Export.",
     },
     /** The fold under the cards: the kengetallen that did not make the cards start out of sight. */
     "rc.kf.more": {
@@ -4660,9 +4640,33 @@ export const LABELS = {
         nl: "Teruggeleverd aan het net",
         en: "Returned to the grid",
     },
-    "rc.tot.windowNote": {
-        nl: "Gesommeerd over {what}: {hours} uur uit de kwartierreeks van de netto elektriciteitsbalans.",
-        en: "Summed over {what}: {hours} hours out of the quarter-hour series of the net electricity balance.",
+    "rc.tot.heatUse": {
+        nl: "Gebruik",
+        en: "Use",
+    },
+    "rc.tot.heatSource": {
+        nl: "Bron",
+        en: "Source",
+    },
+    "rc.tot.fuelLoss": {
+        nl: "{carrier} verliezen",
+        en: "{carrier} losses",
+    },
+    "rc.tot.districtHeatLoss": {
+        nl: "Warmtenet verliezen",
+        en: "District heating losses",
+    },
+    "rc.tot.heatPumpElectricity": {
+        nl: "Stroom voor warmtepomp",
+        en: "Electricity for heat pump",
+    },
+    "rc.tot.ambientHeat": {
+        nl: "Warmte uit omgeving",
+        en: "Heat from surroundings",
+    },
+    "rc.tot.electricHeaterElectricity": {
+        nl: "Stroom voor elektrische kachel",
+        en: "Electricity for electric heater",
     },
     "rc.flows.note": {
         nl: "Altijd het hele jaar — Stromen heeft geen periode.",

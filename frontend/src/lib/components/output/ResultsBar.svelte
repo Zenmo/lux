@@ -312,7 +312,7 @@
                     label: optLabel(o),
                     iconName: o.icon,
                     on: committed.carrier === o.id,
-                    dead: optDead("carrier", o.id),
+                    dead: optDead("carrier", o.id, committed, ctx),
                     next: () => pick("carrier", o.id, committed, ctx),
                 })),
             })
@@ -323,7 +323,7 @@
                 label: optLabel(o),
                 iconName: o.icon,
                 on: committed.period === o.id,
-                dead: optDead("period", o.id),
+                dead: optDead("period", o.id, committed, ctx),
                 next: () => pick("period", o.id, committed, ctx),
             })
             const buttons = periodButtonsFor(committed, ctx)

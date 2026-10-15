@@ -19,14 +19,16 @@ public final class NetLoadHeatmapChart {
 
     public static NetLoadHeatmap of(double[] balance_kW, double timeStep_h) {
         if (balance_kW == null) {
-            return new NetLoadHeatmap(new NetLoadHeatmapCell[0]);
+            return new NetLoadHeatmap(new NetLoadHeatmapCell[0], 0);
         }
         double resolution_h = timeStep_h > 0 ? timeStep_h : 0.25;
         double[][] strongest_kW = new double[12][24];
         int[][] samples = new int[12][24];
         int sampleIndex = 0;
+        int samplesExpected = 0;
         for (int month = 0; month < 12; month++) {
             int samplesInMonth = (int) Math.round(DAYS_IN_MONTH[month] * 24 / resolution_h);
+            samplesExpected += samplesInMonth;
             for (int sampleInMonth = 0; sampleInMonth < samplesInMonth; sampleInMonth++, sampleIndex++) {
                 int hour = (int) ((sampleInMonth * resolution_h) % 24);
                 if (sampleIndex >= balance_kW.length || !Double.isFinite(balance_kW[sampleIndex])) {
@@ -45,6 +47,6 @@ public final class NetLoadHeatmapChart {
                 cells[month * 24 + hour] = new NetLoadHeatmapCell(month, hour, strongest_kW[month][hour], samples[month][hour]);
             }
         }
-        return new NetLoadHeatmap(cells);
+        return new NetLoadHeatmap(cells, samplesExpected);
     }
 }

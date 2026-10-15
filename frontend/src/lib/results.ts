@@ -267,11 +267,10 @@ export function chartById(id: string): ChartDef | undefined {
 const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
     connectionCosts: ["connectionCosts"],
     totalCosts: ["totalCosts"],
-    // Both of these are the `sankey` block: Flows IS it, and Totals draws its carrier bars from it. The
-    // grid-node scope is the first that cannot produce one — a transformer meters a net flow through one
-    // point, which has no import/self-consumption/export decomposition (issue #149).
+    // A transformer meters a net flow through one point, which has no import/self-consumption/export
+    // decomposition, so it has neither of these (issue #149).
     sankey: ["sankey"],
-    aansluitingen: ["sankey"],
+    aansluitingen: ["totals"],
     // Only a group of connections has group contract numbers.
     gto: ["groupContract"],
 }

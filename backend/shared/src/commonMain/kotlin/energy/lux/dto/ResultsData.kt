@@ -472,7 +472,11 @@ sealed interface TotalsPart {
 @Serializable
 data class NetLoadHeatmap(
     val cells: Array<NetLoadHeatmapCell> = emptyArray(),
+    val samplesExpected: Int = 0,
 ) {
+    val samplesUsed: Int
+        get() = cells.sumOf { it.samples }
+
     val strongestOfftake: NetLoadHeatmapCell?
         get() = cells.filter { it.samples > 0 && it.value_kW >= 0.0 }.maxByOrNull { it.value_kW }
 

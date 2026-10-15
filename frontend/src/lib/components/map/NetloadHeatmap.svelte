@@ -2,8 +2,8 @@
     /**
      * NETLOAD HEATMAP — 12 months × 24 hours, behind Energy > Grid load > Heatmap.
      *
-     * All the math and the colour ramp live in `../netloadHeatmap.ts`; this component only handles
-     * layout, the honesty rules below, and the legend.
+     * The cells come from the server; the colour ramp lives in `../netloadHeatmap.ts`. This component only
+     * handles layout, the honesty rules below, and the legend.
      *
      * Colourblind rule: magnitude lives in lightness (white = nothing, saturated = full), which isn't a
      * colour channel, so that half is safe on its own. Sign is carried by a '+' (offtake) / '-' (feed-in)
@@ -14,7 +14,7 @@
     import {
         HEAT_SCALES,
         heatMonths,
-        monthHourPeakGrid,
+        heatGridOf,
         heatScaleRef,
         heatBandsPresent,
         netloadHeatmapOption,
@@ -23,14 +23,13 @@
         type HeatScaleId,
         type HeatNetLoad,
         type HeatCellText,
+        type ServedHeatmap,
     } from "../../netloadHeatmap.js"
     import { t, tf } from "../../i18n/labels.js"
 
     let {
-        /** The chronological quarter-hour series over the year, kW: `/results.yearBalance_kW` for the whole area. */
-        series_kW = null,
-        /** `/results.timeParameters.timeStep_h`; defaults to 0.25 when absent. */
-        timeStep_h = 0.25,
+        /** `/results-data.netLoadHeatmap`: per month and hour of the day, the strongest net quarter hour. */
+        heatmap = null,
         /** `/results.netLoad` — scale bounds for "Max value" and "Grid capacity". */
         netLoad = null,
         /** Which of the three scale pills is active. ResultsPanel already owns those buttons, hence a prop. */
@@ -41,8 +40,7 @@
         scopeLabel = "",
         height = 340,
     }: {
-        series_kW?: number[] | null
-        timeStep_h?: number
+        heatmap?: ServedHeatmap | null
         netLoad?: HeatNetLoad | null
         scale?: HeatScaleId
         pills?: boolean
@@ -83,11 +81,8 @@
         }
     })
 
-    const hasSeries = $derived(Array.isArray(series_kW) && series_kW.length > 0)
-    const grid = $derived(
-        hasSeries ? monthHourPeakGrid(series_kW, timeStep_h) : null,
-    )
-    const ref = $derived(heatScaleRef(activeScale, netLoad, grid))
+    const grid = $derived(heatGridOf(heatmap))
+    const ref = $derived(heatScaleRef(activeScale, netLoad))
     const bands = $derived(heatBandsPresent(grid, ref.ref_kW))
     const canDraw = $derived(grid != null && ref.ref_kW != null)
     /** Does the value still fit in a cell at this width? Same rule the option builder uses. */
@@ -154,11 +149,11 @@
         </div>
     {/if}
 
-    {#if !hasSeries}
+    {#if grid == null}
         <!-- Never a fabricated number: without a series there's no grid, only this notice. -->
         <p class="hm__blocked" data-testid="netload-heatmap-nodata">
             {t("heat.blockedTitle")}
-            {tf("heat.blockedNote", { field: "/results.yearBalance_kW" })}
+            {tf("heat.blockedNote", { field: "/results-data.netLoadHeatmap" })}
         </p>
     {:else if ref.blocked}
         <p class="hm__blocked" data-testid="netload-heatmap-noscale">

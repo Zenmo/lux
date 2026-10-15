@@ -1,16 +1,7 @@
-// Net-load heatmap: 12 months x 24 hours, data prep + color scale. This is the data backbone of
-// `components/NetloadHeatmap.svelte` — everything here is pure (no DOM except reading CSS tokens for the
-// axis chrome at the bottom), so the calculation core can be tested on its own.
-//
-// One deliberate deviation, stated on screen too: the original fills each cell with the single largest
-// individual device-flow in that hour, picked across many per-category channels. The engine doesn't
-// serialize per-category time series — only per-category yearly totals, and a single net quarter-hourly
-// series. This heatmap therefore uses that net series: per cell, the quarter-hour value with the largest
-// absolute magnitude. Same cells, same sign convention (>= 0 offtake, < 0 feed-in), same max-magnitude
-// rule — just a net quantity instead of the largest individual flow. The "Max value" scale is unaffected
-// by this: its own reference is derived from the same net series either way.
-//
-// The fixed days-per-month table intentionally has no leap-year logic (February is always 28).
+// Net-load heatmap: 12 months x 24 hours, the colour scale and the chart option. The server sends the cells:
+// per month and hour of the day the net quarter hour furthest from zero (>= 0 offtake, < 0 feed-in). This file
+// lays them out, picks the colour of each and draws the grid; everything here is pure (no DOM except reading
+// CSS tokens for the axis chrome at the bottom).
 
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
@@ -45,11 +36,7 @@ export const heatMonthsShort = (): string[] =>
         t(`common.month.short.${monthIndex + 1}` as LabelKey).toLowerCase(),
     )
 
-/** No leap-year logic: February is always 28. Sum x 24h / 0.25h = 35,040, matching the year series length. */
-const DAYS_IN_MONTH: readonly number[] = [
-    31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
-] as const
-
+/** One cell as the server sends it. */
 export interface HeatCell {
     /** 0 = January … 11 = December */
     readonly month: number
@@ -73,95 +60,30 @@ export interface HeatGrid {
     readonly peakDelivery: HeatCell | null
 }
 
-/**
- * The 12x24 aggregation. Each cell keeps the value with the largest absolute magnitude, sign included —
- * an average would smooth away the peak this chart exists to show. Because every month length is a
- * multiple of 96 quarter-hours, an hour index within a month lines up with the same hour across the
- * whole series, so aggregation doesn't depend on where a month starts.
- */
-export function monthHourPeakGrid(
-    series_kW: readonly number[] | null | undefined,
-    timeStep_h: number,
-): HeatGrid {
-    const series = series_kW ?? []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const peakValue = Array.from({ length: 12 }, () =>
-        new Array<number>(24).fill(0),
-    )
-    const samples = Array.from({ length: 12 }, () =>
-        new Array<number>(24).fill(0),
-    )
+/** The heatmap the server sends, laid out as 12 rows of 24 cells. */
+export interface ServedHeatmap {
+    readonly cells: readonly HeatCell[]
+    readonly samplesExpected: number
+    readonly samplesUsed: number
+    readonly strongestOfftake: HeatCell | null | undefined
+    readonly strongestFeedin: HeatCell | null | undefined
+}
 
-    let sampleIndex = 0
-    let samplesExpected = 0
-    for (let month = 0; month < 12; month++) {
-        const samplesInMonth = Math.round(
-            (DAYS_IN_MONTH[month] * 24) / resolution,
-        )
-        samplesExpected += samplesInMonth
-        for (
-            let sampleInMonth = 0;
-            sampleInMonth < samplesInMonth;
-            sampleInMonth++, sampleIndex++
-        ) {
-            const hour = Math.trunc((sampleInMonth * resolution) % 24)
-            if (hour < 0 || hour > 23) {
-                continue
-            }
-            const sampleValue = series[sampleIndex]
-            // A partial run (fewer than 35,040 points) shouldn't index past the end of the series.
-            if (sampleValue == null || !Number.isFinite(sampleValue)) {
-                continue
-            }
-            if (
-                samples[month][hour] === 0
-                || Math.abs(sampleValue) > Math.abs(peakValue[month][hour])
-            ) {
-                peakValue[month][hour] = sampleValue
-            }
-            samples[month][hour]++
-        }
+export function heatGridOf(
+    heatmap: ServedHeatmap | null | undefined,
+): HeatGrid | null {
+    if (!heatmap || heatmap.cells.length === 0) {
+        return null
     }
-
-    const cells: HeatCell[][] = []
-    let peakFeedin: HeatCell | null = null
-    let peakDelivery: HeatCell | null = null
-    for (let month = 0; month < 12; month++) {
-        const row: HeatCell[] = []
-        for (let hour = 0; hour < 24; hour++) {
-            const cell: HeatCell = {
-                month,
-                hour,
-                value_kW: peakValue[month][hour],
-                samples: samples[month][hour],
-            }
-            row.push(cell)
-            if (cell.samples === 0) {
-                continue
-            }
-            if (
-                cell.value_kW < 0
-                && (peakFeedin == null || cell.value_kW < peakFeedin.value_kW)
-            ) {
-                peakFeedin = cell
-            }
-            if (
-                cell.value_kW >= 0
-                && (peakDelivery == null
-                    || cell.value_kW > peakDelivery.value_kW)
-            ) {
-                peakDelivery = cell
-            }
-        }
-        cells.push(row)
-    }
-
+    const cells = Array.from({ length: 12 }, (_, month) =>
+        heatmap.cells.filter((cell) => cell.month === month),
+    )
     return {
         cells,
-        samplesUsed: Math.min(sampleIndex, series.length),
-        samplesExpected,
-        peakFeedin,
-        peakDelivery,
+        samplesUsed: heatmap.samplesUsed,
+        samplesExpected: heatmap.samplesExpected,
+        peakFeedin: heatmap.strongestFeedin ?? null,
+        peakDelivery: heatmap.strongestOfftake ?? null,
     }
 }
 
@@ -189,8 +111,7 @@ export interface HeatNetLoad {
 
 /**
  * The scale reference per pill:
- *  • MAX    — the larger of the engine's own peak offtake and peak feed-in. Falls back to scanning the
- *             grid itself when `netLoad` isn't available.
+ *  • MAX    — the larger of the engine's own peak offtake and peak feed-in.
  *  • TRAFO  — the connection's contracted delivery capacity. At area level the engine may not know this
  *             for certain, in which case it's an assumption and the label says so.
  *  • FIVEKW — a fixed 5 kW, not a measurement.
@@ -198,7 +119,6 @@ export interface HeatNetLoad {
 export function heatScaleRef(
     id: HeatScaleId,
     netLoad: HeatNetLoad | null | undefined,
-    grid: HeatGrid | null,
 ): HeatScaleRef {
     const labelKey = HEAT_SCALES.find((scale) => scale.id === id)?.labelKey
     const label = labelKey ? t(labelKey) : id
@@ -251,17 +171,6 @@ export function heatScaleRef(
             Math.abs(Math.min(0, -(peakFeedin ?? 0))),
         )
         how = t("heat.how.fromCurve")
-    } else if (grid) {
-        let highest = 0
-        for (const row of grid.cells) {
-            for (const cell of row) {
-                if (cell.samples > 0) {
-                    highest = Math.max(highest, Math.abs(cell.value_kW))
-                }
-            }
-        }
-        ref = highest > 0 ? highest : null
-        how = t("heat.how.fromGrid")
     }
     if (ref == null || ref <= 0) {
         return {
