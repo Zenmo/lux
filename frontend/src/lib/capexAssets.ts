@@ -9,15 +9,15 @@
  * wording verbatim, which differs from the asset names used elsewhere in the app (e.g. "Zonnepanelen"
  * here vs "PV" in charts.ts).
  */
-import type { CapexOpexAsset, CapexOpexData } from "./charts"
+import type { CapexOpexAsset, CapexOpexAssetType } from "lux-shared"
 
 /** One row of the dialog: the engine's asset key, the dialog's own caption, and which column it stands in. */
 import { t } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 
 export interface CapexAssetRow {
-    /** The same string the payload's `asset` field carries. */
-    key: string
+    /** The name of the asset type, as the payload's `asset` field carries it. */
+    key: CapexOpexAssetType["name"]
     /** The string-table row with the check-box caption, verbatim from the original dialog. */
     labelKey: LabelKey
     /** 1 = left column (the first 8 of ASSET_ORDER), 2 = right column (the last 7). */
@@ -106,9 +106,7 @@ export function capexRowModel(
 ): CapexRowModel[] {
     const byKey = new Map<string, CapexOpexAsset>()
     for (const asset of assets ?? []) {
-        if (asset.asset) {
-            byKey.set(asset.asset, asset)
-        }
+        byKey.set(asset.asset.name, asset)
     }
     const includedSet = new Set(included)
     return CAPEX_ASSET_ROWS.map((row) => {
@@ -158,26 +156,6 @@ export function includedAssetTypes(
 ): string[] {
     const includedSet = new Set(included)
     return servedAssetKeys(assets).filter((key) => includedSet.has(key))
-}
-
-/**
- * The same CAPEX/OPEX block with the un-ticked assets dropped, ready for the EXISTING `capexOpexKpis`.
- * Returns the input unchanged when nothing is filtered out, so the identity of an untouched payload survives.
- */
-export function filterCapexOpex(
-    costs: CapexOpexData | null | undefined,
-    included: readonly string[],
-): CapexOpexData | null | undefined {
-    if (!costs) {
-        return costs
-    }
-    const includedSet = new Set(included)
-    const all = costs.assets ?? []
-    const kept = all.filter((asset) => includedSet.has(asset.asset ?? ""))
-    if (kept.length === all.length) {
-        return costs
-    }
-    return { ...costs, assets: kept }
 }
 
 /** Tick/un-tick one key, keeping the list in the original's order — handed straight back to the caller. */

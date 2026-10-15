@@ -45,7 +45,6 @@
     import { HEAT_SCALES, type HeatScaleId } from "../../netloadHeatmap.js"
     import {
         defaultIncludedAssets,
-        filterCapexOpex,
         includedAssetTypes,
         servedAssetKeys,
     } from "../../capexAssets"
@@ -77,7 +76,7 @@
         energyCostAmounts,
         energyCostsOption,
         energyCostVariant,
-        capexOpexKpis,
+        capexOpexOption,
         connectionCostsOption,
         totalCostsOption,
         groupContractOption,
@@ -106,11 +105,13 @@
     } from "../../charts.js"
     import {
         fmtMWh,
+        fmt0,
         fmt1,
         fmt1f,
         fmt2f,
         fmtEur,
         fmtEurChange,
+        fmtPct,
     } from "../../format.js"
     import { monthsShort } from "../../charts.js"
     import { connectionCostInfo } from "../../connectionCostInfo"
@@ -150,6 +151,7 @@
         ConnectionCostPart,
         GridConnectionSummary,
     } from "lux-shared"
+    import { CapexOpexAssetType } from "lux-shared"
 
     let {
         data,
@@ -634,6 +636,10 @@
     )
     let capexConfigOpen = $state(false)
     let capexIncluded = $state<string[]>(defaultIncludedAssets())
+    // The ticked asset types, as the shared type takes them for its sums.
+    const tickedAssets = $derived(
+        capexIncluded.map((name) => CapexOpexAssetType.valueOf(name)),
+    )
     let assetSel = $state<string>("Totaal")
     const capexServed = $derived<string[]>(
         servedAssetKeys(data.costs?.capexOpex?.assets),
@@ -641,13 +647,24 @@
     const assetTypes = $derived<string[]>(
         includedAssetTypes(data.costs?.capexOpex?.assets, capexIncluded),
     )
-    const capexFiltered = $derived(
-        filterCapexOpex(data.costs?.capexOpex, capexIncluded),
-    )
     const assetEffective = $derived<string>(
         assetSel === "Totaal" || assetTypes.includes(assetSel)
             ? assetSel
             : "Totaal",
+    )
+    // The amounts of what is chosen: one asset type, or the ticked asset types together.
+    const capexAmounts = $derived(
+        assetEffective === "Totaal"
+            ? data.costs?.capexOpex?.tickedAssets(tickedAssets)
+            : data.costs?.capexOpex?.assets.find(
+                  (asset) => asset.asset.name === assetEffective,
+              )?.amounts,
+    )
+    // What the scenario adds and saves is worked out for the ticked asset types together only.
+    const capexPayback = $derived(
+        assetEffective === "Totaal"
+            ? (data.costs?.capexOpex?.payback(tickedAssets) ?? null)
+            : null,
     )
 
     // The two GRIDCONNECTION-scope cost charts. No fetch of their own any more: at connection scope the
@@ -903,34 +920,84 @@
                 },
             ]
         }
-        if (c === "capexOpex" && capexServed.length > 0) {
-            const co = capexOpexKpis(capexFiltered, assetEffective)
-            return [
+        if (c === "capexOpex" && capexServed.length > 0 && capexAmounts) {
+            const perYear = t("results.unit.perYear")
+            const years = t("results.unit.year")
+            const rows: KeyFigureRow[] = [
                 {
-                    label: t("results.capex.lifetime"),
-                    value: fmt2f(co.lifetime_yr),
-                    unit: t("results.unit.year"),
+                    label: t("results.capex.investment"),
+                    ...comparedEur(capexAmounts.investment),
                     featured: true,
                 },
                 {
-                    label: "CAPEX",
-                    value: fmtEur(co.capex_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: "OPEX",
-                    value: fmtEur(co.opex_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: "CAPEX & OPEX",
-                    value: fmtEur(co.combined_eurpyr),
-                    unit: t("results.unit.perYear"),
+                    label: t("results.capex.opexPerYear"),
+                    ...comparedEur(capexAmounts.opexPerYear),
+                    unit: perYear,
                     featured: true,
                 },
             ]
+            if (capexPayback) {
+                // Each figure says behind its info icon which amounts it follows from.
+                const numbers = {
+                    investment: fmtEur(capexPayback.addedInvestment_eur),
+                    saving: fmtEur(capexPayback.savingPerYear_eurpyr),
+                    years: fmt1(capexPayback.paybackTime_yr),
+                    lifetime: fmt0(capexAmounts.lifetime_yr),
+                }
+                rows.push(
+                    {
+                        label: t("results.capex.payback"),
+                        value: fmt1(capexPayback.paybackTime_yr),
+                        unit: years,
+                        info: tf(
+                            capexPayback.paybackTime_yr == null
+                                ? "info.capex.notEarnedBack"
+                                : "info.capex.payback",
+                            numbers,
+                        ),
+                        featured: true,
+                    },
+                    {
+                        label: t("results.capex.returnPerYear"),
+                        value: fmtPct(capexPayback.returnPerYear_fr),
+                        info: tf("info.capex.returnPerYear", numbers),
+                        featured: true,
+                    },
+                    {
+                        label: t("results.capex.returnOverLifetime"),
+                        value: fmtPct(capexPayback.returnOverLifetime_fr),
+                        info: tf("info.capex.returnOverLifetime", numbers),
+                    },
+                    {
+                        label: t("results.capex.addedInvestment"),
+                        value: fmtEur(capexPayback.addedInvestment_eur),
+                        info: t("info.capex.addedInvestment"),
+                    },
+                    {
+                        label: t("results.capex.savingPerYear"),
+                        value: fmtEur(capexPayback.savingPerYear_eurpyr),
+                        unit: perYear,
+                        info: t("info.capex.savingPerYear"),
+                    },
+                )
+            }
+            rows.push(
+                {
+                    label: t("results.capex.lifetime"),
+                    value: fmt1(capexAmounts.lifetime_yr),
+                    unit: years,
+                },
+                {
+                    label: t("results.capex.costsPerYear"),
+                    value: fmtEur(capexAmounts.costsPerYear_eurpyr),
+                    unit: perYear,
+                },
+                {
+                    label: t("results.capex.costsOverLifetime"),
+                    value: fmtEur(capexAmounts.costsOverLifetime_eur),
+                },
+            )
+            return rows
         }
         if (c === "connectionCosts" && gcCosts?.connection) {
             // The cards are the total and the two parts that MOVE with what the connection does — transport and
@@ -1515,6 +1582,7 @@
     })
     const FIXED_R: Readonly<Record<string, number>> = {
         co2: 0.5,
+        capexOpex: 0.5,
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
@@ -1786,8 +1854,8 @@
         exportOpen = false
     })
 
-    // Live has nothing drawn to export, and CAPEX draws no chart.
-    const canExport = $derived(!liveProfile && sel.chart !== "capexOpex")
+    // Live has nothing drawn to export.
+    const canExport = $derived(!liveProfile)
 
     let toolsWidth = $state(0)
     const hasTools = $derived(
@@ -2400,6 +2468,33 @@
                                 )}
                             />
                         </div>
+                        {#if capexAmounts}
+                            <p class="rc-note">
+                                {t(
+                                    capexPayback
+                                        ? "results.capex.captionCompared"
+                                        : "results.capex.caption",
+                                )}
+                            </p>
+                            <ChartPanel
+                                build={() =>
+                                    capexPayback
+                                        ? capexOpexOption(
+                                              capexPayback.yearlyAddedCosts_eur,
+                                              capexPayback.cumulativeAddedCosts_eur,
+                                              capexPayback.cumulativeSaving_eur,
+                                              capexPayback.paybackTime_yr,
+                                          )
+                                        : capexOpexOption(
+                                              capexAmounts.yearlyCosts_eur,
+                                              capexAmounts.cumulativeCosts_eur,
+                                              null,
+                                              null,
+                                          )}
+                                height={chartH("capexOpex")}
+                                label={`${t("results.chartTitle.capexOpex")} ${assetEffective}`}
+                            />
+                        {/if}
                     {/if}
                 {:else if sel.chart === "connectionCosts" || sel.chart === "totalCosts"}
                     {#if data.costs?.tariffsAvailable !== true}

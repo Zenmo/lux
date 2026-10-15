@@ -1517,12 +1517,40 @@ export const LABELS = {
         en: "The three tiles show the yearly import costs, export revenue and net energy costs. Where the model keeps a current situation, it stands below them with the difference. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total, and whether the amounts are without or with VAT. Import is priced with the market price or catalogue price plus energy tax; export earns the energy price without tax and VAT.",
     },
     "info.capexOpex.what": {
-        nl: "De investeringskosten (CAPEX) en operationele kosten (OPEX) van de energie-assets van de huidige selectie, per jaar.",
-        en: "The investment (CAPEX) and operating (OPEX) costs of the energy assets of the current selection, per year.",
+        nl: "Wat de energie-assets van de huidige selectie kosten: de investering (CAPEX) en de jaarlijkse kosten om ze te laten draaien (OPEX).",
+        en: "What the energy assets of the current selection cost: the investment (CAPEX) and the yearly costs to keep them running (OPEX).",
     },
     "info.capexOpex.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten: wat ze kosten om aan te schaffen (verspreid over hun levensduur) en om te laten draaien. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
-        en: "Use this chart to see what the assets in the scenario cost: what they cost to buy (spread over their lifetime) and to run. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten om aan te schaffen en om te laten draaien, en wanneer een extra investering is terugverdiend. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the assets in the scenario cost to buy and to run, and when an added investment is earned back. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+    },
+    "info.capexOpex.read": {
+        nl: "De tegels tonen de investering en de jaarlijkse OPEX; onder Zie meer staan de levensduur en de kosten per jaar met de investering verdeeld over de levensduur. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil, en toont Totaal de terugverdientijd en het rendement van wat het scenario extra investeert. De grafiek toont per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna de OPEX. Voor Totaal is dat 20 jaar, voor één asset-type zijn levensduur. Er wordt in die jaren niets opnieuw gekocht. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the investment and the yearly OPEX; 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Where the model keeps a current situation, it stands below with the difference, and Total shows the payback time and the return of what the scenario invests more. The chart shows the costs per year as bars and added up as a line: the investment in year 0, the OPEX after it. For Total that is 20 years, for one asset type its lifetime. Nothing is bought again within those years. The export button saves the image or the raw data.",
+    },
+    "info.capex.payback": {
+        nl: "De extra investering gedeeld door de besparing per jaar: {investment} / {saving} = {years} jaar.",
+        en: "The added investment divided by the saving per year: {investment} / {saving} = {years} years.",
+    },
+    "info.capex.notEarnedBack": {
+        nl: "Er is geen terugverdientijd: de besparing per jaar ({saving}) is niet positief, of het scenario investeert niets extra.",
+        en: "There is no payback time: the saving per year ({saving}) is not positive, or the scenario invests nothing more.",
+    },
+    "info.capex.returnPerYear": {
+        nl: "De besparing per jaar gedeeld door de extra investering: {saving} / {investment}.",
+        en: "The saving per year divided by the added investment: {saving} / {investment}.",
+    },
+    "info.capex.returnOverLifetime": {
+        nl: "De besparing over {lifetime} jaar min de extra investering, gedeeld door de extra investering.",
+        en: "The saving over {lifetime} years minus the added investment, divided by the added investment.",
+    },
+    "info.capex.addedInvestment": {
+        nl: "Wat het scenario meer investeert dan de huidige situatie, opgeteld over de aangevinkte assets. Een asset waar het scenario minder van heeft, levert geen geld op.",
+        en: "What the scenario invests more than the current situation, added up over the ticked assets. An asset the scenario has less of gives no money back.",
+    },
+    "info.capex.savingPerYear": {
+        nl: "Wat het scenario per jaar minder kost dan de huidige situatie: energiekosten zonder btw, aansluitkosten en de OPEX van de aangevinkte assets.",
+        en: "What the scenario costs less per year than the current situation: energy costs without VAT, connection costs and the OPEX of the ticked assets.",
     },
     "info.connectionCosts.what": {
         nl: "De jaarlijkse netbeheerderskosten van één aansluiting, of van een energiehub met een groepscontract: fysieke aansluiting, vast contract, transport en maandpieken.",
@@ -2167,6 +2195,22 @@ export const LABELS = {
         nl: "Netto energiekosten",
         en: "Net energy costs",
     },
+    "chart.capex.costsPerYear": {
+        nl: "Kosten per jaar",
+        en: "Costs per year",
+    },
+    "chart.capex.costsAddedUp": {
+        nl: "Kosten opgeteld",
+        en: "Costs added up",
+    },
+    "chart.capex.savingAddedUp": {
+        nl: "Besparing opgeteld",
+        en: "Saving added up",
+    },
+    "chart.capex.earnedBack": {
+        nl: "Terugverdiend",
+        en: "Earned back",
+    },
     "chart.connCosts.physical": {
         nl: "Fysieke aansluitings kosten",
         en: "Physical connection costs",
@@ -2747,6 +2791,50 @@ export const LABELS = {
     "results.capex.assetGroup": {
         nl: "Asset-type",
         en: "Asset type",
+    },
+    "results.capex.investment": {
+        nl: "Initiële investering",
+        en: "Initial investment",
+    },
+    "results.capex.opexPerYear": {
+        nl: "OPEX",
+        en: "OPEX",
+    },
+    "results.capex.payback": {
+        nl: "Terugverdientijd",
+        en: "Payback time",
+    },
+    "results.capex.returnPerYear": {
+        nl: "Rendement per jaar",
+        en: "Return per year",
+    },
+    "results.capex.returnOverLifetime": {
+        nl: "Rendement over de levensduur",
+        en: "Return over the lifetime",
+    },
+    "results.capex.addedInvestment": {
+        nl: "Extra investering",
+        en: "Added investment",
+    },
+    "results.capex.savingPerYear": {
+        nl: "Besparing",
+        en: "Saving",
+    },
+    "results.capex.costsPerYear": {
+        nl: "CAPEX & OPEX",
+        en: "CAPEX & OPEX",
+    },
+    "results.capex.costsOverLifetime": {
+        nl: "CAPEX & OPEX over de levensduur",
+        en: "CAPEX & OPEX over the lifetime",
+    },
+    "results.capex.caption": {
+        nl: "Per jaar: de investering in jaar 0 en daarna de jaarlijkse kosten (staven), en alles bij elkaar opgeteld (lijn).",
+        en: "Per year: the investment in year 0 and the yearly costs after it (bars), and all of it added up (line).",
+    },
+    "results.capex.captionCompared": {
+        nl: "Per jaar: wat het scenario extra kost ten opzichte van de huidige situatie (staven), opgeteld (lijn), en de besparing op energie- en aansluitkosten opgeteld (stippellijn). Waar de lijnen elkaar kruisen is de extra investering terugverdiend.",
+        en: "Per year: what the scenario costs more than the current situation (bars), added up (line), and the saving on energy and connection costs added up (dashed line). Where the lines cross, the added investment is earned back.",
     },
     "results.capex.lifetime": {
         nl: "Geschatte levensduur",

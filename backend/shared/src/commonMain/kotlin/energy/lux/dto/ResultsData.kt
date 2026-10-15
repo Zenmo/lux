@@ -523,23 +523,174 @@ data class EnergyCosts(
     )
 }
 
-/** ChartCAPEXAndOPEX — one active asset type with its catalogue lifetime and yearly CAPEX/OPEX. */
+@JsExport
+@Serializable
+enum class CapexOpexAssetType {
+    STORAGE_ELECTRIC,
+    PHOTOVOLTAIC,
+    HEAT_PUMP_AIR,
+    PHOTOTHERMAL,
+    WINDMILL,
+    ELECTROLYSER,
+    HYDROGEN_STORAGE,
+    FUEL_CELL,
+    DIESEL_GENERATOR,
+    METHANE_GENERATOR,
+    GAS_BURNER,
+    ELECTRIC_VEHICLE,
+    ELECTRIC_VAN,
+    ELECTRIC_TRUCK,
+    HYDROGEN_TRUCK,
+}
+
+/**
+ * The amounts of one asset type over its own lifetime, or of several over twenty years. Not sent: the CAPEX
+ * and OPEX type makes it.
+ */
+@JsExport
+class CapexOpexAmounts(
+    val lifetime_yr: Double?,
+    val investment: ComparedAmount,
+    val opexPerYear: ComparedAmount,
+    val costsPerYear_eurpyr: Double?,
+) {
+    val costsOverLifetime_eur: Double?
+        get() = if (costsPerYear_eurpyr == null || lifetime_yr == null) null else (costsPerYear_eurpyr * lifetime_yr).finiteOrNull()
+
+    /** The costs of every year: the investment at the start, and the costs to keep running in each year after it. */
+    val yearlyCosts_eur: Array<Double>
+        get() = costsPerYearOf(lifetime_yr, investment.scenario_eur ?: 0.0, opexPerYear.scenario_eur ?: 0.0)
+
+    val cumulativeCosts_eur: Array<Double>
+        get() = addedUp(yearlyCosts_eur)
+}
+
+/** What the scenario adds as investment against the current situation, and when it is earned back. Not sent. */
+@JsExport
+class CapexOpexPayback(
+    val addedInvestment_eur: Double,
+    private val addedOpexPerYear_eurpyr: Double,
+    private val savingOnEnergyAndConnection_eurpyr: Double,
+) {
+    /** What is left of the saving on energy and connection once the assets' added running costs are paid. */
+    val savingPerYear_eurpyr: Double
+        get() = savingOnEnergyAndConnection_eurpyr - addedOpexPerYear_eurpyr
+
+    val paybackTime_yr: Double?
+        get() = if (addedInvestment_eur > 0.0 && savingPerYear_eurpyr > 0.0) {
+            (addedInvestment_eur / savingPerYear_eurpyr).finiteOrNull()
+        } else {
+            null
+        }
+
+    val returnPerYear_fr: Double?
+        get() = if (addedInvestment_eur > 0.0) (savingPerYear_eurpyr / addedInvestment_eur).finiteOrNull() else null
+
+    val returnOverLifetime_fr: Double?
+        get() = if (addedInvestment_eur > 0.0) {
+            ((savingPerYear_eurpyr * YEARS_OF_ALL_ASSETS - addedInvestment_eur) / addedInvestment_eur).finiteOrNull()
+        } else {
+            null
+        }
+
+    val yearlyAddedCosts_eur: Array<Double>
+        get() = costsPerYearOf(YEARS_OF_ALL_ASSETS, addedInvestment_eur, addedOpexPerYear_eurpyr)
+
+    val cumulativeAddedCosts_eur: Array<Double>
+        get() = addedUp(yearlyAddedCosts_eur)
+
+    val cumulativeSaving_eur: Array<Double>
+        get() = addedUp(costsPerYearOf(YEARS_OF_ALL_ASSETS, 0.0, savingOnEnergyAndConnection_eurpyr))
+}
+
 @JsExport
 @Serializable
 data class CapexOpexAsset(
-    val asset: String = "",
+    val asset: CapexOpexAssetType,
     val count: Double? = null,
-    val capacity_kW: Double? = null,
     val lifetime_yr: Double? = null,
-    val capex_eurpyr: Double? = null,
-    val opex_eurpyr: Double? = null,
-)
+    val investment_eur: Double = 0.0,
+    val opexPerYear_eurpyr: Double = 0.0,
+    val currentSituationInvestment_eur: Double? = null,
+    val currentSituationOpexPerYear_eurpyr: Double? = null,
+) {
+    /** The costs of a year with the investment spread over the lifetime. */
+    val costsPerYear_eurpyr: Double?
+        get() = if (lifetime_yr == null) null else (investment_eur / lifetime_yr + opexPerYear_eurpyr).finiteOrNull()
 
+    val amounts: CapexOpexAmounts
+        get() = CapexOpexAmounts(
+            lifetime_yr,
+            ComparedAmount(investment_eur, currentSituationInvestment_eur, higherIsBetter = null),
+            ComparedAmount(opexPerYear_eurpyr, currentSituationOpexPerYear_eurpyr, higherIsBetter = false),
+            costsPerYear_eurpyr,
+        )
+}
+
+/**
+ * The asset types are sent once, and the ticked ones are added up here. [savingOnEnergyAndConnection_eurpyr]
+ * is what the scenario saves per year on energy and connection; it is null when there is no current situation
+ * to compare with.
+ */
 @JsExport
 @Serializable
 data class CapexOpex(
     val assets: Array<CapexOpexAsset> = emptyArray(),
-)
+    val savingOnEnergyAndConnection_eurpyr: Double? = null,
+) {
+    /** The ticked asset types together, over twenty years, so asset types with different lifetimes add up. */
+    fun tickedAssets(ticked: Array<CapexOpexAssetType>): CapexOpexAmounts {
+        val chosen = assets.filter { ticked.contains(it.asset) }
+        val compared = savingOnEnergyAndConnection_eurpyr != null
+        return CapexOpexAmounts(
+            YEARS_OF_ALL_ASSETS,
+            ComparedAmount(
+                chosen.sumOf { it.investment_eur },
+                if (compared) chosen.sumOf { it.currentSituationInvestment_eur ?: 0.0 } else null,
+                higherIsBetter = null,
+            ),
+            ComparedAmount(
+                chosen.sumOf { it.opexPerYear_eurpyr },
+                if (compared) chosen.sumOf { it.currentSituationOpexPerYear_eurpyr ?: 0.0 } else null,
+                higherIsBetter = false,
+            ),
+            chosen.sumOf { it.costsPerYear_eurpyr ?: 0.0 },
+        )
+    }
+
+    /**
+     * When the investment the scenario adds for the ticked asset types is earned back. Only what the scenario
+     * adds counts: an asset type it has less of gives no money back. Null without a current situation.
+     */
+    fun payback(ticked: Array<CapexOpexAssetType>): CapexOpexPayback? {
+        val saving_eurpyr = savingOnEnergyAndConnection_eurpyr ?: return null
+        val chosen = assets.filter { ticked.contains(it.asset) }
+        return CapexOpexPayback(
+            chosen.sumOf { maxOf(0.0, it.investment_eur - (it.currentSituationInvestment_eur ?: 0.0)) },
+            chosen.sumOf { it.opexPerYear_eurpyr } - chosen.sumOf { it.currentSituationOpexPerYear_eurpyr ?: 0.0 },
+            saving_eurpyr,
+        )
+    }
+}
+
+/** The years the ticked asset types together are looked at, so asset types with different lifetimes add up. */
+private const val YEARS_OF_ALL_ASSETS = 20.0
+
+/** The costs of every year: the investment at the start, and the same amount in each year after it. */
+private fun costsPerYearOf(years: Double?, investment_eur: Double, perYear_eurpyr: Double): Array<Double> {
+    if (years == null || !years.isFinite()) return emptyArray()
+    return Array(kotlin.math.ceil(years).toInt() + 1) { year -> if (year == 0) investment_eur else perYear_eurpyr }
+}
+
+private fun addedUp(perYear_eur: Array<Double>): Array<Double> {
+    var sum_eur = 0.0
+    return Array(perYear_eur.size) { year ->
+        sum_eur += perYear_eur[year]
+        sum_eur
+    }
+}
+
+private fun Double.finiteOrNull(): Double? = if (isFinite()) this else null
 
 @JsExport
 @Serializable

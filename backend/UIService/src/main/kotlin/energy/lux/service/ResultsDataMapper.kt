@@ -131,20 +131,7 @@ object ResultsDataMapper {
             tariffsAvailable = dto.tariffsAvailable ?: false,
             currentSituation = dto.currentSituation ?: CurrentSituation.NOT_KEPT,
             energy = dto.energy,
-            capexOpex = dto.capexOpex?.let { capexOpexDto ->
-                CapexOpex(
-                    assets = capexOpexDto.assets.map {
-                        CapexOpexAsset(
-                            asset = it.asset ?: "",
-                            count = it.count,
-                            capacity_kW = it.capacity_kW,
-                            lifetime_yr = it.lifetime_yr,
-                            capex_eurpyr = it.capex_eurpyr,
-                            opex_eurpyr = it.opex_eurpyr,
-                        )
-                    }.toTypedArray(),
-                )
-            },
+            capexOpex = dto.capexOpex,
             connection = dto.connection,
             total = dto.total?.let { totalCostsDto ->
                 TotalCosts(

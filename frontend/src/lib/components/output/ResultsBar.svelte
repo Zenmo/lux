@@ -503,6 +503,13 @@
                 when: () => ecCarriers.length > 0,
             },
             {
+                labelKey: "results.capex.investment",
+                chart: "capexOpex",
+                view: null,
+                whereKey: "results.chart.capexOpex",
+                when: () => capexServed.length > 0,
+            },
+            {
                 labelKey: "results.capex.lifetime",
                 chart: "capexOpex",
                 view: null,

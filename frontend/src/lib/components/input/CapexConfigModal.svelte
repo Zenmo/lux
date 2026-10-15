@@ -20,7 +20,7 @@
         toggleIncluded,
     } from "../../capexAssets"
     import type { CapexRowModel } from "../../capexAssets"
-    import type { CapexOpexAsset } from "../../charts"
+    import type { CapexOpexAsset } from "lux-shared"
 
     let {
         open = false,

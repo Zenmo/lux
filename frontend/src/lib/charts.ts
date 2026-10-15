@@ -8,6 +8,7 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
+    CapexOpex,
     ConnectionCostPart,
     ConnectionCosts,
     CurrentSituation,
@@ -81,18 +82,6 @@ export interface Co2Data {
 /** ChartCO2's carrier selection: an enum name, or 'Totaal' for all carriers together. */
 export type Co2Selection = string
 // ---- cost payload shapes ----------------------------------------------------------------------------
-/** One active asset type: its catalog lifetime and yearly CAPEX/OPEX. */
-export interface CapexOpexAsset {
-    asset?: string
-    count?: number | null
-    capacity_kW?: number | null
-    lifetime_yr?: number | null
-    capex_eurpyr?: number | null
-    opex_eurpyr?: number | null
-}
-export interface CapexOpexData {
-    assets?: CapexOpexAsset[] | null
-}
 /** The three yearly cost totals, plus their sum. */
 export interface TotalCostsData {
     energy_eurpyr?: number | null
@@ -105,7 +94,7 @@ export interface CostsData {
     tariffsAvailable?: boolean
     currentSituation?: CurrentSituation
     energy?: EnergyCosts | null
-    capexOpex?: CapexOpexData | null
+    capexOpex?: CapexOpex | null
     connection?: ConnectionCosts | null
     total?: TotalCostsData | null
 }
@@ -1821,46 +1810,113 @@ export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
 }
 
 /**
- * CAPEX/OPEX KPIs for an asset selection or 'Totaal'. Per asset, its catalog lifetime; for 'Totaal', a fixed
- * 20-year lifetime so all totals cover the same period. Lifetime totals = yearly amount × lifetime.
+ * The costs of the assets year by year: the investment at the start and the costs of each year after it
+ * (bars), and all of it added up (line). With a saving to set against it, that saving added up is a second
+ * line, and the moment the two lines meet is marked: there the investment is earned back.
  */
-export function capexOpexKpis(
-    costs: CapexOpexData | undefined | null,
-    selected: string,
-): {
-    lifetime_yr: number
-    capex_eurpyr: number
-    opex_eurpyr: number
-    capexTotal_eur: number
-    opexTotal_eur: number
-    combined_eurpyr: number
-    combinedTotal_eur: number
-} {
-    let lifetime = 0,
-        capex = 0,
-        opex = 0
-    for (const asset of costs?.assets || []) {
-        if (selected !== "Totaal" && asset.asset !== selected) {
-            continue
-        }
-        if ((asset.count ?? 0) > 0) {
-            // only assets with count > 0 contribute and set the lifetime
-            lifetime = asset.lifetime_yr ?? 0
-            capex += asset.capex_eurpyr ?? 0
-            opex += asset.opex_eurpyr ?? 0
-        }
+export function capexOpexOption(
+    yearlyCosts_eur: readonly number[],
+    cumulativeCosts_eur: readonly number[],
+    cumulativeSaving_eur: readonly number[] | null,
+    paybackTime_yr: number | null | undefined,
+) {
+    const lastYear = Math.max(0, yearlyCosts_eur.length - 1)
+    const perYear = (values: readonly number[]) =>
+        values.map((value, year) => [year, Math.round(value)])
+    const costColor = cssVar("--dv-cat-4")
+    const addedUpColor = cssVar("--dv-net")
+    const savingColor = cssVar("--dv-pv")
+    const faint = cssVar("--lux-text-faint")
+    const whole = (value: number) =>
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    const series: Record<string, unknown>[] = [
+        {
+            name: t("chart.capex.costsPerYear"),
+            type: "bar",
+            data: perYear(yearlyCosts_eur),
+            itemStyle: { color: costColor, decal: decal(0) },
+            barMaxWidth: 14,
+        },
+        {
+            name: t("chart.capex.costsAddedUp"),
+            type: "line",
+            data: perYear(cumulativeCosts_eur),
+            showSymbol: false,
+            lineStyle: { width: 2, color: addedUpColor },
+            itemStyle: { color: addedUpColor },
+        },
+    ]
+    if (cumulativeSaving_eur) {
+        // The mark only where it falls within the years on the axis.
+        const earnedBack =
+            paybackTime_yr != null && paybackTime_yr <= lastYear
+                ? {
+                      symbol: "none",
+                      silent: true,
+                      lineStyle: { color: faint, type: "dotted" },
+                      label: {
+                          formatter: t("chart.capex.earnedBack"),
+                          color: faint,
+                          fontSize: chartFontSize(),
+                      },
+                      data: [{ xAxis: paybackTime_yr }],
+                  }
+                : undefined
+        series.push({
+            name: t("chart.capex.savingAddedUp"),
+            type: "line",
+            data: perYear(cumulativeSaving_eur),
+            showSymbol: false,
+            lineStyle: { width: 2, type: "dashed", color: savingColor },
+            itemStyle: { color: savingColor },
+            markLine: earnedBack,
+        })
     }
-    if (selected === "Totaal") {
-        lifetime = 20
-    } // fixed lifetime so totals share one period
     return {
-        lifetime_yr: lifetime,
-        capex_eurpyr: capex,
-        opex_eurpyr: opex,
-        capexTotal_eur: capex * lifetime,
-        opexTotal_eur: opex * lifetime,
-        combined_eurpyr: capex + opex,
-        combinedTotal_eur: (capex + opex) * lifetime,
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left: withNameRoom(64), right: 16, top: 44, bottom: 40 },
+        legend: {
+            top: 0,
+            textStyle: { color: faint, fontSize: chartFontSize() },
+        },
+        tooltip: {
+            ...tooltipBase(),
+            valueFormatter: (value: number) => `€ ${whole(value)}`,
+        },
+        // A value axis, so the mark can stand between two years. One year of room on either side keeps the
+        // first and the last bar whole.
+        xAxis: {
+            type: "value",
+            min: -1,
+            max: lastYear + 1,
+            interval: 1,
+            name: t("common.year"),
+            nameLocation: "middle",
+            nameGap: 24,
+            nameTextStyle: { color: faint, fontSize: chartFontSize() },
+            ...axisBase(),
+            splitLine: { show: false },
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (year: number) =>
+                    year >= 0 && year <= lastYear && year % 5 === 0
+                        ? String(year)
+                        : "",
+            },
+        },
+        yAxis: {
+            type: "value",
+            ...yUnit("€", 64),
+            ...axisBase(),
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (value: number) => whole(value),
+            },
+        },
+        series,
     }
 }
 

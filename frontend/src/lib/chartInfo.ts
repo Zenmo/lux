@@ -229,10 +229,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.energyCosts.purpose",
         read: "info.energyCosts.read",
     },
-    // CAPEX has no guide yet: the chart is not ported.
     capexOpex: {
         what: "info.capexOpex.what",
         purpose: "info.capexOpex.purpose",
+        read: "info.capexOpex.read",
     },
     connectionCosts: {
         what: "info.connectionCosts.what",

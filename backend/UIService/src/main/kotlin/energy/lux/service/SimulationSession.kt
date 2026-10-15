@@ -325,7 +325,7 @@ constructor(
             costs = if (scope.energyHub) {
                 builder.energyHubCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
             } else {
-                builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members))
+                builder.groupCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
             },
             assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
