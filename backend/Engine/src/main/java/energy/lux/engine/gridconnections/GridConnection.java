@@ -1012,6 +1012,37 @@ public class GridConnection extends Agent implements I_AssetOwner {
         return v_isActive;
     }
 
+    /**
+     * How much PV stands on this connection, in kW.
+     *
+     * <p>That is the PV the model has placed on it. One case needs more. A grid node can carry a measured load
+     * that already holds the production of the panels below it. The loader then places no PV on the
+     * connections of that node, so their panels are only known from the project data. Those panels count
+     * here, as long as the model has not placed PV on the connection itself.
+     */
+    public double f_getInstalledPVPower_kW() {
+        Double placedPVPower_kW = v_liveAssetsMetaData.totalInstalledPVPower_kW;
+        if (placedPVPower_kW != null && placedPVPower_kW > 0) {
+            return placedPVPower_kW;
+        }
+        Double initialPV_kW = v_liveAssetsMetaData.initialPV_kW;
+        if (initialPV_kW != null && f_hasPVInsideMeasuredLoad()) {
+            return initialPV_kW;
+        }
+        return 0.0;
+    }
+
+    /**
+     * Does the measured load of the grid node above this connection already hold what its panels produce?
+     */
+    private boolean f_hasPVInsideMeasuredLoad() {
+        if (p_parentNodeElectric == null) {
+            return false;
+        }
+        return p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD
+                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV;
+    }
+
     public void f_updateFlexAssetFlows(J_EAFlex j_ea, double powerFraction_fr, J_TimeVariables timeVariables) {
         J_FlowPacket fp = j_ea.f_updateAllFlows(powerFraction_fr, timeVariables);
         f_addFlows(fp, j_ea);

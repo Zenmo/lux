@@ -2,7 +2,9 @@ package energy.lux.engine.gis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.GridNode;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -13,6 +15,22 @@ public class GIS_ObjectTest {
         GridConnection gridConnection = energyModel.add_pop_gridConnections();
         gridConnection.v_isActive = true;
         gridConnection.v_liveAssetsMetaData.totalInstalledPVPower_kW = installedPVPower_kW;
+        return gridConnection;
+    }
+
+    /**
+     * A connection whose panels are known from the project data only: the model has placed none on it.
+     */
+    private static GridConnection connectionWithPVInTheData(
+            EnergyModel energyModel,
+            double initialPV_kW,
+            OL_GridNodeProfileLoaderType profileOfItsGridNode
+    ) {
+        GridConnection gridConnection = connectionWithPV(energyModel, 0.0);
+        gridConnection.v_liveAssetsMetaData.initialPV_kW = initialPV_kW;
+        GridNode gridNode = energyModel.add_pop_gridNodes();
+        gridNode.p_profileType = profileOfItsGridNode;
+        gridConnection.p_parentNodeElectric = gridNode;
         return gridConnection;
     }
 
@@ -46,5 +64,50 @@ public class GIS_ObjectTest {
 
         assertEquals(0.0, building.f_getInstalledPVPower_kW(), 1e-9);
         assertEquals(0.0, energyModel.add_pop_GIS_Buildings().f_getInstalledPVPower_kW(), 1e-9);
+    }
+
+    @Test
+    void panelsInsideAMeasuredLoadCount() {
+        // The measured load of the grid node already holds their production, so the model places no PV.
+        EnergyModel energyModel = new EnergyModel();
+        GIS_Building building = energyModel.add_pop_GIS_Buildings();
+        building.c_containedGridConnections.add(
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NET_LOAD)
+        );
+        building.c_containedGridConnections.add(
+                connectionWithPVInTheData(energyModel, 2.5, OL_GridNodeProfileLoaderType.INCLUDE_PV)
+        );
+
+        assertEquals(6.5, building.f_getInstalledPVPower_kW(), 1e-9);
+    }
+
+    @Test
+    void panelsFromTheDataDoNotCountWithoutAMeasuredLoad() {
+        // Here the model places the panels itself. With none placed, they have been taken away.
+        EnergyModel energyModel = new EnergyModel();
+        GIS_Building building = energyModel.add_pop_GIS_Buildings();
+        building.c_containedGridConnections.add(
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NO_PROFILE)
+        );
+        building.c_containedGridConnections.add(
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.EXCLUDE_PV)
+        );
+        GridConnection withoutGridNode = connectionWithPV(energyModel, 0.0);
+        withoutGridNode.v_liveAssetsMetaData.initialPV_kW = 4.0;
+        building.c_containedGridConnections.add(withoutGridNode);
+
+        assertEquals(0.0, building.f_getInstalledPVPower_kW(), 1e-9);
+    }
+
+    @Test
+    void placedPVGoesBeforeThePanelsInTheData() {
+        EnergyModel energyModel = new EnergyModel();
+        GIS_Building building = energyModel.add_pop_GIS_Buildings();
+        GridConnection gridConnection =
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NET_LOAD);
+        gridConnection.v_liveAssetsMetaData.totalInstalledPVPower_kW = 3.0;
+        building.c_containedGridConnections.add(gridConnection);
+
+        assertEquals(3.0, building.f_getInstalledPVPower_kW(), 1e-9);
     }
 }

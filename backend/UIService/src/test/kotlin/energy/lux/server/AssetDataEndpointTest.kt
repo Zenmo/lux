@@ -5,6 +5,7 @@ import energy.lux.dto.dtoJson
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_GISObjectType
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -89,6 +90,24 @@ class AssetDataEndpointTest {
         val body = get(em)
 
         assertEquals(5000.0, body.gridConnections.single { it.id == "SF-1" }.installedPVPower_kW, 1e-9)
+    }
+
+    @Test
+    fun panelsInsideAMeasuredLoadAreCarriedToo() {
+        // The measured load of the grid node already holds what these panels produce, so the model places no
+        // PV on the connection. The map still has to show that the roof has panels.
+        val em = EnergyModel()
+        val connection = em.addConnection("GC-1", 0.0)
+        connection.v_liveAssetsMetaData.initialPV_kW = 4.0
+        connection.p_parentNodeElectric = em.add_pop_gridNodes().also {
+            it.p_profileType = OL_GridNodeProfileLoaderType.NET_LOAD
+        }
+        em.addBuilding("PAND-1", connection)
+
+        val body = get(em)
+
+        assertEquals(4.0, body.buildings[0].installedPVPower_kW, 1e-9)
+        assertEquals(4.0, body.gridConnections.single { it.id == "GC-1" }.installedPVPower_kW, 1e-9)
     }
 
     @Test
