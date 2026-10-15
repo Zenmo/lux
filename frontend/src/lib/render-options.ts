@@ -1,6 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
-import type { LuxContext } from "./luxContext"
+import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
 import type { ChartSelection } from "./results"
@@ -8,45 +8,50 @@ import type { ChartSelection } from "./results"
 /** Content a project can override on top of the shared LUX layout. */
 export interface LuxRenderOptions {
     logos?: ProjectLogo[]
-    /** Which charts each results category offers, in menu order. An empty list hides the category. */
-    chartSelection?: Resolved<ChartSelection>
+    /**
+     * Which charts each results category offers, listed in the order the menu shows them. The categories
+     * themselves are always in the same order, so which key comes first here makes no difference. An empty
+     * list hides a category.
+     */
+    chartSelection?: Provider<ChartSelection>
     /**
      * Which building colourings the Gebouwlagen strip offers, in the order it shows them. DEFAULT is always
      * offered, so a list that leaves it out still gets it first. Start from `defaultBuildingOverlays`;
      * left out, the strip holds DEFAULT alone.
      */
-    buildingOverlays?: Resolved<readonly MapOverlay[]>
+    buildingOverlays?: Provider<readonly MapOverlay[]>
     /**
      * Which layers the Kaartlagen strip offers, in the order it shows them. Start from `defaultMapLayers`.
      * A layer the strip has no tile for is skipped with a console warning.
      */
-    mapLayers?: Resolved<readonly MapLayerId[]>
+    mapLayers?: Provider<readonly MapLayerId[]>
     /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
-     *  override on that one tab (issue #225), not that any tab id works. Not `Resolved` yet: the shape
+     *  override on that one tab (issue #225), not that any tab id works. Not a `Provider` yet: the shape
      *  changes to a flat `InputTab[]` first (#336). */
     inputTabs?: Record<string, { electricity?: InputTab }>
 }
 
 /**
- * An option the project gives as a value, or as a function of what is on screen.
+ * An option the project gives outright, or as a function of what is on screen.
  *
- * A project that wants one list everywhere writes the list. One that wants a different list per dataset
- * writes a function and reads `context.dataset`, which is what the dataset-keyed options used to do.
+ * A project that wants the same setting everywhere gives the value. One that wants it to differ per
+ * dataset gives a function and reads `context.dataset` to decide.
  */
-export type Resolved<T> = T | ((context: OptionContext) => T)
+export type Provider<T> = T | ((context: OptionContext) => T)
 
 /**
- * What an option is resolved against: the open dataset and the scope on screen.
+ * What an option is resolved against.
  *
- * Less than [LuxContext] on purpose. Values and results change on every run, so an option that could read
- * them would rebuild the menus while a slider is still being dragged.
+ * Deliberately less than the full context a control gets. Slider values and results change on every run,
+ * so an option that could read them would rebuild the menus while a slider is still being dragged.
  */
-export type OptionContext = Pick<LuxContext, "dataset" | "scope">
+export interface OptionContext {
+    readonly dataset: string
+    readonly scope: LuxScope
+}
 
-/** The option's value here. `typeof` can tell the two forms apart because no option is itself a
- *  function. */
 export function resolveOption<T>(
-    option: Resolved<T> | undefined,
+    option: Provider<T> | undefined,
     context: OptionContext,
 ): T | undefined {
     return typeof option === "function"

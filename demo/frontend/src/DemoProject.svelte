@@ -42,15 +42,30 @@
         ],
     }
 
-    // Two options as functions of the open dataset: only the neighbourhood's homes carry the driveway
-    // field the parking colouring reads, and only the neighbourhood has no economic charts. A function
-    // can read `context.scope` the same way.
-    const overlaysFor = ({ dataset }: OptionContext): readonly MapOverlay[] =>
-        dataset === "Demo_Woonwijk"
-            ? [...defaultBuildingOverlays, "PARKING_TYPE"]
-            : defaultBuildingOverlays
-    const chartsFor = ({ dataset }: OptionContext): ChartSelection =>
-        dataset === "Demo_Woonwijk" ? { economic: [] } : {}
+    // Two options the project gives as a function of the open dataset. A function can read
+    // `context.scope` the same way, to follow the selection instead.
+    const overlaysFor = ({ dataset }: OptionContext): readonly MapOverlay[] => {
+        switch (dataset) {
+            // Only the neighbourhood's homes carry the driveway field the parking colouring reads.
+            case "Demo_Woonwijk":
+                return [...defaultBuildingOverlays, "PARKING_TYPE"]
+            case "Demo_Bedrijventerrein":
+                return defaultBuildingOverlays
+            default:
+                return defaultBuildingOverlays
+        }
+    }
+    const chartsFor = ({ dataset }: OptionContext): ChartSelection => {
+        switch (dataset) {
+            // The neighbourhood has no economic data to chart.
+            case "Demo_Woonwijk":
+                return { economic: [] }
+            case "Demo_Bedrijventerrein":
+                return {}
+            default:
+                return {}
+        }
+    }
 </script>
 
 <App

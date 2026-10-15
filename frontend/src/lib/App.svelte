@@ -315,11 +315,11 @@
         results,
     }))
 
-    // The project's options, resolved against what is on screen — see `Resolved` in render-options.ts.
+    // The project's options, resolved against what is on screen — see `Provider` in render-options.ts.
     // Only the dataset and the scope, so dragging a slider does not rebuild a menu.
     const optionContext = $derived<OptionContext>({
         dataset,
-        scope: results?.scope ?? null,
+        scope: scopeOnScreen(),
     })
     /** The charts the results column offers, per category. */
     const resolvedChartSelection = $derived(

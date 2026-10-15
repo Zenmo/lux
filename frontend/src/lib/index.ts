@@ -6,7 +6,7 @@ export type {
     ControlEntry,
     ControlEntryExtras,
     ProjectLogo,
-    Resolved,
+    Provider,
     OptionContext,
 } from "./render-options"
 export type { ChartSelection } from "./results"
