@@ -309,7 +309,7 @@
     --dv-flow-heat-pump: #f386cd; /* warmtepomp        — licht magenta (kept) */
     --dv-flow-air-conditioning: #c4334e; /* koeling           — diep roze */
     --dv-flow-batteries-discharge: #55bf5d; /* opslag uit        — groen         (paar met opslag in) */
-    --dv-flow-chp: #27868f; /* WKK               — diep teal     (was forestGreen) */
+    --dv-flow-chp: #b4c22e; /* WKK               — olijf-limoen  (was teal, too close to basisvraag) */
     --dv-flow-pv: #fcd268; /* zon               — licht goud    (was gold) */
     --dv-flow-v2g: #bc40ea; /* vehicle-to-grid   — orchidee      (kept) */
     --dv-flow-wind: #9cc6ee; /* wind              — hemelsblauw   (was lightSkyBlue) */
@@ -397,7 +397,7 @@
     --dv-flow-heat-pump: #c03498;
     --dv-flow-air-conditioning: #7b1b2e;
     --dv-flow-batteries-discharge: #3d8f44;
-    --dv-flow-chp: #104b51;
+    --dv-flow-chp: #6f7a12;
     --dv-flow-pv: #b28d22;
     --dv-flow-v2g: #722290;
     --dv-flow-wind: #448bcb;
