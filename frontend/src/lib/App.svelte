@@ -58,7 +58,7 @@
         parkingOrdinalOfBuilding,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
-    import { setLuxContext } from "./luxContext"
+    import { setLuxContext, type LuxScope } from "./luxContext"
     import { buildingTypeOf } from "./map/buildingTypes"
     import { assetConnectionsOf } from "./map/assetTypes"
     import {
@@ -282,15 +282,48 @@
     let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
     let error = $state<string | null>(null)
 
+    const MODEL_SCOPE: LuxScope = { kind: "model" }
+    /**
+     * The selection as the context publishes it, read from the request the column makes rather than from
+     * the results, so it is right straight away.
+     *
+     * A request that cannot name what it reads answers with the model, because the model is the read the
+     * column falls back to for it as well — see [fetchScopedResultsData].
+     */
+    function scopeOnScreen(): LuxScope {
+        const request = resultsRequest
+        switch (request?.kind) {
+            case "gc":
+                return request.id
+                    ? { kind: "gc", gridConnectionId: request.id }
+                    : MODEL_SCOPE
+            case "coop": {
+                const gridConnectionIds = request.ids ?? []
+                if (request.coopId) {
+                    return {
+                        kind: "coop",
+                        coopId: request.coopId,
+                        gridConnectionIds,
+                    }
+                }
+                return gridConnectionIds.length >= 2
+                    ? { kind: "coop", coopId: null, gridConnectionIds }
+                    : MODEL_SCOPE
+            }
+            case "node":
+                return request.id
+                    ? { kind: "node", gridNodeId: request.id }
+                    : MODEL_SCOPE
+            default:
+                return MODEL_SCOPE
+        }
+    }
     // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
-    // it reads. The scope comes from the selection rather than from `results`, so it is right straight away.
+    // it reads.
     setLuxContext(() => ({
         dataset,
-        scope: {
-            kind: resultsScope?.kind ?? "model",
-            id: resultsScope?.id ?? null,
-        },
-        values: sliderValues,
+        scope: scopeOnScreen(),
+        sliderValues,
         results,
     }))
 
@@ -2295,7 +2328,7 @@
         ids?: string[]
         coopId?: string | null
     } | null
-    const resultsScope = $derived.by((): ScopeRequest => {
+    const resultsRequest = $derived.by((): ScopeRequest => {
         const sel = scopeSel
         if (!sel) {
             return null
@@ -2335,7 +2368,7 @@
 
     $effect(() => {
         const payload = data
-        const scope = resultsScope
+        const scope = resultsRequest
         if (!payload) {
             results = null
             resultsPending = false
@@ -3614,7 +3647,7 @@
         </div>
 
         <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
-         building total and — since issue #149 — one transformer, all itself (see `resultsScope`). The old
+         building total and — since issue #149 — one transformer, all itself (see `resultsRequest`). The old
          per-scope detail panel went with that last one: it was the only thing still reaching it, and its
          two other branches had been unreachable since the connection and building scopes moved. -->
         <div class="panel-dock panel-right pointer-events-auto w-full">
@@ -3624,7 +3657,7 @@
                column whose own scope band already says it. The portal is reached from that band instead —
                "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
                 {#if companyAvailable && rightView === "company"}
-                    <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+                    <!-- `results` is this connection's own ResultsData: `resultsRequest` is already `{kind:'gc', id}`
                  whenever the portal can be open, so its chart board reads what this column would have drawn
                  and nothing is fetched twice. -->
                     <!-- The portal applies each change to the model as it is made and runs the year through

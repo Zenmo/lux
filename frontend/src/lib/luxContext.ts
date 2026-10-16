@@ -1,29 +1,40 @@
-// What the app is showing, for a project's own chart or control to draw from. The counterpart of
-// controlContext.ts, which carries what a control needs to draw itself (issue #336).
+// What the app is showing, for a project's own chart or control to read.
 
 import { getContext, setContext } from "svelte"
 import type { ResultsView } from "./resultsUi"
 
 const LUX_CONTEXT_KEY = Symbol("lux-context")
 
-/** The scope on screen. The app knows its own selection, so this is already right before results are in. */
-export interface LuxScope {
-    /** The whole model, one grid connection (`gc`), a building total over several (`coop`), or one
-        transformer (`node`). The four the server names too, so both ends switch on the same word. */
-    readonly kind: "model" | "gc" | "coop" | "node"
-    /** Null at model scope. */
-    readonly id: string | null
+interface ModelScope {
+    readonly kind: "model"
 }
+
+interface GridConnectionScope {
+    readonly kind: "gc"
+    readonly gridConnectionId: string
+}
+
+/** Several connections added up, such as one building. */
+interface CoopScope {
+    readonly kind: "coop"
+    readonly coopId: string | null
+    readonly gridConnectionIds: readonly string[]
+}
+
+interface GridNodeScope {
+    readonly kind: "node"
+    readonly gridNodeId: string
+}
+
+export type LuxScope =
+    ModelScope | GridConnectionScope | CoopScope | GridNodeScope
 
 export interface LuxContext {
     readonly dataset: string
     readonly scope: LuxScope
-    /** Keyed by slider id. To set one, a control goes through the rail's context. */
-    readonly values: Readonly<Record<string, number>>
-    /**
-     * Null until the first read answers, and a scope behind while the next one is under way. Read
-     * `results.scope` for what the numbers describe, with the name, node type and carrier.
-     */
+    /** Keyed by slider id. */
+    readonly sliderValues: Readonly<Record<string, number>>
+    /** Null until the first results arrive. */
     readonly results: ResultsView | null
 }
 
