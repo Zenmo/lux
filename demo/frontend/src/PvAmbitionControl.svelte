@@ -2,9 +2,14 @@
     // A control the library does not have: three named ambition levels that each set the household and the
     // company PV slider together. It is a plain Svelte component in the demo's own package, and it reaches
     // the model the same way a built-in control does, through the rail's context.
-    import { getControlContext, ElectricitySliderIds } from "lux-frontend"
+    import {
+        getControlContext,
+        getLuxContext,
+        ElectricitySliderIds,
+    } from "lux-frontend"
 
     const controlContext = getControlContext()
+    const luxContext = getLuxContext()
 
     const AMBITION_LEVELS = [
         { label: "Laag", householdPv_pct: 10, companyPv_pct: 10 },
@@ -23,6 +28,13 @@
                 controlContext.values[HOUSEHOLD_PV] === level.householdPv_pct
                 && controlContext.values[COMPANY_PV] === level.companyPv_pct,
         ),
+    )
+
+    /** What the last run produced, when the whole model is on screen. */
+    const produced_MWh = $derived(
+        luxContext.scope.kind === "model"
+            ? luxContext.results?.kpis.totalElectricityProduced_MWh
+            : null,
     )
 
     function applyLevel(level: AmbitionLevel) {
@@ -49,6 +61,11 @@
             </button>
         {/each}
     </div>
+    {#if produced_MWh != null}
+        <p class="pv__note">
+            Laatste run: {Math.round(produced_MWh).toLocaleString("nl-NL")} MWh opgewekt
+        </p>
+    {/if}
 </div>
 
 <style>
@@ -88,5 +105,9 @@
     .pv__btn:disabled {
         opacity: 0.5;
         cursor: default;
+    }
+    .pv__note {
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-muted);
     }
 </style>
