@@ -5,11 +5,8 @@
 // layer draws something extra over the map and any number can be on together.
 //
 // All five layers below exist: MapView draws them and the demo ships their data. Only the first two have a
-// tile in the strip. The other three lost theirs in the interface rework of b3320f4d and are marked
-// `hasTile: false`, so this file leaves them out rather than offering a tile that does not exist.
-//
-// Whether they should come back is an open question, not something this registry decides. They are listed
-// because they are real layers, and listing them keeps the gap visible instead of silently absent.
+// tile in the strip. The other three are marked `hasTile: false`, so this file leaves them out rather than
+// offering a tile that does not exist.
 
 import type { LabelKey } from "./i18n/labels"
 
