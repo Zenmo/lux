@@ -15,12 +15,12 @@
     import DemoLogo from "./DemoLogo.svelte"
     import PvAmbitionControl from "./PvAmbitionControl.svelte"
 
-    // Household-only electricity controls — every el_households slider, no company/collective ones.
-    // Scoped to woonwijk: businesspark doesn't serve these ids, so it stays on the catalog's own tabs.
+    // The demo's own electricity tab: the catalog's household, company and collective sliders in one list.
     //
     // One control is the demo's own. Built-in and custom sit in the same list, so the ambition buttons can
     // open the tab above the two PV sliders they set.
     const electricityTab: InputTab = {
+        id: "electricity",
         label: "Demo Electricity",
         icon: "bolt",
         content: [
@@ -42,7 +42,7 @@
         ],
     }
 
-    // Two options the project gives as a function of the open dataset. A function can read
+    // Three options the project gives as a function of the open dataset. A function can read
     // `context.scope` the same way, to follow the selection instead.
     const overlaysFor = ({ dataset }: OptionContext): readonly MapOverlay[] => {
         switch (dataset) {
@@ -66,11 +66,23 @@
                 return {}
         }
     }
+    const tabsFor = ({ dataset }: OptionContext): readonly InputTab[] => {
+        switch (dataset) {
+            case "Demo_Woonwijk":
+                return [electricityTab]
+            // The HOUSEHOLD_* sliders above only exist for a dataset with houses (ElectricityInputs.java),
+            // and the businesspark has only companies — so it keeps the catalog's own tabs.
+            case "Demo_Bedrijventerrein":
+                return []
+            default:
+                return []
+        }
+    }
 </script>
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
     chartSelection={chartsFor}
     buildingOverlays={overlaysFor}
-    inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
+    inputTabs={tabsFor}
 />
