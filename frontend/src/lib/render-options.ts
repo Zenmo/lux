@@ -25,10 +25,10 @@ export interface LuxRenderOptions {
      * A layer the strip has no tile for is skipped with a console warning.
      */
     mapLayers?: Provider<readonly MapLayerId[]>
-    /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
-     *  override on that one tab (issue #225), not that any tab id works. Not a `Provider` yet: the shape
-     *  changes to a flat `InputTab[]` first (#336). */
-    inputTabs?: Record<string, { electricity?: InputTab }>
+    /** The tabs of controls this project puts in place of the catalog's own, each naming the tab it
+     *  replaces. Only `electricity` is read: v1 proves the override on that one tab (issue #225), not that
+     *  any tab id works. */
+    inputTabs?: Provider<readonly InputTab[]>
 }
 
 /**
@@ -65,9 +65,14 @@ export interface ProjectLogo {
     readonly href?: string
 }
 
-/** One custom tab for ControlPanel's Electricity tab. `icon` is accepted for forward-compatibility but not
- *  wired to any glyph yet — Electricity keeps its current icon/colour regardless. */
+/**
+ * One tab of controls a project offers in place of the catalog's own.
+ *
+ * [id] is the catalog's id for the tab this replaces. `icon` is accepted for forward-compatibility but
+ * not wired to any glyph yet — Electricity keeps its current icon and colour regardless.
+ */
 export interface InputTab {
+    readonly id: string
     readonly label: string
     readonly icon?: string
     /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
