@@ -6,7 +6,10 @@ export type {
     ControlEntry,
     ControlEntryExtras,
     ProjectLogo,
+    Provider,
+    OptionContext,
 } from "./render-options"
+export type { ChartSelection } from "./results"
 export { defaultBuildingOverlays } from "./overlays"
 export { defaultMapLayers } from "./mapLayers"
 export type { MapLayerId } from "./mapLayers"

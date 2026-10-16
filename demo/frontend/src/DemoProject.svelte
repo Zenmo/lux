@@ -1,5 +1,10 @@
 <script lang="ts">
-    import type { InputTab } from "lux-frontend"
+    import type {
+        ChartSelection,
+        InputTab,
+        MapOverlay,
+        OptionContext,
+    } from "lux-frontend"
     import {
         App,
         defaultBuildingOverlays,
@@ -37,18 +42,35 @@
         ],
     }
 
-    // One list per dataset. Only the neighbourhood differs: its homes carry the driveway field the
-    // parking colouring reads.
-    const woonwijkOverlays = [
-        ...defaultBuildingOverlays,
-        "PARKING_TYPE",
-    ] as const
+    // Two options the project gives as a function of the open dataset. A function can read
+    // `context.scope` the same way, to follow the selection instead.
+    const overlaysFor = ({ dataset }: OptionContext): readonly MapOverlay[] => {
+        switch (dataset) {
+            // Only the neighbourhood's homes carry the driveway field the parking colouring reads.
+            case "Demo_Woonwijk":
+                return [...defaultBuildingOverlays, "PARKING_TYPE"]
+            case "Demo_Bedrijventerrein":
+                return defaultBuildingOverlays
+            default:
+                return defaultBuildingOverlays
+        }
+    }
+    const chartsFor = ({ dataset }: OptionContext): ChartSelection => {
+        switch (dataset) {
+            // The neighbourhood has no economic data to chart.
+            case "Demo_Woonwijk":
+                return { economic: [] }
+            case "Demo_Bedrijventerrein":
+                return {}
+            default:
+                return {}
+        }
+    }
 </script>
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
-    chartSelectionByDataset={{ Demo_Woonwijk: { economic: [] } }}
-    buildingOverlays={defaultBuildingOverlays}
-    buildingOverlaysByDataset={{ Demo_Woonwijk: woonwijkOverlays }}
+    chartSelection={chartsFor}
+    buildingOverlays={overlaysFor}
     inputTabs={{ Demo_Woonwijk: { electricity: electricityTab } }}
 />

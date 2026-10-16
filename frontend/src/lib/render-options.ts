@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
 import type { ChartSelection } from "./results"
@@ -7,27 +8,55 @@ import type { ChartSelection } from "./results"
 /** Content a project can override on top of the shared LUX layout. */
 export interface LuxRenderOptions {
     logos?: ProjectLogo[]
-    chartSelection?: ChartSelection
-    /** Keyed by dataset id: the chart selection for that one dataset, on top of `chartSelection`. */
-    chartSelectionByDataset?: Record<string, ChartSelection>
+    /**
+     * Which charts each results category offers, listed in the order the menu shows them. The categories
+     * themselves are always in the same order, so which key comes first here makes no difference. An empty
+     * list hides a category.
+     */
+    chartSelection?: Provider<ChartSelection>
     /**
      * Which building colourings the Gebouwlagen strip offers, in the order it shows them. DEFAULT is always
      * offered, so a list that leaves it out still gets it first. Start from `defaultBuildingOverlays`;
      * left out, the strip holds DEFAULT alone.
      */
-    buildingOverlays?: readonly MapOverlay[]
-    /** Keyed by dataset id: the building colourings for that one dataset, instead of `buildingOverlays`. */
-    buildingOverlaysByDataset?: Record<string, readonly MapOverlay[]>
+    buildingOverlays?: Provider<readonly MapOverlay[]>
     /**
      * Which layers the Kaartlagen strip offers, in the order it shows them. Start from `defaultMapLayers`.
      * A layer the strip has no tile for is skipped with a console warning.
      */
-    mapLayers?: readonly MapLayerId[]
-    /** Keyed by dataset id: the map layers for that one dataset, instead of `mapLayers`. */
-    mapLayersByDataset?: Record<string, readonly MapLayerId[]>
+    mapLayers?: Provider<readonly MapLayerId[]>
     /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
-     *  override on that one tab (issue #225), not that any tab id works. */
+     *  override on that one tab (issue #225), not that any tab id works. Not a `Provider` yet: the shape
+     *  changes to a flat `InputTab[]` first (#336). */
     inputTabs?: Record<string, { electricity?: InputTab }>
+}
+
+/**
+ * An option the project gives outright, or as a function of what is on screen.
+ *
+ * A project that wants the same setting everywhere gives the value. One that wants it to differ per
+ * dataset gives a function and reads `context.dataset` to decide.
+ */
+export type Provider<T> = T | ((context: OptionContext) => T)
+
+/**
+ * What an option is resolved against.
+ *
+ * Deliberately less than the whole context in luxContext.ts. Slider values and results change on every run,
+ * so an option that could read them would rebuild the menus while a slider is still being dragged.
+ */
+export interface OptionContext {
+    readonly dataset: string
+    readonly scope: LuxScope
+}
+
+export function resolveOption<T>(
+    option: Provider<T> | undefined,
+    context: OptionContext,
+): T | undefined {
+    return typeof option === "function"
+        ? (option as (context: OptionContext) => T)(context)
+        : option
 }
 
 /** One project mark in the header. `href`, when given, makes the logo a link */
