@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { ProjectLabel } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
@@ -74,7 +75,7 @@ export interface ProjectLogo {
  */
 export interface InputTab {
     readonly id: string
-    readonly label: string
+    readonly label: ProjectLabel
     readonly icon?: string
     /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
     readonly content: readonly ControlEntry[]
@@ -91,12 +92,12 @@ export interface ControlEntry {
     readonly component: Component<any>
     readonly props?: Record<string, unknown>
     /** A sub-heading printed above this control. */
-    readonly sectionLabel?: string
+    readonly sectionLabel?: ProjectLabel
 }
 
 /** What an entry can carry besides the component and its props. */
 export interface ControlEntryExtras {
-    readonly sectionLabel?: string
+    readonly sectionLabel?: ProjectLabel
 }
 
 /**
@@ -124,7 +125,7 @@ export function control<T extends Component<any>>(
  *  console error rather than blanking the tab. */
 export function standardControl(
     sliderId: string,
-    settings: { layout?: "auto" | "radio"; sectionLabel?: string } = {},
+    settings: { layout?: "auto" | "radio"; sectionLabel?: ProjectLabel } = {},
 ): ControlEntry {
     return control(
         StandardControl,
