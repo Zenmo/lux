@@ -33,6 +33,7 @@ import energy.lux.uiservices.maplayers.BuildingTypeLayer
 import energy.lux.uiservices.maplayers.EnergyLabelLayer
 import energy.lux.uiservices.maplayers.GridNeighboursLayer
 import energy.lux.uiservices.maplayers.ParkingTypeLayer
+import energy.lux.uiservices.maplayers.PvProductionLayer
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -773,7 +774,7 @@ constructor(
             buildings.add(
                 BuildingAssetData(
                     id = b.p_id,
-                    installedPVPower_kW = b.f_getInstalledPVPower_kW(),
+                    installedPVPower_kW = PvProductionLayer.installedOf(b),
                     buildingType = BuildingTypeLayer.of(b),
                     energyLabel = EnergyLabelLayer.worstOf(b),
                     buildYear = BuildYearLayer.oldestOf(b),
@@ -787,7 +788,7 @@ constructor(
             gridConnections.add(
                 GridConnectionAssetData(
                     id = gc.p_gridConnectionID,
-                    installedPVPower_kW = gc.f_getInstalledPVPower_kW(),
+                    installedPVPower_kW = PvProductionLayer.installedOf(gc),
                     gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
                 ),
             )
