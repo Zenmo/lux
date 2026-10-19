@@ -1,8 +1,8 @@
 // sunClock.svelte.ts — Shared state for the simulation clock, playback controls, and map shadows.
 // Driven by the backend's live simulation (`/live/*` and the SSE stream), read by the map and the header.
 //
-// Speed is counted in simulated minutes per real second, from 15 up to a day per second; 240 (four
-// simulated hours per second, the backend's default) is where it opens.
+// Speed is counted in simulated minutes per real second, from 15 (one time step) up to a day per second; 360
+// (six simulated hours per second, the backend's default) is where it opens.
 //
 // The shadows (the sun lighting on the map) are a separate switch on top of the clock, and they only
 // follow it under three conditions at once: the switch is on, Profielen stands on Periode Live
@@ -42,10 +42,10 @@ export const SUN_DEFAULT_HOUR = 171 * 24 + 13
 // every ground property at its MapLibre default and the roof lighting at the default daytime values.
 // The light's direction rests at this moment whenever the shadows are not showing (see MapView's `sunNow`).
 
-/** Playback speeds in simulated minutes per real second, slowest first. */
+/** Playback speeds in simulated minutes per real second, slowest first: one time step a second at the least. */
 export const SPEEDS = [15, 30, 60, 180, 240, 360, 1440]
-/** Where the clock opens: 4 simulated hours per real second (matches backend default). */
-export const DEFAULT_SPEED = 240
+/** Where the clock opens: 6 simulated hours per real second (matches backend default). */
+export const DEFAULT_SPEED = 360
 /** The fastest speed at which the shadows still show and follow the clock. */
 export const SHADOW_MAX_SPEED = 15
 

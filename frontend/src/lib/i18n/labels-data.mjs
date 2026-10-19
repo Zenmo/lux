@@ -3832,12 +3832,12 @@ export const LABELS = {
         en: "sun {deg}° below the horizon",
     },
     "sun.pause": {
-        nl: "Pauzeer het jaar (loopt nu op {speed})",
-        en: "Pause the year (currently running at {speed})",
+        nl: "Pauzeer de live simulatie (loopt nu op {speed})",
+        en: "Pause the live simulation (currently running at {speed})",
     },
     "sun.play": {
-        nl: "Speel het jaar af ({speed})",
-        en: "Play the year ({speed})",
+        nl: "Start de live simulatie ({speed})",
+        en: "Start the live simulation ({speed})",
     },
     "sun.pauseAria": {
         nl: "Pauzeer",
