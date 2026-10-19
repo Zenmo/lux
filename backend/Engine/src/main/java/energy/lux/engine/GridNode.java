@@ -492,12 +492,14 @@ public class GridNode extends Agent {
         // — so the
         // ring-buffer capacity is not result-affecting. Sized to hold a year/week without wrapping.
         if (data_totalLoad_kW == null) {
+            // The live load keeps the last week, as the live data of a connection does.
+            int liveWeekSteps = roundToInt(168 / energyModel.p_timeParameters.getTimeStep_h());
             data_totalLoad_kW = new DataSet(8760);
             data_summerWeekLoad_kW = new DataSet(700);
             data_winterWeekLoad_kW = new DataSet(700);
-            data_liveLoad_kW = new DataSet(200);
-            data_liveCapacitySupply_kW = new DataSet(200);
-            data_liveCapacityDemand_kW = new DataSet(200);
+            data_liveLoad_kW = new DataSet(liveWeekSteps);
+            data_liveCapacitySupply_kW = new DataSet(liveWeekSteps);
+            data_liveCapacityDemand_kW = new DataSet(liveWeekSteps);
         }
         v_totalInstalledWindPower_kW = 0;
         v_totalInstalledPVPower_kW = 0;
