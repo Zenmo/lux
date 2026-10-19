@@ -270,12 +270,15 @@
     // fixed carrier or period is still named in the chart's sub-line. The rows are also there while the menu
     // is closed, so they stay in view while it slides away.
     const rows = $derived.by<MenuRow[]>(() => {
+        const charts = chartOptions(committed.mode, ctx)
         const out: MenuRow[] = [
             {
                 key: "chart",
                 dim: "chart",
                 label: t(DIM_WORD.chart),
-                opts: chartOptions(committed.mode, ctx).map((c) => ({
+                // Four charts stand as two pairs too, so a row of long names never breaks as three and one.
+                pairs: charts.length === 4 ? "fit" : undefined,
+                opts: charts.map((c) => ({
                     id: c.id,
                     label: t(c.labelKey),
                     iconName: c.icon,

@@ -92,18 +92,18 @@ export const LABELS = {
     },
     /** remake — OL_ChartTypes.ENERGY_COSTS */
     "results.chart.energyCosts": {
-        nl: "Energie kosten",
+        nl: "Energiekosten",
         en: "Energy costs",
     },
     /** remake — OL_ChartTypes.CONNECTION_COSTS */
     "results.chart.connectionCosts": {
-        nl: "Aansluiting",
-        en: "Connection",
+        nl: "Netaansluiting",
+        en: "Grid connection",
     },
     /** remake — OL_ChartTypes.CAPEX_AND_OPEX */
     "results.chart.capexOpex": {
-        nl: "CAPEX",
-        en: "CAPEX",
+        nl: "CAPEX/OPEX",
+        en: "CAPEX/OPEX",
     },
     /** remake — OL_ChartTypes.TOTAL_COSTS */
     "results.chart.totalCosts": {
