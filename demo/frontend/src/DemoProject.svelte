@@ -21,10 +21,14 @@
     // open the tab above the two PV sliders they set.
     const electricityTab: InputTab = {
         id: "electricity",
-        label: "Demo Electricity",
+        label: { nl: "Demo Elektriciteit", en: "Demo Electricity" },
         icon: "bolt",
         content: [
-            control(PvAmbitionControl, {}, { sectionLabel: "SNELKEUZE" }),
+            control(
+                PvAmbitionControl,
+                {},
+                { sectionLabel: { nl: "SNELKEUZE", en: "QUICK PICK" } },
+            ),
             standardControl(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT),
             standardControl(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT),
             standardControl(ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT),

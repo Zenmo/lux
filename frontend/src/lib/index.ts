@@ -10,6 +10,9 @@ export type {
     OptionContext,
 } from "./render-options"
 export type { ChartSelection } from "./results"
+// For a project that writes its own words, in one language or both.
+export { labelText } from "./i18n/labels"
+export type { ProjectLabel } from "./i18n/labels"
 export { defaultBuildingOverlays } from "./overlays"
 export { defaultMapLayers } from "./mapLayers"
 export type { MapLayerId } from "./mapLayers"

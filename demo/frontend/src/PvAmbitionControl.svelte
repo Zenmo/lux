@@ -5,16 +5,31 @@
     import {
         getControlContext,
         getLuxContext,
+        labelText,
         ElectricitySliderIds,
     } from "lux-frontend"
 
     const controlContext = getControlContext()
     const luxContext = getLuxContext()
 
+    // The demo's own words, in both languages. `labelText` picks the one the header switch is on.
+    const TITLE = { nl: "Zonne-ambitie", en: "Solar ambition" }
     const AMBITION_LEVELS = [
-        { label: "Laag", householdPv_pct: 10, companyPv_pct: 10 },
-        { label: "Midden", householdPv_pct: 40, companyPv_pct: 35 },
-        { label: "Hoog", householdPv_pct: 80, companyPv_pct: 70 },
+        {
+            label: { nl: "Laag", en: "Low" },
+            householdPv_pct: 10,
+            companyPv_pct: 10,
+        },
+        {
+            label: { nl: "Midden", en: "Medium" },
+            householdPv_pct: 40,
+            companyPv_pct: 35,
+        },
+        {
+            label: { nl: "Hoog", en: "High" },
+            householdPv_pct: 80,
+            companyPv_pct: 70,
+        },
     ]
     type AmbitionLevel = (typeof AMBITION_LEVELS)[number]
 
@@ -46,9 +61,9 @@
 </script>
 
 <div class="pv" data-testid="demo-pv-ambition">
-    <p class="pv__label">Zonne-ambitie</p>
-    <div class="pv__row" role="group" aria-label="Zonne-ambitie">
-        {#each AMBITION_LEVELS as level, index (level.label)}
+    <p class="pv__label">{labelText(TITLE)}</p>
+    <div class="pv__row" role="group" aria-label={labelText(TITLE)}>
+        {#each AMBITION_LEVELS as level, index (level.label.nl)}
             <button
                 type="button"
                 class="pv__btn"
@@ -57,7 +72,7 @@
                 disabled={controlContext.busy}
                 onclick={() => applyLevel(level)}
             >
-                {level.label}
+                {labelText(level.label)}
             </button>
         {/each}
     </div>
