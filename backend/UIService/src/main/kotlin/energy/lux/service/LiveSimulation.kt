@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * Runs the model of one [SimulationSession] at a steady pace, one time step per tick, so a user can watch it.
@@ -64,14 +66,22 @@ class LiveSimulation(
      * Do not call this while holding [lock]: it waits for the tick in progress, which waits for the lock.
      */
     fun pause() {
-        check(!lock.isHeldByCurrentThread) { "pause() must not be called while holding the lock" }
-        // Join outside the lock: the tick in progress needs the lock to finish.
+        check(!lock.isHeldByCurrentThread) {
+            "pause() must not be called while holding the lock"
+        }
+
+        // Cancel inside the lock so a loop waiting at lock.withLock sees !isActive,
+        // but join outside the lock so that loop can acquire the lock and exit.
         val stopping = lock.withLock {
             val current = loop
+            current?.cancel()
             loop = null
             current
         } ?: return
-        runBlocking { stopping.cancelAndJoin() }
+
+        runBlocking {
+            stopping.join()
+        }
     }
 
     fun state(): LiveState = lock.withLock {
@@ -83,9 +93,9 @@ class LiveSimulation(
         )
     }
 
-    private suspend fun runLoop() {
+    private suspend fun CoroutineScope.runLoop() {
         var nextTick = TimeSource.Monotonic.markNow()
-        while (currentCoroutineContext().isActive) {
+        while (true) {
             // No catch-up: when a tick is late (a slow tick, or a rapid run holding the lock), the schedule
             // continues from now instead of firing the missed ticks in a burst.
             if (nextTick.hasPassedNow()) {
@@ -96,6 +106,10 @@ class LiveSimulation(
                 delay(untilNextTick)
             }
             val interval = lock.withLock {
+                if (!this.isActive) {
+                    // loop has been paused
+                    return
+                }
                 try {
                     model.runTimeStep()
                 } catch (e: Throwable) {
