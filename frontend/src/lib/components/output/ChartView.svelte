@@ -42,7 +42,11 @@
     import CapexConfigModal from "../input/CapexConfigModal.svelte"
     import ProfileExportDialog from "./ProfileExportDialog.svelte"
     import NetloadHeatmap from "../map/NetloadHeatmap.svelte"
-    import { HEAT_SCALES, type HeatScaleId } from "../../netloadHeatmap.js"
+    import {
+        HEAT_SCALE_LABEL,
+        heatScalesOf,
+        type HeatScaleId,
+    } from "../../netloadHeatmap.js"
     import {
         defaultIncludedAssets,
         filterCapexOpex,
@@ -376,7 +380,14 @@
     )
     const hDec = (v: number): string =>
         v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v)
-    let heatScale = $state<HeatScaleId>("max")
+    let heatScale = $state<HeatScaleId>("LARGEST_PEAK")
+    /** The scales the server offers this selection; a choice it does not offer falls back to the first. */
+    const heatScales = $derived(heatScalesOf(data.netLoadHeatmap))
+    const shownHeatScale = $derived<HeatScaleId>(
+        heatScales.includes(heatScale)
+            ? heatScale
+            : (heatScales[0] ?? "LARGEST_PEAK"),
+    )
 
     // The zoomed x range of a week or day view lives here, not in the chart, so the two panels of
     // Consumptie/Productie show the same stretch. Any change of what is being drawn drops it — a range from
@@ -1928,19 +1939,18 @@
                             <SegmentedControl
                                 size="sm"
                                 ariaLabel={t("common.scale")}
-                                value={heatScale}
+                                value={shownHeatScale}
                                 onselect={(v) => (heatScale = v as HeatScaleId)}
-                                options={HEAT_SCALES.map((h) => ({
-                                    value: h.id,
-                                    label: t(h.labelKey),
+                                options={heatScales.map((id) => ({
+                                    value: id,
+                                    label: t(HEAT_SCALE_LABEL[id]),
                                 }))}
                             />
                         </div>
                         <NetloadHeatmap
                             heatmap={data.netLoadHeatmap}
                             netLoad={data.netLoad}
-                            scale={heatScale}
-                            scopeLabel={t("results.net.wholeArea")}
+                            scale={shownHeatScale}
                             height={chartH("heatmap")}
                         />
                     {:else}

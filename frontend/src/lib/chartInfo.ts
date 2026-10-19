@@ -223,10 +223,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.netbelasting.duurkromme.weekweekend.purpose",
         read: "info.netbelasting.duurkromme.weekweekend.read",
     },
-    // The heatmap has no guide yet: the chart is still being built.
     "netbelasting.heatmap": {
         what: "info.netbelasting.heatmap.what",
         purpose: "info.netbelasting.heatmap.purpose",
+        read: "info.netbelasting.heatmap.read",
     },
     sankey: {
         what: "info.sankey.what",

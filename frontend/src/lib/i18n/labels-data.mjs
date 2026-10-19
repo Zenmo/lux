@@ -1516,6 +1516,10 @@ export const LABELS = {
         nl: "Gebruik deze grafiek om te zien in welke maanden en op welk moment van de dag het net het meest wordt belast of er het meest wordt teruggeleverd, in één overzicht. Voor het exacte verloop over de tijd gebruik je Profielen, Import/Export.",
         en: "Use this chart to see in which months and at what time of day the grid is loaded or fed back the most, in one picture. For the exact shape of the load over time, use Profiles, Import/Export.",
     },
+    "info.netbelasting.heatmap.read": {
+        nl: "Een plus is afname van het net en een min is teruglevering. Hoe voller de kleur, hoe dichter bij 100 %; wit is bijna niets. 100 % is de gekozen schaal: Max waarde is de hoogste afname of teruglevering van het jaar, Netcapaciteit is de gecontracteerde afnamecapaciteit (met 'geschat' erbij als dat getal een aanname is) en 5 kW huis, alleen bij één huis, is de aansluiting van een huis. Onder de grafiek staat welke kleur bij welk vermogen hoort. Houd de muis op een vakje voor het getal.",
+        en: "A plus is offtake from the grid and a minus is feed-in. The fuller the colour, the closer to 100 %; white is next to nothing. 100 % is the chosen scale: Max value is the highest offtake or feed-in of the year, Grid capacity is the contracted offtake capacity (marked 'estimated' when that number is an assumption) and 5 kW home, for a single home only, is the connection of one home. Under the chart is which colour goes with which power. Hover a cell for the number.",
+    },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van de huidige selectie, van bron naar gebruik, over alle energiedragers.",
         en: "The yearly energy flows of the current selection, from source to use, across all energy carriers.",
@@ -2806,129 +2810,17 @@ export const LABELS = {
         nl: "5 kW huis",
         en: "5 kW home",
     },
-    "heat.prov.huis": {
-        nl: "100 % = 5 kW, de aansluiting van één huis. Vaste waarde uit de bron (f_makeHeatmapTrafo r.588), geen meting.",
-        en: "100 % = 5 kW, the connection of a single home. A fixed value from the source (f_makeHeatmapTrafo r.588), not a measurement.",
-    },
-    "heat.blocked.netcap": {
-        nl: "De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen.",
-        en: "The engine gives no contracted offtake capacity for this selection, and without that denominator there is no scale. No number is assumed just to fill the grid.",
-    },
-    "heat.prov.netcapKnown": {
-        nl: "100 % = {cap} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt.",
-        en: "100 % = {cap} contracted offtake capacity, as the engine reports it for this selection.",
-    },
-    "heat.prov.netcapEstimated": {
-        nl: "100 % = {cap} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten (deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid.",
-        en: "100 % = {cap} contracted offtake capacity. The engine marks this number as NOT measured (deliveryCapacityKnown = false): it is an assumption, and the cells inherit that uncertainty.",
-    },
-    "heat.how.fromCurve": {
-        nl: "de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt",
-        en: "the peak offtake and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well",
-    },
     "heat.blocked.allZero": {
         nl: "De reeks is overal nul, dus er is geen grootste waarde om op te schalen.",
         en: "The series is zero everywhere, so there is no largest value to scale to.",
-    },
-    "heat.prov.max": {
-        nl: "100 % = {ref}, {how}.",
-        en: "100 % = {ref}, {how}.",
-    },
-    "heat.band.deliveryOver": {
-        nl: "afname boven de schaal (verzadigd)",
-        en: "offtake above the scale (saturated)",
-    },
-    "heat.band.deliveryJustUnder": {
-        nl: "afname vlak onder de schaal",
-        en: "offtake just under the scale",
-    },
-    "heat.band.deliveryOverHalf": {
-        nl: "afname, ruim de helft",
-        en: "offtake, well over half",
-    },
-    "heat.band.deliveryToHalf": {
-        nl: "afname, tot de helft",
-        en: "offtake, up to half",
-    },
-    "heat.band.feedinToHalf": {
-        nl: "teruglevering, tot de helft",
-        en: "feed-in, up to half",
-    },
-    "heat.band.feedinOverHalf": {
-        nl: "teruglevering, ruim de helft",
-        en: "feed-in, well over half",
-    },
-    "heat.band.feedinJustUnder": {
-        nl: "teruglevering vlak onder de schaal",
-        en: "feed-in just under the scale",
-    },
-    "heat.band.feedinOver": {
-        nl: "teruglevering boven de schaal (verzadigd)",
-        en: "feed-in above the scale (saturated)",
-    },
-    "heat.samples": {
-        nl: "{used} van {expected} kwartieren",
-        en: "{used} of {expected} quarter-hours",
-    },
-    "heat.tooltipWhen": {
-        nl: "{month}, {from}–{to} uur",
-        en: "{month}, {from}–{to} h",
-    },
-    "heat.viewing": {
-        nl: "Je bekijkt nu resultaten van:",
-        en: "You are now viewing results for:",
-    },
-    "heat.scaleGroup": {
-        nl: "Schaal van de heatmap",
-        en: "Heatmap scale",
     },
     "heat.blockedTitle": {
         nl: "Deze selectie heeft geen kwartierreeks over het jaar, en zonder die reeks is er geen raster te vullen.",
         en: "This selection has no quarter-hour series over the year, and without that series there is no grid to fill.",
     },
-    "heat.blockedNote": {
-        nl: "Het gebied als geheel heeft hem wel ({field}, 35.040 punten); per losse aansluiting levert de engine alleen belastingduurkrommes — en die zijn gesorteerd op grootte, dus de maand en het uur zijn er niet meer uit te halen.",
-        en: "The area as a whole does have it ({field}, 35,040 points); per individual connection the engine delivers only load-duration curves — and those are sorted by size, so the month and the hour can no longer be recovered from them.",
-    },
-    "heat.numbersInCells": {
-        nl: "Getallen in de vakjes",
-        en: "Numbers in the cells",
-    },
-    "heat.tooNarrow": {
-        nl: "te smal — houd de muis op een vakje",
-        en: "too narrow — hover a cell",
-    },
-    "heat.whatCellsMean": {
-        nl: "Wat de vakjes betekenen",
-        en: "What the cells mean",
-    },
-    "heat.signNote": {
-        nl: "Elk vakje draagt zijn teken: {plus} is afname van het net, {minus} is teruglevering aan het net.",
-        en: "Every cell carries its sign: {plus} is offtake from the grid, {minus} is feed-in to the grid.",
-    },
-    "heat.colourNote": {
-        nl: 'Hoe voller de kleur, hoe groter de waarde; wit is bijna niets. Zet "{toggle}" aan voor de waarde zelf, of houd de muis op een vakje voor het precieze getal.',
-        en: 'The fuller the colour, the larger the value; white is next to nothing. Switch "{toggle}" on for the value itself, or hover a cell for the exact number.',
-    },
-    "heat.strongestFeedin": {
-        nl: "Sterkste teruglevering:",
-        en: "Strongest feed-in:",
-    },
-    "heat.strongestOfftake": {
-        nl: "Sterkste afname:",
-        en: "Strongest offtake:",
-    },
-    "heat.methodNote": {
-        nl: "Een vakje is het {strongest} in dat maand-uur-vak, uit de netto jaarreeks van de engine ({field}; februari telt 28 dagen, net als in de bron). Het origineel neemt hier het sterkste {single} elektrische apparaatkwartier in plaats van de netto waarde; die reeksen per apparaat staan niet in {results}, alleen hun jaartotalen. Zelfde vakjes en zelfde regel, andere grootheid — en de schaalgrens hierboven komt uit dezelfde netto reeks als in het origineel.",
-        en: "A cell is the {strongest} in that month-hour box, from the engine's net year series ({field}; February counts 28 days, just as in the source). The original takes the strongest {single} electrical device quarter-hour here instead of the net value; those per-device series are not in {results}, only their year totals. Same cells and same rule, a different quantity — and the scale limit above comes from the same net series as in the original.",
-    },
-    "heat.strongestQuarter": {
-        nl: "sterkste kwartier",
-        en: "strongest quarter-hour",
-    },
-    "heat.single": {
-        nl: "losse",
-        en: "individual",
+    "heat.band.from": {
+        nl: "vanaf {kW} kW",
+        en: "from {kW} kW",
     },
     "heat.tooltipValue": {
         nl: "{word}: <b>{kW} kW</b>",
