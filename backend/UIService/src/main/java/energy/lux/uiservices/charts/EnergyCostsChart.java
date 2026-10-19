@@ -64,8 +64,8 @@ public final class EnergyCostsChart {
                             new EnergyCostAmounts(
                                     boxed(months.importCosts_eur()),
                                     boxed(months.exportRevenue_eur()),
-                                    current == null ? null : sumOf(current.importCosts_eur()),
-                                    current == null ? null : sumOf(current.exportRevenue_eur())
+                                    current == null ? null : LUXMath.sumArray(current.importCosts_eur()),
+                                    current == null ? null : LUXMath.sumArray(current.exportRevenue_eur())
                             )
                     )
             );
@@ -110,11 +110,7 @@ public final class EnergyCostsChart {
         double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
         J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
         double price_eurpkWh = economicData.getAvgCostOfEnergyCarrier_eurpkWh(carrier);
-        // The energy tax per kWh follows from how much is taken from the grid over the whole year.
-        double energyTax_eurpkWh = economicData.getEnergyTaxesECImport_eurpkWh(
-                carrier,
-                LUXMath.sumArrayPos(balance_kW) * timeStep_h
-        );
+        double[] taken_kWh = new double[MONTHS_PER_YEAR];
 
         // The month the run starts in.
         int month = MONTHS_PER_YEAR - 1;
@@ -142,20 +138,19 @@ public final class EnergyCostsChart {
                 price_eurpkWh = energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue(time_h % HOURS_PER_YEAR) / 1000.0;
             }
             if (balance_kW[step] > 0.0) {
-                importCosts_eur[month] += (price_eurpkWh + energyTax_eurpkWh) * balance_kW[step] * timeStep_h;
+                importCosts_eur[month] += price_eurpkWh * balance_kW[step] * timeStep_h;
+                taken_kWh[month] += balance_kW[step] * timeStep_h;
             } else {
                 exportRevenue_eur[month] += price_eurpkWh * -balance_kW[step] * timeStep_h;
             }
         }
-        return new CarrierMonths(importCosts_eur, exportRevenue_eur);
-    }
-
-    private static double sumOf(double[] values) {
-        double sum = 0.0;
-        for (double value : values) {
-            sum += value;
+        // The energy tax per kWh follows from how much is taken from the grid over the whole year, so it is added
+        // once the year has been walked through.
+        double energyTax_eurpkWh = economicData.getEnergyTaxesECImport_eurpkWh(carrier, LUXMath.sumArray(taken_kWh));
+        for (int index = 0; index < MONTHS_PER_YEAR; index++) {
+            importCosts_eur[index] += energyTax_eurpkWh * taken_kWh[index];
         }
-        return sum;
+        return new CarrierMonths(importCosts_eur, exportRevenue_eur);
     }
 
     private static Double[] boxed(double[] values) {
