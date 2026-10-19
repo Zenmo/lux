@@ -46,6 +46,15 @@
         ],
     }
 
+    const heatTab: InputTab = {
+        id: "warmte",
+        label: { nl: "Demo Warmte", en: "Demo Heat" },
+        content: [
+            standardControl("household_insulation_pct"),
+            standardControl("household_heat_pump_pct"),
+        ],
+    }
+
     // Three options the project gives as a function of the open dataset. A function can read
     // `context.scope` the same way, to follow the selection instead.
     const overlaysFor = ({ dataset }: OptionContext): readonly MapOverlay[] => {
@@ -73,7 +82,7 @@
     const tabsFor = ({ dataset }: OptionContext): readonly InputTab[] => {
         switch (dataset) {
             case "Demo_Woonwijk":
-                return [electricityTab]
+                return [electricityTab, heatTab]
             // The HOUSEHOLD_* sliders above only exist for a dataset with houses (ElectricityInputs.java),
             // and the businesspark has only companies — so it keeps the catalog's own tabs.
             case "Demo_Bedrijventerrein":
