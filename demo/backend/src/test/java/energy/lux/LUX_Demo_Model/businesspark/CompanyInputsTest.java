@@ -9,6 +9,7 @@ import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
 import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
 import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
 import energy.lux.uiservices.inputs.CompanyInputs;
+import energy.lux.uiservices.inputs.CompanyInputsFactory;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
@@ -67,7 +68,7 @@ public class CompanyInputsTest {
     private static final int EXPECT_LIVE = 39;
     private static final int EXPECT_BLOCKED = EXPECT_TOTAL - EXPECT_LIVE;
 
-    private static final CompanyInputs INPUTS = new CompanyInputs();
+    private static final CompanyInputs INPUTS = new CompanyInputsFactory().create();
 
     private static EnergyModel em;
     private static GridConnection company;
