@@ -331,6 +331,8 @@
     )
     /** The layers the Kaartlagen strip offers, in the project's order. */
     const activeMapLayers = $derived(resolveOption(mapLayers, optionContext))
+    /** The control tabs the project offers, for the dataset and selection on screen. */
+    const activeInputTabs = $derived(resolveOption(inputTabs, optionContext))
 
     // Splash screen: shown on every start.
     let showIntro = $state(true)
@@ -3645,7 +3647,7 @@
                         {scenarioUUID}
                         {sliderRanges}
                         inputTabs={!coopId && catalogDataset === dataset
-                            ? inputTabs?.[dataset]
+                            ? activeInputTabs
                             : undefined}
                         bind:sliderValues
                         oninput={onSliderInput}
