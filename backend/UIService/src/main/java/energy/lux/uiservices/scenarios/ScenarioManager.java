@@ -3,7 +3,6 @@ package energy.lux.uiservices.scenarios;
 import energy.lux.dto.ScenarioMetaData;
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.User;
-import energy.lux.uiservices.ProjectSettings;
 import energy.lux.uplux.UserScenarioRepository;
 
 import java.util.ArrayList;
@@ -13,25 +12,14 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 public class ScenarioManager {
 
-    private ScenarioCurrent scenarioCurrent;
-    private List<I_Scenario> scenarios = new ArrayList<>();
-    private UserScenarioRepository userScenarioRepository;
+    protected final ScenarioCurrent scenarioCurrent;
+    protected final List<I_Scenario> scenarios;
+    protected final UserScenarioRepository userScenarioRepository;
 
-    public ScenarioManager(EnergyModel energyModel, ProjectSettings projectSettings, UserScenarioRepository userScenarioRepository){
+    public ScenarioManager(ScenarioCurrent scenarioCurrent, List<I_Scenario> scenarios, UserScenarioRepository userScenarioRepository){
+        this.scenarioCurrent = scenarioCurrent;
+        this.scenarios = new ArrayList<>(scenarios);
         this.userScenarioRepository = userScenarioRepository;
-        List<I_Scenario> projectScenarios = new ArrayList<>(projectSettings.projectScenarios());
-        // Get the scenario current, and if not provided, insert a default one as it is Mandatory to have a scenario current.
-        this.scenarioCurrent = (ScenarioCurrent) findFirst(projectScenarios, scenario -> scenario instanceof ScenarioCurrent);
-        if(this.scenarioCurrent == null){
-            this.scenarioCurrent = new ScenarioCurrent(energyModel);
-            projectScenarios.addFirst(this.scenarioCurrent);
-        }
-
-        //Add user created scenarios as well
-        projectScenarios.addAll(UserSavedScenarioUtil.getStoredUserSavedScenarios(userScenarioRepository));
-
-        //Store the scenarios in the scenario manager
-        scenarios.addAll(projectScenarios);
     }
 
     public EnergyModel applyScenarioByUUID(UUID scenarioUUID, EnergyModel energyModel){

@@ -85,7 +85,7 @@
         payload: unknown
         /**
          * THE CHARTS OF THIS CONNECTION, and no second read to get them: the portal only opens for a connection
-         * the map has selected, so App's `resultsScope` is already `{kind:'gc', id}` for exactly this one and
+         * the map has selected, so App's `resultsRequest` is already `{kind:'gc', id}` for exactly this one and
          * `results` is its `ResultsData`.
          */
         results?: ResultsView | null
@@ -1029,7 +1029,7 @@
            twee panelen — het plafond is weg, en de tweede is niet langer een lege plek met een zin erin.
 
            De grafieken zelf komen uit `results`: dat is de ResultsData van DEZE aansluiting, die App al leest
-           zodra je er een aanklikt (`resultsScope`), dus het bord haalt niets extra's op. Zolang die er niet
+           zodra je er een aanklikt (`resultsRequest`), dus het bord haalt niets extra's op. Zolang die er niet
            is (de eerste lezing is nog onderweg) blijft het bord weg in plaats van
            een leeg raster te tekenen. -->
             {#if results}

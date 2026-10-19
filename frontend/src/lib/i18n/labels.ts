@@ -42,6 +42,28 @@ export function modeName(id: string): string {
     return Object.prototype.hasOwnProperty.call(LABELS, key) ? t(key) : id
 }
 
+/**
+ * A label a project gives: the words, or the words per language.
+ *
+ * A project working in one language writes the string. One that offers both writes
+ * `{ nl: "Zonne-ambitie", en: "Solar ambition" }`.
+ */
+export type ProjectLabel = string | Partial<Record<Lang, string>>
+
+/**
+ * Pick the words for a project's label in the active language. A label written as one string is used as
+ * it stands; one written per language falls back to Dutch, as the library's own strings do.
+ */
+export function labelText(
+    label: ProjectLabel,
+    lang: Lang = langState.current,
+): string {
+    if (typeof label === "string") {
+        return label
+    }
+    return label[lang] ?? label.nl ?? label.en ?? ""
+}
+
 export function getLang(): Lang {
     return langState.current
 }

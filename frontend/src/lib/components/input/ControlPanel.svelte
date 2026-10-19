@@ -21,7 +21,7 @@
     import TypeCard from "../common/TypeCard.svelte"
     import PagerControl from "../common/PagerControl.svelte"
     import { untrack } from "svelte"
-    import { t, tf, type LabelKey } from "../../i18n/labels"
+    import { labelText, t, tf, type LabelKey } from "../../i18n/labels"
     import { langState } from "../../i18n/lang.svelte"
     import {
         CatalogInputKind,
@@ -55,7 +55,7 @@
         scenarioUUID = null,
         /** Model-derived bounds from the last standings, by slider id. */
         sliderRanges = {},
-        /** Project override for the Electricity tab only; see `overridePages` below. */
+        /** The project's own tabs. Only the Electricity one is read; see `overridePages` below. */
         inputTabs = undefined,
         sliderValues = $bindable({}),
         oninput,
@@ -102,7 +102,7 @@
         catalog: CatalogResponse
         scenarioUUID?: string | null
         sliderRanges?: Readonly<Record<string, readonly [number, number]>>
-        inputTabs?: { electricity?: InputTab }
+        inputTabs?: readonly InputTab[]
         sliderValues?: Record<string, number>
         oninput?: (id: string, value: number) => void
         oncommit?: (id: string, value: number) => void
@@ -355,7 +355,7 @@
     // override: the backend always puts the `el_collective` group last on this tab (CatalogMapper), so
     // either way the buttons follow every slider on the tab.
     const overridePages = $derived.by(() => {
-        const tab = inputTabs?.[ELECTRICITY_TAB_ID]
+        const tab = inputTabs?.find((t) => t.id === ELECTRICITY_TAB_ID)
         if (!tab) {
             return null
         }
@@ -369,7 +369,7 @@
             }
             if (!sliderDefs[id]) {
                 console.error(
-                    `inputTabs.${ELECTRICITY_TAB_ID}: slider "${id}" not found in the current catalog`,
+                    `inputTabs: slider "${id}" on the ${ELECTRICITY_TAB_ID} tab is not in the current catalog`,
                 )
                 return false
             }
@@ -385,7 +385,7 @@
             const isLastPage = i + OVERRIDE_PAGE_SIZE >= entries.length
             pages.push({
                 id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
-                label: tab.label,
+                label: labelText(tab.label),
                 content: entries.slice(i, i + OVERRIDE_PAGE_SIZE),
                 localAssets: isLastPage,
             })
@@ -1021,7 +1021,7 @@
                 {#each page.content ?? [] as entry, i (entry.props?.sliderId ?? i)}
                     {@const section = entry.sectionKey
                         ? t(entry.sectionKey)
-                        : entry.sectionLabel}
+                        : entry.sectionLabel && labelText(entry.sectionLabel)}
                     {#if section}
                         <p class="z1-section" data-testid="z1-section">
                             {section}

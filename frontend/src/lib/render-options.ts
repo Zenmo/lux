@@ -1,5 +1,7 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { ProjectLabel } from "./i18n/labels"
+import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
 import type { ChartSelection } from "./results"
@@ -7,27 +9,56 @@ import type { ChartSelection } from "./results"
 /** Content a project can override on top of the shared LUX layout. */
 export interface LuxRenderOptions {
     logos?: ProjectLogo[]
-    chartSelection?: ChartSelection
-    /** Keyed by dataset id: the chart selection for that one dataset, on top of `chartSelection`. */
-    chartSelectionByDataset?: Record<string, ChartSelection>
+    /**
+     * Which charts each results category offers, listed in the order the menu shows them. The categories
+     * themselves are always in the same order, so which key comes first here makes no difference. An empty
+     * list hides a category.
+     */
+    chartSelection?: Provider<ChartSelection>
     /**
      * Which building colourings the Gebouwlagen strip offers, in the order it shows them. DEFAULT is always
      * offered, so a list that leaves it out still gets it first. Start from `defaultBuildingOverlays`;
      * left out, the strip holds DEFAULT alone.
      */
-    buildingOverlays?: readonly MapOverlay[]
-    /** Keyed by dataset id: the building colourings for that one dataset, instead of `buildingOverlays`. */
-    buildingOverlaysByDataset?: Record<string, readonly MapOverlay[]>
+    buildingOverlays?: Provider<readonly MapOverlay[]>
     /**
      * Which layers the Kaartlagen strip offers, in the order it shows them. Start from `defaultMapLayers`.
      * A layer the strip has no tile for is skipped with a console warning.
      */
-    mapLayers?: readonly MapLayerId[]
-    /** Keyed by dataset id: the map layers for that one dataset, instead of `mapLayers`. */
-    mapLayersByDataset?: Record<string, readonly MapLayerId[]>
-    /** Keyed by dataset id — slider ids differ per dataset. Only `electricity` is read: v1 proves the
-     *  override on that one tab (issue #225), not that any tab id works. */
-    inputTabs?: Record<string, { electricity?: InputTab }>
+    mapLayers?: Provider<readonly MapLayerId[]>
+    /**
+     * The tabs of controls this project shows in place of the catalog's own, each naming the tab it
+     * stands in for. Only the electricity tab is read; a tab naming any other is ignored.
+     */
+    inputTabs?: Provider<readonly InputTab[]>
+}
+
+/**
+ * An option the project gives outright, or as a function of what is on screen.
+ *
+ * A project that wants the same setting everywhere gives the value. One that wants it to differ per
+ * dataset gives a function and reads `context.dataset` to decide.
+ */
+export type Provider<T> = T | ((context: OptionContext) => T)
+
+/**
+ * What an option is resolved against.
+ *
+ * Deliberately less than the whole context in luxContext.ts. Slider values and results change on every run,
+ * so an option that could read them would rebuild the menus while a slider is still being dragged.
+ */
+export interface OptionContext {
+    readonly dataset: string
+    readonly scope: LuxScope
+}
+
+export function resolveOption<T>(
+    option: Provider<T> | undefined,
+    context: OptionContext,
+): T | undefined {
+    return typeof option === "function"
+        ? (option as (context: OptionContext) => T)(context)
+        : option
 }
 
 /** One project mark in the header. `href`, when given, makes the logo a link */
@@ -36,10 +67,15 @@ export interface ProjectLogo {
     readonly href?: string
 }
 
-/** One custom tab for ControlPanel's Electricity tab. `icon` is accepted for forward-compatibility but not
- *  wired to any glyph yet — Electricity keeps its current icon/colour regardless. */
+/**
+ * One tab of controls a project shows in place of the catalog's own.
+ *
+ * [id] names the catalog tab this stands in for. [icon] is accepted but not drawn: the tab keeps the
+ * icon and colour the catalog gives it.
+ */
 export interface InputTab {
-    readonly label: string
+    readonly id: string
+    readonly label: ProjectLabel
     readonly icon?: string
     /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
     readonly content: readonly ControlEntry[]
@@ -56,12 +92,12 @@ export interface ControlEntry {
     readonly component: Component<any>
     readonly props?: Record<string, unknown>
     /** A sub-heading printed above this control. */
-    readonly sectionLabel?: string
+    readonly sectionLabel?: ProjectLabel
 }
 
 /** What an entry can carry besides the component and its props. */
 export interface ControlEntryExtras {
-    readonly sectionLabel?: string
+    readonly sectionLabel?: ProjectLabel
 }
 
 /**
@@ -89,7 +125,7 @@ export function control<T extends Component<any>>(
  *  console error rather than blanking the tab. */
 export function standardControl(
     sliderId: string,
-    settings: { layout?: "auto" | "radio"; sectionLabel?: string } = {},
+    settings: { layout?: "auto" | "radio"; sectionLabel?: ProjectLabel } = {},
 ): ControlEntry {
     return control(
         StandardControl,
