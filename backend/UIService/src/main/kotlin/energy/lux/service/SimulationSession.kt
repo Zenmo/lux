@@ -5,6 +5,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
@@ -156,6 +157,7 @@ constructor(
         val rapidRunData = em.rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) }
         ResultsDataMapper.toResultsData(
             scope = ResultsScope.ModelScope(),
             scenarioUUID = scenarioUUID,
@@ -166,9 +168,9 @@ constructor(
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             profiles = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.profiles(rr, tp) } },
             totals = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.totals(rr, tp, group = false) } },
-            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h),
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
-            netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) },
+            netLoad = netLoad,
             co2 = rapidRunData?.let { builder.co2Dto(em, it) },
             costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(em, it) },
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
@@ -188,6 +190,7 @@ constructor(
             ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
         ResultsDataMapper.toResultsData(
             scope = ResultsScope.ConnectionScope(gridConnectionId, gridConnection.displayName),
@@ -199,9 +202,14 @@ constructor(
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             profiles = timeParameters?.let { builder.profiles(rapidRunData, it) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = false) },
-            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h),
+            netLoadHeatmap = builder.netLoadHeatmap(
+                rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY),
+                timeStep_h,
+                netLoad,
+                household = gridConnection is GCHouse,
+            ),
             sankey = builder.sankeyDto(rapidRunData),
-            netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+            netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
             costs = builder.gcCostsDto(em, rapidRunData),
         )
@@ -266,6 +274,7 @@ constructor(
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
         return ResultsDataMapper.toResultsData(
             scope = scope,
@@ -277,9 +286,9 @@ constructor(
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             profiles = timeParameters?.let { builder.profiles(rapidRunData, it, members) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
-            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h),
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
-            netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+            netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
             costs = builder.modelCostsDto(em, rapidRunData),
             groupContract = timeParameters?.let { builder.groupContract(coop, it) },
@@ -320,6 +329,7 @@ constructor(
             nodeType = gridNode.p_nodeType?.toString(),
             carrier = carrier.toString(),
         )
+        val netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) }
         ResultsDataMapper.toResultsData(
             scope = scope,
             scenarioUUID = scenarioUUID,
@@ -328,8 +338,8 @@ constructor(
             yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
             yearBalanceDaily_kW = builder.nodeYearBalanceDailyDto(gridNode),
             profiles = timeParameters?.let { builder.nodeProfiles(gridNode, it) },
-            netLoadHeatmap = builder.nodeNetLoadHeatmap(gridNode, timeParameters?.timeStep_h ?: 0.25),
-            netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
+            netLoadHeatmap = builder.nodeNetLoadHeatmap(gridNode, timeParameters?.timeStep_h ?: 0.25, netLoad),
+            netLoad = netLoad,
             co2 = builder.nodeCo2Dto(em, gridNode),
         )
     }

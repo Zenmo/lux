@@ -1,6 +1,7 @@
 package energy.lux.service
 
 import energy.lux.dto.CarrierSelection
+import energy.lux.dto.NetLoadHeatmapScale
 import energy.lux.dto.ProfilesPeriod
 import energy.lux.dto.TotalsItem
 import energy.lux.dto.TotalsPart
@@ -133,9 +134,10 @@ class ChartClassesTest {
         val balance_kW = DoubleArray(8760 * 4) { if (it == 4 * 13) -40.0 else 1.0 }
         balance_kW[4 * 24 * 40 + 4 * 18] = 25.0
 
-        val heatmap = NetLoadHeatmapChart.of(balance_kW, 0.25)
+        val heatmap = NetLoadHeatmapChart.of(balance_kW, 0.25, null, false)
 
         assertEquals(12 * 24, heatmap.cells.size)
+        assertEquals(40.0, heatmap.largestPeak_kW)
         assertEquals(-40.0, heatmap.strongestFeedin?.value_kW)
         assertEquals(0, heatmap.strongestFeedin?.month)
         assertEquals(13, heatmap.strongestFeedin?.hour)
@@ -143,6 +145,23 @@ class ChartClassesTest {
         assertEquals(1, heatmap.strongestOfftake?.month)
         assertEquals(18, heatmap.strongestOfftake?.hour)
         assertEquals(31 * 4, heatmap.cells[0].samples)
+    }
+
+    @Test
+    fun theHeatmapOffersTheGridCapacityWhenThereIsOneAndTheHouseScaleOnlyForAHouse() {
+        val balance_kW = DoubleArray(8760 * 4) { 2.0 }
+        fun scales(capacity_kW: Double?, household: Boolean) =
+            NetLoadHeatmapChart.of(balance_kW, 0.25, capacity_kW, household).scales.toList()
+
+        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK), scales(null, false))
+        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK), scales(0.0, false))
+        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK, NetLoadHeatmapScale.GRID_CAPACITY), scales(17.0, false))
+        assertEquals(
+            listOf(NetLoadHeatmapScale.LARGEST_PEAK, NetLoadHeatmapScale.GRID_CAPACITY, NetLoadHeatmapScale.HOUSEHOLD),
+            scales(17.0, true),
+        )
+        assertEquals(5.0, NetLoadHeatmapChart.of(balance_kW, 0.25, null, true).householdConnection_kW)
+        assertTrue(NetLoadHeatmapChart.of(null, 0.25, 17.0, true).scales.isEmpty())
     }
 
     @Test

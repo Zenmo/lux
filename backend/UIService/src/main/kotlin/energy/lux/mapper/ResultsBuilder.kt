@@ -101,11 +101,16 @@ class ResultsBuilder {
     fun totals(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters, group: Boolean): Totals =
         TotalsChart.of(rapidRunData, timeParameters, group)
 
-    fun netLoadHeatmap(balance: ZeroAccumulator?, timeStep_h: Double): NetLoadHeatmap =
-        NetLoadHeatmapChart.of(balance?.timeSeries_kW, timeStep_h)
+    fun netLoadHeatmap(
+        balance: ZeroAccumulator?,
+        timeStep_h: Double,
+        netLoad: NetLoadGrowthPotentialDto?,
+        household: Boolean = false,
+    ): NetLoadHeatmap =
+        NetLoadHeatmapChart.of(balance?.timeSeries_kW, timeStep_h, netLoad?.contractedDeliveryCapacity_kW, household)
 
-    fun nodeNetLoadHeatmap(gridNode: GridNode, timeStep_h: Double): NetLoadHeatmap =
-        netLoadHeatmap(nodeBalanceAccumulator(gridNode), timeStep_h)
+    fun nodeNetLoadHeatmap(gridNode: GridNode, timeStep_h: Double, netLoad: NetLoadGrowthPotentialDto?): NetLoadHeatmap =
+        netLoadHeatmap(nodeBalanceAccumulator(gridNode), timeStep_h, netLoad)
 
     fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? =
         rapidRunData?.let { SankeyChart.of(it) }

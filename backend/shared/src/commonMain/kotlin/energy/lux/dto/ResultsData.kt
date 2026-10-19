@@ -473,6 +473,7 @@ sealed interface TotalsPart {
 data class NetLoadHeatmap(
     val cells: Array<NetLoadHeatmapCell> = emptyArray(),
     val samplesExpected: Int = 0,
+    val scales: Array<NetLoadHeatmapScale> = emptyArray(),
 ) {
     val samplesUsed: Int
         get() = cells.sumOf { it.samples }
@@ -482,6 +483,22 @@ data class NetLoadHeatmap(
 
     val strongestFeedin: NetLoadHeatmapCell?
         get() = cells.filter { it.samples > 0 && it.value_kW < 0.0 }.minByOrNull { it.value_kW }
+
+    val largestPeak_kW: Double
+        get() = maxOf(strongestOfftake?.value_kW ?: 0.0, -(strongestFeedin?.value_kW ?: 0.0))
+
+    val householdConnection_kW: Double
+        get() = NET_LOAD_HEATMAP_HOUSEHOLD_CONNECTION_KW
+}
+
+private const val NET_LOAD_HEATMAP_HOUSEHOLD_CONNECTION_KW = 5.0
+
+@JsExport
+@Serializable
+enum class NetLoadHeatmapScale {
+    LARGEST_PEAK,
+    GRID_CAPACITY,
+    HOUSEHOLD,
 }
 
 @JsExport
