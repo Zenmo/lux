@@ -9,12 +9,18 @@
     // weight 800 AND its own icon shape, so the row still reads in greyscale.
     import TypeIcon from "./TypeIcon.svelte"
     import { rovingTabs } from "../../tablist.js"
+    import type { Component } from "svelte"
+    import type { ProjectColor } from "../../render-options"
 
     export interface TypeTab {
         /** What `onpick` hands back — the caller's own id for this tab. */
         readonly id: string
         /** Which look it wears (icon + colour): electricity | warmte | mobility | ehub | connection. */
         readonly type: string
+        /** A glyph of the caller's own, drawn instead of the set's own icon for this `type`. */
+        readonly icon?: Component<{ size: number }>
+        /** A colour of the caller's own, in place of the one its `type` carries. */
+        readonly accentColor?: ProjectColor
         readonly label: string
         /** Rendered, but announced as unavailable — never hidden (a missing button explains nothing). */
         readonly disabled?: boolean
@@ -50,6 +56,16 @@
         testid?: string
         onpick: (id: string) => void
     } = $props()
+
+    /**
+     * A caller's own colour, handed to the CSS below as two properties rather than one: the stylesheet
+     * picks between them per theme, which it could not do if the live value arrived inline — an inline
+     * declaration beats every rule that would have swapped it.
+     */
+    const ownAccent = (color: ProjectColor | undefined) =>
+        color
+            ? `--own-light: ${color.light}; --own-dark: ${color.dark ?? color.light}`
+            : undefined
 </script>
 
 <div
@@ -71,9 +87,17 @@
             data-type={tab.type}
             data-testid={tab.testid}
             title={tab.title}
+            class:type--own-accent={!!tab.accentColor}
+            style={ownAccent(tab.accentColor)}
             onclick={() => onpick(tab.id)}
         >
-            <span class="type__icon"><TypeIcon id={tab.type} size={24} /></span>
+            <span class="type__icon">
+                {#if tab.icon}
+                    <tab.icon size={24} />
+                {:else}
+                    <TypeIcon id={tab.type} size={24} />
+                {/if}
+            </span>
             <span class="type__label">{tab.label}</span>
             {#if tab.marked}
                 <span
@@ -189,44 +213,47 @@
         white-space: nowrap;
     }
 
-    /* Inactive: the icon carries the type's own colour, so the row reads as four different things
-     before anything is selected. The E-hub's own colour happens to BE the app accent's teal —
-     the hub is of this app, and the standing hub's apparentness is the map's spotlight's job,
-     not the fourth tab's hue. */
-    .type[data-type="electricity"] .type__icon {
-        color: var(--lux-type-electricity);
+    /* ONE COLOUR PER BUTTON, read twice below: the icon carries it while the button is inactive, so the
+     row reads as four different things before anything is selected, and it becomes the fill when the
+     button is picked. Each type names its own; a caller with a colour of its own sets --type-accent
+     inline, which beats these. A type this set has never heard of lands on the app accent rather than
+     on nothing at all. The E-hub's own colour happens to BE that teal — the hub is of this app, and
+     the standing hub's apparentness is the map's spotlight's job, not the fourth tab's hue. */
+    .type {
+        --type-accent: var(--lux-accent-fill);
     }
-    .type[data-type="warmte"] .type__icon {
-        color: var(--lux-type-heat);
+    .type[data-type="electricity"] {
+        --type-accent: var(--lux-type-electricity);
     }
-    .type[data-type="mobility"] .type__icon {
-        color: var(--lux-type-transport);
+    .type[data-type="warmte"] {
+        --type-accent: var(--lux-type-heat);
     }
-    .type[data-type="ehub"] .type__icon,
-    .type[data-type="connection"] .type__icon {
-        color: var(--lux-type-ehub);
+    .type[data-type="mobility"] {
+        --type-accent: var(--lux-type-transport);
+    }
+    .type[data-type="ehub"],
+    .type[data-type="connection"] {
+        --type-accent: var(--lux-type-ehub);
+    }
+    /* The caller's own, after the five above so it wins the tie on source order. */
+    .type.type--own-accent {
+        --type-accent: var(--own-light);
+    }
+    :global([data-theme="dark"]) .type.type--own-accent {
+        --type-accent: var(--own-dark);
+    }
+    .type .type__icon {
+        color: var(--type-accent);
     }
 
     /* Active: fill + weight 800 + a lifted shadow + the word, cues on top of the hue. */
     .type[aria-selected="true"] {
+        background: var(--type-accent);
         font-weight: 800;
         color: var(--lux-type-ink);
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
     }
     .type[aria-selected="true"] .type__icon {
         color: var(--lux-type-ink);
-    }
-    .type[data-type="electricity"][aria-selected="true"] {
-        background: var(--lux-type-electricity);
-    }
-    .type[data-type="warmte"][aria-selected="true"] {
-        background: var(--lux-type-heat);
-    }
-    .type[data-type="mobility"][aria-selected="true"] {
-        background: var(--lux-type-transport);
-    }
-    .type[data-type="ehub"][aria-selected="true"],
-    .type[data-type="connection"][aria-selected="true"] {
-        background: var(--lux-type-ehub);
     }
 </style>

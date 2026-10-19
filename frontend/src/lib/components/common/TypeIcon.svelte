@@ -1,3 +1,9 @@
+<script module lang="ts">
+    /** The looks this set draws. Any other id gets the bolt, which is also electricity's own glyph. */
+    export type TypeIconId =
+        "electricity" | "warmte" | "mobility" | "ehub" | "connection"
+</script>
+
 <script lang="ts">
     // One icon set for the type tabs and for the header of the card below them. All the icons share a
     // square box. The flame and the car are smaller shapes, so they use a tighter viewBox to look as big as

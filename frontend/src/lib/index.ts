@@ -6,10 +6,13 @@ export type {
     ControlEntry,
     ControlEntryExtras,
     ProjectLogo,
+    ProjectColor,
     Provider,
     OptionContext,
 } from "./render-options"
 export type { ChartSelection } from "./results"
+/** The library's own tab looks, for an `InputTab` that wants one instead of its own glyph. */
+export type { TypeIconId } from "./components/common/TypeIcon.svelte"
 // For a project that writes its own words, in one language or both.
 export { labelText } from "./i18n/labels"
 export type { ProjectLabel } from "./i18n/labels"

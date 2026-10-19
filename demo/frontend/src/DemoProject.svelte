@@ -12,6 +12,7 @@
         standardControl,
         control,
     } from "lux-frontend"
+    import DemoHeatIcon from "./DemoHeatIcon.svelte"
     import DemoLogo from "./DemoLogo.svelte"
     import PvAmbitionControl from "./PvAmbitionControl.svelte"
 
@@ -22,7 +23,6 @@
     const electricityTab: InputTab = {
         id: "electricity",
         label: { nl: "Demo Elektriciteit", en: "Demo Electricity" },
-        icon: "bolt",
         content: [
             control(
                 PvAmbitionControl,
@@ -46,9 +46,13 @@
         ],
     }
 
+    // A look of its own too: the demo's radiator in place of the library's flame, in the demo's own
+    // colour. The electricity tab above passes neither and keeps the catalog's.
     const heatTab: InputTab = {
         id: "warmte",
         label: { nl: "Demo Warmte", en: "Demo Heat" },
+        icon: DemoHeatIcon,
+        accentColor: { light: "#c3b0ff", dark: "#a593ff" },
         content: [
             standardControl("household_insulation_pct"),
             standardControl("household_heat_pump_pct"),

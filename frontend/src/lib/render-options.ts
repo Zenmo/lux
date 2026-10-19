@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { TypeIconId } from "./components/common/TypeIcon.svelte"
 import type { ProjectLabel } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
@@ -62,6 +63,19 @@ export function resolveOption<T>(
         : option
 }
 
+/**
+ * One colour of the project's, in both themes — the counterpart of `ProjectLabel`'s two languages.
+ *
+ * Each value is any CSS colour: a hex, or `var(--your-token)` for a project that keeps its colours in a
+ * stylesheet of its own. Both themes, because a colour handed to the library is one it cannot darken and
+ * still be right about.
+ */
+export interface ProjectColor {
+    readonly light: string
+    /** Left out, the light colour is used in the dark theme too. */
+    readonly dark?: string
+}
+
 /** One project mark in the header. `href`, when given, makes the logo a link */
 export interface ProjectLogo {
     readonly component: Component<{ height: number }>
@@ -71,13 +85,20 @@ export interface ProjectLogo {
 /**
  * One tab of controls a project shows in place of the catalog's own.
  *
- * [id] names the catalog tab this stands in for. [icon] is accepted but not drawn: the tab keeps the
- * icon and colour the catalog gives it.
+ * [id] names the catalog tab this stands in for. [icon] and [accentColor] are what its button and card
+ * look like; left out, both keep what the catalog tab already wears.
  */
 export interface InputTab {
     readonly id: string
     readonly label: ProjectLabel
-    readonly icon?: string
+    /** The glyph on the button: one of the library's own looks, or the project's own component. */
+    readonly icon?: TypeIconId | Component<{ size: number }>
+    /**
+     * The tab's own colour, in both themes. The button's fill, its card's title and the pale tint behind
+     * its icon are all mixed from this one colour, so keep it PALE: the picked button writes near-black
+     * on it, which is also why the library's own four are pale.
+     */
+    readonly accentColor?: ProjectColor
     /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
     readonly content: readonly ControlEntry[]
 }
