@@ -128,9 +128,11 @@ public final class TotalsChart {
     }
 
     /**
-     * What the heat is used for, and where it comes from. Burning a fuel loses part of it, and a heat network
-     * delivers less than it is fed; both losses count as use. Heat from the surroundings, which heat pumps take
-     * from the air or the ground, is only a source when no heat comes from a heat network.
+     * What the heat is used for, and where it comes from, so that the two add up. Burning a fuel loses part of
+     * it, and a delivery set passes on less heat from the heat network than it takes; both losses count as use.
+     * Heat from the surroundings, which heat pumps take from the air or the ground, is a source too. A heat pump
+     * that takes its heat from the heat network adds none of it, because that heat already counts as heat from
+     * the heat network.
      */
     private static TotalsPeriodTotal heat(TotalsPeriod period, PeriodNumbers numbers) {
         Parts use = new Parts()
@@ -156,12 +158,13 @@ public final class TotalsChart {
         boolean fromHeatNetwork = heatNetwork_MWh > CUT_OFF_MWH;
         if (fromHeatNetwork) {
             source.carrier(EnergyCarrier.HEAT, heatNetwork_MWh);
-            double delivered_MWh = numbers.flow_MWh(OL_AssetFlowCategories.districtHeatDelivery_kW);
-            use.losses(EnergyCarrier.HEAT, Math.max(0, heatNetwork_MWh - delivered_MWh));
+            // What the delivery sets take from the heat network and do not pass on.
+            double deliverySetLosses_MWh = numbers.consumptionForHeating_MWh.getOrDefault(OL_EnergyCarriers.HEAT, 0.0);
+            use.losses(EnergyCarrier.HEAT, Math.max(0, deliverySetLosses_MWh));
         }
         double heatPump_MWh = numbers.flow_MWh(OL_AssetFlowCategories.heatPumpElectricityConsumption_kW);
         source.device(AssetFlowCategory.heatPumpElectricityConsumption_kW, heatPump_MWh);
-        if (heatPump_MWh > CUT_OFF_MWH && !fromHeatNetwork) {
+        if (heatPump_MWh > CUT_OFF_MWH) {
             source.item(TotalsItem.AMBIENT_HEAT, numbers.ambientHeat_MWh);
         }
         source.device(
