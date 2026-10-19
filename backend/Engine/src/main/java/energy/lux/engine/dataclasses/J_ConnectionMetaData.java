@@ -135,6 +135,10 @@ public class J_ConnectionMetaData {
     }
 
     // Setter functions
+    public void setParentAgent(Agent parentAgent) {
+        this.parentAgent = parentAgent;
+    }
+
     public void setCapacities_kW(
             double contractedDeliveryCapacity_kW,
             double contractedFeedinCapacity_kW,

@@ -1,7 +1,9 @@
 package energy.lux.uiservices.scenarios;
 
+import com.anylogic.engine.Agent;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
+import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.CustomCoop;
 import energy.lux.uiservices.serialization.SerializerUtil;
@@ -143,6 +145,10 @@ public class SerializedScenario implements I_Scenario {
      * does not carry — one drawn after the load, say — is simply not matched. The references are shared rather
      * than copied, which is safe: a run replaces {@code v_rapidRunData} with a fresh object instead of writing
      * into the old one, and the model handed in here is on its way out.
+     *
+     * <p>Results remember whose results they are. Handed over unchanged, they would still name the connection
+     * of the old model, and through it keep the whole old model in memory: one more model for every scenario
+     * picked. So the results are made to belong to the new model first.
      */
     private static void f_carryRapidRunDataOver(EnergyModel previousModel, EnergyModel deserialized) {
         Map<String, GridConnection> previousByUid = new HashMap<>();
@@ -154,9 +160,16 @@ public class SerializedScenario implements I_Scenario {
             if (previousGC == null) {
                 continue;
             }
-            GC.v_rapidRunData = previousGC.v_rapidRunData;
-            GC.v_originalRapidRunData = previousGC.v_originalRapidRunData;
+            GC.v_rapidRunData = f_handOver(previousGC.v_rapidRunData, GC);
+            GC.v_originalRapidRunData = f_handOver(previousGC.v_originalRapidRunData, GC);
         }
-        deserialized.v_rapidRunData = previousModel.v_rapidRunData;
+        deserialized.v_rapidRunData = f_handOver(previousModel.v_rapidRunData, deserialized);
+    }
+
+    private static J_RapidRunData f_handOver(J_RapidRunData rapidRunData, Agent newParent) {
+        if (rapidRunData != null) {
+            rapidRunData.setParentAgent(newParent);
+        }
+        return rapidRunData;
     }
 }
