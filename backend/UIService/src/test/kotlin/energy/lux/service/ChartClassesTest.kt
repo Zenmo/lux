@@ -24,9 +24,11 @@ import org.junit.jupiter.api.Test
  * hour 200 and the highest feed-in at hour 10.
  */
 class ChartClassesTest {
-    private val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 14 * 24.0, 26, 2)
+    private val timeParameters = timeParametersOf(14 * 24)
 
-    private fun run(): J_RapidRunData {
+    private fun timeParametersOf(hours: Int) = J_TimeParameters(1.0, 2023, 0.0, hours.toDouble(), 26, 2)
+
+    private fun run(hours: Int = 14 * 24, timeParameters: J_TimeParameters = this.timeParameters): J_RapidRunData {
         val data = J_RapidRunData(timeParameters, true)
         data.assetsMetaData = J_AssetsMetaData()
         val electricity = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
@@ -42,7 +44,7 @@ class ChartClassesTest {
         fixed.setTimeStep_h(1.0)
         pv.setTimeStep_h(1.0)
         balance.setTimeStep_h(1.0)
-        for (hour in 0 until 14 * 24) {
+        for (hour in 0 until hours) {
             fixed.addStep(1000.0 + hour)
             pv.addStep(hour.toDouble())
             balance.addStep(
@@ -86,6 +88,25 @@ class ChartClassesTest {
         assertEquals(200.0 - 12, day.start_h)
         assertEquals(24, day.balance_kW.size)
         assertEquals(0.0, profiles.windows[4].start_h)
+    }
+
+    @Test
+    fun aRunShorterThanAWeekGivesPeakWeeksOverTheWholeRun() {
+        val threeDays = timeParametersOf(72)
+        val data = run(72, threeDays)
+
+        val profiles = ProfilesChart.of(data, threeDays, emptyList())
+        val week = profiles.windows.single { it.period == ProfilesPeriod.PEAK_WEEK_FEEDIN }
+        assertEquals(0.0, week.start_h)
+        assertEquals(72.0, week.hours)
+        assertEquals(72, week.balance_kW.size)
+        val day = profiles.windows.single { it.period == ProfilesPeriod.PEAK_DAY_FEEDIN }
+        assertEquals(0.0, day.start_h)
+        assertEquals(24, day.balance_kW.size)
+
+        val node = ProfilesChart.ofGridNode(data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY), threeDays)
+        assertTrue(node.windows.filter { it.period != ProfilesPeriod.YEAR }.all { it.start_h >= 0.0 })
+        assertEquals(72, node.windows.single { it.period == ProfilesPeriod.PEAK_WEEK_DELIVERY }.balance_kW.size)
     }
 
     @Test

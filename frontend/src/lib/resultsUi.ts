@@ -32,17 +32,13 @@ export type ResultsView = ResultsData & { readonly scope: ScopeView }
 
 /**
  * A scope that can only be read as a NET flow: one metering point, with no production and no consumption
- * behind it to tell apart. A grid node is the only one today.
+ * behind it to tell apart. A grid node is the only one, and the server names it so in the scope.
  *
- * Read off the profiles the results serve rather than off `scope.kind`: periods without a single stack of
- * consumption and production are the statement "this has one reading, not two".
+ * Not read off empty profiles: a connection without devices has no stacks either, and it still has the two
+ * readings, only empty.
  */
 export function netOnlyScope(data: ResultsView): boolean {
-    const windows = data.profiles?.windows ?? []
-    return (
-        windows.length > 0
-        && windows.every((window) => window.stacks.length === 0)
-    )
+    return data.scope?.kind === "node"
 }
 
 const CARRIERS = ["ELECTRICITY", "HEAT", "ALL"] as const

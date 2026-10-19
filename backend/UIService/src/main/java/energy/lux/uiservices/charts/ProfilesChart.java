@@ -19,6 +19,7 @@ import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.utils.LUXMath;
 import energy.lux.uiservices.results.ResultsEnums;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +55,9 @@ public final class ProfilesChart {
             return new Profiles(new ProfilesWindow[0], new CarrierBalance[0]);
         }
         double timeStep_h = timeParameters.getTimeStep_h();
+        // A run shorter than a week or a day gives one window over the whole run.
+        double week_h = Math.min(HOURS_PER_WEEK, balance.getDuration());
+        double day_h = Math.min(HOURS_PER_DAY, balance.getDuration());
         List<ProfilesWindow> windows = new ArrayList<>();
         windows.add(yearWindow(data));
         Map<String, String> labels = memberLabels(members);
@@ -64,7 +68,7 @@ public final class ProfilesChart {
                     yearCut(
                             ProfilesPeriod.PEAK_WEEK_DELIVERY,
                             data.getPeakWeekStart_h(highestOfftake_h),
-                            HOURS_PER_WEEK,
+                            week_h,
                             data,
                             timeStep_h,
                             members,
@@ -75,7 +79,7 @@ public final class ProfilesChart {
                     yearCut(
                             ProfilesPeriod.PEAK_WEEK_FEEDIN,
                             data.getPeakWeekStart_h(highestFeedin_h),
-                            HOURS_PER_WEEK,
+                            week_h,
                             data,
                             timeStep_h,
                             members,
@@ -86,7 +90,7 @@ public final class ProfilesChart {
                     yearCut(
                             ProfilesPeriod.PEAK_DAY_DELIVERY,
                             data.getPeakDayStart_h(highestOfftake_h),
-                            HOURS_PER_DAY,
+                            day_h,
                             data,
                             timeStep_h,
                             members,
@@ -97,7 +101,7 @@ public final class ProfilesChart {
                     yearCut(
                             ProfilesPeriod.PEAK_DAY_FEEDIN,
                             data.getPeakDayStart_h(highestFeedin_h),
-                            HOURS_PER_DAY,
+                            day_h,
                             data,
                             timeStep_h,
                             members,
@@ -121,8 +125,10 @@ public final class ProfilesChart {
         double timeStep_h = timeParameters.getTimeStep_h();
         double[] balance_kW = balance.getTimeSeries_kW();
         double duration_h = balance.getDuration();
-        double highestOfftake_h = indexOfHighest(balance_kW) * timeStep_h;
-        double highestFeedin_h = indexOfLowest(balance_kW) * timeStep_h;
+        double week_h = Math.min(HOURS_PER_WEEK, duration_h);
+        double day_h = Math.min(HOURS_PER_DAY, duration_h);
+        double highestOfftake_h = LUXMath.indexOfMax(balance_kW) * timeStep_h;
+        double highestFeedin_h = LUXMath.indexOfMin(balance_kW) * timeStep_h;
         List<ProfilesWindow> windows = new ArrayList<>();
         windows.add(
                 new ProfilesWindow(
@@ -137,8 +143,8 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_WEEK_DELIVERY,
-                        J_RapidRunData.getPeakWindowStart_h(highestOfftake_h, HOURS_PER_WEEK, duration_h),
-                        HOURS_PER_WEEK,
+                        J_RapidRunData.getPeakWindowStart_h(highestOfftake_h, week_h, duration_h),
+                        week_h,
                         balance_kW,
                         timeStep_h
                 )
@@ -146,8 +152,8 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_WEEK_FEEDIN,
-                        J_RapidRunData.getPeakWindowStart_h(highestFeedin_h, HOURS_PER_WEEK, duration_h),
-                        HOURS_PER_WEEK,
+                        J_RapidRunData.getPeakWindowStart_h(highestFeedin_h, week_h, duration_h),
+                        week_h,
                         balance_kW,
                         timeStep_h
                 )
@@ -155,8 +161,8 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_DAY_DELIVERY,
-                        J_RapidRunData.getPeakWindowStart_h(highestOfftake_h, HOURS_PER_DAY, duration_h),
-                        HOURS_PER_DAY,
+                        J_RapidRunData.getPeakWindowStart_h(highestOfftake_h, day_h, duration_h),
+                        day_h,
                         balance_kW,
                         timeStep_h
                 )
@@ -164,8 +170,8 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_DAY_FEEDIN,
-                        J_RapidRunData.getPeakWindowStart_h(highestFeedin_h, HOURS_PER_DAY, duration_h),
-                        HOURS_PER_DAY,
+                        J_RapidRunData.getPeakWindowStart_h(highestFeedin_h, day_h, duration_h),
+                        day_h,
                         balance_kW,
                         timeStep_h
                 )
@@ -201,13 +207,13 @@ public final class ProfilesChart {
             if (!inAllCarriers(device)) {
                 continue;
             }
-            double[] daily = dailyAveragesOf(flows.get(category));
-            if (daily == null) {
+            double[] daily_kW = dailyAveragesOf(flows.get(category));
+            if (daily_kW == null) {
                 continue;
             }
             otherThanElectricity |= device.getCarrier() != EnergyCarrier.ELECTRICITY;
             (device.getSide() == AssetFlowSide.CONSUMPTION ? consumption : production)
-                .add(new ProfilesSeries.Device(device, rounded(daily), new Double[0]));
+                .add(new ProfilesSeries.Device(device, rounded(daily_kW), new Double[0]));
         }
         for (EnergyCarrier carrier : EnergyCarrier.values()) {
             OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
@@ -215,19 +221,19 @@ public final class ProfilesChart {
                 continue;
             }
             if (data.activeConsumptionEnergyCarriers.contains(engineCarrier)) {
-                ZeroAccumulator daily = data.am_dailyAverageConsumptionAccumulators_kW.get(engineCarrier);
-                if (daily != null && daily.hasTimeSeries) {
+                ZeroAccumulator daily_kW = data.am_dailyAverageConsumptionAccumulators_kW.get(engineCarrier);
+                if (daily_kW != null && daily_kW.hasTimeSeries) {
                     consumption.add(
-                            new ProfilesSeries.Carrier(carrier, rounded(daily.getTimeSeries_kW()), new Double[0])
+                            new ProfilesSeries.Carrier(carrier, rounded(daily_kW.getTimeSeries_kW()), new Double[0])
                     );
                     otherThanElectricity = true;
                 }
             }
             if (data.activeProductionEnergyCarriers.contains(engineCarrier)) {
-                ZeroAccumulator daily = data.am_dailyAverageProductionAccumulators_kW.get(engineCarrier);
-                if (daily != null && daily.hasTimeSeries) {
+                ZeroAccumulator daily_kW = data.am_dailyAverageProductionAccumulators_kW.get(engineCarrier);
+                if (daily_kW != null && daily_kW.hasTimeSeries) {
                     production.add(
-                            new ProfilesSeries.Carrier(carrier, rounded(daily.getTimeSeries_kW()), new Double[0])
+                            new ProfilesSeries.Carrier(carrier, rounded(daily_kW.getTimeSeries_kW()), new Double[0])
                     );
                     otherThanElectricity = true;
                 }
@@ -272,11 +278,11 @@ public final class ProfilesChart {
             }
             resolution_h = accumulator.getSignalResolution_h();
             boolean perTimeStep = resolution_h < HOURS_PER_DAY;
-            double[] daily = perTimeStep ? dailyAveragesOf(accumulator) : null;
+            double[] daily_kW = perTimeStep ? dailyAveragesOf(accumulator) : null;
             ProfilesSeries series = new ProfilesSeries.Device(
                     device,
                     rounded(accumulator.getTimeSeries_kW()),
-                    daily == null ? new Double[0] : rounded(daily)
+                    daily_kW == null ? new Double[0] : rounded(daily_kW)
             );
             (device.getSide() == AssetFlowSide.CONSUMPTION ? consumption : production).add(series);
         }
@@ -307,11 +313,11 @@ public final class ProfilesChart {
         /**
          * A series kept per day, repeated over the time steps of each day.
          */
-        double[] ofDaily(double[] daily) {
+        double[] ofDaily(double[] daily_kW) {
             double[] window = new double[steps];
             for (int i = 0; i < steps; i++) {
                 int day = (int) Math.floor((from + i) * timeStep_h / HOURS_PER_DAY);
-                window[i] = day < daily.length ? daily[day] : 0.0;
+                window[i] = day < daily_kW.length ? daily_kW[day] : 0.0;
             }
             return window;
         }
@@ -339,11 +345,11 @@ public final class ProfilesChart {
 
             @Override
             public double[] carrier(OL_EnergyCarriers carrier, AssetFlowSide side) {
-                ZeroAccumulator daily = (side == AssetFlowSide.CONSUMPTION
+                ZeroAccumulator daily_kW = (side == AssetFlowSide.CONSUMPTION
                         ? data.am_dailyAverageConsumptionAccumulators_kW
                         : data.am_dailyAverageProductionAccumulators_kW)
                     .get(carrier);
-                return daily == null || !daily.hasTimeSeries ? null : cut.ofDaily(daily.getTimeSeries_kW());
+                return daily_kW == null || !daily_kW.hasTimeSeries ? null : cut.ofDaily(daily_kW.getTimeSeries_kW());
             }
 
             @Override
@@ -405,10 +411,10 @@ public final class ProfilesChart {
         int stepsPerDay = (int) Math.round(HOURS_PER_DAY / timeStep_h);
         double summerStart_h = weekStart_h(timeParameters.getStartOfSummerWeek_h(), timeParameters);
         double winterStart_h = weekStart_h(timeParameters.getStartOfWinterWeek_h(), timeParameters);
-        double[] summerBalance = series(data.am_summerWeekBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY));
-        double[] winterBalance = series(data.am_winterWeekBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY));
-        int summerDay = summerBalance == null ? 0 : indexOfLowest(summerBalance) / stepsPerDay;
-        int winterDay = winterBalance == null ? 0 : indexOfHighest(winterBalance) / stepsPerDay;
+        double[] summerBalance_kW = series(data.am_summerWeekBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        double[] winterBalance_kW = series(data.am_winterWeekBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        int summerDay = summerBalance_kW == null ? 0 : LUXMath.indexOfMin(summerBalance_kW) / stepsPerDay;
+        int winterDay = winterBalance_kW == null ? 0 : LUXMath.indexOfMax(winterBalance_kW) / stepsPerDay;
         return List.of(
                 fixedWeek(
                         ProfilesPeriod.SUMMER_WEEK,
@@ -476,11 +482,11 @@ public final class ProfilesChart {
         WindowSource source = new WindowSource() {
             @Override
             public double[] device(OL_AssetFlowCategories category) {
-                double[] week =
+                double[] week_kW =
                         series((summer ? data.am_assetFlowsSummerWeek_kW : data.am_assetFlowsWinterWeek_kW)
                     .get(category)
                 );
-                return week == null ? null : cut.of(week);
+                return week_kW == null ? null : cut.of(week_kW);
             }
 
             @Override
@@ -492,18 +498,18 @@ public final class ProfilesChart {
                         : (summer
                         ? data.am_summerWeekProductionAccumulators_kW
                         : data.am_winterWeekProductionAccumulators_kW);
-                double[] week = series(weekRecords.get(carrier));
-                return week == null ? null : cut.of(week);
+                double[] week_kW = series(weekRecords.get(carrier));
+                return week_kW == null ? null : cut.of(week_kW);
             }
 
             @Override
             public double[] balance() {
-                double[] week = series((summer
+                double[] week_kW = series((summer
                         ? data.am_summerWeekBalanceAccumulators_kW
                         : data.am_winterWeekBalanceAccumulators_kW)
                     .get(OL_EnergyCarriers.ELECTRICITY)
                 );
-                return week == null ? new double[cut.steps()] : cut.of(week);
+                return week_kW == null ? new double[cut.steps()] : cut.of(week_kW);
             }
         };
         List<ProfilesMember> memberParts = new ArrayList<>();
@@ -511,12 +517,12 @@ public final class ProfilesChart {
             J_RapidRunData memberData = member.getRapidRunData();
             memberParts.add(
                     memberPart(member, labels, cut.steps(), memberData == null ? null : category -> {
-                        double[] week = series((summer
+                        double[] week_kW = series((summer
                         ? memberData.am_assetFlowsSummerWeek_kW
                         : memberData.am_assetFlowsWinterWeek_kW)
                             .get(category)
                         );
-                        return week == null ? null : cut.of(week);
+                        return week_kW == null ? null : cut.of(week_kW);
                     }, memberData)
             );
         }
@@ -564,11 +570,11 @@ public final class ProfilesChart {
         boolean otherThanElectricity = false;
         for (OL_AssetFlowCategories category : data.assetsMetaData.activeAssetFlows) {
             AssetFlowCategory device = ResultsEnums.deviceOf(category);
-            double[] values = source.device(category);
-            if (values == null) {
+            double[] values_kW = source.device(category);
+            if (values_kW == null) {
                 continue;
             }
-            ProfilesSeries series = new ProfilesSeries.Device(device, rounded(values), new Double[0]);
+            ProfilesSeries series = new ProfilesSeries.Device(device, rounded(values_kW), new Double[0]);
             boolean consumption = device.getSide() == AssetFlowSide.CONSUMPTION;
             if (device.getCarrier() == EnergyCarrier.ELECTRICITY) {
                 (consumption ? electricityConsumption : electricityProduction).add(series);
@@ -587,16 +593,16 @@ public final class ProfilesChart {
             }
             OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
             if (data.activeConsumptionEnergyCarriers.contains(engineCarrier)) {
-                double[] values = source.carrier(engineCarrier, AssetFlowSide.CONSUMPTION);
-                if (values != null) {
-                    allConsumption.add(new ProfilesSeries.Carrier(carrier, rounded(values), new Double[0]));
+                double[] values_kW = source.carrier(engineCarrier, AssetFlowSide.CONSUMPTION);
+                if (values_kW != null) {
+                    allConsumption.add(new ProfilesSeries.Carrier(carrier, rounded(values_kW), new Double[0]));
                     otherThanElectricity = true;
                 }
             }
             if (data.activeProductionEnergyCarriers.contains(engineCarrier)) {
-                double[] values = source.carrier(engineCarrier, AssetFlowSide.PRODUCTION);
-                if (values != null) {
-                    allProduction.add(new ProfilesSeries.Carrier(carrier, rounded(values), new Double[0]));
+                double[] values_kW = source.carrier(engineCarrier, AssetFlowSide.PRODUCTION);
+                if (values_kW != null) {
+                    allProduction.add(new ProfilesSeries.Carrier(carrier, rounded(values_kW), new Double[0]));
                     otherThanElectricity = true;
                 }
             }
@@ -657,14 +663,14 @@ public final class ProfilesChart {
         for (ProfilesSeries one : series) {
             length = Math.max(length, (daily ? one.getDaily_kW() : one.getKW()).length);
         }
-        double[] total = new double[length];
+        double[] total_kW = new double[length];
         for (ProfilesSeries one : series) {
-            Double[] values = daily ? one.getDaily_kW() : one.getKW();
-            for (int i = 0; i < values.length; i++) {
-                total[i] += values[i];
+            Double[] values_kW = daily ? one.getDaily_kW() : one.getKW();
+            for (int i = 0; i < values_kW.length; i++) {
+                total_kW[i] += values_kW[i];
             }
         }
-        return rounded(total);
+        return rounded(total_kW);
     }
 
     // ---- members of a group -----------------------------------------------------------------------------------
@@ -678,30 +684,30 @@ public final class ProfilesChart {
             java.util.function.Function<OL_AssetFlowCategories, double[]> deviceSeries,
             J_RapidRunData memberData
     ) {
-        double[] consumption = new double[steps];
-        double[] production = new double[steps];
+        double[] consumption_kW = new double[steps];
+        double[] production_kW = new double[steps];
         if (deviceSeries != null && memberData != null) {
             for (OL_AssetFlowCategories category : memberData.assetsMetaData.activeAssetFlows) {
                 AssetFlowCategory device = ResultsEnums.deviceOf(category);
                 if (device.getCarrier() != EnergyCarrier.ELECTRICITY) {
                     continue;
                 }
-                double[] values = deviceSeries.apply(category);
-                if (values == null) {
+                double[] values_kW = deviceSeries.apply(category);
+                if (values_kW == null) {
                     continue;
                 }
                 if (device.getSide() == AssetFlowSide.CONSUMPTION) {
-                    consumption = plus(consumption, values);
+                    consumption_kW = plus(consumption_kW, values_kW);
                 } else {
-                    production = plus(production, values);
+                    production_kW = plus(production_kW, values_kW);
                 }
             }
         }
         return new ProfilesMember(
                 member.p_gridConnectionID,
                 labels.get(member.p_gridConnectionID),
-                rounded(consumption),
-                rounded(production)
+                rounded(consumption_kW),
+                rounded(production_kW)
         );
     }
 
@@ -740,11 +746,11 @@ public final class ProfilesChart {
                     || (carrier == EnergyCarrier.HEAT && !heatNetwork)) {
                 continue;
             }
-            double[] series = series(data.am_totalBalanceAccumulators_kW.get(engineCarrier));
-            if (series == null || series.length == 0) {
+            double[] balance_kW = series(data.am_totalBalanceAccumulators_kW.get(engineCarrier));
+            if (balance_kW == null || balance_kW.length == 0) {
                 continue;
             }
-            balances.add(new CarrierBalance(carrier, rounded(series), finiteOrNull(duration_h / series.length)));
+            balances.add(new CarrierBalance(carrier, rounded(balance_kW), finiteOrNull(duration_h / balance_kW.length)));
         }
         return balances.toArray(new CarrierBalance[0]);
     }
@@ -780,31 +786,11 @@ public final class ProfilesChart {
             return accumulator.getTimeSeries_kW();
         }
         var dataSet = accumulator.getDataSet(0.0, HOURS_PER_DAY);
-        double[] daily = new double[dataSet.size()];
-        for (int i = 0; i < daily.length; i++) {
-            daily[i] = dataSet.getY(i);
+        double[] daily_kW = new double[dataSet.size()];
+        for (int i = 0; i < daily_kW.length; i++) {
+            daily_kW[i] = dataSet.getY(i);
         }
-        return daily;
-    }
-
-    private static int indexOfHighest(double[] values) {
-        int best = 0;
-        for (int i = 1; i < values.length; i++) {
-            if (values[i] > values[best]) {
-                best = i;
-            }
-        }
-        return best;
-    }
-
-    private static int indexOfLowest(double[] values) {
-        int best = 0;
-        for (int i = 1; i < values.length; i++) {
-            if (values[i] < values[best]) {
-                best = i;
-            }
-        }
-        return best;
+        return daily_kW;
     }
 
     private static double[] plus(double[] sum, double[] values) {
