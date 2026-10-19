@@ -35,11 +35,19 @@ sealed interface LiveDataScope {
     @SerialName(NODE)
     data class GridNodeScope(val gridNodeId: String) : LiveDataScope
 
+    /**
+     * Several connections added up, such as the connections of one building, without a group in the model.
+     */
+    @Serializable
+    @SerialName(GCS)
+    data class GridConnectionsScope(val gridConnectionIds: List<String>) : LiveDataScope
+
     companion object {
         const val MODEL = "model"
         const val GC = "gc"
         const val COOP = "coop"
         const val NODE = "node"
+        const val GCS = "gcs"
     }
 }
 
@@ -69,34 +77,41 @@ enum class Direction {
     PRODUCTION,
 }
 
+@JsExport
+@Serializable
+enum class AssetFlowSide {
+    CONSUMPTION,
+    PRODUCTION,
+}
+
 /**
- * The asset flow categories the engine tracks. Same literals as `OL_AssetFlowCategories`.
- * Asset flow series can not be split by carrier and direction.
+ * The asset flow categories the engine tracks, with the side and the carrier of each flow. Same literals as
+ * `OL_AssetFlowCategories`. Asset flow series can not be split by carrier and direction.
  */
 @JsExport
 @Serializable
-enum class AssetFlowCategory {
-    fixedConsumptionElectric_kW,
-    heatPumpElectricityConsumption_kW,
-    airConditionersElectricPower_kW,
-    evChargingPower_kW,
-    V2GPower_kW,
-    batteriesChargingPower_kW,
-    batteriesDischargingPower_kW,
-    electrolyserElectricityConsumption_kW,
-    electricHobConsumption_kW,
-    districtHeatDelivery_kW,
-    pvProductionElectric_kW,
-    windProductionElectric_kW,
-    ptProductionHeat_kW,
-    CHPProductionElectric_kW,
-    hotWaterConsumption_kW,
-    spaceHeating_kW,
-    electricHeaterElectricityConsumption_kW,
-    dieselGeneratorProductionElectric_kW,
-    methaneGeneratorProductionElectric_kW,
-    hydrogenFuelCellProductionElectric_kW,
-    hydrogenForTransport_kW,
-    petroleumFuelForTransport_kW,
+enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier) {
+    fixedConsumptionElectric_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    heatPumpElectricityConsumption_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    airConditionersElectricPower_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    evChargingPower_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    V2GPower_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    batteriesChargingPower_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    batteriesDischargingPower_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    electrolyserElectricityConsumption_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    electricHobConsumption_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    districtHeatDelivery_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HEAT),
+    pvProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    windProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    ptProductionHeat_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.HEAT),
+    CHPProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    hotWaterConsumption_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HEAT),
+    spaceHeating_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HEAT),
+    electricHeaterElectricityConsumption_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    dieselGeneratorProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    methaneGeneratorProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    hydrogenFuelCellProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
+    hydrogenForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HYDROGEN),
+    petroleumFuelForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.PETROLEUM_FUEL),
 }
 

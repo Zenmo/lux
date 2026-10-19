@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -103,6 +104,27 @@ class LiveDataStreamTest {
         awaitUntil { session.liveSimulation.tickSubscriptions.value > 0 }
         runBlocking { collecting.cancelAndJoin() }
         awaitUntil { session.liveSimulation.tickSubscriptions.value == 0 }
+    }
+
+    @Test
+    fun anUnknownConnectionIsNotFound() {
+        val session = FakeLiveSession().also(sessions::add)
+
+        assertThrows(LiveScopeNotFoundException::class.java) {
+            session.liveData(request.copy(scope = LiveDataScope.GridConnectionScope("nope")))
+        }
+    }
+
+    @Test
+    fun aSeriesPerConnectionNeedsAGroup() {
+        val session = FakeLiveSession().also(sessions::add)
+
+        val refusal = assertThrows(IllegalArgumentException::class.java) {
+            session.liveData(
+                LiveDataRequest(LiveDataScope.Model(), gridConnectionSeries = LiveDataRequest.GridConnectionSeries())
+            )
+        }
+        assertEquals(IllegalArgumentException::class.java, refusal.javaClass)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {

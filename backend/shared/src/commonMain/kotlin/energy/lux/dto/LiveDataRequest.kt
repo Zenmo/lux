@@ -18,13 +18,16 @@ data class LiveDataRequest(
     /** Currently add types for weather and prices */
     val carrierSeries: LiveDataRequest.CarrierSeries? = null,
     val assetFlowSeries: LiveDataRequest.AssetFlowSeries? = null,
+    /** Only for a group: each of its connections' own electricity. */
+    val gridConnectionSeries: LiveDataRequest.GridConnectionSeries? = null,
     /** How far back before the current model time the first event starts. */
     val lookBackDuration: Duration = 7.days,
 ) {
     init {
-        if (carrierSeries == null && assetFlowSeries == null) {
+        if (carrierSeries == null && assetFlowSeries == null && gridConnectionSeries == null) {
             throw IllegalArgumentException(
-                "At least one of LiveDataRequest::carrierSeries or LiveDataRequest::assetFlowSeries is required"
+                "At least one of LiveDataRequest::carrierSeries, LiveDataRequest::assetFlowSeries or " +
+                    "LiveDataRequest::gridConnectionSeries is required"
             )
         }
     }
@@ -41,6 +44,12 @@ data class LiveDataRequest(
     data class AssetFlowSeries(
         val assetFlowCategories: Set<AssetFlowCategory> = AssetFlowCategory.entries.toSet(),
         val splitOrSum: SplitOrSum = SplitOrSum.SPLIT,
+    )
+
+    /** The electricity of each connection of a group: one series per connection and direction. */
+    @Serializable
+    data class GridConnectionSeries(
+        val directions: Set<Direction> = Direction.entries.toSet(),
     )
 
     fun toJsonString(): String = encodeDto(serializer())

@@ -50,7 +50,7 @@ class LiveDataEndpointTest {
     }
 
     @Test
-    fun aScopeThatIsNotStreamedYetIsNotFound() {
+    fun anUnknownConnectionIsNotFound() {
         val request = LiveDataRequest(LiveDataScope.GridConnectionScope("GC-1"), carrierSeries = LiveDataRequest.CarrierSeries(directions = setOf(Direction.DELIVERY)))
         val client = poly.testSseClient(request("dataset=businesspark").body(request.toJsonString()))
 

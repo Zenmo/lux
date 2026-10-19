@@ -204,6 +204,108 @@ class LiveDataReaderTest {
         assertEquals(listOf(4.0, 5.0, 0.0, 2.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.PRODUCTION))
     }
 
+    @Test
+    fun aCarrierStreamsOnlyOnTheSideWhereItFlows() {
+        // Gas is only used, but the engine keeps an empty production dataset for it as well.
+        val liveData = filledModel().v_liveData
+        liveData.activeEnergyCarriers.add(OL_EnergyCarriers.METHANE)
+        liveData.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.METHANE)
+        val gas = DataSet(672)
+        listOf(2.0, 2.0, 3.0, 3.0).forEachIndexed { i, v -> gas.add(i * 0.25, v) }
+        liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.METHANE, gas)
+        liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.METHANE, DataSet(672))
+
+        val event = LiveDataReader.read(
+            liveData, timeParameters,
+            LiveDataRequest(
+                scope = LiveDataScope.Model(),
+                carrierSeries = carrierSeries(
+                    directions = setOf(Direction.CONSUMPTION, Direction.PRODUCTION),
+                    carriers = setOf(EnergyCarrier.METHANE),
+                ),
+            ),
+            after = null, from = everything,
+        )!!
+
+        assertEquals(listOf(Direction.CONSUMPTION), event.timeSeries.map { (it.meta as TimeSeriesMeta.CarrierMeta).direction })
+        assertEquals(listOf(2.0, 2.0, 3.0, 3.0), valuesOf(event, EnergyCarrier.METHANE, Direction.CONSUMPTION))
+    }
+
+    @Test
+    fun aBuildingTotalAddsUpItsConnections() {
+        val sum = LiveDataReader.sumOf(listOf(filledModel().v_liveData, filledModel().v_liveData))
+
+        val event = LiveDataReader.read(
+            sum, timeParameters,
+            LiveDataRequest(
+                scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
+                carrierSeries = carrierSeries(directions = setOf(Direction.CONSUMPTION, Direction.DELIVERY)),
+                assetFlowSeries = assetFlowSeries(categories = setOf(AssetFlowCategory.pvProductionElectric_kW)),
+            ),
+            after = null, from = everything,
+        )!!
+
+        assertEquals(listOf(20.0, 24.0, 16.0, 18.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.CONSUMPTION))
+        assertEquals(listOf(12.0, 16.0, 4.0, 14.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(6.0, 8.0, 0.0, 2.0), valuesOfCategory(event, AssetFlowCategory.pvProductionElectric_kW))
+    }
+
+    @Test
+    fun eachConnectionOfAGroupGetsItsOwnElectricity() {
+        val bakery = filledModel().v_liveData
+        val garage = filledModel().v_liveData
+        // The garage uses 1 kW more at every point.
+        val garageDemand = DataSet(672)
+        listOf(11.0, 13.0, 9.0, 10.0).forEachIndexed { i, v -> garageDemand.add(i * 0.25, v) }
+        garage.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, garageDemand)
+        val members = listOf(LiveMember("A", "Bakkerij", bakery), LiveMember("B", "Garage", garage))
+
+        val event = LiveDataReader.read(
+            LiveDataReader.sumOf(listOf(bakery, garage)), timeParameters,
+            LiveDataRequest(
+                scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
+                gridConnectionSeries = LiveDataRequest.GridConnectionSeries(setOf(Direction.CONSUMPTION, Direction.DELIVERY)),
+            ),
+            after = null, from = everything, members = members,
+        )!!
+
+        val metas = event.timeSeries.map { it.meta as TimeSeriesMeta.GridConnectionMeta }
+        assertEquals(listOf("A", "A", "B", "B"), metas.map { it.gridConnectionId })
+        assertEquals(listOf("Bakkerij", "Bakkerij", "Garage", "Garage"), metas.map { it.name })
+        assertEquals(listOf(10.0, 12.0, 8.0, 9.0), valuesOfConnection(event, "A", Direction.CONSUMPTION))
+        assertEquals(listOf(11.0, 13.0, 9.0, 10.0), valuesOfConnection(event, "B", Direction.CONSUMPTION))
+        assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOfConnection(event, "B", Direction.DELIVERY))
+    }
+
+    @Test
+    fun aTransformerStreamsItsLoadOnly() {
+        val load = DataSet(672)
+        listOf(50.0, -20.0, 30.0, 10.0).forEachIndexed { i, v -> load.add(i * 0.25, v) }
+        val source = LiveSource.GridNodeLoad(load, EnergyCarrier.ELECTRICITY)
+
+        val event = LiveDataReader.read(
+            source, timeParameters,
+            LiveDataRequest(
+                scope = LiveDataScope.GridNodeScope("T1"),
+                carrierSeries = carrierSeries(),
+                assetFlowSeries = assetFlowSeries(),
+            ),
+            after = null, from = everything,
+        )!!
+
+        assertEquals(1, event.timeSeries.size)
+        assertEquals(listOf(50.0, -20.0, 30.0, 10.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(Instant.parse("2023-01-01T00:45:00+01:00"), LiveDataReader.latest(source, timeParameters))
+    }
+
+    private val everything = Instant.parse("2020-01-01T00:00:00Z")
+
+    private fun valuesOfConnection(event: energy.lux.dto.LiveDataEvent, gridConnectionId: String, direction: Direction) =
+        event.timeSeries.first {
+            val meta = it.meta as TimeSeriesMeta.GridConnectionMeta
+            meta.gridConnectionId == gridConnectionId && meta.direction == direction
+        }.values_kW
+
     private fun carrierSeries(
         directions: Set<Direction> = Direction.entries.toSet(),
         carriers: Set<EnergyCarrier> = EnergyCarrier.entries.toSet(),
@@ -236,10 +338,16 @@ class LiveDataReaderTest {
         event: energy.lux.dto.LiveDataEvent,
         carrier: EnergyCarrier,
         direction: Direction,
-    ) = event.timeSeries.first { (it.meta as TimeSeriesMeta.CarrierMeta).energyCarriers == listOf(carrier) && (it.meta as TimeSeriesMeta.CarrierMeta).direction == direction }.values_kW
+    ) = event.timeSeries.first {
+        val meta = it.meta
+        meta is TimeSeriesMeta.CarrierMeta && meta.energyCarriers == listOf(carrier) && meta.direction == direction
+    }.values_kW
 
     private fun valuesOfCategory(event: energy.lux.dto.LiveDataEvent, category: AssetFlowCategory) =
-        event.timeSeries.first { (it.meta as TimeSeriesMeta.AssetFlowMeta).assetFlowCategories == listOf(category) }.values_kW
+        event.timeSeries.first {
+            val meta = it.meta
+            meta is TimeSeriesMeta.AssetFlowMeta && meta.assetFlowCategories == listOf(category)
+        }.values_kW
 
     /**
      * Four points at 00:00/00:15/00:30/00:45. Electricity demand is 10/12/8/9, supply 4/5/6/2 and the

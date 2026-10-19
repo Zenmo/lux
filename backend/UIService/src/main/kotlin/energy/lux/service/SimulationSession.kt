@@ -180,18 +180,26 @@ constructor(
      * from the current model time. It reads the current instant from `J_TimeVariables` rather than
      * comparing counters or model instances.
      *
-     * Cancelling the collector is enough cleanup: nothing is registered.
+     * Cancelling the collector is enough cleanup: nothing is registered. The scope is looked up again on
+     * every tick, so a group or connection that a scenario removed ends the stream.
      *
-     * @throws IllegalArgumentException for a request with neither a carrier series nor an asset flow
-     * series, or a scope this slice does not stream yet
+     * @throws IllegalArgumentException for a request with no series, or a split per connection outside a group
+     * @throws LiveScopeNotFoundException for a connection, group or transformer this model does not have
      */
     open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
-        require(request.carrierSeries != null || request.assetFlowSeries != null) {
-            "a live-data request needs a carrier series or an asset flow series"
+        require(
+            request.carrierSeries != null || request.assetFlowSeries != null || request.gridConnectionSeries != null
+        ) {
+            "a live-data request needs a carrier series, an asset flow series or a series per connection"
         }
-        if (request.scope !is LiveDataScope.Model) {
-            throw LiveScopeNotFoundException("${request.scope} is not supported yet")
+        require(
+            request.gridConnectionSeries == null
+                || request.scope is LiveDataScope.CoopScope
+                || request.scope is LiveDataScope.GridConnectionsScope
+        ) {
+            "a series per connection needs a group scope, not ${request.scope}"
         }
+        lock.withLock { liveSource(request.scope) }
         return flow {
             // Null until the first emission: with no cursor, the initial bound still applies.
             var after: Instant? = null
@@ -200,7 +208,7 @@ constructor(
                 val event = lock.withLock {
                     val energyModel = em
                     val timeParameters = energyModel.p_timeParameters
-                    val liveData = energyModel.v_liveData
+                    val source = liveSource(request.scope)
                     // The look-back is relative to the model that owns the cursor. A scenario replaces
                     // the model, so the cursor no longer belongs to it: start the new model over.
                     if (energyModel !== lastModel) {
@@ -213,18 +221,72 @@ constructor(
                     } else {
                         null
                     }
-                    val read = LiveDataReader.read(liveData, timeParameters, request, after, from)
+                    val read = LiveDataReader.read(source, timeParameters, request, after, from)
                     read?.also {
                         // The cursor is the model's latest time, so the next read is strictly after it
                         // even when several points were batched into one event.
                         lastModel = energyModel
-                        after = LiveDataReader.latest(liveData, timeParameters)
+                        after = LiveDataReader.latest(source, timeParameters)
                     }
                 }
                 if (event != null) emit(event)
             }
         }
     }
+
+    /**
+     * What a live-data scope reads in this session's model. A building total has no group in the model, so its
+     * connections are added up here; a held group reads its own live data.
+     */
+    private fun liveSource(scope: LiveDataScope): LiveSource =
+        when (scope) {
+            is LiveDataScope.Model -> LiveSource.OwnLiveData(em.v_liveData)
+            is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).v_liveData)
+            is LiveDataScope.CoopScope -> {
+                val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
+                    ?: throw LiveScopeNotFoundException("unknown coop: ${scope.coopId}")
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllChildMemberGridConnections()))
+            }
+            is LiveDataScope.GridConnectionsScope -> {
+                val members = scope.gridConnectionIds.distinct().map { liveGridConnection(it) }
+                require(members.size >= 2) { "a building total needs at least 2 grid connections, got ${members.size}" }
+                LiveSource.OwnLiveData(LiveDataReader.sumOf(members.map { it.v_liveData }), liveMembers(members))
+            }
+            is LiveDataScope.GridNodeScope -> {
+                val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == scope.gridNodeId }
+                    ?: throw LiveScopeNotFoundException("unknown grid node: ${scope.gridNodeId}")
+                LiveSource.GridNodeLoad(gridNode.data_liveLoad_kW, liveCarrierOf(gridNode))
+            }
+        }
+
+    private fun liveGridConnection(gridConnectionId: String): GridConnection =
+        em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+            ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+            ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
+
+    /** The connections of a group, each named by its display name, with its id added when two share a name. */
+    private fun liveMembers(gridConnections: List<GridConnection>): List<LiveMember> {
+        val nameCount = gridConnections.groupingBy { it.displayName }.eachCount()
+        return gridConnections.map {
+            val name = if ((nameCount[it.displayName] ?: 0) > 1) "${it.displayName} (${it.p_gridConnectionID})" else it.displayName
+            LiveMember(it.p_gridConnectionID, name, it.v_liveData)
+        }
+    }
+
+    /** A transformer streams electricity or heat; the live data knows no other node. */
+    private fun liveCarrierOf(gridNode: GridNode): EnergyCarrier =
+        when (gridNode.p_energyCarrier) {
+            OL_EnergyCarriers.ELECTRICITY -> EnergyCarrier.ELECTRICITY
+            OL_EnergyCarriers.HEAT -> EnergyCarrier.HEAT
+            OL_EnergyCarriers.METHANE,
+            OL_EnergyCarriers.HYDROGEN,
+            OL_EnergyCarriers.PETROLEUM_FUEL,
+            OL_EnergyCarriers.IRON_POWDER,
+            null,
+            -> throw IllegalStateException(
+                "grid node ${gridNode.p_gridNodeID} carries ${gridNode.p_energyCarrier}, not electricity or heat"
+            )
+        }
 
     /**
      * Everything the results column and map draw, for one scope of this session's model as of the last rapid run.
