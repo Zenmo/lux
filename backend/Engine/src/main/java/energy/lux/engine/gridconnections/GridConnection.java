@@ -306,12 +306,6 @@ public class GridConnection extends Agent implements I_AssetOwner {
         v_previousPowerElectricity_kW = 0;
         v_previousPowerHeat_kW = 0;
 
-        v_rapidRunData.resetAccumulators(
-                v_liveData.activeEnergyCarriers,
-                v_liveData.activeConsumptionEnergyCarriers,
-                // f_initializeAccumulators();
-                v_liveData.activeProductionEnergyCarriers
-        );
         // Reset specific variables/collections in specific GC types (GCProduction, GConversion, etc.)
         f_resetSpecificGCStates();
         // Reset other classes

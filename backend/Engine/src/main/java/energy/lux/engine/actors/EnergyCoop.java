@@ -162,13 +162,6 @@ public class EnergyCoop extends Actor {
         acc_totalCustomerDelivery_kW.reset();
         acc_totalCustomerFeedIn_kW.reset();
 
-        v_rapidRunData.resetAccumulators(
-                v_liveData.activeEnergyCarriers,
-                v_liveData.activeConsumptionEnergyCarriers,
-                // f_initializeAccumulators();
-                v_liveData.activeProductionEnergyCarriers
-        );
-
         if (p_aggregatorEnergyManagement != null) {
             p_aggregatorEnergyManagement.storeStatesAndReset();
         }

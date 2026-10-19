@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
 import energy.lux.engine.dataclasses.J_ConnectionMetaData;
+import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
@@ -76,5 +77,30 @@ public class RoundTripSerializationStructureTest {
         assertEquals(before.getContractCapacityCost_eurpyr(md), after.getContractCapacityCost_eurpyr(md), "contractCapacityCost");
         assertEquals(before.getTransportCost_eur(md, 10000), after.getTransportCost_eur(md, 10000), "transportCost");
         assertEquals(before.getMonthlyPeakCost_eur(md, 50), after.getMonthlyPeakCost_eur(md, 50), "monthlyPeakCost");
+    }
+
+    @Test
+    void applyScenarioResetsSimulationStatesAfterLiveTimesteps() {
+        EnergyModel advanced = new SerializedScenario("t", "t", "t", "t", SerializerUtil.serialize(em)).applyScenario(em);
+        J_RapidRunData modelRapidRunData = new J_RapidRunData(advanced.p_timeParameters, true);
+        J_RapidRunData connectionRapidRunData = new J_RapidRunData(advanced.p_timeParameters, true);
+        advanced.v_rapidRunData = modelRapidRunData;
+        advanced.c_gridConnections.get(0).v_rapidRunData = connectionRapidRunData;
+
+        for (int i = 0; i < 10; i++) {
+            advanced.f_runTimestep();
+        }
+        assertEquals(10, advanced.v_timeStepsElapsed);
+        assertTrue(advanced.pop_gridNodes.stream().anyMatch(n -> n.v_currentLoad_kW != 0));
+        assertTrue(advanced.c_energyAssets.stream().anyMatch(a -> a.getEnergyUsed_kWh() != 0));
+
+        String json = SerializerUtil.serialize(advanced);
+        EnergyModel restored = new SerializedScenario("t", "t", "t", "t", json).applyScenario(advanced);
+
+        assertEquals(0, restored.v_timeStepsElapsed);
+        assertTrue(restored.pop_gridNodes.stream().allMatch(n -> n.v_currentLoad_kW == 0), "grid node loads reset");
+        assertTrue(restored.c_energyAssets.stream().allMatch(a -> a.getEnergyUsed_kWh() == 0), "asset energyUsed reset");
+        assertSame(modelRapidRunData, restored.v_rapidRunData, "model rapidRunData carried over");
+        assertSame(connectionRapidRunData, restored.c_gridConnections.get(0).v_rapidRunData, "connection rapidRunData carried over");
     }
 }

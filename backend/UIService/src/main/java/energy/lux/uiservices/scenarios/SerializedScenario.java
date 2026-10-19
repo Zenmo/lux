@@ -74,6 +74,7 @@ public class SerializedScenario implements I_Scenario{
         deserialized.f_startAfterDeserialisation();
         f_carryRapidRunDataOver(energyModel, deserialized);
         f_carryCustomCoopOver(energyModel, deserialized);
+        deserialized.resetStates();
         return deserialized;
     }
 

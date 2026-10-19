@@ -774,9 +774,7 @@ public class EnergyModel extends Agent {
         double startTime1 = System.currentTimeMillis();
 
         int v_timeStepsElapsed_live = v_timeStepsElapsed;
-        v_timeStepsElapsed = 0;
-        p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
-        //// Store and reset model states
+        //// Rotate previous run data and initialize rapid-run accumulators
         for (GridConnection GC : c_gridConnections) {
             if (GC.v_rapidRunData != null) {
                 // Every connection type but the houses: a project has thousands of those and nothing compares
@@ -795,23 +793,13 @@ public class EnergyModel extends Agent {
                     GC.v_liveData.activeEnergyCarriers,
                     GC.v_liveData.activeConsumptionEnergyCarriers,
                     GC.v_liveData.activeProductionEnergyCarriers,
-                    // f_initializeAccumulators();
                     GC.v_liveAssetsMetaData.activeAssetFlows
             );
-            // f_resetStates resets the accumulators in rapidrundata, so must be after copying the
-            // previous run data
-            GC.f_resetStates(p_timeVariables);
-        }
-        for (GridConnection GC : c_subGridConnections) {
-            GC.f_resetStates(p_timeVariables);
-        }
-
-        for (GridNode GN : pop_gridNodes) {
-            GN.f_resetStates(p_timeParameters);
-        }
-
-        for (ConnectionOwner CO : pop_connectionOwners) {
-            CO.f_resetStates();
+            GC.v_rapidRunData.resetAccumulators(
+                    GC.v_liveData.activeEnergyCarriers,
+                    GC.v_liveData.activeConsumptionEnergyCarriers,
+                    GC.v_liveData.activeProductionEnergyCarriers
+            );
         }
 
         for (EnergyCoop EC : pop_energyCoops) {
@@ -831,11 +819,12 @@ public class EnergyModel extends Agent {
                     EC.v_liveData.activeProductionEnergyCarriers,
                     EC.v_liveAssetsMetaData.activeAssetFlows
             );
-            EC.f_resetStates();
+            EC.v_rapidRunData.resetAccumulators(
+                    EC.v_liveData.activeEnergyCarriers,
+                    EC.v_liveData.activeConsumptionEnergyCarriers,
+                    EC.v_liveData.activeProductionEnergyCarriers
+            );
         }
-
-        c_profiles.forEach(p -> p.updateValue(p_timeParameters.getRunStartTime_h()));
-        c_forecasts.forEach(p -> p.initializeForecast(p_timeParameters.getRunStartTime_h()));
 
         if (v_rapidRunData != null && b_storePreviousRapidRunData) {
             v_previousRunData = v_rapidRunData;
@@ -848,10 +837,11 @@ public class EnergyModel extends Agent {
                 v_liveData.activeEnergyCarriers,
                 v_liveData.activeConsumptionEnergyCarriers,
                 v_liveData.activeProductionEnergyCarriers,
-                // f_initializeAccumulators();
                 v_liveAssetsMetaData.activeAssetFlows
         );
         f_resetAnnualValues();
+
+        resetStates();
 
         v_isRapidRun = true;
         //// Run energy calculations loop
@@ -930,6 +920,28 @@ public class EnergyModel extends Agent {
         }
         c_profiles.forEach(p -> p.updateValue(p_timeVariables.getT_h()));
         c_forecasts.forEach(p -> p.initializeForecast(p_timeVariables.getT_h()));
+    }
+
+    public void resetStates() {
+        v_timeStepsElapsed = 0;
+        p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
+        for (GridConnection gridConnection : c_gridConnections) {
+            gridConnection.f_resetStates(p_timeVariables);
+        }
+        for (GridConnection subGridConnection : c_subGridConnections) {
+            subGridConnection.f_resetStates(p_timeVariables);
+        }
+        for (GridNode gridNode : pop_gridNodes) {
+            gridNode.f_resetStates(p_timeParameters);
+        }
+        for (ConnectionOwner connectionOwner : pop_connectionOwners) {
+            connectionOwner.f_resetStates();
+        }
+        for (EnergyCoop energyCoop : pop_energyCoops) {
+            energyCoop.f_resetStates();
+        }
+        c_profiles.forEach(p -> p.updateValue(p_timeParameters.getRunStartTime_h()));
+        c_forecasts.forEach(p -> p.initializeForecast(p_timeParameters.getRunStartTime_h()));
     }
 
     private void f_storeOriginalRapidRunData() {
