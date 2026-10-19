@@ -934,26 +934,12 @@ public class J_RapidRunData {
 
     public Double getHighestBalanceTime_h(OL_EnergyCarriers EC) {
         double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
-        // index with peak import
-        Integer maxIndex = 0;
-        for (int i = 1; i < ECBalance_kW.length; i++) {
-            if (ECBalance_kW[i] > ECBalance_kW[maxIndex]) {
-                maxIndex = i;
-            }
-        }
-        return maxIndex * this.timeParameters.getTimeStep_h();
+        return LUXMath.indexOfMax(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public Double getLowestBalanceTime_h(OL_EnergyCarriers EC) {
         double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
-        // index with peak export
-        Integer minIndex = 0;
-        for (int i = 1; i < ECBalance_kW.length; i++) {
-            if (ECBalance_kW[i] < ECBalance_kW[minIndex]) {
-                minIndex = i;
-            }
-        }
-        return minIndex * this.timeParameters.getTimeStep_h();
+        return LUXMath.indexOfMin(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public double getHighestBalanceWeekStart_h(OL_EnergyCarriers EC) {
@@ -977,10 +963,10 @@ public class J_RapidRunData {
     /**
      * Where a window of the given length around a peak starts: centred on the peak, but kept inside the run, so
      * a peak close to the start or the end gives the first or the last window. The window never wraps around
-     * the year and never holds fewer hours.
+     * the year and never holds fewer hours. A run shorter than the window starts it at the start of the run.
      */
     public static double getPeakWindowStart_h(double peakTime_h, double window_h, double duration_h) {
-        return min(duration_h - window_h, max(0, peakTime_h - window_h / 2));
+        return max(0, min(duration_h - window_h, peakTime_h - window_h / 2));
     }
 
     private double getRunDuration_h() {

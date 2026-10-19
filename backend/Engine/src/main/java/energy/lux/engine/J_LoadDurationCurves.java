@@ -9,6 +9,7 @@ import com.anylogic.engine.analysis.DataSet;
 
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.utils.LUXMath;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
@@ -94,19 +95,9 @@ public class J_LoadDurationCurves implements Serializable {
         int i_weekday = 0;
         int i_weekend = 0;
         // index with peak import
-        int maxIndex = 0;
-        for (int i = 1; i < loadArray_kW.length; i++) {
-            if (loadArray_kW[i] > loadArray_kW[maxIndex]) {
-                maxIndex = i;
-            }
-        }
+        int maxIndex = LUXMath.indexOfMax(loadArray_kW);
         // index with peak export
-        int minIndex = 0;
-        for (int i = 1; i < loadArray_kW.length; i++) {
-            if (loadArray_kW[i] < loadArray_kW[minIndex]) {
-                minIndex = i;
-            }
-        }
+        int minIndex = LUXMath.indexOfMin(loadArray_kW);
         // The peak weeks stay inside the year, so they always hold a whole week.
         int weekSteps = roundToInt(168 / timeStep_h);
         int summerWeekStart = roundToInt(

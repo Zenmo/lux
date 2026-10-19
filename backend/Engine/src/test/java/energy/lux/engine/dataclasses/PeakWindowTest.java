@@ -2,10 +2,12 @@ package energy.lux.engine.dataclasses;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import energy.lux.engine.J_LoadDurationCurves;
+import energy.lux.engine.utils.LUXMath;
 import org.junit.jupiter.api.Test;
 
 /**
- * A window around a peak is centred on it, but stays inside the year: never wrapped, never shorter.
+ * A window around a peak is centred on it, but stays inside the year: never wrapped, never shorter, and never
+ * before the start of a run that is shorter than the window.
  */
 public class PeakWindowTest {
     private static final double year_h = 8760;
@@ -28,6 +30,22 @@ public class PeakWindowTest {
         assertEquals(500 - 12, J_RapidRunData.getPeakWindowStart_h(500, 24, year_h));
         assertEquals(0, J_RapidRunData.getPeakWindowStart_h(6, 24, year_h));
         assertEquals(year_h - 24, J_RapidRunData.getPeakWindowStart_h(year_h - 0.25, 24, year_h));
+    }
+
+    @Test
+    void aRunShorterThanTheWindowStartsItAtTheStartOfTheRun() {
+        assertEquals(0, J_RapidRunData.getPeakWindowStart_h(40, 168, 72));
+        assertEquals(0, J_RapidRunData.getPeakWindowStart_h(0, 168, 72));
+        assertEquals(0, J_RapidRunData.getPeakWindowStart_h(71.75, 168, 72));
+    }
+
+    @Test
+    void theHighestAndLowestPointAreTheFirstOfEqualValues() {
+        double[] values = {3, 7, -2, 7, -2, 1};
+        assertEquals(1, LUXMath.indexOfMax(values));
+        assertEquals(2, LUXMath.indexOfMin(values));
+        assertEquals(0, LUXMath.indexOfMax(new double[] {5}));
+        assertEquals(0, LUXMath.indexOfMin(new double[] {5}));
     }
 
     @Test
