@@ -127,7 +127,7 @@ export interface CostsData {
 function chartFontSize(): number {
     return parseFloat(cssVar("--lux-text-xs")) || 12
 }
-function chartTextStyle() {
+export function chartTextStyle() {
     return { fontFamily: cssVar("--lux-font-body"), fontSize: chartFontSize() }
 }
 
@@ -162,7 +162,7 @@ function decal(index: number): Record<string, unknown> {
     return DECAL[index % DECAL.length]
 }
 
-function axisBase() {
+export function axisBase() {
     const border = cssVar("--lux-border")
     const faint = cssVar("--lux-text-faint")
     return {
@@ -208,10 +208,11 @@ const Y_NAME_ROOM = Y_NAME_AIR - Y_NAME_PAD + Y_NAME_BOX
 /** Axis line to `nameGap`, set so the INK lands `Y_NAME_AIR` clear of the labels once the padding is off. */
 const nameGapFor = (labelRoom: number): number =>
     labelRoom + Y_NAME_AIR - Y_NAME_PAD
-const withNameRoom = (labelRoom: number): number => labelRoom + Y_NAME_ROOM
+export const withNameRoom = (labelRoom: number): number =>
+    labelRoom + Y_NAME_ROOM
 const nlInt = (value: number): string =>
     value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
-function yUnit(name: string, labelRoom: number) {
+export function yUnit(name: string, labelRoom: number) {
     return {
         name,
         nameLocation: "middle",
@@ -548,7 +549,7 @@ export function niceYRange(extent: {
         interval,
     }
 }
-function tooltipBase() {
+export function tooltipBase() {
     return {
         trigger: "axis",
         backgroundColor: cssVar("--lux-overlay"),
@@ -587,7 +588,7 @@ export function monthsFull(): string[] {
  * ~month the year charts have always used. Each one lands on a round moment — a quarter, a whole hour,
  * midnight, a multiple of a week — so a tick never falls on 6.37 h.
  */
-const AXIS_STEPS_H: readonly number[] = [
+export const AXIS_STEPS_H: readonly number[] = [
     0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 24, 48, 72, 120, 168, 240, 336, 504, 730,
 ]
 /**
@@ -718,7 +719,11 @@ export function timeAxis(
  * 05:00 / 13:00 / 21:00, and float drift print "10:59". Handing ECharts the list instead (`customValues`)
  * puts the ticks on the round moments the labels claim: midnights at a day's step, whole hours below it.
  */
-function tickValues(from: number, to: number, interval: number): number[] {
+export function tickValues(
+    from: number,
+    to: number,
+    interval: number,
+): number[] {
     const out: number[] = []
     const first = Math.ceil(from / interval - 1e-6) * interval
     for (
@@ -736,7 +741,7 @@ function tickValues(from: number, to: number, interval: number): number[] {
  * `min`/`max` are the axis's own bounds in hours of the year; `range` is the zoom inside them, when there is
  * one — the ticks follow the zoom, the bounds do not (a time bar keeps its full scale under the picture).
  */
-function timeXAxis(
+export function timeXAxis(
     min: number,
     max: number,
     range?: { min: number; max: number } | null,
@@ -958,9 +963,11 @@ function netAt(
 const AXIS_LABEL_ROOM = 26
 
 // Hovering a chart shows its values but highlights nothing, so the colours stay still under the pointer.
-const HOVER_READS_ONLY = { axisPointer: { triggerEmphasis: false } } as const
+export const HOVER_READS_ONLY = {
+    axisPointer: { triggerEmphasis: false },
+} as const
 // Only a legend row highlights a series. The other series then fade back.
-const FADE_ON_FOCUS = {
+export const FADE_ON_FOCUS = {
     silent: true,
     emphasis: { focus: "series" },
     blur: { areaStyle: { opacity: 0.12 }, lineStyle: { opacity: 0.12 } },
@@ -2120,6 +2127,9 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
     // reconstructed in the style of the others so the series has a name instead of a bare enum key.
     hydrogenForTransport_kW: "flow.hydrogenForTransport",
     petroleumFuelForTransport_kW: "flow.petroleumForTransport",
+    spaceHeating_kW: "flow.spaceHeating",
+    hotWaterConsumption_kW: "flow.hotWater",
+    electricHeaterElectricityConsumption_kW: "flow.electricHeater",
 }
 /** The asset-flow label in the active language; an unknown category keeps its raw enum name. */
 export function assetFlowLabel(category: string): string {
@@ -2154,6 +2164,9 @@ const ASSET_FLOW_TOKEN: Readonly<Record<string, string>> = {
     hydrogenFuelCellProductionElectric_kW: "--dv-flow-hydrogen-fuelcell",
     districtHeatDelivery_kW: "--dv-flow-district-heat",
     ptProductionHeat_kW: "--dv-flow-pt-heat",
+    spaceHeating_kW: "--dv-flow-space-heating",
+    hotWaterConsumption_kW: "--dv-flow-hot-water",
+    electricHeaterElectricityConsumption_kW: "--dv-flow-electric-heater",
 }
 /** Token name for a category — exported so the legend swatch and the band read the same variable. */
 export function assetFlowColorVar(category: string | undefined): string {

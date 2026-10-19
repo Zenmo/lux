@@ -315,7 +315,7 @@
                     label: optLabel(o),
                     iconName: o.icon,
                     on: committed.carrier === o.id,
-                    dead: optDead("carrier", o.id),
+                    dead: optDead("carrier", o.id, committed),
                     next: () => pick("carrier", o.id, committed, ctx),
                 })),
             })

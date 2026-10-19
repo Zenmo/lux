@@ -122,10 +122,12 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
      * fourth of four rows and had to be paired with a page to make sense of it — and where it made
      * Jaarsimulatie a name for "not Live" rather than for anything of its own.
      *
-     * It is offered by Profielen only, first in that chart's list. It is never a fall-back: the chart lands on
-     * Live only when the reader picks it, or when the model is first opened.
+     * It is offered by Profielen only, first in that chart's list, as one button with the last week and the
+     * last day of the live simulation behind it. It is never a fall-back: the chart lands on Live only when
+     * the reader picks it, or when the model is first opened.
      */
-    live: { id: "live", labelKey: "rc.view.live", icon: "play" },
+    liveWeek: { id: "liveWeek", labelKey: "common.week", icon: "cal-week" },
+    liveDay: { id: "liveDay", labelKey: "common.day", icon: "cal-day" },
     jaar: { id: "jaar", labelKey: "common.year", icon: "cal-year" },
     week: { id: "week", labelKey: "common.week", icon: "cal-week" },
     oneDay: { id: "oneDay", labelKey: "common.day", icon: "cal-day" },
@@ -449,7 +451,7 @@ export function periodChoicesFor(
                 ? ["jaar", "pwOfftake", "pwFeedin", "pdOfftake", "pdFeedin"]
                 : ["jaar", "wZomer", "wWinter", "dZomer", "dWinter"]
             return {
-                opts: optsFromIds(["live", ...windows], PERIOD_OPTS),
+                opts: optsFromIds([...LIVE_PERIODS, ...windows], PERIOD_OPTS),
                 lock: null,
             }
         }
@@ -499,6 +501,12 @@ interface PeriodGroup extends Opt {
     readonly members: readonly string[]
 }
 const PERIOD_GROUPS: readonly PeriodGroup[] = [
+    {
+        id: "live",
+        labelKey: "rc.view.live",
+        icon: "play",
+        members: ["liveWeek", "liveDay"],
+    },
     {
         id: "peaks",
         labelKey: "rc.period.peaks",
@@ -562,17 +570,34 @@ export function periodButtonsFor(
     return buttons
 }
 
-// Two carriers have no data behind them yet. They are drawn, struck through and inert wherever they are
-// offered. They keep their place — a choice that vanishes is one the reader stops looking for — but nothing
-// can land on them: not a click, not a hover preview, and not a fall-back when some other dimension moves.
+// Two carriers have no data behind them yet, except in the live Consumptie/Productie, which streams them. They
+// are drawn, struck through and inert wherever else they are offered. They keep their place — a choice that
+// vanishes is one the reader stops looking for — but nothing can land on them: not a click, not a hover
+// preview, and not a fall-back when some other dimension moves.
 const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
     carrier: new Set(["HEAT", "ALL"]),
 }
-export function optDead(dimension: Dim, id: string): boolean {
+/** The two windows of the live simulation, in the order Live offers them. */
+export const LIVE_PERIODS: readonly string[] = ["liveWeek", "liveDay"]
+export const isLivePeriod = (period: string | null | undefined): boolean =>
+    period != null && LIVE_PERIODS.includes(period)
+const streamsEveryCarrier = (selection: Sel | undefined): boolean =>
+    selection?.chart === "profielen"
+    && isLivePeriod(selection.period)
+    && selection.page !== "imexp"
+export function optDead(dimension: Dim, id: string, selection?: Sel): boolean {
+    if (dimension === "carrier" && streamsEveryCarrier(selection)) {
+        return false
+    }
     return DEAD_OPTS[dimension]?.has(id) ?? false
 }
-const firstAlive = (opts: Opt[], dimension: Dim): Opt | undefined =>
-    opts.find((option) => !optDead(dimension, option.id)) ?? undefined
+const firstAlive = (
+    opts: Opt[],
+    dimension: Dim,
+    selection?: Sel,
+): Opt | undefined =>
+    opts.find((option) => !optDead(dimension, option.id, selection))
+    ?? undefined
 
 export function stateOf(
     dimension: Dim,
@@ -660,11 +685,13 @@ function resolveCarrier(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.carrier != null
         && carrierChoices.opts.some((option) => option.id === selection.carrier)
-        && !optDead("carrier", selection.carrier)
+        && !optDead("carrier", selection.carrier, selection)
     return held
         ? selection.carrier
-        : (firstAlive(carrierChoices.opts, "carrier") ?? carrierChoices.opts[0])
-              .id
+        : (
+              firstAlive(carrierChoices.opts, "carrier", selection)
+              ?? carrierChoices.opts[0]
+          ).id
 }
 function resolveView(selection: Sel, context: DimCtx): string | null {
     const views = viewsFor(selection, context)
@@ -700,7 +727,9 @@ function resolvePeriod(selection: Sel, context: DimCtx): string | null {
         && periodChoices.opts.some((option) => option.id === selection.period)
         && !optDead("period", selection.period)
     // Live is never the fall-back, so Profielen opens on the year.
-    const fallback = periodChoices.opts.filter((option) => option.id !== "live")
+    const fallback = periodChoices.opts.filter(
+        (option) => !isLivePeriod(option.id),
+    )
     return held
         ? selection.period
         : (firstAlive(fallback, "period") ?? periodChoices.opts[0]).id
@@ -778,7 +807,7 @@ export function pick(
         // PROFIELEN OPENS ON THE YEAR — asked for directly. Live is never a fall-back, so `resolvePeriod`
         // lands on the year on its own. The four peak windows are the zoom you go to next.
     } else if (dimension === "carrier") {
-        if (optDead("carrier", id)) {
+        if (optDead("carrier", id, selection)) {
             return selection
         }
         next.carrier = id
