@@ -28,8 +28,27 @@ constructor(
 
     private val sessions = ConcurrentHashMap<String, SimulationSession>(initialSessions)
 
-    fun getSession(dataset: String): SimulationSession =
-        sessions.computeIfAbsent(dataset, ::loadSession)
+    /** Held while a model is opened, so two requests never open one at the same time. */
+    private val opening = Any()
+
+    /**
+     * The session of [dataset], opening its model first when it is not open.
+     *
+     * Only one model stays open: opening another one first lets go of the model opened before it, so the memory
+     * it held can be used again. Going back to an earlier model therefore loads it again, from the start.
+     */
+    fun getSession(dataset: String): SimulationSession {
+        sessions[dataset]?.let { return it }
+        synchronized(opening) {
+            sessions[dataset]?.let { return it }
+            // Looked up before anything is let go, so a request for an unknown dataset leaves the open model alone.
+            val spec = getDatasetSpec(dataset)
+            sessions.clear()
+            val session = loadSession(dataset, spec)
+            sessions[dataset] = session
+            return session
+        }
+    }
 
     fun warm(dataset: String) {
         getSession(dataset)
@@ -43,8 +62,7 @@ constructor(
         return datasetsById[datasetName] ?: throw Exception("Unknown dataset $datasetName")
     }
 
-    private fun loadSession(dataset: String): SimulationSession {
-        val spec = getDatasetSpec(dataset)
+    private fun loadSession(dataset: String, spec: DatasetSpec): SimulationSession {
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
         val em: EnergyModel = spec.loader.get().loadAndBuild()
