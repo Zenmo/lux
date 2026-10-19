@@ -27,8 +27,9 @@ export interface LuxRenderOptions {
      */
     mapLayers?: Provider<readonly MapLayerId[]>
     /**
-     * The tabs of controls this project shows in place of the catalog's own, each naming the tab it
-     * stands in for. Only the electricity tab is read; a tab naming any other is ignored.
+     * The tabs of controls this project shows in place of the catalog's own. A tab's `id` is the id of
+     * the catalog tab it replaces: `electricity`, `warmte` or `mobility`. If the catalog has no tab with
+     * that id, that tab is skipped.
      */
     inputTabs?: Provider<readonly InputTab[]>
 }
