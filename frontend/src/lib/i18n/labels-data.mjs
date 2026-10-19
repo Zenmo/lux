@@ -2115,10 +2115,6 @@ export const LABELS = {
         nl: "u",
         en: "h",
     },
-    "chart.axis.netEur": {
-        nl: "€ netto",
-        en: "€ net",
-    },
     "chart.series.netEnergyCosts": {
         nl: "Netto energiekosten",
         en: "Net energy costs",
@@ -2675,14 +2671,6 @@ export const LABELS = {
     "results.costs.carrierGroup": {
         nl: "Energiedrager kosten",
         en: "Energy carrier costs",
-    },
-    "results.costs.monthlyCaption": {
-        nl: "Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras).",
-        en: "Per month: import costs and export revenue (bars, left axis) and the net energy costs (line, right axis).",
-    },
-    "results.costs.noCurrentSituation": {
-        nl: "Geen vergelijking: voor deze selectie houdt het model geen huidige situatie bij.",
-        en: "No comparison: the model keeps no current situation for this selection.",
     },
     "results.capex.configure": {
         nl: "Klik hier om de CAPEX en OPEX berekening te configureren",

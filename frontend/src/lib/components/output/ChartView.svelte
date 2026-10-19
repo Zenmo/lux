@@ -994,12 +994,6 @@
         }
         return []
     })
-    // The cost charts that compare with the current situation say so when the model keeps none.
-    const noCurrentSituation = $derived(
-        sel.chart === "energyCosts"
-            && kfRows.length > 0
-            && data.costs?.currentSituation.name === "NOT_KEPT",
-    )
     // ---- legend rows ------------------------------------------------------------------------------------------
     /**
      * `toggle` is the name of the ECharts series this row switches on and off; a row without one is a reading,
@@ -1161,6 +1155,30 @@
                     label: seriesName.scenario(),
                     colorVar: "--dv-cat-4",
                     toggle: seriesName.scenario(),
+                },
+            ]
+            return g
+        }
+        if (c === "energyCosts") {
+            const importCosts = t("results.costs.importCosts")
+            const exportRevenue = t("results.costs.exportRevenue")
+            const netCosts = t("chart.series.netEnergyCosts")
+            g.energyCosts = [
+                {
+                    label: importCosts,
+                    colorVar: "--dv-cat-1",
+                    toggle: importCosts,
+                },
+                {
+                    label: exportRevenue,
+                    colorVar: "--dv-cat-4",
+                    toggle: exportRevenue,
+                },
+                {
+                    label: netCosts,
+                    cls: "rc-mark--line",
+                    colorVar: "--dv-net",
+                    toggle: netCosts,
                 },
             ]
             return g
@@ -1818,11 +1836,6 @@
            the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
            `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
-        {#if noCurrentSituation}
-            <p class="rc-note" data-testid="rc-no-current-situation">
-                {t("results.costs.noCurrentSituation")}
-            </p>
-        {/if}
 
         <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
            They act on the graphs, so they belong against the graphs and not off the right of the chart
@@ -2298,14 +2311,20 @@
                             {t("results.costs.noCarrierData")}
                         </p>
                     {:else if isFullYear}
-                        <p class="rc-note">
-                            {t("results.costs.monthlyCaption")}
-                        </p>
-                        <ChartPanel
-                            build={() => energyCostsOption(energyAmounts)}
-                            height={chartH("energyCosts")}
-                            label={`${t("results.chartTitle.energyCosts")} ${ecEffective}`}
-                        />
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
+                            <ChartPanel
+                                build={() => energyCostsOption(energyAmounts)}
+                                height={chartH("energyCosts")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.energyCosts")} ${ecEffective}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.energyCosts ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {/if}
                 {:else if sel.chart === "capexOpex"}
                     {#if !data.costs?.capexOpex || capexServed.length === 0}
