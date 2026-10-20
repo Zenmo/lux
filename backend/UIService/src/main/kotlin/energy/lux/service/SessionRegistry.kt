@@ -28,26 +28,18 @@ constructor(
 
     private val sessions = ConcurrentHashMap<String, SimulationSession>(initialSessions)
 
-    /** Held while a model is opened, so two requests never open one at the same time. */
-    private val opening = Any()
+    fun getSession(dataset: String): SimulationSession =
+        sessions.computeIfAbsent(dataset, ::loadSession)
 
     /**
-     * The session of [dataset], opening its model first when it is not open.
+     * Close the session of [dataset] and let go of it, so the memory its model holds can be used again. The
+     * interface asks for this when it switches to another model. Asking for the dataset later loads it again,
+     * from the start.
      *
-     * Only one model stays open: opening another one first lets go of the model opened before it, so the memory
-     * it held can be used again. Going back to an earlier model therefore loads it again, from the start.
+     * Does nothing when [dataset] is not open; in particular it does not load it.
      */
-    fun getSession(dataset: String): SimulationSession {
-        sessions[dataset]?.let { return it }
-        synchronized(opening) {
-            sessions[dataset]?.let { return it }
-            // Looked up before anything is let go, so a request for an unknown dataset leaves the open model alone.
-            val spec = getDatasetSpec(dataset)
-            sessions.clear()
-            val session = loadSession(dataset, spec)
-            sessions[dataset] = session
-            return session
-        }
+    fun closeSession(dataset: String) {
+        sessions.remove(dataset)?.close()
     }
 
     fun warm(dataset: String) {
@@ -62,7 +54,8 @@ constructor(
         return datasetsById[datasetName] ?: throw Exception("Unknown dataset $datasetName")
     }
 
-    private fun loadSession(dataset: String, spec: DatasetSpec): SimulationSession {
+    private fun loadSession(dataset: String): SimulationSession {
+        val spec = getDatasetSpec(dataset)
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
         val em: EnergyModel = spec.loader.get().loadAndBuild()

@@ -28,14 +28,14 @@ import kotlinx.coroutines.withContext
  * puts them back when it is done. They must never run simultaneously, and
  * nor may anything else read or change the model during a tick. That is what [lock] is for.
  *
- * A new live simulation is paused.
+ * A new live simulation is paused. A closed one stays paused for good.
  *
  * @param lock the session lock, owned by the [SimulationSession].
  */
 class LiveSimulation(
     private val model: LiveModel,
     private val lock: ReentrantLock,
-) {
+) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     /** Guarded by [lock]. Null while paused. */
@@ -55,7 +55,8 @@ class LiveSimulation(
     var speed: LiveSimulationSpeed = LiveSimulationSpeed()
 
     fun start(): Unit = lock.withLock {
-        if (loop == null) {
+        // After close the scope is cancelled, and a closed simulation stays paused.
+        if (loop == null && scope.isActive) {
             loop = scope.launch { runLoop() }
         }
     }
@@ -82,6 +83,18 @@ class LiveSimulation(
         runBlocking {
             stopping.join()
         }
+    }
+
+    /**
+     * Stop for good. A running loop holds on to the model, so a session that is let go of must close its live
+     * simulation, or the model stays in memory and keeps ticking.
+     *
+     * Like [pause], do not call this while holding [lock].
+     */
+    override fun close() {
+        // Inside the lock, so a start that comes in at the same time cannot begin a new loop after this.
+        lock.withLock { scope.cancel() }
+        pause()
     }
 
     fun state(): LiveState = lock.withLock {

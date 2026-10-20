@@ -53,7 +53,7 @@ constructor(
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val label: String,
-) {
+) : AutoCloseable {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
     /**
@@ -63,13 +63,26 @@ constructor(
      */
     private val lock = ReentrantLock(true)
 
+    private val liveSimulationHolder = lazy { LiveSimulation(createLiveModel(), lock) }
+
     /**
      * The live simulation of [em].
      */
-    val liveSimulation: LiveSimulation by lazy { LiveSimulation(createLiveModel(), lock) }
+    val liveSimulation: LiveSimulation by liveSimulationHolder
 
     /** Overridden in tests, to drive the live simulation without loading a dataset. */
     protected open fun createLiveModel(): LiveModel = EnergyModelLiveModel({ em })
+
+    /**
+     * Stop what still runs for this session, so it can be cleaned up once it is let go of: its live simulation
+     * holds on to the model while it runs.
+     */
+    override fun close() {
+        // A session whose live simulation was never asked for has none to stop.
+        if (liveSimulationHolder.isInitialized()) {
+            liveSimulation.close()
+        }
+    }
 
     fun markCustom() {
         scenarioUUID = null
