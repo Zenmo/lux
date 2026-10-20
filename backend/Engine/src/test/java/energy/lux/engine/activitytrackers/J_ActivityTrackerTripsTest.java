@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.I_AssetOwner;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.Departure;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
@@ -245,7 +245,7 @@ public class J_ActivityTrackerTripsTest {
     // 11 kW, 60 kWh, 0.2 kWh/km. The 30 km trip needs 6 kWh, plus the 9 kWh of the 100 km trip that the hour in
     // between cannot charge, plus the 10 kWh buffer. The 100 km trip needs 20 kWh plus the buffer.
     @Test
-    void departuresCarryTheEnergyNeedTheEVGetsWhenItLeaves() {
+    void evTripsCarryTheEnergyNeedTheEVGetsWhenItLeaves() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(
                 timeParameters,
                 List.of(new TripRecord(10.0, 11.0, 30), new TripRecord(12.0, 13.0, 100))
@@ -253,14 +253,14 @@ public class J_ActivityTrackerTripsTest {
         J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         tracker.setStartIndex(new J_TimeVariables(0, timeParameters), noChargePoint);
 
-        List<Departure> departures = tracker.getDeparturesStartingBetween(0, 24);
+        List<EVTrip> evTrips = tracker.getEVTripsStartingBetween(0, 24);
 
-        assertEquals(List.of(new Departure(10.0, 11.0, 30, 25.0), new Departure(12.0, 13.0, 100, 30.0)), departures);
-        assertEquals(ev.getEnergyNeedForNextTrip_kWh(), departures.get(0).energyNeed_kWh());
+        assertEquals(List.of(new EVTrip(10.0, 11.0, 30, 25.0), new EVTrip(12.0, 13.0, 100, 30.0)), evTrips);
+        assertEquals(ev.getEnergyNeedForNextTrip_kWh(), evTrips.get(0).energyNeedAtDeparture_kWh());
     }
 
     @Test
-    void departuresReportTheScaledDistance() {
+    void evTripsReportTheDrivenDistance() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(
                 timeParameters,
                 List.of(new TripRecord(10.0, 11.0, 30), new TripRecord(12.0, 13.0, 100))
@@ -270,25 +270,25 @@ public class J_ActivityTrackerTripsTest {
 
         // 15 km is 3 kWh; the 50 km trip after it fits in the hour between.
         assertEquals(
-                List.of(new Departure(10.0, 11.0, 15, 13.0), new Departure(12.0, 13.0, 50, 20.0)),
-                tracker.getDeparturesStartingBetween(0, 24)
+                List.of(new EVTrip(10.0, 11.0, 15, 13.0), new EVTrip(12.0, 13.0, 50, 20.0)),
+                tracker.getEVTripsStartingBetween(0, 24)
         );
     }
 
     @Test
-    void theFirstDepartureAtOrAfterATime() {
+    void theFirstEVTripAtOrAfterATime() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(
                 timeParameters,
                 List.of(new TripRecord(10.0, 11.0, 30), new TripRecord(12.0, 13.0, 100))
         );
         new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
 
-        assertEquals(12.0, tracker.getFirstDepartureAtOrAfter(11.5).orElseThrow().startTime_h());
-        assertEquals(12.0, tracker.getFirstDepartureAtOrAfter(12.0).orElseThrow().startTime_h());
-        assertTrue(tracker.getFirstDepartureAtOrAfter(12.5).isEmpty());
+        assertEquals(12.0, tracker.getFirstEVTripAtOrAfter(11.5).orElseThrow().startTime_h());
+        assertEquals(12.0, tracker.getFirstEVTripAtOrAfter(12.0).orElseThrow().startTime_h());
+        assertTrue(tracker.getFirstEVTripAtOrAfter(12.5).isEmpty());
     }
 
-    // The run starts on Sunday 1 January, so the first departure after it is Monday 08:00, hour 32. The Monday
+    // The run starts on Sunday 1 January, so the first trip after it is Monday 08:00, hour 32. The Monday
     // evening trip after it fits in the 8.5 hours between, so only the buffer is added.
     @Test
     void aRepeatedWeekDepartsOnTheTimeline() {
@@ -297,16 +297,16 @@ public class J_ActivityTrackerTripsTest {
                 new J_ActivityTrackerTrips(week, new RecordingVehicle(), noChargePoint, timeParameters, timeVariables);
         new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
 
-        assertEquals(new Departure(32.0, 32.5, 20, 14.0), tracker.getFirstDepartureAtOrAfter(0).orElseThrow());
+        assertEquals(new EVTrip(32.0, 32.5, 20, 14.0), tracker.getFirstEVTripAtOrAfter(0).orElseThrow());
     }
 
     @Test
-    void onlyAnEVHasDepartures() {
+    void onlyAnEVHasEVTrips() {
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
         J_ActivityTrackerTrips tracker =
                 new J_ActivityTrackerTrips(week, new RecordingVehicle(), noChargePoint, timeParameters, timeVariables);
 
-        assertThrows(IllegalStateException.class, () -> tracker.getFirstDepartureAtOrAfter(0));
+        assertThrows(IllegalStateException.class, () -> tracker.getFirstEVTripAtOrAfter(0));
     }
 
     private static void assertRunDrivesTheTripsInsideIt(int year, double runStart_h, double runEnd_h) {

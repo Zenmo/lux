@@ -312,28 +312,29 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
 
     /**
      * The trips that start at or after from_h and before to_h, in hours since the start of the simulation, as
-     * departures. A schedule made ahead of time plans with the same energy need that the EV gets when it leaves.
+     * this EV drives them. A schedule made ahead of time plans with the same energy need that the EV gets when it
+     * leaves.
      */
-    public List<Departure> getDeparturesStartingBetween(double from_h, double to_h) {
+    public List<EVTrip> getEVTripsStartingBetween(double from_h, double to_h) {
         J_EAEV ev = getElectricVehicle();
-        List<Departure> departures = new ArrayList<>();
+        List<EVTrip> evTrips = new ArrayList<>();
         for (int trip = findFirstTripStartingAtOrAfter(from_h); trip < numberOfTrips() && startTime_h(trip) < to_h; trip++) {
-            departures.add(createDeparture(ev, trip));
+            evTrips.add(createEVTrip(ev, trip));
         }
-        return departures;
+        return evTrips;
     }
 
     /**
-     * The first trip that starts at or after time_h, as a departure; empty when the vehicle has no trip left. A
-     * schedule that ends while the vehicle is still at home uses it to know what the time after its end has to
-     * charge.
+     * The first trip that starts at or after time_h, as this EV drives it; empty when the vehicle has no trip
+     * left. A schedule that ends while the vehicle is still at home uses it to know what the time after its end
+     * has to charge.
      */
-    public Optional<Departure> getFirstDepartureAtOrAfter(double time_h) {
+    public Optional<EVTrip> getFirstEVTripAtOrAfter(double time_h) {
         int trip = findFirstTripStartingAtOrAfter(time_h);
         if (trip >= numberOfTrips()) {
             return Optional.empty();
         }
-        return Optional.of(createDeparture(getElectricVehicle(), trip));
+        return Optional.of(createEVTrip(getElectricVehicle(), trip));
     }
 
     // Setters
@@ -431,8 +432,8 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return new TripRecord(startTime_h(trip), endTime_h(trip), distance_km(trip));
     }
 
-    private Departure createDeparture(J_EAEV ev, int trip) {
-        return new Departure(
+    private EVTrip createEVTrip(J_EAEV ev, int trip) {
+        return new EVTrip(
                 startTime_h(trip),
                 endTime_h(trip),
                 distanceScaling_fr * distance_km(trip),
@@ -524,11 +525,20 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return low;
     }
 
+    /**
+     * A trip as it is given, without anything of the vehicle that drives it: the distance is not scaled.
+     */
     public static record TripRecord(double startTime_h, double endTime_h, double distance_km) {}
 
     /**
-     * A trip as a schedule plans for it, in hours since the start of the simulation: when the vehicle leaves and
-     * is back, the distance it drives (scaled), and the energy an EV needs in its battery when it leaves.
+     * A trip as one EV drives it, in hours since the start of the simulation. Unlike a TripRecord it carries the
+     * vehicle: the distance has distanceScaling_fr applied, and the energy need follows from the EV's consumption,
+     * charging power and battery.
      */
-    public static record Departure(double startTime_h, double endTime_h, double distance_km, double energyNeed_kWh) {}
+    public static record EVTrip(
+            double startTime_h,
+            double endTime_h,
+            double drivenDistance_km,
+            double energyNeedAtDeparture_kWh
+    ) {}
 }
