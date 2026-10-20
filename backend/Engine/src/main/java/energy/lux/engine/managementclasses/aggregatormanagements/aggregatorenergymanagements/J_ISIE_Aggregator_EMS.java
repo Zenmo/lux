@@ -1272,6 +1272,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 if (maxWork_kWh < work_kWh) {
                     work_kWh = max(0, maxWork_kWh);
                 }
+                // The loop below counts work_kWh down to what is left
+                double charged_kWh = work_kWh;
                 for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
                     double t = i * this.timeParameters.getTimeStep_h();
                     if (t >= firstAvailableChargingTime_h && t <= lastAvailableChargingTime_h) {
@@ -1288,7 +1290,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     );
                 }
                 // The state for the next trip of this EV
-                currentSOC_kWh += work_kWh - distance_km * ev.getEnergyConsumption_kWhpkm();
+                currentSOC_kWh += charged_kWh - distance_km * ev.getEnergyConsumption_kWhpkm();
                 endTimeLastTrip_h = endTime_h;
             }
         } else {
