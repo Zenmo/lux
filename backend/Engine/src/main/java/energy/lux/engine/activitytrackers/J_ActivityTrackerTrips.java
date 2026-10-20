@@ -294,36 +294,46 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         tripDistance_km = distanceScaling_fr * distance_km(eventIndex);
 
         if (vehicle instanceof J_EAEV ev) {
-            double energyNeedForNextTrip_kWh = ev.getEnergyConsumption_kWhpkm() * tripDistance_km;
+            double tripEnergy_kWh = ev.getEnergyConsumption_kWhpkm() * tripDistance_km;
             if (idleTimeToNextTrip_h > 0
-                    && (energyNeedForNextTrip_kWh - ev.getCurrentSOC_kWh()) > idleTimeToNextTrip_h * ev.getVehicleChargingCapacity_kW()) {
+                    && (tripEnergy_kWh - ev.getCurrentSOC_kWh()) > idleTimeToNextTrip_h * ev.getVehicleChargingCapacity_kW()) {
                 traceln(
                         "TripTracker reports: charging need for next trip is not feasible! Time till next trip: %s hours, chargeNeed_kWh: %s",
                         roundToDecimal(idleTimeToNextTrip_h, 2),
-                        roundToDecimal(energyNeedForNextTrip_kWh - ev.getCurrentSOC_kWh(), 2)
+                        roundToDecimal(tripEnergy_kWh - ev.getCurrentSOC_kWh(), 2)
                 );
             }
 
-            // Check if more charging is needed for the trip after this one!
-            double endTime_h = endTime_h(eventIndex);
-            double followingTripDistance_km = 0;
-            double followingTripStartTime_h = endTime_h;
-            if (eventIndex + 1 < numberOfTrips()) {
-                followingTripDistance_km = distanceScaling_fr * distance_km(eventIndex + 1);
-                followingTripStartTime_h = startTime_h(eventIndex + 1);
-            }
-            double additionalChargingNeededForNextTrip_kWh = max(
-                    0,
-                    followingTripDistance_km * ev.getEnergyConsumption_kWhpkm()
-                    - (followingTripStartTime_h - endTime_h) * ev.getVehicleChargingCapacity_kW()
-            );
-
-            energyNeedForNextTrip_kWh += additionalChargingNeededForNextTrip_kWh;
-            energyNeedForNextTrip_kWh = min(energyNeedForNextTrip_kWh + 10, ev.getStorageCapacity_kWh());
-            ev.setEnergyNeedForNextTrip_kWh(energyNeedForNextTrip_kWh);
+            ev.setEnergyNeedForNextTrip_kWh(calculateEnergyNeed_kWh(ev, eventIndex));
             // Register EV at the chargepoint
             chargePointRegistration.registerChargingRequest(ev);
         }
+    }
+
+    /**
+     * The trips that start at or after from_h and before to_h, in hours since the start of the simulation, as
+     * departures. A schedule made ahead of time plans with the same energy need that the EV gets when it leaves.
+     */
+    public List<Departure> getDeparturesStartingBetween(double from_h, double to_h) {
+        J_EAEV ev = getElectricVehicle();
+        List<Departure> departures = new ArrayList<>();
+        for (int trip = findFirstTripStartingAtOrAfter(from_h); trip < numberOfTrips() && startTime_h(trip) < to_h; trip++) {
+            departures.add(createDeparture(ev, trip));
+        }
+        return departures;
+    }
+
+    /**
+     * The first trip that starts at or after time_h, as a departure; empty when the vehicle has no trip left. A
+     * schedule that ends while the vehicle is still at home uses it to know what the time after its end has to
+     * charge.
+     */
+    public Optional<Departure> getFirstDepartureAtOrAfter(double time_h) {
+        int trip = findFirstTripStartingAtOrAfter(time_h);
+        if (trip >= numberOfTrips()) {
+            return Optional.empty();
+        }
+        return Optional.of(createDeparture(getElectricVehicle(), trip));
     }
 
     // Setters
@@ -421,6 +431,51 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return new TripRecord(startTime_h(trip), endTime_h(trip), distance_km(trip));
     }
 
+    private Departure createDeparture(J_EAEV ev, int trip) {
+        return new Departure(
+                startTime_h(trip),
+                endTime_h(trip),
+                distanceScaling_fr * distance_km(trip),
+                calculateEnergyNeed_kWh(ev, trip)
+        );
+    }
+
+    private J_EAEV getElectricVehicle() {
+        if (vehicle instanceof J_EAEV ev) {
+            return ev;
+        }
+        throw new IllegalStateException(
+                "Only an EV has an energy need for its trips; this tracker drives "
+                + (vehicle == null ? "no vehicle" : vehicle.getClass().getSimpleName())
+        );
+    }
+
+    /**
+     * The energy an EV needs in its battery when it leaves for this trip: the trip itself, what the trip after it
+     * needs beyond what the time in between can charge at full power, and a buffer of 10 kWh, at most the whole
+     * battery. The buffer is fixed, not scaled with the vehicle.
+     */
+    private double calculateEnergyNeed_kWh(J_EAEV ev, int trip) {
+        double tripDistance_km = distanceScaling_fr * distance_km(trip);
+        double energyNeed_kWh = ev.getEnergyConsumption_kWhpkm() * tripDistance_km;
+
+        double endTime_h = endTime_h(trip);
+        double followingTripDistance_km = 0;
+        double followingTripStartTime_h = endTime_h;
+        if (trip + 1 < numberOfTrips()) {
+            followingTripDistance_km = distanceScaling_fr * distance_km(trip + 1);
+            followingTripStartTime_h = startTime_h(trip + 1);
+        }
+        double additionalChargingNeededForNextTrip_kWh = max(
+                0,
+                followingTripDistance_km * ev.getEnergyConsumption_kWhpkm()
+                - (followingTripStartTime_h - endTime_h) * ev.getVehicleChargingCapacity_kW()
+        );
+
+        energyNeed_kWh += additionalChargingNeededForNextTrip_kWh;
+        return min(energyNeed_kWh + 10, ev.getStorageCapacity_kWh());
+    }
+
     private boolean hasNoTripLeft() {
         return eventIndex >= numberOfTrips();
     }
@@ -470,4 +525,10 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     public static record TripRecord(double startTime_h, double endTime_h, double distance_km) {}
+
+    /**
+     * A trip as a schedule plans for it, in hours since the start of the simulation: when the vehicle leaves and
+     * is back, the distance it drives (scaled), and the energy an EV needs in its battery when it leaves.
+     */
+    public static record Departure(double startTime_h, double endTime_h, double distance_km, double energyNeed_kWh) {}
 }
