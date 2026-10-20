@@ -2,122 +2,128 @@
     /**
      * NETLOAD HEATMAP — 12 months × 24 hours, behind Energy > Grid load > Heatmap.
      *
-     * The cells and the scales a selection is offered come from the server; the colour ramp lives in
-     * `../netloadHeatmap.ts`. This component lays out the 100 % line, the grid and the colour legend. How to
-     * read it is in the chart's info bubble.
+     * The cells and the scales a selection is offered come from the server; the colours live in
+     * `../netloadHeatmap.ts`. This component lays out the scale buttons with what 100 % is, the grid, and one
+     * scale bar under it. How to read it is in the chart's info bubble.
      *
-     * Colourblind rule: magnitude lives in lightness (white = nothing, saturated = full), which isn't a
-     * colour channel, so that half is safe on its own. Sign is carried by a '+' (offtake) / '-' (feed-in)
-     * glyph in every cell, spelled out in the tooltip, and on every band of the legend — never by hue
-     * alone.
+     * Colourblind rule: magnitude lives in how full the colour is (near zero it fades into the panel), and
+     * sign in the hue: orange for offtake, light blue for feed-in, a pair from the colour-blind-safe chart
+     * palette. The scale bar names both, and the tooltip spells it out per cell.
      */
     import ChartPanel from "../output/ChartPanel.svelte"
+    import SegmentedControl from "../common/SegmentedControl.svelte"
     import {
+        HEAT_SCALE_LABEL,
         heatGridOf,
         heatScaleRef,
-        heatBandsPresent,
+        heatScaleSteps,
+        heatHasOverScale,
         netloadHeatmapOption,
         fmtCompact,
         type HeatScaleId,
         type HeatNetLoad,
         type ServedHeatmap,
     } from "../../netloadHeatmap.js"
-    import { t } from "../../i18n/labels.js"
+    import { t, tf } from "../../i18n/labels.js"
+    import { themeState } from "../../theme.svelte.js"
 
     let {
         /** The results' `netLoadHeatmap`: per month and hour of the day, the strongest net quarter hour. */
         heatmap = null,
         /** The results' `netLoad`, for the grid capacity. */
         netLoad = null,
-        /** The chosen scale. The results column draws the buttons, from the scales the server offers. */
+        /** The scales the server offers this selection, in its order. */
+        scales = [],
+        /** The chosen scale. */
         scale = "LARGEST_PEAK",
+        /** Called with the scale picked from the buttons. */
+        onscale = undefined,
         height = 340,
     }: {
         heatmap?: ServedHeatmap | null
         netLoad?: HeatNetLoad | null
+        scales?: readonly HeatScaleId[]
         scale?: HeatScaleId
+        onscale?: (scale: HeatScaleId) => void
         height?: number
     } = $props()
 
-    /** Panel width, to know whether the sign still fits in a cell. */
-    let wrapEl = $state<HTMLDivElement | undefined>(undefined)
-    let widthPx = $state(560)
-    $effect(() => {
-        const el = wrapEl
-        if (!el) {
-            return
-        }
-        const read = () => {
-            widthPx = el.clientWidth || 560
-        }
-        read()
-        let ro: ResizeObserver | undefined
-        try {
-            ro = new ResizeObserver(read)
-            ro.observe(el)
-        } catch {
-            /* no ResizeObserver: initial measurement stands */
-        }
-        window.addEventListener("resize", read)
-        return () => {
-            ro?.disconnect()
-            window.removeEventListener("resize", read)
-        }
-    })
-
     const grid = $derived(heatGridOf(heatmap))
     const ref = $derived(heatScaleRef(scale, heatmap, netLoad))
-    const bands = $derived(heatBandsPresent(grid, ref.ref_kW))
+    const overScale = $derived(heatHasOverScale(grid, ref.ref_kW))
+    // The steps read the theme's colours, so they are worked out again when the theme switches.
+    const feedinSteps = $derived(
+        themeState.current && [...heatScaleSteps("feedin")].reverse(),
+    )
+    const offtakeSteps = $derived(
+        themeState.current && heatScaleSteps("offtake"),
+    )
 </script>
 
-<div class="hm" bind:this={wrapEl} data-testid="netload-heatmap">
+<div class="hm" data-testid="netload-heatmap">
     {#if grid == null}
         <!-- Never a fabricated number: without a series there's no grid, only this notice. -->
         <p class="hm__blocked" data-testid="netload-heatmap-nodata">
             {t("heat.blockedTitle")}
         </p>
-    {:else if ref.blocked || ref.ref_kW == null}
-        <p class="hm__blocked" data-testid="netload-heatmap-noscale">
-            {ref.blocked}
-        </p>
     {:else}
-        <p class="hm__ref">
-            {ref.label}:
-            <b>{fmtCompact(ref.ref_kW)}</b>
-            = 100 %
-            {#if !ref.known}<span class="hm__est">
-                    {t("common.estimated")}
-                </span>{/if}
-        </p>
+        <div class="hm__scale">
+            <SegmentedControl
+                size="sm"
+                ariaLabel={t("common.scale")}
+                value={scale}
+                onselect={(v) => onscale?.(v as HeatScaleId)}
+                options={scales.map((id) => ({
+                    value: id,
+                    label: t(HEAT_SCALE_LABEL[id]),
+                }))}
+            />
+            {#if ref.ref_kW != null}
+                <span class="hm__ref">
+                    100 % = {fmtCompact(ref.ref_kW)}
+                    {#if !ref.known}({t("common.estimated")}){/if}
+                </span>
+            {/if}
+        </div>
 
-        <ChartPanel
-            build={() => netloadHeatmapOption({ grid, ref, widthPx })}
-            {height}
-            label={`${t("results.chartTitle.netbelasting")} heatmap ${ref.label}`}
-        />
+        {#if ref.blocked || ref.ref_kW == null}
+            <p class="hm__blocked" data-testid="netload-heatmap-noscale">
+                {ref.blocked}
+            </p>
+        {:else}
+            <ChartPanel
+                build={() => netloadHeatmapOption({ grid, ref })}
+                {height}
+                label={`${t("heat.panelTitle")} ${ref.label}`}
+            />
 
-        <!-- Each band with its sign and kW range, only for bands present in this grid: a legend showing
-         colours that aren't there would be dishonest. -->
-        <ul class="hm__bands">
-            {#each bands as b (b.sign + b.fromPct)}
-                <li
-                    class="hm__band"
-                    aria-label={`${t(b.sign === "feedin" ? "common.feedin" : "common.offtake")} ${b.range}`}
-                >
-                    <span
-                        class="hm__swatch"
-                        style="background:{b.color}"
-                        aria-hidden="true"
-                    ></span>
-                    <span class="hm__band-sign" aria-hidden="true">
-                        {b.sign === "feedin" ? "-" : "+"}
-                    </span>
-                    <span class="hm__band-range" aria-hidden="true">
-                        {b.range}
-                    </span>
-                </li>
-            {/each}
-        </ul>
+            <!-- One scale bar from the same colour rule as the cells: feed-in on the left, offtake on the right,
+             each as full as its share of 100 %. -->
+            <div class="hm__bar" aria-hidden="true">
+                <span class="hm__end">{fmtCompact(ref.ref_kW)}</span>
+                <span class="hm__steps">
+                    {#each feedinSteps as colour, i (i)}
+                        <i style="background:{colour}"></i>
+                    {/each}
+                    <b class="hm__zero"></b>
+                    {#each offtakeSteps as colour, i (i)}
+                        <i style="background:{colour}"></i>
+                    {/each}
+                </span>
+                <span class="hm__end">{fmtCompact(ref.ref_kW)}</span>
+            </div>
+            <div class="hm__words">
+                <span>{t("common.feedin")}</span>
+                <span>0</span>
+                <span>{t("common.offtake")}</span>
+            </div>
+            {#if overScale}
+                <p class="hm__over">
+                    <i aria-hidden="true"></i>
+                    {tf("heat.overScale", { scale: ref.label })}
+                </p>
+            {/if}
+        {/if}
     {/if}
 </div>
 
@@ -126,19 +132,18 @@
         width: 100%;
     }
 
-    .hm__ref {
-        margin: 0 0 0.25rem;
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text);
+    .hm__scale {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        margin-bottom: 4px;
     }
-    /* "estimated" is a word, not a tint — so the uncertainty reads without colour. */
-    .hm__est {
-        /* Square top-right corner: a real bordered box, so it follows the house corner rule. */
-        margin-left: 0.3rem;
-        padding: 0 0.3rem;
-        border: 1px dashed var(--lux-border-strong);
-        border-radius: 0.25rem 0 0.25rem 0.25rem;
+    .hm__ref {
         font-size: var(--lux-text-xs);
+        color: var(--lux-text-faint);
+        font-variant-numeric: tabular-nums;
     }
 
     .hm__blocked {
@@ -151,35 +156,57 @@
         color: var(--lux-text);
     }
 
-    .hm__bands {
-        margin: 0.5rem 0 0;
-        padding: 0;
-        list-style: none;
+    .hm__bar {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 0.875rem;
-    }
-    .hm__band {
-        display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 6px;
+        margin-top: 2px;
+    }
+    .hm__end {
         font-size: var(--lux-text-xs);
-        color: var(--lux-text);
-    }
-    /* corner-audit: exempt — band legend swatch, 14x14px. Too small for the house corner notch to read
-     as anything but a rendering fault; bands must look identical to each other so the +/- sign and
-     range stay the carriers. */
-    .hm__swatch {
-        width: 0.875rem;
-        height: 0.875rem;
-        border-radius: 0.1875rem;
-        border: 1px solid var(--lux-border-strong);
-    }
-    .hm__band-sign {
-        font-weight: 700;
-    }
-    .hm__band-range {
         color: var(--lux-text-faint);
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .hm__steps {
+        display: flex;
+        align-items: center;
+        gap: 1px;
+        flex: 1;
+    }
+    /* corner-audit: exempt — 8px scale steps. Too small for the house corner notch to read as anything but
+     a rendering fault; the steps must look identical so only their colour differs. */
+    .hm__steps i {
+        flex: 1;
+        height: 8px;
+        border-radius: 1px;
+    }
+    .hm__zero {
+        width: 1px;
+        height: 12px;
+        margin: 0 2px;
+        background: var(--lux-text-faint);
+    }
+    .hm__words {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-faint);
+    }
+
+    .hm__over {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0 0;
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-faint);
+    }
+    /* corner-audit: exempt — 10px legend swatch, drawn as an empty cell with the over-scale edge. */
+    .hm__over i {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        box-shadow: inset 0 0 0 1.5px var(--dv-cap);
     }
 </style>

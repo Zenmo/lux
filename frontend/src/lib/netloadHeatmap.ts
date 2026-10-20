@@ -135,12 +135,52 @@ export function heatScaleRef(
           }
 }
 
+// Colours — two soft hues from the chart palette: offtake in the charts' orange, feed-in in their light
+// blue. A cell's share of the chosen 100 % decides how full the colour is; near zero it fades into the
+// panel, so an empty hour reads as empty instead of as a white block. Orange against light blue is a pair
+// from the colour-blind-safe set the other charts use, and the scale bar under the chart names both.
+
+/** How far a cell's colour moves from the panel towards its hue: a trace even near zero, full at 100 %. */
+function heatWeight(share: number): number {
+    return 0.12 + 0.88 * Math.pow(Math.min(Math.max(share, 0), 1), 0.85)
+}
+
+function rgbOf(color: string): [number, number, number] | null {
+    const hex = color.trim().replace("#", "")
+    if (!/^[0-9a-f]{6}$/i.test(hex)) {
+        return null
+    }
+    return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [
+        number,
+        number,
+        number,
+    ]
+}
+
+/** [hue] mixed into [base] by [weight] (0 = base, 1 = hue). */
+function mixColour(base: string, hue: string, weight: number): string {
+    const from = rgbOf(base) ?? [29, 29, 27]
+    const to = rgbOf(hue) ?? [238, 119, 51]
+    const channel = (i: number) =>
+        Math.round(from[i] + (to[i] - from[i]) * weight)
+            .toString(16)
+            .padStart(2, "0")
+    return `#${channel(0)}${channel(1)}${channel(2)}`
+}
+
+/** The panel and the two hues, read from the theme so the light theme fades into its own panel. */
+function heatPalette() {
+    return {
+        panel: cssVar("--lux-surface") || "#1d1d1b",
+        offtake: cssVar("--dv-cat-4") || "#ee7733",
+        feedin: cssVar("--dv-cat-3") || "#33bbee",
+        overScale: cssVar("--dv-cap") || "#cc3311",
+    }
+}
+
 /**
- * Two branches on the sign of the value:
- *   value >= 0 (offtake)   white -> yellow -> orange -> red -> dark red
- *   value <  0 (feed-in)   white -> green -> blue -> dark blue
- * In both, ratio = |value| / reference, capped at 1.2 — anything above the reference lands on the saturated
- * end color. Uses `Math.trunc` (not `Math.round`) to match the integer truncation the ramp is defined by.
+ * The colour of one cell: its hue by sign, as full as its share of [ref_kW]. Anything at or above the
+ * reference is the full hue; the chart marks those cells with an edge as well.
  *
  * Returns `null` when there's no reference: no color is the honest answer, not a gray that implies a value.
  */
@@ -151,171 +191,45 @@ export function heatmapColor(
     if (ref_kW == null || !(ref_kW > 0) || !Number.isFinite(value_kW)) {
         return null
     }
-    let r: number, g: number, b: number
-    if (value_kW >= 0) {
-        const ratio = Math.min(value_kW / ref_kW, 1.2)
-        if (ratio < 0.5) {
-            // white -> yellow
-            r = 255
-            g = 255
-            b = Math.trunc(255 * (1 - ratio / 0.5))
-        } else if (ratio < 0.9) {
-            // yellow -> orange
-            r = 255
-            g = Math.trunc(255 * (1 - ((ratio - 0.5) / 0.4) * 0.5))
-            b = 0
-        } else if (ratio < 1.0) {
-            // orange -> red
-            r = 255
-            g = Math.trunc(128 * (1 - (ratio - 0.9) / 0.1))
-            b = 0
-        } else {
-            // red -> dark red
-            r = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5))
-            g = 0
-            b = 0
-        }
-    } else {
-        const ratio = Math.min(Math.abs(value_kW) / ref_kW, 1.2)
-        if (ratio < 0.5) {
-            // white -> green
-            r = Math.trunc(255 * (1 - ratio / 0.5))
-            g = 255
-            b = Math.trunc(255 * (1 - ratio / 0.5))
-        } else if (ratio < 0.9) {
-            // green -> blue
-            r = 0
-            g = Math.trunc(255 * (1 - (ratio - 0.5) / 0.4))
-            b = Math.trunc((255 * (ratio - 0.5)) / 0.4)
-        } else if (ratio < 1.0) {
-            // blue
-            r = 0
-            g = 0
-            b = 255
-        } else {
-            // dark blue
-            r = 0
-            g = 0
-            b = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5))
-        }
-    }
-    return `#${hex2(r)}${hex2(g)}${hex2(b)}`
-}
-
-function hex2(value: number): string {
-    return Math.max(0, Math.min(255, value)).toString(16).padStart(2, "0")
-}
-
-/**
- * Is this cell light enough that black text reads on it? Uses relative luminance (WCAG), not hue, so the
- * sign in the cell stays readable independent of color.
- */
-export function heatCellTextIsDark(fill: string | null): boolean {
-    if (!fill || fill.length !== 7) {
-        return true
-    }
-    const channels = [1, 3, 5].map((offset) => {
-        const channel = parseInt(fill.slice(offset, offset + 2), 16) / 255
-        return channel <= 0.03928
-            ? channel / 12.92
-            : Math.pow((channel + 0.055) / 1.055, 2.4)
-    })
-    return (
-        0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-        > 0.42
+    const palette = heatPalette()
+    return mixColour(
+        palette.panel,
+        value_kW < 0 ? palette.feedin : palette.offtake,
+        heatWeight(Math.abs(value_kW) / ref_kW),
     )
 }
 
-// Legend — a sign and numbers, not color alone. Magnitude lives in lightness (white = nothing, saturated =
-// full), which is colorblind-safe since lightness isn't a color channel. Sign lives only in the color
-// family (green/blue vs. yellow/red), which IS the red-green confusion — so each cell also carries a '+'
-// or '-', and every band below carries its sign and its kW range.
-
-export interface HeatBand {
-    /** 'feedin' (value < 0) or 'delivery' (value >= 0). */
-    readonly sign: "feedin" | "delivery"
-    /** Lower and upper bound as a fraction of the reference; `toPct` null = "and above". */
-    readonly fromPct: number
-    readonly toPct: number | null
-    /** Sample color from the middle of this band, from the same function the cells use. */
-    readonly color: string
-    /** This band's kW range at the current reference. */
-    readonly range: string
+/** The steps of the scale bar under the chart, from near zero to 100 %, from the same rule as the cells. */
+export function heatScaleSteps(
+    sign: "feedin" | "offtake",
+    count = 8,
+): string[] {
+    const palette = heatPalette()
+    const hue = sign === "feedin" ? palette.feedin : palette.offtake
+    return Array.from({ length: count }, (_, i) =>
+        mixColour(palette.panel, hue, heatWeight((i + 1) / count)),
+    )
 }
 
-/** The four bands per sign, with their kW bounds at this reference. Breakpoints: 0.5 / 0.9 / 1.0 / 1.2. */
-export function heatBands(ref_kW: number | null): readonly HeatBand[] {
-    if (ref_kW == null || !(ref_kW > 0)) {
-        return []
-    }
-    const formatKw = (fraction: number) => fmtKwNumber(ref_kW * fraction)
-    const band = (
-        sign: "feedin" | "delivery",
-        fromPct: number,
-        toPct: number | null,
-        at: number,
-    ): HeatBand => ({
-        sign,
-        fromPct,
-        toPct,
-        color:
-            heatmapColor(sign === "feedin" ? -ref_kW * at : ref_kW * at, ref_kW)
-            ?? "#ffffff",
-        range:
-            toPct == null
-                ? tf("heat.band.from", { kW: formatKw(fromPct) })
-                : `${formatKw(fromPct)} – ${formatKw(toPct)} kW`,
-    })
-    return [
-        band("delivery", 1.0, null, 1.25),
-        band("delivery", 0.9, 1.0, 0.95),
-        band("delivery", 0.5, 0.9, 0.7),
-        band("delivery", 0, 0.5, 0.25),
-        band("feedin", 0, 0.5, 0.25),
-        band("feedin", 0.5, 0.9, 0.7),
-        band("feedin", 0.9, 1.0, 0.95),
-        band("feedin", 1.0, null, 1.25),
-    ]
-}
-
-/** Which bands actually occur in this grid — a legend showing colors that aren't present would be misleading. */
-export function heatBandsPresent(
+/** Does any cell go above the chosen 100 %? Those cells get an edge, and the legend a line for it. */
+export function heatHasOverScale(
     grid: HeatGrid | null,
     ref_kW: number | null,
-): readonly HeatBand[] {
-    const all = heatBands(ref_kW)
+): boolean {
     if (!grid || ref_kW == null || !(ref_kW > 0)) {
-        return all
-    }
-    return all.filter((band) => {
-        for (const row of grid.cells) {
-            for (const cell of row) {
-                if (cell.samples === 0) {
-                    continue
-                }
-                const isFeedin = cell.value_kW < 0
-                if ((band.sign === "feedin") !== isFeedin) {
-                    continue
-                }
-                const ratio = Math.abs(cell.value_kW) / ref_kW
-                if (
-                    ratio >= band.fromPct
-                    && (band.toPct == null ? true : ratio < band.toPct)
-                ) {
-                    return true
-                }
-            }
-        }
         return false
-    })
+    }
+    return grid.cells.some((row) =>
+        row.some(
+            (cell) => cell.samples > 0 && Math.abs(cell.value_kW) > ref_kW,
+        ),
+    )
 }
 
 // ECharts option — native heatmap series.
 
 // --lux-text-xs is the type scale's floor and the whole scale this canvas gets: ECharts cannot read a
 // custom property, so the token is resolved here, and every label in the option below uses it as-is.
-// Nothing derives a smaller size from it (the cell labels and axis ticks used to, at xs-3 and xs-2,
-// which put chart text at 9-10px); a sign that will not fit is hidden by heatCellSignFits, not shrunk.
 function chartFont(): number {
     const parsed = parseFloat(cssVar("--lux-text-xs") || "")
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 12
@@ -343,24 +257,10 @@ export function fmtCompact(value: number): string {
 export interface HeatOptionArgs {
     readonly grid: HeatGrid
     readonly ref: HeatScaleRef
-    /** Panel width in px; decides whether the sign still fits in a cell. */
-    readonly widthPx: number
 }
 
-/** Space reserved on the left for month names; the component uses the same constant. */
-const GRID_LEFT = 78
-
-/** How wide one cell becomes at this panel width. */
-export function heatCellWidth(widthPx: number): number {
-    return Math.max(0, (widthPx - GRID_LEFT - 12) / 24)
-}
-
-/**
- * Does the '+' or '-' still fit in a cell? A sign is one character at --lux-text-xs and needs 14px.
- */
-export function heatCellSignFits(widthPx: number): boolean {
-    return heatCellWidth(widthPx) >= 14
-}
+/** Room on the left for the short month names. */
+const GRID_LEFT = 34
 
 /**
  * A color list along the real ramp, from -reference (left) to +reference (right), for the `visualMap`
@@ -378,10 +278,10 @@ function rampStops(ref_kW: number, stopCount = 41): string[] {
 /**
  * The option for a native ECharts `heatmap` series.
  *
- * Each cell's color comes from `heatmapColor` individually, not from ECharts' own color interpolation:
- * the ramp is a different piecewise function per sign with a hard white floor, and an interpolated
- * `visualMap` would round off those breakpoints. Per-cell `itemStyle.color` wins over the visualMap color,
- * so the exact ramp stays in control.
+ * Each cell's color comes from `heatmapColor` individually, not from ECharts' own color interpolation, so
+ * the cells and the scale bar under the chart come from one rule. Each cell is drawn with an edge in the
+ * panel's own colour, which leaves a small gap between cells instead of grid lines; a cell above the chosen
+ * 100 % gets an edge in the capacity red instead.
  *
  * A `visualMap` is still required, even though it's invisible (`show: false`) and the legend under the
  * grid does the explaining: ECharts throws in development mode if a heatmap series has no visualMap
@@ -392,15 +292,11 @@ function rampStops(ref_kW: number, stopCount = 41): string[] {
  * January is on top (`inverse: true` on the category y-axis).
  */
 export function netloadHeatmapOption(args: HeatOptionArgs) {
-    const { grid, ref, widthPx } = args
+    const { grid, ref } = args
     const fontSize = chartFont()
     const text = cssVar("--lux-text") || "#1d1d1b"
     const faint = cssVar("--lux-text-faint") || "#6a6862"
-    const border = cssVar("--lux-border") || "#cfe1e0"
-
-    const left = GRID_LEFT
-    const cellWidth = heatCellWidth(widthPx)
-    const showSign = heatCellSignFits(widthPx)
+    const palette = heatPalette()
 
     const data = [] as Array<Record<string, unknown>>
     for (const row of grid.cells) {
@@ -408,19 +304,17 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             if (cell.samples === 0) {
                 continue
             } // no data = no cell, no color
-            const fill = heatmapColor(cell.value_kW, ref.ref_kW)
+            const overScale =
+                ref.ref_kW != null && Math.abs(cell.value_kW) > ref.ref_kW
             data.push({
                 value: [cell.hour, cell.month, cell.value_kW],
                 itemStyle: {
-                    color: fill ?? "transparent",
-                    borderColor: border,
-                    borderWidth: 0.5,
-                },
-                label: {
-                    show: showSign,
-                    color: heatCellTextIsDark(fill) ? "#1d1d1b" : "#ffffff",
-                    fontSize,
-                    formatter: () => (cell.value_kW < 0 ? "-" : "+"),
+                    color:
+                        heatmapColor(cell.value_kW, ref.ref_kW)
+                        ?? "transparent",
+                    borderColor: overScale ? palette.overScale : palette.panel,
+                    borderWidth: overScale ? 1.5 : 1,
+                    borderRadius: 2,
                 },
             })
         }
@@ -429,7 +323,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
     return {
         animation: false,
         textStyle: { fontFamily: "inherit", color: text, fontSize },
-        grid: { left, right: 12, top: 10, bottom: 34 },
+        grid: { left: GRID_LEFT, right: 4, top: 4, bottom: 36 },
         tooltip: {
             trigger: "item",
             backgroundColor: cssVar("--lux-overlay") || "#ffffff",
@@ -487,23 +381,18 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             nameLocation: "middle",
             nameGap: 22,
             nameTextStyle: { color: faint, fontSize },
-            axisLine: { lineStyle: { color: border } },
+            axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: {
-                color: faint,
-                fontSize,
-                // Every hour, or every other one. 20, up from 16: the threshold has to clear a
-                // two-digit hour at --lux-text-xs, and these ticks used to be drawn at xs-2.
-                interval: cellWidth >= 20 ? 0 : 1,
-            },
+            // Every third hour: 0, 3, 6 … 21.
+            axisLabel: { color: faint, fontSize, interval: 2 },
             splitArea: { show: false },
         },
         yAxis: {
             type: "category",
             // January on top, December on the bottom.
-            data: heatMonths(),
+            data: heatMonthsShort(),
             inverse: true,
-            axisLine: { lineStyle: { color: border } },
+            axisLine: { show: false },
             axisTick: { show: false },
             axisLabel: { color: faint, fontSize },
             splitArea: { show: false },
@@ -525,7 +414,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
                 progressive: 0,
                 emphasis: {
                     itemStyle: {
-                        borderColor: cssVar("--lux-text") || "#1d1d1b",
+                        borderColor: text,
                         borderWidth: 1.5,
                     },
                 },

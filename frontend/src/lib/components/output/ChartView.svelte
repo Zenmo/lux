@@ -42,11 +42,7 @@
     import CapexConfigModal from "../input/CapexConfigModal.svelte"
     import ProfileExportDialog from "./ProfileExportDialog.svelte"
     import NetloadHeatmap from "../map/NetloadHeatmap.svelte"
-    import {
-        HEAT_SCALE_LABEL,
-        heatScalesOf,
-        type HeatScaleId,
-    } from "../../netloadHeatmap.js"
+    import { heatScalesOf, type HeatScaleId } from "../../netloadHeatmap.js"
     import {
         defaultIncludedAssets,
         filterCapexOpex,
@@ -1935,24 +1931,17 @@
                     {/if}
                 {:else if sel.chart === "netbelasting"}
                     {#if sel.view === "heatmap"}
-                        <div class="rc-scale">
-                            <SegmentedControl
-                                size="sm"
-                                ariaLabel={t("common.scale")}
-                                value={shownHeatScale}
-                                onselect={(v) => (heatScale = v as HeatScaleId)}
-                                options={heatScales.map((id) => ({
-                                    value: id,
-                                    label: t(HEAT_SCALE_LABEL[id]),
-                                }))}
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("heat.panelTitle")}</p>
+                            <NetloadHeatmap
+                                heatmap={data.netLoadHeatmap}
+                                netLoad={data.netLoad}
+                                scales={heatScales}
+                                scale={shownHeatScale}
+                                onscale={(scale) => (heatScale = scale)}
+                                height={chartH("heatmap")}
                             />
                         </div>
-                        <NetloadHeatmap
-                            heatmap={data.netLoadHeatmap}
-                            netLoad={data.netLoad}
-                            scale={shownHeatScale}
-                            height={chartH("heatmap")}
-                        />
                     {:else}
                         <!-- THE DUURKROMME NAMES ITSELF (Auke). Every other picture in this column carries a heading over
                  its canvas; this one had only the Grafiek cell on the bar to say what it was, and that cell
