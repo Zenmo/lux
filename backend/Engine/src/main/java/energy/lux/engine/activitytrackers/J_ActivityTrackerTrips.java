@@ -324,19 +324,6 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return evTrips;
     }
 
-    /**
-     * The first trip that starts at or after time_h, as this EV drives it; empty when the vehicle has no trip
-     * left. A schedule that ends while the vehicle is still at home uses it to know what the time after its end
-     * has to charge.
-     */
-    public Optional<EVTrip> getFirstEVTripAtOrAfter(double time_h) {
-        int trip = findFirstTripStartingAtOrAfter(time_h);
-        if (trip >= numberOfTrips()) {
-            return Optional.empty();
-        }
-        return Optional.of(createEVTrip(getElectricVehicle(), trip));
-    }
-
     // Setters
     public void setVehicle(I_Vehicle vehicle) {
         this.vehicle = vehicle;

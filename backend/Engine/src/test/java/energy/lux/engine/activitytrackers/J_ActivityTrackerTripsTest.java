@@ -275,19 +275,6 @@ public class J_ActivityTrackerTripsTest {
         );
     }
 
-    @Test
-    void theFirstEVTripAtOrAfterATime() {
-        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(
-                timeParameters,
-                List.of(new TripRecord(10.0, 11.0, 30), new TripRecord(12.0, 13.0, 100))
-        );
-        new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
-
-        assertEquals(12.0, tracker.getFirstEVTripAtOrAfter(11.5).orElseThrow().startTime_h());
-        assertEquals(12.0, tracker.getFirstEVTripAtOrAfter(12.0).orElseThrow().startTime_h());
-        assertTrue(tracker.getFirstEVTripAtOrAfter(12.5).isEmpty());
-    }
-
     // The run starts on Sunday 1 January, so the first trip after it is Monday 08:00, hour 32. The Monday
     // evening trip after it fits in the 8.5 hours between, so only the buffer is added.
     @Test
@@ -297,7 +284,7 @@ public class J_ActivityTrackerTripsTest {
                 new J_ActivityTrackerTrips(week, new RecordingVehicle(), noChargePoint, timeParameters, timeVariables);
         new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
 
-        assertEquals(new EVTrip(32.0, 32.5, 20, 14.0), tracker.getFirstEVTripAtOrAfter(0).orElseThrow());
+        assertEquals(List.of(new EVTrip(32.0, 32.5, 20, 14.0)), tracker.getEVTripsStartingBetween(0, 33));
     }
 
     @Test
@@ -306,7 +293,7 @@ public class J_ActivityTrackerTripsTest {
         J_ActivityTrackerTrips tracker =
                 new J_ActivityTrackerTrips(week, new RecordingVehicle(), noChargePoint, timeParameters, timeVariables);
 
-        assertThrows(IllegalStateException.class, () -> tracker.getFirstEVTripAtOrAfter(0));
+        assertThrows(IllegalStateException.class, () -> tracker.getEVTripsStartingBetween(0, 24));
     }
 
     private static void assertRunDrivesTheTripsInsideIt(int year, double runStart_h, double runEnd_h) {
