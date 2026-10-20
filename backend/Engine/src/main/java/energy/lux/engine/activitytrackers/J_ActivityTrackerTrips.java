@@ -10,7 +10,6 @@ import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargePointRegistration;
 import java.util.*;
-import org.apache.commons.lang3.tuple.Triple;
 
 /**
  * Drives a vehicle through its trips and tells the charge point when the vehicle needs charge.
@@ -134,41 +133,6 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
 
     public double getNextEventStartTime_h() {
         return nextEventStartTime_h;
-    }
-
-    /**
-     * The trips that start within 24 hours from timeAtStartForecast_h, as start time, end time (both relative to
-     * timeAtStartForecast_h) and the distance the vehicle will drive (so scaled). Empty while the vehicle is on a trip
-     * that started before then.
-     */
-    public List<Triple<Double, Double, Double>> getTripsNext24Hours(double timeAtStartForecast_h) {
-        List<Triple<Double, Double, Double>> upcomingTrips = new ArrayList<>();
-
-        if (hasNoTripLeft() || startTime_h(eventIndex) < timeAtStartForecast_h) {
-            // The vehicle is away, the schedule for it is made without trips.
-            return upcomingTrips;
-        }
-
-        double cutoffTime_h = timeAtStartForecast_h + hoursPerDay;
-        for (int trip = eventIndex; trip < numberOfTrips() && startTime_h(trip) <= cutoffTime_h; trip++) {
-            upcomingTrips.add(Triple.of(
-                    startTime_h(trip) - timeAtStartForecast_h,
-                    endTime_h(trip) - timeAtStartForecast_h,
-                    distanceScaling_fr * distance_km(trip)
-            ));
-        }
-        return upcomingTrips;
-    }
-
-    /**
-     * The hour of the day at which the trip the vehicle is on right now ends, assuming no trip lasts longer than a
-     * day.
-     */
-    public double getEndTimeOfCurrentTripHourOfDay_h() {
-        if (hasNoTripLeft()) {
-            return 0.0;
-        }
-        return endTime_h(eventIndex) % hoursPerDay;
     }
 
     public double getDistanceScaling_fr() {
