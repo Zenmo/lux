@@ -33,7 +33,6 @@ import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.utils.DoubleCompare;
 import java.util.*;
 import org.apache.commons.lang3.tuple.Pair;
-import org.apache.commons.lang3.tuple.Triple;
 
 /**
  * J_ISIE_Aggregator_EMS
@@ -265,7 +264,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     timeAtNextTimeStep_h
             ));
         }
-        return ev.getCurrentSOC_kWh() - trips.get(0).drivenDistance_km() * ev.getEnergyConsumption_kWhpkm();
+        return ev.getCurrentSOC_kWh() - getTripEnergy_kWh(ev, trips.get(0));
     }
 
     /**
@@ -365,13 +364,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             return this.createGridConnectionV2GSchedule(timeAtStartForecast_h, gc, ev, energyPosition);
         }
 
-        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
-        List<Triple<Double, Double, Double>> trips = tripTracker.getTripsNext24Hours(timeAtStartForecast_h);
-
-        // Are these values like current SOC off by one timestep? The schedule is made at 23:45, not 00:00?
-        double currentSOC_kWh = ev.getCurrentSOC_kWh();
+        EVForecast forecast = this.createEVForecast(timeAtStartForecast_h, ev);
+        List<EVTrip> trips = forecast.tripsStartingInForecast();
+        double currentSOC_kWh = forecast.stateOfChargeAtHome_kWh();
         double maximalStorageCapacity_kWh = ev.getStorageCapacity_kWh();
-        double endTimeLastTrip_h = ev.getAvailability() ? 0.0 : tripTracker.getEndTimeOfCurrentTripHourOfDay_h();
+        // In hours since the start of the forecast, as the trip times in the schedule
+        double endTimeLastTrip_h = forecast.timeAtHome_h() - timeAtStartForecast_h;
         // Scaled, like the storage capacity above and the charge point that executes the setpoints. The AnyLogic
         // source read the unscaled capacityElectric_kW field.
         double maxPower_kW = ev.getVehicleChargingCapacity_kW();
@@ -705,7 +703,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             double timeAtStartForecast_h,
             EnergyPosition energyPosition,
             J_EAEV ev,
-            List<Triple<Double, Double, Double>> trips,
+            List<EVTrip> trips,
             double currentSOC_kWh,
             double maximalStorageCapacity_kWh,
             double endTimeLastTrip_h,
@@ -719,10 +717,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
                 / maxPower_kW;
 
-        for (Triple<Double, Double, Double> trip : trips) {
-            double startTime_h = trip.getLeft();
-            double endTime_h = trip.getMiddle();
-            double distance_km = trip.getRight();
+        for (EVTrip trip : trips) {
+            double startTime_h = trip.startTime_h() - timeAtStartForecast_h;
+            double endTime_h = trip.endTime_h() - timeAtStartForecast_h;
+            double distance_km = trip.drivenDistance_km();
 
             double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
             boolean[] allowedOperatingTimes = this.getTimeStepsAtHome(endTimeLastTrip_h, startTime_h);
@@ -817,6 +815,38 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         energyPosition =
                 new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
         return Pair.of(energyPosition, evProfile_kW);
+    }
+
+    /**
+     * Where the V1G schedule and the simple charging estimate of an EV start from: the time it is home, after the
+     * trip it may be on, however long ago that started, with the state of charge it then has; and the trips that
+     * start in the forecast, in order. A trip that starts at the end of the forecast is one of them: its last
+     * timestep at home is the last of the forecast.
+     */
+    private record EVForecast(double timeAtHome_h, double stateOfChargeAtHome_kWh, List<EVTrip> tripsStartingInForecast) {}
+
+    /**
+     * The forecast is made at the end of the timestep before it, so the state of charge read now is the one it starts
+     * with. A trip that starts before the forecast is underway, or starts in the timestep in between.
+     */
+    private EVForecast createEVForecast(double timeAtStartForecast_h, J_EAEV ev) {
+        double timeAtEndForecast_h = timeAtStartForecast_h + this.FORECAST_TIME_H;
+        // getEVTripsFrom leaves out the trips that start at its end
+        List<EVTrip> trips = getEVTripsFrom(ev, timeAtStartForecast_h, Math.nextUp(timeAtEndForecast_h));
+        if (trips.isEmpty() || trips.get(0).startTime_h() >= timeAtStartForecast_h) {
+            return new EVForecast(timeAtStartForecast_h, ev.getCurrentSOC_kWh(), trips);
+        }
+        EVTrip tripUnderway = trips.get(0);
+        return new EVForecast(
+                tripUnderway.endTime_h(),
+                ev.getCurrentSOC_kWh() - getTripEnergy_kWh(ev, tripUnderway),
+                trips.subList(1, trips.size())
+        );
+    }
+
+    // What J_EAEV takes from its state of charge when the trip ends.
+    private static double getTripEnergy_kWh(J_EAEV ev, EVTrip trip) {
+        return trip.drivenDistance_km() * ev.getEnergyConsumption_kWhpkm();
     }
 
     /**
@@ -1269,20 +1299,21 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         double[] EVLoad_kW = new double[this.TIMESTEPS_IN_FORECAST];
 
         J_EAEV ev = gc.c_electricVehicles.get(0);
-        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
-        List<Triple<Double, Double, Double>> trips = tripTracker.getTripsNext24Hours(timeAtStartForecast_h);
+        EVForecast forecast = this.createEVForecast(timeAtStartForecast_h, ev);
+        List<EVTrip> trips = forecast.tripsStartingInForecast();
 
-        double currentSOC_kWh = ev.getCurrentSOC_kWh();
+        double currentSOC_kWh = forecast.stateOfChargeAtHome_kWh();
         double maximalStorageCapacity_kWh = ev.getStorageCapacity_kWh();
-        double endTimeLastTrip_h = ev.getAvailability() ? 0.0 : tripTracker.getEndTimeOfCurrentTripHourOfDay_h();
+        // See createGridConnectionEVSchedule
+        double endTimeLastTrip_h = forecast.timeAtHome_h() - timeAtStartForecast_h;
         // Scaled, see createGridConnectionEVSchedule
         double maxPower_kW = ev.getVehicleChargingCapacity_kW();
 
         if (trips.size() > 0) {
-            for (Triple<Double, Double, Double> trip : trips) {
-                double startTime_h = trip.getLeft();
-                double endTime_h = trip.getMiddle();
-                double distance_km = trip.getRight();
+            for (EVTrip trip : trips) {
+                double startTime_h = trip.startTime_h() - timeAtStartForecast_h;
+                double endTime_h = trip.endTime_h() - timeAtStartForecast_h;
+                double distance_km = trip.drivenDistance_km();
 
                 double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
                 boolean[] timeStepsAtHome = this.getTimeStepsAtHome(endTimeLastTrip_h, startTime_h);
