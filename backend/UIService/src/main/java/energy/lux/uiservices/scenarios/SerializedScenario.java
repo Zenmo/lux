@@ -1,9 +1,7 @@
 package energy.lux.uiservices.scenarios;
 
-import com.anylogic.engine.Agent;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.CustomCoop;
 import energy.lux.uiservices.serialization.SerializerUtil;
@@ -160,16 +158,19 @@ public class SerializedScenario implements I_Scenario {
             if (previousGC == null) {
                 continue;
             }
-            GC.v_rapidRunData = f_handOver(previousGC.v_rapidRunData, GC);
-            GC.v_originalRapidRunData = f_handOver(previousGC.v_originalRapidRunData, GC);
-        }
-        deserialized.v_rapidRunData = f_handOver(previousModel.v_rapidRunData, deserialized);
-    }
+            GC.v_rapidRunData = previousGC.v_rapidRunData;
+            if (GC.v_rapidRunData != null) {
+                GC.v_rapidRunData.setParentAgent(GC);
+            }
 
-    private static J_RapidRunData f_handOver(J_RapidRunData rapidRunData, Agent newParent) {
-        if (rapidRunData != null) {
-            rapidRunData.setParentAgent(newParent);
+            GC.v_originalRapidRunData = previousGC.v_originalRapidRunData;
+            if (GC.v_originalRapidRunData != null) {
+                GC.v_originalRapidRunData.setParentAgent(GC);
+            }
         }
-        return rapidRunData;
+        deserialized.v_rapidRunData = previousModel.v_rapidRunData;
+        if (deserialized.v_rapidRunData != null) {
+            deserialized.v_rapidRunData.setParentAgent(deserialized);
+        }
     }
 }
