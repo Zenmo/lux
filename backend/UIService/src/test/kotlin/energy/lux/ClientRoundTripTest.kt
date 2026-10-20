@@ -37,6 +37,7 @@ import energy.lux.dto.TotalsPeriodTotal
 import energy.lux.dto.TotalsSide
 import energy.lux.dto.TotalsSideTotal
 import energy.lux.dto.TotalsSplit
+import energy.lux.dto.LiveSpeedRequest
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
@@ -46,6 +47,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.server.createServer
+import energy.lux.service.FakeLiveSession
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -58,13 +60,36 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import kotlin.time.Duration.Companion.hours
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ClientRoundTripTest {
+
+    @Test
+    fun ktorClientControlsTheLiveSimulation() {
+        val session = FakeLiveSession()
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            assertFalse(await { client.liveClient.fetchState("businesspark") }.running)
+
+            val speed = await { client.liveClient.setSpeed("businesspark", LiveSpeedRequest(2.hours)) }
+            assertEquals(2.hours, speed.simulationTimePerSecond)
+
+            assertTrue(await { client.liveClient.start("businesspark") }.running)
+            val paused = await { client.liveClient.pause("businesspark") }
+            assertFalse(paused.running)
+        } finally {
+            session.liveSimulation.pause()
+            client.close()
+            server.stop()
+        }
+    }
 
     @Test
     fun ktorClientFetchesDatasets() {
@@ -463,6 +488,32 @@ class ClientRoundTripTest {
                 requests.toList(),
             )
             assertEquals("GC-1", applied.company.id)
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    /** A refused company change reaches the caller with the server's reason, so the screen can say why. */
+    @Test
+    fun ktorClientPassesOnTheReasonOfARefusedCompanyValue() {
+        val reason = "Dit bedrijf heeft geen verwarming, dus er is geen verwarmingssysteem om te vervangen."
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(
+            base.em, base.catalog, base.dataset, base.label,
+        ) {
+            override fun updateCompany(request: CompanyRequest): CompanyUpdateResponse {
+                throw IllegalArgumentException(reason)
+            }
+        }
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            val refused = runCatching {
+                await { client.applyCompanyValue("businesspark", "GC-1", "rb_heatingTypePrivateUI", 0.0) }
+            }.exceptionOrNull()
+
+            assertEquals(reason, refused?.message)
         } finally {
             client.close()
             server.stop()

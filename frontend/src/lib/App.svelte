@@ -58,6 +58,12 @@
         parkingOrdinalOfBuilding,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
+    import { setLuxContext, type LuxScope } from "./luxContext"
+    import {
+        resolveOption,
+        type LuxRenderOptions,
+        type OptionContext,
+    } from "./render-options"
     import { buildingTypeOf } from "./map/buildingTypes"
     import { assetConnectionsOf } from "./map/assetTypes"
     import {
@@ -104,13 +110,10 @@
     let {
         logos = [],
         chartSelection = undefined,
-        chartSelectionByDataset = undefined,
         buildingOverlays = undefined,
-        buildingOverlaysByDataset = undefined,
         mapLayers = undefined,
-        mapLayersByDataset = undefined,
         inputTabs = undefined,
-    }: import("./render-options").LuxRenderOptions = $props()
+    }: LuxRenderOptions = $props()
 
     initTheme()
     initLang()
@@ -178,20 +181,6 @@
         return list[0]?.id ?? ""
     }
     let dataset = $state("")
-    // The charts the results offer: the project's chart selection, with the open dataset's own on top.
-    // Opening another dataset builds the screen anew, so the results menu follows it.
-    const resolvedChartSelection = $derived(
-        resolveChartSelection(
-            chartSelection,
-            chartSelectionByDataset?.[dataset],
-        ),
-    )
-    // While an energy hub is open, the results column also offers the hub's own charts.
-    const resultsChartSelection = $derived(
-        ehubState.phase === "ACTIVE"
-            ? withEnergyHubCharts(resolvedChartSelection)
-            : resolvedChartSelection,
-    )
     client
         .fetchDatasets()
         .then((list) => {
@@ -279,6 +268,71 @@
     let busy = $state(false) // a recompute is in flight
     let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
     let error = $state<string | null>(null)
+
+    const MODEL_SCOPE: LuxScope = { kind: "model" }
+    /**
+     * The selection as the context publishes it, read from the request the column makes rather than from
+     * the results, so it is right straight away.
+     *
+     * A request that cannot name what it reads answers with the model, because the model is the read the
+     * column falls back to for it as well — see [fetchScopedResultsData].
+     */
+    function scopeOnScreen(): LuxScope {
+        const request = resultsRequest
+        switch (request?.kind) {
+            case "gc":
+                return request.id
+                    ? { kind: "gc", gridConnectionId: request.id }
+                    : MODEL_SCOPE
+            case "coop": {
+                const gridConnectionIds = request.ids ?? []
+                if (request.coopId) {
+                    return {
+                        kind: "coop",
+                        coopId: request.coopId,
+                        gridConnectionIds,
+                    }
+                }
+                return gridConnectionIds.length >= 2
+                    ? { kind: "coop", coopId: null, gridConnectionIds }
+                    : MODEL_SCOPE
+            }
+            case "node":
+                return request.id
+                    ? { kind: "node", gridNodeId: request.id }
+                    : MODEL_SCOPE
+            default:
+                return MODEL_SCOPE
+        }
+    }
+    // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
+    // it reads.
+    setLuxContext(() => ({
+        dataset,
+        scope: scopeOnScreen(),
+        sliderValues,
+        results,
+    }))
+
+    // The project's options, resolved against what is on screen — see `Provider` in render-options.ts.
+    // Only the dataset and the scope, so dragging a slider does not rebuild a menu.
+    const optionContext = $derived<OptionContext>({
+        dataset,
+        scope: scopeOnScreen(),
+    })
+    const resolvedChartSelection = $derived(
+        resolveChartSelection(resolveOption(chartSelection, optionContext)),
+    )
+    // While an energy hub is open, the results column also offers the hub's own charts.
+    const resultsChartSelection = $derived(
+        ehubState.phase === "ACTIVE"
+            ? withEnergyHubCharts(resolvedChartSelection)
+            : resolvedChartSelection,
+    )
+    /** The layers the Kaartlagen strip offers, in the project's order. */
+    const activeMapLayers = $derived(resolveOption(mapLayers, optionContext))
+    /** The control tabs the project offers, for the dataset and selection on screen. */
+    const activeInputTabs = $derived(resolveOption(inputTabs, optionContext))
 
     // Splash screen: shown on every start.
     let showIntro = $state(true)
@@ -548,13 +602,9 @@
 
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
-    // Which overlays this project offers, and so which get a button in the picker: the project's own list,
-    // per dataset where it has one.
+    // Which overlays this project offers, and so which get a button in the picker.
     const activeOverlayTypes = $derived(
-        resolveBuildingOverlays(
-            buildingOverlays,
-            buildingOverlaysByDataset?.[dataset],
-        ),
+        resolveBuildingOverlays(resolveOption(buildingOverlays, optionContext)),
     )
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
     type CongestionDirection = "afname" | "teruglevering" | "beide"
@@ -2285,17 +2335,19 @@
     // Whether the results on screen were read while an energy hub was being put together. It is noted per
     // read and kept with those results, so the heading still fits them while the next read is under way.
     let resultsOfHubInMaking = $state(false)
-    // Which scope the column reads. A single connection and a building total are the same charts over a
+    // Which read to make for the column. A single connection and a building total are the same charts over a
     // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
     // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
     // plus a long `notApplicable`, and the same column draws that.
-    type ResultsScope = {
+    //
+    // A request, not a scope: `coopId` and `ids` pick between two calls for the same coop scope.
+    type ScopeRequest = {
         kind: "gc" | "coop" | "node"
         id?: string | null
         ids?: string[]
         coopId?: string | null
     } | null
-    const resultsScope = $derived.by((): ResultsScope => {
+    const resultsRequest = $derived.by((): ScopeRequest => {
         const sel = scopeSel
         if (!sel) {
             return null
@@ -2315,7 +2367,7 @@
         return null
     })
     /** The results column's read: the four scopes are one call shape with a different query. */
-    function fetchScopedResultsData(scope: ResultsScope): Promise<ResultsData> {
+    function fetchScopedResultsData(scope: ScopeRequest): Promise<ResultsData> {
         if (scope?.kind === "gc" && scope.id) {
             return client.fetchConnectionResultsData(dataset, scope.id)
         }
@@ -2335,7 +2387,7 @@
 
     $effect(() => {
         const payload = data
-        const scope = resultsScope
+        const scope = resultsRequest
         if (!payload) {
             results = null
             resultsPending = false
@@ -3208,8 +3260,7 @@
                 overlay={mapOverlay as MapOverlay}
                 {resultsReady}
                 {activeOverlayTypes}
-                {mapLayers}
-                mapLayersForDataset={mapLayersByDataset?.[dataset]}
+                mapLayers={activeMapLayers}
                 {layerOn}
                 ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
                 bind:congMode
@@ -3596,7 +3647,7 @@
                         {scenarioUUID}
                         {sliderRanges}
                         inputTabs={!coopId && catalogDataset === dataset
-                            ? inputTabs?.[dataset]
+                            ? activeInputTabs
                             : undefined}
                         bind:sliderValues
                         oninput={onSliderInput}
@@ -3632,7 +3683,7 @@
         </div>
 
         <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
-         building total and — since issue #149 — one transformer, all itself (see `resultsScope`). The old
+         building total and — since issue #149 — one transformer, all itself (see `resultsRequest`). The old
          per-scope detail panel went with that last one: it was the only thing still reaching it, and its
          two other branches had been unreachable since the connection and building scopes moved. -->
         <div class="panel-dock panel-right pointer-events-auto w-full">
@@ -3642,7 +3693,7 @@
                column whose own scope band already says it. The portal is reached from that band instead —
                "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
                 {#if companyAvailable && rightView === "company"}
-                    <!-- `results` is this connection's own ResultsData: `resultsScope` is already `{kind:'gc', id}`
+                    <!-- `results` is this connection's own ResultsData: `resultsRequest` is already `{kind:'gc', id}`
                  whenever the portal can be open, so its chart board reads what this column would have drawn
                  and nothing is fetched twice. -->
                     <!-- The portal applies each change to the model as it is made and runs the year through

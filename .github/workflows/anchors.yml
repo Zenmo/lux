@@ -1,24 +1,25 @@
 name: anchors
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-      - frontend/**
-      - demo/frontend/**
-      - deploy/**
-  pull_request:
-    # Add "closed" so that "cancel-in-progress" kicks in
-    # Add "ready_for_review" so that the anchors run when the PR is taken out of draft
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-      - frontend/**
-      - demo/frontend/**
-      - deploy/**
+## Temporarily disable due to long run time
+#  push:
+#    branches: [main]
+#    paths-ignore:
+#      - 'docs/**'
+#      - '**.md'
+#      - frontend/**
+#      - demo/frontend/**
+#      - deploy/**
+#  pull_request:
+#    # Add "closed" so that "cancel-in-progress" kicks in
+#    # Add "ready_for_review" so that the anchors run when the PR is taken out of draft
+#    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
+#    paths-ignore:
+#      - 'docs/**'
+#      - '**.md'
+#      - frontend/**
+#      - demo/frontend/**
+#      - deploy/**
 
 # One in-flight run per branch; a newer push cancels the older.
 concurrency:

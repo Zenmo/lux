@@ -64,8 +64,11 @@ object CompanyMapper {
         val gcs = listOf(gc)
         val vehicleBoundsSource = VehicleScenario.companySliderBoundsSource(em, gc)
         val byGroup = company.inputObjects.groupBy { it.group() }
+        // A control that has nothing to act on for this connection is left out.
         fun defsOf(group: String): List<CompanyControl> =
-            (byGroup[group] ?: emptyList()).map { fromDef(it, em, gcs, vehicleBoundsSource) }
+            (byGroup[group] ?: emptyList())
+                .filter { it.shown()?.read(em, gcs) != false }
+                .map { fromDef(it, em, gcs, vehicleBoundsSource) }
 
         val groups = listOf(
             CompanyControlGroup("identity", "Geselecteerde Aansluiting", identityControls()),

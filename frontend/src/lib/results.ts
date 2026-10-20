@@ -178,7 +178,10 @@ export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     sustainability: ["co2"],
 } as const
 
-/** Which charts each category offers, in menu order. A category with an empty list is hidden. */
+/**
+ * Which charts each category offers, listed in the order the menu shows them. The categories themselves
+ * are always in the same order, see [MODES]. A category with an empty list is hidden.
+ */
 export type ChartSelection = Partial<Record<ResultsMode, readonly string[]>>
 
 /** A selection with every category filled in, which is what the menu reads. */
@@ -188,14 +191,12 @@ export type ResolvedChartSelection = Readonly<
 
 /**
  * Merge a project's selection onto the defaults, per category. A category the project names replaces the
- * default; one it leaves out keeps it. [perDataset] beats [base] the same way, so a project can set one
- * selection for itself and a different one for a single dataset.
+ * default; one it leaves out keeps it.
  */
 export function resolveChartSelection(
-    base: ChartSelection | undefined,
-    perDataset: ChartSelection | undefined,
+    asked: ChartSelection | undefined,
 ): ResolvedChartSelection {
-    const selection = { ...DEFAULT_CHART_SELECTION, ...base, ...perDataset }
+    const selection = { ...DEFAULT_CHART_SELECTION, ...asked }
     // A project cannot select the charts of an energy hub.
     return perCategory(selection, (ids) =>
         ids.filter((id) => {

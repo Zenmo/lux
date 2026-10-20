@@ -2,14 +2,34 @@
     // A control the library does not have: three named ambition levels that each set the household and the
     // company PV slider together. It is a plain Svelte component in the demo's own package, and it reaches
     // the model the same way a built-in control does, through the rail's context.
-    import { getControlContext, ElectricitySliderIds } from "lux-frontend"
+    import {
+        getControlContext,
+        getLuxContext,
+        labelText,
+        ElectricitySliderIds,
+    } from "lux-frontend"
 
     const controlContext = getControlContext()
+    const luxContext = getLuxContext()
 
+    // The demo's own words, in both languages. `labelText` picks the one the header switch is on.
+    const TITLE = { nl: "Zonne-ambitie", en: "Solar ambition" }
     const AMBITION_LEVELS = [
-        { label: "Laag", householdPv_pct: 10, companyPv_pct: 10 },
-        { label: "Midden", householdPv_pct: 40, companyPv_pct: 35 },
-        { label: "Hoog", householdPv_pct: 80, companyPv_pct: 70 },
+        {
+            label: { nl: "Laag", en: "Low" },
+            householdPv_pct: 10,
+            companyPv_pct: 10,
+        },
+        {
+            label: { nl: "Midden", en: "Medium" },
+            householdPv_pct: 40,
+            companyPv_pct: 35,
+        },
+        {
+            label: { nl: "Hoog", en: "High" },
+            householdPv_pct: 80,
+            companyPv_pct: 70,
+        },
     ]
     type AmbitionLevel = (typeof AMBITION_LEVELS)[number]
 
@@ -25,6 +45,13 @@
         ),
     )
 
+    /** What the last run produced, when the whole model is on screen. */
+    const produced_MWh = $derived(
+        luxContext.scope.kind === "model"
+            ? luxContext.results?.kpis.totalElectricityProduced_MWh
+            : null,
+    )
+
     function applyLevel(level: AmbitionLevel) {
         controlContext.values[HOUSEHOLD_PV] = level.householdPv_pct
         controlContext.values[COMPANY_PV] = level.companyPv_pct
@@ -34,9 +61,9 @@
 </script>
 
 <div class="pv" data-testid="demo-pv-ambition">
-    <p class="pv__label">Zonne-ambitie</p>
-    <div class="pv__row" role="group" aria-label="Zonne-ambitie">
-        {#each AMBITION_LEVELS as level, index (level.label)}
+    <p class="pv__label">{labelText(TITLE)}</p>
+    <div class="pv__row" role="group" aria-label={labelText(TITLE)}>
+        {#each AMBITION_LEVELS as level, index (level.label.nl)}
             <button
                 type="button"
                 class="pv__btn"
@@ -45,10 +72,15 @@
                 disabled={controlContext.busy}
                 onclick={() => applyLevel(level)}
             >
-                {level.label}
+                {labelText(level.label)}
             </button>
         {/each}
     </div>
+    {#if produced_MWh != null}
+        <p class="pv__note">
+            Laatste run: {Math.round(produced_MWh).toLocaleString("nl-NL")} MWh opgewekt
+        </p>
+    {/if}
 </div>
 
 <style>
@@ -88,5 +120,9 @@
     .pv__btn:disabled {
         opacity: 0.5;
         cursor: default;
+    }
+    .pv__note {
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-muted);
     }
 </style>

@@ -37,7 +37,6 @@
         activeOverlayTypes = null,
         congestionDirection = "afname" as CongestionDirection,
         mapLayers = undefined,
-        mapLayersForDataset = undefined,
         layerOn,
         ontoggle,
         congMode = $bindable("afname"),
@@ -52,7 +51,6 @@
         congestionDirection?: CongestionDirection
         /** Which layers this project offers, in order. Unset means the default two. */
         mapLayers?: readonly MapLayerId[]
-        mapLayersForDataset?: readonly MapLayerId[]
         /** Which layers are switched on, by id. */
         layerOn: Record<MapLayerId, boolean>
         ontoggle: (id: MapLayerId) => void
@@ -62,7 +60,7 @@
     } = $props()
 
     /** The layers the strip draws, in the project's own order. */
-    const layers = $derived(resolveMapLayers(mapLayers, mapLayersForDataset))
+    const layers = $derived(resolveMapLayers(mapLayers))
 
     // A sub-choice slides out; honour the OS setting the rest of the app honours.
     const motion =

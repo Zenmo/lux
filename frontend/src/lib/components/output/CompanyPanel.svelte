@@ -85,7 +85,7 @@
         payload: unknown
         /**
          * THE CHARTS OF THIS CONNECTION, and no second read to get them: the portal only opens for a connection
-         * the map has selected, so App's `resultsScope` is already `{kind:'gc', id}` for exactly this one and
+         * the map has selected, so App's `resultsRequest` is already `{kind:'gc', id}` for exactly this one and
          * `results` is its `ResultsData`.
          */
         results?: ResultsView | null
@@ -426,7 +426,7 @@
 
     /**
      * The engine refused a change (a contract above the physical capacity, say). Nothing was applied, so the
-     * knobs go back to what the model holds, and the banner says why.
+     * knobs go back to what the model holds, and a pop-up says why.
      */
     async function refused(gc: string, e: unknown) {
         rejected = e instanceof Error ? e.message : String(e)
@@ -435,6 +435,16 @@
         } catch {
             /* keep what we have */
         }
+    }
+
+    /** The pop-up hangs from the page itself, so it lies above the whole screen. */
+    function portal(node: HTMLElement) {
+        document.body.appendChild(node)
+        return { destroy: () => node.remove() }
+    }
+
+    function focusOnMount(node: HTMLElement) {
+        node.focus()
     }
 
     function onControlInput(id: string, value: number) {
@@ -706,26 +716,36 @@
     </header>
 
     {#if rejected}
-        <!-- G5-B3: button_errorOK. The server has always served this control; the banner had no OK button, so
-         the one live control behind it had no affordance and the banner only cleared on the next write. -->
-        <div
-            class="lux-panel flex items-start justify-between gap-2 px-3 py-2"
-            role="alert"
-            data-testid="company-rejected"
-        >
-            <p class="text-xs text-danger-fg">
-                {t("company.rejected")} — {rejected}
-            </p>
-            {#if okCtl?.served}
-                <button
-                    type="button"
-                    class="lux-btn lux-btn--sm lux-btn--ghost shrink-0"
-                    data-testid="company-error-ok"
-                    onclick={() => (rejected = null)}
-                >
-                    {labelOf(okCtl)}
-                </button>
-            {/if}
+        <!-- A refused change is told in the middle of the screen, with its reason, like a failed scenario save on
+         the main screen. G5-B3: button_errorOK is the server's OK button; it is drawn even without it, since it
+         is the only way out of the pop-up. -->
+        <div class="portal__alert-scrim" role="presentation" use:portal>
+            <div
+                class="portal__alert"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="company-rejected-title"
+                aria-describedby="company-rejected-text"
+                data-testid="company-rejected"
+            >
+                <p class="portal__alert-title" id="company-rejected-title">
+                    {t("company.rejected")}
+                </p>
+                <p class="portal__alert-text" id="company-rejected-text">
+                    {rejected}
+                </p>
+                <div class="portal__alert-actions">
+                    <button
+                        type="button"
+                        class="lux-btn lux-btn--sm lux-btn--primary"
+                        data-testid="company-error-ok"
+                        use:focusOnMount
+                        onclick={() => (rejected = null)}
+                    >
+                        {okCtl ? labelOf(okCtl) : t("common.ok")}
+                    </button>
+                </div>
+            </div>
         </div>
     {/if}
 
@@ -1009,7 +1029,7 @@
            twee panelen — het plafond is weg, en de tweede is niet langer een lege plek met een zin erin.
 
            De grafieken zelf komen uit `results`: dat is de ResultsData van DEZE aansluiting, die App al leest
-           zodra je er een aanklikt (`resultsScope`), dus het bord haalt niets extra's op. Zolang die er niet
+           zodra je er een aanklikt (`resultsRequest`), dus het bord haalt niets extra's op. Zolang die er niet
            is (de eerste lezing is nog onderweg) blijft het bord weg in plaats van
            een leeg raster te tekenen. -->
             {#if results}
@@ -1291,5 +1311,50 @@
         font-size: var(--lux-text-base);
         text-transform: uppercase;
         line-height: 1.1;
+    }
+
+    /* The pop-up for a refused change: the same warning card as a failed scenario save on the main screen. */
+    .portal__alert-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: var(--lux-z-drawer);
+        display: grid;
+        place-items: center;
+        padding: var(--lux-space-4);
+        background: color-mix(in srgb, var(--lux-bg) 45%, transparent);
+    }
+    .portal__alert {
+        display: flex;
+        flex-direction: column;
+        gap: var(--lux-space-2);
+        width: min(360px, 100%);
+        padding: var(--lux-space-4);
+        border: 1px solid
+            color-mix(
+                in srgb,
+                var(--lux-warning-dialog-fg) 25%,
+                var(--lux-warning-dialog-bg)
+            );
+        border-radius: var(--lux-radius-md);
+        background: var(--lux-warning-dialog-bg);
+        box-shadow: var(--lux-shadow-3);
+    }
+    .portal__alert-title {
+        margin: 0;
+        font-size: var(--lux-text-sm);
+        font-weight: 700;
+        line-height: 1.4;
+        color: var(--lux-warning-dialog-fg);
+    }
+    .portal__alert-text {
+        margin: 0;
+        font-size: var(--lux-text-sm);
+        line-height: 1.4;
+        color: var(--lux-warning-dialog-fg);
+    }
+    .portal__alert-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: var(--lux-space-1);
     }
 </style>

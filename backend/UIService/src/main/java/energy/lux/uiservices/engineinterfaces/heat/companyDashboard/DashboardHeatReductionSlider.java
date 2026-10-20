@@ -42,6 +42,6 @@ public class DashboardHeatReductionSlider implements I_InputDefImplementation {
                 (m, gcs) -> HeatReductionIncreaseUtil.heatDemandReduction_pct(List.of(getSingle(gcs))),
                 (m, v, gcs) -> HeatReductionIncreaseUtil.setHeatDemandReduction_pct(m, v, List.of(getSingle(gcs))),
                 null
-        );
+        ).withShown((m, gcs) -> HeatReductionIncreaseUtil.hasHeatDemand(getSingle(gcs)));
     }
 }

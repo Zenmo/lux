@@ -1,23 +1,22 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.engine.EnergyModel;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MainInterfaceInputs {
-    private final ElectricityInputs electricity;
-    private final HeatInputs heat;
-    private final MobilityInputs mobility;
-    private List<InputDef> inputObjects;
+    protected final ElectricityInputs electricity;
+    protected final HeatInputs heat;
+    protected final MobilityInputs mobility;
+    protected final List<InputDef> inputObjects;
 
-    public MainInterfaceInputs(EnergyModel em) {
-        this.electricity = new ElectricityInputs(em);
-        this.heat = new HeatInputs(em);
-        this.mobility = new MobilityInputs(em);
+    public MainInterfaceInputs(ElectricityInputs electricity, HeatInputs heat, MobilityInputs mobility) {
+        this.electricity = electricity;
+        this.heat = heat;
+        this.mobility = mobility;
         List<InputDef> all = new ArrayList<>();
-        all.addAll(this.electricity.getInputObjects());
-        all.addAll(this.heat.getInputObjects());
-        all.addAll(this.mobility.getInputObjects());
+        all.addAll(electricity.getInputObjects());
+        all.addAll(heat.getInputObjects());
+        all.addAll(mobility.getInputObjects());
         this.inputObjects = List.copyOf(all);
     }
 
