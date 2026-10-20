@@ -1517,8 +1517,8 @@ export const LABELS = {
         en: "Use this chart to see in which months and at what time of day the grid is loaded or fed back the most, in one picture. For the exact shape of the load over time, use Profiles, Import/Export.",
     },
     "info.netbelasting.heatmap.read": {
-        nl: "Oranje is afname van het net en blauw is teruglevering. Hoe voller de kleur, hoe dichter bij 100 %; wat bijna niets is, valt weg in de achtergrond. 100 % is de gekozen schaal: Max waarde is de hoogste afname of teruglevering van het jaar, Netcapaciteit is de gecontracteerde afnamecapaciteit (met 'geschat' erbij als dat getal een aanname is) en 5 kW huis, alleen bij één huis, is de aansluiting van een huis. Een vakje met een rode rand komt boven die 100 % uit. De balk onder de grafiek laat zien welke kleur bij welk deel van de schaal hoort. Houd de muis op een vakje voor het getal.",
-        en: "Orange is offtake from the grid and blue is feed-in. The fuller the colour, the closer to 100 %; what is next to nothing fades into the background. 100 % is the chosen scale: Max value is the highest offtake or feed-in of the year, Grid capacity is the contracted offtake capacity (marked 'estimated' when that number is an assumption) and 5 kW home, for a single home only, is the connection of one home. A cell with a red edge goes above that 100 %. The bar under the chart shows which colour goes with which part of the scale. Hover a cell for the number.",
+        nl: "Elk vakje is één uur van de dag in één maand. De kleur toont het hoogste kwartier in dat uur: blauw is afname van het net, geel is teruglevering. Hoe voller de kleur, hoe dichter de waarde bij de gekozen schaal komt. Een kleur die bijna wegvalt in de achtergrond betekent weinig. Rood betekent dat de waarde boven de schaal uitkomt. Met de knoppen boven de grafiek kies je de schaal. Max waarde is de hoogste afname of teruglevering van het jaar. Netcapaciteit is de gecontracteerde afnamecapaciteit; als die niet bekend is, gebruikt het model een schatting. 5 kW huis is de aansluiting van één huis en verschijnt alleen als je één huis hebt gekozen. De balk onder de grafiek laat zien welke kleur bij welke waarde hoort. Ga met de muis over een vakje om de precieze waarde te zien.",
+        en: "Each cell is one hour of the day in one month. Its colour shows the highest quarter hour in that hour: blue is offtake from the grid, yellow is feed-in. The fuller the colour, the closer the value comes to the chosen scale. A colour that almost fades into the background means little. Red means the value goes above the scale. The buttons above the chart choose the scale. Max value is the highest offtake or feed-in of the year. Grid capacity is the contracted offtake capacity; when it is not known, the model uses an estimate. 5 kW home is the connection of one home and only appears when you have chosen one home. The bar under the chart shows which colour goes with which value. Hover a cell to see the exact value.",
     },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van de huidige selectie, van bron naar gebruik, over alle energiedragers.",
@@ -2819,16 +2819,28 @@ export const LABELS = {
         en: "This selection has no quarter-hour series over the year, and without that series there is no grid to fill.",
     },
     "heat.panelTitle": {
-        nl: "Sterkste kwartier per maand en uur",
-        en: "Strongest quarter hour per month and hour",
+        nl: "Piekbelasting per maand en uur van de dag",
+        en: "Peak load per month and hour of the day",
+    },
+    "heat.scaleInText.max": {
+        nl: "de max waarde",
+        en: "the max value",
+    },
+    "heat.scaleInText.netcap": {
+        nl: "de netcapaciteit",
+        en: "the grid capacity",
+    },
+    "heat.scaleInText.huis": {
+        nl: "5 kW huis",
+        en: "the 5 kW home",
     },
     "heat.overScale": {
         nl: "boven {scale}",
         en: "above {scale}",
     },
     "heat.tooltipValue": {
-        nl: "{word}: <b>{kW} kW</b>",
-        en: "{word}: <b>{kW} kW</b>",
+        nl: "{word}: {kW} kW",
+        en: "{word}: {kW} kW",
     },
 
     // --- Chart registry — panel titles and one-line notes (master was lib/results.ts) ---------
@@ -3796,20 +3808,12 @@ export const LABELS = {
         en: "day",
     },
     "heat.tooltipMultiple": {
-        nl: "{x} x {label}{est}",
-        en: "{x} x {label}{est}",
+        nl: "{x} x {scale}",
+        en: "{x} x {scale}",
     },
     "heat.tooltipPercent": {
-        nl: "{pct} % van {label}{est}",
-        en: "{pct} % of {label}{est}",
-    },
-    "heat.estimatedSuffix": {
-        nl: " (geschat)",
-        en: " (estimated)",
-    },
-    "heat.strongestInCell": {
-        nl: "sterkste kwartier in dit vak",
-        en: "strongest quarter-hour in this cell",
+        nl: "{pct} % van {scale}",
+        en: "{pct} % of {scale}",
     },
     "heat.axisHourOfDay": {
         nl: "uur van de dag",

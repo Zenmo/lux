@@ -17,6 +17,13 @@ export const HEAT_SCALE_LABEL: Readonly<Record<HeatScaleId, LabelKey>> = {
     HOUSEHOLD: "heat.scale.huis",
 }
 
+/** The same scale named inside a sentence: "54 % van de netcapaciteit". */
+const HEAT_SCALE_IN_TEXT: Readonly<Record<HeatScaleId, LabelKey>> = {
+    LARGEST_PEAK: "heat.scaleInText.max",
+    GRID_CAPACITY: "heat.scaleInText.netcap",
+    HOUSEHOLD: "heat.scaleInText.huis",
+}
+
 export const heatMonths = (): string[] =>
     Array.from({ length: 12 }, (_, monthIndex) =>
         t(`common.month.full.${monthIndex + 1}` as LabelKey),
@@ -77,14 +84,15 @@ export function heatScalesOf(
     return (heatmap?.scales ?? []).map((scale) => scale.name as HeatScaleId)
 }
 
-/** What the chosen scale treats as 100%, plus whether that number is measured or estimated. */
+/** What the chosen scale treats as 100%. */
 export interface HeatScaleRef {
     readonly id: HeatScaleId
+    /** The name on its button. */
     readonly label: string
+    /** The name inside a sentence, in lower case where the language wants it. */
+    readonly inText: string
     /** The reference value in kW. `null` = this scale can't be filled; a written line shows instead of a grid. */
     readonly ref_kW: number | null
-    /** Is this reference a value the engine reports, or an assumption? */
-    readonly known: boolean
     /** Set when `ref_kW` is null: why this scale can't show anything. */
     readonly blocked: string | null
 }
@@ -92,53 +100,47 @@ export interface HeatScaleRef {
 /** The fields of the results' `netLoad` this chart needs. */
 export interface HeatNetLoad {
     contractedDeliveryCapacity_kW?: number | null
-    deliveryCapacityKnown?: boolean | null
 }
 
 /**
  * The 100% of each scale, as the server sends it: the largest peak and the house's connection on the heatmap,
- * the grid capacity (and whether the engine knows it or estimated it) on the results' net load.
+ * the grid capacity on the results' net load.
  */
 export function heatScaleRef(
     id: HeatScaleId,
     heatmap: ServedHeatmap | null | undefined,
     netLoad: HeatNetLoad | null | undefined,
 ): HeatScaleRef {
-    const label = t(HEAT_SCALE_LABEL[id])
+    const names = {
+        id,
+        label: t(HEAT_SCALE_LABEL[id]),
+        inText: t(HEAT_SCALE_IN_TEXT[id]),
+    }
     if (id === "HOUSEHOLD") {
         return {
-            id,
-            label,
+            ...names,
             ref_kW: heatmap?.householdConnection_kW ?? null,
-            known: true,
             blocked: null,
         }
     }
     if (id === "GRID_CAPACITY") {
         return {
-            id,
-            label,
+            ...names,
             ref_kW: netLoad?.contractedDeliveryCapacity_kW ?? null,
-            known: netLoad?.deliveryCapacityKnown === true,
             blocked: null,
         }
     }
     const largestPeak_kW = heatmap?.largestPeak_kW ?? 0
     return largestPeak_kW > 0
-        ? { id, label, ref_kW: largestPeak_kW, known: true, blocked: null }
-        : {
-              id,
-              label,
-              ref_kW: null,
-              known: false,
-              blocked: t("heat.blocked.allZero"),
-          }
+        ? { ...names, ref_kW: largestPeak_kW, blocked: null }
+        : { ...names, ref_kW: null, blocked: t("heat.blocked.allZero") }
 }
 
-// Colours — two soft hues from the chart palette: offtake in the charts' orange, feed-in in their light
-// blue. A cell's share of the chosen 100 % decides how full the colour is; near zero it fades into the
-// panel, so an empty hour reads as empty instead of as a white block. Orange against light blue is a pair
-// from the colour-blind-safe set the other charts use, and the scale bar under the chart names both.
+// Colours — offtake in the charts' blue, feed-in in the gold that solar output has in the profile charts. A
+// cell's share of the chosen 100 % decides how full the colour is; near zero it fades into the panel, so an
+// empty hour reads as empty instead of as a white block. A cell above the chosen 100 % is filled with the
+// capacity red, whichever way the power flows. Blue against gold is the pair colour-blind readers keep apart
+// best, and the scale bar under the chart names both.
 
 /** How far a cell's colour moves from the panel towards its hue: a trace even near zero, full at 100 %. */
 function heatWeight(share: number): number {
@@ -168,19 +170,19 @@ function mixColour(base: string, hue: string, weight: number): string {
     return `#${channel(0)}${channel(1)}${channel(2)}`
 }
 
-/** The panel and the two hues, read from the theme so the light theme fades into its own panel. */
+/** The panel and the hues, read from the theme so the light theme fades into its own panel. */
 function heatPalette() {
     return {
         panel: cssVar("--lux-surface") || "#1d1d1b",
-        offtake: cssVar("--dv-cat-4") || "#ee7733",
-        feedin: cssVar("--dv-cat-3") || "#33bbee",
+        offtake: cssVar("--dv-cat-2") || "#0077bb",
+        feedin: cssVar("--dv-flow-pv") || "#fcd268",
         overScale: cssVar("--dv-cap") || "#cc3311",
     }
 }
 
 /**
- * The colour of one cell: its hue by sign, as full as its share of [ref_kW]. Anything at or above the
- * reference is the full hue; the chart marks those cells with an edge as well.
+ * The colour of one cell: its hue by sign, as full as its share of [ref_kW], and the capacity red when it
+ * goes above [ref_kW].
  *
  * Returns `null` when there's no reference: no color is the honest answer, not a gray that implies a value.
  */
@@ -192,6 +194,9 @@ export function heatmapColor(
         return null
     }
     const palette = heatPalette()
+    if (Math.abs(value_kW) > ref_kW) {
+        return palette.overScale
+    }
     return mixColour(
         palette.panel,
         value_kW < 0 ? palette.feedin : palette.offtake,
@@ -211,7 +216,7 @@ export function heatScaleSteps(
     )
 }
 
-/** Does any cell go above the chosen 100 %? Those cells get an edge, and the legend a line for it. */
+/** Does any cell go above the chosen 100 %? Those cells are red, and the legend gets a line for it. */
 export function heatHasOverScale(
     grid: HeatGrid | null,
     ref_kW: number | null,
@@ -228,11 +233,17 @@ export function heatHasOverScale(
 
 // ECharts option — native heatmap series.
 
-// --lux-text-xs is the type scale's floor and the whole scale this canvas gets: ECharts cannot read a
-// custom property, so the token is resolved here, and every label in the option below uses it as-is.
+// The chart text is the app's body font at --lux-text-xs, the same two tokens every other chart reads.
+// ECharts cannot read a custom property, so both are resolved here. A real font name matters for the hover
+// window too: it is built from the same font, and a value such as "inherit" made the browser drop the whole
+// rule, so the window fell back to the page's larger text.
 function chartFont(): number {
     const parsed = parseFloat(cssVar("--lux-text-xs") || "")
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 12
+}
+
+function chartFontFamily(): string {
+    return cssVar("--lux-font-body") || "sans-serif"
 }
 
 /**
@@ -280,8 +291,7 @@ function rampStops(ref_kW: number, stopCount = 41): string[] {
  *
  * Each cell's color comes from `heatmapColor` individually, not from ECharts' own color interpolation, so
  * the cells and the scale bar under the chart come from one rule. Each cell is drawn with an edge in the
- * panel's own colour, which leaves a small gap between cells instead of grid lines; a cell above the chosen
- * 100 % gets an edge in the capacity red instead.
+ * panel's own colour, which leaves a small gap between cells instead of grid lines.
  *
  * A `visualMap` is still required, even though it's invisible (`show: false`) and the legend under the
  * grid does the explaining: ECharts throws in development mode if a heatmap series has no visualMap
@@ -294,6 +304,7 @@ function rampStops(ref_kW: number, stopCount = 41): string[] {
 export function netloadHeatmapOption(args: HeatOptionArgs) {
     const { grid, ref } = args
     const fontSize = chartFont()
+    const fontFamily = chartFontFamily()
     const text = cssVar("--lux-text") || "#1d1d1b"
     const faint = cssVar("--lux-text-faint") || "#6a6862"
     const palette = heatPalette()
@@ -304,16 +315,14 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             if (cell.samples === 0) {
                 continue
             } // no data = no cell, no color
-            const overScale =
-                ref.ref_kW != null && Math.abs(cell.value_kW) > ref.ref_kW
             data.push({
                 value: [cell.hour, cell.month, cell.value_kW],
                 itemStyle: {
                     color:
                         heatmapColor(cell.value_kW, ref.ref_kW)
                         ?? "transparent",
-                    borderColor: overScale ? palette.overScale : palette.panel,
-                    borderWidth: overScale ? 1.5 : 1,
+                    borderColor: palette.panel,
+                    borderWidth: 1,
                     borderRadius: 2,
                 },
             })
@@ -322,55 +331,47 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
 
     return {
         animation: false,
-        textStyle: { fontFamily: "inherit", color: text, fontSize },
+        textStyle: { fontFamily, color: text, fontSize },
         grid: { left: GRID_LEFT, right: 4, top: 4, bottom: 36 },
         tooltip: {
+            // The look of every other chart's hover window; `confine` keeps it inside the chart, so a cell at
+            // the edge never pushes it past the card.
             trigger: "item",
+            confine: true,
             backgroundColor: cssVar("--lux-overlay") || "#ffffff",
             borderColor: cssVar("--lux-border-strong") || "#55554f",
-            textStyle: { color: text, fontSize },
+            textStyle: { color: text, fontSize, fontFamily },
             formatter: (params: { value: [number, number, number] }) => {
                 const [hour, month, value] = params.value
-                const percent = ref.ref_kW
-                    ? (Math.abs(value) / ref.ref_kW) * 100
-                    : null
                 const word = t(value < 0 ? "common.feedin" : "common.offtake")
                 const hourRange = `${String(hour).padStart(2, "0")}:00 – ${String((hour + 1) % 24).padStart(2, "0")}:00`
                 const lines = [
-                    `<b>${heatMonths()[month]}</b>, ${hourRange}`,
+                    `${heatMonths()[month]}, ${hourRange}`,
                     tf("heat.tooltipValue", {
-                        word,
+                        word: word.charAt(0).toUpperCase() + word.slice(1),
                         kW: fmtKwNumber(Math.abs(value)),
                     }),
                 ]
-                if (percent != null) {
+                if (ref.ref_kW) {
+                    const percent = (Math.abs(value) / ref.ref_kW) * 100
                     // Against a small scale such as one house's connection a percentage can run high and stop
-                    // being readable; past 1000% a multiple ("40x") reads better for the same number.
-                    const estimatedSuffix = ref.known
-                        ? ""
-                        : t("heat.estimatedSuffix")
+                    // being readable; past 1000% a multiple ("40 x") reads better for the same number.
                     lines.push(
                         percent >= 1000
                             ? tf("heat.tooltipMultiple", {
                                   x: (percent / 100).toLocaleString("nl-NL", {
                                       maximumFractionDigits: 0,
                                   }),
-                                  label: ref.label,
-                                  est: estimatedSuffix,
+                                  scale: ref.inText,
                               })
                             : tf("heat.tooltipPercent", {
                                   pct: percent.toLocaleString("nl-NL", {
-                                      maximumFractionDigits:
-                                          percent >= 100 ? 0 : 1,
+                                      maximumFractionDigits: 0,
                                   }),
-                                  label: ref.label,
-                                  est: estimatedSuffix,
+                                  scale: ref.inText,
                               }),
                     )
                 }
-                lines.push(
-                    `<span style="opacity:.7">${t("heat.strongestInCell")}</span>`,
-                )
                 return lines.join("<br>")
             },
         },

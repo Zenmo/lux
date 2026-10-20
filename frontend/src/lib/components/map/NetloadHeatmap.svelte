@@ -3,15 +3,14 @@
      * NETLOAD HEATMAP — 12 months × 24 hours, behind Energy > Grid load > Heatmap.
      *
      * The cells and the scales a selection is offered come from the server; the colours live in
-     * `../netloadHeatmap.ts`. This component lays out the scale buttons with what 100 % is, the grid, and one
-     * scale bar under it. How to read it is in the chart's info bubble.
+     * `../netloadHeatmap.ts`. This component lays out the scale buttons, the grid, and one scale bar under it.
+     * How to read it is in the chart's info bubble.
      *
      * Colourblind rule: magnitude lives in how full the colour is (near zero it fades into the panel), and
-     * sign in the hue: orange for offtake, light blue for feed-in, a pair from the colour-blind-safe chart
-     * palette. The scale bar names both, and the tooltip spells it out per cell.
+     * sign in the hue: blue for offtake, gold for feed-in, the pair colour-blind readers keep apart best. Red
+     * is only for cells above the scale. The scale bar names all three, and the tooltip spells it out per cell.
      */
     import ChartPanel from "../output/ChartPanel.svelte"
-    import SegmentedControl from "../common/SegmentedControl.svelte"
     import {
         HEAT_SCALE_LABEL,
         heatGridOf,
@@ -67,23 +66,20 @@
             {t("heat.blockedTitle")}
         </p>
     {:else}
-        <div class="hm__scale">
-            <SegmentedControl
-                size="sm"
-                ariaLabel={t("common.scale")}
-                value={scale}
-                onselect={(v) => onscale?.(v as HeatScaleId)}
-                options={scales.map((id) => ({
-                    value: id,
-                    label: t(HEAT_SCALE_LABEL[id]),
-                }))}
-            />
-            {#if ref.ref_kW != null}
-                <span class="hm__ref">
-                    100 % = {fmtCompact(ref.ref_kW)}
-                    {#if !ref.known}({t("common.estimated")}){/if}
-                </span>
-            {/if}
+        <!-- The scales share the full width, one equal button each. -->
+        <div class="hm__scale" role="radiogroup" aria-label={t("common.scale")}>
+            {#each scales as id (id)}
+                <button
+                    type="button"
+                    class="hm__btn"
+                    class:is-on={scale === id}
+                    role="radio"
+                    aria-checked={scale === id}
+                    onclick={() => onscale?.(id)}
+                >
+                    {t(HEAT_SCALE_LABEL[id])}
+                </button>
+            {/each}
         </div>
 
         {#if ref.blocked || ref.ref_kW == null}
@@ -120,7 +116,7 @@
             {#if overScale}
                 <p class="hm__over">
                     <i aria-hidden="true"></i>
-                    {tf("heat.overScale", { scale: ref.label })}
+                    {tf("heat.overScale", { scale: ref.inText })}
                 </p>
             {/if}
         {/if}
@@ -132,18 +128,36 @@
         width: 100%;
     }
 
+    /* The look of the buttons that pick a level elsewhere in the app (the Zonne-ambitie choice): separate
+     buttons of equal width, a thin edge, and the chosen one with the accent edge and a light accent fill. */
     .hm__scale {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px 10px;
-        margin-bottom: 4px;
+        gap: var(--lux-space-1);
+        margin-bottom: 6px;
     }
-    .hm__ref {
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
-        font-variant-numeric: tabular-nums;
+    .hm__btn {
+        flex: 1;
+        min-width: 0;
+        padding: var(--lux-space-1_5) var(--lux-space-2);
+        border: 1px solid var(--lux-border-strong);
+        border-radius: var(--lux-radius-sm);
+        background: var(--lux-surface);
+        font: 600 var(--lux-text-xs) / 1.2 var(--lux-font-body);
+        color: var(--lux-text-muted);
+        cursor: pointer;
+    }
+    .hm__btn:hover {
+        border-color: var(--lux-accent);
+        color: var(--lux-accent);
+    }
+    .hm__btn.is-on {
+        border-color: var(--lux-accent);
+        background: var(--lux-accent-subtle);
+        color: var(--lux-text);
+    }
+    .hm__btn:focus-visible {
+        outline: 2px solid var(--lux-accent);
+        outline-offset: 2px;
     }
 
     .hm__blocked {
@@ -202,11 +216,11 @@
         font-size: var(--lux-text-xs);
         color: var(--lux-text-faint);
     }
-    /* corner-audit: exempt — 10px legend swatch, drawn as an empty cell with the over-scale edge. */
+    /* corner-audit: exempt — 10px legend swatch, the red of a cell above the scale. */
     .hm__over i {
         width: 10px;
         height: 10px;
         border-radius: 2px;
-        box-shadow: inset 0 0 0 1.5px var(--dv-cap);
+        background: var(--dv-cap);
     }
 </style>
