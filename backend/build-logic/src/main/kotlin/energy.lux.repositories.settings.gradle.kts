@@ -1,8 +1,8 @@
-// Repositories for resolving lux dependencies, applied from settings.gradle.kts.
-// Project repos that include this build (composite build) apply it too:
-//     apply(from = "../lux2/backend/gradle/repositories.settings.gradle.kts")
-// The including build resolves lux's transitive dependencies (e.g. uplux) with its own repositories,
-// so a repository declared only in lux's settings.gradle.kts would not be found there.
+// Settings plugin `energy.lux.repositories`: the repositories lux resolves its dependencies from.
+// Applied by lux itself and by every build that includes lux (demo/backend, the project repos), because
+// an including build resolves lux's dependencies (e.g. uplux) with its own repositories. Usage:
+//     pluginManagement { includeBuild("<path to lux2>/backend/build-logic") }
+//     plugins { id("energy.lux.repositories") }
 
 dependencyResolutionManagement {
     repositories {

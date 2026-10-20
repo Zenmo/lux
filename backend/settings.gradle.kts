@@ -1,6 +1,8 @@
 rootProject.name = "lux"
 
 pluginManagement {
+    // energy.lux.repositories, see build-logic/src/main/kotlin/energy.lux.repositories.settings.gradle.kts
+    includeBuild("build-logic")
     repositories {
         google {
             mavenContent {
@@ -15,12 +17,10 @@ pluginManagement {
 }
 
 plugins {
+    id("energy.lux.repositories")
     // To download JDK versions if the developer does not have the right version installed
     id("org.gradle.toolchains.foojay-resolver-convention").version("1.0.0")
 }
-
-// Shared with project repos that include this build, see gradle/repositories.settings.gradle.kts
-apply(from = "gradle/repositories.settings.gradle.kts")
 
 // Default lux packages
 include(":Loader")
