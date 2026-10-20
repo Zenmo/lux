@@ -12,7 +12,6 @@
      */
     import ChartPanel from "../output/ChartPanel.svelte"
     import {
-        HEAT_SCALE_LABEL,
         heatGridOf,
         heatScaleRef,
         heatScaleSteps,
@@ -23,7 +22,7 @@
         type HeatNetLoad,
         type ServedHeatmap,
     } from "../../netloadHeatmap.js"
-    import { t, tf } from "../../i18n/labels.js"
+    import { t } from "../../i18n/labels.js"
     import { themeState } from "../../theme.svelte.js"
 
     let {
@@ -49,7 +48,11 @@
 
     const grid = $derived(heatGridOf(heatmap))
     const ref = $derived(heatScaleRef(scale, heatmap, netLoad))
-    const overScale = $derived(heatHasOverScale(grid, ref.ref_kW))
+    /** Every offered scale with what its 100 % is, for the value under each button's name. */
+    const buttons = $derived(
+        scales.map((id) => heatScaleRef(id, heatmap, netLoad)),
+    )
+    const overScale = $derived(heatHasOverScale(grid, ref))
     // The steps read the theme's colours, so they are worked out again when the theme switches.
     const feedinSteps = $derived(
         themeState.current && [...heatScaleSteps("feedin")].reverse(),
@@ -66,23 +69,32 @@
             {t("heat.blockedTitle")}
         </p>
     {:else}
-        <!-- The scales share the full width, one equal button each. -->
-        <div class="hm__scale" role="radiogroup" aria-label={t("common.scale")}>
-            {#each scales as id (id)}
+        <!-- What the colours are compared with: a label, then one equal button per scale with its name and,
+         under it, what 100 % is. -->
+        <p class="hm__lead" id="hm-scale-lead">{t("heat.scaleLeadIn")}</p>
+        <div
+            class="hm__scale"
+            role="radiogroup"
+            aria-labelledby="hm-scale-lead"
+        >
+            {#each buttons as button (button.id)}
                 <button
                     type="button"
                     class="hm__btn"
-                    class:is-on={scale === id}
+                    class:is-on={scale === button.id}
                     role="radio"
-                    aria-checked={scale === id}
-                    onclick={() => onscale?.(id)}
+                    aria-checked={scale === button.id}
+                    onclick={() => onscale?.(button.id)}
                 >
-                    {t(HEAT_SCALE_LABEL[id])}
+                    {button.label}
+                    {#if button.value}
+                        <span class="hm__value">{button.value}</span>
+                    {/if}
                 </button>
             {/each}
         </div>
 
-        {#if ref.blocked || ref.ref_kW == null}
+        {#if ref.blocked || !ref.offtake || !ref.feedin}
             <p class="hm__blocked" data-testid="netload-heatmap-noscale">
                 {ref.blocked}
             </p>
@@ -93,20 +105,29 @@
                 label={`${t("heat.panelTitle")} ${ref.label}`}
             />
 
-            <!-- One scale bar from the same colour rule as the cells: feed-in on the left, offtake on the right,
-             each as full as its share of 100 %. -->
+            <!-- One scale bar from the same colour rule as the cells: feed-in on the left up to its 100 %, offtake on
+             the right up to its own. The two halves are equally wide, so the 0 line stays in the middle when the
+             two end values differ in length. -->
             <div class="hm__bar" aria-hidden="true">
-                <span class="hm__end">{fmtCompact(ref.ref_kW)}</span>
-                <span class="hm__steps">
-                    {#each feedinSteps as colour, i (i)}
-                        <i style="background:{colour}"></i>
-                    {/each}
-                    <b class="hm__zero"></b>
-                    {#each offtakeSteps as colour, i (i)}
-                        <i style="background:{colour}"></i>
-                    {/each}
+                <span class="hm__half">
+                    <span class="hm__end">{fmtCompact(ref.feedin.ref_kW)}</span>
+                    <span class="hm__steps">
+                        {#each feedinSteps as colour, i (i)}
+                            <i style="background:{colour}"></i>
+                        {/each}
+                    </span>
                 </span>
-                <span class="hm__end">{fmtCompact(ref.ref_kW)}</span>
+                <b class="hm__zero"></b>
+                <span class="hm__half">
+                    <span class="hm__steps">
+                        {#each offtakeSteps as colour, i (i)}
+                            <i style="background:{colour}"></i>
+                        {/each}
+                    </span>
+                    <span class="hm__end">
+                        {fmtCompact(ref.offtake.ref_kW)}
+                    </span>
+                </span>
             </div>
             <div class="hm__words">
                 <span>{t("common.feedin")}</span>
@@ -116,7 +137,7 @@
             {#if overScale}
                 <p class="hm__over">
                     <i aria-hidden="true"></i>
-                    {tf("heat.overScale", { scale: ref.inText })}
+                    {t("heat.overScale")}
                 </p>
             {/if}
         {/if}
@@ -130,6 +151,13 @@
 
     /* The look of the buttons that pick a level elsewhere in the app (the Zonne-ambitie choice): separate
      buttons of equal width, a thin edge, and the chosen one with the accent edge and a light accent fill. */
+    /* The label of the buttons, as the Zonne-ambitie choice has one. */
+    .hm__lead {
+        margin: 0 0 var(--lux-space-1);
+        font-size: var(--lux-text-sm);
+        font-weight: 600;
+        color: var(--lux-text);
+    }
     .hm__scale {
         display: flex;
         gap: var(--lux-space-1);
@@ -155,6 +183,13 @@
         background: var(--lux-accent-subtle);
         color: var(--lux-text);
     }
+    .hm__value {
+        display: block;
+        margin-top: 2px;
+        font-weight: 400;
+        color: var(--lux-text-faint);
+        font-variant-numeric: tabular-nums;
+    }
     .hm__btn:focus-visible {
         outline: 2px solid var(--lux-accent);
         outline-offset: 2px;
@@ -171,10 +206,17 @@
     }
 
     .hm__bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 3px;
+        margin-top: 2px;
+    }
+    .hm__half {
         display: flex;
         align-items: center;
         gap: 6px;
-        margin-top: 2px;
+        min-width: 0;
     }
     .hm__end {
         font-size: var(--lux-text-xs);
@@ -198,7 +240,6 @@
     .hm__zero {
         width: 1px;
         height: 12px;
-        margin: 0 2px;
         background: var(--lux-text-faint);
     }
     /* Three columns, so the 0 stands under the middle line of the bar whatever the length of the two words. */

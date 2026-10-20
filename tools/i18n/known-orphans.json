@@ -296,6 +296,12 @@
         "map.legend.selectionRing",
         "map.legend.selectionRingNote"
       ]
+    },
+    {
+      "reason": "The heatmap's scale buttons now take their name from the visible label above them. Open pull requests still read this row in the older version of that block, so it stays until they are merged; then it can be deleted.",
+      "keys": [
+        "common.scale"
+      ]
     }
   ]
 }

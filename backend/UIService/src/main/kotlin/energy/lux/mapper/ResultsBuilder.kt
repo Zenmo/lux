@@ -107,7 +107,13 @@ class ResultsBuilder {
         netLoad: NetLoadGrowthPotentialDto?,
         household: Boolean = false,
     ): NetLoadHeatmap =
-        NetLoadHeatmapChart.of(balance?.timeSeries_kW, timeStep_h, netLoad?.contractedDeliveryCapacity_kW, household)
+        NetLoadHeatmapChart.of(
+            balance?.timeSeries_kW,
+            timeStep_h,
+            netLoad?.contractedDeliveryCapacity_kW,
+            netLoad?.contractedFeedinCapacity_kW,
+            household,
+        )
 
     fun nodeNetLoadHeatmap(gridNode: GridNode, timeStep_h: Double, netLoad: NetLoadGrowthPotentialDto?): NetLoadHeatmap =
         netLoadHeatmap(nodeBalanceAccumulator(gridNode), timeStep_h, netLoad)

@@ -14,8 +14,9 @@ import java.util.List;
  * The months have fixed lengths without a leap day, so a year of quarter hours fills the grid exactly. A run
  * shorter than a year leaves the cells after its end empty. Worked out on every request, nothing is kept.
  *
- * It also decides which scales the selection is offered: the largest peak always, the grid capacity when the
- * selection has one, and the connection of one house only when the selection is one house.
+ * It also decides which scales the selection is offered: the largest peak always, the grid limits when the
+ * selection has an offtake limit or a feed-in limit, and the connection of one house only when the selection
+ * is one house.
  */
 public final class NetLoadHeatmapChart {
     private static final int[] DAYS_IN_MONTH = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -27,6 +28,7 @@ public final class NetLoadHeatmapChart {
             double[] balance_kW,
             double timeStep_h,
             Double deliveryCapacity_kW,
+            Double feedinCapacity_kW,
             boolean household
     ) {
         if (balance_kW == null) {
@@ -63,18 +65,22 @@ public final class NetLoadHeatmapChart {
                 );
             }
         }
-        return new NetLoadHeatmap(cells, samplesExpected, scales(deliveryCapacity_kW, household));
+        return new NetLoadHeatmap(cells, samplesExpected, scales(deliveryCapacity_kW, feedinCapacity_kW, household));
     }
 
-    private static NetLoadHeatmapScale[] scales(Double deliveryCapacity_kW, boolean household) {
+    private static NetLoadHeatmapScale[] scales(Double deliveryCapacity_kW, Double feedinCapacity_kW, boolean household) {
         List<NetLoadHeatmapScale> scales = new ArrayList<>();
         scales.add(NetLoadHeatmapScale.LARGEST_PEAK);
-        if (deliveryCapacity_kW != null && Double.isFinite(deliveryCapacity_kW) && deliveryCapacity_kW > 0) {
+        if (isLimit(deliveryCapacity_kW) || isLimit(feedinCapacity_kW)) {
             scales.add(NetLoadHeatmapScale.GRID_CAPACITY);
         }
         if (household) {
             scales.add(NetLoadHeatmapScale.HOUSEHOLD);
         }
         return scales.toArray(new NetLoadHeatmapScale[0]);
+    }
+
+    private static boolean isLimit(Double capacity_kW) {
+        return capacity_kW != null && Double.isFinite(capacity_kW) && capacity_kW > 0;
     }
 }

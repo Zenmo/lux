@@ -1517,8 +1517,8 @@ export const LABELS = {
         en: "Use this chart to see in which months and at what time of day the grid is loaded or fed back the most, in one picture. For the exact shape of the load over time, use Profiles, Import/Export.",
     },
     "info.netbelasting.heatmap.read": {
-        nl: "Elk vakje is één uur van de dag in één maand. De kleur toont het hoogste kwartier in dat uur: blauw is afname van het net, geel is teruglevering. Hoe voller de kleur, hoe dichter de waarde bij de gekozen schaal komt. Een kleur die bijna wegvalt in de achtergrond betekent weinig. Rood betekent dat de waarde boven de schaal uitkomt. Met de knoppen boven de grafiek kies je de schaal. Max waarde is de hoogste afname of teruglevering van het jaar. Netcapaciteit is de gecontracteerde afnamecapaciteit; als die niet bekend is, gebruikt het model een schatting. 5 kW huis is de aansluiting van één huis en verschijnt alleen als je één huis hebt gekozen. De balk onder de grafiek laat zien welke kleur bij welke waarde hoort. Ga met de muis over een vakje om de precieze waarde te zien.",
-        en: "Each cell is one hour of the day in one month. Its colour shows the highest quarter hour in that hour: blue is offtake from the grid, yellow is feed-in. The fuller the colour, the closer the value comes to the chosen scale. A colour that almost fades into the background means little. Red means the value goes above the scale. The buttons above the chart choose the scale. Max value is the highest offtake or feed-in of the year. Grid capacity is the contracted offtake capacity; when it is not known, the model uses an estimate. 5 kW home is the connection of one home and only appears when you have chosen one home. The bar under the chart shows which colour goes with which value. Hover a cell to see the exact value.",
+        nl: "Elk vakje is één uur van de dag in één maand. De kleur toont het hoogste kwartier in dat uur: blauw is afname van het net, geel is teruglevering. Hoe voller de kleur, hoe dichter de waarde bij 100 % komt. Een kleur die bijna wegvalt in de achtergrond betekent weinig. Rood betekent dat de waarde boven de limiet uitkomt. Met de knoppen boven de grafiek kies je waar de kleur mee vergeleken wordt; onder elke naam staat wat 100 % is. Hoogste piek is de hoogste afname of teruglevering van het jaar. Bij Netlimieten wordt afname vergeleken met de afnamelimiet en teruglevering met de terugleverlimiet; als een limiet niet bekend is, gebruikt het model een schatting. Huisaansluiting is de aansluiting van één huis en verschijnt alleen als je één huis hebt gekozen. De balk onder de grafiek laat zien welke kleur bij welke waarde hoort. Ga met de muis over een vakje om de precieze waarde te zien.",
+        en: "Each cell is one hour of the day in one month. Its colour shows the highest quarter hour in that hour: blue is offtake from the grid, yellow is feed-in. The fuller the colour, the closer the value comes to 100 %. A colour that almost fades into the background means little. Red means the value goes above the limit. The buttons above the chart choose what the colour is compared with; under each name is what 100 % is. Highest peak is the highest offtake or feed-in of the year. With Grid limits, offtake is compared with the offtake limit and feed-in with the feed-in limit; when a limit is not known, the model uses an estimate. Home connection is the connection of one home and only appears when you have chosen one home. The bar under the chart shows which colour goes with which value. Hover a cell to see the exact value.",
     },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van de huidige selectie, van bron naar gebruik, over alle energiedragers.",
@@ -2799,16 +2799,16 @@ export const LABELS = {
 
     // --- Netbelasting heatmap — scale pills, provenance lines, legend bands ------------------
     "heat.scale.max": {
-        nl: "Max waarde",
-        en: "Max value",
+        nl: "Hoogste piek",
+        en: "Highest peak",
     },
     "heat.scale.netcap": {
-        nl: "Netcapaciteit",
-        en: "Grid capacity",
+        nl: "Netlimieten",
+        en: "Grid limits",
     },
     "heat.scale.huis": {
-        nl: "5 kW huis",
-        en: "5 kW home",
+        nl: "Huisaansluiting",
+        en: "Home connection",
     },
     "heat.blocked.allZero": {
         nl: "De reeks is overal nul, dus er is geen grootste waarde om op te schalen.",
@@ -2823,20 +2823,28 @@ export const LABELS = {
         en: "Peak load per month and hour of the day",
     },
     "heat.scaleInText.max": {
-        nl: "de max waarde",
-        en: "the max value",
+        nl: "de hoogste piek",
+        en: "the highest peak",
     },
-    "heat.scaleInText.netcap": {
-        nl: "de netcapaciteit",
-        en: "the grid capacity",
+    "heat.scaleLeadIn": {
+        nl: "Kleur ten opzichte van",
+        en: "Colour relative to",
+    },
+    "heat.scaleInText.offtakeLimit": {
+        nl: "de afnamelimiet",
+        en: "the offtake limit",
+    },
+    "heat.scaleInText.feedinLimit": {
+        nl: "de terugleverlimiet",
+        en: "the feed-in limit",
     },
     "heat.scaleInText.huis": {
-        nl: "5 kW huis",
-        en: "the 5 kW home",
+        nl: "de huisaansluiting",
+        en: "the home connection",
     },
     "heat.overScale": {
-        nl: "boven {scale}",
-        en: "above {scale}",
+        nl: "Boven de limiet",
+        en: "Above the limit",
     },
     "heat.tooltipValue": {
         nl: "{word}: {kW} kW",

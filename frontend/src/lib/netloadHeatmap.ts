@@ -17,13 +17,6 @@ export const HEAT_SCALE_LABEL: Readonly<Record<HeatScaleId, LabelKey>> = {
     HOUSEHOLD: "heat.scale.huis",
 }
 
-/** The same scale named inside a sentence: "54 % van de netcapaciteit". */
-const HEAT_SCALE_IN_TEXT: Readonly<Record<HeatScaleId, LabelKey>> = {
-    LARGEST_PEAK: "heat.scaleInText.max",
-    GRID_CAPACITY: "heat.scaleInText.netcap",
-    HOUSEHOLD: "heat.scaleInText.huis",
-}
-
 export const heatMonths = (): string[] =>
     Array.from({ length: 12 }, (_, monthIndex) =>
         t(`common.month.full.${monthIndex + 1}` as LabelKey),
@@ -84,56 +77,125 @@ export function heatScalesOf(
     return (heatmap?.scales ?? []).map((scale) => scale.name as HeatScaleId)
 }
 
-/** What the chosen scale treats as 100%. */
+/** What 100 % is for one direction of the flow. */
+export interface HeatScaleSide {
+    readonly ref_kW: number
+    /** Its name inside a sentence: "54 % van de terugleverlimiet". */
+    readonly inText: string
+    /** False when this direction has no limit of its own and borrows the other one: then nothing is above it. */
+    readonly canExceed: boolean
+}
+
+/** What the chosen scale treats as 100 %, for offtake and for feed-in. */
 export interface HeatScaleRef {
     readonly id: HeatScaleId
     /** The name on its button. */
     readonly label: string
-    /** The name inside a sentence, in lower case where the language wants it. */
-    readonly inText: string
-    /** The reference value in kW. `null` = this scale can't be filled; a written line shows instead of a grid. */
-    readonly ref_kW: number | null
-    /** Set when `ref_kW` is null: why this scale can't show anything. */
+    /** The value under the name on its button: one value, or feed-in · offtake when they differ. */
+    readonly value: string
+    /** Null when this scale can't be filled; a written line shows instead of a grid. */
+    readonly offtake: HeatScaleSide | null
+    readonly feedin: HeatScaleSide | null
+    /** Set when the sides are null: why this scale can't show anything. */
     readonly blocked: string | null
 }
 
 /** The fields of the results' `netLoad` this chart needs. */
 export interface HeatNetLoad {
     contractedDeliveryCapacity_kW?: number | null
+    contractedFeedinCapacity_kW?: number | null
 }
 
+const isLimit = (value_kW: number | null | undefined): value_kW is number =>
+    value_kW != null && Number.isFinite(value_kW) && value_kW > 0
+
 /**
- * The 100% of each scale, as the server sends it: the largest peak and the house's connection on the heatmap,
- * the grid capacity on the results' net load.
+ * The 100 % of each scale, as the server sends it: the largest peak and the house's connection on the
+ * heatmap, the offtake and feed-in limits on the results' net load. On the limits each direction is compared
+ * with its own limit; a direction without one is drawn against the other limit and is never above it.
  */
 export function heatScaleRef(
     id: HeatScaleId,
     heatmap: ServedHeatmap | null | undefined,
     netLoad: HeatNetLoad | null | undefined,
 ): HeatScaleRef {
-    const names = {
-        id,
-        label: t(HEAT_SCALE_LABEL[id]),
-        inText: t(HEAT_SCALE_IN_TEXT[id]),
+    const label = t(HEAT_SCALE_LABEL[id])
+    const both = (ref_kW: number, inText: string): HeatScaleRef => {
+        const side = { ref_kW, inText, canExceed: true }
+        return {
+            id,
+            label,
+            value: fmtCompact(ref_kW),
+            offtake: side,
+            feedin: side,
+            blocked: null,
+        }
     }
     if (id === "HOUSEHOLD") {
-        return {
-            ...names,
-            ref_kW: heatmap?.householdConnection_kW ?? null,
-            blocked: null,
-        }
+        return both(
+            heatmap?.householdConnection_kW ?? 5,
+            t("heat.scaleInText.huis"),
+        )
     }
     if (id === "GRID_CAPACITY") {
-        return {
-            ...names,
-            ref_kW: netLoad?.contractedDeliveryCapacity_kW ?? null,
-            blocked: null,
+        const offtakeLimit = netLoad?.contractedDeliveryCapacity_kW
+        const feedinLimit = netLoad?.contractedFeedinCapacity_kW
+        const offtakeSide = isLimit(offtakeLimit)
+            ? {
+                  ref_kW: offtakeLimit,
+                  inText: t("heat.scaleInText.offtakeLimit"),
+                  canExceed: true,
+              }
+            : null
+        const feedinSide = isLimit(feedinLimit)
+            ? {
+                  ref_kW: feedinLimit,
+                  inText: t("heat.scaleInText.feedinLimit"),
+                  canExceed: true,
+              }
+            : null
+        const offtake =
+            offtakeSide ?? (feedinSide && { ...feedinSide, canExceed: false })
+        const feedin =
+            feedinSide ?? (offtakeSide && { ...offtakeSide, canExceed: false })
+        if (!offtake || !feedin) {
+            return {
+                id,
+                label,
+                value: "",
+                offtake: null,
+                feedin: null,
+                blocked: t("heat.blocked.allZero"),
+            }
         }
+        // The order of the scale bar under the chart: feed-in on the left, offtake on the right.
+        const value =
+            offtakeSide
+            && feedinSide
+            && offtakeSide.ref_kW !== feedinSide.ref_kW
+                ? `${fmtCompact(feedinSide.ref_kW)} · ${fmtCompact(offtakeSide.ref_kW)}`
+                : fmtCompact((offtakeSide ?? feedinSide)!.ref_kW)
+        return { id, label, value, offtake, feedin, blocked: null }
     }
     const largestPeak_kW = heatmap?.largestPeak_kW ?? 0
     return largestPeak_kW > 0
-        ? { ...names, ref_kW: largestPeak_kW, blocked: null }
-        : { ...names, ref_kW: null, blocked: t("heat.blocked.allZero") }
+        ? both(largestPeak_kW, t("heat.scaleInText.max"))
+        : {
+              id,
+              label,
+              value: "",
+              offtake: null,
+              feedin: null,
+              blocked: t("heat.blocked.allZero"),
+          }
+}
+
+/** The side of the scale a cell belongs to, by the direction of its flow. */
+export function heatSideOf(
+    ref: HeatScaleRef,
+    value_kW: number,
+): HeatScaleSide | null {
+    return value_kW < 0 ? ref.feedin : ref.offtake
 }
 
 // Colours — offtake in the charts' blue, feed-in in the gold that solar output has in the profile charts. A
@@ -198,26 +260,27 @@ function heatPalette() {
 }
 
 /**
- * The colour of one cell: its hue by sign, as full as its share of [ref_kW], and the capacity red when it
- * goes above [ref_kW].
+ * The colour of one cell: its hue by sign, as full as its share of the 100 % of its direction, and the
+ * capacity red when it goes above a limit of its own.
  *
  * Returns `null` when there's no reference: no color is the honest answer, not a gray that implies a value.
  */
 export function heatmapColor(
     value_kW: number,
-    ref_kW: number | null,
+    ref: HeatScaleRef,
 ): string | null {
-    if (ref_kW == null || !(ref_kW > 0) || !Number.isFinite(value_kW)) {
+    const side = heatSideOf(ref, value_kW)
+    if (!side || !(side.ref_kW > 0) || !Number.isFinite(value_kW)) {
         return null
     }
     const palette = heatPalette()
-    if (Math.abs(value_kW) > ref_kW) {
+    if (side.canExceed && Math.abs(value_kW) > side.ref_kW) {
         return palette.overScale
     }
     return mixColour(
         palette.panel,
         value_kW < 0 ? palette.feedin : palette.offtake,
-        heatWeight(Math.abs(value_kW) / ref_kW),
+        heatWeight(Math.abs(value_kW) / side.ref_kW),
     )
 }
 
@@ -233,18 +296,23 @@ export function heatScaleSteps(
     )
 }
 
-/** Does any cell go above the chosen 100 %? Those cells are red, and the legend gets a line for it. */
+/** Does any cell go above a limit of its own? Those cells are red, and the legend gets a line for it. */
 export function heatHasOverScale(
     grid: HeatGrid | null,
-    ref_kW: number | null,
+    ref: HeatScaleRef,
 ): boolean {
-    if (!grid || ref_kW == null || !(ref_kW > 0)) {
+    if (!grid) {
         return false
     }
     return grid.cells.some((row) =>
-        row.some(
-            (cell) => cell.samples > 0 && Math.abs(cell.value_kW) > ref_kW,
-        ),
+        row.some((cell) => {
+            const side = heatSideOf(ref, cell.value_kW)
+            return (
+                cell.samples > 0
+                && !!side?.canExceed
+                && Math.abs(cell.value_kW) > side.ref_kW
+            )
+        }),
     )
 }
 
@@ -291,14 +359,19 @@ export interface HeatOptionArgs {
 const GRID_LEFT = 34
 
 /**
- * A color list along the real ramp, from -reference (left) to +reference (right), for the `visualMap`
- * below. Used only as a fallback path; individual cells get their color from `heatmapColor`.
+ * A color list along the real ramp, from the feed-in 100 % (left) to the offtake 100 % (right), for the
+ * `visualMap` below. Used only as a fallback path; individual cells get their color from `heatmapColor`.
  */
-function rampStops(ref_kW: number, stopCount = 41): string[] {
+function rampStops(
+    ref: HeatScaleRef,
+    min_kW: number,
+    max_kW: number,
+    stopCount = 41,
+): string[] {
     const out: string[] = []
     for (let i = 0; i < stopCount; i++) {
-        const value = -ref_kW + (2 * ref_kW * i) / (stopCount - 1)
-        out.push(heatmapColor(value, ref_kW) ?? "#ffffff")
+        const value = min_kW + ((max_kW - min_kW) * i) / (stopCount - 1)
+        out.push(heatmapColor(value, ref) ?? "#ffffff")
     }
     return out
 }
@@ -335,9 +408,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             data.push({
                 value: [cell.hour, cell.month, cell.value_kW],
                 itemStyle: {
-                    color:
-                        heatmapColor(cell.value_kW, ref.ref_kW)
-                        ?? "transparent",
+                    color: heatmapColor(cell.value_kW, ref) ?? "transparent",
                     borderColor: palette.panel,
                     borderWidth: 1,
                     borderRadius: 2,
@@ -369,8 +440,9 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
                         kW: fmtKwNumber(Math.abs(value)),
                     }),
                 ]
-                if (ref.ref_kW) {
-                    const percent = (Math.abs(value) / ref.ref_kW) * 100
+                const side = heatSideOf(ref, value)
+                if (side) {
+                    const percent = (Math.abs(value) / side.ref_kW) * 100
                     // Against a small scale such as one house's connection a percentage can run high and stop
                     // being readable; past 1000% a multiple ("40 x") reads better for the same number.
                     lines.push(
@@ -379,13 +451,13 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
                                   x: (percent / 100).toLocaleString("nl-NL", {
                                       maximumFractionDigits: 0,
                                   }),
-                                  scale: ref.inText,
+                                  scale: side.inText,
                               })
                             : tf("heat.tooltipPercent", {
                                   pct: percent.toLocaleString("nl-NL", {
                                       maximumFractionDigits: 0,
                                   }),
-                                  scale: ref.inText,
+                                  scale: side.inText,
                               }),
                     )
                 }
@@ -421,9 +493,15 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             type: "continuous",
             seriesIndex: 0,
             dimension: 2,
-            min: -(ref.ref_kW ?? 1),
-            max: ref.ref_kW ?? 1,
-            inRange: { color: rampStops(ref.ref_kW ?? 1) },
+            min: -(ref.feedin?.ref_kW ?? 1),
+            max: ref.offtake?.ref_kW ?? 1,
+            inRange: {
+                color: rampStops(
+                    ref,
+                    -(ref.feedin?.ref_kW ?? 1),
+                    ref.offtake?.ref_kW ?? 1,
+                ),
+            },
         },
         series: [
             {

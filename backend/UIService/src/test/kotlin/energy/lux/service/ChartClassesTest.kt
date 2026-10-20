@@ -134,7 +134,7 @@ class ChartClassesTest {
         val balance_kW = DoubleArray(8760 * 4) { if (it == 4 * 13) -40.0 else 1.0 }
         balance_kW[4 * 24 * 40 + 4 * 18] = 25.0
 
-        val heatmap = NetLoadHeatmapChart.of(balance_kW, 0.25, null, false)
+        val heatmap = NetLoadHeatmapChart.of(balance_kW, 0.25, null, null, false)
 
         assertEquals(12 * 24, heatmap.cells.size)
         assertEquals(40.0, heatmap.largestPeak_kW)
@@ -148,20 +148,21 @@ class ChartClassesTest {
     }
 
     @Test
-    fun theHeatmapOffersTheGridCapacityWhenThereIsOneAndTheHouseScaleOnlyForAHouse() {
+    fun theHeatmapOffersTheGridLimitsWhenThereIsOneAndTheHouseScaleOnlyForAHouse() {
         val balance_kW = DoubleArray(8760 * 4) { 2.0 }
-        fun scales(capacity_kW: Double?, household: Boolean) =
-            NetLoadHeatmapChart.of(balance_kW, 0.25, capacity_kW, household).scales.toList()
+        fun scales(offtakeLimit_kW: Double?, feedinLimit_kW: Double?, household: Boolean) =
+            NetLoadHeatmapChart.of(balance_kW, 0.25, offtakeLimit_kW, feedinLimit_kW, household).scales.toList()
+        val withLimits = listOf(NetLoadHeatmapScale.LARGEST_PEAK, NetLoadHeatmapScale.GRID_CAPACITY)
 
-        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK), scales(null, false))
-        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK), scales(0.0, false))
-        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK, NetLoadHeatmapScale.GRID_CAPACITY), scales(17.0, false))
-        assertEquals(
-            listOf(NetLoadHeatmapScale.LARGEST_PEAK, NetLoadHeatmapScale.GRID_CAPACITY, NetLoadHeatmapScale.HOUSEHOLD),
-            scales(17.0, true),
-        )
-        assertEquals(5.0, NetLoadHeatmapChart.of(balance_kW, 0.25, null, true).householdConnection_kW)
-        assertTrue(NetLoadHeatmapChart.of(null, 0.25, 17.0, true).scales.isEmpty())
+        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK), scales(null, null, false))
+        assertEquals(listOf(NetLoadHeatmapScale.LARGEST_PEAK), scales(0.0, 0.0, false))
+        assertEquals(withLimits, scales(17.0, 17.0, false))
+        // A solar or wind park has a feed-in limit only.
+        assertEquals(withLimits, scales(0.0, 4600.0, false))
+        assertEquals(withLimits, scales(175.0, 100.0, false))
+        assertEquals(withLimits + NetLoadHeatmapScale.HOUSEHOLD, scales(17.0, 17.0, true))
+        assertEquals(5.0, NetLoadHeatmapChart.of(balance_kW, 0.25, null, null, true).householdConnection_kW)
+        assertTrue(NetLoadHeatmapChart.of(null, 0.25, 17.0, 17.0, true).scales.isEmpty())
     }
 
     @Test
