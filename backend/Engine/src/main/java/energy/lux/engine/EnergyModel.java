@@ -280,13 +280,6 @@ public class EnergyModel extends Agent {
         Neighborhoods.remove(__e);
     }
 
-    public double // RECONSTRUCTED dangling ref: sim timestep (h); verify vs 8.9.9.
-    // RECONSTRUCTED dangling ref: sim timestep (h); verify vs 8.9.9.
-    p_timeStep_h = 0.25;
-    // PHASE2: default 0.25 (AnyLogic param default) so the field initializer acc_totalDLRfactor_f =
-    // new ZeroAccumulator(true, p_timeStep_h, 8760) does not throw on resolution 0.0. DLR is dead
-    // code
-    // (commented out); the run uses p_timeParameters.getTimeStep_h(), not this field.
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
     public J_ProfilePointer pp_windProduction_fr;
@@ -334,7 +327,7 @@ public class EnergyModel extends Agent {
     public double v_currentDLRfactor_fr = 1.0;
     public double v_minDLRfactor_fr = 2;
     public double v_maxDLRfactor_fr = 1;
-    public ZeroAccumulator acc_totalDLRfactor_f = new ZeroAccumulator(true, p_timeStep_h, 8760);
+    public ZeroAccumulator acc_totalDLRfactor_f = new ZeroAccumulator(true, 0.25, 8760);
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
     public J_ProfilePointer pp_PVProduction35DegSouth_fr;
