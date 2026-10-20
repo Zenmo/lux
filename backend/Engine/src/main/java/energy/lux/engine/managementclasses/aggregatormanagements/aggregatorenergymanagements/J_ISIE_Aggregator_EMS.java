@@ -8,6 +8,8 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_TimeParameters;
@@ -73,10 +75,35 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private double PRICE_SPREAD_THRESHOLD_EURPMWH = 10.0;
     private boolean SEPERATE_MARKET_AND_CONGESTION = true;
 
+    // V2G, for the EVs whose charging management has it active. Placeholders until the project settles them.
+    // The target an EV leaves with is its trip need, the tracker's 10 kWh buffer included, or this share of its
+    // battery when that is more.
+    private double V2G_MINIMUM_SOC_FR = 0.2;
+    private double V2G_MINIMUM_DEPARTURE_SOC_FR = 0.0;
+    // How many timesteps before a departure its target must be met already. None needed while J_V2GDay plans
+    // exactly the timesteps the setpoints are carried out in; on the ISIE year no departure misses its target.
+    private int V2G_DEPARTURE_MARGIN_TIMESTEPS = 0;
+    // How far ahead the charging a V2G EV needs is worked out, so that an EV that will hardly be home charges for
+    // that beforehand. Some ISIE EVs chain trips of several days with stays of minutes for more than a week, which
+    // a lookahead of one week left them short on. Only today is scheduled.
+    private double V2G_LOOKAHEAD_H = 336.0;
+    private double NATIONAL_V2G_POWER_GW = 10.0;
+    // Wear of the EV battery: a spread below this is not worth a cycle.
+    private double V2G_PRICE_SPREAD_THRESHOLD_EURPMWH = 50.0;
+    // A departure counts as below its target when it misses it by more than this.
+    private static final double V2G_DEPARTURE_TOLERANCE_KWH = 0.01;
+
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
     private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the (24 hour) battery profile. Supports only one battery per GC.
     private Map<String, double[]> batteryProfilesMap = new HashMap<String, double[]>();
+    // GridConnection ID to the floor of its V2G EV, which a discharge setpoint may not take it below.
+    private Map<String, double[]> v2gFloorsMap = new HashMap<String, double[]>();
+    // GridConnection ID to the departures of its V2G EV that are still to be checked, in order.
+    private Map<String, Deque<DepartureCheck>> v2gDepartureChecksMap = new HashMap<String, Deque<DepartureCheck>>();
+    // Since the start of the last rapid run.
+    private int v2gDeparturesChecked = 0;
+    private int v2gDeparturesBelowTarget = 0;
 
     private static final long SCHEDULE_SEED = 20260916L;
     private Random scheduleRandom = new Random(SCHEDULE_SEED);
@@ -85,6 +112,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private Random scheduleRandomStored;
     private Map<String, double[]> evProfilesMapStored;
     private Map<String, double[]> batteryProfilesMapStored;
+    private Map<String, double[]> v2gFloorsMapStored;
+    private Map<String, Deque<DepartureCheck>> v2gDepartureChecksMapStored;
 
     /**
      * Empty constructor for serialization
@@ -119,6 +148,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             Map<String, double[]> gridConnectionLoads_kW
     ) {}
 
+    /**
+     * A planned departure of a V2G EV: the last timestep it is plugged in, and the state of charge it should
+     * leave with. That is its target, or less when the plan itself could not reach it.
+     */
+    private record DepartureCheck(int lastTimeStep, double requiredSOC_kWh) {}
+
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
     }
@@ -134,14 +169,17 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      * them in that first timestep (with powerFraction 0 by default).
      */
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
+        // Before a new schedule replaces the departures still to be checked.
+        this.checkV2GDepartures(timeVariables);
+
         double timeAtStartForecast_h;
         if (timeVariables.getT_h() == 0.0) {
             timeAtStartForecast_h = 0.0;
-            this.evProfilesMap.clear();
+            this.clearEVSchedules();
             this.createFlexAssetSchedules(timeAtStartForecast_h);
         } else if (DoubleCompare.equals(timeVariables.getTimeOfDay_h(), 24.0 - this.timeParameters.getTimeStep_h())) {
             timeAtStartForecast_h = timeVariables.getT_h() + this.timeParameters.getTimeStep_h();
-            this.evProfilesMap.clear();
+            this.clearEVSchedules();
             this.createFlexAssetSchedules(timeAtStartForecast_h);
         }
 
@@ -156,8 +194,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     if (chargePoint.getCurrentActiveChargingRequests().size() > 0) {
                         I_ChargingRequest chargingRequest = chargePoint.getCurrentActiveChargingRequests().get(0);
                         double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
+                        double setpoint_kW = evProfile_kW[timeStepOfToday];
+                        if (setpoint_kW < 0) {
+                            setpoint_kW = this.limitDischargeToFloor(gc, chargingRequest, setpoint_kW, timeStepOfToday);
+                        }
                         Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
-                        chargingSetpoints.put(chargingRequest, evProfile_kW[timeStepOfToday]);
+                        chargingSetpoints.put(chargingRequest, setpoint_kW);
                         chargingManagement.setChargingSetpoints(chargingSetpoints);
                     }
                 }
@@ -171,6 +213,81 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 }
             }
         }
+    }
+
+    private void clearEVSchedules() {
+        this.evProfilesMap.clear();
+        this.v2gFloorsMap.clear();
+        this.v2gDepartureChecksMap.clear();
+    }
+
+    /**
+     * The safety net under the plan: a discharge never takes the EV below the floor of this timestep, measured on
+     * the state of charge it actually has. The plan already keeps to the floor; this catches a plan that runs a
+     * timestep off, or a state of charge that drifted from it. Charging is never changed here.
+     */
+    private double limitDischargeToFloor(
+            GridConnection gc,
+            I_ChargingRequest chargingRequest,
+            double setpoint_kW,
+            int timeStepOfToday
+    ) {
+        double[] floor_kWh = this.v2gFloorsMap.get(gc.p_gridConnectionID);
+        if (floor_kWh == null) {
+            throw new IllegalStateException(String.format(
+                    "Grid connection %s has a discharge setpoint but no V2G floor",
+                    gc.p_gridConnectionID
+            ));
+        }
+        double lowestSetpoint_kW =
+                (floor_kWh[timeStepOfToday] - chargingRequest.getCurrentSOC_kWh()) / this.timeParameters.getTimeStep_h();
+        return min(0, max(setpoint_kW, lowestSetpoint_kW));
+    }
+
+    /**
+     * Counts every planned departure of a V2G EV that leaves below what it should have. A departure is checked
+     * after the timestep the EV leaves in has run, while the EV is away: the state of charge does not change
+     * during a trip until the EV comes home. A trip that starts and ends within one timestep is never seen away;
+     * its check is dropped rather than made at the next departure, after that trip's energy is gone.
+     */
+    private void checkV2GDepartures(J_TimeVariables timeVariables) {
+        int timeStepJustRun = roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h());
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            Deque<DepartureCheck> departureChecks = this.v2gDepartureChecksMap.get(gc.p_gridConnectionID);
+            if (departureChecks == null) {
+                continue;
+            }
+            DepartureCheck latestDeparture = null;
+            while (!departureChecks.isEmpty() && departureChecks.peekFirst().lastTimeStep() + 1 <= timeStepJustRun) {
+                latestDeparture = departureChecks.pollFirst();
+            }
+            J_EAEV ev = gc.c_electricVehicles.get(0);
+            if (latestDeparture != null && !ev.getAvailability()) {
+                this.checkDeparture(gc, ev, latestDeparture, timeVariables.getT_h());
+            }
+        }
+    }
+
+    private void checkDeparture(GridConnection gc, J_EAEV ev, DepartureCheck departureCheck, double time_h) {
+        this.v2gDeparturesChecked++;
+        if (ev.getCurrentSOC_kWh() < departureCheck.requiredSOC_kWh() - V2G_DEPARTURE_TOLERANCE_KWH) {
+            this.v2gDeparturesBelowTarget++;
+            traceln(
+                    "V2G EV of grid connection %s left by hour %s with %s kWh, below the %s kWh it should have",
+                    gc.p_gridConnectionID,
+                    time_h,
+                    roundToDecimal(ev.getCurrentSOC_kWh(), 2),
+                    roundToDecimal(departureCheck.requiredSOC_kWh(), 2)
+            );
+        }
+    }
+
+    public int getV2GDeparturesChecked() {
+        return this.v2gDeparturesChecked;
+    }
+
+    public int getV2GDeparturesBelowTarget() {
+        return this.v2gDeparturesBelowTarget;
     }
 
     private void createFlexAssetSchedules(double timeAtStartForecast_h) {
@@ -214,6 +331,9 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         double[] evProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
         // Assumes one EV per GC
         J_EAEV ev = gc.c_electricVehicles.get(0);
+        if (isV2GActive(gc, ev)) {
+            return this.createGridConnectionV2GSchedule(timeAtStartForecast_h, gc, ev, energyPosition);
+        }
 
         J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
         List<Triple<Double, Double, Double>> trips = tripTracker.getTripsNext24Hours(timeAtStartForecast_h);
@@ -259,6 +379,253 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
 
         return energyPosition;
+    }
+
+    /**
+     * Only an EV whose charging management, charge point and vehicle all allow V2G may be discharged; the external
+     * setpoint management refuses a negative setpoint otherwise. Nothing in the ESDL turns it on, so every EV is
+     * scheduled with V1G until something activates V2G on its charging management.
+     */
+    private static boolean isV2GActive(GridConnection gc, J_EAEV ev) {
+        return gc.f_getChargingManagement() instanceof J_ChargingManagementExternalSetpoint chargingManagement
+                && chargingManagement.getV2GActive()
+                && gc.f_getChargePoint() != null
+                && gc.f_getChargePoint().getV2GCapable()
+                && ev.getV2GCapable();
+    }
+
+    /**
+     * An EV with V2G is scheduled in two passes on one state of charge. The obligation pass charges, as V1G does,
+     * what each stay at home needs for its departure. The opportunity pass then lets J_BatteryScheduler charge and
+     * discharge on top of that, between the floor and the ceiling of J_V2GDay, for its own market feedback and
+     * price spread.
+     */
+    private EnergyPosition createGridConnectionV2GSchedule(
+            double timeAtStartForecast_h,
+            GridConnection gc,
+            J_EAEV ev,
+            EnergyPosition energyPosition
+    ) {
+        J_V2GDay day = this.createV2GDay(timeAtStartForecast_h, ev);
+        double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
+
+        Pair<EnergyPosition, double[]> obligation =
+                this.scheduleV2GObligations(day, ev, energyPosition, gridConnectionLoad_kW);
+        energyPosition = obligation.getLeft();
+        double[] obligationProfile_kW = obligation.getRight();
+        double[] stateOfChargeAfterObligation_kWh =
+                this.addCharging(day.getStateOfChargeWithoutCharging_kWh(), obligationProfile_kW);
+
+        J_VirtualBattery virtualEV =
+                this.createVirtualEV(day, ev, obligationProfile_kW, stateOfChargeAfterObligation_kWh);
+        double[] totalLoad_kW = energyPosition.load_kW();
+        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
+                * this.NATIONAL_V2G_POWER_GW
+                / ev.getVehicleChargingCapacity_kW();
+        J_VirtualMarket market = this.createMarket(
+                energyPosition.marketPriceCurve_eurpMWh(),
+                marketFeedback_eurpMWhpkW,
+                gridConnectionLoad_kW
+        );
+        // The battery scheduler returns the whole profile, the obligation included.
+        double[] evProfile_kW = J_BatteryScheduler.scheduleWrapper(
+                totalLoad_kW,
+                virtualEV,
+                market,
+                this.timeParameters.getTimeStep_h(),
+                this.V2G_PRICE_SPREAD_THRESHOLD_EURPMWH,
+                this.SEPERATE_MARKET_AND_CONGESTION
+        ).clone();
+        double[] opportunityProfile_kW = subtractProfiles(evProfile_kW, obligationProfile_kW);
+        addProfile(totalLoad_kW, opportunityProfile_kW);
+        addProfile(gridConnectionLoad_kW, opportunityProfile_kW);
+
+        this.evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
+        this.v2gFloorsMap.put(gc.p_gridConnectionID, virtualEV.minimumSOC_kWh.clone());
+        this.v2gDepartureChecksMap.put(gc.p_gridConnectionID, createDepartureChecks(day, virtualEV.SOC_kWh));
+
+        double[] dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(opportunityProfile_kW);
+        return new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
+    }
+
+    /**
+     * The trips the plan has to know: the one the EV is on now, which may have started days ago, and those that
+     * start before the end of the lookahead. The schedule is made at the end of the timestep before the forecast,
+     * so a trip that ends in that timestep is over and already in the state of charge.
+     */
+    private J_V2GDay createV2GDay(double timeAtStartForecast_h, J_EAEV ev) {
+        double timeStep_h = this.timeParameters.getTimeStep_h();
+        double timeAtEndLookahead_h = timeAtStartForecast_h + this.V2G_LOOKAHEAD_H;
+        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+        List<TripRecord> tripsFromNow =
+                tripTracker.getTripsActiveBetween_h(timeAtStartForecast_h - timeStep_h, timeAtEndLookahead_h);
+        List<EVTrip> trips = tripsFromNow.isEmpty()
+                ? List.of()
+                : tripTracker.getEVTripsStartingBetween(tripsFromNow.get(0).startTime_h(), timeAtEndLookahead_h);
+
+        double storageCapacity_kWh = ev.getStorageCapacity_kWh();
+        return new J_V2GDay(
+                timeAtStartForecast_h,
+                trips,
+                tripTracker.getFirstEVTripAtOrAfter(timeAtEndLookahead_h),
+                new J_V2GDay.Vehicle(
+                        ev.getCurrentSOC_kWh(),
+                        storageCapacity_kWh,
+                        ev.getVehicleChargingCapacity_kW(),
+                        ev.getEnergyConsumption_kWhpkm()
+                ),
+                new J_V2GDay.Settings(
+                        this.V2G_MINIMUM_SOC_FR * storageCapacity_kWh,
+                        this.V2G_MINIMUM_DEPARTURE_SOC_FR * storageCapacity_kWh,
+                        this.V2G_DEPARTURE_MARGIN_TIMESTEPS
+                ),
+                timeStep_h,
+                this.TIMESTEPS_IN_FORECAST,
+                roundToInt(this.V2G_LOOKAHEAD_H / timeStep_h)
+        );
+    }
+
+    /**
+     * The V1G part of a V2G EV: for every stay at home, the energy its requirement asks on top of what is in the
+     * battery by then, charged in the cheapest of the stay's timesteps. A requirement that does not fit in its
+     * timesteps is capped, as V1G caps an impossible trip.
+     *
+     * @return the energy position and the obligation profile
+     */
+    private Pair<EnergyPosition, double[]> scheduleV2GObligations(
+            J_V2GDay day,
+            J_EAEV ev,
+            EnergyPosition energyPosition,
+            double[] gridConnectionLoad_kW
+    ) {
+        double timeStep_h = this.timeParameters.getTimeStep_h();
+        double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
+                * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
+                / maxPower_kW;
+        double[] totalLoad_kW = energyPosition.load_kW();
+        double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
+        double[] obligationProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
+        boolean[] pluggedIn = day.getPluggedIn();
+
+        for (J_V2GDay.StayRequirement requirement : day.getStayRequirements()) {
+            boolean[] allowedOperatingTimes = allowedDuring(pluggedIn, requirement);
+            double stateOfCharge_kWh =
+                    this.addCharging(day.getStateOfChargeWithoutCharging_kWh(), obligationProfile_kW)[
+                            Math.max(0, requirement.requiredTimeStep())];
+            double maxWork_kWh = countTrue(allowedOperatingTimes) * maxPower_kW * timeStep_h;
+            double work_kWh = min(max(0, requirement.requiredSOC_kWh() - stateOfCharge_kWh), maxWork_kWh);
+            if (work_kWh == 0) {
+                continue;
+            }
+
+            J_VirtualFlexAsset stayEV = new J_VirtualFlexAsset(
+                    maxPower_kW,
+                    this.POWERSTEPS_NR,
+                    timeStep_h,
+                    this.FORECAST_TIME_H,
+                    allowedOperatingTimes
+            );
+            J_VirtualMarket market =
+                    this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
+            totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
+                    totalLoad_kW,
+                    stayEV,
+                    work_kWh,
+                    market,
+                    timeStep_h,
+                    this.SEPERATE_MARKET_AND_CONGESTION
+            );
+            addProfile(obligationProfile_kW, stayEV.profile_kW);
+            addProfile(gridConnectionLoad_kW, stayEV.profile_kW);
+            dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(stayEV.profile_kW);
+        }
+
+        energyPosition =
+                new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
+        return Pair.of(energyPosition, obligationProfile_kW);
+    }
+
+    // Lossless, as in J_EAEV: what is charged in a timestep is in the battery at its end and from then on.
+    private double[] addCharging(double[] stateOfCharge_kWh, double[] chargingProfile_kW) {
+        double[] stateOfChargeWithCharging_kWh = stateOfCharge_kWh.clone();
+        double charged_kWh = 0;
+        for (int i = 0; i < stateOfChargeWithCharging_kWh.length; i++) {
+            charged_kWh += chargingProfile_kW[i] * this.timeParameters.getTimeStep_h();
+            stateOfChargeWithCharging_kWh[i] += charged_kWh;
+        }
+        return stateOfChargeWithCharging_kWh;
+    }
+
+    /**
+     * The EV as J_BatteryScheduler sees it in the opportunity pass: lossless, as fast in both directions, holding
+     * the obligation as its profile and state of charge, and bounded by the floor of J_V2GDay and the battery.
+     */
+    private J_VirtualBattery createVirtualEV(
+            J_V2GDay day,
+            J_EAEV ev,
+            double[] obligationProfile_kW,
+            double[] stateOfChargeAfterObligation_kWh
+    ) {
+        double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+        double storageCapacity_kWh = ev.getStorageCapacity_kWh();
+        J_VirtualBattery virtualEV = new J_VirtualBattery(
+                maxPower_kW,
+                maxPower_kW,
+                maxPower_kW / this.POWERSTEPS_NR,
+                storageCapacity_kWh,
+                ev.getCurrentSOC_kWh() / storageCapacity_kWh,
+                1.0,
+                1.0,
+                this.timeParameters.getTimeStep_h(),
+                this.FORECAST_TIME_H,
+                day.getPluggedIn()
+        );
+        virtualEV.SOC_kWh = stateOfChargeAfterObligation_kWh.clone();
+        virtualEV.profile_kW = obligationProfile_kW.clone();
+        double[] ceiling_kWh = new double[this.TIMESTEPS_IN_FORECAST];
+        Arrays.fill(ceiling_kWh, storageCapacity_kWh);
+        virtualEV.setStateOfChargeBounds(day.getFloorAfter(stateOfChargeAfterObligation_kWh), ceiling_kWh);
+        return virtualEV;
+    }
+
+    // What the plan promises at each departure: the target, or less where the plan could not reach it.
+    private static Deque<DepartureCheck> createDepartureChecks(J_V2GDay day, double[] plannedSOC_kWh) {
+        Deque<DepartureCheck> departureChecks = new ArrayDeque<>();
+        for (J_V2GDay.DepartureTarget departure : day.getDepartureTargets()) {
+            double plannedAtDeparture_kWh = plannedSOC_kWh[departure.lastTimeStep()];
+            departureChecks.addLast(new DepartureCheck(
+                    departure.lastTimeStep(),
+                    min(departure.target_kWh(), plannedAtDeparture_kWh)
+            ));
+        }
+        return departureChecks;
+    }
+
+    private static boolean[] allowedDuring(boolean[] pluggedIn, J_V2GDay.StayRequirement requirement) {
+        boolean[] allowedOperatingTimes = new boolean[pluggedIn.length];
+        for (int i = max(0, requirement.firstTimeStep()); i <= requirement.requiredTimeStep(); i++) {
+            allowedOperatingTimes[i] = pluggedIn[i];
+        }
+        return allowedOperatingTimes;
+    }
+
+    private static int countTrue(boolean[] values) {
+        int count = 0;
+        for (boolean value : values) {
+            if (value) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static double[] subtractProfiles(double[] profile_kW, double[] subtractedProfile_kW) {
+        double[] difference_kW = new double[profile_kW.length];
+        for (int i = 0; i < profile_kW.length; i++) {
+            difference_kW[i] = profile_kW[i] - subtractedProfile_kW[i];
+        }
+        return difference_kW;
     }
 
     /**
@@ -891,17 +1258,26 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         scheduleRandomStored = scheduleRandom;
         evProfilesMapStored = evProfilesMap;
         batteryProfilesMapStored = batteryProfilesMap;
+        v2gFloorsMapStored = v2gFloorsMap;
+        v2gDepartureChecksMapStored = v2gDepartureChecksMap;
         // New objects rather than clear() or a reseed: the stored ones must keep the live state. Every rapid run
         // shuffles from the seed, so running it twice gives the same result.
         scheduleRandom = new Random(SCHEDULE_SEED);
         evProfilesMap = new HashMap<>();
         batteryProfilesMap = new HashMap<>();
+        v2gFloorsMap = new HashMap<>();
+        v2gDepartureChecksMap = new HashMap<>();
+        // Not stored and restored: after a rapid run they still tell how its departures went.
+        v2gDeparturesChecked = 0;
+        v2gDeparturesBelowTarget = 0;
     }
 
     public void restoreStates() {
         scheduleRandom = scheduleRandomStored;
         evProfilesMap = evProfilesMapStored;
         batteryProfilesMap = batteryProfilesMapStored;
+        v2gFloorsMap = v2gFloorsMapStored;
+        v2gDepartureChecksMap = v2gDepartureChecksMapStored;
     }
 
     @Override
