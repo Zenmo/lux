@@ -97,7 +97,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private Map<String, double[]> v2gFloorsMap = new HashMap<String, double[]>();
     // GridConnection ID to what its V2G EV requires over the whole run.
     private Map<String, J_V2GRequirement> v2gRequirementsMap = new HashMap<String, J_V2GRequirement>();
-    // GridConnection ID to the departures of its V2G EV that are still to be checked, in order.
+    // GridConnection ID to the departures of its V2G EV that are still to be checked, in order. A new schedule adds
+    // to them: a departure just after 23:45 is only checked after the next day's schedule is made.
     private Map<String, Deque<DepartureCheck>> v2gDepartureChecksMap = new HashMap<String, Deque<DepartureCheck>>();
     // Since the start of the last rapid run.
     private int v2gDeparturesChecked = 0;
@@ -147,10 +148,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     ) {}
 
     /**
-     * A planned departure of a V2G EV: the last timestep it is plugged in, and the state of charge it should
-     * leave with. That is its target, or less when the plan itself could not reach it.
+     * A planned departure of a V2G EV: the timestep it leaves in, counted from hour 0 as t_h is, and the state of
+     * charge it should leave with. That is its target, or less when the plan itself could not reach it.
      */
-    private record DepartureCheck(int lastTimeStep, double requiredSOC_kWh) {}
+    private record DepartureCheck(int departureTimeStep, double requiredSOC_kWh) {}
 
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
@@ -167,7 +168,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      * them in that first timestep (with powerFraction 0 by default).
      */
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
-        // Before a new schedule replaces the departures still to be checked.
         this.checkV2GDepartures(timeVariables);
 
         double timeAtStartForecast_h;
@@ -216,7 +216,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private void clearEVSchedules() {
         this.evProfilesMap.clear();
         this.v2gFloorsMap.clear();
-        this.v2gDepartureChecksMap.clear();
     }
 
     /**
@@ -249,14 +248,14 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      * its check is dropped rather than made at the next departure, after that trip's energy is gone.
      */
     private void checkV2GDepartures(J_TimeVariables timeVariables) {
-        int timeStepJustRun = roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h());
+        int timeStepJustRun = roundToInt(timeVariables.getT_h() / this.timeParameters.getTimeStep_h());
         for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
             Deque<DepartureCheck> departureChecks = this.v2gDepartureChecksMap.get(gc.p_gridConnectionID);
             if (departureChecks == null) {
                 continue;
             }
             DepartureCheck latestDeparture = null;
-            while (!departureChecks.isEmpty() && departureChecks.peekFirst().lastTimeStep() + 1 <= timeStepJustRun) {
+            while (!departureChecks.isEmpty() && departureChecks.peekFirst().departureTimeStep() <= timeStepJustRun) {
                 latestDeparture = departureChecks.pollFirst();
             }
             J_EAEV ev = gc.c_electricVehicles.get(0);
@@ -440,7 +439,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
         this.evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
         this.v2gFloorsMap.put(gc.p_gridConnectionID, virtualEV.minimumSOC_kWh.clone());
-        this.v2gDepartureChecksMap.put(gc.p_gridConnectionID, createDepartureChecks(day, virtualEV.SOC_kWh));
+        this.addDepartureChecks(gc, timeAtStartForecast_h, day, virtualEV.SOC_kWh);
 
         double[] dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(opportunityProfile_kW);
         return new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
@@ -619,16 +618,22 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     }
 
     // What the plan promises at each departure: the target, or less where the plan could not reach it.
-    private static Deque<DepartureCheck> createDepartureChecks(J_V2GDay day, double[] plannedSOC_kWh) {
-        Deque<DepartureCheck> departureChecks = new ArrayDeque<>();
+    private void addDepartureChecks(
+            GridConnection gc,
+            double timeAtStartForecast_h,
+            J_V2GDay day,
+            double[] plannedSOC_kWh
+    ) {
+        Deque<DepartureCheck> departureChecks =
+                this.v2gDepartureChecksMap.computeIfAbsent(gc.p_gridConnectionID, gridConnectionID -> new ArrayDeque<>());
+        int timeStepAtStartForecast = roundToInt(timeAtStartForecast_h / this.timeParameters.getTimeStep_h());
         for (J_V2GDay.DepartureTarget departure : day.getDepartureTargets()) {
             double plannedAtDeparture_kWh = plannedSOC_kWh[departure.lastTimeStep()];
             departureChecks.addLast(new DepartureCheck(
-                    departure.lastTimeStep(),
+                    timeStepAtStartForecast + departure.lastTimeStep() + 1,
                     min(departure.target_kWh(), plannedAtDeparture_kWh)
             ));
         }
-        return departureChecks;
     }
 
     private static boolean[] allowedDuring(boolean[] pluggedIn, J_V2GDay.StayRequirement requirement) {
