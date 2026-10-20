@@ -23,10 +23,17 @@ import energy.lux.uiservices.engineinterfaces.electricity.collective.custombatte
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
 import energy.lux.engine.actors.EnergyCoop
+import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.maplayers.BuildYearLayer
+import energy.lux.uiservices.maplayers.BuildingTypeLayer
+import energy.lux.uiservices.maplayers.EnergyLabelLayer
+import energy.lux.uiservices.maplayers.GridNeighboursLayer
+import energy.lux.uiservices.maplayers.ParkingTypeLayer
+import energy.lux.uiservices.maplayers.PvProductionLayer
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import energy.lux.uiservices.scenarios.TripConfiguration
 import java.util.UUID
@@ -191,6 +198,7 @@ constructor(
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
             gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
+            buildings = em.pop_GIS_Buildings.filter { isDrawn(it) }.map { builder.buildingSummary(it) }.toTypedArray(),
         )
     }
 
@@ -767,6 +775,11 @@ constructor(
         assetDataPayload()
     }
 
+    /** See [energy.lux.endpoints.FilterMatchesEndpoint]. */
+    open fun getFilterMatches(filter: ValueFilter, threshold: Double): FilterMatchesResponse = synchronized(this) {
+        FilterMatchesResponse(ValueFilters.matchingIds(em, filter, threshold))
+    }
+
     /**
      * What is installed, per building and per grid connection. It lists the buildings `/geo` draws and the
      * connections that are switched on, and reads the model as it is now, so it needs no year run.
@@ -778,7 +791,12 @@ constructor(
             buildings.add(
                 BuildingAssetData(
                     id = b.p_id,
-                    installedPVPower_kW = b.f_getInstalledPVPower_kW(),
+                    installedPVPower_kW = PvProductionLayer.installedOf(b),
+                    buildingType = BuildingTypeLayer.of(b),
+                    energyLabel = EnergyLabelLayer.worstOf(b),
+                    buildYear = BuildYearLayer.oldestOf(b),
+                    parkingSpaceType = ParkingTypeLayer.of(b),
+                    gridLoopId = GridNeighboursLayer.loopIdOf(em, b),
                 ),
             )
         }
@@ -787,11 +805,18 @@ constructor(
             gridConnections.add(
                 GridConnectionAssetData(
                     id = gc.p_gridConnectionID,
-                    installedPVPower_kW = gc.f_getInstalledPVPower_kW(),
+                    installedPVPower_kW = PvProductionLayer.installedOf(gc),
+                    gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
                 ),
             )
         }
-        return AssetDataResponse(buildings = buildings, gridConnections = gridConnections)
+        val gridNodes = em.pop_gridNodes.map { node ->
+            GridNodeAssetData(
+                id = node.p_gridNodeID,
+                gridLoopId = GridNeighboursLayer.loopIdOf(em, node),
+            )
+        }
+        return AssetDataResponse(buildings = buildings, gridConnections = gridConnections, gridNodes = gridNodes)
     }
 
     private fun buildings3dPayload(): Buildings3dResponse {

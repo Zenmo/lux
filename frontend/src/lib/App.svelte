@@ -28,12 +28,13 @@
     import {
         createValuesRequest,
         type AssetDataResponse,
+        type BuildingAssetData,
+        type BuildingSummary,
         type CapacitySharingPostResponse,
         type CatalogResponse,
         type CustomGcResponse,
         type Dataset,
         type GeoConnection,
-        type GeoGridNode,
         type GeoResponse,
         type GridConnectionSummary,
         type GridNodeSummary,
@@ -54,8 +55,6 @@
         resolveBuildingOverlays,
         ordinalOf,
         isCategorical,
-        ENERGY_LABEL_ORDER,
-        parkingOrdinalOfBuilding,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
     import { setLuxContext, type LuxScope } from "./luxContext"
@@ -64,7 +63,6 @@
         type LuxRenderOptions,
         type OptionContext,
     } from "./render-options"
-    import { buildingTypeOf } from "./map/buildingTypes"
     import { assetConnectionsOf } from "./map/assetTypes"
     import {
         registerMapClickHandler,
@@ -73,7 +71,9 @@
         setUiMode,
     } from "./uimode.svelte"
     import {
+        type ActiveFilter,
         type FilterId,
+        VALUE_FILTERS,
         activeKey,
         activeLabelKey,
         applyFilters,
@@ -234,7 +234,7 @@
     let assetData = $state<AssetDataResponse | null>(null)
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
-    // CUSTOM comes from `/results.gridConnections[].buildYear`. The file is deleted, not just unhooked.)
+    // CUSTOM comes from `/asset-data`. The file is deleted, not just unhooked.)
     let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
     let congestie = $state<any>(null) // grid congestion (national capacity map), feeder-area choropleth
     let congMode = $state<"afname" | "opwek">("afname") // offtake | feed-in
@@ -673,29 +673,6 @@
         }
         return buildingToConns
     })
-    // ── BUILDING -> ITS CONNECTIONS, FOR THE MAP LAYERS: THE ENGINE AND NOTHING ELSE ────────────────────
-    // WP1 removed the second source. Until then the map drew the static BAG footprints from
-    // `data/<ds>.buildings.geojson` and this link walked THAT list, with the geojson field `conn_ids` as a
-    // fallback; now `/geo.buildings[]` delivers the footprints itself, and `engineBuildingConns` is no longer
-    // a preferred source alongside another — it is the only one. This derivation is therefore a rename.
-    //
-    // WHAT THE FALLBACK DID, AND WHY IT CAN GO (measured 2026-08-28 against the running engine). The
-    // `conn_ids` in the geojson are Vallum ids of the form `addressuid.05050100000…`; on the business park
-    // 11 of the 219 point at a connection the engine doesn't know under that name (the engine gives those
-    // buildings a NUMERIC id — `1122`, `1131`, …, the survey's sequence number). Exactly those 11 are the
-    // ids that fail to resolve against `/results.gridConnections`; the 220 the engine supplies itself all
-    // 220 resolve. So the fallback could only ever contribute INCORRECT ids.
-    //
-    // NAME DIFFERENCES ARE NOT GAPS. On the business park the geojson calls one building 0505100000039311
-    // where the engine says 0505100000039313; in the residential area 9 buildings carry their survey label in
-    // the engine (`school`, `1`…`8`) where the geojson resolved the BAG building id. Checked against the
-    // centroids: these are the same buildings (0.5–2.1 m apart, equal outline). Now that the map draws from
-    // `/geo` as well, the engine's name is the only name and there is nothing left to line up side by side.
-    //
-    // Connections WITHOUT a footprint (among them all standalone PV) are no longer drawn at all: the grey
-    // fallback dot and its `connRanks` table were removed in #157, so a connection the engine doesn't place
-    // in a building has no mark on the map.
-    const pandConns = $derived(engineBuildingConns)
     const gcRows = $derived.by(() => {
         const rows = new Map<string, GridConnectionSummary>()
         for (const conn of data?.gridConnections ?? []) {
@@ -723,69 +700,50 @@
     const hasCustomGcs = $derived(
         (geo?.connectionsArray ?? []).some((conn) => conn.custom),
     )
-    const nodeById = $derived.by(() => {
-        const byId = new Map<string, GeoGridNode>()
-        for (const node of geo?.gridNodesArray ?? []) {
-            byId.set(String(node.id), node)
-        }
-        return byId
-    })
-    const connParent = $derived.by(() => {
-        const parentOf = new Map<string, string | null>()
-        for (const conn of geo?.connectionsArray ?? []) {
-            parentOf.set(String(conn.id), conn.parentId ?? null)
-        }
-        return parentOf
-    })
     // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
-    // and the loop filter now agree on that. The filter used to walk up to the first
-    // SUBMV/MVMV/HVMV node and, failing that, keep the last node it passed, so an ordinary transformer
-    // could stand in for a ring and a model without a single ring still produced 'loops' the overlay
-    // never painted. Returning nothing when there is no ring keeps a building or transformer that hangs
-    // under none out of the filter, and out of the legend.
+    // and the loop filter agree on that.
     const MV_RING_TYPE = "SUBMV"
-    /** Every MS ring the model carries, in the grid-node structure's own order. */
+    /** Every MS ring the map draws, in the grid-node structure's own order. */
     const ringNodeIds = $derived(
         (geo?.gridNodesArray ?? [])
             .filter((node) => node.type === MV_RING_TYPE)
             .map((node) => String(node.id)),
     )
-    /** A grid node's MV ring: the node itself if it's SUBMV, otherwise its first SUBMV ancestor. */
-    function ringOfNode(nodeId: string | null) {
-        let id: string | null = nodeId ?? null
-        const seen = new Set<string>()
-        while (id && !seen.has(id)) {
-            seen.add(id)
-            const node = nodeById.get(id)
-            if (!node) {
-                return null
+    /** The ring each connection and grid node hangs under, as the server works it out. */
+    const gridLoops = $derived.by(() => {
+        const ofConnection = new Map<string, string>()
+        for (const connection of assetData?.gridConnectionsArray ?? []) {
+            if (connection.gridLoopId) {
+                ofConnection.set(String(connection.id), connection.gridLoopId)
             }
-            if (node.type === MV_RING_TYPE) {
-                return id
-            }
-            id = node.parentId ?? null
         }
-        return null
+        const ofNode = new Map<string, string>()
+        for (const node of assetData?.gridNodesArray ?? []) {
+            if (node.gridLoopId) {
+                ofNode.set(String(node.id), node.gridLoopId)
+            }
+        }
+        return { ofConnection, ofNode }
+    })
+    /** A grid node's MV ring: the node itself if it's SUBMV, otherwise the first SUBMV above it. */
+    function ringOfNode(nodeId: string | null) {
+        return nodeId ? (gridLoops.ofNode.get(nodeId) ?? null) : null
     }
     /** A connection's MV ring: that of the transformer it hangs from, null when it hangs under none. */
     function ringOfConn(gcId: string) {
-        return ringOfNode(connParent.get(gcId) ?? null)
+        return gridLoops.ofConnection.get(gcId) ?? null
     }
-    // A transformer's load ratio, per direction (offtake / feed-in / both).
-    function nodeRatioOf(node: GridNodeSummary, dir: string) {
-        const cap = node?.capacity_kW ?? 0
-        if (!(cap > 0)) {
-            return null
-        }
-        const offtake = Math.max(node.peakLoad_kW ?? 0, 0)
-        const feedIn = Math.max(-(node.peakFeedin_kW ?? 0), 0)
-        const ratio =
-            dir === "afname"
-                ? offtake
-                : dir === "teruglevering"
-                  ? feedIn
-                  : Math.max(offtake, feedIn)
-        return ratio / cap
+    // A load as a share of the capacity, in the chosen direction (offtake / feed-in / both), as the server
+    // works it out for a transformer and for a building.
+    function loadOf(
+        row: GridNodeSummary | BuildingSummary,
+        dir: CongestionDirection,
+    ) {
+        return dir === "afname"
+            ? row.offtakeLoad_fr
+            : dir === "teruglevering"
+              ? row.feedinLoad_fr
+              : row.load_fr
     }
 
     /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
@@ -832,21 +790,18 @@
     })
 
     // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
-    // layers that apply to assets) and which ranks exist.
-    // Thresholds come from lib/overlays.ts; colours are decided separately by the
-    // style-guide table lib/map/overlayPalette.ts (read by both the map and the legend) — this block only
-    // produces the list of ranks in use.
+    // layers that apply to assets) and which ranks exist. The figures come from the server: the year figures
+    // with the results, the rest with what is installed. This block only puts each figure in its class; the
+    // class boundaries come from lib/overlays.ts and the colours from lib/map/overlayPalette.ts.
     const overlayPaint = $derived.by(() => {
         const id = mapOverlay
-        // DEFAULT carries no value, so no ranks: it colours each building by the type of its connections.
+        // DEFAULT carries no value, so no ranks: it colours each building by its type.
         if (id === "DEFAULT") {
             const buildingTypes: Record<string, string> = {}
-            for (const [pandid, ids] of pandConns) {
-                const type = buildingTypeOf(
-                    ids.map((gcId: string) => gcRows.get(gcId)),
-                )
-                if (type) {
-                    buildingTypes[pandid] = type
+            for (const building of assetData?.buildingsArray ?? []) {
+                if (building.buildingType) {
+                    buildingTypes[String(building.id)] =
+                        building.buildingType.name
                 }
             }
             return {
@@ -857,8 +812,7 @@
                 buildingTypes,
             }
         }
-        // ranks = per BAG building, nodeRanks = per transformer node, assetRanks = per loose asset. (Another
-        // table, connRanks, used to colour a connection without a building as a dot — removed in #157.)
+        // ranks = per building, nodeRanks = per transformer node, assetRanks = per loose asset.
         const ranks: Record<string, number> = {},
             ranksInUse = new Set<number>(),
             nodeRanks: Record<string, number> = {},
@@ -877,28 +831,27 @@
             for (const rank of rankByRing.values()) {
                 ranksInUse.add(rank)
             }
-            // No ring found => no rank; the map paints it as unknown and the legend counts it there — a
-            // transformer that isn't part of a ring isn't a class.
-            for (const [pandid, ids] of pandConns) {
-                const ring = ids
-                    .map((gcId: string) => ringOfConn(gcId))
-                    .find(Boolean)
-                if (ring) {
-                    ranks[pandid] = rankByRing.get(ring)!
+            // No ring => no rank; the map paints it as unknown and the legend counts it there.
+            const rankOfRing = (ring: string | null | undefined) =>
+                ring ? rankByRing.get(ring) : undefined
+            for (const building of assetData?.buildingsArray ?? []) {
+                const rank = rankOfRing(building.gridLoopId)
+                if (rank) {
+                    ranks[String(building.id)] = rank
                 }
             }
             // A ring and every transformer under it share the ring's colour, so the whole chain is visible.
             for (const node of geo?.gridNodesArray ?? []) {
-                const ring = ringOfNode(node.id ?? null)
-                if (ring) {
-                    nodeRanks[String(node.id)] = rankByRing.get(ring)!
+                const rank = rankOfRing(ringOfNode(node.id ?? null))
+                if (rank) {
+                    nodeRanks[String(node.id)] = rank
                 }
             }
             // A loose asset takes the colour of the ring its transformer is on.
             for (const asset of assetConnections) {
-                const ring = ringOfNode(asset.parentId ?? null)
-                if (ring) {
-                    assetRanks[String(asset.id)] = rankByRing.get(ring)!
+                const rank = rankOfRing(ringOfConn(String(asset.id)))
+                if (rank) {
+                    assetRanks[String(asset.id)] = rank
                 }
             }
             // Which SUBMV node corresponds to each rank — the legend makes one row per ring from this, rather
@@ -923,37 +876,34 @@
         }
 
         if (id === "CONGESTION") {
-            const ratioByNode = new Map<string, number | null>()
+            const loadByNode = new Map<string, number | null | undefined>()
             for (const node of data?.gridNodes ?? []) {
-                ratioByNode.set(
+                loadByNode.set(
                     String(node.id),
-                    nodeRatioOf(node, congestionDirection),
+                    loadOf(node, congestionDirection),
                 )
             }
-            for (const [nodeId, ratio] of ratioByNode) {
-                const bucket = bucketOf(ratio, buckets)
+            for (const [nodeId, load] of loadByNode) {
+                const bucket = bucketOf(load, buckets)
                 if (bucket) {
                     nodeRanks[nodeId] = bucket.rank
                 }
             }
-            for (const [pandid, ids] of pandConns) {
-                let worst: number | null = null
-                for (const gcId of ids) {
-                    const ratio =
-                        ratioByNode.get(connParent.get(gcId) ?? "") ?? null
-                    if (ratio != null && (worst == null || ratio > worst)) {
-                        worst = ratio
-                    }
-                }
-                const bucket = bucketOf(worst, buckets)
+            for (const building of data?.buildings ?? []) {
+                const bucket = bucketOf(
+                    loadOf(building, congestionDirection),
+                    buckets,
+                )
                 if (bucket) {
-                    ranks[pandid] = bucket.rank
+                    ranks[String(building.id)] = bucket.rank
                 }
             }
             // A loose asset takes the class of the transformer it hangs from.
             for (const asset of assetConnections) {
-                const ratio = ratioByNode.get(asset.parentId ?? "") ?? null
-                const bucket = bucketOf(ratio, buckets)
+                const bucket = bucketOf(
+                    loadByNode.get(asset.parentId ?? ""),
+                    buckets,
+                )
                 if (bucket) {
                     assetRanks[String(asset.id)] = bucket.rank
                 }
@@ -999,82 +949,34 @@
             }
         }
 
-        // PARKING_TYPE colours both buildings and parking areas on the same scale (#129). MapView reads the
-        // areas directly from /geo.parkingSpaces; a building gets its class here from the `eigenOprit` field
-        // of the homes inside it (loaded from the project's Buildings sheet, column `private_parking`). The
-        // rule itself (one home without a driveway makes the whole building public parking) lives in
-        // lib/overlays.ts, not here — it is NOT the same "worst class wins" reduction the other categorical
-        // layers use below, and that difference belongs in one place.
-        if (id === "PARKING_TYPE") {
-            for (const [pandid, ids] of pandConns) {
-                const ordinal = parkingOrdinalOfBuilding(
-                    ids.map((gcId: string) => gcRows.get(gcId)?.eigenOprit),
-                )
-                const bucket = bucketOf(ordinal, buckets)
-                if (bucket) {
-                    ranks[pandid] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
-        // G5-F2 — the remaining CATEGORICAL layers. Per building the source's rule applies: the WORST
-        // (highest) class number of its connections wins, so a building with one G label doesn't colour as A.
-        //
-        // BOTH NOW READ AN ENGINE FIELD. CUSTOM used to have its own branch here, because the build year only
-        // existed in the static geojson: a separate loop over a separate list, with a separate chance of
-        // going wrong. `p_buildYear` has since moved from GCHouse to GridConnection and the two company
-        // builders set it as well, so `/results.gridConnections[].buildYear` exists and CUSTOM has become
-        // just one of the two — one loop, one rule, and a building with several connections gets the same
-        // worst-wins treatment as it does for the labels (for a build year that is the OLDEST, which the
-        // builders already fold together per connection).
-        //
-        // The DEMO DATA badge stays (lib/demoData.ts): it is not there because the number was fake, but
-        // because the CHOICE of this field is ours and not the project's. That doesn't change here.
+        // The CATEGORICAL layers: the server says which label, parking kind or build year a building has,
+        // and this only looks up its class. PARKING_TYPE also colours the parking areas on the same scale;
+        // MapView reads those directly from /geo.parkingSpaces.
         if (isCategorical(id as MapOverlay)) {
-            const valueOf = (row: GridConnectionSummary | undefined) =>
-                id === "ENERGY_LABEL"
-                    ? row?.energyLabel
-                    : id === "CUSTOM"
-                      ? row?.buildYear
-                      : null
             const overlay = id as MapOverlay
-            for (const [pandid, ids] of pandConns) {
-                let worst: number | null = null
-                for (const gcId of ids) {
-                    const ordinal = ordinalOf(
-                        overlay,
-                        valueOf(gcRows.get(gcId)) ?? null,
-                    )
-                    if (ordinal != null && (worst == null || ordinal > worst)) {
-                        worst = ordinal
-                    }
-                }
-                const bucket = bucketOf(worst, buckets)
+            const valueOf = (building: BuildingAssetData) =>
+                overlay === "ENERGY_LABEL"
+                    ? building.energyLabel?.name
+                    : overlay === "PARKING_TYPE"
+                      ? building.parkingSpaceType?.name
+                      : building.buildYear
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(
+                    ordinalOf(overlay, valueOf(building)),
+                    buckets,
+                )
                 if (bucket) {
-                    ranks[pandid] = bucket.rank
+                    ranks[String(building.id)] = bucket.rank
                 }
             }
             return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
-        // ELECTRICITY_CONSUMPTION: a building's value is the sum of its connections' yearly totals.
-        // It is in MWh for every project type.
-        for (const [pandid, ids] of pandConns) {
-            let sum: number | null = null
-            for (const gcId of ids) {
-                const row = gcRows.get(gcId)
-                if (!row) {
-                    continue
-                }
-                sum = (sum ?? 0) + (row.consumed_MWh ?? 0)
-            }
-            if (sum == null) {
-                continue
-            }
-            const bucket = bucketOf(sum, buckets)
+        // ELECTRICITY_CONSUMPTION: a building's yearly use, in MWh for every project type.
+        for (const building of data?.buildings ?? []) {
+            const bucket = bucketOf(building.consumed_MWh, buckets)
             if (bucket) {
-                ranks[pandid] = bucket.rank
+                ranks[String(building.id)] = bucket.rank
             }
         }
         // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
@@ -1120,7 +1022,7 @@
     let filterError = $state<string | null>(null) // the exact "filter returns nothing" message
 
     // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
-    // `engineBuildingConns` are defined above, next to `pandConns`.
+    // `engineBuildingConns` are defined above, next to `gcRows`.
     const geoIds = $derived(
         new Set<string>(
             (geo?.connectionsArray ?? []).map((conn) => String(conn.id)),
@@ -1243,19 +1145,58 @@
         return true
     }
     // Picking any non-manual filter first clears the manual selection.
-    function pickFilter(id: FilterId, arg?: string) {
+    async function pickFilter(id: FilterId, arg?: string) {
         const key = arg ? `${id}:${arg}` : id
         if (activeFilters.some((filter) => activeKey(filter) === key)) {
             return
         }
         const def = filterDef(id)
+        const row = await withServerMatches({
+            id,
+            arg,
+            threshold: def.threshold?.initial,
+        })
         const base =
             id === "MANUAL_SELECTION"
                 ? [...activeFilters]
                 : activeFilters.filter(
                       (filter) => filter.id !== "MANUAL_SELECTION",
                   )
-        commitFilters([...base, { id, arg, threshold: def.threshold?.initial }])
+        commitFilters([...base, row])
+    }
+    /**
+     * A filter on a year figure asks the server which connections pass it, for its number. Every other
+     * filter row comes back as it is.
+     */
+    async function withServerMatches(
+        filter: ActiveFilter,
+    ): Promise<ActiveFilter> {
+        const valueFilter = VALUE_FILTERS[filter.id]
+        if (!valueFilter) {
+            return filter
+        }
+        const answer = await client.fetchFilterMatches(
+            dataset,
+            valueFilter,
+            filter.threshold ?? 0,
+        )
+        return { ...filter, matchIds: answer.gridConnectionIdsArray }
+    }
+    // New year results can change who passes a filter on a year figure, so those rows ask again.
+    $effect(() => {
+        if (data) {
+            untrack(() => void refreshServerMatches())
+        }
+    })
+    async function refreshServerMatches() {
+        const rows = activeFilters
+        if (!rows.some((filter) => VALUE_FILTERS[filter.id as FilterId])) {
+            return
+        }
+        const next = await Promise.all(rows.map(withServerMatches))
+        if (activeFilters === rows) {
+            commitFilters(next, true)
+        }
     }
     // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
     function removeFilter(key: string) {
@@ -1331,12 +1272,23 @@
         }
         dropFilterCoop()
     }
-    function setThreshold(key: string, value: number) {
+    // The number of the last threshold change, so an older answer that arrives late is dropped.
+    let thresholdAsk = 0
+    async function setThreshold(key: string, value: number) {
+        const current = activeFilters.find(
+            (filter) => activeKey(filter) === key,
+        )
+        if (!current) {
+            return
+        }
+        const ask = ++thresholdAsk
+        const row = await withServerMatches({ ...current, threshold: value })
+        if (ask !== thresholdAsk) {
+            return
+        }
         commitFilters(
             activeFilters.map((filter) =>
-                activeKey(filter) === key
-                    ? { ...filter, threshold: value }
-                    : filter,
+                activeKey(filter) === key ? row : filter,
             ),
             true,
         )

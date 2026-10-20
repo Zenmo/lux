@@ -190,7 +190,7 @@ class ClientRoundTripTest {
             assertEquals("GC-1", gcScope.id)
             // The results heading shows this name instead of the id.
             assertEquals("Demo bedrijf D", gcScope.name)
-            assertEquals(listOf("gridConnections", "gridNodes", "groupContract"), readGc.scope.notApplicable.toList())
+            assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
@@ -320,9 +320,6 @@ class ClientRoundTripTest {
                                     scope = "GRIDCONNECTION",
                                     active = true,
                                     type = "GCUtility",
-                                    energyLabel = "A",
-                                    eigenOprit = false,
-                                    buildYear = 2001,
                                     detailed = true,
                                     vehicleCount = 3,
                                     evCount = 1,
@@ -361,8 +358,6 @@ class ClientRoundTripTest {
             val connection = recomputed.gridConnections.single()
             assertEquals("GC-1", connection.id)
             assertEquals("Demo bedrijf D", connection.name)
-            assertEquals("A", connection.energyLabel)
-            assertEquals(2001, connection.buildYear)
             assertEquals(true, connection.detailed)
             assertEquals(3, connection.vehicleCount)
             assertEquals(1, connection.evCount)
