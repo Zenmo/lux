@@ -432,12 +432,12 @@ public class GridNode extends Agent {
         acc_annualElectricityBalance_kW = new ZeroAccumulator(
                 true,
                 timeParameters.getTimeStep_h(),
-                timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h()
+                timeParameters.getRunDuration_h()
         );
         acc_annualHeatBalance_kW = new ZeroAccumulator(
                 true,
                 timeParameters.getTimeStep_h(),
-                timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h()
+                timeParameters.getRunDuration_h()
         );
         // acc_annualElectricityBalance_kW.reset();
     }

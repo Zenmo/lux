@@ -98,6 +98,10 @@ public final class J_TimeParameters {
         return runEndTime_h;
     }
 
+    public int getNumberOfTimeSteps() {
+        return (int) Math.round(getRunDuration_h() / timeStep_h);
+    }
+
     public int getSummerWeekNumber() {
         return summerWeekNumber;
     }

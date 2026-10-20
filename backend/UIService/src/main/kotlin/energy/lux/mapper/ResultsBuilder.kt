@@ -30,15 +30,12 @@ class ResultsBuilder {
 
     fun timeParametersDto(energyModel: EnergyModel): TimeParametersDto {
         val timeParameters = energyModel.p_timeParameters ?: return TimeParametersDto()
-        val timeStep_h = timeParameters.timeStep_h
-        val runStartTime_h = timeParameters.runStartTime_h
-        val runEndTime_h = timeParameters.runEndTime_h
-        val steps = if (timeStep_h > 0) Math.round((runEndTime_h - runStartTime_h) / timeStep_h).toInt() else 0
+
         return TimeParametersDto(
-            timeStep_h = finiteOrNull(timeStep_h),
-            runStartTime_h = finiteOrNull(runStartTime_h),
-            runEndTime_h = finiteOrNull(runEndTime_h),
-            steps = steps,
+            timeStep_h = finiteOrNull(timeParameters.timeStep_h),
+            runStartTime_h = finiteOrNull(timeParameters.runStartTime_h),
+            runEndTime_h = finiteOrNull(timeParameters.runEndTime_h),
+            steps = timeParameters.numberOfTimeSteps,
             startYear = timeParameters.startYear,
         )
     }
@@ -354,7 +351,7 @@ class ResultsBuilder {
         val flows = mutableListOf<AssetFlowDto>()
         if (rapidRunData == null) return flows
         val full = rapidRunData.storeTotalAssetFlows
-        val duration_h = if (timeParameters != null) timeParameters.runEndTime_h - timeParameters.runStartTime_h else 0.0
+        val duration_h = timeParameters?.runDuration_h ?: 0.0
         for (flowCategory in rapidRunData.assetsMetaData.activeAssetFlows) {
             val accumulator = rapidRunData.am_assetFlowsAccumulators_kW?.get(flowCategory) ?: continue
             val series = RapidRunSerializer.roundedSeries(seriesOf(accumulator))
@@ -385,7 +382,7 @@ class ResultsBuilder {
     fun carrierBalancesDto(rapidRunData: J_RapidRunData?, timeParameters: J_TimeParameters?): List<CarrierBalanceDto> {
         val balances = mutableListOf<CarrierBalanceDto>()
         if (rapidRunData == null) return balances
-        val duration_h = if (timeParameters != null) timeParameters.runEndTime_h - timeParameters.runStartTime_h else 0.0
+        val duration_h = timeParameters?.runDuration_h ?: 0.0
         val hasDistrictHeat = rapidRunData.assetsMetaData.activeAssetFlows
             .contains(OL_AssetFlowCategories.districtHeatDelivery_kW)
         for (carrier in RapidRunSerializer.EC_ORDER) {
