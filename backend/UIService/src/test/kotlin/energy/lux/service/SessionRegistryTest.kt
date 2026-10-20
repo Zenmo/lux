@@ -5,12 +5,16 @@ import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
 import java.lang.ref.WeakReference
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -42,6 +46,46 @@ class SessionRegistryTest {
         }
 
         assertFreedByClosing(registry, model)
+    }
+
+    // Loading takes minutes. Before, it held up every other model too, so closing the model the interface left
+    // waited until the next one had loaded.
+    @Test
+    fun aModelThatLoadsHoldsUpNoOtherModel() {
+        val loading = CountDownLatch(1)
+        val finishLoading = CountDownLatch(1)
+        val settings = ProjectSettings.builder().project_name("woonwijk").build()
+        val open = testSession(EnergyModel())
+        val registry = SessionRegistry(
+            datasets = listOf(
+                SessionRegistry.DatasetSpec(
+                    settings,
+                    {
+                        loading.countDown()
+                        finishLoading.await()
+                        error("not loaded in this test")
+                    },
+                    InputCatalogFactory.builder().project(settings).build(),
+                ),
+            ),
+            initialSessions = mapOf("businesspark" to open),
+        )
+        val load = thread { runCatching { registry.getSession("woonwijk") } }
+        loading.await()
+
+        var answered: SimulationSession? = null
+        val other = thread {
+            answered = registry.getSession("businesspark")
+            registry.closeSession("businesspark")
+        }
+        other.join(5_000)
+        val heldUp = other.isAlive
+        finishLoading.countDown()
+        load.join()
+        other.join()
+
+        assertFalse(heldUp, "the open model waited for another one to load")
+        assertSame(open, answered)
     }
 
     @Test
