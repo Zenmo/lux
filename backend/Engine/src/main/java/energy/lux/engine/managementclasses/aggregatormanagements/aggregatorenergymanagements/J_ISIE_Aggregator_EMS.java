@@ -83,10 +83,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     // How many timesteps before a departure its target must be met already. None needed while J_V2GDay plans
     // exactly the timesteps the setpoints are carried out in; on the ISIE year no departure misses its target.
     private int V2G_DEPARTURE_MARGIN_TIMESTEPS = 0;
-    // How far ahead the charging a V2G EV needs is worked out, so that an EV that will hardly be home charges for
-    // that beforehand. Some ISIE EVs chain trips of several days with stays of minutes for more than a week, which
-    // a lookahead of one week left them short on. Only today is scheduled.
-    private double V2G_LOOKAHEAD_H = 336.0;
     private double NATIONAL_V2G_POWER_GW = 10.0;
     // Wear of the EV battery: a spread below this is not worth a cycle.
     private double V2G_PRICE_SPREAD_THRESHOLD_EURPMWH = 50.0;
@@ -99,6 +95,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private Map<String, double[]> batteryProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the floor of its V2G EV, which a discharge setpoint may not take it below.
     private Map<String, double[]> v2gFloorsMap = new HashMap<String, double[]>();
+    // GridConnection ID to what its V2G EV requires over the whole run.
+    private Map<String, J_V2GRequirement> v2gRequirementsMap = new HashMap<String, J_V2GRequirement>();
     // GridConnection ID to the departures of its V2G EV that are still to be checked, in order.
     private Map<String, Deque<DepartureCheck>> v2gDepartureChecksMap = new HashMap<String, Deque<DepartureCheck>>();
     // Since the start of the last rapid run.
@@ -406,7 +404,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             J_EAEV ev,
             EnergyPosition energyPosition
     ) {
-        J_V2GDay day = this.createV2GDay(timeAtStartForecast_h, ev);
+        J_V2GDay day = this.createV2GDay(timeAtStartForecast_h, gc, ev);
         double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
 
         Pair<EnergyPosition, double[]> obligation =
@@ -448,40 +446,71 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
     }
 
-    /**
-     * The trips the plan has to know: the one the EV is on now, which may have started days ago, and those that
-     * start before the end of the lookahead. The schedule is made at the end of the timestep before the forecast,
-     * so a trip that ends in that timestep is over and already in the state of charge.
-     */
-    private J_V2GDay createV2GDay(double timeAtStartForecast_h, J_EAEV ev) {
+    private J_V2GDay createV2GDay(double timeAtStartForecast_h, GridConnection gc, J_EAEV ev) {
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double timeAtEndLookahead_h = timeAtStartForecast_h + this.V2G_LOOKAHEAD_H;
-        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
-        List<TripRecord> tripsFromNow =
-                tripTracker.getTripsActiveBetween_h(timeAtStartForecast_h - timeStep_h, timeAtEndLookahead_h);
-        List<EVTrip> trips = tripsFromNow.isEmpty()
-                ? List.of()
-                : tripTracker.getEVTripsStartingBetween(tripsFromNow.get(0).startTime_h(), timeAtEndLookahead_h);
-
-        double storageCapacity_kWh = ev.getStorageCapacity_kWh();
+        double timeAtEndForecast_h = timeAtStartForecast_h + this.FORECAST_TIME_H;
+        double requiredAtEndOfForecast_kWh = this.getV2GRequirement(gc, ev)
+                .getRequiredSOCAtEndOf_kWh(timeAtEndForecast_h - timeStep_h);
         return new J_V2GDay(
                 timeAtStartForecast_h,
-                trips,
-                tripTracker.getFirstEVTripAtOrAfter(timeAtEndLookahead_h),
-                new J_V2GDay.Vehicle(
-                        ev.getCurrentSOC_kWh(),
-                        storageCapacity_kWh,
-                        ev.getVehicleChargingCapacity_kW(),
-                        ev.getEnergyConsumption_kWhpkm()
-                ),
-                new J_V2GDay.Settings(
-                        this.V2G_MINIMUM_SOC_FR * storageCapacity_kWh,
-                        this.V2G_MINIMUM_DEPARTURE_SOC_FR * storageCapacity_kWh,
-                        this.V2G_DEPARTURE_MARGIN_TIMESTEPS
-                ),
+                getEVTripsFrom(ev, timeAtStartForecast_h, timeAtEndForecast_h),
+                requiredAtEndOfForecast_kWh,
+                createV2GVehicle(ev),
+                this.createV2GSettings(ev),
                 timeStep_h,
-                this.TIMESTEPS_IN_FORECAST,
-                roundToInt(this.V2G_LOOKAHEAD_H / timeStep_h)
+                this.TIMESTEPS_IN_FORECAST
+        );
+    }
+
+    /**
+     * Worked out once per EV and kept, until the next rapid run starts: an input such as the distance scaling
+     * may have changed in between.
+     */
+    private J_V2GRequirement getV2GRequirement(GridConnection gc, J_EAEV ev) {
+        return this.v2gRequirementsMap.computeIfAbsent(gc.p_gridConnectionID, gridConnectionID -> {
+            double timeAtStartRun_h = this.timeParameters.getRunStartTime_h();
+            double timeAtEndRun_h = this.timeParameters.getRunEndTime_h();
+            return new J_V2GRequirement(
+                    timeAtStartRun_h,
+                    timeAtEndRun_h,
+                    getEVTripsFrom(ev, timeAtStartRun_h, timeAtEndRun_h),
+                    createV2GVehicle(ev),
+                    this.createV2GSettings(ev),
+                    this.timeParameters.getTimeStep_h()
+            );
+        });
+    }
+
+    /**
+     * The trips a plan from timeAtStart_h on has to know: the one the EV is on then, which may have started days
+     * before, and those that start before timeAtEnd_h. A plan is made at the end of the timestep before it, so a
+     * trip that ends in that timestep is over and already in the state of charge.
+     */
+    private List<EVTrip> getEVTripsFrom(J_EAEV ev, double timeAtStart_h, double timeAtEnd_h) {
+        J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+        List<TripRecord> tripsFromStart =
+                tripTracker.getTripsActiveBetween_h(timeAtStart_h - this.timeParameters.getTimeStep_h(), timeAtEnd_h);
+        if (tripsFromStart.isEmpty()) {
+            return List.of();
+        }
+        return tripTracker.getEVTripsStartingBetween(tripsFromStart.get(0).startTime_h(), timeAtEnd_h);
+    }
+
+    private static J_V2GDay.Vehicle createV2GVehicle(J_EAEV ev) {
+        return new J_V2GDay.Vehicle(
+                ev.getCurrentSOC_kWh(),
+                ev.getStorageCapacity_kWh(),
+                ev.getVehicleChargingCapacity_kW(),
+                ev.getEnergyConsumption_kWhpkm()
+        );
+    }
+
+    private J_V2GDay.Settings createV2GSettings(J_EAEV ev) {
+        double storageCapacity_kWh = ev.getStorageCapacity_kWh();
+        return new J_V2GDay.Settings(
+                this.V2G_MINIMUM_SOC_FR * storageCapacity_kWh,
+                this.V2G_MINIMUM_DEPARTURE_SOC_FR * storageCapacity_kWh,
+                this.V2G_DEPARTURE_MARGIN_TIMESTEPS
         );
     }
 
@@ -1270,6 +1299,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         // Not stored and restored: after a rapid run they still tell how its departures went.
         v2gDeparturesChecked = 0;
         v2gDeparturesBelowTarget = 0;
+        // Worked out again from the inputs as they are now; the live simulation then keeps those too.
+        v2gRequirementsMap = new HashMap<>();
     }
 
     public void restoreStates() {

@@ -4,7 +4,6 @@ import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * The day of one EV with V2G as J_ISIE_Aggregator_EMS plans it, in the timesteps of its forecast: when the EV is
@@ -20,13 +19,13 @@ import java.util.Optional;
  * EV comes home with. Charging is lossless, as in J_EAEV.
  * <p>
  * The required state of charge of a timestep is the least from which charging at full power in the plugged-in
- * timesteps after it still meets every later departure target. It is worked out backwards from the end of a
- * lookahead that is longer than the forecast, so a short stay that cannot charge the next trip makes the stay
- * before it charge more, also when that short stay is tomorrow. A target has to be met a margin of timesteps
- * before the EV leaves, for a state of charge that drifts from the plan, so those timesteps do not count as
- * chargeable. The evening can be discharged as far as the night can refill. The floor V2G discharges to is the
- * required state of charge, and never lower than the V2G minimum while the EV is plugged in. Everything this
- * class hands out covers the forecast only; the lookahead only shapes the requirements.
+ * timesteps after it still meets every later departure target. It is worked out backwards from the end of the
+ * forecast, starting from what the rest of the run requires there (see J_V2GRequirement, which works that out
+ * with this same class over the whole run). So a short stay that cannot charge the next trip makes the stay
+ * before it charge more, also when that short stay is days ahead. A target can be required a margin of
+ * timesteps before the EV leaves, for a state of charge that drifts from the plan; those timesteps then do not
+ * count as chargeable. The floor V2G discharges to is the required state of charge, and never lower than the V2G
+ * minimum while the EV is plugged in.
  */
 public class J_V2GDay {
     /**
@@ -63,7 +62,6 @@ public class J_V2GDay {
     private final double timeAtStartForecast_h;
     private final double timeStep_h;
     private final int timeSteps;
-    private final int lookaheadTimeSteps;
     private final Vehicle vehicle;
     private final Settings settings;
 
@@ -79,62 +77,52 @@ public class J_V2GDay {
     private final List<DepartureTarget> departureTargets = new ArrayList<>();
 
     /**
-     * @param trips              the trips that end after the start of the forecast and start before the end of
-     *                           the lookahead, in order; the first may already be underway
-     * @param tripAfterLookahead the first trip that starts at or after the end of the lookahead
-     * @param lookaheadTimeSteps at least timeSteps; how far ahead the requirements look
+     * @param trips                       the trips that end after the start of the forecast and start before its
+     *                                    end, in order; the first may already be underway
+     * @param requiredAtEndOfForecast_kWh what the rest of the run requires at the end of the forecast
      */
     public J_V2GDay(
             double timeAtStartForecast_h,
             List<EVTrip> trips,
-            Optional<EVTrip> tripAfterLookahead,
+            double requiredAtEndOfForecast_kWh,
             Vehicle vehicle,
             Settings settings,
             double timeStep_h,
-            int timeSteps,
-            int lookaheadTimeSteps
+            int timeSteps
     ) {
-        if (lookaheadTimeSteps < timeSteps) {
-            throw new IllegalArgumentException(String.format(
-                    "The lookahead of %d timesteps is shorter than the forecast of %d",
-                    lookaheadTimeSteps,
-                    timeSteps
-            ));
-        }
         this.timeAtStartForecast_h = timeAtStartForecast_h;
         this.timeStep_h = timeStep_h;
         this.timeSteps = timeSteps;
-        this.lookaheadTimeSteps = lookaheadTimeSteps;
         this.vehicle = vehicle;
         this.settings = settings;
-        this.pluggedIn = new boolean[lookaheadTimeSteps];
+        this.pluggedIn = new boolean[timeSteps];
         Arrays.fill(this.pluggedIn, true);
-        this.chargeableForRequirement = new boolean[lookaheadTimeSteps];
+        this.chargeableForRequirement = new boolean[timeSteps];
         Arrays.fill(this.chargeableForRequirement, true);
-        this.stateOfChargeWithoutCharging_kWh = new double[lookaheadTimeSteps];
+        this.stateOfChargeWithoutCharging_kWh = new double[timeSteps];
         Arrays.fill(this.stateOfChargeWithoutCharging_kWh, vehicle.currentSOC_kWh());
-        this.tripEnergy_kWh = new double[lookaheadTimeSteps];
-        this.departureTarget_kWh = new double[lookaheadTimeSteps];
-        this.requiredSOC_kWh = new double[lookaheadTimeSteps];
+        this.tripEnergy_kWh = new double[timeSteps];
+        this.departureTarget_kWh = new double[timeSteps];
+        this.requiredSOC_kWh = new double[timeSteps];
 
         int firstTimeStepOfStay = 0;
         for (EVTrip trip : trips) {
             firstTimeStepOfStay = addTrip(trip, firstTimeStepOfStay);
         }
-        double requiredAtEndOfLookahead_kWh = addStayPastTheLookahead(firstTimeStepOfStay, tripAfterLookahead);
-        workOutRequiredSOC(requiredAtEndOfLookahead_kWh);
+        addStayPastTheForecast(firstTimeStepOfStay);
+        workOutRequiredSOC(requiredAtEndOfForecast_kWh);
     }
 
     public boolean[] getPluggedIn() {
-        return Arrays.copyOf(pluggedIn, timeSteps);
+        return pluggedIn.clone();
     }
 
     public double[] getStateOfChargeWithoutCharging_kWh() {
-        return Arrays.copyOf(stateOfChargeWithoutCharging_kWh, timeSteps);
+        return stateOfChargeWithoutCharging_kWh.clone();
     }
 
     public double[] getRequiredSOC_kWh() {
-        return Arrays.copyOf(requiredSOC_kWh, timeSteps);
+        return requiredSOC_kWh.clone();
     }
 
     public List<StayRequirement> getStayRequirements() {
@@ -171,6 +159,7 @@ public class J_V2GDay {
      */
     private int addTrip(EVTrip trip, int firstTimeStepOfStay) {
         int lastTimeStepBeforeTrip = lastTimeStepBefore(trip.startTime_h());
+        assertLeavesWithinForecast(trip, lastTimeStepBeforeTrip);
         int firstTimeStepAfterTrip = firstTimeStepAfter(trip.endTime_h());
         unplug(lastTimeStepBeforeTrip + 1, firstTimeStepAfterTrip);
         subtractTripEnergy(lastTimeStepBeforeTrip + 1, trip.drivenDistance_km() * vehicle.energyConsumption_kWhpkm());
@@ -180,10 +169,17 @@ public class J_V2GDay {
         return Math.max(firstTimeStepOfStay, firstTimeStepAfterTrip);
     }
 
-    /**
-     * Departures after the forecast only shape the requirements; a stay that runs past the end of the forecast has
-     * its requirement due at that end.
-     */
+    // A later trip is what requiredAtEndOfForecast_kWh is for.
+    private void assertLeavesWithinForecast(EVTrip trip, int lastTimeStepBeforeTrip) {
+        if (lastTimeStepBeforeTrip >= timeSteps) {
+            throw new IllegalArgumentException(String.format(
+                    "The trip at hour %s starts after the forecast, which ends at hour %s",
+                    trip.startTime_h(),
+                    timeAtStartForecast_h + timeSteps * timeStep_h
+            ));
+        }
+    }
+
     private void addDeparture(int firstTimeStepOfStay, int lastTimeStepBeforeTrip, double target_kWh) {
         int targetTimeStep = lastTimeStepBeforeTrip - settings.departureMarginTimeSteps();
         for (int i = Math.max(0, targetTimeStep); i <= lastTimeStepBeforeTrip; i++) {
@@ -192,43 +188,26 @@ public class J_V2GDay {
                 chargeableForRequirement[i] = false;
             }
         }
-        if (lastTimeStepBeforeTrip < timeSteps) {
-            departureTargets.add(new DepartureTarget(lastTimeStepBeforeTrip, target_kWh));
-        }
-        if (firstTimeStepOfStay <= lastTimeStepBeforeTrip && firstTimeStepOfStay < timeSteps) {
-            stays.add(new Stay(firstTimeStepOfStay, Math.min(targetTimeStep, timeSteps - 1)));
+        departureTargets.add(new DepartureTarget(lastTimeStepBeforeTrip, target_kWh));
+        if (firstTimeStepOfStay <= lastTimeStepBeforeTrip) {
+            stays.add(new Stay(firstTimeStepOfStay, targetTimeStep));
         }
     }
 
-    /**
-     * The stay after the last trip of the lookahead lasts until the first trip after it, and all of that time
-     * it is plugged in.
-     *
-     * @return what the end of the lookahead requires; nothing without a trip after it
-     */
-    private double addStayPastTheLookahead(int firstTimeStepOfStay, Optional<EVTrip> tripAfterLookahead) {
-        if (firstTimeStepOfStay >= lookaheadTimeSteps) {
-            return 0;
-        }
+    // The stay after the last trip of the forecast has what the rest of the run requires due at its end.
+    private void addStayPastTheForecast(int firstTimeStepOfStay) {
         if (firstTimeStepOfStay < timeSteps) {
             stays.add(new Stay(firstTimeStepOfStay, timeSteps - 1));
         }
-        if (tripAfterLookahead.isEmpty()) {
-            return 0;
-        }
-        EVTrip trip = tripAfterLookahead.get();
-        int targetTimeStep = lastTimeStepBefore(trip.startTime_h()) - settings.departureMarginTimeSteps();
-        int chargeableTimeStepsAfterLookahead = Math.max(0, targetTimeStep - (lookaheadTimeSteps - 1));
-        return departureTarget_kWh(trip) - vehicle.maxPower_kW() * timeStep_h * chargeableTimeStepsAfterLookahead;
     }
 
     /**
-     * Backwards from the end of the lookahead: a timestep needs what the next one needs, less what can be charged
+     * Backwards from the end of the forecast: a timestep needs what the next one needs, less what can be charged
      * in that next one, plus a trip that starts there, and at least the target of a departure it belongs to.
      */
-    private void workOutRequiredSOC(double requiredAtEndOfLookahead_kWh) {
-        int last = lookaheadTimeSteps - 1;
-        requiredSOC_kWh[last] = limitToBattery(Math.max(departureTarget_kWh[last], requiredAtEndOfLookahead_kWh));
+    private void workOutRequiredSOC(double requiredAtEndOfForecast_kWh) {
+        int last = timeSteps - 1;
+        requiredSOC_kWh[last] = limitToBattery(Math.max(departureTarget_kWh[last], requiredAtEndOfForecast_kWh));
         for (int i = last - 1; i >= 0; i--) {
             double chargeable_kWh = chargeableForRequirement[i + 1] && pluggedIn[i + 1]
                     ? vehicle.maxPower_kW() * timeStep_h
@@ -259,21 +238,21 @@ public class J_V2GDay {
     }
 
     private void unplug(int fromTimeStep, int toTimeStepExclusive) {
-        for (int i = Math.max(0, fromTimeStep); i < Math.min(lookaheadTimeSteps, toTimeStepExclusive); i++) {
+        for (int i = Math.max(0, fromTimeStep); i < Math.min(timeSteps, toTimeStepExclusive); i++) {
             pluggedIn[i] = false;
         }
     }
 
     private void subtractTripEnergy(int fromTimeStep, double energy_kWh) {
         int firstTimeStepAway = Math.max(0, fromTimeStep);
-        if (firstTimeStepAway >= lookaheadTimeSteps) {
+        if (firstTimeStepAway >= timeSteps) {
             return;
         }
         // A trip underway at the start is already in the state of charge the requirements start from.
         if (fromTimeStep > 0) {
             tripEnergy_kWh[firstTimeStepAway] += energy_kWh;
         }
-        for (int i = firstTimeStepAway; i < lookaheadTimeSteps; i++) {
+        for (int i = firstTimeStepAway; i < timeSteps; i++) {
             stateOfChargeWithoutCharging_kWh[i] -= energy_kWh;
         }
     }

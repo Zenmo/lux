@@ -1,8 +1,8 @@
 package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
@@ -10,15 +10,14 @@ import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenerg
 import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements.J_V2GDay.StayRequirement;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * A commuter with a 60 kWh, 11 kW EV at 30 kWh: home until 08:00, away until 17:30 on a 100 km trip of 20 kWh,
- * and off again at 08:00 tomorrow. In quarter hours its last timestep at home is 31 (07:45), and the first the
- * aggregator can steer after the trip is 71: in timestep 70 (17:30) it comes home after the setpoints were set.
- * Each timestep at full power charges 2.75 kWh. The V2G minimum is 12 kWh and the target must be reached one
- * timestep early.
+ * A commuter with a 60 kWh, 11 kW EV at 30 kWh: home until 08:00, away until 17:30 on a 100 km trip of 20 kWh.
+ * In quarter hours its last timestep at home is 31 (07:45), and the first the aggregator can steer after the trip
+ * is 71: in timestep 70 (17:30) it comes home after the setpoints were set. Each timestep at full power charges
+ * 2.75 kWh. The V2G minimum is 12 kWh and the target must be reached one timestep early. Unless a test says
+ * otherwise, the rest of the run requires nothing at the end of the day.
  */
 public class J_V2GDayTest {
     private static final double timeStep_h = 0.25;
@@ -27,7 +26,6 @@ public class J_V2GDayTest {
     private static final J_V2GDay.Settings settings = new J_V2GDay.Settings(12, 0, 1);
 
     private static final EVTrip commute = new EVTrip(8.0, 17.5, 100, 30);
-    private static final EVTrip tomorrowsCommute = new EVTrip(32.0, 41.5, 100, 30);
 
     @Test
     void theEVIsPluggedInBeforeAndAfterItsTrip() {
@@ -61,7 +59,6 @@ public class J_V2GDayTest {
 
     @Test
     void everyStayRequiresWhatItsDepartureNeeds() {
-        // Tomorrow its last timestep at home is 127, so the evening may end far below what that trip needs.
         assertEquals(
                 List.of(new StayRequirement(0, 30, 30.0), new StayRequirement(71, 95, 0.0)),
                 commuterDay().getStayRequirements()
@@ -79,29 +76,19 @@ public class J_V2GDayTest {
     }
 
     @Test
-    void theEveningFloorIsWhatTheNightCanStillRefill() {
-        // An early trip tomorrow, at 02:00 and needing 50 kWh: the target is due at the end of timestep 102,
-        // seven timesteps after the end of the day.
-        J_V2GDay day = new J_V2GDay(
-                0,
-                List.of(commute),
-                Optional.of(new EVTrip(26.0, 27.0, 50, 50)),
-                vehicle,
-                settings,
-                timeStep_h,
-                timeSteps,
-                timeSteps
-        );
+    void theEveningEndsWithWhatTheRestOfTheRunRequires() {
+        double requiredAtEndOfDay_kWh = 50.0 - 2.75 * 7;
+        J_V2GDay day = new J_V2GDay(0, List.of(commute), requiredAtEndOfDay_kWh, vehicle, settings, timeStep_h, timeSteps);
 
         double[] floor_kWh = day.getFloorAfter(fullBattery());
 
-        assertEquals(50.0 - 2.75 * 7, floor_kWh[95]);
-        assertEquals(new StayRequirement(71, 95, 50.0 - 2.75 * 7), day.getStayRequirements().get(1));
+        assertEquals(requiredAtEndOfDay_kWh, floor_kWh[95]);
+        assertEquals(new StayRequirement(71, 95, requiredAtEndOfDay_kWh), day.getStayRequirements().get(1));
     }
 
     @Test
-    void withoutATripAfterTheDayOnlyTheMinimumHolds() {
-        J_V2GDay day = new J_V2GDay(0, List.of(commute), Optional.empty(), vehicle, settings, timeStep_h, timeSteps, timeSteps);
+    void withoutARequirementAfterTheDayOnlyTheMinimumHolds() {
+        J_V2GDay day = commuterDay();
 
         assertEquals(12.0, day.getFloorAfter(fullBattery())[95]);
         assertEquals(0.0, day.getStayRequirements().get(1).requiredSOC_kWh());
@@ -114,11 +101,10 @@ public class J_V2GDayTest {
         J_V2GDay day = new J_V2GDay(
                 0,
                 List.of(new EVTrip(8.0, 9.0, 50, 20), new EVTrip(9.5, 17.0, 200, 50)),
-                Optional.empty(),
+                0,
                 vehicle,
                 settings,
                 timeStep_h,
-                timeSteps,
                 timeSteps
         );
 
@@ -134,11 +120,10 @@ public class J_V2GDayTest {
         J_V2GDay day = new J_V2GDay(
                 24,
                 List.of(new EVTrip(23.0, 25.0, 50, 20)),
-                Optional.empty(),
+                0,
                 vehicle,
                 settings,
                 timeStep_h,
-                timeSteps,
                 timeSteps
         );
 
@@ -155,53 +140,28 @@ public class J_V2GDayTest {
         J_V2GDay day = new J_V2GDay(
                 0,
                 List.of(commute),
-                Optional.of(tomorrowsCommute),
+                0,
                 vehicle,
                 new J_V2GDay.Settings(12, 45, 1),
                 timeStep_h,
-                timeSteps,
                 timeSteps
         );
 
         assertEquals(45.0, day.getDepartureTargets().get(0).target_kWh());
     }
 
-    // Tomorrow the EV leaves at 01:00 for 14 kWh, is back at 20:00 and leaves again at 20:30 for 30 kWh. The half
-    // hour between charges nothing, so it has to leave at 01:00 with 54 kWh, and the night until then charges
-    // three timesteps. Looking two days ahead, the evening has to end at 54 - 3 * 2.75 kWh; looking only at
-    // tomorrow's first trip, it would think 24 - 3 * 2.75 kWh is enough.
     @Test
-    void aStayTooShortTomorrowMakesTheEveningChargeMore() {
-        List<EVTrip> trips = List.of(commute, new EVTrip(25.0, 44.0, 70, 24), new EVTrip(44.5, 47.5, 150, 40));
+    void aTripThatStartsAfterTheForecastIsLeftToTheRequirementAtItsEnd() {
+        List<EVTrip> trips = List.of(commute, new EVTrip(26.0, 27.0, 50, 50));
 
-        J_V2GDay twoDays = new J_V2GDay(0, trips, Optional.empty(), vehicle, settings, timeStep_h, timeSteps, 2 * timeSteps);
-        J_V2GDay oneDay = new J_V2GDay(
-                0,
-                List.of(commute),
-                Optional.of(trips.get(1)),
-                vehicle,
-                settings,
-                timeStep_h,
-                timeSteps,
-                timeSteps
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new J_V2GDay(0, trips, 0, vehicle, settings, timeStep_h, timeSteps)
         );
-
-        assertEquals(54.0 - 3 * 2.75, twoDays.getStayRequirements().get(1).requiredSOC_kWh(), 1e-9);
-        assertEquals(24.0 - 3 * 2.75, oneDay.getStayRequirements().get(1).requiredSOC_kWh(), 1e-9);
-        assertEquals(timeSteps, twoDays.getPluggedIn().length, "only the forecast is handed out");
     }
 
     private static J_V2GDay commuterDay() {
-        return new J_V2GDay(
-                0,
-                List.of(commute),
-                Optional.of(tomorrowsCommute),
-                vehicle,
-                settings,
-                timeStep_h,
-                timeSteps,
-                timeSteps
-        );
+        return new J_V2GDay(0, List.of(commute), 0, vehicle, settings, timeStep_h, timeSteps);
     }
 
     private static double[] fullBattery() {
