@@ -130,9 +130,6 @@ class ResultsDataMapperTest {
                 scope = "GRIDCONNECTION",
                 active = true,
                 type = "GCUtility",
-                energyLabel = "A",
-                eigenOprit = true,
-                buildYear = 1998,
                 detailed = true,
                 vehicleCount = 4,
                 evCount = 2,
@@ -249,9 +246,6 @@ class ResultsDataMapperTest {
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
         assertEquals("Demo bedrijf D", results.gridConnections[0].name)
         assertEquals("GCUtility", results.gridConnections[0].type)
-        assertEquals("A", results.gridConnections[0].energyLabel)
-        assertEquals(true, results.gridConnections[0].eigenOprit)
-        assertEquals(1998, results.gridConnections[0].buildYear)
         assertEquals(true, results.gridConnections[0].detailed)
         assertEquals(4, results.gridConnections[0].vehicleCount)
         assertEquals(2, results.gridConnections[0].evCount)
@@ -304,7 +298,7 @@ class ResultsDataMapperTest {
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
         // A single connection carries no connection table, no node list, and no group contract.
-        assertEquals(listOf("gridConnections", "gridNodes", "groupContract"), results.scope.notApplicable.toList())
+        assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract"), results.scope.notApplicable.toList())
     }
 
     @Test

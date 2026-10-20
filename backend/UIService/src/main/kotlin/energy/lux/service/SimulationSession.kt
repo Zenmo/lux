@@ -23,13 +23,22 @@ import energy.lux.uiservices.engineinterfaces.electricity.collective.custombatte
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
 import energy.lux.engine.actors.EnergyCoop
+import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.maplayers.BuildYearLayer
+import energy.lux.uiservices.maplayers.BuildingTypeLayer
+import energy.lux.uiservices.maplayers.EnergyLabelLayer
+import energy.lux.uiservices.maplayers.GridNeighboursLayer
+import energy.lux.uiservices.maplayers.ParkingTypeLayer
+import energy.lux.uiservices.maplayers.PvProductionLayer
 import energy.lux.uiservices.scenarios.ScenarioCurrent
-import java.util.UUID
 import energy.lux.uiservices.scenarios.TripConfiguration
+import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Service layer of the API.
@@ -46,6 +55,21 @@ constructor(
     @JvmField val label: String,
 ) {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
+
+    /**
+     * Guards [em]: every read or change of the model in this class takes it, and so does every tick of
+     * [liveSimulation], so they never overlap. Fair, so a request waiting for it gets its turn even when
+     * the loop ticks without pause.
+     */
+    private val lock = ReentrantLock(true)
+
+    /**
+     * The live simulation of [em].
+     */
+    val liveSimulation: LiveSimulation by lazy { LiveSimulation(createLiveModel(), lock) }
+
+    /** Overridden in tests, to drive the live simulation without loading a dataset. */
+    protected open fun createLiveModel(): LiveModel = EnergyModelLiveModel({ em })
 
     fun markCustom() {
         scenarioUUID = null
@@ -75,7 +99,7 @@ constructor(
         request: ValuesRequest,
         recompute: Boolean,
         coopId: String? = null,
-    ): ValuesResult = synchronized(this) {
+    ): ValuesResult = lock.withLock {
         val requestedScenarioUUID = request.scenarioUUID
         if (!requestedScenarioUUID.isNullOrBlank()) {
             val uuid = UUID.fromString(requestedScenarioUUID)
@@ -108,17 +132,17 @@ constructor(
         }
     }
 
-    open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = synchronized(this) {
+    open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = lock.withLock {
         val name = request.name.trim()
         require(name.isNotEmpty()) { "a saved scenario needs a name" }
         if (!catalog.scenarios().hasUserScenarioRepository()) {
-            return@synchronized SaveScenarioResponse(saved = false, reason = "noUser")
+            return@withLock SaveScenarioResponse(saved = false, reason = "noUser")
         }
         if (!request.overwrite && catalog.scenarios().getUserSavedScenarioByName(name) != null) {
-            return@synchronized SaveScenarioResponse(saved = false, exists = true)
+            return@withLock SaveScenarioResponse(saved = false, exists = true)
         }
         val saved = catalog.scenarios().saveUserScenario(name, em)
-            ?: return@synchronized SaveScenarioResponse(saved = false, reason = "failed")
+            ?: return@withLock SaveScenarioResponse(saved = false, reason = "failed")
         scenarioUUID = saved.scenarioUUID.toString()
         SaveScenarioResponse(
             saved = true,
@@ -135,7 +159,7 @@ constructor(
      * one place those eight are built, so the scopes cannot drift from each other. The fourth, a grid node,
      * has no rapid-run object at all and answers only the blocks its own metering carries — see [nodeResults].
      *
-     * Nothing is recomputed at any scope. `synchronized` on this session is the same guard every write takes
+     * Nothing is recomputed at any scope. [lock] is the same guard every write takes
      * around a run, so a read cannot land halfway through one — and it is what makes the coop scope
      * safe, since that one briefly adds an aggregate to the model and removes it again.
      *
@@ -152,7 +176,7 @@ constructor(
         }
 
     /** The whole area, including per-connection and per-node summaries for the map and CSV export. */
-    private fun modelResults(): ResultsData = synchronized(this) {
+    private fun modelResults(): ResultsData = lock.withLock {
         val rapidRunData = em.rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
@@ -174,6 +198,7 @@ constructor(
             carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
             gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
+            buildings = em.pop_GIS_Buildings.filter { isDrawn(it) }.map { builder.buildingSummary(it) }.toTypedArray(),
         )
     }
 
@@ -181,7 +206,7 @@ constructor(
      * One grid connection. The eight scope-agnostic blocks over `gc.getRapidRunData()`, plus the KPI block
      * computed off that same object and the connection/total cost pair the original defines only here.
      */
-    private fun connectionResults(gridConnectionId: String): ResultsData = synchronized(this) {
+    private fun connectionResults(gridConnectionId: String): ResultsData = lock.withLock {
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
@@ -212,11 +237,11 @@ constructor(
     /**
      * A building total over several connections.
      *
-     * Ad-hoc: the coop is built, read and removed inside one `synchronized` block. Nothing is recomputed, the
+     * Ad-hoc: the coop is built, read and removed inside one [lock] block. Nothing is recomputed, the
      * aggregate only sums accumulators its members already have, and the model is left byte-identical. A
      * selection the user commits goes through [namedCoopResults] instead.
      */
-    private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData = synchronized(this) {
+    private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData = lock.withLock {
         val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
         val members = memberIds.distinct().map {
             byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -242,7 +267,7 @@ constructor(
      * @throws IllegalArgumentException when this session holds no coop by that id — a selection the
      *     interface still believes in after a clear
      */
-    private fun namedCoopResults(coopId: String): ResultsData = synchronized(this) {
+    private fun namedCoopResults(coopId: String): ResultsData = lock.withLock {
         val coop = EnergyHubInputs.getCoopByUid(em, coopId)
             ?: throw IllegalArgumentException("unknown coop: $coopId")
         val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
@@ -312,7 +337,7 @@ constructor(
      * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
      * place, and `J_LoadDurationCurves` copies before sorting.
      */
-    private fun nodeResults(gridNodeId: String): ResultsData = synchronized(this) {
+    private fun nodeResults(gridNodeId: String): ResultsData = lock.withLock {
         val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
             ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
         val timeParameters = em.p_timeParameters
@@ -360,7 +385,7 @@ constructor(
      *
      * See [energy.lux.endpoints.CapacitySharingGetEndpoint].
      */
-    open fun getCapacitySharing(): CapacitySharingState = synchronized(this) {
+    open fun getCapacitySharing(): CapacitySharingState = lock.withLock {
         CapacitySharingMapper.state(em)
     }
 
@@ -378,7 +403,7 @@ constructor(
      * @throws CapacityCheckFailedException when the sender's capacity does not fit (answered 422)
      */
     open fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
-        synchronized(this) {
+        lock.withLock {
             val receiving = CapacitySharingCatalog.requireGc(em, request.receivingId)
             val sending = CapacitySharingCatalog.requireGc(em, request.sendingId)
             val arrays = CapacitySharingEffects.constructCapacitySharingArrays(
@@ -416,7 +441,7 @@ constructor(
      *
      * See [energy.lux.endpoints.CapacitySharingPostEndpoint].
      */
-    open fun clearCapacitySharingContracts(): CapacitySharingMutation = synchronized(this) {
+    open fun clearCapacitySharingContracts(): CapacitySharingMutation = lock.withLock {
         CapacitySharingEffects.removeAllCapacitySharingContracts(em)
         markCustom()
         em.f_runRapidSimulation()
@@ -426,14 +451,14 @@ constructor(
         )
     }
 
-    open fun getCustomGcs(id: String? = null): CustomGcResponse = synchronized(this) {
+    open fun getCustomGcs(id: String? = null): CustomGcResponse = lock.withLock {
         customGcResponse(id)
     }
 
-    open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = synchronized(this) {
+    open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = lock.withLock {
         if (request.action == "check") {
             // Only looks at the drawn shape: the model stays as it is.
-            return@synchronized customGcResponse(null).copy(shapeProblem = CustomSolarfarmAddButton.shapeProblem(ringOf(request)))
+            return@withLock customGcResponse(null).copy(shapeProblem = CustomSolarfarmAddButton.shapeProblem(ringOf(request)))
         }
         var touchedId: String? = null
         var applied: List<String> = emptyList()
@@ -510,7 +535,7 @@ constructor(
      * @throws IllegalArgumentException for a blank id ("missing id parameter") or an id this dataset
      * does not carry ("unknown gridConnection: ...").
      */
-    open fun getCompany(id: String): CompanyResponse = synchronized(this) {
+    open fun getCompany(id: String): CompanyResponse = lock.withLock {
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
@@ -523,7 +548,7 @@ constructor(
      *
      * See [energy.lux.endpoints.CompanyPostEndpoint].
      */
-    open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = synchronized(this) {
+    open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = lock.withLock {
         val id = request.id
         if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
@@ -596,7 +621,7 @@ constructor(
      * See [energy.lux.endpoints.CatalogEndpoint].
      */
     @JvmOverloads
-    open fun getCatalog(coopId: String? = null): CatalogResponse = synchronized(this) {
+    open fun getCatalog(coopId: String? = null): CatalogResponse = lock.withLock {
         // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
         // way of looking at the model, so it keeps every page.
         val coop = customCoop()
@@ -671,7 +696,7 @@ constructor(
      * @return the id the interface then names this selection by
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
-    open fun configureFilterCoop(ids: List<String>): String = synchronized(this) {
+    open fun configureFilterCoop(ids: List<String>): String = lock.withLock {
         val byId = em.f_getAllGridConnections().associateBy { it.p_gridConnectionID }
         val members = ids.distinct().map {
             byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
@@ -689,12 +714,12 @@ constructor(
      * one each later `f_updateActiveAssetsMetaData` keeps refreshing. A coop is a scope, not a container,
      * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
      */
-    open fun clearFilterCoop(): Unit = synchronized(this) {
+    open fun clearFilterCoop(): Unit = lock.withLock {
         removeCustomCoop()
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
-    open fun getEnergyHub(): EnergyHubState = synchronized(this) { energyHubState() }
+    open fun getEnergyHub(): EnergyHubState = lock.withLock { energyHubState() }
 
     /**
      * Put a hub together from the connections a user picked. Re-configuring replaces the previous hub; the
@@ -702,7 +727,7 @@ constructor(
      *
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
-    open fun configureEnergyHub(ids: List<String>): EnergyHubState = synchronized(this) {
+    open fun configureEnergyHub(ids: List<String>): EnergyHubState = lock.withLock {
         // The old coop comes off first, so the model never carries two. That does mean a refused hub takes
         // the previous one down with it, which is the price of the one-coop rule.
         removeCustomCoop()
@@ -722,7 +747,7 @@ constructor(
      *
      * Only ever because the interface asked; a model swap no longer needs it.
      */
-    open fun clearEnergyHub(): EnergyHubState = synchronized(this) {
+    open fun clearEnergyHub(): EnergyHubState = lock.withLock {
         removeCustomCoop()
         energyHubState()
     }
@@ -736,18 +761,23 @@ constructor(
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
-    open fun getGeo(): GeoResponse = synchronized(this) {
+    open fun getGeo(): GeoResponse = lock.withLock {
         geoPayload()
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. */
-    open fun getBuildings3d(): Buildings3dResponse = synchronized(this) {
+    open fun getBuildings3d(): Buildings3dResponse = lock.withLock {
         buildings3dPayload()
     }
 
     /** See [energy.lux.endpoints.AssetDataEndpoint]. */
-    open fun getAssetData(): AssetDataResult = synchronized(this) {
+    open fun getAssetData(): AssetDataResult = lock.withLock {
         assetDataPayload()
+    }
+
+    /** See [energy.lux.endpoints.FilterMatchesEndpoint]. */
+    open fun getFilterMatches(filter: ValueFilter, threshold: Double): FilterMatchesResponse = synchronized(this) {
+        FilterMatchesResponse(ValueFilters.matchingIds(em, filter, threshold))
     }
 
     /**
@@ -761,7 +791,12 @@ constructor(
             buildings.add(
                 BuildingAssetData(
                     id = b.p_id,
-                    installedPVPower_kW = b.f_getInstalledPVPower_kW(),
+                    installedPVPower_kW = PvProductionLayer.installedOf(b),
+                    buildingType = BuildingTypeLayer.of(b),
+                    energyLabel = EnergyLabelLayer.worstOf(b),
+                    buildYear = BuildYearLayer.oldestOf(b),
+                    parkingSpaceType = ParkingTypeLayer.of(b),
+                    gridLoopId = GridNeighboursLayer.loopIdOf(em, b),
                 ),
             )
         }
@@ -770,11 +805,18 @@ constructor(
             gridConnections.add(
                 GridConnectionAssetData(
                     id = gc.p_gridConnectionID,
-                    installedPVPower_kW = gc.f_getInstalledPVPower_kW(),
+                    installedPVPower_kW = PvProductionLayer.installedOf(gc),
+                    gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
                 ),
             )
         }
-        return AssetDataResponse(buildings = buildings, gridConnections = gridConnections)
+        val gridNodes = em.pop_gridNodes.map { node ->
+            GridNodeAssetData(
+                id = node.p_gridNodeID,
+                gridLoopId = GridNeighboursLayer.loopIdOf(em, node),
+            )
+        }
+        return AssetDataResponse(buildings = buildings, gridConnections = gridConnections, gridNodes = gridNodes)
     }
 
     private fun buildings3dPayload(): Buildings3dResponse {

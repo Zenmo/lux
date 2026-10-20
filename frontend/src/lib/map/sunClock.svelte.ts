@@ -44,7 +44,7 @@ export const SUN_DEFAULT_HOUR = 171 * 24 + 13
 // shadows are not showing (see MapView's `sunNow`).
 
 /** Playback speeds in simulated minutes per real second, slowest first. */
-export const SPEEDS = [3.75, 7.5, 15, 30, 60, 180, 360, 1440]
+export const SPEEDS = [15, 30, 60, 180, 360, 1440]
 /** Where the clock opens: one quarter-hour step per second. */
 export const DEFAULT_SPEED = 15
 /** The fastest speed at which the shadows still show and follow the clock. */

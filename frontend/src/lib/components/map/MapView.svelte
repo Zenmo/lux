@@ -585,8 +585,7 @@
     // No more fallback dot for connections without a footprint (#157). This used to draw a grey dot for
     // every /geo connection that fell outside every BAG footprint, based on the static layer's own
     // `conn_ids` field — but building-to-connection membership comes from the engine
-    // (/geo.buildings[].gridConnectionIds; see `pandConns` in App.svelte, which puts the engine ahead of
-    // the geojson for exactly this reason), so that dot could claim a connection was footprint-less when
+    // (/geo.buildings[].gridConnectionIds), so that dot could claim a connection was footprint-less when
     // the engine actually placed it in a building. The map now follows the engine: what the engine puts in
     // a building is that building on the map, and this layer draws nothing else. The GIS assets (charger,
     // solar farm, wind farm, battery) keep their own fill layers (`gis-assets`, below) and were never part
@@ -1996,8 +1995,8 @@
     // /geo.parkingSpaces and the style guide decides the colour — five classes: the three named ones plus
     // two folded silently into "private".
     //
-    // Buildings colour on the SAME scale, from `eigenOprit` (Buildings sheet, column `private_parking`) —
-    // see lib/overlays.ts parkingOrdinalOfBuilding. One legend, two kinds of object; that building half
+    // Buildings colour on the SAME scale, with the parking kind the server works out from the Buildings
+    // sheet's `private_parking` column. One legend, two kinds of object; that building half
     // flows through `overlayPaint.ranks`, same as every other layer.
     //
     // Only visible under this map layer — without it there are no shapes, no legend, no colour without an

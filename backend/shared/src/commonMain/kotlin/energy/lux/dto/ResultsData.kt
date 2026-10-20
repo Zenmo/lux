@@ -43,6 +43,7 @@ data class ResultsData(
     val gridConnections: Array<GridConnectionSummary> = emptyArray(),
     /** One row per grid node — the map's congestion overlay. Area scope only. */
     val gridNodes: Array<GridNodeSummary> = emptyArray(),
+    val buildings: Array<BuildingSummary> = emptyArray(),
     /**
      * Each member's OWN week slices, so the profile charts can be split per connection. COOP scope only;
      * empty everywhere else, which is also what makes the results column's split toggle appear or not.
@@ -142,12 +143,12 @@ sealed interface ResultsScope {
         get() = when (this) {
             // The original draws connection and total costs at GRIDCONNECTION scope only.
             is ModelScope -> arrayOf("connectionCosts", "totalCosts", "groupContract")
-            is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "groupContract")
-            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes")
+            is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
+            is CoopScope -> arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes", "buildings")
             // A grid node has no J_RapidRunData, only its own year balance and the duration curves and CO2 off it.
             is NodeScope -> arrayOf(
                 "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
-                "gridConnections", "gridNodes", "connectionCosts", "totalCosts", "groupContract",
+                "gridConnections", "gridNodes", "buildings", "connectionCosts", "totalCosts", "groupContract",
             )
         }
 
@@ -519,9 +520,6 @@ data class GridConnectionSummary(
     val scope: String = "",
     val active: Boolean = false,
     val type: String? = null,
-    val energyLabel: String? = null,
-    val eigenOprit: Boolean? = null,
-    val buildYear: Int? = null,
     val detailed: Boolean? = null,
     val vehicleCount: Int? = null,
     val evCount: Int? = null,
@@ -548,4 +546,23 @@ data class GridNodeSummary(
     val excessExport_MWh: Double? = null,
     val peakLoad_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
-)
+    val offtakeLoad_fr: Double? = null,
+    val feedinLoad_fr: Double? = null,
+) {
+    val load_fr: Double? get() = largerLoad_fr(offtakeLoad_fr, feedinLoad_fr)
+}
+
+/** One building on the map: the year figures its map layers are coloured by. */
+@JsExport
+@Serializable
+data class BuildingSummary(
+    val id: String = "",
+    val consumed_MWh: Double? = null,
+    val offtakeLoad_fr: Double? = null,
+    val feedinLoad_fr: Double? = null,
+) {
+    val load_fr: Double? get() = largerLoad_fr(offtakeLoad_fr, feedinLoad_fr)
+}
+
+private fun largerLoad_fr(offtake_fr: Double?, feedin_fr: Double?): Double? =
+    if (offtake_fr == null) feedin_fr else if (feedin_fr == null) offtake_fr else maxOf(offtake_fr, feedin_fr)

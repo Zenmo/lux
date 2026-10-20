@@ -21,6 +21,7 @@ import energy.lux.dto.GroupContractValues
 import energy.lux.dto.LoadDurationCurvePeriodGrouped
 import energy.lux.dto.LoadDurationCurveChart
 import energy.lux.dto.NetLoadGrowthPotential
+import energy.lux.dto.LiveSpeedRequest
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
@@ -31,6 +32,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.server.createServer
+import energy.lux.service.FakeLiveSession
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -43,13 +45,36 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import kotlin.time.Duration.Companion.hours
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ClientRoundTripTest {
+
+    @Test
+    fun ktorClientControlsTheLiveSimulation() {
+        val session = FakeLiveSession()
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            assertFalse(await { client.liveClient.fetchState("businesspark") }.running)
+
+            val speed = await { client.liveClient.setSpeed("businesspark", LiveSpeedRequest(2.hours)) }
+            assertEquals(2.hours, speed.simulationTimePerSecond)
+
+            assertTrue(await { client.liveClient.start("businesspark") }.running)
+            val paused = await { client.liveClient.pause("businesspark") }
+            assertFalse(paused.running)
+        } finally {
+            session.liveSimulation.pause()
+            client.close()
+            server.stop()
+        }
+    }
 
     @Test
     fun ktorClientFetchesDatasets() {
@@ -165,7 +190,7 @@ class ClientRoundTripTest {
             assertEquals("GC-1", gcScope.id)
             // The results heading shows this name instead of the id.
             assertEquals("Demo bedrijf D", gcScope.name)
-            assertEquals(listOf("gridConnections", "gridNodes", "groupContract"), readGc.scope.notApplicable.toList())
+            assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
@@ -295,9 +320,6 @@ class ClientRoundTripTest {
                                     scope = "GRIDCONNECTION",
                                     active = true,
                                     type = "GCUtility",
-                                    energyLabel = "A",
-                                    eigenOprit = false,
-                                    buildYear = 2001,
                                     detailed = true,
                                     vehicleCount = 3,
                                     evCount = 1,
@@ -336,8 +358,6 @@ class ClientRoundTripTest {
             val connection = recomputed.gridConnections.single()
             assertEquals("GC-1", connection.id)
             assertEquals("Demo bedrijf D", connection.name)
-            assertEquals("A", connection.energyLabel)
-            assertEquals(2001, connection.buildYear)
             assertEquals(true, connection.detailed)
             assertEquals(3, connection.vehicleCount)
             assertEquals(1, connection.evCount)

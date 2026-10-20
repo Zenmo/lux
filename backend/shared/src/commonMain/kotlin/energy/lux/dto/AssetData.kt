@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 abstract class AssetDataResult {
     abstract val buildings: List<BuildingAssetData>
     abstract val gridConnections: List<GridConnectionAssetData>
+    abstract val gridNodes: List<GridNodeAssetData>
 }
 
 @JsExport
@@ -22,12 +23,16 @@ abstract class AssetDataResult {
 data class AssetDataResponse(
     override val buildings: List<BuildingAssetData>,
     override val gridConnections: List<GridConnectionAssetData>,
+    override val gridNodes: List<GridNodeAssetData>,
 ) : AssetDataResult() {
     /** JS interop */
     val buildingsArray get() = buildings.toTypedArray()
 
     /** JS interop */
     val gridConnectionsArray get() = gridConnections.toTypedArray()
+
+    /** JS interop */
+    val gridNodesArray get() = gridNodes.toTypedArray()
 }
 
 @JsExport
@@ -35,6 +40,11 @@ data class AssetDataResponse(
 data class BuildingAssetData(
     val id: String?,
     val installedPVPower_kW: Double,
+    val buildingType: BuildingType?,
+    val energyLabel: EnergyLabel?,
+    val buildYear: Int?,
+    val parkingSpaceType: ParkingSpaceType?,
+    val gridLoopId: String?,
 )
 
 @JsExport
@@ -42,4 +52,43 @@ data class BuildingAssetData(
 data class GridConnectionAssetData(
     val id: String?,
     val installedPVPower_kW: Double,
+    val gridLoopId: String?,
 )
+
+@JsExport
+@Serializable
+data class GridNodeAssetData(
+    val id: String?,
+    val gridLoopId: String?,
+)
+
+@JsExport
+@Serializable
+enum class BuildingType {
+    DETAILED_COMPANY,
+    GENERIC_COMPANY,
+    MIXED,
+    HOUSE,
+}
+
+@JsExport
+@Serializable
+enum class EnergyLabel {
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+}
+
+@JsExport
+@Serializable
+enum class ParkingSpaceType {
+    PUBLIC,
+    PRIVATE,
+    ELECTRIC,
+    DISABLED,
+    KISS_AND_RIDE,
+}

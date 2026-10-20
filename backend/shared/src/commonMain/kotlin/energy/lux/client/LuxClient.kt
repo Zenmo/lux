@@ -6,6 +6,7 @@ import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.FilterCoopRequest
 import energy.lux.dto.FilterCoopState
+import energy.lux.dto.FilterMatchesResponse
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
 import energy.lux.dto.CapacitySharingMutation
@@ -24,6 +25,7 @@ import energy.lux.dto.ResultsData
 import energy.lux.dto.SaveScenarioRequest
 import energy.lux.dto.SaveScenarioResponse
 import energy.lux.dto.ValuesAppliedResponse
+import energy.lux.dto.ValueFilter
 import energy.lux.dto.ValuesRequest
 import energy.lux.dto.dtoJson
 import io.ktor.client.request.HttpRequestBuilder
@@ -54,13 +56,13 @@ abstract class LuxClient<T : AssetDataResult>(
     private val http = createHttpClient()
     private val json = dtoJson
 
+    /** The live simulation controls, on their own connection. Closed by [close]. */
+    val liveClient = LiveClient(baseUrl)
+
     /** See [energy.lux.endpoints.DatasetsEndpoint]. */
     suspend fun fetchDatasets(): DatasetList {
         val response = http.request("$baseUrl/datasets")
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(DatasetList.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(DatasetList.serializer())
     }
 
     suspend fun fetchCatalog(dataset: String, coopId: String? = null): CatalogResponse {
@@ -68,10 +70,7 @@ abstract class LuxClient<T : AssetDataResult>(
             parameter("dataset", dataset)
             if (coopId != null) parameter("coop", coopId)
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(CatalogResponse.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(CatalogResponse.serializer())
     }
 
     /**
@@ -102,10 +101,7 @@ abstract class LuxClient<T : AssetDataResult>(
             contentType(ContentType.Application.Json)
             setBody(request.toJsonString())
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(ResultsData.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(ResultsData.serializer())
     }
 
     suspend fun applyValues(
@@ -156,10 +152,7 @@ abstract class LuxClient<T : AssetDataResult>(
             contentType(ContentType.Application.Json)
             setBody(request.toJsonString())
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(ValuesAppliedResponse.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(ValuesAppliedResponse.serializer())
     }
 
     private fun valuesMap(controlIds: Array<String>, values: Array<Double>): Map<String, Double> =
@@ -233,10 +226,7 @@ abstract class LuxClient<T : AssetDataResult>(
 
     private suspend fun fetchResultsData(block: HttpRequestBuilder.() -> Unit): ResultsData {
         val response = http.request("$baseUrl/results-data", block)
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(ResultsData.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(ResultsData.serializer())
     }
 
     suspend fun fetchCustomGcs(dataset: String, gridConnectionId: String? = null): CustomGcResponse {
@@ -304,10 +294,7 @@ abstract class LuxClient<T : AssetDataResult>(
     }
 
     private suspend fun decodeCustomGc(response: HttpResponse): CustomGcResponse {
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(CustomGcResponse.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(CustomGcResponse.serializer())
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
@@ -315,10 +302,7 @@ abstract class LuxClient<T : AssetDataResult>(
         val response = http.request("$baseUrl/geo") {
             parameter("dataset", dataset)
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(GeoResponse.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(GeoResponse.serializer())
     }
 
     /** See [energy.lux.endpoints.AssetDataEndpoint]. */
@@ -326,10 +310,20 @@ abstract class LuxClient<T : AssetDataResult>(
         val response = http.request("$baseUrl/asset-data") {
             parameter("dataset", dataset)
         }
+        return response.decodeOrThrow(deserializer)
+    }
+
+    /** See [energy.lux.endpoints.FilterMatchesEndpoint]. */
+    suspend fun fetchFilterMatches(dataset: String, filter: ValueFilter, threshold: Double): FilterMatchesResponse {
+        val response = http.request("$baseUrl/filter-matches") {
+            parameter("dataset", dataset)
+            parameter("filter", filter.name)
+            parameter("threshold", threshold)
+        }
         if (!response.status.isSuccess()) {
             throw Exception("HTTP error! status: ${response.status}")
         }
-        return json.decodeFromString(deserializer, response.bodyAsText())
+        return json.decodeFromString(FilterMatchesResponse.serializer(), response.bodyAsText())
     }
 
     /**
@@ -341,11 +335,7 @@ abstract class LuxClient<T : AssetDataResult>(
             parameter("dataset", dataset)
             parameter("id", id)
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-
-        return json.decodeFromString(CompanyResponse.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(CompanyResponse.serializer())
     }
 
     /**
@@ -420,11 +410,7 @@ abstract class LuxClient<T : AssetDataResult>(
         val response = http.request("$baseUrl/capacity-sharing") {
             parameter("dataset", dataset)
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-
-        return json.decodeFromString(CapacitySharingState.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(CapacitySharingState.serializer())
     }
 
     /**
@@ -489,10 +475,7 @@ abstract class LuxClient<T : AssetDataResult>(
         val response = http.request("$baseUrl/energy-hub") {
             parameter("dataset", dataset)
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(EnergyHubState.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(EnergyHubState.serializer())
     }
 
     suspend fun configureEnergyHub(dataset: String, memberIds: Array<String>): EnergyHubState =
@@ -508,10 +491,7 @@ abstract class LuxClient<T : AssetDataResult>(
             contentType(ContentType.Application.Json)
             setBody(body.toJsonString())
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(EnergyHubState.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(EnergyHubState.serializer())
     }
 
     suspend fun configureFilterCoop(dataset: String, memberIds: Array<String>): FilterCoopState =
@@ -527,10 +507,7 @@ abstract class LuxClient<T : AssetDataResult>(
             contentType(ContentType.Application.Json)
             setBody(body.toJsonString())
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(FilterCoopState.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(FilterCoopState.serializer())
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */
@@ -538,13 +515,11 @@ abstract class LuxClient<T : AssetDataResult>(
         val response = http.request("$baseUrl/buildings-3d") {
             parameter("dataset", dataset)
         }
-        if (!response.status.isSuccess()) {
-            throw Exception("HTTP error! status: ${response.status}")
-        }
-        return json.decodeFromString(Buildings3dResponse.serializer(), response.bodyAsText())
+        return response.decodeOrThrow(Buildings3dResponse.serializer())
     }
 
     fun close() {
         http.close()
+        liveClient.close()
     }
 }

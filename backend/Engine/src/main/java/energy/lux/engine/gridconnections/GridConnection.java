@@ -26,7 +26,7 @@ import java.lang.reflect.*;
 import java.util.*;
 import org.apache.commons.lang3.tuple.Triple;
 
-public class GridConnection extends Agent implements I_AssetOwner {
+public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData {
 
     // PHASE2 port-gap fix (recon: asset-helpers): AnyLogic's AOC.GridConnection.xml declares the
     // agent

@@ -4,6 +4,7 @@ import energy.lux.client.LuxClient
 import energy.lux.dto.AssetDataResult
 import energy.lux.dto.BuildingAssetData
 import energy.lux.dto.GridConnectionAssetData
+import energy.lux.dto.GridNodeAssetData
 import energy.lux.dto.dtoJson
 import energy.lux.engine.EnergyModel
 import energy.lux.server.createHandler
@@ -28,6 +29,7 @@ class ExtensibilityTest {
     data class MyAssetDataResult(
         override val buildings: List<BuildingAssetData> = emptyList(),
         override val gridConnections: List<GridConnectionAssetData> = emptyList(),
+        override val gridNodes: List<GridNodeAssetData> = emptyList(),
         val numberOfTrees: Int,
     ) : AssetDataResult()
 
@@ -44,6 +46,7 @@ class ExtensibilityTest {
             return MyAssetDataResult(
                 buildings = base.buildings,
                 gridConnections = base.gridConnections,
+                gridNodes = base.gridNodes,
                 numberOfTrees = 42,
             )
         }

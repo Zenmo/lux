@@ -1,6 +1,7 @@
 package energy.lux.server
 
 import energy.lux.endpoints.AssetDataEndpoint
+import energy.lux.endpoints.FilterMatchesEndpoint
 import energy.lux.endpoints.Buildings3dEndpoint
 import energy.lux.endpoints.CapacitySharingGetEndpoint
 import energy.lux.endpoints.CapacitySharingPostEndpoint
@@ -14,6 +15,10 @@ import energy.lux.endpoints.EnergyHubGetEndpoint
 import energy.lux.endpoints.EnergyHubPostEndpoint
 import energy.lux.endpoints.FilterCoopPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
+import energy.lux.endpoints.live.LivePauseEndpoint
+import energy.lux.endpoints.live.LiveSpeedEndpoint
+import energy.lux.endpoints.live.LiveStartEndpoint
+import energy.lux.endpoints.live.LiveStateEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioSavePostEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
@@ -100,6 +105,7 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
                 createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
                 createSessionSpecificRouteHandler(sessions, AssetDataEndpoint()),
+                createSessionSpecificRouteHandler(sessions, FilterMatchesEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, CompanyGetEndpoint()),
@@ -110,6 +116,10 @@ fun createHandler(
                 createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, FilterCoopPostEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ScenarioSavePostEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveStartEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LivePauseEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveSpeedEndpoint()),
+                createSessionSpecificRouteHandler(sessions, LiveStateEndpoint()),
                 orElse bind fallback,
             )
         )

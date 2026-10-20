@@ -1,11 +1,7 @@
 package energy.lux.engine.dataclasses;
 
 import static com.anylogic.engine.Utilities.*;
-import static com.anylogic.engine.UtilitiesArray.*;
-import static com.anylogic.engine.UtilitiesCollection.*;
 
-import com.anylogic.engine.*;
-import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.optionlists.OL_Days;
 import java.time.*;
@@ -17,6 +13,8 @@ import java.util.*;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public final class J_TimeParameters {
     //// Time parameters:
+    // The engine's hours count from jan 1st 00:00 in the Netherlands
+    private final ZoneId timeZone = ZoneId.of("Europe/Amsterdam");
     private final double timeStep_h;
     private final int startYear;
     private final double[] monthStartHours;
@@ -181,6 +179,44 @@ public final class J_TimeParameters {
     //// Time Parameter getters
     public double getTimeStep_h() {
         return timeStep_h;
+    }
+
+    /**
+     * Hours as a duration.
+     */
+    public static Duration durationOfHours(double hours) {
+        return Duration.ofNanos(Math.round(hours * 3_600_000_000_000L));
+    }
+
+    /**
+     * Midnight jan 1st of the start year.
+     */
+    public Instant startOfYear() {
+        return Year.of(startYear).atMonth(1).atDay(1).atStartOfDay(timeZone).toInstant();
+    }
+
+    /**
+     * @param hourOfYear hours since jan 1st 00:00 of the start year, like {@link J_TimeVariables#t_h}
+     */
+    public Instant instantOfHourOfYear(double hourOfYear) {
+        return startOfYear().plus(durationOfHours(hourOfYear));
+    }
+
+    /**
+     * Calculate instant from number of passed steps.
+     *
+     * @param timeStepsElapsed steps since the run start, like {@link energy.lux.engine.EnergyModel::v_timeStepsElapsed}
+     */
+    public Instant instantOfTimeStep(int timeStepsElapsed) {
+        return instantOfHourOfYear(runStartTime_h + timeStepsElapsed * timeStep_h);
+    }
+
+    /**
+     * The simulation step.
+     */
+    @JsonIgnore
+    public Duration getTimeStep() {
+        return durationOfHours(timeStep_h);
     }
 
     // Static methods
