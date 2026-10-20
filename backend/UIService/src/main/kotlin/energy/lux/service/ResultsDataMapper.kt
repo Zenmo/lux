@@ -24,6 +24,7 @@ object ResultsDataMapper {
         costs: ModelCostsDto? = null,
         gridConnections: Array<GridConnectionSummary> = emptyArray(),
         gridNodes: Array<GridNodeSummary> = emptyArray(),
+        buildings: Array<BuildingSummary> = emptyArray(),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsData(
         scope = scope,
@@ -42,6 +43,7 @@ object ResultsDataMapper {
         costs = costs(costs),
         gridConnections = gridConnections,
         gridNodes = gridNodes,
+        buildings = buildings,
         groupContract = groupContract,
     )
 

@@ -7,7 +7,7 @@ import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.ZeroAccumulator
-import energy.lux.engine.gridconnections.GCHouse
+import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
@@ -18,6 +18,8 @@ import energy.lux.uiservices.charts.NetLoadHeatmapChart
 import energy.lux.uiservices.charts.ProfilesChart
 import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.charts.TotalsChart
+import energy.lux.uiservices.maplayers.CongestionLayer
+import energy.lux.uiservices.maplayers.ElectricityConsumptionLayer
 import energy.lux.uiservices.results.RapidRunSerializer
 
 private const val HOURS_PER_DAY = 24.0
@@ -348,9 +350,6 @@ class ResultsBuilder {
             scope = gridConnection.scope?.toString() ?: "",
             active = gridConnection.v_isActive,
             type = gridConnection.javaClass.simpleName,
-            energyLabel = gridConnection.p_energyLabel?.toString(),
-            eigenOprit = (gridConnection as? GCHouse)?.p_eigenOprit,
-            buildYear = if (gridConnection.p_buildYear > 0) gridConnection.p_buildYear else null,
             detailed = gridConnection.p_owner?.p_detailedCompany,
             vehicleCount = gridConnection.c_vehicleAssets.size,
             evCount = gridConnection.c_electricVehicles.size,
@@ -377,8 +376,18 @@ class ResultsBuilder {
             excessExport_MWh = finiteOrNull(gridNode.v_annualExcessExport_MWh),
             peakLoad_kW = accumulator?.let { finiteOrNull(it.maxPower_kW) },
             peakFeedin_kW = accumulator?.let { finiteOrNull(it.minPower_kW) },
+            offtakeLoad_fr = CongestionLayer.offtakeLoadOf(gridNode),
+            feedinLoad_fr = CongestionLayer.feedinLoadOf(gridNode),
         )
     }
+
+    fun buildingSummary(building: GIS_Building): BuildingSummary =
+        BuildingSummary(
+            id = building.p_id ?: "",
+            consumed_MWh = ElectricityConsumptionLayer.consumedOf(building),
+            offtakeLoad_fr = CongestionLayer.offtakeLoadOf(building),
+            feedinLoad_fr = CongestionLayer.feedinLoadOf(building),
+        )
 
     private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {
         if (accumulator == null || !accumulator.hasTimeSeries) return null

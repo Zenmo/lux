@@ -19,7 +19,7 @@ import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenerg
 import energy.lux.engine.optionlists.*;
 import java.util.*;
 
-public class EnergyCoop extends Actor {
+public class EnergyCoop extends Actor implements I_EnergyData {
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
     public double v_energyPassedThrough_kWh = 0;
