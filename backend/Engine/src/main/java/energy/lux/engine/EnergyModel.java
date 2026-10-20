@@ -21,7 +21,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.tuple.Triple;
 
-public class EnergyModel extends Agent {
+public class EnergyModel extends Agent implements I_EnergyData {
     public ZLink connections = new ZLink();
     public ArrayList<GridNode> pop_gridNodes = new ArrayList<GridNode>();
 
