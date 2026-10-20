@@ -19,8 +19,9 @@ public class J_V2GRequirementTest {
     private static final J_V2GDay.Settings settings = new J_V2GDay.Settings(12, 0, 1);
 
     private static final EVTrip commute = new EVTrip(8.0, 17.5, 100, 30);
-    // Tomorrow the EV leaves at 01:00 for 14 kWh, is back at 20:00 and leaves again at 20:30 for 30 kWh. The half
-    // hour between charges nothing, so it has to leave at 01:00 with 54 kWh.
+    // Tomorrow the EV leaves at 01:00 for 14 kWh, is back at 20:00 and leaves again at 20:30 for 30 kWh. Of the half
+    // hour between, the second timestep is the margin, so it charges 2.75 kWh: it has to leave at 01:00 with
+    // 40 - 2.75 + 14 kWh.
     private static final List<EVTrip> tripsWithAShortStayTomorrow =
             List.of(commute, new EVTrip(25.0, 44.0, 70, 24), new EVTrip(44.5, 47.5, 150, 40));
 
@@ -39,7 +40,7 @@ public class J_V2GRequirementTest {
     void aStayTooShortTomorrowMakesTheEveningChargeMore() {
         J_V2GRequirement requirement = twoDaysOf(tripsWithAShortStayTomorrow);
 
-        assertEquals(54.0 - 3 * 2.75, requirement.getRequiredSOCAtEndOf_kWh(23.75), 1e-9);
+        assertEquals(40.0 - 2.75 + 14.0 - 3 * 2.75, requirement.getRequiredSOCAtEndOf_kWh(23.75), 1e-9);
     }
 
     @Test

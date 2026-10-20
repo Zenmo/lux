@@ -11,12 +11,12 @@ import java.util.List;
  * floor that keeps every departure reachable.
  * <p>
  * A timestep counts as plugged in only when the aggregator's setpoint for it is actually carried out. The
- * aggregator sets the setpoints of a timestep at the end of the timestep before, for the EVs that are home then,
- * so the timestep an EV comes home in is lost to it. An EV leaves in the first timestep at or after its departure,
- * so the timestep before that is its last at home. (The V1G schedule counts both of those timesteps as available,
- * which charging to a full battery hides.) A state of charge is the one at the end of its timestep. A trip's
- * energy is taken from its first timestep away on, so during the trip the state of charge is already the one the
- * EV comes home with. Charging is lossless, as in J_EAEV.
+ * aggregator sets the setpoints of a timestep at the end of the timestep before, also for an EV that is away: one
+ * that comes home in that timestep is registered by its trip tracker before its charging is managed, and charges
+ * with it. An EV leaves in the first timestep at or after its departure, so the timestep before that is its last
+ * at home. The V1G schedule counts the same timesteps. A state of charge is the one at the end of its timestep. A
+ * trip's energy is taken from its first timestep away on, so during the trip the state of charge is already the
+ * one the EV comes home with. Charging is lossless, as in J_EAEV.
  * <p>
  * The required state of charge of a timestep is the least from which charging at full power in the plugged-in
  * timesteps after it still meets every later departure target. It is worked out backwards from the end of the
@@ -232,9 +232,9 @@ public class J_V2GDay {
         return (int) Math.ceil((departureTime_h - timeAtStartForecast_h) / timeStep_h) - 1;
     }
 
-    // The EV is back in the first timestep at or after the arrival, which the aggregator has no setpoint for yet.
+    // The EV is back in the first timestep at or after the arrival.
     private int firstTimeStepAfter(double arrivalTime_h) {
-        return (int) Math.ceil((arrivalTime_h - timeAtStartForecast_h) / timeStep_h) + 1;
+        return (int) Math.ceil((arrivalTime_h - timeAtStartForecast_h) / timeStep_h);
     }
 
     private void unplug(int fromTimeStep, int toTimeStepExclusive) {

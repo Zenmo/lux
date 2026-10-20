@@ -22,7 +22,6 @@ import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorbatte
 import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorchargingmanagements.I_AggregatorChargingManagement;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementExternalSetpoint;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargePoint;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementExternalSetpoint;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementSimple;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
@@ -189,19 +188,23 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             // EVs
             if (gc.c_electricVehicles.size() > 0) {
                 if (gc.f_getChargingManagement() instanceof J_ChargingManagementExternalSetpoint chargingManagement) {
-                    J_ChargePoint chargePoint = gc.f_getChargePoint();
-                    // Only while the vehicle is at the GC, not on a trip
-                    if (chargePoint.getCurrentActiveChargingRequests().size() > 0) {
-                        I_ChargingRequest chargingRequest = chargePoint.getCurrentActiveChargingRequests().get(0);
-                        double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
-                        double setpoint_kW = evProfile_kW[timeStepOfToday];
-                        if (setpoint_kW < 0) {
-                            setpoint_kW = this.limitDischargeToFloor(gc, chargingRequest, setpoint_kW, timeStepOfToday);
-                        }
-                        Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
-                        chargingSetpoints.put(chargingRequest, setpoint_kW);
-                        chargingManagement.setChargingSetpoints(chargingSetpoints);
+                    // Also while the EV is on a trip: one that comes home in the next timestep is registered by its
+                    // trip tracker before its charging is managed, and then charges with this setpoint.
+                    J_EAEV ev = gc.c_electricVehicles.get(0);
+                    double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
+                    double setpoint_kW = evProfile_kW[timeStepOfToday];
+                    if (setpoint_kW < 0) {
+                        setpoint_kW = this.limitDischargeToFloor(
+                                gc,
+                                ev,
+                                setpoint_kW,
+                                timeStepOfToday,
+                                timeVariables.getT_h() + this.timeParameters.getTimeStep_h()
+                        );
                     }
+                    Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
+                    chargingSetpoints.put(ev, setpoint_kW);
+                    chargingManagement.setChargingSetpoints(chargingSetpoints);
                 }
             }
 
@@ -227,9 +230,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      */
     private double limitDischargeToFloor(
             GridConnection gc,
-            I_ChargingRequest chargingRequest,
+            J_EAEV ev,
             double setpoint_kW,
-            int timeStepOfToday
+            int timeStepOfToday,
+            double timeAtNextTimeStep_h
     ) {
         double[] floor_kWh = this.v2gFloorsMap.get(gc.p_gridConnectionID);
         if (floor_kWh == null) {
@@ -238,9 +242,30 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     gc.p_gridConnectionID
             ));
         }
+        double stateOfCharge_kWh = this.getStateOfChargeAtHome_kWh(gc, ev, timeAtNextTimeStep_h);
         double lowestSetpoint_kW =
-                (floor_kWh[timeStepOfToday] - chargingRequest.getCurrentSOC_kWh()) / this.timeParameters.getTimeStep_h();
+                (floor_kWh[timeStepOfToday] - stateOfCharge_kWh) / this.timeParameters.getTimeStep_h();
         return min(0, max(setpoint_kW, lowestSetpoint_kW));
+    }
+
+    /**
+     * The state of charge an EV has at home in the next timestep. One that comes home in it is still on its trip
+     * now, and has not paid for it yet: J_EAEV takes a trip's energy when it ends.
+     */
+    private double getStateOfChargeAtHome_kWh(GridConnection gc, J_EAEV ev, double timeAtNextTimeStep_h) {
+        if (ev.getAvailability()) {
+            return ev.getCurrentSOC_kWh();
+        }
+        List<EVTrip> trips =
+                getEVTripsFrom(ev, timeAtNextTimeStep_h, timeAtNextTimeStep_h + this.timeParameters.getTimeStep_h());
+        if (trips.isEmpty()) {
+            throw new IllegalStateException(String.format(
+                    "The EV of grid connection %s is away at hour %s, but its trip tracker has no trip then",
+                    gc.p_gridConnectionID,
+                    timeAtNextTimeStep_h
+            ));
+        }
+        return ev.getCurrentSOC_kWh() - trips.get(0).drivenDistance_km() * ev.getEnergyConsumption_kWhpkm();
     }
 
     /**
@@ -700,27 +725,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             double distance_km = trip.getRight();
 
             double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
+            boolean[] allowedOperatingTimes = this.getTimeStepsAtHome(endTimeLastTrip_h, startTime_h);
 
             // Cap the work for an 'impossible trip'
-            double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
-                    * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
-            double lastAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
-                    * Math.floor(startTime_h / this.timeParameters.getTimeStep_h());
-            double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+            double maxWork_kWh = this.getMaxWork_kWh(allowedOperatingTimes, maxPower_kW);
             if (maxWork_kWh < work_kWh) {
                 work_kWh = max(0, maxWork_kWh);
-            }
-
-            boolean[] allowedOperatingTimes = new boolean[this.TIMESTEPS_IN_FORECAST];
-            Arrays.fill(allowedOperatingTimes, true);
-            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
-                double t = i * this.timeParameters.getTimeStep_h();
-                if (t < firstAvailableChargingTime_h) {
-                    allowedOperatingTimes[i] = false;
-                }
-                if (t > lastAvailableChargingTime_h) {
-                    allowedOperatingTimes[i] = false;
-                }
             }
 
             J_VirtualFlexAsset trip_ev = new J_VirtualFlexAsset(
@@ -780,20 +790,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
 
         double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
-        double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
-                * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
-        double lastAvailableChargingTime_h = 24.0;
-        double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+        boolean[] allowedOperatingTimes = this.getTimeStepsAtHome(endTimeLastTrip_h, this.FORECAST_TIME_H);
+        double maxWork_kWh = this.getMaxWork_kWh(allowedOperatingTimes, maxPower_kW);
         if (maxWork_kWh < work_kWh) {
             work_kWh = max(0, maxWork_kWh);
-        }
-        boolean[] allowedOperatingTimes = new boolean[this.TIMESTEPS_IN_FORECAST];
-        Arrays.fill(allowedOperatingTimes, true);
-        for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
-            double t = i * this.timeParameters.getTimeStep_h();
-            if (t < firstAvailableChargingTime_h) {
-                allowedOperatingTimes[i] = false;
-            }
         }
         J_VirtualFlexAsset trip_ev = new J_VirtualFlexAsset(
                 maxPower_kW,
@@ -817,6 +817,27 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         energyPosition =
                 new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
         return Pair.of(energyPosition, evProfile_kW);
+    }
+
+    /**
+     * The timesteps of the forecast an EV is home in, between arrival_h and departure_h, both in hours since the start
+     * of the forecast. It is home from the timestep it comes home in, as its trip tracker registers it before its
+     * charging is managed, up to the timestep it leaves in: a trip starts in the first timestep that starts at or
+     * after the trip's start time. V2G counts the same timesteps, see J_V2GDay.
+     */
+    private boolean[] getTimeStepsAtHome(double arrival_h, double departure_h) {
+        double timeStep_h = this.timeParameters.getTimeStep_h();
+        int firstTimeStep = max(0, (int) Math.ceil(arrival_h / timeStep_h));
+        int departureTimeStep = min(this.TIMESTEPS_IN_FORECAST, (int) Math.ceil(departure_h / timeStep_h));
+        boolean[] atHome = new boolean[this.TIMESTEPS_IN_FORECAST];
+        for (int i = firstTimeStep; i < departureTimeStep; i++) {
+            atHome[i] = true;
+        }
+        return atHome;
+    }
+
+    private double getMaxWork_kWh(boolean[] timeStepsAtHome, double maxPower_kW) {
+        return countTrue(timeStepsAtHome) * this.timeParameters.getTimeStep_h() * maxPower_kW;
     }
 
     // Only a battery that takes the aggregator's setpoints, as for the EVs.
@@ -1264,61 +1285,50 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 double distance_km = trip.getRight();
 
                 double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
-                double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
-                        * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
-                double lastAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
-                        * Math.floor(startTime_h / this.timeParameters.getTimeStep_h());
-                double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+                boolean[] timeStepsAtHome = this.getTimeStepsAtHome(endTimeLastTrip_h, startTime_h);
+                double maxWork_kWh = this.getMaxWork_kWh(timeStepsAtHome, maxPower_kW);
                 if (maxWork_kWh < work_kWh) {
                     work_kWh = max(0, maxWork_kWh);
                 }
-                // The loop below counts work_kWh down to what is left
-                double charged_kWh = work_kWh;
-                for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
-                    double t = i * this.timeParameters.getTimeStep_h();
-                    if (t >= firstAvailableChargingTime_h && t <= lastAvailableChargingTime_h) {
-                        EVLoad_kW[i] = max(0, min(maxPower_kW, work_kWh / this.timeParameters.getTimeStep_h()));
-                        work_kWh -= EVLoad_kW[i] * this.timeParameters.getTimeStep_h();
-                        if (work_kWh == 0 || DoubleCompare.lessThanZero(work_kWh)) {
-                            break;
-                        }
-                    }
-                }
-                if (DoubleCompare.greaterThanZero((work_kWh))) {
-                    throw new RuntimeException(
-                            "charging requirement of EV with simple charging strategy exceeded limit, when it should have been capped."
-                    );
-                }
+                this.chargeAsSoonAsPossible(EVLoad_kW, timeStepsAtHome, work_kWh, maxPower_kW);
                 // The state for the next trip of this EV
-                currentSOC_kWh += charged_kWh - distance_km * ev.getEnergyConsumption_kWhpkm();
+                currentSOC_kWh += work_kWh - distance_km * ev.getEnergyConsumption_kWhpkm();
                 endTimeLastTrip_h = endTime_h;
             }
         } else {
             double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
-            double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
-                    * Math.ceil(endTimeLastTrip_h / this.timeParameters.getTimeStep_h());
-            double lastAvailableChargingTime_h = 24.0;
-            double maxWork_kWh = (lastAvailableChargingTime_h - firstAvailableChargingTime_h) * maxPower_kW;
+            boolean[] timeStepsAtHome = this.getTimeStepsAtHome(endTimeLastTrip_h, this.FORECAST_TIME_H);
+            double maxWork_kWh = this.getMaxWork_kWh(timeStepsAtHome, maxPower_kW);
             if (maxWork_kWh < work_kWh) {
                 work_kWh = max(0, maxWork_kWh);
             }
-            for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
-                double t = i * this.timeParameters.getTimeStep_h();
-                if (t >= firstAvailableChargingTime_h && t <= lastAvailableChargingTime_h) {
-                    EVLoad_kW[i] = max(0, min(maxPower_kW, work_kWh / this.timeParameters.getTimeStep_h()));
-                    work_kWh -= EVLoad_kW[i] * this.timeParameters.getTimeStep_h();
-                    if (work_kWh == 0 || DoubleCompare.lessThanZero(work_kWh)) {
-                        break;
-                    }
-                }
-            }
-            if (DoubleCompare.greaterThanZero((work_kWh))) {
-                throw new RuntimeException(
-                        "charging requirement of EV with simple charging strategy exceeded limit, when it should have been capped."
-                );
-            }
+            this.chargeAsSoonAsPossible(EVLoad_kW, timeStepsAtHome, work_kWh, maxPower_kW);
         }
         return EVLoad_kW;
+    }
+
+    // As J_ChargingManagementSimple charges: at full power from the first timestep at home, until work_kWh is done.
+    private void chargeAsSoonAsPossible(
+            double[] EVLoad_kW,
+            boolean[] timeStepsAtHome,
+            double work_kWh,
+            double maxPower_kW
+    ) {
+        double timeStep_h = this.timeParameters.getTimeStep_h();
+        for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
+            if (timeStepsAtHome[i]) {
+                EVLoad_kW[i] = max(0, min(maxPower_kW, work_kWh / timeStep_h));
+                work_kWh -= EVLoad_kW[i] * timeStep_h;
+                if (work_kWh == 0 || DoubleCompare.lessThanZero(work_kWh)) {
+                    break;
+                }
+            }
+        }
+        if (DoubleCompare.greaterThanZero((work_kWh))) {
+            throw new RuntimeException(
+                    "charging requirement of EV with simple charging strategy exceeded limit, when it should have been capped."
+            );
+        }
     }
 
     // Get inherent, supported and active Asset management classes

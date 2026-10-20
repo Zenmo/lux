@@ -14,9 +14,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A commuter with a 60 kWh, 11 kW EV at 30 kWh: home until 08:00, away until 17:30 on a 100 km trip of 20 kWh.
- * In quarter hours its last timestep at home is 31 (07:45), and the first the aggregator can steer after the trip
- * is 71: in timestep 70 (17:30) it comes home after the setpoints were set. Each timestep at full power charges
- * 2.75 kWh. The V2G minimum is 12 kWh and the target must be reached one timestep early. Unless a test says
+ * In quarter hours its last timestep at home is 31 (07:45), and it is back in timestep 70 (17:30), which it already
+ * charges in. Each timestep at full power charges 2.75 kWh. The V2G minimum is 12 kWh and the target must be reached one timestep early. Unless a test says
  * otherwise, the rest of the run requires nothing at the end of the day.
  */
 public class J_V2GDayTest {
@@ -33,8 +32,8 @@ public class J_V2GDayTest {
 
         assertTrue(pluggedIn[31], "its last timestep at home");
         assertFalse(pluggedIn[32], "the timestep it leaves in");
-        assertFalse(pluggedIn[70], "the timestep it comes home in, which has no setpoint for it");
-        assertTrue(pluggedIn[71]);
+        assertFalse(pluggedIn[69], "its last timestep away");
+        assertTrue(pluggedIn[70], "the timestep it comes home in");
     }
 
     @Test
@@ -60,7 +59,7 @@ public class J_V2GDayTest {
     @Test
     void everyStayRequiresWhatItsDepartureNeeds() {
         assertEquals(
-                List.of(new StayRequirement(0, 30, 30.0), new StayRequirement(71, 95, 0.0)),
+                List.of(new StayRequirement(0, 30, 30.0), new StayRequirement(70, 95, 0.0)),
                 commuterDay().getStayRequirements()
         );
         assertEquals(List.of(new DepartureTarget(31, 30.0)), commuterDay().getDepartureTargets());
@@ -83,7 +82,7 @@ public class J_V2GDayTest {
         double[] floor_kWh = day.getFloorAfter(fullBattery());
 
         assertEquals(requiredAtEndOfDay_kWh, floor_kWh[95]);
-        assertEquals(new StayRequirement(71, 95, requiredAtEndOfDay_kWh), day.getStayRequirements().get(1));
+        assertEquals(new StayRequirement(70, 95, requiredAtEndOfDay_kWh), day.getStayRequirements().get(1));
     }
 
     @Test
@@ -94,8 +93,8 @@ public class J_V2GDayTest {
         assertEquals(0.0, day.getStayRequirements().get(1).requiredSOC_kWh());
     }
 
-    // 08:00-09:00 for 10 kWh, then 09:30-17:00 for 40 kWh. The half hour in between is one timestep at home,
-    // which is the margin before the second trip, so it charges nothing: the morning has to charge for both.
+    // 08:00-09:00 for 10 kWh, then 09:30-17:00 for 40 kWh. Of the two timesteps at home in between, the second is
+    // the margin before the second trip, so the stay charges 2.75 kWh: the morning has to charge for the rest.
     @Test
     void aStayTooShortToChargeMakesTheStayBeforeItChargeMore() {
         J_V2GDay day = new J_V2GDay(
@@ -109,7 +108,7 @@ public class J_V2GDayTest {
         );
 
         assertEquals(
-                List.of(new StayRequirement(0, 30, 60.0), new StayRequirement(37, 36, 50.0), new StayRequirement(69, 95, 0.0)),
+                List.of(new StayRequirement(0, 30, 57.25), new StayRequirement(36, 36, 50.0), new StayRequirement(68, 95, 0.0)),
                 day.getStayRequirements()
         );
     }
@@ -129,9 +128,9 @@ public class J_V2GDayTest {
 
         boolean[] pluggedIn = day.getPluggedIn();
         assertFalse(pluggedIn[0]);
-        assertFalse(pluggedIn[4], "the timestep it comes home in");
-        assertTrue(pluggedIn[5]);
-        assertEquals(20.0, day.getStateOfChargeWithoutCharging_kWh()[5]);
+        assertFalse(pluggedIn[3], "its last timestep away");
+        assertTrue(pluggedIn[4], "the timestep it comes home in");
+        assertEquals(20.0, day.getStateOfChargeWithoutCharging_kWh()[4]);
         assertTrue(day.getDepartureTargets().isEmpty(), "it left before the forecast");
     }
 
