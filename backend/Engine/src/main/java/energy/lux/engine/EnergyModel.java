@@ -857,7 +857,7 @@ public class EnergyModel extends Agent {
         //// Run energy calculations loop
         for (
                 v_timeStepsElapsed = 0;
-                v_timeStepsElapsed < (p_timeParameters.getRunEndTime_h() - p_timeParameters.getRunStartTime_h()) / p_timeParameters.getTimeStep_h();
+                v_timeStepsElapsed < p_timeParameters.getNumberOfTimeSteps();
                 v_timeStepsElapsed++) {
             // Update time-series for model-wide variables (such as temps, wind, etc.)
             double startTime = System.currentTimeMillis();
@@ -980,7 +980,8 @@ public class EnergyModel extends Agent {
 
     public void f_runTimestep() {
         if (p_timeVariables.getAnyLogicTime_h() != 0.0
-                && p_timeVariables.getAnyLogicTime_h() % (p_timeParameters.getRunEndTime_h() - p_timeParameters.getRunStartTime_h()) == 0.0) {
+                && p_timeVariables.getAnyLogicTime_h() % p_timeParameters.getRunDuration_h() == 0.0
+        ) {
             f_loopSimulation();
         }
         // The very first step is to update time variables

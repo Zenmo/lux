@@ -151,7 +151,7 @@ public class J_RapidRunData {
     ) {
         // This is quite a large function so (for readability) we define
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double simDuration_h = this.timeParameters.getRunEndTime_h() - this.timeParameters.getRunStartTime_h();
+        double simDuration_h = this.timeParameters.getRunDuration_h();
 
         this.activeEnergyCarriers = EnumSet.copyOf(v_activeEnergyCarriers);
         this.activeConsumptionEnergyCarriers = EnumSet.copyOf(v_activeConsumptionEnergyCarriers);
@@ -397,7 +397,7 @@ public class J_RapidRunData {
     ) {
         // For readability we define
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double simDuration_h = this.timeParameters.getRunEndTime_h() - this.timeParameters.getRunStartTime_h();
+        double simDuration_h = this.timeParameters.getRunDuration_h();
 
         this.activeEnergyCarriers = EnumSet.copyOf(v_activeEnergyCarriers);
         this.activeConsumptionEnergyCarriers = EnumSet.copyOf(v_activeConsumptionEnergyCarriers);
