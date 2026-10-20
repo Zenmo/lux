@@ -201,11 +201,15 @@
         margin: 0 2px;
         background: var(--lux-text-faint);
     }
+    /* Three columns, so the 0 stands under the middle line of the bar whatever the length of the two words. */
     .hm__words {
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
         font-size: var(--lux-text-xs);
         color: var(--lux-text-faint);
+    }
+    .hm__words > :last-child {
+        text-align: right;
     }
 
     .hm__over {

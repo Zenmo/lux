@@ -147,22 +147,39 @@ function heatWeight(share: number): number {
     return 0.12 + 0.88 * Math.pow(Math.min(Math.max(share, 0), 1), 0.85)
 }
 
+/**
+ * The red, green and blue of a theme colour. The tokens are written as six hex digits, but a production
+ * build shortens them where it can (`#ffffff` becomes `#fff`, `#0077bb` becomes `#07b`), so short hex and
+ * `rgb()` are read as well.
+ */
 function rgbOf(color: string): [number, number, number] | null {
-    const hex = color.trim().replace("#", "")
-    if (!/^[0-9a-f]{6}$/i.test(hex)) {
-        return null
+    const value = color.trim()
+    const hex = /^#([0-9a-f]{3,8})$/i.exec(value)?.[1]
+    if (hex && (hex.length === 3 || hex.length === 4)) {
+        return [0, 1, 2].map((i) => parseInt(hex[i] + hex[i], 16)) as [
+            number,
+            number,
+            number,
+        ]
     }
-    return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [
-        number,
-        number,
-        number,
-    ]
+    if (hex && (hex.length === 6 || hex.length === 8)) {
+        return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [
+            number,
+            number,
+            number,
+        ]
+    }
+    const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(value)
+    return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null
 }
 
-/** [hue] mixed into [base] by [weight] (0 = base, 1 = hue). */
+/** [hue] mixed into [base] by [weight] (0 = base, 1 = hue). A colour that cannot be read gives the hue itself. */
 function mixColour(base: string, hue: string, weight: number): string {
-    const from = rgbOf(base) ?? [29, 29, 27]
-    const to = rgbOf(hue) ?? [238, 119, 51]
+    const from = rgbOf(base)
+    const to = rgbOf(hue)
+    if (!from || !to) {
+        return hue
+    }
     const channel = (i: number) =>
         Math.round(from[i] + (to[i] - from[i]) * weight)
             .toString(16)
