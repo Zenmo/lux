@@ -2,6 +2,7 @@ package energy.lux.engine.holonalgorithms;
 
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.stream.IntStream;
 
 /**
  * J_BatteryScheduler
@@ -40,6 +41,10 @@ public class J_BatteryScheduler {
 
     /**
      * Returns the battery profile, not the total load (unlike J_FlexAssetScheduler).
+     * <p>
+     * The battery only operates in its allowed operating times, and its state of charge stays between the floor
+     * and the ceiling of every timestep. A profile and state of charge the battery already holds, such as the
+     * charging an EV needs for its next trip, are scheduled on top of rather than replaced.
      */
     public static double[] scheduleWrapper(
             double[] previousLoadProfile_kW,
@@ -52,23 +57,24 @@ public class J_BatteryScheduler {
         if (battery.storageCapacity_kWh == 0) {
             return battery.profile_kW;
         }
+        // Copies: the scheduler also closes timesteps itself, once they have charged or discharged.
+        boolean[] availableToCharge = Arrays.copyOf(battery.allowedOperatingTimes, battery.allowedOperatingTimes.length);
+        boolean[] availableToDischarge = Arrays.copyOf(battery.allowedOperatingTimes, battery.allowedOperatingTimes.length);
+        if (!containsTrue(availableToCharge)) {
+            return battery.profile_kW;
+        }
         double[] loadWithBES_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
 
         double[] marginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
                 subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
                 loadWithBES_kW
         );
-        double lastChargePrice_eurpMWh = arrayMin(marginalPriceCurveUpwards_eurpMWh);
+        double lastChargePrice_eurpMWh = minimumWhereAvailable(marginalPriceCurveUpwards_eurpMWh, availableToCharge);
         double[] marginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
                 subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
                 loadWithBES_kW
         );
-        double lastDischargePrice_eurpMWh = arrayMax(marginalPriceCurveDownwards_eurpMWh);
-
-        boolean[] availableToCharge = new boolean[previousLoadProfile_kW.length];
-        Arrays.fill(availableToCharge, true);
-        boolean[] availableToDischarge = new boolean[previousLoadProfile_kW.length];
-        Arrays.fill(availableToDischarge, true);
+        double lastDischargePrice_eurpMWh = maximumWhereAvailable(marginalPriceCurveDownwards_eurpMWh, availableToDischarge);
 
         int i = 0;
         boolean skipSeperateChargeAndDischarge = false;
@@ -134,8 +140,8 @@ public class J_BatteryScheduler {
                 }
 
                 if (chargeStep.addedPower_kW == 0 && dischargeStep.addedPower_kW == 0) {
-                    boolean b_hasSOCmax = arrayMax(battery.SOC_kWh) >= 0.999 * battery.storageCapacity_kWh;
-                    boolean b_hasSOCmin = arrayMin(battery.SOC_kWh) <= 0.001 * battery.storageCapacity_kWh;
+                    boolean b_hasSOCmax = reachesCeiling(battery, 0, battery.SOC_kWh.length);
+                    boolean b_hasSOCmin = reachesFloor(battery, 0, battery.SOC_kWh.length);
 
                     if (b_hasSOCmax || b_hasSOCmin) {
                         skipSeperateChargeAndDischarge = true;
@@ -153,8 +159,8 @@ public class J_BatteryScheduler {
                 }
 
                 if (lastDischargePrice_eurpMWh - lastChargePrice_eurpMWh < priceSpreadThreshold_eurpMWh) {
-                    boolean b_hasSOCmax = arrayMax(battery.SOC_kWh) >= 0.999 * battery.storageCapacity_kWh;
-                    boolean b_hasSOCmin = arrayMin(battery.SOC_kWh) <= 0.001 * battery.storageCapacity_kWh;
+                    boolean b_hasSOCmax = reachesCeiling(battery, 0, battery.SOC_kWh.length);
+                    boolean b_hasSOCmin = reachesFloor(battery, 0, battery.SOC_kWh.length);
 
                     if (b_hasSOCmax || b_hasSOCmin) {
                         skipSeperateChargeAndDischarge = true;
@@ -166,10 +172,8 @@ public class J_BatteryScheduler {
             }
 
             if (skipSeperateChargeAndDischarge) {
-                boolean b_hasSOCmax =
-                        (maxInRange(battery.SOC_kWh, 0, indexScheduleBefore) >= 0.999 * battery.storageCapacity_kWh);
-                boolean b_hasSOCmin =
-                        (minInRange(battery.SOC_kWh, 0, indexScheduleBefore) <= 0.001 * battery.storageCapacity_kWh);
+                boolean b_hasSOCmax = reachesCeiling(battery, 0, indexScheduleBefore);
+                boolean b_hasSOCmin = reachesFloor(battery, 0, indexScheduleBefore);
 
                 boolean startWithCharge = true;
 
@@ -177,13 +181,13 @@ public class J_BatteryScheduler {
                     // Last index where the SOC is maximal and minimal
                     int idxSOCmax = 0;
                     for (int j = 0; j < indexScheduleBefore; j++) {
-                        if (battery.SOC_kWh[j] >= 0.999 * battery.storageCapacity_kWh) {
+                        if (isAtCeiling(battery, j)) {
                             idxSOCmax = j;
                         }
                     }
                     int idxSOCmin = 0;
                     for (int j = 0; j < indexScheduleBefore; j++) {
-                        if (battery.SOC_kWh[j] <= 0.001 * battery.storageCapacity_kWh) {
+                        if (isAtFloor(battery, j)) {
                             idxSOCmin = j;
                         }
                     }
@@ -245,12 +249,11 @@ public class J_BatteryScheduler {
                     loadWithBES_kW[j] = loadWithBESpartial_kW[j];
                 }
                 // why the 0.01??
-                if (chargeDischargeStep.addedChargePower_kW > battery.minPower_kW * 0.01) {
+                if (chargeDischargeStep.addedChargePower_kW > battery.powerStep_kW * 0.01) {
                     availableToCharge[chargeDischargeStep.dischargeTimeStep_n] = false;
                     availableToDischarge[chargeDischargeStep.chargeTimeStep_n] = false;
                 } else {
-                    if (arrayMin(battery.SOC_kWh) < -0.0001 * battery.storageCapacity_kWh
-                            || arrayMax(battery.SOC_kWh) > battery.storageCapacity_kWh * 1.00001) {
+                    if (leavesItsBounds(battery)) {
                         System.out.printf(
                                 "%n Max SOC: "
                                 + arrayMax(battery.SOC_kWh) / battery.storageCapacity_kWh * 100
@@ -440,8 +443,8 @@ public class J_BatteryScheduler {
     ) {
         int i_charge = 0;
 
-        double roomToCharge_kWh = battery.storageCapacity_kWh
-                - maxInRange(battery.SOC_kWh, cheapestTimeIdxsSorted[i_charge], loadProfile_kW.length);
+        double roomToCharge_kWh =
+                calculateRoomToCharge_kWh(battery, cheapestTimeIdxsSorted[i_charge], loadProfile_kW.length);
 
         if (dischargeStep != null && dischargeStep.chargeTimeStep_n != null) {
             if (dischargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_charge]) {
@@ -450,15 +453,15 @@ public class J_BatteryScheduler {
         }
 
         // The Python original rounds to six decimals here; the condition is used as is.
-        while (battery.profile_kW[cheapestTimeIdxsSorted[i_charge]] >= battery.maxPower_kW
+        while (battery.profile_kW[cheapestTimeIdxsSorted[i_charge]] >= battery.maxChargePower_kW
                 || roomToCharge_kWh <= 0
                 || !availableToCharge[cheapestTimeIdxsSorted[i_charge]]) {
             if (i_charge == loadProfile_kW.length - 1) {
                 return new ChargingStep(null, 0);
             }
             i_charge++;
-            roomToCharge_kWh = battery.storageCapacity_kWh
-                    - maxInRange(battery.SOC_kWh, cheapestTimeIdxsSorted[i_charge], loadProfile_kW.length);
+            roomToCharge_kWh =
+                    calculateRoomToCharge_kWh(battery, cheapestTimeIdxsSorted[i_charge], loadProfile_kW.length);
             if (dischargeStep != null && dischargeStep.chargeTimeStep_n != null) {
                 if (dischargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_charge]) {
                     roomToCharge_kWh += dischargeStep.addedPower_kW * timeStep_h / battery.etaDischarge_fr;
@@ -466,8 +469,8 @@ public class J_BatteryScheduler {
             }
         }
         double addedPower_kW = Math.min(
-                Math.min(battery.minPower_kW, roomToCharge_kWh / timeStep_h / battery.etaCharge_fr),
-                battery.maxPower_kW - battery.profile_kW[cheapestTimeIdxsSorted[i_charge]]
+                Math.min(battery.powerStep_kW, roomToCharge_kWh / timeStep_h / battery.etaCharge_fr),
+                battery.maxChargePower_kW - battery.profile_kW[cheapestTimeIdxsSorted[i_charge]]
         );
         return new ChargingStep(cheapestTimeIdxsSorted[i_charge], addedPower_kW);
     }
@@ -483,7 +486,7 @@ public class J_BatteryScheduler {
         int i_discharge = loadProfile_kW.length - 1;
 
         double roomToDischarge_kWh =
-                minInRange(battery.SOC_kWh, cheapestTimeIdxsSorted[i_discharge], loadProfile_kW.length);
+                calculateRoomToDischarge_kWh(battery, cheapestTimeIdxsSorted[i_discharge], loadProfile_kW.length);
 
         if (chargeStep != null && chargeStep.chargeTimeStep_n != null) {
             if (chargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_discharge]) {
@@ -492,7 +495,7 @@ public class J_BatteryScheduler {
         }
 
         // The Python original rounds to six decimals here; the condition is used as is.
-        while (battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]] <= -battery.maxPower_kW
+        while (battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]] <= -battery.maxDischargePower_kW
                 || roomToDischarge_kWh <= 0
                 || !availableToDischarge[cheapestTimeIdxsSorted[i_discharge]]) {
             if (i_discharge == 0) {
@@ -500,7 +503,7 @@ public class J_BatteryScheduler {
             }
             i_discharge--;
             roomToDischarge_kWh =
-                    minInRange(battery.SOC_kWh, cheapestTimeIdxsSorted[i_discharge], loadProfile_kW.length);
+                    calculateRoomToDischarge_kWh(battery, cheapestTimeIdxsSorted[i_discharge], loadProfile_kW.length);
             if (chargeStep != null && chargeStep.chargeTimeStep_n != null) {
                 if (chargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_discharge]) {
                     roomToDischarge_kWh += chargeStep.addedPower_kW * timeStep_h * battery.etaCharge_fr;
@@ -508,10 +511,97 @@ public class J_BatteryScheduler {
             }
         }
         double addedPower_kW = Math.min(
-                Math.min(battery.minPower_kW, roomToDischarge_kWh / timeStep_h * battery.etaDischarge_fr),
-                battery.maxPower_kW + battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]]
+                Math.min(battery.powerStep_kW, roomToDischarge_kWh / timeStep_h * battery.etaDischarge_fr),
+                battery.maxDischargePower_kW + battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]]
         );
         return new ChargingStep(cheapestTimeIdxsSorted[i_discharge], addedPower_kW);
+    }
+
+    /**
+     * The energy a charge in timestep start can add. A charge raises the state of charge of every later timestep
+     * as well, so the timestep with the least room under its ceiling decides.
+     */
+    static double calculateRoomToCharge_kWh(J_VirtualBattery battery, int start, int end) {
+        double room_kWh = battery.maximumSOC_kWh[start] - battery.SOC_kWh[start];
+        for (int i = start + 1; i < end; i++) {
+            double roomAtTimeStep_kWh = battery.maximumSOC_kWh[i] - battery.SOC_kWh[i];
+            if (roomAtTimeStep_kWh < room_kWh) {
+                room_kWh = roomAtTimeStep_kWh;
+            }
+        }
+        return room_kWh;
+    }
+
+    /**
+     * The energy a discharge in timestep start can take: the least room above the floor in that timestep or any
+     * later one.
+     */
+    static double calculateRoomToDischarge_kWh(J_VirtualBattery battery, int start, int end) {
+        double room_kWh = battery.SOC_kWh[start] - battery.minimumSOC_kWh[start];
+        for (int i = start + 1; i < end; i++) {
+            double roomAtTimeStep_kWh = battery.SOC_kWh[i] - battery.minimumSOC_kWh[i];
+            if (roomAtTimeStep_kWh < room_kWh) {
+                room_kWh = roomAtTimeStep_kWh;
+            }
+        }
+        return room_kWh;
+    }
+
+    // Within 0.1 % counts as full, as it did when the ceiling was always the storage capacity.
+    private static boolean isAtCeiling(J_VirtualBattery battery, int timeStep) {
+        return battery.SOC_kWh[timeStep] >= 0.999 * battery.maximumSOC_kWh[timeStep];
+    }
+
+    // Within 0.1 % of the storage capacity counts as empty, as it did when the floor was always 0.
+    private static boolean isAtFloor(J_VirtualBattery battery, int timeStep) {
+        return battery.SOC_kWh[timeStep] <= battery.minimumSOC_kWh[timeStep] + 0.001 * battery.storageCapacity_kWh;
+    }
+
+    private static boolean reachesCeiling(J_VirtualBattery battery, int start, int end) {
+        for (int i = start; i < end; i++) {
+            if (isAtCeiling(battery, i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean reachesFloor(J_VirtualBattery battery, int start, int end) {
+        for (int i = start; i < end; i++) {
+            if (isAtFloor(battery, i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Only reported: the scheduler itself never takes the state of charge out of its bounds.
+    private static boolean leavesItsBounds(J_VirtualBattery battery) {
+        for (int i = 0; i < battery.SOC_kWh.length; i++) {
+            if (battery.SOC_kWh[i] < battery.minimumSOC_kWh[i] - 0.0001 * battery.storageCapacity_kWh
+                    || battery.SOC_kWh[i] > battery.maximumSOC_kWh[i] * 1.00001) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsTrue(boolean[] values) {
+        for (boolean value : values) {
+            if (value) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A price in a timestep the battery cannot use is no reference for the ones it can.
+    private static double minimumWhereAvailable(double[] values, boolean[] available) {
+        return IntStream.range(0, values.length).filter(i -> available[i]).mapToDouble(i -> values[i]).min().getAsDouble();
+    }
+
+    private static double maximumWhereAvailable(double[] values, boolean[] available) {
+        return IntStream.range(0, values.length).filter(i -> available[i]).mapToDouble(i -> values[i]).max().getAsDouble();
     }
 
     public static int[] argsort(final double[] a) {
