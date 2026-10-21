@@ -15,8 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && \
 
 WORKDIR /app
 
-# Gradle build definitions: wrapper, settings, version catalog, buildSrc, the Kotlin/JS yarn lock and
-# every subproject's build script. When you add a Gradle module, add its build.gradle.kts here.
+# Gradle build definitions: wrapper, settings, version catalog, buildSrc, build-logic (settings plugins
+# the settings files apply), the Kotlin/JS yarn lock and every subproject's build script. When you add a
+# Gradle module, add its build.gradle.kts here.
 COPY --parents \
     backend/gradlew \
     backend/gradle \
@@ -24,6 +25,7 @@ COPY --parents \
     backend/settings.gradle.kts \
     backend/build.gradle.kts \
     backend/buildSrc \
+    backend/build-logic \
     backend/kotlin-js-store \
     backend/resolve-all-dependencies.init.gradle \
     backend/Loader/build.gradle.kts \
