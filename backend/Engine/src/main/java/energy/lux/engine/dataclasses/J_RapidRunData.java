@@ -1,9 +1,9 @@
 package energy.lux.engine.dataclasses;
+
 import static com.anylogic.engine.Utilities.*;
 import static com.anylogic.engine.UtilitiesArray.*;
 import static com.anylogic.engine.UtilitiesCollection.*;
 import static java.lang.Math.*;
-
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
@@ -141,6 +141,19 @@ public class J_RapidRunData {
 
     public boolean getStoreTotalAssetFlows() {
         return this.storeTotalAssetFlows;
+    }
+
+    /**
+     * Hands these results to another agent, such as the same connection in a model that replaces this one. The
+     * results themselves stay as they are; they just no longer keep their previous agent in memory.
+     */
+    public void setParentAgent(Agent parentAgent) {
+        if (this.assetsMetaData != null) {
+            this.assetsMetaData.parentAgent = parentAgent;
+        }
+        if (this.connectionMetaData != null) {
+            this.connectionMetaData.setParentAgent(parentAgent);
+        }
     }
 
     public void initializeAccumulators(

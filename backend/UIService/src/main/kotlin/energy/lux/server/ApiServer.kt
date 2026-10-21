@@ -21,6 +21,7 @@ import energy.lux.endpoints.live.LiveStartEndpoint
 import energy.lux.endpoints.live.LiveStateEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioSavePostEndpoint
+import energy.lux.endpoints.SessionCloseEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
 import energy.lux.endpoints.ValuesEndpoint
 import energy.lux.service.SessionRegistry
@@ -100,6 +101,7 @@ fun createHandler(
             routes(
                 createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
                 DatasetsEndpoint(sessions).route,
+                SessionCloseEndpoint(sessions).route,
                 createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
                 createSessionSpecificRouteHandler(sessions, ValuesEndpoint()),
                 createSessionSpecificRouteHandler(sessions, GeoEndpoint()),

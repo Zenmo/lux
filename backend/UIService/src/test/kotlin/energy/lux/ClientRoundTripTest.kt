@@ -77,6 +77,23 @@ class ClientRoundTripTest {
     }
 
     @Test
+    fun ktorClientClosesASession() {
+        val session = FakeLiveSession()
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            session.liveSimulation.start()
+
+            await { client.closeSession("businesspark") }
+
+            assertFalse(session.liveSimulation.state().running)
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    @Test
     fun ktorClientFetchesDatasets() {
         val settings = ProjectSettings.builder().project_name("businesspark").build()
         val sessions = SessionRegistry(
