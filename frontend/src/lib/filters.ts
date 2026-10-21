@@ -9,7 +9,7 @@
 // Flip a row to 'engine' the moment the field is served — nothing else in this file has to change.
 
 import type { LabelKey } from "./i18n/labels"
-import type { GridConnectionSummary } from "lux-shared"
+import { ValueFilter, type GridConnectionSummary } from "lux-shared"
 
 export const FILTER_IDS = [
     // --- original filter set ---
@@ -36,8 +36,6 @@ export type FilterId = (typeof FILTER_IDS)[number]
 export type FilterDataSource = "engine" | "derived" | "blocked"
 
 export interface ThresholdSpec {
-    /** which per-connection scalar the threshold compares against */
-    readonly field: "consumed_MWh" | "peakDelivery_kW"
     readonly unit: string
     readonly initial: number
     readonly step: number
@@ -196,7 +194,6 @@ export const FILTER_REGISTRY: readonly FilterDef[] = [
         promptKey: null,
         noteKey: "filter.option.consumptionAbove.note",
         threshold: {
-            field: "consumed_MWh",
             unit: "MWh",
             initial: 100,
             step: 10,
@@ -212,7 +209,6 @@ export const FILTER_REGISTRY: readonly FilterDef[] = [
         promptKey: null,
         noteKey: "filter.option.peakAbove.note",
         threshold: {
-            field: "peakDelivery_kW",
             unit: "kW",
             initial: 250,
             step: 25,
@@ -243,6 +239,13 @@ export function filterDef(id: FilterId): FilterDef {
     return def
 }
 
+/** The filters on a year figure, which the server applies (`GET /filter-matches`). */
+export const VALUE_FILTERS: Readonly<Partial<Record<FilterId, ValueFilter>>> = {
+    CONSUMPTION_ABOVE: ValueFilter.CONSUMPTION_ABOVE,
+    PEAK_ABOVE: ValueFilter.PEAK_ABOVE,
+    NET_EXPORTER: ValueFilter.NET_EXPORTER,
+}
+
 // ── The per-connection facts a predicate may read ───────────────────────────────────────────────────────────
 
 /**
@@ -255,12 +258,6 @@ export interface GcFacts {
     readonly active: boolean
     /** the grid-connection class the engine reports: `GCHouse`, `GCUtility`, `GridConnection`, … */
     readonly type: string
-    readonly produced_MWh: number
-    readonly consumed_MWh: number
-    readonly import_MWh: number
-    readonly export_MWh: number
-    readonly peakDelivery_kW: number
-    readonly peakFeedin_kW: number
     /** installed PV capacity in kW, joined in from /assets — see FactsInput.installedPVOf */
     readonly installedPV_kW: number
     /** engine building this connection sits in, or null when it has no outline */
@@ -341,12 +338,6 @@ export function buildFacts(input: FactsInput): readonly GcFacts[] {
             id,
             active: row.active !== false,
             type: row.type ?? "",
-            produced_MWh: toNumber(row.produced_MWh),
-            consumed_MWh: toNumber(row.consumed_MWh),
-            import_MWh: toNumber(row.import_MWh),
-            export_MWh: toNumber(row.export_MWh),
-            peakDelivery_kW: toNumber(row.peakDelivery_kW),
-            peakFeedin_kW: toNumber(row.peakFeedin_kW),
             installedPV_kW: toNumber(input.installedPVOf?.get(id)),
             buildingId,
             loopId: input.geoIds.has(id) ? input.loopOf(id) : null,
@@ -484,6 +475,8 @@ export function filterMenu(
 export interface ActiveFilter {
     readonly id: FilterId
     readonly threshold?: number
+    /** a filter on a year figure: the connections the server says pass it, for the number above */
+    readonly matchIds?: readonly string[]
     /** GC_TYPE only: the engine class name this entry filters on */
     readonly arg?: string
 }
@@ -549,12 +542,11 @@ function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
             return fact.evCount > 0
         case "GC_TYPE":
             return fact.type === activeFilter.arg
+        // The server compares the year figures; the row carries its answer.
         case "CONSUMPTION_ABOVE":
-            return fact.consumed_MWh >= (activeFilter.threshold ?? 0)
         case "PEAK_ABOVE":
-            return fact.peakDelivery_kW >= (activeFilter.threshold ?? 0)
         case "NET_EXPORTER":
-            return fact.export_MWh > fact.import_MWh
+            return activeFilter.matchIds?.includes(fact.id) ?? false
         default:
             return false
     }

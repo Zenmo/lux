@@ -127,8 +127,8 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         requiresResults: true,
         sourceNoteKey: "map.overlay.congestion.note",
     },
-    // G5-F2: LIVE. `/results.gridConnections[].energyLabel` is GridConnection.p_energyLabel, the field the loader
-    // fills from the project database - the same field the AnyLogic overlay reads. Nothing is derived or guessed.
+    // `/asset-data` serves each building's worst label, from GridConnection.p_energyLabel, the field the loader
+    // fills from the project database.
     {
         id: "ENERGY_LABEL",
         labelKey: "map.overlay.energyLabel",
@@ -138,7 +138,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         requiresResults: false,
         sourceNoteKey: "map.overlay.energyLabel.note2",
     },
-    // G5-F2: LIVE. `/results.gridConnections[].eigenOprit` is GCHouse.p_eigenOprit - the same boolean the
+    // `/asset-data` serves each building's parking kind, from GCHouse.p_eigenOprit - the same boolean the
     // private-parking EV slider has been load-bearing on since G3.
     {
         id: "PARKING_TYPE",
@@ -357,8 +357,8 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
             // BUILDING with those same three variables — a house with its own driveway is drawn as private
             // parking, a house without as public parking. So a building is not a separate class set with its own
             // legend (which is what "eigen oprit / openbaar parkeren / geen woning" was): it lands on these very
-            // classes, via `parkingOrdinalOfBuilding` below. Buildings come from the project's Buildings sheet
-            // (`private_parking` -> GCHouse.p_eigenOprit), parking polygons from its ParkingSpaces sheet.
+            // classes, with the kind the server works out for it from the project's Buildings sheet
+            // (`private_parking` -> GCHouse.p_eigenOprit). Parking polygons come from its ParkingSpaces sheet.
             return PARKING_SPACE_TYPES.map((type, index) => ({
                 rank: index + 1,
                 min: index,
@@ -409,8 +409,8 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
 export const ENERGY_LABEL_ORDER = ["A", "B", "C", "D", "E", "F", "G"] as const
 
 // ── PARKING SPACES — the second half of the Parkeertype overlay (issue #129) ─────────────────────────────
-// The overlay above paints BUILDINGS from `p_eigenOprit`; that is the source's
-// `f_setColorsBasedOnParkingType_objects`. The source ALSO carries parking-space polygons
+// The overlay above paints BUILDINGS with the parking kind the server works out from `p_eigenOprit`. The
+// source ALSO carries parking-space polygons
 // (`ParkingSpaces_<project>.xlsx` -> `OL_GISObjectType.PARKING`), and gives them a colour of their own in
 // `f_createParkingSpaces`:
 //
@@ -443,42 +443,6 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
     ELECTRIC: "map.overlay.bucket.parking.electric",
     DISABLED: "map.overlay.bucket.parking.disabled",
     KISS_AND_RIDE: "map.overlay.bucket.parking.kissAndRide",
-}
-
-/**
- * A BUILDING's class on the same scale, from the `p_eigenOprit` of the houses it contains — the field the
- * loader fills from the `private_parking` column of the project's Buildings sheet.
- *
- * `f_setColorsBasedOnParkingType_objects`, verbatim: a building holding at least one house WITHOUT a
- * driveway is public parking; a building whose houses all have one is private parking; a building with no
- * houses in it at all keeps the unknown colour. Note which way the dominance runs — ONE public-parking house
- * makes the whole building public, so this is not the "worst class wins" reduction the other categorical
- * overlays use, and it does not fall out of the class ORDER either. It lives here rather than at the call
- * site so there is one place that decides it.
- *
- * Returns null for "no house said anything" — painted as onbekend, never as a class. That is also the
- * answer for every building on a project without houses (a business park), where the sheet has no
- * `private_parking` to read: the layer then says nothing about buildings rather than inventing a class for
- * them, and its parking polygons carry what there is to know.
- */
-export function parkingOrdinalOfBuilding(
-    eigenOpritValues: readonly unknown[],
-): number | null {
-    let sawHouse = false
-    let sawPublic = false
-    for (const value of eigenOpritValues) {
-        if (value == null) {
-            continue
-        } // not a house, or the row says nothing
-        sawHouse = true
-        if (value === false) {
-            sawPublic = true
-        }
-    }
-    if (!sawHouse) {
-        return null
-    }
-    return PARKING_SPACE_TYPES.indexOf(sawPublic ? "PUBLIC" : "PRIVATE")
 }
 
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */

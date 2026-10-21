@@ -25,6 +25,7 @@ object ResultsDataMapper {
         carrierBalances: List<CarrierBalanceDto> = emptyList(),
         gridConnections: Array<GridConnectionSummary> = emptyArray(),
         gridNodes: Array<GridNodeSummary> = emptyArray(),
+        buildings: Array<BuildingSummary> = emptyArray(),
         members: Array<MemberSlices> = emptyArray(),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsData(
@@ -45,6 +46,7 @@ object ResultsDataMapper {
         carrierBalances = carrierBalances.map(::carrierBalance).toTypedArray(),
         gridConnections = gridConnections,
         gridNodes = gridNodes,
+        buildings = buildings,
         members = members,
         groupContract = groupContract,
     )
