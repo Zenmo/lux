@@ -828,8 +828,14 @@
                 },
                 {
                     label: t("common.gridConnectionCosts"),
-                    value: fmtEur(tc.connection_eurpyr),
-                    unit: t("results.unit.perYear"),
+                    value:
+                        tc.connection_eurpyr == null
+                            ? t("results.conn.unknown")
+                            : fmtEur(tc.connection_eurpyr),
+                    unit:
+                        tc.connection_eurpyr == null
+                            ? undefined
+                            : t("results.unit.perYear"),
                     featured: true,
                 },
                 {
@@ -2209,11 +2215,7 @@
                     {:else if scopeDead.has(sel.chart)}
                         <div class="rc-empty">
                             <p class="rc-empty__title">
-                                {t(
-                                    sel.chart === "totalCosts"
-                                        ? "results.conn.needGcTitle"
-                                        : "results.conn.needGcOrHubTitle",
-                                )}
+                                {t("results.conn.needGcTitle")}
                             </p>
                             <p class="rc-empty__note">
                                 {tf("results.conn.needGcNote", {
@@ -2256,10 +2258,12 @@
                             />
                         {/if}
                     {:else}
-                        <p class="rc-note">
-                            {t("results.conn.gcLabel")}
-                            <span class="rc-strong">{scopeId}</span>
-                        </p>
+                        {#if scopeKind === "gc"}
+                            <p class="rc-note">
+                                {t("results.conn.gcLabel")}
+                                <span class="rc-strong">{scopeId}</span>
+                            </p>
+                        {/if}
                         <ChartPanel
                             build={() => totalCostsOption(gcCosts?.total)}
                             height={chartH("totalCosts")}

@@ -220,13 +220,14 @@ class ResultsBuilder {
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
     ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
+        val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
             currentSituation = comparison.first,
-            energy = energyCostsDto(energyModel, rapidRunData, comparison.second),
+            energy = energy,
             capexOpex = capexOpexDto(energyModel, rapidRunData),
             connection = null,
-            total = null,
+            total = totalCostsDto(energyModel, rapidRunData, null, energy),
         )
     }
 
@@ -305,8 +306,8 @@ class ResultsBuilder {
         rapidRunData: J_RapidRunData,
         connection: ConnectionCosts?,
         energy: EnergyCosts,
-    ): TotalCostsDto? {
-        val connection_eurpyr = connection?.total?.scenario_eur ?: return null
+    ): TotalCostsDto {
+        val connection_eurpyr = connection?.total?.scenario_eur
         val energy_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         var capexOpex_eurpyr = 0.0
         val economicData = energyModel.avgc_data.economicAVGC()
@@ -325,7 +326,7 @@ class ResultsBuilder {
             energy_eurpyr = finiteOrNull(energy_eurpyr),
             connection_eurpyr = finiteOrNull(connection_eurpyr),
             capexOpex_eurpyr = finiteOrNull(capexOpex_eurpyr),
-            total_eurpyr = finiteOrNull(energy_eurpyr + connection_eurpyr + capexOpex_eurpyr),
+            total_eurpyr = finiteOrNull(energy_eurpyr + (connection_eurpyr ?: 0.0) + capexOpex_eurpyr),
         )
     }
 

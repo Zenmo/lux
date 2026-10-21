@@ -1882,11 +1882,13 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
         ],
         ["CAPEX & OPEX", totalSafe.capexOpex_eurpyr, "--dv-cat-4"],
     ]
-    const data = slices.map(([name, value, token], i) => ({
-        name,
-        value: Math.round(value ?? 0),
-        itemStyle: { color: cssVar(token), decal: decal(i) },
-    }))
+    const data = slices
+        .map(([name, value, token], i) => ({
+            name,
+            value: value == null ? null : Math.round(value),
+            itemStyle: { color: cssVar(token), decal: decal(i) },
+        }))
+        .filter((slice) => slice.value != null)
     return {
         animation: false,
         textStyle: chartTextStyle(),

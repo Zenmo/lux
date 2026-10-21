@@ -392,11 +392,7 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = if (scope.energyHub) {
-                builder.energyHubCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
-            } else {
-                builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members))
-            },
+            costs = builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members)),
             groupContract = timeParameters?.let { builder.groupContract(coop, it) },
         )
     }

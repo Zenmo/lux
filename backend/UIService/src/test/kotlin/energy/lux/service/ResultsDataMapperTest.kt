@@ -386,14 +386,15 @@ class ResultsDataMapperTest {
     }
 
     @Test
-    fun onlyTheGroupOfAnEnergyHubHasConnectionCosts() {
+    fun onlyOneConnectionHasConnectionCostsButEveryScopeHasTotalCosts() {
         val group = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
         val energyHub = ResultsScope.CoopScope(id = "HUB-1", memberIds = arrayOf("A", "B"), energyHub = true)
+        val area = ResultsScope.ModelScope()
 
-        assertTrue(group.notApplicable.contains("connectionCosts"))
-        assertFalse(energyHub.notApplicable.contains("connectionCosts"))
-        // The total costs are for one connection only.
-        assertTrue(energyHub.notApplicable.contains("totalCosts"))
+        for (scope in listOf(group, energyHub, area)) {
+            assertTrue(scope.notApplicable.contains("connectionCosts"))
+            assertFalse(scope.notApplicable.contains("totalCosts"))
+        }
     }
 
     @Test

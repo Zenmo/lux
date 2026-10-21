@@ -115,14 +115,9 @@ sealed interface ResultsScope {
     val notApplicable: Array<String>
         get() = when (this) {
             // Connection and total costs are those of one connection, not of the whole area.
-            is ModelScope -> arrayOf("connectionCosts", "totalCosts", "groupContract")
+            is ModelScope -> arrayOf("connectionCosts", "groupContract")
             is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
-            // Only the group of an energy hub has a group contract to charge connection costs on.
-            is CoopScope -> if (energyHub) {
-                arrayOf("totalCosts", "gridConnections", "gridNodes", "buildings")
-            } else {
-                arrayOf("connectionCosts", "totalCosts", "gridConnections", "gridNodes", "buildings")
-            }
+            is CoopScope -> arrayOf("connectionCosts", "gridConnections", "gridNodes", "buildings")
             // A grid node has no J_RapidRunData, only its own year balance and what is read off it.
             is NodeScope -> arrayOf(
                 "totals", "sankey", "costs",

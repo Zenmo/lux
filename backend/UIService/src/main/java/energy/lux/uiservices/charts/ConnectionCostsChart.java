@@ -30,8 +30,12 @@ import java.util.function.Function;
  */
 public final class ConnectionCostsChart {
     private static final int MONTHS_PER_YEAR = 12;
+    private static final int HOURS_PER_YEAR = 8760;
 
     private ConnectionCostsChart() {
+    }
+
+    private record MonthlyOfftake(double[] offtake_kWh, double[] peak_kW) {
     }
 
     /**
@@ -129,9 +133,9 @@ public final class ConnectionCostsChart {
      */
     private static Bill billOf(EnergyModel energyModel, I_GridOperatorTariffs tariffs, J_RapidRunData rapidRunData) {
         J_ConnectionMetaData connection = rapidRunData.connectionMetaData;
-        double[] balance_kW = electricityBalanceOf(rapidRunData).getTimeSeries_kW();
-        double[] monthlyOfftake_kWh = monthlyOfftake_kWh(energyModel, balance_kW);
-        double[] monthlyPeak_kW = monthlyPeak_kW(energyModel, balance_kW);
+        MonthlyOfftake monthlyOfftake = monthlyOfftakeOf(energyModel, electricityBalanceOf(rapidRunData));
+        double[] monthlyOfftake_kWh = monthlyOfftake.offtake_kWh();
+        double[] monthlyPeak_kW = monthlyOfftake.peak_kW();
         double offtake_kWh = LUXMath.sumArray(monthlyOfftake_kWh);
         double summedPeaks_kW = LUXMath.sumArray(monthlyPeak_kW);
         Map<ConnectionCostPart, double[]> monthly_eur = new EnumMap<>(ConnectionCostPart.class);
@@ -144,15 +148,12 @@ public final class ConnectionCostsChart {
         double transportFixed_eur = tariffs.getTransportCost_eur(connection, 0.0);
         double transportPrice_eurpkWh = tariffs.getTransportPrice_eurpkWh(connection);
         double[] monthlyTransport_eur = new double[MONTHS_PER_YEAR];
-        for (int month = 0; month < MONTHS_PER_YEAR; month++) {
-            monthlyTransport_eur[month] = transportFixed_eur / MONTHS_PER_YEAR + monthlyOfftake_kWh[month] * transportPrice_eurpkWh;
-        }
-        monthly_eur.put(ConnectionCostPart.TRANSPORT, monthlyTransport_eur);
-
         double[] monthlyPeak_eur = new double[MONTHS_PER_YEAR];
         for (int month = 0; month < MONTHS_PER_YEAR; month++) {
+            monthlyTransport_eur[month] = transportFixed_eur / MONTHS_PER_YEAR + monthlyOfftake_kWh[month] * transportPrice_eurpkWh;
             monthlyPeak_eur[month] = tariffs.getMonthlyPeakCost_eur(connection, monthlyPeak_kW[month]);
         }
+        monthly_eur.put(ConnectionCostPart.TRANSPORT, monthlyTransport_eur);
         monthly_eur.put(ConnectionCostPart.MONTHLY_PEAKS, monthlyPeak_eur);
 
         double contractFixed_eurpyr = tariffs.getContractCapacityFixedCost_eurpyr(connection);
@@ -225,19 +226,17 @@ public final class ConnectionCostsChart {
         monthly_eur.put(ConnectionCostPart.FIXED_CONTRACT, spreadOverMonths(contract_eur));
 
         double transportPrice_eurpkWh = tariffs.getTransportPrice_eurpkWh(tariffGroup);
-        double[] monthlyTransport_eur = new double[MONTHS_PER_YEAR];
-        for (int month = 0; month < MONTHS_PER_YEAR; month++) {
-            monthlyTransport_eur[month] = monthlyOfftake_kWh[month] * transportPrice_eurpkWh;
-        }
-        monthly_eur.put(ConnectionCostPart.TRANSPORT, monthlyTransport_eur);
 
         // The joint peak of each month: the members' offtake and feed-in set off against each other.
         double peakPrice_eurpkWpmonth = tariffs.getMonthlyPeakPrice_eurpkWpmonth(tariffGroup);
-        double[] monthlyPeak_kW = monthlyPeak_kW(energyModel, electricityBalanceOf(groupResults).getTimeSeries_kW());
+        double[] monthlyPeak_kW = monthlyOfftakeOf(energyModel, electricityBalanceOf(groupResults)).peak_kW();
+        double[] monthlyTransport_eur = new double[MONTHS_PER_YEAR];
         double[] monthlyPeak_eur = new double[MONTHS_PER_YEAR];
         for (int month = 0; month < MONTHS_PER_YEAR; month++) {
+            monthlyTransport_eur[month] = monthlyOfftake_kWh[month] * transportPrice_eurpkWh;
             monthlyPeak_eur[month] = monthlyPeak_kW[month] * peakPrice_eurpkWpmonth;
         }
+        monthly_eur.put(ConnectionCostPart.TRANSPORT, monthlyTransport_eur);
         monthly_eur.put(ConnectionCostPart.MONTHLY_PEAKS, monthlyPeak_eur);
 
         return new Bill(
@@ -319,38 +318,34 @@ public final class ConnectionCostsChart {
         return rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
     }
 
-    /**
-     * The electricity taken from the grid in each month. The months are counted from the start of the run.
-     */
-    private static double[] monthlyOfftake_kWh(EnergyModel energyModel, double[] balance_kW) {
+    private static MonthlyOfftake monthlyOfftakeOf(EnergyModel energyModel, ZeroAccumulator balance) {
+        double[] balance_kW = balance.getTimeSeries_kW();
+        double timeStep_h = balance.getSignalResolution_h();
         double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
-        double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
-        double[] monthlyOfftake_kWh = new double[MONTHS_PER_YEAR];
-        int month = 0;
-        for (int step = 0; step < balance_kW.length; step++) {
-            if (month != MONTHS_PER_YEAR - 1 && monthStartHours[month + 1] < step * timeStep_h) {
-                month += 1;
-            }
-            monthlyOfftake_kWh[month] += Math.max(0.0, balance_kW[step]) * timeStep_h;
-        }
-        return monthlyOfftake_kWh;
-    }
+        double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
+        double[] offtake_kWh = new double[MONTHS_PER_YEAR];
+        double[] peak_kW = new double[MONTHS_PER_YEAR];
 
-    /**
-     * The highest offtake from the grid in each month. The months are counted from the start of the run.
-     */
-    private static double[] monthlyPeak_kW(EnergyModel energyModel, double[] balance_kW) {
-        double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
-        double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
-        double[] monthlyPeak_kW = new double[MONTHS_PER_YEAR];
-        int month = 0;
+        int month = MONTHS_PER_YEAR - 1;
+        for (int candidate = 0; candidate < MONTHS_PER_YEAR - 1; candidate++) {
+            if (monthStartHours[candidate + 1] >= runStartTime_h) {
+                month = candidate;
+                break;
+            }
+        }
         for (int step = 0; step < balance_kW.length; step++) {
-            if (month != MONTHS_PER_YEAR - 1 && monthStartHours[month + 1] < step * timeStep_h) {
+            double time_h = step * timeStep_h + runStartTime_h;
+            if (month == MONTHS_PER_YEAR - 1) {
+                if (time_h > HOURS_PER_YEAR) {
+                    month = 0;
+                }
+            } else if (monthStartHours[month + 1] < time_h % HOURS_PER_YEAR) {
                 month += 1;
             }
-            monthlyPeak_kW[month] = Math.max(monthlyPeak_kW[month], balance_kW[step]);
+            offtake_kWh[month] += Math.max(0.0, balance_kW[step]) * timeStep_h;
+            peak_kW[month] = Math.max(peak_kW[month], balance_kW[step]);
         }
-        return monthlyPeak_kW;
+        return new MonthlyOfftake(offtake_kWh, peak_kW);
     }
 
     private static double[] spreadOverMonths(double year_eur) {

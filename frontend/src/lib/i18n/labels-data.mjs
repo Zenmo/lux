@@ -2844,6 +2844,10 @@ export const LABELS = {
         nl: "Transport",
         en: "Transport",
     },
+    "results.conn.unknown": {
+        nl: "Onbekend",
+        en: "Unknown",
+    },
     "results.conn.withoutGroupContract": {
         nl: "Zonder groepscontract",
         en: "Without group contract",
@@ -2977,16 +2981,16 @@ export const LABELS = {
         en: "Investment and operating costs per year and over the lifetime, per asset type or as a total.",
     },
     "results.chartNote.connectionCosts": {
-        nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting of energiehub, en alleen met een tariefblad van de netbeheerder.",
-        en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection or energy hub, and only with a tariff sheet of the grid operator.",
+        nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een tariefblad van de netbeheerder.",
+        en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a tariff sheet of the grid operator.",
     },
     "results.chartNote.energyCosts": {
         nl: "Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw).",
         en: "Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT).",
     },
     "results.chartNote.totalCosts": {
-        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.",
-        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection.",
+        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar. De aansluitkosten zijn alleen bekend per individuele aansluiting; elders tellen ze als 0.",
+        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year. Connection costs are only known per individual connection; elsewhere they count as 0.",
     },
     "results.chartNote.co2": {
         nl: "CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).",
