@@ -18,22 +18,10 @@ import { assetFlowLabel } from "./charts.js"
 import { t, tf } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
 import type { ResultsView } from "./resultsUi"
+import { EnergyCarrier } from "lux-shared"
 
 /** kWh integrates each sample over its own resolution; kW is the raw accumulator value. */
 export type ExportUnit = "kWh" | "kW"
-
-/**
- * `UI_Results.c_defaultOrderEC` — the original's fixed carrier order, which the export sorts its columns
- * into (`f_reorderSelectedExportEC`). Mirrors `RapidRunSerializer.EC_ORDER` on the server.
- */
-const CARRIER_ORDER: readonly string[] = [
-    "ELECTRICITY",
-    "METHANE",
-    "PETROLEUM_FUEL",
-    "HEAT",
-    "HYDROGEN",
-    "IRON_POWDER",
-]
 
 const CARRIER_LABEL: Readonly<Record<string, LabelKey>> = {
     ELECTRICITY: "carrier.electricity",
@@ -58,6 +46,7 @@ const FLOW_ORDER: readonly string[] = [
     "electrolyserElectricityConsumption_kW",
     "evChargingPower_kW",
     "heatPumpElectricityConsumption_kW",
+    "electricHeaterElectricityConsumption_kW",
     "pvProductionElectric_kW",
     "V2GPower_kW",
     "windProductionElectric_kW",
@@ -102,17 +91,17 @@ function timeStepOf(data: ResultsView): number {
 
 /**
  * Every carrier with a year series. ELECTRICITY falls back to `yearBalance_kW`, because a transformer's results
- * carry no `carrierBalances`.
+ * carry no carrier balances.
  */
 function carrierSeries(data: ResultsView): Map<string, ExportSeries> {
     const found = new Map<string, ExportSeries>()
-    for (const balance of data.carrierBalances ?? []) {
+    for (const balance of data.profiles?.carrierBalances ?? []) {
         const values = balance.series_kW ?? []
-        if (!balance.carrier || values.length === 0) {
+        if (values.length === 0) {
             continue
         }
-        found.set(balance.carrier, {
-            label: t(CARRIER_LABEL[balance.carrier] ?? "carrier.electricity"),
+        found.set(balance.carrier.name, {
+            label: t(CARRIER_LABEL[balance.carrier.name]),
             values,
             resolution_h:
                 balance.resolution_h && balance.resolution_h > 0
@@ -131,25 +120,28 @@ function carrierSeries(data: ResultsView): Map<string, ExportSeries> {
     return found
 }
 
-/** Every electrical asset flow the payload carries a year series for. */
+/** Every electrical device the year profile carries a series for. */
 function flowSeries(data: ResultsView): Map<string, ExportSeries> {
     const found = new Map<string, ExportSeries>()
-    for (const flow of data.assetFlows) {
-        const values = flow.series_kW ?? []
-        if (
-            !flow.category
-            || values.length === 0
-            || !FLOW_ORDER.includes(flow.category)
-        ) {
+    const year = data.profiles?.windows.find(
+        (window) => window.period.name === "YEAR",
+    )
+    const stack = year?.stacks.find((one) => one.carrier.name === "ELECTRICITY")
+    if (!stack) {
+        return found
+    }
+    for (const series of [
+        ...stack.consumption.series,
+        ...stack.production.series,
+    ]) {
+        if (series.kW.length === 0 || !FLOW_ORDER.includes(series.key)) {
             continue
         }
-        found.set(flow.category, {
-            label: assetFlowLabel(flow.category),
-            values,
+        found.set(series.key, {
+            label: assetFlowLabel(series.key),
+            values: series.kW,
             resolution_h:
-                flow.resolution_h && flow.resolution_h > 0
-                    ? flow.resolution_h
-                    : timeStepOf(data),
+                stack.resolution_h > 0 ? stack.resolution_h : timeStepOf(data),
         })
     }
     return found
@@ -160,9 +152,9 @@ export function exportOptions(data: ResultsView): ExportOptions {
     const carriers = carrierSeries(data)
     const flows = flowSeries(data)
     return {
-        carriers: CARRIER_ORDER.map((key) => ({
+        carriers: EnergyCarrier.values().map(({ name: key }) => ({
             key,
-            label: t(CARRIER_LABEL[key] ?? "carrier.electricity"),
+            label: t(CARRIER_LABEL[key]),
             disabled: !carriers.has(key),
             reason: "",
         })),
@@ -264,7 +256,7 @@ function pickedSeries(
     const carriers = carrierSeries(data)
     const flows = flowSeries(data)
     const picked: ExportSeries[] = []
-    for (const key of CARRIER_ORDER) {
+    for (const { name: key } of EnergyCarrier.values()) {
         const series = selection.has(key) ? carriers.get(key) : undefined
         if (series) {
             picked.push(series)

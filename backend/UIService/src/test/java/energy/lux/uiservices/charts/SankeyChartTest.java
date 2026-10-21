@@ -1,7 +1,6 @@
 package energy.lux.uiservices.charts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import energy.lux.dto.SankeyFlow;
 import energy.lux.dto.SankeyNode;
@@ -82,7 +81,6 @@ public class SankeyChartTest {
 
         SankeyTotals chart = chartOf(yearResults);
 
-        assertNull(chart.getImportMethane_MWh());
         assertEquals(List.of("IMPORT_ELECTRICITY > CONSUMPTION"), flowsOf(chart));
         assertEquals(List.of(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.CONSUMPTION), barsOf(chart));
         assertNodes(chart, 2.4, 2.4);
@@ -107,9 +105,7 @@ public class SankeyChartTest {
 
         SankeyTotals chart = chartOf(yearResults);
 
-        assertNull(chart.getImportHydrogen_MWh());
-        assertNull(chart.getImportMethane_MWh());
-        assertEquals(0.72, chart.getExportHydrogen_MWh(), ROUNDING);
+        assertEquals(0.72, flowValue(chart, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_HYDROGEN), ROUNDING);
         assertEquals(
                 List.of("IMPORT_ELECTRICITY > CONSUMPTION", "OWN_GENERATION > EXPORT_HYDROGEN"),
                 flowsOf(chart)
@@ -165,6 +161,14 @@ public class SankeyChartTest {
 
     private static List<String> flowsOf(SankeyTotals chart) {
         return Arrays.stream(chart.getFlows()).map(flow -> flow.getSource() + " > " + flow.getTarget()).toList();
+    }
+
+    private static double flowValue(SankeyTotals chart, SankeyNodeId source, SankeyNodeId target) {
+        return Arrays.stream(chart.getFlows())
+                .filter(flow -> flow.getSource() == source && flow.getTarget() == target)
+                .findFirst()
+                .orElseThrow()
+                .getValue_MWh();
     }
 
     private static List<SankeyNodeId> barsOf(SankeyTotals chart) {

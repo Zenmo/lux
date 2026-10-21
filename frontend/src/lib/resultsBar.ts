@@ -32,7 +32,12 @@ export interface DimCtx {
     ecCarriers: readonly string[] // active energy-cost carriers off the payload
     co2Carriers: readonly string[] // active CO2 carriers off the payload
     fullYear: boolean // run covers >= 8760 h
-    storeTotalAssetFlows: boolean
+    /** Profielen's periods, as the results serve them, in menu ids and in menu order. */
+    profilePeriods: readonly string[]
+    /** Totalen's periods per carrier, as the results serve them, in menu ids and in menu order. */
+    totalsPeriods: Readonly<Record<string, readonly string[]>>
+    /** Per chart, the carriers the results have nothing for. They are offered, struck through. */
+    deadCarriers: Readonly<Record<string, ReadonlySet<string>>>
     /** Which charts this screen offers. Part of the context because a dataset can carry a selection of
      *  its own, so it changes while the app runs. */
     chartSelection: ResolvedChartSelection
@@ -246,7 +251,6 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
         // Consumptie/Productie and Import/Export, which `viewOptionsFor` draws as the whole Weergave list.
         case "aansluitingen":
             return selection.carrier === "ELECTRICITY"
-                && selection.period === "jaar"
                 ? optsFromIds(["selfcons", "apparaten"], VIEW_OPTS)
                 : []
         case "netbelasting":
@@ -287,9 +291,15 @@ export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
     }
     // ONE METERING POINT, ONE READING (issue #149). A transformer measures the net flow through it, and there
     // is no production or consumption behind that to tell apart — so at a node scope Consumptie/Productie is
-    // not offered at all, rather than offered and then drawn empty.
+    // not offered at all, rather than offered and then drawn empty. The net line is electricity's, so heat and
+    // every carrier together have Consumptie/Productie only.
+    if (context.netOnly) {
+        return optsFromIds(["imexp"], PAGE_OPTS)
+    }
     return optsFromIds(
-        context.netOnly ? ["imexp"] : ["consprod", "imexp"],
+        selection.carrier === "ELECTRICITY" || selection.carrier == null
+            ? ["consprod", "imexp"]
+            : ["consprod"],
         PAGE_OPTS,
     )
 }
@@ -341,7 +351,7 @@ export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
         return out
     }
     for (const view of views) {
-        const dead = optDead("view", view.id)
+        const dead = optDead("view", view.id, selection, context)
         const pages = pagesFor({ ...selection, view: view.id }, context)
         if (pages.length === 0) {
             out.push({
@@ -444,39 +454,28 @@ export function periodChoicesFor(
 ): { opts: Opt[]; lock: string | null } {
     switch (selection.chart) {
         case "profielen": {
-            // The year and the four peak windows — and LIVE at the head of the list, struck through. The period
-            // belongs to the chart and not to the page, so turning from Consumptie/Productie to Import/Export
-            // keeps the window you are standing in.
-            const windows = context.storeTotalAssetFlows
-                ? ["jaar", "pwOfftake", "pwFeedin", "pdOfftake", "pdFeedin"]
-                : ["jaar", "wZomer", "wWinter", "dZomer", "dWinter"]
+            // The periods the results serve — the year and the four peak windows, or the fixed weeks and days
+            // of a run without a full year per time step — and LIVE at the head of the list. The period belongs
+            // to the chart and not to the page, so turning from Consumptie/Productie to Import/Export keeps the
+            // window you are standing in.
+            const windows = context.profilePeriods.length
+                ? context.profilePeriods
+                : ["jaar"]
             return {
                 opts: optsFromIds([...LIVE_PERIODS, ...windows], PERIOD_OPTS),
                 lock: null,
             }
         }
-        case "aansluitingen":
-            if (selection.carrier !== "ELECTRICITY") {
-                return {
-                    opts: optsFromIds(["jaar"], PERIOD_OPTS),
-                    lock: "jaar",
-                }
-            }
+        case "aansluitingen": {
+            const periods = context.totalsPeriods[selection.carrier ?? ""]
             return {
                 opts: optsFromIds(
-                    [
-                        "jaar",
-                        "pwOfftake",
-                        "pwFeedin",
-                        "dag",
-                        "nacht",
-                        "weekdagen",
-                        "weekend",
-                    ],
+                    periods?.length ? periods : ["jaar"],
                     PERIOD_OPTS,
                 ),
                 lock: null,
             }
+        }
         case "netbelasting":
             if (selection.view === "heatmap") {
                 return { opts: [], lock: null }
@@ -570,33 +569,38 @@ export function periodButtonsFor(
     return buttons
 }
 
-// Two carriers have no data behind them yet, except in the live Consumptie/Productie, which streams them. They
-// are drawn, struck through and inert wherever else they are offered. They keep their place — a choice that
-// vanishes is one the reader stops looking for — but nothing can land on them: not a click, not a hover
-// preview, and not a fall-back when some other dimension moves.
-const DEAD_OPTS: Readonly<Record<string, ReadonlySet<string>>> = {
-    carrier: new Set(["HEAT", "ALL"]),
-}
 /** The two windows of the live simulation, in the order Live offers them. */
 export const LIVE_PERIODS: readonly string[] = ["liveWeek", "liveDay"]
 export const isLivePeriod = (period: string | null | undefined): boolean =>
     period != null && LIVE_PERIODS.includes(period)
-const streamsEveryCarrier = (selection: Sel | undefined): boolean =>
-    selection?.chart === "profielen"
+const streamsEveryCarrier = (selection: Sel): boolean =>
+    selection.chart === "profielen"
     && isLivePeriod(selection.period)
     && selection.page !== "imexp"
-export function optDead(dimension: Dim, id: string, selection?: Sel): boolean {
+// A carrier the results have nothing for in this chart — heat in a selection without heat — is drawn, struck
+// through and inert. It keeps its place — a choice that vanishes is one the reader stops looking for — but
+// nothing can land on it: not a click, not a hover preview, and not a fall-back when some other dimension moves.
+export function optDead(
+    dimension: Dim,
+    id: string,
+    selection: Sel,
+    context: DimCtx,
+): boolean {
     if (dimension === "carrier" && streamsEveryCarrier(selection)) {
         return false
     }
-    return DEAD_OPTS[dimension]?.has(id) ?? false
+    return (
+        dimension === "carrier"
+        && (context.deadCarriers[selection.chart]?.has(id) ?? false)
+    )
 }
 const firstAlive = (
     opts: Opt[],
     dimension: Dim,
-    selection?: Sel,
+    selection: Sel,
+    context: DimCtx,
 ): Opt | undefined =>
-    opts.find((option) => !optDead(dimension, option.id, selection))
+    opts.find((option) => !optDead(dimension, option.id, selection, context))
     ?? undefined
 
 export function stateOf(
@@ -685,11 +689,11 @@ function resolveCarrier(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.carrier != null
         && carrierChoices.opts.some((option) => option.id === selection.carrier)
-        && !optDead("carrier", selection.carrier, selection)
+        && !optDead("carrier", selection.carrier, selection, context)
     return held
         ? selection.carrier
         : (
-              firstAlive(carrierChoices.opts, "carrier", selection)
+              firstAlive(carrierChoices.opts, "carrier", selection, context)
               ?? carrierChoices.opts[0]
           ).id
 }
@@ -701,8 +705,10 @@ function resolveView(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.view != null
         && views.some((option) => option.id === selection.view)
-        && !optDead("view", selection.view)
-    return held ? selection.view : (firstAlive(views, "view") ?? views[0]).id
+        && !optDead("view", selection.view, selection, context)
+    return held
+        ? selection.view
+        : (firstAlive(views, "view", selection, context) ?? views[0]).id
 }
 function resolvePage(selection: Sel, context: DimCtx): string | null {
     const pages = pagesFor(selection, context)
@@ -725,14 +731,17 @@ function resolvePeriod(selection: Sel, context: DimCtx): string | null {
     const held =
         selection.period != null
         && periodChoices.opts.some((option) => option.id === selection.period)
-        && !optDead("period", selection.period)
+        && !optDead("period", selection.period, selection, context)
     // Live is never the fall-back, so Profielen opens on the year.
     const fallback = periodChoices.opts.filter(
         (option) => !isLivePeriod(option.id),
     )
     return held
         ? selection.period
-        : (firstAlive(fallback, "period") ?? periodChoices.opts[0]).id
+        : (
+              firstAlive(fallback, "period", selection, context)
+              ?? periodChoices.opts[0]
+          ).id
 }
 
 export function ensure(raw: Sel, context: DimCtx): Sel {
@@ -751,7 +760,7 @@ export function ensure(raw: Sel, context: DimCtx): Sel {
     selection.carrier = resolveCarrier(selection, context)
     selection.view = resolveView(selection, context)
     selection.period = resolvePeriod(selection, context)
-    selection.view = resolveView(selection, context) // totals: view exists only on electricity + year, so it follows the period
+    selection.view = resolveView(selection, context) // totals: views exist on electricity only, so the view follows the carrier
     selection.page = resolvePage(selection, context) // after the view: a page only exists inside the view that offers it
     return selection
 }
@@ -800,19 +809,19 @@ export function pick(
             next.period = null
         }
     } else if (dimension === "view") {
-        if (optDead("view", id)) {
+        if (optDead("view", id, selection, context)) {
             return selection
         }
         next.view = id
         // PROFIELEN OPENS ON THE YEAR — asked for directly. Live is never a fall-back, so `resolvePeriod`
         // lands on the year on its own. The four peak windows are the zoom you go to next.
     } else if (dimension === "carrier") {
-        if (optDead("carrier", id, selection)) {
+        if (optDead("carrier", id, selection, context)) {
             return selection
         }
         next.carrier = id
     } else {
-        if (optDead("period", id)) {
+        if (optDead("period", id, selection, context)) {
             return selection
         }
         next.period = id
@@ -879,7 +888,7 @@ export function pickViewPage(
     selection: Sel,
     context: DimCtx,
 ): Sel {
-    if (viewId != null && optDead("view", viewId)) {
+    if (viewId != null && optDead("view", viewId, selection, context)) {
         return selection
     }
     const next =

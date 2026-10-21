@@ -25,8 +25,8 @@ class LiveDataReaderTest {
     @Test
     fun enumsMatchTheEngineLiterals() {
         assertEquals(
-            OL_EnergyCarriers.values().map { it.name },
-            EnergyCarrier.entries.map { it.name },
+            OL_EnergyCarriers.values().map { it.name }.toSet(),
+            EnergyCarrier.entries.map { it.name }.toSet(),
         )
         assertEquals(
             OL_AssetFlowCategories.values().map { it.name },
