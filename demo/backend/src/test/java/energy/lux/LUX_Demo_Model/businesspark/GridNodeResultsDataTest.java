@@ -91,21 +91,23 @@ public class GridNodeResultsDataTest {
 
     /**
      * The blocks a node cannot produce are NAMED, not emitted as zeros: that list is what makes the column
-     * strike those charts through instead of drawing a picture of nothing. Three of them are named for a
-     * second reason too. Without {@code summerWeek}, {@code winterWeek} and {@code assetFlows} there is no
-     * production/consumption split behind this metering point, which is what reduces the profile chart to
-     * its net import/export reading.
+     * strike those charts through instead of drawing a picture of nothing. Its profiles hold only the net line:
+     * there is no production/consumption split behind this metering point.
      */
     @Test
     void aTransformerNamesEveryBlockItCannotProduce() {
         ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
 
         for (String field : new String[] {
-            "summerWeek", "winterWeek", "sankey", "assetFlows", "costs",
+            "totals", "sankey", "costs",
             "gridConnections", "connectionCosts", "totalCosts", "groupContract",
         }) {
             assertTrue(Arrays.asList(results.getScope().getNotApplicable()).contains(field),
                     field + " is not answerable at node scope and has to say so");
+        }
+        assertTrue(results.getProfiles().getWindows().length > 1);
+        for (var window : results.getProfiles().getWindows()) {
+            assertEquals(0, window.getStacks().length, "a transformer has only its net line");
         }
     }
 

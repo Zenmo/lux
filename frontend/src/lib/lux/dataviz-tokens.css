@@ -318,6 +318,9 @@
     --dv-flow-hydrogen-fuelcell: #f44c6b; /* H2-brandstofcel   — karmijn */
     --dv-flow-district-heat: #cf8352; /* warmtenet         — niet-elektrisch, nooit in deze twee stacks */
     --dv-flow-pt-heat: #d9736d; /* zonnecollector    — niet-elektrisch, idem */
+    --dv-flow-space-heating: #e8a33d; /* ruimteverwarming  — warmtegebruik, eigen stapel */
+    --dv-flow-hot-water: #6aa6f0; /* warm water        — warmtegebruik, eigen stapel */
+    --dv-flow-electric-heater: #b5a1f0; /* elektrische kachel — lavendel */
 
     /* ---------------------------------------------------------
      8. SINGLE MARKERS AND SCRIMS — the leftovers that are one colour each, not a ramp.
@@ -406,4 +409,7 @@
     --dv-flow-hydrogen-fuelcell: #b12243;
     --dv-flow-district-heat: #b06030;
     --dv-flow-pt-heat: #c0504a;
+    --dv-flow-space-heating: #a8661a;
+    --dv-flow-hot-water: #2f6fc4;
+    --dv-flow-electric-heater: #6a52b8;
 }

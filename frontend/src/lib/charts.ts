@@ -20,37 +20,18 @@ import type {
     LoadDurationCurvePeriodGrouped,
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
+import type { ProfilesMember, ProfilesSeries, ProfilesSide } from "lux-shared"
 import { EnergyCostVat } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
 
-// ---- payload shapes (the parts of the results data we plot) ---------------------------------------------------
-export interface WeekSlice {
-    production_kW?: number[] | null
-    consumption_kW?: number[] | null
-    /** The same week per DEVICE. Empty when the scope has no active asset flows. */
-    flows?: WeekFlow[] | null
-}
-/** One device's contribution across a week slice — always 0.25 h over 168 h, so always 672 samples. */
-export interface WeekFlow {
-    category?: string
-    series_kW?: number[] | null
-}
 interface YearBalanceData {
     yearBalance_kW?: number[] | null
     yearBalanceDaily_kW?: number[] | null
     timeParameters?: { timeStep_h?: number | null }
 }
 export interface SankeyData {
-    selfConsumed_MWh?: number | null
-    importElectricity_MWh?: number | null
-    importMethane_MWh?: number | null
-    importPetroleum_MWh?: number | null
-    importHeat_MWh?: number | null
-    importHydrogen_MWh?: number | null
-    exportElectricity_MWh?: number | null
-    exportHydrogen_MWh?: number | null
     flows?: readonly SankeyFlow[] | null
     nodes?: readonly SankeyNode[] | null
 }
@@ -625,7 +606,6 @@ function calAt(hour: number): {
         day -= MONTH_LEN_D[month]
         month++
     }
-    // Same calendar the weekday/weekend split counts in (JAN1_DOW, below) — one year, one first Monday.
     return {
         day: day + 1,
         month,
@@ -635,6 +615,8 @@ function calAt(hour: number): {
     }
 }
 const pad2 = (num: number): string => String(num).padStart(2, "0")
+// The weekday of 1 January in the calendar the dates on the axes are written in (0 = Monday).
+const JAN1_DOW = 2
 
 /**
  * THE X AXIS OF A TIME CHART, AT THE PRECISION THE WINDOW IN FRONT OF THE READER DESERVES.
@@ -1127,63 +1109,6 @@ export function yearBalanceOption(
         // (DESIGN.md §0.3).
         visualMap: balanceParts.visualMap,
         series: [...balanceParts.series, decorSeries([zeroLine, ...capData])],
-    }
-}
-
-// Typical-week production vs consumption (672 pts). Series differ by SHAPE: production solid, consumption dashed.
-export function weekOption(week: WeekSlice | undefined | null) {
-    const production = (week?.production_kW || []).map((value, i) => [
-        i * 0.25,
-        value,
-    ])
-    const consumption = (week?.consumption_kW || []).map((value, i) => [
-        i * 0.25,
-        value,
-    ])
-    const days = ["ma", "di", "wo", "do", "vr", "za", "zo"]
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            max: 168,
-            interval: 24,
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (hour: number) =>
-                    days[Math.round(hour / 24) % 7] || "",
-            },
-        },
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: [
-            {
-                name: t("chart.series.production"),
-                type: "line",
-                data: production,
-                showSymbol: false,
-                lineStyle: { width: 1.8, color: cssVar("--dv-cat-1") },
-            },
-            {
-                name: t("chart.series.consumption"),
-                type: "line",
-                data: consumption,
-                showSymbol: false,
-                lineStyle: {
-                    width: 1.8,
-                    color: cssVar("--dv-cat-4"),
-                    type: "dashed",
-                },
-            },
-        ],
     }
 }
 
@@ -2084,19 +2009,6 @@ export function groupContractOption(
 
 // ---- L5.5 apparaten-uitsplitsing (ChartProfielen) ---------------------------------------------------------------
 
-/** One asset-flow entry from the serializer: its enum name plus the year total (MWh). */
-export interface AssetFlow {
-    category?: string
-    integral_MWh?: number | null
-    /** The category's YEAR series, at the resolution the engine kept it. Empty on a pre-year-profile payload. */
-    series_kW?: number[] | null
-    /** Hours per sample of `series_kW`: 0.25 for a full profile, 24 for daily averages. */
-    resolution_h?: number | null
-    /** `J_RapidRunData.storeTotalAssetFlows` — the engine stored the full profile, not daily averages. */
-    full?: boolean
-    dailySeries_kW?: number[] | null
-}
-
 // The device display labels, one string-table key per enum value.
 export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
     fixedConsumptionElectric_kW: "flow.fixedConsumptionElectric",
@@ -2120,6 +2032,9 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
     // reconstructed in the style of the others so the series has a name instead of a bare enum key.
     hydrogenForTransport_kW: "flow.hydrogenForTransport",
     petroleumFuelForTransport_kW: "flow.petroleumForTransport",
+    spaceHeating_kW: "flow.spaceHeating",
+    hotWaterConsumption_kW: "flow.hotWater",
+    electricHeaterElectricityConsumption_kW: "flow.electricHeater",
 }
 /** The asset-flow label in the active language; an unknown category keeps its raw enum name. */
 export function assetFlowLabel(category: string): string {
@@ -2154,6 +2069,9 @@ const ASSET_FLOW_TOKEN: Readonly<Record<string, string>> = {
     hydrogenFuelCellProductionElectric_kW: "--dv-flow-hydrogen-fuelcell",
     districtHeatDelivery_kW: "--dv-flow-district-heat",
     ptProductionHeat_kW: "--dv-flow-pt-heat",
+    spaceHeating_kW: "--dv-flow-space-heating",
+    hotWaterConsumption_kW: "--dv-flow-hot-water",
+    electricHeaterElectricityConsumption_kW: "--dv-flow-electric-heater",
 }
 /** Token name for a category — exported so the legend swatch and the band read the same variable. */
 export function assetFlowColorVar(category: string | undefined): string {
@@ -2164,338 +2082,49 @@ export function assetFlowColor(category: string | undefined): string {
     return cssVar(assetFlowColorVar(category))
 }
 
-// The electrical asset-flow categories — only these appear in the electricity device breakdown.
-const ASSET_FLOW_ELECTRIC: ReadonlySet<string> = new Set([
-    "fixedConsumptionElectric_kW",
-    "batteriesChargingPower_kW",
-    "batteriesDischargingPower_kW",
-    "CHPProductionElectric_kW",
-    "electricHobConsumption_kW",
-    "electrolyserElectricityConsumption_kW",
-    "evChargingPower_kW",
-    "heatPumpElectricityConsumption_kW",
-    "pvProductionElectric_kW",
-    "V2GPower_kW",
-    "windProductionElectric_kW",
-    "airConditionersElectricPower_kW",
-    "hydrogenFuelCellProductionElectric_kW",
-    "dieselGeneratorProductionElectric_kW",
-    "methaneGeneratorProductionElectric_kW",
-])
-
-// The consumption-side flows — these go to the demand chart; the rest (generation/feed-in) goes to the supply chart.
-const ASSET_FLOW_CONSUMPTION: ReadonlySet<string> = new Set([
-    "fixedConsumptionElectric_kW",
-    "batteriesChargingPower_kW",
-    "districtHeatDelivery_kW",
-    "electricHobConsumption_kW",
-    "electrolyserElectricityConsumption_kW",
-    "evChargingPower_kW",
-    "heatPumpElectricityConsumption_kW",
-    "airConditionersElectricPower_kW",
-])
-
-/** Are there electrical asset flows to break down? (Empty means no device detail is available.) */
-export function hasAssetFlows(flows: AssetFlow[] | null | undefined): boolean {
-    return (flows || []).some(
-        (flow) => flow.category && ASSET_FLOW_ELECTRIC.has(flow.category),
-    )
-}
-
-// ── THE YEAR PROFILE ─────────────────────────────────────────────────────────────────────────────────────────
-// Consumption and production over the whole year, stacked per asset-flow category — the same categories the
-// device-breakdown bars total up, drawn as a time series instead of one number each.
-//
-// WHERE THE RESOLUTION COMES FROM. `J_RapidRunData.storeTotalAssetFlows` decides how the engine kept these
-// accumulators: 0.25 h (35 040 samples) when it is on, 24 h daily averages (365) when it is off. The payload
-// carries both the flag (`full`) and the measured `resolution_h`, and this file draws whichever it is given.
-// The ZOOM follows from that and nothing else: at 24 h there is no finer picture to zoom into, so the view
-// gets no time bar and no zoom. `yearFlowsZoomable` is that one decision, exported so the panel and the chart
-// cannot disagree about it.
-
-/** The categories one side of the year profile draws, in serializer (enum ordinal) order. */
-export function yearFlowSeries(
-    flows: AssetFlow[] | null | undefined,
-    kind: "consumption" | "production",
-): AssetFlow[] {
-    const wantConsumption = kind === "consumption"
-    return (flows || []).filter((flow) => {
-        if (!flow.category || !ASSET_FLOW_ELECTRIC.has(flow.category)) {
-            return false
-        }
-        if (ASSET_FLOW_CONSUMPTION.has(flow.category) !== wantConsumption) {
-            return false
-        }
-        return (flow.series_kW?.length ?? 0) > 0
-    })
-}
-
-/** Is there anything to draw for the year profile at all? (Either side counts.) */
-export function hasYearFlows(flows: AssetFlow[] | null | undefined): boolean {
-    return (
-        yearFlowSeries(flows, "consumption").length > 0
-        || yearFlowSeries(flows, "production").length > 0
-    )
-}
-
-/**
- * May the reader zoom into the year profile? Only when EVERY series it draws is a full profile — a stack of
- * one full and one daily series has no common finer picture, and offering a zoom that cannot deliver one is
- * the lie this flag exists to prevent.
- */
-export function yearFlowsZoomable(
-    flows: AssetFlow[] | null | undefined,
-): boolean {
-    const all = [
-        ...yearFlowSeries(flows, "consumption"),
-        ...yearFlowSeries(flows, "production"),
-    ]
-    return all.length > 0 && all.every((flow) => flow.full === true)
-}
-
-export function storeTotalAssetFlows(
-    flows: AssetFlow[] | null | undefined,
-): boolean {
-    const withSeries = (flows || []).filter(
-        (flow) => (flow.series_kW?.length ?? 0) > 0,
-    )
-    if (withSeries.length === 0) {
-        return true
-    }
-    return withSeries.every(
-        (flow) =>
-            flow.full === true
-            || (flow.resolution_h != null && flow.resolution_h < 24),
-    )
-}
-
-/** Hours per sample of the drawn series (they all share one, being one accumulator set). */
-function yearFlowResolution(picked: AssetFlow[]): number {
-    const resolution = picked.find(
-        (flow) => (flow.resolution_h ?? 0) > 0,
-    )?.resolution_h
-    if (resolution && isFinite(resolution)) {
-        return resolution
-    }
-    // No resolution on the wire (an older payload): measure it off the longest series against a 8760 h year.
-    const longest = Math.max(
-        ...picked.map((flow) => flow.series_kW?.length ?? 0),
-        1,
-    )
-    return 8760 / longest
-}
-
 const HOURS_PER_DAY = 24
 
-/** Does the payload carry the engine's daily averages for the year profile? */
-export function hasYearFlowsDaily(
-    flows: AssetFlow[] | null | undefined,
-): boolean {
-    const all = [
-        ...yearFlowSeries(flows, "consumption"),
-        ...yearFlowSeries(flows, "production"),
-    ]
-    return (
-        all.length > 0
-        && all.every((flow) => (flow.dailySeries_kW?.length ?? 0) > 0)
-    )
+// ── PROFIELEN ────────────────────────────────────────────────────────────────────────────────────────────────
+// The server sends every period ready to draw: per carrier selection a stack of series per device or per
+// carrier, cut out of the year at the period's own hours, the total of each side, and for a group each
+// connection's own part. These builders only place the series on a time axis, name them and colour them.
+
+// The colour of an energy carrier, the same wherever carriers stand side by side.
+const CARRIER_TOKEN: Readonly<Record<string, string>> = {
+    ELECTRICITY: "--lux-total-electricity",
+    METHANE: "--lux-total-gas",
+    PETROLEUM_FUEL: "--lux-total-fuel",
+    HEAT: "--lux-series-gas",
+    HYDROGEN: "--lux-series-electrolyser",
+}
+export function carrierColorVar(carrier: string): string {
+    return CARRIER_TOKEN[carrier] ?? "--dv-unknown"
 }
 
-/**
- * One side of the year profile. `range` is the stretch of the year on screen, set by the time bar under the
- * view; it is the axis, so both sides always show the same stretch. `daily` draws the engine's daily averages
- * instead of the values per time step.
- */
-export function yearFlowsOption(
-    flows: AssetFlow[] | null | undefined,
-    kind: "consumption" | "production",
-    range?: { min: number; max: number } | null,
-    daily = false,
-) {
-    const picked = yearFlowSeries(flows, kind)
-    // A side without series is drawn as an empty graph. It reads the length of the year off the other side,
-    // so both sides have the same time axis.
-    const measured =
-        picked.length > 0
-            ? picked
-            : yearFlowSeries(
-                  flows,
-                  kind === "consumption" ? "production" : "consumption",
-              )
-    const resolution = daily ? HOURS_PER_DAY : yearFlowResolution(measured)
-    const seriesOf = (flow: AssetFlow): number[] =>
-        (daily ? flow.dailySeries_kW : flow.series_kW) || []
-    const samples = Math.max(
-        ...measured.map((flow) => seriesOf(flow).length),
-        1,
-    )
-    const hours = samples * resolution
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: {
-            left: withNameRoom(60),
-            right: 16,
-            top: 12,
-            bottom: AXIS_LABEL_ROOM,
-        },
-        legend: { show: false },
-        ...HOVER_READS_ONLY,
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (
-                params: Array<{ seriesName: string; value: [number, number] }>,
-            ) => {
-                const rows = params
-                    .map((point) => ({
-                        label: point.seriesName,
-                        value: point.value?.[1] ?? 0,
-                    }))
-                    .filter((row) => Math.abs(row.value) >= 0.05)
-                    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
-                const total = params.reduce(
-                    (sum, point) => sum + (point.value?.[1] ?? 0),
-                    0,
-                )
-                const when = params[0]?.value?.[0] ?? 0
-                const stamp = daily
-                    ? `${dayStamp(when)} (${t("chart.dailyAverage")})`
-                    : timeStamp(when)
-                const head = `${stamp} — <b>${Math.round(total)} kW</b>`
-                return [
-                    head,
-                    ...rows
-                        .slice(0, 8)
-                        .map(
-                            (row) =>
-                                `${row.label}: ${Math.round(row.value)} kW`,
-                        ),
-                ].join("<br/>")
-            },
-        },
-        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? hours, range),
-        yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
-        series: picked.map((flow) => ({
-            name: assetFlowLabel(flow.category as string),
-            type: "line",
-            stack: "flow",
-            data: seriesOf(flow).map(
-                (value, i) => [i * resolution, value] as [number, number],
-            ),
-            showSymbol: false,
-            lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the per-connection stack
-            areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
-            ...FADE_ON_FOCUS,
-        })),
-    }
+/** What the legend and the tooltip call a series of a profile stack: its device, or its carrier. */
+export function profileSeriesLabel(series: ProfilesSeries): string {
+    return series.key in ASSET_FLOW_LABEL
+        ? assetFlowLabel(series.key)
+        : ecName(series.key)
+}
+export function profileSeriesColorVar(series: ProfilesSeries): string {
+    return series.key in ASSET_FLOW_LABEL
+        ? assetFlowColorVar(series.key)
+        : carrierColorVar(series.key)
 }
 
-// ── THE WEEK AND DAY PROFILES, per device ───────────────────────────────────────────────────────────────────
-// The same breakdown as the year profile, over a week slice or one of its days. The engine keeps its own week
-// accumulators for these (am_assetFlowsSummerWeek_kW / ...WinterWeek...), and unlike the year pair they are
-// ALWAYS 0.25 h over 168 h — `storeTotalAssetFlows` does not branch them — so there is no resolution question
-// here and no zoom gate: a week slice is 672 samples, full stop.
-
-/** The categories one side of a week profile draws, in serializer (enum ordinal) order. */
-export function weekFlowSeries(
-    week: WeekSlice | undefined | null,
-    kind: "consumption" | "production",
-): WeekFlow[] {
-    const wantConsumption = kind === "consumption"
-    return (week?.flows || []).filter((flow) => {
-        if (!flow.category || !ASSET_FLOW_ELECTRIC.has(flow.category)) {
-            return false
-        }
-        if (ASSET_FLOW_CONSUMPTION.has(flow.category) !== wantConsumption) {
-            return false
-        }
-        return (flow.series_kW?.length ?? 0) > 0
-    })
-}
-
-/**
- * Can this week slice be drawn per device at all? False when the scope has no active asset flows, which is
- * exactly when the panel keeps the old aggregate curve.
- */
-export function hasWeekFlows(week: WeekSlice | undefined | null): boolean {
-    return (
-        weekFlowSeries(week, "consumption").length > 0
-        || weekFlowSeries(week, "production").length > 0
-    )
-}
-
-/** The stacked body both the week and the day builder return; `xy` and the axis are the only difference. */
-function stackedFlowOption(
-    picked: readonly WeekFlow[],
-    xy: (arr: number[] | null | undefined) => Array<[number, number]>,
-    xAxis: Record<string, unknown>,
-    stamp: (x: number) => string,
-) {
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        ...HOVER_READS_ONLY,
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (
-                params: Array<{ seriesName: string; value: [number, number] }>,
-            ) => {
-                const rows = params
-                    .map((point) => ({
-                        label: point.seriesName,
-                        value: point.value?.[1] ?? 0,
-                    }))
-                    .filter((row) => Math.abs(row.value) >= 0.05)
-                    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
-                const total = params.reduce(
-                    (sum, point) => sum + (point.value?.[1] ?? 0),
-                    0,
-                )
-                const head = `${stamp(params[0]?.value?.[0] ?? 0)} — <b>${Math.round(total)} kW</b>`
-                return [
-                    head,
-                    ...rows
-                        .slice(0, 8)
-                        .map(
-                            (row) =>
-                                `${row.label}: ${Math.round(row.value)} kW`,
-                        ),
-                ].join("<br/>")
-            },
-        },
-        xAxis,
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: picked.map((flow) => ({
-            name: assetFlowLabel(flow.category as string),
-            type: "line",
-            stack: "flow",
-            data: xy(flow.series_kW).map(
-                ([x, y]) => [x, Math.abs(y)] as [number, number],
-            ),
-            showSymbol: false,
-            lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the other two stacks
-            areaStyle: { color: assetFlowColor(flow.category), opacity: 1 },
-            ...FADE_ON_FOCUS,
-        })),
-    }
+/** Where a profile window sits in the year, and how its series are spaced. */
+export interface ProfileAxis {
+    readonly start_h: number
+    readonly hours: number
+    readonly resolution_h: number
+    readonly year: boolean
 }
 
 /**
  * THE AXIS OF A WINDOW CUT OUT OF THE YEAR, in HOURS OF THAT YEAR — not 0..168 with the start carried
- * alongside.
- *
- * These windows used to re-base their x to zero, which is fine while the labels only count ("d1..d7"): the
- * numbers mean nothing so their phase means nothing either. Dates are not like that. ECharts puts its ticks
- * on multiples of `interval` IN AXIS UNITS, so on a re-based axis a 24 h tick lands 24 h after whatever
- * quarter-hour the peak-week scan happened to start on — 21:00, say — and an 8 h tick lands on 05:00, 13:00,
- * 21:00, with float drift printing "10:59". Measured on the running chart before this: `do 16 jan 03:00,
- * 10:59, 18:59`. Counted from the START OF THE YEAR the same multiples are midnights and whole hours, so the
- * ticks fall where a reader expects to find them and the label needs no offset of its own.
- *
- * The series data is shifted to match (each builder adds `startHour` to its x), which also puts the shared
- * zoom window and ChartPanel's `natural` bounds in the same units as the year charts'.
+ * alongside. ECharts puts its ticks on multiples of `interval` IN AXIS UNITS, so counted from the START OF THE
+ * YEAR those multiples are midnights and whole hours, and the labels can name real dates.
  */
 function windowAxis(
     startHour: number,
@@ -2504,121 +2133,110 @@ function windowAxis(
 ) {
     return timeXAxis(startHour, startHour + hours, range)
 }
-/** A week slice is always exactly 168 h — see the header note on the engine's week accumulators. */
-const weekAxis = (
-    startHour: number,
-    range?: { min: number; max: number } | null,
-) => windowAxis(startHour, 168, range)
 
-/** Consumption or production over the week slice, stacked per device. */
-export function weekFlowsOption(
-    week: WeekSlice | undefined | null,
-    kind: "consumption" | "production",
-    startHour = 0,
+function profileXAxis(
+    axis: ProfileAxis,
     range?: { min: number; max: number } | null,
 ) {
-    const resolution = 0.25
-    return stackedFlowOption(
-        weekFlowSeries(week, kind),
-        (values) =>
-            (values || []).map(
-                (value, i) =>
-                    [startHour + i * resolution, value] as [number, number],
-            ),
-        weekAxis(startHour, range),
-        timeStamp,
-    )
+    if (axis.year) {
+        return timeXAxis(range?.min ?? 0, range?.max ?? axis.hours, range)
+    }
+    return axis.hours <= 24.01
+        ? dayAxis(axis.start_h, range)
+        : windowAxis(axis.start_h, axis.hours, range)
 }
 
-/** The same stack over one of the week's seven days — same slicing rule as weekDaySlice. */
-export function dayFlowsOption(
-    week: WeekSlice | undefined | null,
-    dayIndex: number,
-    kind: "consumption" | "production",
-    startHour = 0,
-    range?: { min: number; max: number } | null,
-) {
-    const picked = weekFlowSeries(week, kind).map((flow) => {
-        const values = flow.series_kW || []
-        const perDay = Math.max(1, Math.round(values.length / 7))
-        const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
-        return { ...flow, series_kW: values.slice(from, from + perDay) }
-    })
-    const origin = dayOrigin(startHour, dayIndex)
-    return stackedFlowOption(
-        picked,
-        (values) => dayXY(values, origin),
-        dayAxis(origin, range),
-        timeStamp,
-    )
+function profileGrid(axis: ProfileAxis) {
+    return axis.year
+        ? {
+              left: withNameRoom(60),
+              right: 16,
+              top: 12,
+              bottom: AXIS_LABEL_ROOM,
+          }
+        : { left: withNameRoom(56), right: 16, top: 16, bottom: 26 }
 }
-
-const num = (value: number | null | undefined): number =>
-    typeof value === "number" && Number.isFinite(value) ? value : 0
-
-// ==============================================================================================================
-// PROFIELEN and TOTALEN, as two thin re-readings of blocks the payload already carries (the week slices, and
-// the sankey's per-carrier import/export totals) — neither needs a new engine call or serializer field.
-// ==============================================================================================================
 
 /**
- * PROFIELEN as the original splits it: not one chart with two lines, but TWO stacked charts — "Consumptie"
- * on top, "Productie" under it — over the same representative week `weekOption` plots as a pair. Same numbers,
- * same WeekSlice; only the split is new.
- * Shape, not colour, keeps them apart when they are read one under the other: productie draws solid,
- * consumptie dashed — exactly the convention weekOption already uses (DESIGN.md §0.3).
+ * One side of a profile stack: consumption or production, one band per series. `daily` draws the daily
+ * averages the server sends next to the values per time step. The tooltip opens with the side's total as the
+ * server sends it, which counts every band, also one the legend has switched off.
  */
-export function weekSeriesOption(
-    week: WeekSlice | undefined | null,
-    kind: "consumption" | "production",
-    startHour = 0,
+export function profileStackOption(
+    side: ProfilesSide | null | undefined,
+    axis: ProfileAxis,
+    daily = false,
     range?: { min: number; max: number } | null,
 ) {
-    const isProd = kind === "production"
-    const source = (isProd ? week?.production_kW : week?.consumption_kW) || []
-    const points = source.map((value, i) => [startHour + i * 0.25, value])
-    const color = cssVar(isProd ? "--dv-cat-1" : "--dv-cat-4")
+    const resolution = daily ? HOURS_PER_DAY : axis.resolution_h
+    const total = (daily ? side?.totalDaily_kW : side?.total_kW) ?? []
+    const stamp = (hour: number): string =>
+        daily
+            ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
+            : timeStamp(hour)
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
+        grid: profileGrid(axis),
         legend: { show: false },
         ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: weekAxis(startHour, range),
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: [
-            {
-                name: isProd ? "productie" : "verbruik",
-                type: "line",
-                data: points,
-                showSymbol: false,
-                lineStyle: isProd
-                    ? { width: 1.8, color }
-                    : { width: 1.8, color, type: "dashed" },
-                areaStyle: { color, opacity: 0.22 },
+            formatter: (
+                params: Array<{
+                    seriesName: string
+                    value: [number, number]
+                    dataIndex: number
+                }>,
+            ) => {
+                const rows = params
+                    .map((point) => ({
+                        label: point.seriesName,
+                        value: point.value?.[1] ?? 0,
+                    }))
+                    .filter((row) => Math.abs(row.value) >= 0.05)
+                    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+                const index = params[0]?.dataIndex ?? 0
+                const head = `${stamp(params[0]?.value?.[0] ?? 0)} — <b>${Math.round(total[index] ?? 0)} kW</b>`
+                return [
+                    head,
+                    ...rows
+                        .slice(0, 8)
+                        .map(
+                            (row) =>
+                                `${row.label}: ${Math.round(row.value)} kW`,
+                        ),
+                ].join("<br/>")
             },
-        ],
+        },
+        xAxis: profileXAxis(axis, range),
+        yAxis: {
+            type: "value",
+            ...yUnit("kW", axis.year ? 60 : 56),
+            ...axisBase(),
+        },
+        series: (side?.series ?? []).map((series) => ({
+            name: profileSeriesLabel(series),
+            type: "line",
+            stack: "flow",
+            data: ((daily ? series.daily_kW : series.kW) ?? []).map(
+                (value, i) =>
+                    [axis.start_h + i * resolution, value] as [number, number],
+            ),
+            showSymbol: false,
+            lineStyle: { width: 0, opacity: 0 }, // fills only, same call as the per-connection stack
+            areaStyle: {
+                color: cssVar(profileSeriesColorVar(series)),
+                opacity: 1,
+            },
+            ...FADE_ON_FOCUS,
+        })),
     }
 }
 
 // ── PER-CONNECTION PROFILES ────────────────────────────────────────────────────────────────────────────────
-// When the selection holds more than one grid connection, the engine builds an EnergyCoop and the profile
-// charts draw ITS rapid-run data — one band, the group's. These two builders draw the same quantity as a
-// STACK of the members' own contributions instead: same numbers, two readings. The parts sum to the whole by
-// construction (`/results-data` reads both off the same per-connection accumulators, one pass), so the toggle
-// never changes the total silhouette — only whether you can see who is inside it.
-
-/** One member of the selection, with the week slice the panel already picked (summer or winter). */
-export interface MemberSeries {
-    readonly id: string
-    /** what the legend prints — the owner's name where the engine has one */
-    readonly label: string
-    readonly week?: WeekSlice | null
-}
+// A group's electricity drawn as a stack of its connections' own parts instead of per device. The server cuts
+// each connection's part out of the same window, so the parts add up to the group.
 
 /** The ten per-connection fills, by POSITION in the selection. See dataviz-tokens.css §7b. */
 const GC_SLOTS = 10
@@ -2628,39 +2246,33 @@ function gcColor(index: number): string {
 }
 
 /**
- * The stacked option both the week and the day view return. `xy` is the only difference between them, so it
- * is a parameter rather than a second copy of forty lines.
- *
- * No band edge: a hairline between stacked bands (the usual dataviz rule for a surface gap) backfires here — a
- * quarter-hourly profile is jagged, so the hairline becomes a bright zigzag that redraws every sample and
- * out-shouts the fills it was meant to separate. The ten distinct hues already give edge-to-edge separation
- * without a stroke; colour does the work alone.
- *
- * That also removes the only lap cue the CHART carried (the edge used to switch dash pattern past the tenth
- * member). ECharts has no texture for an area fill — `AreaStyleOption` is `color` + `opacity`, no `decal`, so
- * there is no second channel to move it to. Past ten members the hues therefore repeat with nothing on the
- * chart to tell lap 1 from lap 2; the LEGEND still does, by naming every band and hatching the repeated
- * swatches, and the stack order is fixed so a band's position identifies it.
+ * Consumption or production of a group over a window, stacked per connection. No band edge: a hairline
+ * between jagged quarter-hour bands becomes a bright zigzag that out-shouts the fills. Past ten members the
+ * hues repeat, and the legend names every band. The tooltip opens with the group's total as the server sends
+ * it, and lists the largest members.
  */
-function stackedMembersOption(
-    members: readonly MemberSeries[],
+export function profileMembersOption(
+    members: readonly ProfilesMember[],
     kind: "consumption" | "production",
-    xy: (arr: number[] | null | undefined) => Array<[number, number]>,
-    xAxis: Record<string, unknown>,
+    total_kW: readonly number[],
+    axis: ProfileAxis,
+    range?: { min: number; max: number } | null,
 ) {
     const isProd = kind === "production"
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
+        grid: profileGrid(axis),
         legend: { show: false },
         ...HOVER_READS_ONLY,
         tooltip: {
             ...tooltipBase(),
-            // Ten stacked bands would otherwise print ten rows over the chart. The total is the number the reader
-            // came for; the members follow, largest first, and a long tail is counted rather than listed.
             formatter: (
-                params: Array<{ seriesName: string; value: [number, number] }>,
+                params: Array<{
+                    seriesName: string
+                    value: [number, number]
+                    dataIndex: number
+                }>,
             ) => {
                 const byName = new Map(
                     members.map((member) => [
@@ -2675,11 +2287,8 @@ function stackedMembersOption(
                     }))
                     .filter((row) => Math.abs(row.value) >= 0.05)
                     .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
-                const total = params.reduce(
-                    (sum, point) => sum + (point.value?.[1] ?? 0),
-                    0,
-                )
-                const head = `<b>${Math.round(total)} kW</b> ${tf("rc.prof.split.tooltipTotal", { n: params.length })}`
+                const index = params[0]?.dataIndex ?? 0
+                const head = `<b>${Math.round(total_kW[index] ?? 0)} kW</b> ${tf("rc.prof.split.tooltipTotal", { n: params.length })}`
                 const shown = rows
                     .slice(0, 8)
                     .map((row) => `${row.label}: ${Math.round(row.value)} kW`)
@@ -2691,621 +2300,24 @@ function stackedMembersOption(
                 return [head, ...shown].join("<br/>")
             },
         },
-        xAxis,
+        xAxis: profileXAxis(axis, range),
         yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
         series: members.map((member, i) => ({
             name: seriesName.member(member.id),
             type: "line",
             stack: "gc",
-            data: xy(
-                isProd
-                    ? member.week?.production_kW
-                    : member.week?.consumption_kW,
+            data: (isProd ? member.production_kW : member.consumption_kW).map(
+                (value, j) =>
+                    [axis.start_h + j * axis.resolution_h, value] as [
+                        number,
+                        number,
+                    ],
             ),
             showSymbol: false,
             lineStyle: { width: 0, opacity: 0 }, // see the note above: fills only, no band edge
             areaStyle: { color: gcColor(i), opacity: 1 },
             ...FADE_ON_FOCUS,
         })),
-    }
-}
-
-/** Consumption or production over the week, stacked per connection. */
-export function weekMembersOption(
-    members: readonly MemberSeries[],
-    kind: "consumption" | "production",
-    startHour = 0,
-    range?: { min: number; max: number } | null,
-) {
-    const xy = (values: number[] | null | undefined): Array<[number, number]> =>
-        (values || []).map(
-            (value, i) => [startHour + i * 0.25, value] as [number, number],
-        )
-    return stackedMembersOption(members, kind, xy, weekAxis(startHour, range))
-}
-
-/** The same stack over one of the week's seven days — the day-zoom counterpart, same slicing as daySeriesOption. */
-export function dayMembersOption(
-    members: readonly MemberSeries[],
-    dayIndex: number,
-    kind: "consumption" | "production",
-    startHour = 0,
-    range?: { min: number; max: number } | null,
-) {
-    const sliced = members.map((member) => ({
-        ...member,
-        week: weekDaySlice(member.week, dayIndex),
-    }))
-    const origin = dayOrigin(startHour, dayIndex)
-    return stackedMembersOption(
-        sliced,
-        kind,
-        (values) => dayXY(values, origin),
-        dayAxis(origin, range),
-    )
-}
-
-/** The carrier filter of TOTALEN's radio row 1 (Elektriciteit / Warmte / Alle energiedragers). */
-export type TotalsCarrier = "ELECTRICITY" | "HEAT" | "ALL"
-
-/** One legend row of TOTALEN: the carrier's name, its MWh and its share — the original prints all three. */
-export interface CarrierTotalRow {
-    readonly key: string
-    readonly label: string
-    readonly mwh: number
-    readonly pct: number
-    /** token name of the fill, so the panel's legend swatch and the bar segment read the same colour */
-    readonly colorVar: string
-    /** index into the DECAL table, so the legend swatch can repeat the bar's hatch (shape cue) */
-    readonly decalIndex: number
-}
-
-// Order: Elektriciteit, Gas, Diesel & Benzine, Warmte, Waterstof. The first three use the measured totals-bar
-// palette (--lux-total-*); Warmte and Waterstof have no measured counterpart, so they fall back to LUX's own
-// series tokens.
-const TOTALS_ORDER: ReadonlyArray<{
-    key: string
-    labelKey: LabelKey
-    colorVar: string
-    imp: keyof SankeyData
-    exp?: keyof SankeyData
-}> = [
-    {
-        key: "ELECTRICITY",
-        labelKey: "carrier.electricity",
-        colorVar: "--lux-total-electricity",
-        imp: "importElectricity_MWh",
-        exp: "exportElectricity_MWh",
-    },
-    {
-        key: "METHANE",
-        labelKey: "carrier.gas",
-        colorVar: "--lux-total-gas",
-        imp: "importMethane_MWh",
-    },
-    {
-        key: "PETROLEUM_FUEL",
-        labelKey: "carrier.fuel",
-        colorVar: "--lux-total-fuel",
-        imp: "importPetroleum_MWh",
-    },
-    {
-        key: "HEAT",
-        labelKey: "carrier.heat",
-        colorVar: "--lux-series-gas",
-        imp: "importHeat_MWh",
-    },
-    {
-        key: "HYDROGEN",
-        labelKey: "carrier.hydrogen",
-        colorVar: "--lux-series-electrolyser",
-        imp: "importHydrogen_MWh",
-        exp: "exportHydrogen_MWh",
-    },
-]
-
-/**
- * The import (or export) total per energy carrier over the year, with each carrier's share of that direction.
- * Source is the sankey block the payload already carries — the same numbers the Energiestromen diagram draws,
- * read as a table instead of as bands. Carriers with nothing in that direction are left out, exactly as the
- * original's legend does.
- */
-export function carrierTotals(
-    sankey: SankeyData | undefined | null,
-    carrier: TotalsCarrier,
-    dir: "import" | "export",
-): CarrierTotalRow[] {
-    const sankeySafe = sankey || {}
-    const picked: Array<{
-        key: string
-        label: string
-        mwh: number
-        colorVar: string
-        decalIndex: number
-    }> = []
-    TOTALS_ORDER.forEach((entry, i) => {
-        if (carrier !== "ALL" && carrier !== entry.key) {
-            return
-        }
-        const field = dir === "import" ? entry.imp : entry.exp
-        if (!field) {
-            return
-        }
-        const mwh = num(sankeySafe[field] as number | null | undefined)
-        if (mwh <= 0) {
-            return
-        }
-        picked.push({
-            key: entry.key,
-            label: t(entry.labelKey),
-            mwh,
-            colorVar: entry.colorVar,
-            decalIndex: i,
-        })
-    })
-    const total = picked.reduce((sum, row) => sum + row.mwh, 0)
-    return picked.map((row) => ({
-        ...row,
-        pct: total > 0 ? (row.mwh / total) * 100 : 0,
-    }))
-}
-
-/**
- * TOTALEN: import and export as two horizontal stacked bars, one segment per energy carrier. Every segment
- * carries a decal so the stack is readable without colour; the panel prints the carrier name, its MWh and its
- * % next to the bars.
- */
-export function carrierTotalsOption(
-    sankey: SankeyData | undefined | null,
-    carrier: TotalsCarrier,
-) {
-    const imp = carrierTotals(sankey, carrier, "import")
-    const exp = carrierTotals(sankey, carrier, "export")
-    // ECharts stacks a category axis bottom-up, so listing Export first puts Import on the top row.
-    const cats = ["Export", "Import"]
-    const keys: string[] = []
-    for (const row of [...imp, ...exp]) {
-        if (!keys.includes(row.key)) {
-            keys.push(row.key)
-        }
-    }
-    const fmtMwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    const series = keys.map((key) => {
-        const impRow = imp.find((row) => row.key === key)
-        const expRow = exp.find((row) => row.key === key)
-        const ref = impRow || expRow
-        return {
-            name: ref ? ref.label : key,
-            type: "bar",
-            stack: "totaal",
-            barMaxWidth: 34,
-            itemStyle: {
-                color: cssVar(ref ? ref.colorVar : "--dv-base"),
-                decal: decal(ref ? ref.decalIndex : 0),
-            },
-            data: [expRow ? expRow.mwh : 0, impRow ? impRow.mwh : 0],
-        }
-    })
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: 8, right: 24, top: 14, bottom: 24, containLabel: true },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => fmtMwh(value),
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            name: t("chart.axis.mwhPerYear"),
-            nameTextStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
-            },
-        },
-        yAxis: {
-            type: "category",
-            data: cats,
-            ...axisBase(),
-            splitLine: { show: false },
-        },
-        series: series.length
-            ? series
-            : [{ type: "bar", barMaxWidth: 34, data: [0, 0] }],
-    }
-}
-
-// ================================================================================================================
-// TOTALEN's period splits (Zomer/Winter week · Dag/Nacht · Week/Weekend) and PROFIELEN's day resolution are
-// pure client-side re-readings of `yearBalance_kW` — neither needs a new engine call or serializer field.
-//
-// Slicing and integrating `yearBalance_kW` reproduces the sankey's electricity import/export totals exactly,
-// so a period slice is the same quantity over less time, not an estimate.
-//
-// The three period definitions are measured against the engine's own duration curves rather than chosen
-// arbitrarily, and match them exactly on both datasets:
-//   DAY        hour-of-day in (6, 18] is day, else night — checked against the daytime and nighttime curves
-//   WEEKEND    Saturday+Sunday, with 1 January = Wednesday — checked against the weekday and weekend curves
-//   PEAK WEEK  the 672 quarter-hours around the year's extreme, clamped to the year: winter around the
-//              maximum (highest offtake), summer around the minimum (highest feed-in) — checked against
-//              the winter and summer curves
-//
-// Scope: electricity only. Gas, diesel & petrol, heat and hydrogen have year totals, monthly amounts and
-// monthly CO2 figures but no time series at any resolution, so there is nothing to slice for those carriers —
-// the panel shows "not yet built" there instead of fabricating a split.
-// ================================================================================================================
-
-/** TOTALEN's period-split choice (radio row 2). */
-export type TotalsPeriod = "jaar" | "zomerwinter" | "dagnacht" | "weekweekend"
-
-/** One period group of the split: what was summed, and how much import/export it held. */
-export interface PeriodBucket {
-    readonly key: string
-    /** group name on the axis and in the legend */
-    readonly label: string
-    /** what exactly was summed, in words — the panel puts this under the chart */
-    readonly note: string
-    readonly import_MWh: number
-    readonly export_MWh: number
-    /** share of the YEAR import/export (%), so "how big is this slice" is readable */
-    readonly importPct: number
-    readonly exportPct: number
-    /** how many quarter-hours the group holds, and the hour span that is */
-    readonly samples: number
-    readonly hours: number
-}
-
-// Hour-of-day (6, 18] is day; 1 January = Wednesday.
-export const DAY_FROM_H = 6
-export const DAY_TO_H = 18
-export const JAN1_DOW = 2 // 0 = Monday
-export const WEEKEND_FROM_DOW = 5 // Saturday
-
-/**
- * The start index of the peak week: the 7×24 h window around the year's extreme, clamped to the year. `dir` =
- * 'delivery' centres on the maximum (highest offtake), 'feedin' on the minimum (highest feed-in). Returns null
- * if the series doesn't hold a full week.
- */
-export function peakWeekStartIndex(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-    dir: "delivery" | "feedin",
-): number | null {
-    const balance = yearBalance_kW || []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const week = Math.round(168 / resolution)
-    if (balance.length < week) {
-        return null
-    }
-    let best = 0
-    for (let i = 1; i < balance.length; i++) {
-        const value = balance[i]
-        if (!isFinite(value)) {
-            continue
-        }
-        if (
-            dir === "delivery" ? value > balance[best] : value < balance[best]
-        ) {
-            best = i
-        }
-    }
-    return Math.max(
-        0,
-        Math.min(best - Math.round(week / 2), balance.length - week),
-    )
-}
-
-/** The absolute index of the start of day `dayIndex` (0-based) in the peak week. */
-export function peakWeekDayStartIndex(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-    dir: "delivery" | "feedin",
-    dayIndex: number,
-): number | null {
-    const start = peakWeekStartIndex(yearBalance_kW, timeStep_h, dir)
-    if (start == null) {
-        return null
-    }
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const perDay = Math.round(24 / resolution)
-    return start + Math.max(0, Math.min(dayIndex, 6)) * perDay
-}
-
-/** Import/export (MWh) of the net balance over a half-open index window. */
-function balanceWindow(
-    balance: number[],
-    from: number,
-    to: number,
-    resolution: number,
-): { import_MWh: number; export_MWh: number; samples: number } {
-    let imp = 0,
-        exp = 0,
-        count = 0
-    const end = Math.min(to, balance.length)
-    for (let i = Math.max(0, from); i < end; i++) {
-        const value = balance[i]
-        if (value == null || !isFinite(value)) {
-            continue
-        }
-        if (value > 0) {
-            imp += value
-        } else {
-            exp -= value
-        }
-        count++
-    }
-    return {
-        import_MWh: (imp * resolution) / 1000,
-        export_MWh: (exp * resolution) / 1000,
-        samples: count,
-    }
-}
-
-/** Import/export (MWh) over the quarter-hours for which `keep(i)` is true. */
-function balanceMask(
-    balance: number[],
-    resolution: number,
-    keep: (i: number) => boolean,
-): { import_MWh: number; export_MWh: number; samples: number } {
-    let imp = 0,
-        exp = 0,
-        count = 0
-    for (let i = 0; i < balance.length; i++) {
-        const value = balance[i]
-        if (value == null || !isFinite(value) || !keep(i)) {
-            continue
-        }
-        if (value > 0) {
-            imp += value
-        } else {
-            exp -= value
-        }
-        count++
-    }
-    return {
-        import_MWh: (imp * resolution) / 1000,
-        export_MWh: (exp * resolution) / 1000,
-        samples: count,
-    }
-}
-
-/**
- * The period groups of TOTALEN for electricity, sliced from `yearBalance_kW`.
- *
- * Returns an empty list when the series can't support the split, so the panel shows "not yet built" rather
- * than a half-formed number:
- *   • zomerwinter  needs at least one full week of quarter-hours
- *   • dagnacht     needs whole days (otherwise the hour-of-day rule would shift)
- *   • weekweekend  needs exactly a 365-day year, since the weekend rule is pinned to that calendar
- *                  (1 January = Wednesday)
- */
-export function electricityPeriodBuckets(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-    period: TotalsPeriod,
-): PeriodBucket[] {
-    const balance = yearBalance_kW || []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const perDay = Math.round(24 / resolution)
-    const week = 7 * perDay
-    if (balance.length < 1 || perDay < 1) {
-        return []
-    }
-
-    const year = balanceWindow(balance, 0, balance.length, resolution)
-    const pack = (
-        key: string,
-        label: string,
-        note: string,
-        totals: { import_MWh: number; export_MWh: number; samples: number },
-    ): PeriodBucket => ({
-        key,
-        label,
-        note,
-        import_MWh: totals.import_MWh,
-        export_MWh: totals.export_MWh,
-        importPct:
-            year.import_MWh > 0
-                ? (totals.import_MWh / year.import_MWh) * 100
-                : 0,
-        exportPct:
-            year.export_MWh > 0
-                ? (totals.export_MWh / year.export_MWh) * 100
-                : 0,
-        samples: totals.samples,
-        hours: totals.samples * resolution,
-    })
-
-    if (period === "jaar") {
-        return [pack("jaar", t("common.year"), t("period.year.note"), year)]
-    }
-
-    if (period === "zomerwinter") {
-        if (balance.length < week) {
-            return []
-        }
-        const summerStart = peakWeekStartIndex(balance, resolution, "feedin")
-        const winterStart = peakWeekStartIndex(balance, resolution, "delivery")
-        if (summerStart == null || winterStart == null) {
-            return []
-        }
-        return [
-            pack(
-                "zomer",
-                t("common.summerWeek"),
-                t("period.summerWeek.note"),
-                balanceWindow(
-                    balance,
-                    summerStart,
-                    summerStart + week,
-                    resolution,
-                ),
-            ),
-            pack(
-                "winter",
-                t("common.winterWeek"),
-                t("period.winterWeek.note"),
-                balanceWindow(
-                    balance,
-                    winterStart,
-                    winterStart + week,
-                    resolution,
-                ),
-            ),
-        ]
-    }
-
-    if (period === "dagnacht") {
-        if (balance.length % perDay !== 0) {
-            return []
-        } // not whole days -> the hour-of-day rule would shift
-        const isDay = (i: number): boolean => {
-            const hour = (i % perDay) * resolution
-            return hour > DAY_FROM_H && hour <= DAY_TO_H
-        }
-        return [
-            pack(
-                "dag",
-                t("common.day"),
-                t("period.day.note"),
-                balanceMask(balance, resolution, isDay),
-            ),
-            pack(
-                "nacht",
-                t("common.night"),
-                t("period.night.note"),
-                balanceMask(balance, resolution, (i) => !isDay(i)),
-            ),
-        ]
-    }
-
-    // weekweekend
-    if (balance.length !== 365 * perDay) {
-        return []
-    } // the weekend rule is pinned to this year's calendar
-    const isWeekend = (i: number): boolean =>
-        (Math.floor(i / perDay) + JAN1_DOW) % 7 >= WEEKEND_FROM_DOW
-    return [
-        pack(
-            "weekdagen",
-            t("common.weekdays"),
-            t("period.weekdays.note"),
-            balanceMask(balance, resolution, (i) => !isWeekend(i)),
-        ),
-        pack(
-            "weekend",
-            t("common.weekend"),
-            t("period.weekend.note"),
-            balanceMask(balance, resolution, isWeekend),
-        ),
-    ]
-}
-
-/**
- * The split as horizontal bars: each period group gets an Import and an Export bar with the MWh/% legend next
- * to it. Import and Export sit on their own axis rows, so the axis text carries the difference; each also
- * gets its own hatch (decal 0 vs 1). Colour carries nothing here — the carrier is the same throughout
- * (electricity).
- */
-export function periodSplitOption(buckets: readonly PeriodBucket[]) {
-    const rows: Array<{ cat: string; dir: "import" | "export"; mwh: number }> =
-        []
-    for (const bucket of buckets) {
-        rows.push({
-            cat: `${bucket.label} · Import`,
-            dir: "import",
-            mwh: bucket.import_MWh,
-        })
-        rows.push({
-            cat: `${bucket.label} · Export`,
-            dir: "export",
-            mwh: bucket.export_MWh,
-        })
-    }
-    const shown = rows.slice().reverse() // ECharts fills a category axis from the bottom up
-    const color = cssVar("--lux-total-electricity")
-    const fmtMwh = (value: number) =>
-        `${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })} MWh`
-    const bar = (
-        name: string,
-        dir: "import" | "export",
-        decalIndex: number,
-    ) => ({
-        name,
-        type: "bar",
-        stack: "periode",
-        barMaxWidth: 22,
-        itemStyle: { color, decal: decal(decalIndex) },
-        data: shown.map((row) => (row.dir === dir ? row.mwh : null)),
-    })
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: 8, right: 24, top: 26, bottom: 26, containLabel: true },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => fmtMwh(value),
-        },
-        xAxis: {
-            type: "value",
-            min: 0,
-            name: "MWh",
-            nameTextStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-            ...axisBase(),
-            axisLabel: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-                formatter: (value: number) =>
-                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
-            },
-        },
-        yAxis: {
-            type: "category",
-            data: shown.map((row) => row.cat),
-            ...axisBase(),
-            splitLine: { show: false },
-        },
-        series: [bar("Import", "import", 0), bar("Export", "export", 1)],
-    }
-}
-
-// ---- PROFIELEN day resolution -----------------------------------------------------------------------------------
-// A week slice is 7 equal days (672 quarter-hours = 7×96), so pulling out one day is pure re-indexing: no
-// interpolation, no aggregation, the same quarter-hour values.
-
-/** One day (0-based, clamped to 0..6) from a 7-day week slice. Pure re-indexing. */
-export function weekDaySlice(
-    week: WeekSlice | undefined | null,
-    dayIndex: number,
-): WeekSlice {
-    const production = week?.production_kW || []
-    const consumption = week?.consumption_kW || []
-    const len = Math.max(production.length, consumption.length)
-    const perDay = Math.max(1, Math.round(len / 7))
-    const from = Math.max(0, Math.min(dayIndex, 6)) * perDay
-    const to = from + perDay
-    return {
-        production_kW: production.slice(from, to),
-        consumption_kW: consumption.slice(from, to),
     }
 }
 
@@ -3339,129 +2351,22 @@ function dayAxis(
     return windowAxis(startHour, 24, range)
 }
 
-/** Which hour of the year day `dayIndex` of a week slice starts at. Same clamp as weekDaySlice. */
-function dayOrigin(weekStartHour: number, dayIndex: number): number {
-    return weekStartHour + Math.max(0, Math.min(dayIndex, 6)) * 24
-}
-
 /**
- * x-step from the series length: a day slice always covers exactly 24 h, so 24/length is the true resolution.
- * `origin` is the hour of the year this day starts at — see windowAxis; 0 for callers that don't know it.
+ * The net line of a window as the server cuts it out of the year: `start_h` is where the window starts in the
+ * year, so the axis can name real dates.
  */
-function dayXY(
-    values: number[] | null | undefined,
-    origin = 0,
-): Array<[number, number]> {
-    const safeValues = values || []
-    const resolution = safeValues.length ? 24 / safeValues.length : 0.25
-    return safeValues.map(
-        (value, i) => [origin + i * resolution, value] as [number, number],
-    )
-}
-
-/** Production vs. consumption over one day — the day counterpart of weekOption, same shape convention. */
-export function dayOption(
-    week: WeekSlice | undefined | null,
-    dayIndex: number,
-) {
-    const slice = weekDaySlice(week, dayIndex)
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: dayAxis(),
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: [
-            {
-                name: "productie",
-                type: "line",
-                data: dayXY(slice.production_kW),
-                showSymbol: false,
-                lineStyle: { width: 1.8, color: cssVar("--dv-cat-1") },
-            },
-            {
-                name: "verbruik",
-                type: "line",
-                data: dayXY(slice.consumption_kW),
-                showSymbol: false,
-                lineStyle: {
-                    width: 1.8,
-                    color: cssVar("--dv-cat-4"),
-                    type: "dashed",
-                },
-            },
-        ],
-    }
-}
-
-/** One series over one day — the day counterpart of weekSeriesOption (Consumptie on top, Productie below). */
-export function daySeriesOption(
-    week: WeekSlice | undefined | null,
-    dayIndex: number,
-    kind: "consumption" | "production",
-    startHour = 0,
-    range?: { min: number; max: number } | null,
-) {
-    const isProd = kind === "production"
-    const slice = weekDaySlice(week, dayIndex)
-    const color = cssVar(isProd ? "--dv-cat-1" : "--dv-cat-4")
-    const origin = dayOrigin(startHour, dayIndex)
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(56), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        ...HOVER_READS_ONLY,
-        tooltip: {
-            ...tooltipBase(),
-            valueFormatter: (value: number) => `${Math.round(value)} kW`,
-        },
-        xAxis: dayAxis(origin, range),
-        yAxis: { type: "value", ...yUnit("kW", 56), ...axisBase() },
-        series: [
-            {
-                name: isProd ? "productie" : "verbruik",
-                type: "line",
-                data: dayXY(
-                    isProd ? slice.production_kW : slice.consumption_kW,
-                    origin,
-                ),
-                showSymbol: false,
-                lineStyle: isProd
-                    ? { width: 1.8, color }
-                    : { width: 1.8, color, type: "dashed" },
-                areaStyle: { color, opacity: 0.22 },
-            },
-        ],
-    }
-}
-
 export function windowBalanceOption(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-    startIndex: number,
-    samples: number,
+    balance_kW: readonly number[] | null | undefined,
+    start_h: number,
+    resolution_h: number,
     caps?: NetLoadData,
     range?: { min: number; max: number } | null,
 ) {
-    const balance = yearBalance_kW || []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const from = Math.max(
-        0,
-        Math.min(startIndex, Math.max(0, balance.length - samples)),
-    )
-    const slice = balance.slice(from, from + samples)
-    const hours = slice.length * resolution
-    // Where this window starts in the year. `from` is an absolute index into the year balance, so both the axis
-    // and the points can be counted in hours of the year and name real dates, instead of counting "d1..d7" from
-    // the left edge of whatever week the peak scan picked.
-    const startHour = from * resolution
-    const points = slice.map(
+    const values = balance_kW || []
+    const resolution = resolution_h > 0 ? resolution_h : 0.25
+    const hours = values.length * resolution
+    const startHour = start_h
+    const points = values.map(
         (value, i) => [startHour + i * resolution, value] as [number, number],
     )
     const balanceParts = balanceSeries(points, 0.8, 1.2)
@@ -3547,83 +2452,6 @@ export function windowBalanceOption(
                 },
                 ...capData,
             ]),
-        ],
-    }
-}
-
-/**
- * One day from the net-electricity balance, from an absolute quarter-hour index. Same sign convention as the
- * year balance: below zero = feed-in, above zero = offtake, meaning via position + tooltip text, not colour.
- */
-export function dayBalanceOption(
-    yearBalance_kW: number[] | null | undefined,
-    timeStep_h: number,
-    startIndex: number,
-) {
-    const balance = yearBalance_kW || []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const perDay = Math.round(24 / resolution)
-    const from = Math.max(
-        0,
-        Math.min(startIndex, Math.max(0, balance.length - perDay)),
-    )
-    const points = dayXY(balance.slice(from, from + perDay))
-    const green = cssVar("--dv-batt")
-    const red = cssVar("--dv-cap")
-    return {
-        animation: false,
-        textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(60), right: 16, top: 16, bottom: 26 },
-        legend: { show: false },
-        tooltip: {
-            ...tooltipBase(),
-            formatter: (params: Array<{ value: [number, number] }>) => {
-                const hour = params[0].value[0]
-                // both series are clamped; the non-zero one is the true value at this quarter-hour
-                const kW = params.reduce(
-                    (acc, point) =>
-                        Math.abs(point.value[1]) > Math.abs(acc)
-                            ? point.value[1]
-                            : acc,
-                    0,
-                )
-                const hourStr = String(Math.floor(hour)).padStart(2, "0")
-                const minuteStr = String(Math.round((hour % 1) * 60)).padStart(
-                    2,
-                    "0",
-                )
-                return `${hourStr}:${minuteStr}<br/>${Math.round(kW)} kW (${kW < 0 ? "teruglevering" : "afname"})`
-            },
-        },
-        xAxis: dayAxis(),
-        yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
-        series: [
-            {
-                name: "teruglevering",
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.min(y, 0)]),
-                lineStyle: { width: 0.8, color: green },
-                areaStyle: { color: green, opacity: 0.55 },
-                markLine: {
-                    symbol: "none",
-                    silent: true,
-                    lineStyle: {
-                        color: cssVar("--lux-border-strong"),
-                        width: 1,
-                    },
-                    data: [{ yAxis: 0 }],
-                    label: { show: false },
-                },
-            },
-            {
-                name: "afname",
-                type: "line",
-                showSymbol: false,
-                data: points.map(([x, y]) => [x, Math.max(y, 0)]),
-                lineStyle: { width: 0.8, color: red },
-                areaStyle: { color: red, opacity: 0.5 },
-            },
         ],
     }
 }

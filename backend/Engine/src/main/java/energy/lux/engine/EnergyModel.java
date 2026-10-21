@@ -1666,23 +1666,11 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public Pair<J_DataSetMap, J_DataSetMap> f_getPeakWeekDataSets() {
         double[] elecBalance_kW =
                 v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
-        // index with peak import
-        int maxIndex = 0;
-        for (int i = 1; i < elecBalance_kW.length; i++) {
-            if (elecBalance_kW[i] > elecBalance_kW[maxIndex]) {
-                maxIndex = i;
-            }
-        }
-        // index with peak export
-        int minIndex = 0;
-        for (int i = 1; i < elecBalance_kW.length; i++) {
-            if (elecBalance_kW[i] < elecBalance_kW[minIndex]) {
-                minIndex = i;
-            }
-        }
+        double timeStep_h = p_timeParameters.getTimeStep_h();
+        int weekSteps = roundToInt(7 * 24 / timeStep_h);
 
-        int startIdx = max(0, maxIndex - 7 * 48);
-        int endIdx = max(startIdx + 7 * 96, maxIndex + 7 * 48);
+        int startIdx = roundToInt(v_rapidRunData.getHighestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
+        int endIdx = min(startIdx + weekSteps, elecBalance_kW.length);
         J_DataSetMap peakImportWeekAssetFlows = new J_DataSetMap(OL_AssetFlowCategories.class);
         for (OL_AssetFlowCategories AC : v_rapidRunData.am_assetFlowsAccumulators_kW.keySet()) {
             double[] assetFlowArray_kW = v_rapidRunData.am_assetFlowsAccumulators_kW.get(AC).getTimeSeries_kW();
@@ -1691,8 +1679,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
             }
         }
 
-        startIdx = max(0, minIndex - 7 * 48);
-        endIdx = max(startIdx + 7 * 96, minIndex + 7 * 48);
+        startIdx = roundToInt(v_rapidRunData.getLowestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
+        endIdx = min(startIdx + weekSteps, elecBalance_kW.length);
         J_DataSetMap peakExportWeekAssetFlows = new J_DataSetMap(OL_AssetFlowCategories.class);
         for (OL_AssetFlowCategories AC : v_rapidRunData.am_assetFlowsAccumulators_kW.keySet()) {
             double[] assetFlowArray_kW = v_rapidRunData.am_assetFlowsAccumulators_kW.get(AC).getTimeSeries_kW();

@@ -43,18 +43,6 @@ sealed interface LiveDataScope {
     }
 }
 
-/** The energy carriers the engine tracks. Same literals as `OL_EnergyCarriers`. */
-@JsExport
-@Serializable
-enum class EnergyCarrier {
-    ELECTRICITY,
-    HEAT,
-    METHANE,
-    HYDROGEN,
-    PETROLEUM_FUEL,
-    IRON_POWDER,
-}
-
 /**
  * Which side of a carrier flow a series shows.
  *
@@ -68,35 +56,3 @@ enum class Direction {
     CONSUMPTION,
     PRODUCTION,
 }
-
-/**
- * The asset flow categories the engine tracks. Same literals as `OL_AssetFlowCategories`.
- * Asset flow series can not be split by carrier and direction.
- */
-@JsExport
-@Serializable
-enum class AssetFlowCategory {
-    fixedConsumptionElectric_kW,
-    heatPumpElectricityConsumption_kW,
-    airConditionersElectricPower_kW,
-    evChargingPower_kW,
-    V2GPower_kW,
-    batteriesChargingPower_kW,
-    batteriesDischargingPower_kW,
-    electrolyserElectricityConsumption_kW,
-    electricHobConsumption_kW,
-    districtHeatDelivery_kW,
-    pvProductionElectric_kW,
-    windProductionElectric_kW,
-    ptProductionHeat_kW,
-    CHPProductionElectric_kW,
-    hotWaterConsumption_kW,
-    spaceHeating_kW,
-    electricHeaterElectricityConsumption_kW,
-    dieselGeneratorProductionElectric_kW,
-    methaneGeneratorProductionElectric_kW,
-    hydrogenFuelCellProductionElectric_kW,
-    hydrogenForTransport_kW,
-    petroleumFuelForTransport_kW,
-}
-
