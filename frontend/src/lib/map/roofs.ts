@@ -7,10 +7,13 @@
 // (+x, -y, +z) because mercator y runs south. Per MapLibre 5: projection =
 // args.defaultProjectionData.mainMatrix.
 //
-// Fails safe: if the area has no 3D (or three.js is missing), showRoofs() returns false and the 3D+ view
-// in MapView.svelte falls back to the 3D extrusion.
+// Fails safe: if the area has no buildings to draw (or three.js is missing), showRoofs() returns false and
+// the 3D+ view in MapView.svelte falls back to the 3D extrusion.
 //
-//   showRoofs(map, dataset, color) -> Promise<boolean>   // true once the roofs are actually mounted
+// A building the map draws but `/buildings-3d` has no shell for gets an ESTIMATED BLOCK instead — see
+// BUILDINGS WITHOUT A SHELL below. An area without a single shell is then all blocks.
+//
+//   showRoofs(map, dataset, color, footprints) -> Promise<boolean>   // true once the roofs are actually mounted
 //   hideRoofs(map) -> void
 //   setRoofSun(map, sun) -> boolean                      // aim + colour the light; see THE SUN below
 //   setRoofColors(map, spec) -> boolean                  // per-building colour; see THE MAP LAYER IN 3D+ below
@@ -43,7 +46,7 @@
 // requested, which is what keeps flicker and battery drain away.
 import maplibregl from "maplibre-gl"
 import { client } from "../client.js"
-import type { Buildings3dResponse } from "lux-shared"
+import type { Buildings3dResponse, GeoBuilding } from "lux-shared"
 
 // three.js is heavy (~600 kB) and only needed for 3D+, so it is lazy-loaded (its own chunk) the first
 // time someone picks 3D+. That keeps the app's first paint light.
@@ -59,17 +62,18 @@ let THREE: any = null
 // and the roofs come up under an evening sun, not a midday one).
 let curLights: { ambient: any; directional: any } | null = null
 let lastSun: RoofSun | null = null
-// The mounted mesh plus the vertex -> building table, so a map-layer switch only has to overwrite the
-// colour attribute. `lastColorSpec` remembers the last colour assignment so 3D+ also comes up already
-// coloured for the active map layer after a re-mount, just like the sun above.
+// The mounted meshes plus their vertex -> building tables, so a map-layer switch only has to overwrite the
+// colour attributes. Two meshes at most: the shells, and the estimated blocks. `lastColorSpec` remembers
+// the last colour assignment so 3D+ also comes up already coloured for the active map layer after a
+// re-mount, just like the sun above.
 /** The three.js objects stay `any`; the data fields are checked. */
-type CurPaint = {
+type MeshPart = {
     mesh: any
     pandIds: string[]
     vertPand: Int32Array
-    colorAttr: any
 }
-let curPaint: CurPaint | null = null
+type CurPaint = MeshPart & { colorAttr: any }
+let curPaints: CurPaint[] = []
 let curAnchor: number[] | null = null // [lon, lat] of the mounted layer
 let lastColorSpec: RoofColorSpec | null = null // { colors: Record<pandid, hex>|null, fallback: hex }
 let curHeights: Record<string, number> | null = null // { [pandid]: ridgeHeight_m } for the mounted area — see roofHeights()
@@ -131,6 +135,7 @@ export async function showRoofs(
     map: maplibregl.Map | null,
     dataset: string,
     color: string,
+    footprints: readonly GeoBuilding[],
     force = false,
 ) {
     if (!map) {
@@ -158,19 +163,11 @@ export async function showRoofs(
         if (mySeq !== mountSeq) {
             return false
         } // a newer mount has started; this one leaves the map alone
-        const built = buildGeometry(payload)
+        const built = buildGeometry(payload, footprints)
         if (!built) {
             return false
-        } // this area has no 3D geometry: 3D+ falls back to the extrusion
-        const {
-            group,
-            mesh: builtMesh,
-            pandIds,
-            vertPand,
-            anchor,
-            fanFallbacks,
-            heights,
-        } = built
+        } // this area has no buildings to draw: 3D+ falls back to the extrusion
+        const { group, shells, blocks, anchor, fanFallbacks, heights } = built
 
         // Material: double-sided (a flipped face never becomes a black hole), plus roof edges
         // (EdgesGeometry, folds >= 30°) for the crisp LoD2.2 look. Hard face normals give the faceted roofs.
@@ -187,30 +184,60 @@ export async function showRoofs(
             depthWrite: true,
         })
         const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
-        builtMesh.material = mat
-        builtMesh.add(
-            new THREE.LineSegments(
-                new THREE.EdgesGeometry(builtMesh.geometry, 30),
-                edgeMat,
-            ),
-        )
+        if (shells) {
+            shells.mesh.material = mat
+            shells.mesh.add(
+                new THREE.LineSegments(
+                    new THREE.EdgesGeometry(shells.mesh.geometry, 30),
+                    edgeMat,
+                ),
+            )
+        }
+        // ESTIMATED BLOCKS LOOK ESTIMATED: fainter faces and edges, so a guess never passes for a measured
+        // shell. No depth writes, and drawn after the shells: a block is see-through, so the shells behind it
+        // must already be in the depth buffer and must not be cut away by it.
+        if (blocks) {
+            blocks.mesh.material = new THREE.MeshLambertMaterial({
+                color: 0xffffff,
+                vertexColors: true,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.5,
+                depthWrite: false,
+            })
+            blocks.mesh.renderOrder = 1
+            blocks.mesh.add(
+                new THREE.LineSegments(
+                    new THREE.EdgesGeometry(blocks.mesh.geometry, 30),
+                    new THREE.LineBasicMaterial({
+                        color: 0x0b0f15,
+                        transparent: true,
+                        opacity: 0.35,
+                    }),
+                ),
+            )
+        }
 
         // The triangle -> building link now COMES FROM THE DATA: every surface arrived under its own building
         // id, so `vertPand` was already filled while the vertices were written. What used to stand here —
         // RECONSTRUCTING that link from the geometry, with a search grid and a 6 m radius, on every mount — is gone.
         curAnchor = anchor
         curHeights = heights
-        curPaint = {
-            mesh: builtMesh,
-            pandIds,
-            vertPand,
-            colorAttr: builtMesh.geometry.getAttribute("color"),
-        }
+        curPaints = [shells, blocks]
+            .filter((part): part is MeshPart => part !== null)
+            .map((part) => ({
+                ...part,
+                colorAttr: part.mesh.geometry.getAttribute("color"),
+            }))
         if (typeof window !== "undefined") {
             window.__zeroRoofs = {
                 dataset,
-                panden: pandIds.length,
-                triangles: vertPand.length / 3,
+                panden: shells?.pandIds.length ?? 0,
+                estimated: blocks?.pandIds.length ?? 0,
+                triangles:
+                    ((shells?.vertPand.length ?? 0)
+                        + (blocks?.vertPand.length ?? 0))
+                    / 3,
                 fanFallbacks,
             }
         }
@@ -259,7 +286,7 @@ export function hideRoofs(map: maplibregl.Map | null) {
     mountSeq++ // cut off an in-flight showRoofs(): it may not mount anything after this
     dropLayer(map)
     curLights = null // the lights belong to the removed layer; lastSun stays, for the next mount
-    curPaint = null // same: the mesh is gone, but lastColorSpec stays for the next mount
+    curPaints = [] // same: the meshes are gone, but lastColorSpec stays for the next mount
     curAnchor = null
     curHeights = null // no roofs left, so no heights to build a click target from either
 }
@@ -276,10 +303,10 @@ export function hideRoofs(map: maplibregl.Map | null) {
  * that response has by definition already arrived. So no second source and no second request: the height
  * falls out of building the geometry that runs through it anyway.
  *
- * CONSEQUENCE WORTH KNOWING: the click target exists for exactly the buildings that also have a roof. That
- * is the right set — 3D+ doesn't draw a building without a roof, so there is nothing to click either. But it
- * also means the old fallback "3D+ without roofs falls back to the visible extrusion" no longer exists: no
- * roofs now means no heights, and therefore an empty 3D+ map. See WP6a.
+ * CONSEQUENCE WORTH KNOWING: the click target exists for exactly the buildings 3D+ draws — the shells, and
+ * the estimated blocks for buildings without one, at the block's height. An area without a single shell is
+ * all blocks, at the default height. Only an area with no buildings to draw has no heights, and then the
+ * old fallback "3D+ without roofs falls back to the visible extrusion" has nothing to extrude either. See WP6a.
  */
 export function roofHeights() {
     return curHeights
@@ -307,46 +334,51 @@ export function setRoofColors(map: maplibregl.Map | null, spec: RoofColorSpec) {
     return true
 }
 
-/** Writes `spec` into the mounted mesh's colour attribute. false = nothing mounted. */
+/** Writes `spec` into the mounted meshes' colour attributes. false = nothing mounted. */
 function applyColorSpec(spec: RoofColorSpec) {
-    if (!curPaint || !THREE) {
+    if (!curPaints.length || !THREE) {
         return false
     }
-    const { pandIds, vertPand, colorAttr } = curPaint
     if (typeof window !== "undefined" && window.__zeroRoofs) {
         window.__zeroRoofs.colored = spec.colors
             ? Object.keys(spec.colors).length
             : 0
         window.__zeroRoofs.fallback = spec.fallback
     }
-    const arr = colorAttr.array
     const color = new THREE.Color()
     // One Color object per BUILDING, not per vertex: an area with 50,000 triangle vertices would
     // otherwise parse the same CSS string 50,000 times. `null` in the table = this building falls back.
     const fallback = new THREE.Color()
     fallback.set(spec.fallback || "#007e84")
-    const rgb = pandIds.map((pid: string) => {
-        const hex = spec.colors ? spec.colors[pid] : null
-        if (!hex) {
-            return null
+    for (const { pandIds, vertPand, colorAttr } of curPaints) {
+        const arr = colorAttr.array
+        const rgb = pandIds.map((pid: string) => {
+            const hex = spec.colors ? spec.colors[pid] : null
+            if (!hex) {
+                return null
+            }
+            color.set(hex)
+            return [color.r, color.g, color.b]
+        })
+        for (
+            let vertexIndex = 0;
+            vertexIndex < vertPand.length;
+            vertexIndex++
+        ) {
+            const pandIndex = vertPand[vertexIndex]
+            const rgbTriple = pandIndex >= 0 ? rgb[pandIndex] : null
+            if (rgbTriple) {
+                arr[vertexIndex * 3] = rgbTriple[0]
+                arr[vertexIndex * 3 + 1] = rgbTriple[1]
+                arr[vertexIndex * 3 + 2] = rgbTriple[2]
+            } else {
+                arr[vertexIndex * 3] = fallback.r
+                arr[vertexIndex * 3 + 1] = fallback.g
+                arr[vertexIndex * 3 + 2] = fallback.b
+            }
         }
-        color.set(hex)
-        return [color.r, color.g, color.b]
-    })
-    for (let vertexIndex = 0; vertexIndex < vertPand.length; vertexIndex++) {
-        const pandIndex = vertPand[vertexIndex]
-        const rgbTriple = pandIndex >= 0 ? rgb[pandIndex] : null
-        if (rgbTriple) {
-            arr[vertexIndex * 3] = rgbTriple[0]
-            arr[vertexIndex * 3 + 1] = rgbTriple[1]
-            arr[vertexIndex * 3 + 2] = rgbTriple[2]
-        } else {
-            arr[vertexIndex * 3] = fallback.r
-            arr[vertexIndex * 3 + 1] = fallback.g
-            arr[vertexIndex * 3 + 2] = fallback.b
-        }
+        colorAttr.needsUpdate = true
     }
-    colorAttr.needsUpdate = true
     return true
 }
 
@@ -415,28 +447,42 @@ const MIN_SURFACE_M2 = 0.01
  * and a 6 m radius for the walls. That reached 99.4 % (business park). Now every surface arrives UNDER
  * ITS OWN building id, so the link is written while the vertices are written, and is correct by definition.
  *
- * Returns `{ group, mesh, pandIds, vertPand, anchor }`, or `null` if this area has no 3D — 3D+ then falls
- * back cleanly to the MapLibre extrusion, exactly as it did for a missing GLB.
+ * Returns `{ group, shells, blocks, anchor }` — `shells` and `blocks` each `null` when there are none — or
+ * `null` if this area has no buildings to draw at all. 3D+ then falls back cleanly to the MapLibre
+ * extrusion, exactly as it did for a missing GLB.
  */
-function buildGeometry(payload: Buildings3dResponse | null) {
+function buildGeometry(
+    payload: Buildings3dResponse | null,
+    footprints: readonly GeoBuilding[],
+) {
     if (!payload) {
         return null
     }
     const buildings = payload.buildingsArray
-    if (!buildings.length) {
-        return null
+    let lat0 = payload.anchorLat
+    let lon0 = payload.anchorLon
+    // An area without a shell AND without a region gets (0, 0) as its anchor from the engine. Measured from
+    // there, blocks in the Netherlands would sit on the coarse float grid the anchor exists to avoid (see
+    // Buildings3dResponse), so a footprint corner takes its place.
+    if (lat0 === 0 && lon0 === 0) {
+        const corner = footprints.find(
+            (footprint) => (footprint.pointsArray?.length ?? 0) > 0,
+        )?.pointsArray?.[0]
+        if (corner) {
+            ;[lat0, lon0] = corner
+        }
     }
-    const lat0 = payload.anchorLat
-    const lon0 = payload.anchorLon
     const mPerDegLon = M_PER_DEG_LAT * Math.cos((lat0 * Math.PI) / 180)
 
-    const positions = []
-    const pandIds = []
-    const pandOfVertex = []
+    const positions: number[] = []
+    const pandIds: string[] = []
+    const pandOfVertex: number[] = []
     // RIDGE HEIGHT PER BUILDING, picked up while we walk every vertex anyway. Not for this layer — that
     // draws the real surfaces — but for MapLibre's `houses-ext`, which in 3D+ sits under the roofs as the
     // invisible CLICK TARGET. See `roofHeights()` below.
     const heights: Record<string, number> = {}
+    // Where each shell stands and how high it typically is: what an estimated block takes its height from.
+    const shellSpots: ShellSpot[] = []
 
     // One ring to local metres. The closing last vertex (equal to the first) is dropped: it has no place in
     // a triangle, and the ear clipper below would strip it itself — after which the indices it returns would
@@ -460,6 +506,11 @@ function buildGeometry(payload: Buildings3dResponse | null) {
         const pandIndex = pandIds.length
         let wrote = false
         let top = 0
+        // For this shell's ShellSpot: the middle of its corners, and the heights of those above ground.
+        let sumX = 0,
+            sumY = 0,
+            corners = 0
+        const raisedHeights: number[] = []
         for (const surface of surfaces) {
             // THE HIGHEST VERTEX, not a representative height. The geojson carried 3DBAG's own `h`, which is a
             // MEASURE OF THE ROOF — compared across the buildings that have both: median difference +0.14 m
@@ -476,11 +527,19 @@ function buildGeometry(payload: Buildings3dResponse | null) {
                 if (point[2] > top) {
                     top = point[2]
                 }
+                if (point[2] > ABOVE_GROUND_M) {
+                    raisedHeights.push(point[2])
+                }
             }
             // To local metres first, only then triangulate: that way the split happens in a space where both
             // axes share a unit. In degrees x is squeezed ~1.6x relative to y at this latitude, which skews the
             // angles the ear clipping decides on.
             const outer = toLocal(points)
+            for (const point of outer) {
+                sumX += point[0]
+                sumY += point[1]
+                corners++
+            }
             if (outer.length < 3) {
                 continue
             }
@@ -515,12 +574,51 @@ function buildGeometry(payload: Buildings3dResponse | null) {
             if (top > 0) {
                 heights[String(building.id ?? "")] = top
             }
+            if (raisedHeights.length) {
+                shellSpots.push({
+                    x: sumX / corners,
+                    y: sumY / corners,
+                    height_m: median(raisedHeights),
+                })
+            }
         }
     }
-    if (!positions.length) {
+    const shells = positions.length
+        ? toMeshPart(positions, pandIds, pandOfVertex)
+        : null
+    const blocks = buildBlocks(
+        footprints,
+        new Set(pandIds),
+        shellSpots,
+        heights,
+        (lat, lon) => [(lon - lon0) * mPerDegLon, (lat - lat0) * M_PER_DEG_LAT],
+    )
+    if (!shells && !blocks) {
         return null
     }
+    const group = new THREE.Group()
+    if (shells) {
+        group.add(shells.mesh)
+    }
+    if (blocks) {
+        group.add(blocks.mesh)
+    }
+    return {
+        group,
+        shells,
+        blocks,
+        anchor: [lon0, lat0],
+        fanFallbacks,
+        heights,
+    }
+}
 
+/** One mesh with an (empty) per-vertex colour attribute, plus its vertex -> building table. */
+function toMeshPart(
+    positions: number[],
+    pandIds: string[],
+    pandOfVertex: number[],
+): MeshPart {
     const geom = new THREE.BufferGeometry()
     geom.setAttribute(
         "position",
@@ -532,19 +630,125 @@ function buildGeometry(payload: Buildings3dResponse | null) {
         "color",
         new THREE.BufferAttribute(new Float32Array(positions.length), 3),
     )
-
-    const mesh = new THREE.Mesh(geom)
-    const group = new THREE.Group()
-    group.add(mesh)
     return {
-        group,
-        mesh,
+        mesh: new THREE.Mesh(geom),
         pandIds,
         vertPand: Int32Array.from(pandOfVertex),
-        anchor: [lon0, lat0],
-        fanFallbacks,
-        heights,
     }
+}
+
+// ── BUILDINGS WITHOUT A SHELL ──────────────────────────────────────────────────────────────────────
+// 3DBAG lags behind the BAG: a building finished after its latest height scan has no shell, and the
+// project data leaves it that way on purpose — Buildings3D_ holds measured shells only. Left out, 3D+
+// shows a gap where the 2D map shows a building, and that building can't be clicked. So it is drawn as
+// a BLOCK: its 2D footprint from `/geo`, raised to the median height of the nearest shells, with a flat
+// roof. Made on screen, never written back, and drawn fainter than a shell (see showRoofs).
+const BLOCK_NEIGHBOURS = 5
+// The height of every block in an area without a single shell, where there is no median to take: an area
+// whose project has no Buildings3D_ (yet) is then all blocks instead of an empty 3D+.
+const DEFAULT_BLOCK_HEIGHT_M = 5
+// A shell corner below this is on the ground. The corners above it are roof and wall tops; their median
+// is the shell's typical height — its roof height when flat, between eaves and ridge when pitched, which
+// suits a flat block better than the ridge height in `heights` does.
+const ABOVE_GROUND_M = 0.1
+
+/** Where a shell stands (local metres) and how high it typically is. */
+type ShellSpot = { x: number; y: number; height_m: number }
+
+/**
+ * The estimated blocks for the `footprints` that have no shell, or `null` when there are none to draw.
+ * Each block's height also goes into `heights`, so it gets a click target just like a shell.
+ */
+function buildBlocks(
+    footprints: readonly GeoBuilding[],
+    shellIds: Set<string>,
+    shellSpots: ShellSpot[],
+    heights: Record<string, number>,
+    toLocal: (lat: number, lon: number) => number[],
+): MeshPart | null {
+    const positions: number[] = []
+    const pandIds: string[] = []
+    const pandOfVertex: number[] = []
+    for (const footprint of footprints) {
+        const pandId = String(footprint.id ?? "")
+        if (!pandId || shellIds.has(pandId)) {
+            continue
+        }
+        // `/geo` rings arrive closed; the repeated first point has no place in a wall or a triangle.
+        const points = footprint.pointsArray ?? []
+        const first = points[0]
+        const last = points[points.length - 1]
+        const closed =
+            points.length > 3 && first[0] === last[0] && first[1] === last[1]
+        const ring = (closed ? points.slice(0, -1) : points).map(([lat, lon]) =>
+            toLocal(lat, lon),
+        )
+        if (ring.length < 3) {
+            continue
+        }
+        const height_m = shellSpots.length
+            ? nearestShellHeight(ring, shellSpots)
+            : DEFAULT_BLOCK_HEIGHT_M
+
+        // Same sink as the shells, so a block's foot lines up with theirs.
+        const bottom = -SINK_M
+        const top = height_m - SINK_M
+        const roof = ring.map(([x, y]) => [x, y, top])
+        if (area3d(roof) < MIN_SURFACE_M2) {
+            continue
+        }
+        const pandIndex = pandIds.length
+        const write = (point: number[]) => {
+            positions.push(point[0], point[1], point[2])
+            pandOfVertex.push(pandIndex)
+        }
+        for (const [i0, i1, i2] of triangulate(roof) ?? fan(roof)) {
+            write(roof[i0])
+            write(roof[i1])
+            write(roof[i2])
+        }
+        // One wall per footprint edge, as two triangles. No floor: it sits below the basemap anyway.
+        for (let index = 0; index < ring.length; index++) {
+            const [ax, ay] = ring[index]
+            const [bx, by] = ring[(index + 1) % ring.length]
+            const wall = [
+                [ax, ay, bottom],
+                [bx, by, bottom],
+                [bx, by, top],
+                [ax, ay, top],
+            ]
+            if (area3d(wall) < MIN_SURFACE_M2) {
+                continue
+            }
+            for (const corner of [0, 1, 2, 0, 2, 3]) {
+                write(wall[corner])
+            }
+        }
+        pandIds.push(pandId)
+        heights[pandId] = height_m
+    }
+    return pandIds.length ? toMeshPart(positions, pandIds, pandOfVertex) : null
+}
+
+/** Median typical height of the BLOCK_NEIGHBOURS shells nearest to a footprint ring (all of them if fewer). */
+function nearestShellHeight(ring: number[][], shellSpots: ShellSpot[]) {
+    const middleX = ring.reduce((sum, point) => sum + point[0], 0) / ring.length
+    const middleY = ring.reduce((sum, point) => sum + point[1], 0) / ring.length
+    const distance = (spot: ShellSpot) =>
+        Math.hypot(spot.x - middleX, spot.y - middleY)
+    const nearest = [...shellSpots]
+        .sort((spot1, spot2) => distance(spot1) - distance(spot2))
+        .slice(0, BLOCK_NEIGHBOURS)
+    return median(nearest.map((spot) => spot.height_m))
+}
+
+/** Median of a non-empty list. */
+function median(values: number[]) {
+    const sorted = [...values].sort((value1, value2) => value1 - value2)
+    const middle = Math.floor(sorted.length / 2)
+    return sorted.length % 2
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
 /**
