@@ -182,7 +182,7 @@ object CatalogMapper {
             timeStep_h = time.timeStep_h,
             summerWeekNumber = time.summerWeekNumber,
             winterWeekNumber = time.winterWeekNumber,
-            simDuration_h = time.runEndTime_h - time.runStartTime_h,
+            simDuration_h = time.runDuration_h,
             isPublicModel = project.is_public_model(),
             source = mapOf(
                 "timeStep_h" to "model",

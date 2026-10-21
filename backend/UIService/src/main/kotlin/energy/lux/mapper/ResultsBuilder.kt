@@ -6,7 +6,6 @@ import energy.lux.engine.GridNode
 import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.datastructures.J_AccumulatorMap
 import energy.lux.engine.datastructures.ZeroAccumulator
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gridconnections.GridConnection
@@ -16,7 +15,10 @@ import energy.lux.uiservices.charts.Co2Chart
 import energy.lux.uiservices.charts.ConnectionCostsChart
 import energy.lux.uiservices.charts.EnergyCostsChart
 import energy.lux.uiservices.charts.LoadDurationCurveChart
+import energy.lux.uiservices.charts.NetLoadHeatmapChart
+import energy.lux.uiservices.charts.ProfilesChart
 import energy.lux.uiservices.charts.SankeyChart
+import energy.lux.uiservices.charts.TotalsChart
 import energy.lux.uiservices.maplayers.CongestionLayer
 import energy.lux.uiservices.maplayers.ElectricityConsumptionLayer
 import energy.lux.uiservices.results.RapidRunSerializer
@@ -30,15 +32,12 @@ class ResultsBuilder {
 
     fun timeParametersDto(energyModel: EnergyModel): TimeParametersDto {
         val timeParameters = energyModel.p_timeParameters ?: return TimeParametersDto()
-        val timeStep_h = timeParameters.timeStep_h
-        val runStartTime_h = timeParameters.runStartTime_h
-        val runEndTime_h = timeParameters.runEndTime_h
-        val steps = if (timeStep_h > 0) Math.round((runEndTime_h - runStartTime_h) / timeStep_h).toInt() else 0
+
         return TimeParametersDto(
-            timeStep_h = finiteOrNull(timeStep_h),
-            runStartTime_h = finiteOrNull(runStartTime_h),
-            runEndTime_h = finiteOrNull(runEndTime_h),
-            steps = steps,
+            timeStep_h = finiteOrNull(timeParameters.timeStep_h),
+            runStartTime_h = finiteOrNull(timeParameters.runStartTime_h),
+            runEndTime_h = finiteOrNull(timeParameters.runEndTime_h),
+            steps = timeParameters.numberOfTimeSteps,
             startYear = timeParameters.startYear,
         )
     }
@@ -93,34 +92,31 @@ class ResultsBuilder {
         )
     }
 
-    fun weekSliceDto(
-        production: J_AccumulatorMap<*>?,
-        consumption: J_AccumulatorMap<*>?,
-        flows: J_AccumulatorMap<OL_AssetFlowCategories>? = null,
-        rapidRunData: J_RapidRunData? = null,
-    ): WeekSliceDto {
-        @Suppress("UNCHECKED_CAST")
-        val productionMap = production as? J_AccumulatorMap<OL_EnergyCarriers>
-        @Suppress("UNCHECKED_CAST")
-        val consumptionMap = consumption as? J_AccumulatorMap<OL_EnergyCarriers>
-        val productionAcc = productionMap?.get(OL_EnergyCarriers.ELECTRICITY)
-        val consumptionAcc = consumptionMap?.get(OL_EnergyCarriers.ELECTRICITY)
-        val productionSeries = seriesOf(productionAcc)
-        val consumptionSeries = seriesOf(consumptionAcc)
-        val flowDtos = mutableListOf<WeekFlowDto>()
-        if (flows != null && rapidRunData != null) {
-            for (flowCategory in rapidRunData.assetsMetaData.activeAssetFlows) {
-                val accumulator = flows.get(flowCategory) ?: continue
-                val series = seriesOf(accumulator)
-                flowDtos.add(WeekFlowDto(flowCategory.toString(), series?.toList()))
-            }
-        }
-        return WeekSliceDto(
-            production_kW = productionSeries?.toList(),
-            consumption_kW = consumptionSeries?.toList(),
-            flows = flowDtos,
+    fun profiles(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters, members: List<GridConnection> = emptyList()): Profiles =
+        ProfilesChart.of(rapidRunData, timeParameters, members)
+
+    fun nodeProfiles(gridNode: GridNode, timeParameters: J_TimeParameters): Profiles =
+        ProfilesChart.ofGridNode(nodeBalanceAccumulator(gridNode), timeParameters)
+
+    fun totals(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters, group: Boolean): Totals =
+        TotalsChart.of(rapidRunData, timeParameters, group)
+
+    fun netLoadHeatmap(
+        balance: ZeroAccumulator?,
+        timeStep_h: Double,
+        netLoad: NetLoadGrowthPotentialDto?,
+        household: Boolean = false,
+    ): NetLoadHeatmap =
+        NetLoadHeatmapChart.of(
+            balance?.timeSeries_kW,
+            timeStep_h,
+            netLoad?.contractedDeliveryCapacity_kW,
+            netLoad?.contractedFeedinCapacity_kW,
+            household,
         )
-    }
+
+    fun nodeNetLoadHeatmap(gridNode: GridNode, timeStep_h: Double, netLoad: NetLoadGrowthPotentialDto?): NetLoadHeatmap =
+        netLoadHeatmap(nodeBalanceAccumulator(gridNode), timeStep_h, netLoad)
 
     fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? =
         rapidRunData?.let { SankeyChart.of(it) }
@@ -333,61 +329,6 @@ class ResultsBuilder {
         )
     }
 
-    fun assetFlowsDto(rapidRunData: J_RapidRunData?, timeParameters: J_TimeParameters?): List<AssetFlowDto> {
-        val flows = mutableListOf<AssetFlowDto>()
-        if (rapidRunData == null) return flows
-        val full = rapidRunData.storeTotalAssetFlows
-        val duration_h = if (timeParameters != null) timeParameters.runEndTime_h - timeParameters.runStartTime_h else 0.0
-        for (flowCategory in rapidRunData.assetsMetaData.activeAssetFlows) {
-            val accumulator = rapidRunData.am_assetFlowsAccumulators_kW?.get(flowCategory) ?: continue
-            val series = RapidRunSerializer.roundedSeries(seriesOf(accumulator))
-            val resolution = if (series != null && series.isNotEmpty()) finiteOrNull(duration_h / series.size) else null
-            flows.add(
-                AssetFlowDto(
-                    category = flowCategory.toString(),
-                    integral_MWh = finiteOrNull(accumulator.integral_MWh),
-                    series_kW = series?.toList(),
-                    resolution_h = resolution,
-                    full = full,
-                    dailySeries_kW = dailySeriesOf(accumulator),
-                )
-            )
-        }
-        return flows
-    }
-
-    /**
-     * Every active carrier's year balance, in [RapidRunSerializer.EC_ORDER] (`c_defaultOrderEC`).
-     *
-     * Two rules from `ChartProfielen.f_getEnergyDataObjectExportMap`: a carrier counts only when it is in
-     * `activeEnergyCarriers`, and HEAT only with real district-heat delivery — its accumulator exists
-     * whenever a heat asset does, but the original exports heat as an asset flow, not a carrier.
-     *
-     * Resolution is measured off the array against the run duration, as in [assetFlowsDto].
-     */
-    fun carrierBalancesDto(rapidRunData: J_RapidRunData?, timeParameters: J_TimeParameters?): List<CarrierBalanceDto> {
-        val balances = mutableListOf<CarrierBalanceDto>()
-        if (rapidRunData == null) return balances
-        val duration_h = if (timeParameters != null) timeParameters.runEndTime_h - timeParameters.runStartTime_h else 0.0
-        val hasDistrictHeat = rapidRunData.assetsMetaData.activeAssetFlows
-            .contains(OL_AssetFlowCategories.districtHeatDelivery_kW)
-        for (carrier in RapidRunSerializer.EC_ORDER) {
-            if (!rapidRunData.activeEnergyCarriers.contains(carrier)) continue
-            if (carrier == OL_EnergyCarriers.HEAT && !hasDistrictHeat) continue
-            val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(carrier) ?: continue
-            val series = RapidRunSerializer.roundedSeries(seriesOf(accumulator)) ?: continue
-            if (series.isEmpty()) continue
-            balances.add(
-                CarrierBalanceDto(
-                    carrier = carrier.toString(),
-                    series_kW = series.toList(),
-                    resolution_h = finiteOrNull(duration_h / series.size),
-                )
-            )
-        }
-        return balances
-    }
-
     fun gridConnectionSummary(gridConnection: GridConnection): GridConnectionSummary {
         val connectionRapidRun = gridConnection.rapidRunData
         return GridConnectionSummary(
@@ -409,7 +350,7 @@ class ResultsBuilder {
     }
 
     fun gridNodeSummary(gridNode: GridNode): GridNodeSummary {
-        val accumulator = RapidRunSerializer.nodeBalanceAcc(gridNode)
+        val accumulator = nodeBalanceAccumulator(gridNode)
         return GridNodeSummary(
             id = gridNode.p_gridNodeID ?: "",
             parentId = gridNode.p_parentNodeID,
@@ -434,9 +375,6 @@ class ResultsBuilder {
             offtakeLoad_fr = CongestionLayer.offtakeLoadOf(building),
             feedinLoad_fr = CongestionLayer.feedinLoadOf(building),
         )
-
-    private fun seriesOf(accumulator: ZeroAccumulator?): DoubleArray? =
-        accumulator?.timeSeries_kW
 
     private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {
         if (accumulator == null || !accumulator.hasTimeSeries) return null

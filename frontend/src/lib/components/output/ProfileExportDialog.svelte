@@ -72,7 +72,11 @@
      * Members are read at download time (`profileExport.memberSheets`).
      */
     const members = $derived<{ id: string; label: string }[]>(
-        (data.members ?? []).map((member) => ({
+        (
+            (data.profiles?.windows ?? []).find(
+                (window) => window.members.length > 0,
+            )?.members ?? []
+        ).map((member) => ({
             id: member.id,
             label: member.label,
         })),

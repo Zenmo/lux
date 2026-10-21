@@ -15,21 +15,6 @@ data class TimeParametersDto(
 
 @JsExport
 @Serializable
-data class WeekFlowDto(
-    val category: String? = null,
-    val series_kW: List<Double>? = null,
-)
-
-@JsExport
-@Serializable
-data class WeekSliceDto(
-    val production_kW: List<Double>? = null,
-    val consumption_kW: List<Double>? = null,
-    val flows: List<WeekFlowDto> = emptyList(),
-)
-
-@JsExport
-@Serializable
 data class SankeyDto(
     val flows: List<SankeyFlow> = emptyList(),
 )
@@ -125,27 +110,4 @@ data class ModelCostsDto(
     val capexOpex: CapexOpexDto? = null,
     val connection: ConnectionCosts? = null,
     val total: TotalCostsDto? = null,
-)
-
-@JsExport
-@Serializable
-data class AssetFlowDto(
-    val category: String? = null,
-    val integral_MWh: Double? = null,
-    val series_kW: List<Double>? = null,
-    val resolution_h: Double? = null,
-    val full: Boolean? = null,
-    val dailySeries_kW: List<Double>? = null,
-)
-
-/**
- * One carrier's year balance (`am_totalBalanceAccumulators_kW`). ELECTRICITY is also carried on its own as
- * [ResultsData.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
- */
-@JsExport
-@Serializable
-data class CarrierBalanceDto(
-    val carrier: String? = null,
-    val series_kW: List<Double>? = null,
-    val resolution_h: Double? = null,
 )

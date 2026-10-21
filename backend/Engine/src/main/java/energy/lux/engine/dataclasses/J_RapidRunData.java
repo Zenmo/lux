@@ -164,7 +164,7 @@ public class J_RapidRunData {
     ) {
         // This is quite a large function so (for readability) we define
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double simDuration_h = this.timeParameters.getRunEndTime_h() - this.timeParameters.getRunStartTime_h();
+        double simDuration_h = this.timeParameters.getRunDuration_h();
 
         this.activeEnergyCarriers = EnumSet.copyOf(v_activeEnergyCarriers);
         this.activeConsumptionEnergyCarriers = EnumSet.copyOf(v_activeConsumptionEnergyCarriers);
@@ -410,7 +410,7 @@ public class J_RapidRunData {
     ) {
         // For readability we define
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double simDuration_h = this.timeParameters.getRunEndTime_h() - this.timeParameters.getRunStartTime_h();
+        double simDuration_h = this.timeParameters.getRunDuration_h();
 
         this.activeEnergyCarriers = EnumSet.copyOf(v_activeEnergyCarriers);
         this.activeConsumptionEnergyCarriers = EnumSet.copyOf(v_activeConsumptionEnergyCarriers);
@@ -947,26 +947,12 @@ public class J_RapidRunData {
 
     public Double getHighestBalanceTime_h(OL_EnergyCarriers EC) {
         double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
-        // index with peak import
-        Integer maxIndex = 0;
-        for (int i = 1; i < ECBalance_kW.length; i++) {
-            if (ECBalance_kW[i] > ECBalance_kW[maxIndex]) {
-                maxIndex = i;
-            }
-        }
-        return maxIndex * this.timeParameters.getTimeStep_h();
+        return LUXMath.indexOfMax(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public Double getLowestBalanceTime_h(OL_EnergyCarriers EC) {
         double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
-        // index with peak export
-        Integer minIndex = 0;
-        for (int i = 1; i < ECBalance_kW.length; i++) {
-            if (ECBalance_kW[i] < ECBalance_kW[minIndex]) {
-                minIndex = i;
-            }
-        }
-        return minIndex * this.timeParameters.getTimeStep_h();
+        return LUXMath.indexOfMin(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public double getHighestBalanceWeekStart_h(OL_EnergyCarriers EC) {
@@ -980,17 +966,25 @@ public class J_RapidRunData {
     }
 
     public double getPeakWeekStart_h(double peakTime_h) {
-        double duration_h = am_totalBalanceAccumulators_kW
-            .get(OL_EnergyCarriers.ELECTRICITY)
-            // Take random balance accumulator for sim duration
-            .getDuration();
-        return min(
-                duration_h - 7 * 24,
-                max(
-                // return start of week hour, capped between 0 and simDuration_h - 7*24
-                0,
-                peakTime_h - 3.5 * 24)
-        );
+        return getPeakWindowStart_h(peakTime_h, 7 * 24, getRunDuration_h());
+    }
+
+    public double getPeakDayStart_h(double peakTime_h) {
+        return getPeakWindowStart_h(peakTime_h, 24, getRunDuration_h());
+    }
+
+    /**
+     * Where a window of the given length around a peak starts: centred on the peak, but kept inside the run, so
+     * a peak close to the start or the end gives the first or the last window. The window never wraps around
+     * the year and never holds fewer hours. A run shorter than the window starts it at the start of the run.
+     */
+    public static double getPeakWindowStart_h(double peakTime_h, double window_h, double duration_h) {
+        return max(0, min(duration_h - window_h, peakTime_h - window_h / 2));
+    }
+
+    private double getRunDuration_h() {
+        // Take random balance accumulator for sim duration
+        return am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
     }
 
     public ZeroTimeSeries getBatteriesSOCts_fr() {
