@@ -1734,6 +1734,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // The trip trackers restart from the clock, which f_runTimestep only moves after this.
         p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
         c_gridConnections.forEach(GC -> GC.restartTripTrackers(p_timeVariables));
+        f_getAllGridConnections().forEach(GC -> GC.c_chargingSessions.forEach(cs -> cs.restartSessionIndex(GC.p_chargePoint)));
         f_clearAllLiveDatasets();
         traceln("The simulation has been looped.");
     }
