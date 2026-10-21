@@ -7,11 +7,11 @@
 // (+x, -y, +z) because mercator y runs south. Per MapLibre 5: projection =
 // args.defaultProjectionData.mainMatrix.
 //
-// Fails safe: if the area has no 3D (or three.js is missing), showRoofs() returns false and the 3D+ view
-// in MapView.svelte falls back to the 3D extrusion.
+// Fails safe: if the area has no buildings to draw (or three.js is missing), showRoofs() returns false and
+// the 3D+ view in MapView.svelte falls back to the 3D extrusion.
 //
 // A building the map draws but `/buildings-3d` has no shell for gets an ESTIMATED BLOCK instead — see
-// BUILDINGS WITHOUT A SHELL below.
+// BUILDINGS WITHOUT A SHELL below. An area without a single shell is then all blocks.
 //
 //   showRoofs(map, dataset, color, footprints) -> Promise<boolean>   // true once the roofs are actually mounted
 //   hideRoofs(map) -> void
@@ -166,9 +166,8 @@ export async function showRoofs(
         const built = buildGeometry(payload, footprints)
         if (!built) {
             return false
-        } // this area has no 3D geometry: 3D+ falls back to the extrusion
+        } // this area has no buildings to draw: 3D+ falls back to the extrusion
         const { group, shells, blocks, anchor, fanFallbacks, heights } = built
-        const builtMesh = shells.mesh
 
         // Material: double-sided (a flipped face never becomes a black hole), plus roof edges
         // (EdgesGeometry, folds >= 30°) for the crisp LoD2.2 look. Hard face normals give the faceted roofs.
@@ -185,13 +184,15 @@ export async function showRoofs(
             depthWrite: true,
         })
         const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
-        builtMesh.material = mat
-        builtMesh.add(
-            new THREE.LineSegments(
-                new THREE.EdgesGeometry(builtMesh.geometry, 30),
-                edgeMat,
-            ),
-        )
+        if (shells) {
+            shells.mesh.material = mat
+            shells.mesh.add(
+                new THREE.LineSegments(
+                    new THREE.EdgesGeometry(shells.mesh.geometry, 30),
+                    edgeMat,
+                ),
+            )
+        }
         // ESTIMATED BLOCKS LOOK ESTIMATED: fainter faces and edges, so a guess never passes for a measured
         // shell. No depth writes, and drawn after the shells: a block is see-through, so the shells behind it
         // must already be in the depth buffer and must not be cut away by it.
@@ -222,17 +223,20 @@ export async function showRoofs(
         // RECONSTRUCTING that link from the geometry, with a search grid and a 6 m radius, on every mount — is gone.
         curAnchor = anchor
         curHeights = heights
-        curPaints = (blocks ? [shells, blocks] : [shells]).map((part) => ({
-            ...part,
-            colorAttr: part.mesh.geometry.getAttribute("color"),
-        }))
+        curPaints = [shells, blocks]
+            .filter((part): part is MeshPart => part !== null)
+            .map((part) => ({
+                ...part,
+                colorAttr: part.mesh.geometry.getAttribute("color"),
+            }))
         if (typeof window !== "undefined") {
             window.__zeroRoofs = {
                 dataset,
-                panden: shells.pandIds.length,
+                panden: shells?.pandIds.length ?? 0,
                 estimated: blocks?.pandIds.length ?? 0,
                 triangles:
-                    (shells.vertPand.length + (blocks?.vertPand.length ?? 0))
+                    ((shells?.vertPand.length ?? 0)
+                        + (blocks?.vertPand.length ?? 0))
                     / 3,
                 fanFallbacks,
             }
@@ -300,9 +304,9 @@ export function hideRoofs(map: maplibregl.Map | null) {
  * falls out of building the geometry that runs through it anyway.
  *
  * CONSEQUENCE WORTH KNOWING: the click target exists for exactly the buildings 3D+ draws — the shells, and
- * the estimated blocks for buildings without one, at the block's height. But it also means the old
- * fallback "3D+ without roofs falls back to the visible extrusion" no longer exists: an area with no shells
- * at all has nothing to estimate a block from either, so no heights, and therefore an empty 3D+ map. See WP6a.
+ * the estimated blocks for buildings without one, at the block's height. An area without a single shell is
+ * all blocks, at the default height. Only an area with no buildings to draw has no heights, and then the
+ * old fallback "3D+ without roofs falls back to the visible extrusion" has nothing to extrude either. See WP6a.
  */
 export function roofHeights() {
     return curHeights
@@ -443,9 +447,9 @@ const MIN_SURFACE_M2 = 0.01
  * and a 6 m radius for the walls. That reached 99.4 % (business park). Now every surface arrives UNDER
  * ITS OWN building id, so the link is written while the vertices are written, and is correct by definition.
  *
- * Returns `{ group, shells, blocks, anchor }` — `blocks` being the estimated blocks for the `footprints`
- * without a shell, or `null` if there are none — or `null` if this area has no 3D at all. 3D+ then falls
- * back cleanly to the MapLibre extrusion, exactly as it did for a missing GLB.
+ * Returns `{ group, shells, blocks, anchor }` — `shells` and `blocks` each `null` when there are none — or
+ * `null` if this area has no buildings to draw at all. 3D+ then falls back cleanly to the MapLibre
+ * extrusion, exactly as it did for a missing GLB.
  */
 function buildGeometry(
     payload: Buildings3dResponse | null,
@@ -455,11 +459,19 @@ function buildGeometry(
         return null
     }
     const buildings = payload.buildingsArray
-    if (!buildings.length) {
-        return null
+    let lat0 = payload.anchorLat
+    let lon0 = payload.anchorLon
+    // An area without a shell AND without a region gets (0, 0) as its anchor from the engine. Measured from
+    // there, blocks in the Netherlands would sit on the coarse float grid the anchor exists to avoid (see
+    // Buildings3dResponse), so a footprint corner takes its place.
+    if (lat0 === 0 && lon0 === 0) {
+        const corner = footprints.find(
+            (footprint) => (footprint.pointsArray?.length ?? 0) > 0,
+        )?.pointsArray?.[0]
+        if (corner) {
+            ;[lat0, lon0] = corner
+        }
     }
-    const lat0 = payload.anchorLat
-    const lon0 = payload.anchorLon
     const mPerDegLon = M_PER_DEG_LAT * Math.cos((lat0 * Math.PI) / 180)
 
     const positions: number[] = []
@@ -571,11 +583,9 @@ function buildGeometry(
             }
         }
     }
-    if (!positions.length) {
-        return null
-    }
-
-    const shells = toMeshPart(positions, pandIds, pandOfVertex)
+    const shells = positions.length
+        ? toMeshPart(positions, pandIds, pandOfVertex)
+        : null
     const blocks = buildBlocks(
         footprints,
         new Set(pandIds),
@@ -583,8 +593,13 @@ function buildGeometry(
         heights,
         (lat, lon) => [(lon - lon0) * mPerDegLon, (lat - lat0) * M_PER_DEG_LAT],
     )
+    if (!shells && !blocks) {
+        return null
+    }
     const group = new THREE.Group()
-    group.add(shells.mesh)
+    if (shells) {
+        group.add(shells.mesh)
+    }
     if (blocks) {
         group.add(blocks.mesh)
     }
@@ -629,6 +644,9 @@ function toMeshPart(
 // a BLOCK: its 2D footprint from `/geo`, raised to the median height of the nearest shells, with a flat
 // roof. Made on screen, never written back, and drawn fainter than a shell (see showRoofs).
 const BLOCK_NEIGHBOURS = 5
+// The height of every block in an area without a single shell, where there is no median to take: an area
+// whose project has no Buildings3D_ (yet) is then all blocks instead of an empty 3D+.
+const DEFAULT_BLOCK_HEIGHT_M = 5
 // A shell corner below this is on the ground. The corners above it are roof and wall tops; their median
 // is the shell's typical height — its roof height when flat, between eaves and ridge when pitched, which
 // suits a flat block better than the ridge height in `heights` does.
@@ -648,9 +666,6 @@ function buildBlocks(
     heights: Record<string, number>,
     toLocal: (lat: number, lon: number) => number[],
 ): MeshPart | null {
-    if (!shellSpots.length) {
-        return null // nothing to take a height from
-    }
     const positions: number[] = []
     const pandIds: string[] = []
     const pandOfVertex: number[] = []
@@ -671,16 +686,9 @@ function buildBlocks(
         if (ring.length < 3) {
             continue
         }
-        const middleX =
-            ring.reduce((sum, point) => sum + point[0], 0) / ring.length
-        const middleY =
-            ring.reduce((sum, point) => sum + point[1], 0) / ring.length
-        const distance = (spot: ShellSpot) =>
-            Math.hypot(spot.x - middleX, spot.y - middleY)
-        const nearest = [...shellSpots]
-            .sort((spot1, spot2) => distance(spot1) - distance(spot2))
-            .slice(0, BLOCK_NEIGHBOURS)
-        const height_m = median(nearest.map((spot) => spot.height_m))
+        const height_m = shellSpots.length
+            ? nearestShellHeight(ring, shellSpots)
+            : DEFAULT_BLOCK_HEIGHT_M
 
         // Same sink as the shells, so a block's foot lines up with theirs.
         const bottom = -SINK_M
@@ -720,6 +728,18 @@ function buildBlocks(
         heights[pandId] = height_m
     }
     return pandIds.length ? toMeshPart(positions, pandIds, pandOfVertex) : null
+}
+
+/** Median typical height of the BLOCK_NEIGHBOURS shells nearest to a footprint ring (all of them if fewer). */
+function nearestShellHeight(ring: number[][], shellSpots: ShellSpot[]) {
+    const middleX = ring.reduce((sum, point) => sum + point[0], 0) / ring.length
+    const middleY = ring.reduce((sum, point) => sum + point[1], 0) / ring.length
+    const distance = (spot: ShellSpot) =>
+        Math.hypot(spot.x - middleX, spot.y - middleY)
+    const nearest = [...shellSpots]
+        .sort((spot1, spot2) => distance(spot1) - distance(spot2))
+        .slice(0, BLOCK_NEIGHBOURS)
+    return median(nearest.map((spot) => spot.height_m))
 }
 
 /** Median of a non-empty list. */

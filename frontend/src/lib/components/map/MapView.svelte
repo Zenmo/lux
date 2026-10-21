@@ -2443,10 +2443,10 @@
         // That is gone and `/geo` carries no height, so it now comes from `/buildings-3d` — the response that
         // has arrived in 3D+ anyway — through `roofHeights()` in roofs.js. No second source, no extra request,
         // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings 3D+ draws — the
-        // shells, and the estimated blocks roofs.js raises for buildings without one — but the old fallback
-        // "3D+ without roofs shows the visible extrusion" no longer exists: an area with no shells at all has
-        // no heights. Invisible on the two demo projects; on a project without 3DBAG, 3D+ is empty from now
-        // on. That is WP6a in docs/gis-data-from-backend.md.
+        // shells, and the estimated blocks roofs.js raises for buildings without one (at a default height in an
+        // area without any shell). The old fallback "3D+ without roofs shows the visible extrusion" is only
+        // reached for an area with no buildings to draw. Real heights for a project without 3DBAG are WP6a in
+        // docs/gis-data-from-backend.md.
         map.addLayer({
             id: "houses-ext",
             type: "fill-extrusion",
