@@ -8,6 +8,10 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
+    CurrentSituation,
+    EnergyCostAmounts,
+    EnergyCosts,
+    EnergyCostVariant,
     GroupContractDirection,
     GroupContractValues,
     LoadDurationCurve,
@@ -16,6 +20,7 @@ import type {
     LoadDurationCurvePeriodGrouped,
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
+import { EnergyCostVat } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
 // on every call, so an NL/EN switch re-renders the charts without a reload.
@@ -74,17 +79,6 @@ export interface Co2Data {
 /** ChartCO2's carrier selection: an enum name, or 'Totaal' for all carriers together. */
 export type Co2Selection = string
 // ---- cost payload shapes ----------------------------------------------------------------------------
-/** One carrier from the energy-costs block: monthly series plus year totals, in euros. */
-export interface EnergyCostCarrier {
-    carrier?: string
-    monthlyImport_eur?: number[] | null
-    monthlyExport_eur?: number[] | null
-    totalImport_eur?: number | null
-    totalExport_eur?: number | null
-}
-export interface EnergyCostsData {
-    carriers?: EnergyCostCarrier[] | null
-}
 /** One active asset type: its catalog lifetime and yearly CAPEX/OPEX. */
 export interface CapexOpexAsset {
     asset?: string
@@ -119,7 +113,8 @@ export interface TotalCostsData {
 /** The costs block: model-scope carries energy + capexOpex; per-connection also carries connection + total. */
 export interface CostsData {
     tariffsAvailable?: boolean
-    energy?: EnergyCostsData | null
+    currentSituation?: CurrentSituation
+    energy?: EnergyCosts | null
     capexOpex?: CapexOpexData | null
     connection?: ConnectionCostsData | null
     total?: TotalCostsData | null
@@ -1756,148 +1751,76 @@ export function assetName(asset: string): string {
     return key ? t(key) : asset
 }
 
-/**
- * Monthly series (euro) for the carrier selection: one carrier, or 'Totaal' for the sum across carriers.
- * Net = import − export per month.
- */
-export function energyCostsMonthly(
-    costs: EnergyCostsData | undefined | null,
-    selected: string,
-): { imp: number[]; exp: number[]; net: number[] } {
-    const imp = new Array<number>(12).fill(0)
-    const exp = new Array<number>(12).fill(0)
-    for (const carrier of costs?.carriers || []) {
-        if (selected !== "Totaal" && carrier.carrier !== selected) {
-            continue
-        }
-        const monthlyImp = carrier.monthlyImport_eur || [],
-            monthlyExp = carrier.monthlyExport_eur || []
-        for (let i = 0; i < 12; i++) {
-            imp[i] += monthlyImp[i] ?? 0
-            exp[i] += monthlyExp[i] ?? 0
-        }
-    }
-    return { imp, exp, net: imp.map((value, i) => value - exp[i]) }
+/** The energy costs with or without VAT, as the chosen view says. The chart opens without. */
+export function energyCostVariant(
+    costs: EnergyCosts | undefined | null,
+    view: string | null,
+): EnergyCostVariant | undefined {
+    return costs?.variant(
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT,
+    )
 }
 
-/** Year totals (euro) for the selection — the KPI input, summed per series. */
-export function energyCostsTotals(
-    costs: EnergyCostsData | undefined | null,
+/** The served amounts of the selection: one carrier, or all carriers together for 'Totaal'. */
+export function energyCostAmounts(
+    variant: EnergyCostVariant | undefined,
     selected: string,
-): { imp: number; exp: number; net: number } {
-    const monthly = energyCostsMonthly(costs, selected)
-    const sum = (values: number[]) =>
-        values.reduce((total, value) => total + value, 0)
-    return {
-        imp: sum(monthly.imp),
-        exp: sum(monthly.exp),
-        net: sum(monthly.net),
-    }
+): EnergyCostAmounts | undefined {
+    return selected === "Totaal"
+        ? variant?.allCarriers
+        : variant?.carriers.find((carrier) => carrier.carrier === selected)
+              ?.amounts
 }
 
-// Monthly energy costs: import-cost and export-revenue bars (rounded to 2 decimals) on a fixed scale, plus the
-// net-cost line on its own symmetric axis (−max..max). Colours: import --dv-cat-1, export --dv-pv, net --dv-net
-// (flips with the theme).
-export function energyCostsOption(
-    costs: EnergyCostsData | undefined | null,
-    selected: string,
-) {
-    const monthly = energyCostsMonthly(costs, selected)
+// Monthly energy costs, drawn like the group contract chart: import costs and export revenue as bars and the
+// net costs as a line, all on one axis in euro. Colours: import --dv-cat-1, export --dv-cat-4, net --dv-net
+// (flips with the theme). The legend is the panel's own, under the chart.
+export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
     const round2 = (value: number) => Math.round(value * 100) / 100
-    const imp = monthly.imp.map(round2),
-        exp = monthly.exp.map(round2),
-        net = monthly.net.map(round2)
-    let maxChart = 0
-    for (let i = 0; i < 12; i++) {
-        maxChart = Math.max(maxChart, monthly.imp[i], monthly.exp[i])
-    }
-    maxChart = maxChart * 1.2 + 1 // +1 avoids a [0,0] axis when the selected carrier is inactive
-    const impColor = cssVar("--dv-cat-1")
-    const expColor = cssVar("--dv-pv")
+    const bar = (name: string, values: readonly number[], token: string) => ({
+        name,
+        type: "bar",
+        data: values.map(round2),
+        itemStyle: { color: cssVar(token) },
+        barMaxWidth: 16,
+        emphasis: { focus: "series" },
+    })
     const netColor = cssVar("--dv-net")
-    const eur = (value: number) =>
-        `€ ${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`
+    const base = axisBase()
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: {
-            left: withNameRoom(64),
-            right: withNameRoom(64),
-            top: 26,
-            bottom: 26,
-        },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
+        grid: { left: withNameRoom(64), right: 16, top: 12, bottom: 26 },
+        legend: { show: false },
         tooltip: {
             ...tooltipBase(),
-            valueFormatter: (value: number) => eur(value),
+            // `|| 0`: a negative zero would read as "-0".
+            valueFormatter: (value: number) => `€ ${nlInt(value || 0)}`,
         },
         xAxis: {
             type: "category",
-            data: MONTHS,
-            ...axisBase(),
+            data: MONTHS(),
+            ...base,
             splitLine: { show: false },
         },
-        yAxis: [
-            {
-                // bar axis: fixed scale
-                type: "value",
-                min: 0,
-                max: maxChart,
-                ...yUnit("€", 64),
-                ...axisBase(),
-                axisLabel: {
-                    color: cssVar("--lux-text-faint"),
-                    fontSize: chartFontSize(),
-                    formatter: (value: number) =>
-                        value.toLocaleString("nl-NL", {
-                            maximumFractionDigits: 0,
-                        }),
-                },
-            },
-            {
-                // net-cost line axis: symmetric −max..max
-                type: "value",
-                min: -maxChart,
-                max: maxChart,
-                ...yUnit(t("chart.axis.netEur"), 64),
-                ...axisBase(),
-                splitLine: { show: false },
-                axisLabel: {
-                    color: cssVar("--lux-text-faint"),
-                    fontSize: chartFontSize(),
-                    formatter: (value: number) =>
-                        value.toLocaleString("nl-NL", {
-                            maximumFractionDigits: 0,
-                        }),
-                },
-            },
-        ],
+        yAxis: { type: "value", ...yUnit("€", 64), ...base },
         series: [
-            {
-                name: "Importkosten",
-                type: "bar",
-                data: imp,
-                itemStyle: { color: impColor, decal: decal(0) },
-                barMaxWidth: 16,
-            },
-            {
-                name: "Exportopbrengst",
-                type: "bar",
-                data: exp,
-                itemStyle: { color: expColor, decal: decal(1) },
-                barMaxWidth: 16,
-            },
+            bar(
+                t("results.costs.importCosts"),
+                amounts?.monthlyImportCosts_eur ?? [],
+                "--dv-cat-1",
+            ),
+            bar(
+                t("results.costs.exportRevenue"),
+                amounts?.monthlyExportRevenue_eur ?? [],
+                "--dv-cat-4",
+            ),
             {
                 name: t("chart.series.netEnergyCosts"),
                 type: "line",
-                yAxisIndex: 1,
-                data: net,
+                data: (amounts?.monthlyNetCosts_eur ?? []).map(round2),
                 showSymbol: true,
                 symbolSize: 5,
                 lineStyle: { width: 2, color: netColor },

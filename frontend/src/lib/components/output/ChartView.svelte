@@ -74,8 +74,9 @@
         co2CarrierColorVar,
         ecName,
         assetName,
+        energyCostAmounts,
         energyCostsOption,
-        energyCostsTotals,
+        energyCostVariant,
         capexOpexKpis,
         connectionCostsOption,
         totalCostsOption,
@@ -103,7 +104,14 @@
         type CostsData,
         type MemberSeries,
     } from "../../charts.js"
-    import { fmtMWh, fmt1, fmt1f, fmt2f, fmtEur } from "../../format.js"
+    import {
+        fmtMWh,
+        fmt1,
+        fmt1f,
+        fmt2f,
+        fmtEur,
+        fmtEurChange,
+    } from "../../format.js"
     import { monthsShort } from "../../charts.js"
     import { chartById, chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
@@ -136,7 +144,7 @@
         type BarSpec,
     } from "../../resultsData"
     import type { ResultsView } from "../../resultsUi"
-    import type { GridConnectionSummary } from "lux-shared"
+    import type { ComparedAmount, GridConnectionSummary } from "lux-shared"
 
     let {
         data,
@@ -214,7 +222,7 @@
     )
     const bal = $derived(data.yearBalance_kW ?? [])
     const ecCarriers = $derived<string[]>(
-        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ""),
+        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier),
     )
     const co2Carriers = $derived<string[]>(
         (data.co2?.carriers ?? []).map((c) => c.carrier ?? ""),
@@ -612,6 +620,13 @@
             ? sel.carrier
             : "ELECTRICITY",
     )
+    // The energy costs of the chosen carrier, with or without VAT as the view says.
+    const energyAmounts = $derived(
+        energyCostAmounts(
+            energyCostVariant(data.costs?.energy, sel.view),
+            ecEffective,
+        ),
+    )
     let capexConfigOpen = $state(false)
     let capexIncluded = $state<string[]>(defaultIncludedAssets())
     let assetSel = $state<string>("Totaal")
@@ -734,6 +749,27 @@
     // of the view and folds the rest away (issue #218). The mark is set here, per chart, because the choice is
     // editorial — which number a reader of THIS picture should not have to look for — and only these branches
     // know what the rows mean.
+    /** A euro amount with, where the model keeps one, the current situation and the difference with it. */
+    function comparedEur(
+        amount: ComparedAmount,
+    ): Pick<KeyFigureRow, "value" | "reference" | "delta" | "deltaTone"> {
+        if (amount.currentSituation_eur == null) {
+            return { value: fmtEur(amount.scenario_eur) }
+        }
+        // A difference that shows as zero euro gets no colour.
+        const showsAsZero = Math.round(amount.change_eur ?? 0) === 0
+        return {
+            value: fmtEur(amount.scenario_eur),
+            reference: fmtEur(amount.currentSituation_eur),
+            delta: fmtEurChange(amount.change_eur),
+            deltaTone:
+                showsAsZero || amount.changeIsFavourable == null
+                    ? undefined
+                    : amount.changeIsFavourable
+                      ? "good"
+                      : "bad",
+        }
+    }
     const kfRows = $derived.by<KeyFigureRow[]>(() => {
         const c = sel.chart
         if (c === "profielen") {
@@ -843,26 +879,21 @@
                 },
             ]
         }
-        if (
-            c === "energyCosts"
-            && ecCarriers.length > 0
-            && data.costs?.energy
-        ) {
-            const tot = energyCostsTotals(data.costs.energy, ecEffective)
+        if (c === "energyCosts" && ecCarriers.length > 0 && energyAmounts) {
             return [
                 {
                     label: t("results.costs.importCosts"),
-                    value: fmtEur(tot.imp),
+                    ...comparedEur(energyAmounts.importCosts),
                     featured: true,
                 },
                 {
                     label: t("results.costs.exportRevenue"),
-                    value: fmtEur(tot.exp),
+                    ...comparedEur(energyAmounts.exportRevenue),
                     featured: true,
                 },
                 {
                     label: t("results.costs.netEnergy"),
-                    value: fmtEur(tot.net),
+                    ...comparedEur(energyAmounts.netCosts),
                     featured: true,
                 },
             ]
@@ -1124,6 +1155,30 @@
                     label: seriesName.scenario(),
                     colorVar: "--dv-cat-4",
                     toggle: seriesName.scenario(),
+                },
+            ]
+            return g
+        }
+        if (c === "energyCosts") {
+            const importCosts = t("results.costs.importCosts")
+            const exportRevenue = t("results.costs.exportRevenue")
+            const netCosts = t("chart.series.netEnergyCosts")
+            g.energyCosts = [
+                {
+                    label: importCosts,
+                    colorVar: "--dv-cat-1",
+                    toggle: importCosts,
+                },
+                {
+                    label: exportRevenue,
+                    colorVar: "--dv-cat-4",
+                    toggle: exportRevenue,
+                },
+                {
+                    label: netCosts,
+                    cls: "rc-mark--line",
+                    colorVar: "--dv-net",
+                    toggle: netCosts,
                 },
             ]
             return g
@@ -2256,18 +2311,20 @@
                             {t("results.costs.noCarrierData")}
                         </p>
                     {:else if isFullYear}
-                        <p class="rc-note">
-                            {t("results.costs.monthlyCaption")}
-                        </p>
-                        <ChartPanel
-                            build={() =>
-                                energyCostsOption(
-                                    data.costs?.energy,
-                                    ecEffective,
-                                )}
-                            height={chartH("energyCosts")}
-                            label={`${t("results.chartTitle.energyCosts")} ${ecEffective}`}
-                        />
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
+                            <ChartPanel
+                                build={() => energyCostsOption(energyAmounts)}
+                                height={chartH("energyCosts")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.energyCosts")} ${ecEffective}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.energyCosts ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {/if}
                 {:else if sel.chart === "capexOpex"}
                     {#if !data.costs?.capexOpex || capexServed.length === 0}

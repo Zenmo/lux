@@ -27,9 +27,19 @@ class ResultsDataMapperTest {
         scenarioUUID: String? = SCENARIO_UUID,
         costs: ModelCostsDto? = ModelCostsDto(
             tariffsAvailable = true,
-            energy = EnergyCostsDto(
-                carriers = listOf(
-                    EnergyCostCarrierDto(carrier = "ELECTRICITY", monthlyImport_eur = listOf(7.0), totalImport_eur = 7.0),
+            currentSituation = CurrentSituation.COMPARED,
+            energy = EnergyCosts(
+                vat_fr = 0.21,
+                carriers = arrayOf(
+                    EnergyCostCarrier(
+                        carrier = "ELECTRICITY",
+                        amounts = EnergyCostAmounts(
+                            monthlyImportCosts_eur = arrayOf(7.0),
+                            monthlyExportRevenue_eur = arrayOf(2.0),
+                            currentSituationImportCosts_eur = 9.0,
+                            currentSituationExportRevenue_eur = 1.0,
+                        ),
+                    ),
                 ),
             ),
             capexOpex = CapexOpexDto(
@@ -226,7 +236,19 @@ class ResultsDataMapperTest {
         assertEquals(listOf(1.0, 2.0), results.co2?.monthly_kg?.toList())
         assertEquals(3.0, results.co2?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
-        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
+        assertEquals(CurrentSituation.COMPARED, results.costs?.currentSituation)
+        assertEquals(0.21, results.costs?.energy?.vat_fr)
+        val energyCosts = results.costs?.energy?.variant(EnergyCostVat.EXCLUDING_VAT)
+        val electricityCosts = energyCosts?.carriers?.single()
+        assertEquals("ELECTRICITY", electricityCosts?.carrier)
+        assertEquals(listOf(7.0), electricityCosts?.amounts?.monthlyImportCosts_eur?.toList())
+        assertEquals(listOf(2.0), electricityCosts?.amounts?.monthlyExportRevenue_eur?.toList())
+        assertEquals(listOf(5.0), electricityCosts?.amounts?.monthlyNetCosts_eur?.toList())
+        assertEquals(7.0, electricityCosts?.amounts?.importCosts?.scenario_eur)
+        assertEquals(9.0, electricityCosts?.amounts?.importCosts?.currentSituation_eur)
+        assertEquals(-2.0, electricityCosts?.amounts?.importCosts?.change_eur)
+        assertEquals(true, electricityCosts?.amounts?.importCosts?.changeIsFavourable)
+        assertEquals(5.0, energyCosts?.allCarriers?.netCosts?.scenario_eur)
         assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
         assertEquals(listOf(1.0, 2.0), results.summerWeek.flows.single().series_kW.toList())
         assertEquals("pvProductionElectric_kW", results.summerWeek.flows.single().category)
@@ -333,7 +355,7 @@ class ResultsDataMapperTest {
         assertEquals(listOf(25.0, 25.0), results.costs?.connection?.monthlyTransport_eur?.toList())
         assertEquals(1010.0, results.costs?.total?.total_eurpyr)
         // and the two blocks every scope has are still there beside them
-        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
+        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.amounts?.importCosts?.scenario_eur)
         assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
     }
 
@@ -348,6 +370,7 @@ class ResultsDataMapperTest {
         assertInstanceOf(ResultsScope.ModelScope::class.java, results.scope)
         assertNull(results.costs?.connection)
         assertNull(results.costs?.total)
+        assertEquals(CurrentSituation.NOT_KEPT, results.costs?.currentSituation)
     }
 
     @Test
