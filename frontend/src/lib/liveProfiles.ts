@@ -583,14 +583,10 @@ export function liveBalanceOption(
 ) {
     const net = points.bands.find((band) => band.side === "net")
     const { from, to } = indicesIn(points, frame)
-    const firstStep = Math.round(points.startHour / points.stepH)
-    const atTheirSteps: number[] = []
-    atTheirSteps.length = firstStep
     const option = windowBalanceOption(
-        atTheirSteps.concat(net?.values_kW ?? []),
+        (net?.values_kW ?? []).slice(from, to + 1),
+        points.startHour + from * points.stepH,
         points.stepH,
-        firstStep + from,
-        to - from + 1,
         caps,
     )
     return {
