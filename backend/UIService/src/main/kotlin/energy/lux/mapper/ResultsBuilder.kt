@@ -32,15 +32,12 @@ class ResultsBuilder {
 
     fun timeParametersDto(energyModel: EnergyModel): TimeParametersDto {
         val timeParameters = energyModel.p_timeParameters ?: return TimeParametersDto()
-        val timeStep_h = timeParameters.timeStep_h
-        val runStartTime_h = timeParameters.runStartTime_h
-        val runEndTime_h = timeParameters.runEndTime_h
-        val steps = if (timeStep_h > 0) Math.round((runEndTime_h - runStartTime_h) / timeStep_h).toInt() else 0
+
         return TimeParametersDto(
-            timeStep_h = finiteOrNull(timeStep_h),
-            runStartTime_h = finiteOrNull(runStartTime_h),
-            runEndTime_h = finiteOrNull(runEndTime_h),
-            steps = steps,
+            timeStep_h = finiteOrNull(timeParameters.timeStep_h),
+            runStartTime_h = finiteOrNull(timeParameters.runStartTime_h),
+            runEndTime_h = finiteOrNull(timeParameters.runEndTime_h),
+            steps = timeParameters.numberOfTimeSteps,
             startYear = timeParameters.startYear,
         )
     }

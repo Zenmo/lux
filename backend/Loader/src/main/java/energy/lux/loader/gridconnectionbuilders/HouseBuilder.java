@@ -196,9 +196,8 @@ public class HouseBuilder {
         GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
-                electricityDemand_kwhpa = random.uniform(
-                        avgc_data.avgHouseElectricityConsumption_kWh_yr() - avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa(),
-                        avgc_data.avgHouseElectricityConsumption_kWh_yr() + avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa());
+                double electricityOffset_kWhpa = Math.min(avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa(), avgc_data.avgHouseElectricityConsumption_kWh_yr());
+                electricityDemand_kwhpa = random.uniform(avgc_data.avgHouseElectricityConsumption_kWh_yr() - electricityOffset_kWhpa, avgc_data.avgHouseElectricityConsumption_kWh_yr() + electricityOffset_kWhpa);
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
         }
@@ -308,9 +307,8 @@ public class HouseBuilder {
         if (gasDemand_m3pa != null) {
             annualNaturalGasConsumption_kwhpa = gasDemand_m3pa * avgc_data.gas_kWhpm3();
         } else {
-            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.avgHouseGasConsumption_m3_yr() - avgc_data.maxAvgHouseGasConsumptionOffset_m3pa(),
-                    avgc_data.avgHouseGasConsumption_m3_yr() + avgc_data.maxAvgHouseGasConsumptionOffset_m3pa())
-                    * avgc_data.gas_kWhpm3();
+            double gasOffset_m3pa = Math.min(avgc_data.maxAvgHouseGasConsumptionOffset_m3pa(), avgc_data.avgHouseGasConsumption_m3_yr());
+            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.avgHouseGasConsumption_m3_yr() - gasOffset_m3pa, avgc_data.avgHouseGasConsumption_m3_yr() + gasOffset_m3pa) * avgc_data.gas_kWhpm3();
         }
 
         double spaceHeatingDemand_kwhpa;
