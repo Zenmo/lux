@@ -10,29 +10,50 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public class SerializedScenario implements I_Scenario{
-
+public class SerializedScenario implements I_Scenario {
     private final UUID scenarioUUID;
     private final String scenarioNameDutch;
     private final String scenarioNameEnglish;
     private final String scenarioInfoDutch;
     private final String scenarioInfoEnglish;
-
     private final String serializedEngineJSON;
 
     //Default constructor
-    public SerializedScenario(String scenarioNameDutch, String scenarioNameEnglish, String scenarioInfoDutch, String scenarioInfoEnglish, String serializedEngineJSON){
-        this(UUID.randomUUID(), scenarioNameDutch, scenarioNameEnglish, scenarioInfoDutch, scenarioInfoEnglish, serializedEngineJSON);
+    public SerializedScenario(
+            String scenarioNameDutch,
+            String scenarioNameEnglish,
+            String scenarioInfoDutch,
+            String scenarioInfoEnglish,
+            String serializedEngineJSON
+    ) {
+        this(
+                UUID.randomUUID(),
+                scenarioNameDutch,
+                scenarioNameEnglish,
+                scenarioInfoDutch,
+                scenarioInfoEnglish,
+                serializedEngineJSON
+        );
     }
 
-    public SerializedScenario(UUID scenarioUUID, String scenarioNameDutch, String scenarioNameEnglish, String scenarioInfoDutch, String scenarioInfoEnglish, String serializedEngineJSON){
-        if(scenarioUUID == null){
+    public SerializedScenario(
+            UUID scenarioUUID,
+            String scenarioNameDutch,
+            String scenarioNameEnglish,
+            String scenarioInfoDutch,
+            String scenarioInfoEnglish,
+            String serializedEngineJSON
+    ) {
+        if (scenarioUUID == null) {
             throw new RuntimeException("Can not create a scenario without an UUID.");
         }
-        if(scenarioNameDutch == null || scenarioNameDutch.isEmpty() || scenarioNameEnglish == null || scenarioNameEnglish.isEmpty()){
+        if (scenarioNameDutch == null
+                || scenarioNameDutch.isEmpty()
+                || scenarioNameEnglish == null
+                || scenarioNameEnglish.isEmpty()) {
             throw new RuntimeException("Can not create a scenario without specifying the name (in both NL and EN).");
         }
-        if(serializedEngineJSON == null || serializedEngineJSON.isEmpty()){
+        if (serializedEngineJSON == null || serializedEngineJSON.isEmpty()) {
             throw new RuntimeException("Can not create a serialized scenario without passing the serialized Engine.");
         }
         this.scenarioUUID = scenarioUUID;
@@ -43,21 +64,24 @@ public class SerializedScenario implements I_Scenario{
         this.serializedEngineJSON = serializedEngineJSON;
     }
 
-
-    public UUID getScenarioUUID(){
+    public UUID getScenarioUUID() {
         return scenarioUUID;
     }
-    public String getScenarioNameDutch(){
+
+    public String getScenarioNameDutch() {
         return scenarioNameDutch;
     }
-    public String getScenarioNameEnglish(){
+
+    public String getScenarioNameEnglish() {
         return scenarioNameEnglish;
     }
+
     //Get Additional information for scenario radio button
-    public String getScenarioInfoDutch(){
+    public String getScenarioInfoDutch() {
         return scenarioInfoDutch;
     }
-    public String getScenarioInfoEnglish(){
+
+    public String getScenarioInfoEnglish() {
         return scenarioInfoEnglish;
     }
 
@@ -106,8 +130,7 @@ public class SerializedScenario implements I_Scenario{
             return;
         }
         // The same coop on the new model, so it keeps the id the interface knows it by.
-        deserialized.f_addEnergyCoop(
-                members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID, previousCoop.p_uid);
+        deserialized.f_addEnergyCoop(members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID, previousCoop.p_uid);
     }
 
     /**
@@ -120,6 +143,10 @@ public class SerializedScenario implements I_Scenario{
      * does not carry — one drawn after the load, say — is simply not matched. The references are shared rather
      * than copied, which is safe: a run replaces {@code v_rapidRunData} with a fresh object instead of writing
      * into the old one, and the model handed in here is on its way out.
+     *
+     * <p>Results remember whose results they are. Handed over unchanged, they would still name the connection
+     * of the old model, and through it keep the whole old model in memory: one more model for every scenario
+     * picked. So the results are made to belong to the new model first.
      */
     private static void f_carryRapidRunDataOver(EnergyModel previousModel, EnergyModel deserialized) {
         Map<String, GridConnection> previousByUid = new HashMap<>();
@@ -132,9 +159,18 @@ public class SerializedScenario implements I_Scenario{
                 continue;
             }
             GC.v_rapidRunData = previousGC.v_rapidRunData;
+            if (GC.v_rapidRunData != null) {
+                GC.v_rapidRunData.setParentAgent(GC);
+            }
+
             GC.v_originalRapidRunData = previousGC.v_originalRapidRunData;
+            if (GC.v_originalRapidRunData != null) {
+                GC.v_originalRapidRunData.setParentAgent(GC);
+            }
         }
         deserialized.v_rapidRunData = previousModel.v_rapidRunData;
+        if (deserialized.v_rapidRunData != null) {
+            deserialized.v_rapidRunData.setParentAgent(deserialized);
+        }
     }
-
 }

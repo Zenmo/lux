@@ -38,6 +38,11 @@ const PATHS: Readonly<Record<string, string>> = {
     "cal-month":
         '<rect x="3.4" y="4.6" width="17.2" height="16" rx="2"/><path d="M3.4 9.2h17.2M8 2.6v4M16 2.6v4"/><rect x="6" y="12" width="12" height="4.6" rx="1" fill="currentColor" stroke="none"/>',
     pie: '<circle cx="12" cy="12" r="8.6"/><path d="M12 12V3.4"/><path d="m12 12 6.4 5.8"/>',
+    // A percent sign with a minus or a plus: amounts without or with VAT.
+    "vat-excl":
+        '<path d="M15.4 8.6 4.6 19.4"/><circle cx="6.2" cy="10.2" r="2.3"/><circle cx="13.8" cy="17.8" r="2.3"/><path d="M16.6 5h4.8"/>',
+    "vat-incl":
+        '<path d="M15.4 8.6 4.6 19.4"/><circle cx="6.2" cy="10.2" r="2.3"/><circle cx="13.8" cy="17.8" r="2.3"/><path d="M16.6 5h4.8M19 2.6v4.8"/>',
 
     "bolt-circle":
         '<circle cx="12" cy="12" r="8.8"/><path fill="currentColor" stroke="none" d="M13 6 8.8 12.9h2.9l-.6 5.1 4.3-6.6h-3L13 6Z"/>',

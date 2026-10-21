@@ -28,6 +28,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.ktor.client.core)
+                implementation(libs.kotlinx.coroutines.core)
             }
         }
         commonTest.dependencies {
@@ -38,6 +39,7 @@ kotlin {
         }
         jsMain.dependencies {
             implementation(libs.ktor.client.js)
+            implementation(libs.wrappers.browser)
         }
     }
 }

@@ -13,6 +13,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.charts.Co2Chart
+import energy.lux.uiservices.charts.EnergyCostsChart
 import energy.lux.uiservices.charts.LoadDurationCurveChart
 import energy.lux.uiservices.charts.NetLoadHeatmapChart
 import energy.lux.uiservices.charts.ProfilesChart
@@ -192,25 +193,59 @@ class ResultsBuilder {
     fun nodeCo2Dto(energyModel: EnergyModel, gridNode: GridNode): Co2Dto? =
         Co2Chart.ofGridNode(energyModel, gridNode)
 
-    fun modelCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto {
+    /**
+     * What the cost charts of a connection compare with: its current situation, as the model keeps it for a
+     * company that delivered its own data. While the scenario still is that current situation there is
+     * nothing to compare.
+     */
+    fun currentSituationOf(gridConnection: GridConnection): Pair<CurrentSituation, J_RapidRunData?> {
+        val currentSituation = gridConnection.v_originalRapidRunData ?: return CurrentSituation.NOT_KEPT to null
+        return if (currentSituation === gridConnection.v_rapidRunData) {
+            CurrentSituation.SAME_AS_SCENARIO to null
+        } else {
+            CurrentSituation.COMPARED to currentSituation
+        }
+    }
+
+    /**
+     * What the cost charts of a group compare with. A group has a current situation when every member has
+     * one, and it is the same as the scenario as long as that goes for every member.
+     */
+    fun currentSituationOf(coop: EnergyCoop, members: List<GridConnection>): Pair<CurrentSituation, J_RapidRunData?> {
+        val currentSituation = coop.v_originalRapidRunData ?: return CurrentSituation.NOT_KEPT to null
+        val unchanged = members.filter { it.v_isActive }.all { it.v_originalRapidRunData === it.v_rapidRunData }
+        return if (unchanged) CurrentSituation.SAME_AS_SCENARIO to null else CurrentSituation.COMPARED to currentSituation
+    }
+
+    fun modelCostsDto(
+        energyModel: EnergyModel,
+        rapidRunData: J_RapidRunData,
+        comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+    ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
-            energy = energyCostsDto(energyModel, rapidRunData),
+            currentSituation = comparison.first,
+            energy = energyCostsDto(energyModel, rapidRunData, comparison.second),
             capexOpex = capexOpexDto(energyModel, rapidRunData),
             connection = null,
             total = null,
         )
     }
 
-    fun gcCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto {
+    fun gcCostsDto(
+        energyModel: EnergyModel,
+        rapidRunData: J_RapidRunData,
+        comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+    ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
-        val energy = energyCostsDto(energyModel, rapidRunData)
+        val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
         val capexOpex = capexOpexDto(energyModel, rapidRunData)
         val connection = connectionCostsDto(energyModel, rapidRunData)
-        val total = totalCostsDto(energyModel, rapidRunData, connection)
+        val total = totalCostsDto(energyModel, rapidRunData, connection, energy)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
+            currentSituation = comparison.first,
             energy = energy,
             capexOpex = capexOpex,
             connection = connection,
@@ -218,28 +253,8 @@ class ResultsBuilder {
         )
     }
 
-    fun energyCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): EnergyCostsDto {
-        val carrierDtos = mutableListOf<EnergyCostCarrierDto>()
-        for (carrier in RapidRunSerializer.EC_ORDER) {
-            if (!rapidRunData.activeEnergyCarriers.contains(carrier)) continue
-            if (carrier == OL_EnergyCarriers.HEAT && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue
-            val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(carrier) ?: continue
-            val balanceSeries = accumulator.timeSeries_kW
-            val resolution_h = accumulator.signalResolution_h
-            val importCosts = RapidRunSerializer.f_calculateMonthlyEnergyImportCosts_eur(energyModel, balanceSeries, resolution_h, carrier)
-            val exportRevenue = RapidRunSerializer.f_calculateMonthlyEnergyExportRevenue_eur(energyModel, balanceSeries, resolution_h, carrier)
-            carrierDtos.add(
-                EnergyCostCarrierDto(
-                    carrier = carrier.toString(),
-                    monthlyImport_eur = importCosts.toList(),
-                    monthlyExport_eur = exportRevenue.toList(),
-                    totalImport_eur = finiteOrNull(LUXMath.sumArray(importCosts)),
-                    totalExport_eur = finiteOrNull(LUXMath.sumArray(exportRevenue)),
-                )
-            )
-        }
-        return EnergyCostsDto(carrierDtos)
-    }
+    fun energyCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): EnergyCosts =
+        EnergyCostsChart.of(energyModel, rapidRunData, currentSituation)
 
     fun capexOpexDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): CapexOpexDto {
         val assetDtos = mutableListOf<CapexOpexAssetDto>()
@@ -304,22 +319,14 @@ class ResultsBuilder {
         )
     }
 
-    fun totalCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, connection: ConnectionCostsDto?): TotalCostsDto? {
+    fun totalCostsDto(
+        energyModel: EnergyModel,
+        rapidRunData: J_RapidRunData,
+        connection: ConnectionCostsDto?,
+        energy: EnergyCosts,
+    ): TotalCostsDto? {
         if (connection == null || connection.total_eur == null) return null
-        val monthlyImport_eur = DoubleArray(12)
-        val monthlyExport_eur = DoubleArray(12)
-        for (carrier in rapidRunData.activeEnergyCarriers) {
-            if (carrier == OL_EnergyCarriers.HEAT && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue
-            val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(carrier) ?: continue
-            val importCosts = RapidRunSerializer.f_calculateMonthlyEnergyImportCosts_eur(energyModel, accumulator.timeSeries_kW, accumulator.signalResolution_h, carrier)
-            val exportRevenue = RapidRunSerializer.f_calculateMonthlyEnergyExportRevenue_eur(energyModel, accumulator.timeSeries_kW, accumulator.signalResolution_h, carrier)
-            for (monthIndex in 0 until 12) {
-                monthlyImport_eur[monthIndex] += importCosts[monthIndex]
-                monthlyExport_eur[monthIndex] += exportRevenue[monthIndex]
-            }
-        }
-        var energy_eurpyr = 0.0
-        for (monthIndex in 0 until 12) energy_eurpyr += (monthlyImport_eur[monthIndex] - monthlyExport_eur[monthIndex])
+        val energy_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         var capexOpex_eurpyr = 0.0
         val economicData = energyModel.avgc_data.economicAVGC()
         for (assetType in RapidRunSerializer.ASSET_ORDER) {

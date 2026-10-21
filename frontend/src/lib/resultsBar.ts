@@ -99,6 +99,8 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
         labelKey: "ehub.nfato.direction.teruglevering",
         icon: "peak-day-low",
     },
+    exclVat: { id: "exclVat", labelKey: "rc.view.exclVat", icon: "vat-excl" },
+    inclVat: { id: "inclVat", labelKey: "rc.view.inclVat", icon: "vat-incl" },
 }
 
 /**
@@ -265,6 +267,9 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
         // The two directions of a group contract.
         case "gto":
             return optsFromIds(["afname", "teruglevering"], VIEW_OPTS)
+        // The amounts without or with VAT. The chart opens on the first.
+        case "energyCosts":
+            return optsFromIds(["exclVat", "inclVat"], VIEW_OPTS)
         default:
             return []
     }

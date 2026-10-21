@@ -174,7 +174,7 @@ export const CHARTS: readonly ChartDef[] = [
 /** Which charts each mode offers, in the order the menu shows them. */
 export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
-    economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
+    economic: ["energyCosts", "connectionCosts", "capexOpex", "totalCosts"],
     sustainability: ["co2"],
 } as const
 

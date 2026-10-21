@@ -201,7 +201,7 @@ data class ResultsKpis(
     val energyBalanceClosure_MWh: Double? = null,
 )
 
-/** The energy carriers, in the order the charts list them. */
+/** The energy carriers, with the names of `OL_EnergyCarriers` and in the order the charts list them. */
 @JsExport
 @Serializable
 enum class EnergyCarrier {
@@ -220,7 +220,10 @@ enum class AssetFlowSide {
     PRODUCTION,
 }
 
-/** The devices whose flows the model keeps, with the side and the carrier of each flow. */
+/**
+ * The devices whose flows the model keeps, with the side and the carrier of each flow. The names are those of
+ * `OL_AssetFlowCategories`. A live series of a device is not split by carrier or direction.
+ */
 @JsExport
 @Serializable
 enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier) {
@@ -637,22 +640,123 @@ data class Co2Totals(
     val total_kg: Double? = null,
 )
 
-/** ChartEnergyCosts — one carrier's monthly import cost / export revenue and the year totals, in euro. */
+@JsExport
+@Serializable
+enum class EnergyCostVat {
+    EXCLUDING_VAT,
+    INCLUDING_VAT,
+}
+
+@JsExport
+@Serializable
+enum class CurrentSituation {
+    NOT_KEPT,
+    SAME_AS_SCENARIO,
+    COMPARED,
+}
+
+/**
+ * An amount of the scenario next to the same amount of the current situation. It is not sent: the cost types
+ * make it from what they hold. [higherIsBetter] is null for an amount whose change is neither good nor bad.
+ */
+@JsExport
+class ComparedAmount(
+    val scenario_eur: Double?,
+    val currentSituation_eur: Double?,
+    private val higherIsBetter: Boolean?,
+) {
+    val change_eur: Double?
+        get() = if (scenario_eur == null || currentSituation_eur == null) null else scenario_eur - currentSituation_eur
+
+    val changeIsFavourable: Boolean?
+        get() {
+            val change = change_eur
+            return if (change == null || change == 0.0 || higherIsBetter == null) null else (change > 0) == higherIsBetter
+        }
+}
+
+@JsExport
+@Serializable
+data class EnergyCostAmounts(
+    val monthlyImportCosts_eur: Array<Double> = emptyArray(),
+    val monthlyExportRevenue_eur: Array<Double> = emptyArray(),
+    val currentSituationImportCosts_eur: Double? = null,
+    val currentSituationExportRevenue_eur: Double? = null,
+) {
+    // The net costs and the year amounts follow from the months, so they are worked out where they are read.
+    val monthlyNetCosts_eur: Array<Double>
+        get() = Array(monthlyImportCosts_eur.size) { month -> monthlyImportCosts_eur[month] - monthlyExportRevenue_eur[month] }
+
+    val importCosts: ComparedAmount
+        get() = ComparedAmount(monthlyImportCosts_eur.sum(), currentSituationImportCosts_eur, higherIsBetter = false)
+
+    val exportRevenue: ComparedAmount
+        get() = ComparedAmount(monthlyExportRevenue_eur.sum(), currentSituationExportRevenue_eur, higherIsBetter = true)
+
+    val netCosts: ComparedAmount
+        get() = ComparedAmount(
+            monthlyNetCosts_eur.sum(),
+            if (currentSituationImportCosts_eur == null || currentSituationExportRevenue_eur == null) {
+                null
+            } else {
+                currentSituationImportCosts_eur - currentSituationExportRevenue_eur
+            },
+            higherIsBetter = false,
+        )
+
+    /** The same amounts with btw on the costs. Revenue carries no btw. */
+    internal fun withVat(vat_fr: Double): EnergyCostAmounts = EnergyCostAmounts(
+        monthlyImportCosts_eur.map { it * (1 + vat_fr) }.toTypedArray(),
+        monthlyExportRevenue_eur,
+        currentSituationImportCosts_eur?.let { it * (1 + vat_fr) },
+        currentSituationExportRevenue_eur,
+    )
+}
+
 @JsExport
 @Serializable
 data class EnergyCostCarrier(
     val carrier: String = "",
-    val monthlyImport_eur: Array<Double>? = null,
-    val monthlyExport_eur: Array<Double>? = null,
-    val totalImport_eur: Double? = null,
-    val totalExport_eur: Double? = null,
+    val amounts: EnergyCostAmounts = EnergyCostAmounts(),
 )
 
+/** The carriers of the energy costs chart without or with btw. Not sent: [EnergyCosts.variant] makes it. */
+@JsExport
+class EnergyCostVariant(
+    val vat: EnergyCostVat,
+    val carriers: Array<EnergyCostCarrier>,
+) {
+    /** All carriers together: their months added up, and the same for the current situation when there is one. */
+    val allCarriers: EnergyCostAmounts
+        get() {
+            val months = carriers.maxOfOrNull { it.amounts.monthlyImportCosts_eur.size } ?: 0
+            val currentImports = carriers.mapNotNull { it.amounts.currentSituationImportCosts_eur }
+            val currentExports = carriers.mapNotNull { it.amounts.currentSituationExportRevenue_eur }
+            return EnergyCostAmounts(
+                Array(months) { month -> carriers.sumOf { it.amounts.monthlyImportCosts_eur[month] } },
+                Array(months) { month -> carriers.sumOf { it.amounts.monthlyExportRevenue_eur[month] } },
+                if (currentImports.isEmpty()) null else currentImports.sum(),
+                if (currentExports.isEmpty()) null else currentExports.sum(),
+            )
+        }
+}
+
+/** The amounts are sent without btw. The variant with btw is worked out here from the rate. */
 @JsExport
 @Serializable
 data class EnergyCosts(
+    val vat_fr: Double = 0.0,
     val carriers: Array<EnergyCostCarrier> = emptyArray(),
-)
+) {
+    fun variant(vat: EnergyCostVat): EnergyCostVariant = EnergyCostVariant(
+        vat,
+        if (vat == EnergyCostVat.INCLUDING_VAT) {
+            carriers.map { EnergyCostCarrier(it.carrier, it.amounts.withVat(vat_fr)) }.toTypedArray()
+        } else {
+            carriers
+        },
+    )
+}
 
 /** ChartCAPEXAndOPEX — one active asset type with its catalogue lifetime and yearly CAPEX/OPEX. */
 @JsExport
@@ -707,6 +811,7 @@ data class TotalCosts(
 @Serializable
 data class Costs(
     val tariffsAvailable: Boolean = false,
+    val currentSituation: CurrentSituation = CurrentSituation.NOT_KEPT,
     val energy: EnergyCosts? = null,
     val capexOpex: CapexOpex? = null,
     val connection: ConnectionCosts? = null,
