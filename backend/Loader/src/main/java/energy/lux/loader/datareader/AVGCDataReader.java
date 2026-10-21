@@ -38,9 +38,9 @@ public class AVGCDataReader {
         avgcData.defaultPVOrientation(getEnum(avgc, OL_PVOrientation.class, "defaultPVOrientation"));
         avgcData.avgUtilityConnectionCapacity_kW(getDouble(avgc, "avgUtilityConnectionCapacity_kW"));
         avgcData.avgHouseConnectionCapacity_kW(getDouble(avgc, "avgHouseConnectionCapacity_kW"));
-        avgcData.avgHouseElectricityConsumption_kWh_yr(getDouble(avgc, "avgHouseElectricityConsumption_kWh_yr"));
+        avgcData.avgHouseElectricityConsumption_kWh_yr(project.avg_electricity_consumption_house_kWh_p_yr() != null ? project.avg_electricity_consumption_house_kWh_p_yr() : getDouble(avgc, "avgHouseElectricityConsumption_kWh_yr"));
         avgcData.maxAvgHouseElectricityConsumptionOffset_kWhpa(getDouble(avgc, "maxAvgHouseElectricityConsumptionOffset_kWhpa"));
-        avgcData.avgNrOfCarsPerHouse(getDouble(avgc, "avgNrOfCarsPerHouse"));
+        avgcData.avgNrOfCarsPerHouse(project.avg_number_of_cars_per_house() != null ? project.avg_number_of_cars_per_house() : getDouble(avgc, "avgNrOfCarsPerHouse"));
         avgcData.ratioEVHousePersonalCars(getDouble(avgc, "ratioEVHousePersonalCars"));
         avgcData.avgAnnualTravelDistanceSecondVSFirstCar_fr(0.6);
         avgcData.avgHousePVInstallationPower_kWp(getDouble(avgc, "avgHousePVInstallationPower_kWp"));
@@ -79,7 +79,7 @@ public class AVGCDataReader {
         avgcData.avgCompanyElectricityConsumption_kWhpm2(getDouble(avgc, "avgCompanyElectricityConsumption_kWhpm2"));
         avgcData.avgCompanyGasConsumption_m3pm2(getDouble(avgc, "avgCompanyGasConsumption_m3pm2"));
         avgcData.avgHouseCookingMethod(getEnum(avgc, OL_HouseholdCookingMethod.class, "avgHouseCookingMethod"));
-        avgcData.avgHouseGasConsumption_m3_yr(getDouble(avgc, "avgHouseGasConsumption_m3_yr"));
+        avgcData.avgHouseGasConsumption_m3_yr(project.avg_gas_consumption_house_m3_p_yr() != null ? project.avg_gas_consumption_house_m3_p_yr() : getDouble(avgc, "avgHouseGasConsumption_m3_yr"));
         avgcData.maxAvgHouseGasConsumptionOffset_m3pa(getDouble(avgc, "maxAvgHouseGasConsumptionOffset_m3pa"));
         avgcData.avgSpaceHeatingTotalGasConsumptionShare_fr(getDouble(avgc, "avgSpaceHeatingTotalGasConsumptionShare_fr"));
         avgcData.avgCookingTotalGasConsumptionShare_fr(getDouble(avgc, "avgCookingTotalGasConsumptionShare_fr"));
