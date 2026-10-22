@@ -27,17 +27,14 @@
         sunClock,
         setTimeStep,
         setLiveDataset,
-        refreshLiveState,
         play,
     } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
-        createValuesRequest,
         type AssetDataResponse,
         type BuildingAssetData,
         type BuildingSummary,
         type CapacitySharingPostResponse,
-        type CatalogResponse,
         type CustomGcResponse,
         type Dataset,
         type GeoConnection,
@@ -45,9 +42,9 @@
         type GridConnectionSummary,
         type GridNodeSummary,
         type ResultsData,
-        type ValuesAppliedResponse,
     } from "lux-shared"
     import { client } from "./client.js"
+    import { TopState } from "./state/topState.svelte.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
     import { t, tf, type LabelKey } from "./i18n/labels"
@@ -257,24 +254,35 @@
         feeders: false,
     })
     let feederLevel = $state<"LV" | "MS" | "HV">("LV") // which level to show
-    let catalog = $state<CatalogResponse | null>(null) // slider catalog
-    // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
-    // switch's fetch resolves. Lets the template hold back a project's inputTabs override until the catalog
-    // it reads sliders from actually matches (issue #258: applying it against the previous dataset's catalog
-    // mid-switch logged false "not found" errors for ids that only exist on the new one).
-    let catalogDataset = $state<string | null>(null)
-    let sliderValues = $state<Record<string, number>>({}) // id -> current value (drives the controls)
-    // The scenario the session is on: seeded from every catalog read and updated from the standings the
-    // engine reports (null = Custom). Kept beside the catalog rather than written back into it: the DTO is
-    // read-only.
-    let scenarioUUID = $state<string | null>(null)
-    // Model-derived slider bounds (`POST /values?recompute=false` ranges), by slider id. Cleared whenever a
-    // fresh catalog arrives, since that carries the bounds the engine starts from.
-    let sliderRanges = $state<Record<string, [number, number]>>({})
     let loading = $state(true)
-    let busy = $state(false) // a recompute is in flight
-    let loadingScenario = $state(false) // `busy` is replacing the model with a scenario, not running it
     let error = $state<string | null>(null)
+
+    /** A connection the last year run did not cover has a row without year numbers. */
+    const hasNoYearNumbers = (row: GridConnectionSummary) =>
+        row.import_MWh == null
+        && row.export_MWh == null
+        && row.consumed_MWh == null
+        && row.produced_MWh == null
+    const connectionAwaitsRun = $derived(
+        (data?.gridConnections ?? []).some(hasNoYearNumbers),
+    )
+
+    const topState = new TopState({
+        getDataset: () => dataset,
+        hasConnectionAwaitingRun: () => connectionAwaitsRun,
+        onResultsUpdated: (freshResults) => {
+            data = freshResults
+        },
+        onGeoUpdated: (freshGeo) => {
+            geo = freshGeo
+        },
+        onRereadCustomGcSettings: () => {
+            rereadCustomGcSettings()
+        },
+        onError: (message) => {
+            error = message
+        },
+    })
 
     const MODEL_SCOPE: LuxScope = { kind: "model" }
     /**
@@ -317,7 +325,7 @@
     setLuxContext(() => ({
         dataset,
         scope: scopeOnScreen(),
-        sliderValues,
+        sliderValues: topState.inputTabs.sliderValues,
         results,
     }))
 
@@ -424,7 +432,9 @@
         const datasetId = dataset
         const [freshGeo, freshCatalog] = await Promise.all([
             client.fetchGeo(datasetId).catch(() => null),
-            client.fetchCatalog(datasetId, coopId).catch(() => null),
+            client
+                .fetchCatalog(datasetId, topState.inputTabs.coopId)
+                .catch(() => null),
         ])
         if (datasetId !== dataset) {
             return
@@ -433,14 +443,12 @@
             geo = freshGeo
         }
         if (freshCatalog) {
-            catalog = freshCatalog
-            catalogDataset = datasetId
-            scenarioUUID = freshCatalog.scenarioUUID ?? null
-            sliderRanges = {}
-            sliderValues = {
-                ...initSliderValues(freshCatalog),
-                ...stagedValues,
-            }
+            topState.applyCatalog(
+                freshCatalog,
+                datasetId,
+                topState.inputTabs.coopId,
+                { preserveStaged: true },
+            )
         }
     }
 
@@ -617,9 +625,7 @@
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
-    const resultsReady = $derived(
-        !!data && data.gridConnections.length > 0,
-    )
+    const resultsReady = $derived(!!data && data.gridConnections.length > 0)
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
@@ -687,12 +693,6 @@
         }
         return rows
     })
-    /** A connection the last year run did not cover has a row without year numbers. */
-    const hasNoYearNumbers = (row: GridConnectionSummary) =>
-        row.import_MWh == null
-        && row.export_MWh == null
-        && row.consumed_MWh == null
-        && row.produced_MWh == null
     // The connections the model holds right now. The map is read again after every change, so it knows a
     // connection before the year has been run for it; the results rows above only follow after a run.
     const mapConns = $derived.by(() => {
@@ -1627,36 +1627,6 @@
         })),
     )
 
-    // ── Which connections the sliders address ─────────────────────────────────────────────────────────────
-    // There is ONE set of sliders (#155). While a hub stands, the same rail addresses its members instead of
-    // every connection in the dataset — which is what `UI_EnergyHub` does in the source by handing its
-    // dashboard the hub's coop where the main screen hands it the model. So this is not a second catalogue
-    // and not a second value buffer: it is a flag on the three calls that read and write them.
-    //
-    // It tracks the DOCUMENT the rail is holding rather than the hub's phase, because the two can differ for
-    // as long as one read is in flight — reconfiguring an active hub goes back to SELECTING while its tabs
-    // are still on screen, and a value written then is still the hub's.
-    let coopId = $state<string | null>(null)
-
-    /**
-     * Re-read the rail for a scope, and drop whatever was staged for the previous one.
-     *
-     * Crossing between the area and a hub is the one moment the SAME slider id means a different set of
-     * connections, so an edit that has not reached the model yet cannot be carried across: it was aimed at
-     * the connections that were on screen when it was made. [coop] is the hub's coop id, or null for the
-     * whole area.
-     */
-    async function readCatalogForScope(coop: string | null) {
-        const fresh = await client.fetchCatalog(dataset, coop)
-        catalog = fresh
-        catalogDataset = dataset
-        scenarioUUID = fresh.scenarioUUID ?? null
-        sliderRanges = {}
-        coopId = coop
-        sliderValues = initSliderValues(fresh)
-        stagedValues = {}
-    }
-
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
     async function refreshCapacitySharing(seedControls = false) {
         try {
@@ -1761,7 +1731,7 @@
               }
             : null
         if (hub) {
-            await readCatalogForScope(hub.coopId ?? null)
+            await topState.readCatalogForScope(hub.coopId ?? null)
         }
     }
     // Back to selection, with the current members put back into the filter as a manual selection so the
@@ -1785,7 +1755,7 @@
         ehubState.tab = "HUB"
         // Back to the area: the same rail, asked about every connection again.
         client.clearEnergyHub(dataset).catch(() => {})
-        readCatalogForScope(null).catch(() => {})
+        topState.readCatalogForScope(null).catch(() => {})
         resetCapacitySharingSettings()
         filterOpen = false
         clearAllFilters()
@@ -1838,7 +1808,7 @@
             sending: ehubState.sendingGC,
         }
         ehubState.busy = true
-        busy = true
+        topState.busy = true
         try {
             const response = await client.createCapacitySharingContract(
                 dataset,
@@ -1853,7 +1823,7 @@
             ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
                 data = response.results
-                applyScenarioState(response.results)
+                topState.scenario.applyScenarioState(response.results)
             }
             resetCapacitySharingSettings()
             setUiMode(ehubState.phase === "ACTIVE" ? "EHUB" : "DEFAULT")
@@ -1865,14 +1835,14 @@
             }
         } finally {
             ehubState.busy = false
-            busy = false
+            topState.busy = false
         }
     }
 
     // Clears every active capacity-sharing contract.
     async function removeAllCapacitySharing() {
         ehubState.busy = true
-        busy = true
+        topState.busy = true
         try {
             const response = await client.clearCapacitySharingContracts(dataset)
             if (!response.ok) {
@@ -1884,7 +1854,7 @@
             ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
                 data = response.results
-                applyScenarioState(response.results)
+                topState.scenario.applyScenarioState(response.results)
             }
             if (scopeSel?.kind === "contract") {
                 scopeSel = null
@@ -1897,7 +1867,7 @@
             }
         } finally {
             ehubState.busy = false
-            busy = false
+            topState.busy = false
         }
     }
 
@@ -1999,21 +1969,23 @@
         if (!response.settings || response.settings.id === selectedGcId) {
             applyServerState(response)
         }
-        applyScenarioState(response)
-        markUnrun(unrunId)
+        topState.scenario.applyScenarioState(response)
+        topState.markUnrun(unrunId)
         const [freshGeo, freshCatalog] = await Promise.all([
             client.fetchGeo(dataset).catch(() => null),
-            client.fetchCatalog(dataset, coopId).catch(() => null),
+            client
+                .fetchCatalog(dataset, topState.inputTabs.coopId)
+                .catch(() => null),
         ])
         if (freshGeo) {
             geo = freshGeo
         }
         if (freshCatalog) {
-            catalog = freshCatalog
-            catalogDataset = dataset
-            scenarioUUID = freshCatalog.scenarioUUID ?? null
-            sliderRanges = {}
-            sliderValues = initSliderValues(freshCatalog)
+            topState.applyCatalog(
+                freshCatalog,
+                dataset,
+                topState.inputTabs.coopId,
+            )
         }
     }
 
@@ -2418,7 +2390,7 @@
     // history (not state) — so no effect loop. See `parseHash` for why the slider standings stay out of it.
     $effect(() => {
         const datasetId = dataset
-        const scenario = scenarioNameOf(scenarioUUID)
+        const scenario = topState.scenarioNameOf()
         if (!datasetId) {
             return
         }
@@ -2432,18 +2404,6 @@
             history.replaceState(null, "", newHash)
         }
     })
-
-    function initSliderValues(catalogData: CatalogResponse) {
-        const values: Record<string, number> = {}
-        for (const tab of catalogData.tabsArray) {
-            for (const group of tab.groupsArray) {
-                for (const slider of group.slidersArray) {
-                    values[slider.id] = slider.value
-                }
-            }
-        }
-        return values
-    }
 
     // Load a dataset from the engine (catalog + results).
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
@@ -2529,16 +2489,11 @@
             if (cancelled()) {
                 return
             }
-            catalog = catalogData
-            catalogDataset = datasetId
-            scenarioUUID = catalogData.scenarioUUID ?? null
-            sliderRanges = {}
-            coopId = null // a dataset load takes the session's hub down with it
+            topState.applyCatalog(catalogData, datasetId, null)
             // ...and its filter coop, which belongs to the session that just went away. Forgotten rather
             // than cleared: there is no coop left on the new model to clear.
             filterCoopId = null
             filterCoopIds = []
-            sliderValues = initSliderValues(catalogData)
             data = initialResults
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
             client
@@ -2581,7 +2536,7 @@
             if (
                 hashState?.scenario
                 && hashState.scenario
-                    !== scenarioNameOf(
+                    !== topState.scenarioNameOf(
                         catalogData.scenarioUUID ?? null,
                         catalogData,
                     )
@@ -2589,12 +2544,12 @@
                 // The hash carries the readable NAME; the engine is addressed by UUID, which is assigned per load,
                 // so it is resolved against the catalog that was just read rather than stored in the link.
                 const picked = catalogData.scenariosArray.find(
-                    (m) =>
-                        m.scenarioNameDutch === hashState.scenario
-                        || m.scenarioNameEnglish === hashState.scenario,
+                    (scenario) =>
+                        scenario.scenarioNameDutch === hashState.scenario
+                        || scenario.scenarioNameEnglish === hashState.scenario,
                 )
                 if (picked) {
-                    onScenarioPick(picked.scenarioUUID)
+                    topState.onScenarioPick(picked.scenarioUUID)
                 }
             }
             play()
@@ -2602,8 +2557,7 @@
             if (!cancelled()) {
                 error = errText(err)
                 data = null
-                catalog = null
-                catalogDataset = null
+                topState.inputTabs.clearCatalog()
             }
         } finally {
             if (!cancelled()) {
@@ -2713,47 +2667,10 @@
         return () => cancelAnimationFrame(frameId)
     })
 
-    // --- INPUTS. A value reaches the model the moment it is final — a slider on release, a checkbox or dropdown
-    // on change (`onSliderCommit`) — and the Calculate band only runs the year. `stagedValues` holds what has
-    // not reached the model: a slider while it is dragged. A scenario pick is applied at once as well, and
-    // throws away whatever is waiting here, see `onScenarioPick`.
-    let stagedValues = $state<Record<string, number>>({}) // sliderId -> value, waiting for the Calculate band
-    // The interface's Custom sentinel, or a scenario UUID while `onScenarioPick` applies it. A scenario
-    // that could not be applied stays staged, so the Calculate band sends it along with the run.
-    let stagedScenario = $state<string | null>(null)
-    const staged = $derived(
-        Object.keys(stagedValues).length + (stagedScenario ? 1 : 0),
-    )
-
-    // What the Calculate button counts, which is NOT `staged`. The button offers itself once something has
-    // changed that the on-screen picture hasn't been through a year run with. `staged` can't answer that —
-    // it counts edits that haven't reached the model yet, and a released slider reaches it at once
-    // (`onSliderCommit` applies it through the cheap no-recompute route and un-stages it in the same
-    // breath), so `staged` is back to 0 the instant you let go while the charts still show the old year.
-    // This set is the honest one: every edit goes in, and only a completed run empties it. Ids rather than
-    // a counter, so dragging the same slider four times still reads "1 change not simulated yet".
-    let unrunIds = $state(new Set<string>())
-    // After a reload that list starts empty, while the model may still hold a connection that was added or
-    // switched on without a year run. The results say so themselves, and that counts as one change.
-    const connectionAwaitsRun = $derived(
-        (data?.gridConnections ?? []).some(hasNoYearNumbers),
-    )
-    const unrun = $derived(Math.max(unrunIds.size, connectionAwaitsRun ? 1 : 0))
-    /** `id` is a slider id, or SCENARIO_EDIT for a scenario pick — one thing changed, one entry. */
-    const SCENARIO_EDIT = "(scenario)"
-    function markUnrun(id: string) {
-        if (unrunIds.has(id)) {
-            return
-        }
-        const next = new Set(unrunIds)
-        next.add(id)
-        unrunIds = next
-    }
-
     // The Calculate band is its own module under the header (components/calcbar/), fed `unrun`, `busy` and
-    // `runCalculation` directly rather than routed through ResultsPanel. The condition below picks the
+    // `triggerFullSimulation` directly rather than routed through ResultsPanel. The condition below picks the
     // screens it may appear on: the engine has answered, the first read has landed, and the right rail is
-    // showing the results column — every scope of it, a transformer included since issue #149, but not the
+    // showing the results column — every scope of it, a transformer included, but not the
     // company portal (which has its own calculate button). Whether it actually shows anything on those
     // screens is the module's own call, off `unrun` and its own states — a "done" state that outlives the
     // last unrun edit needs to survive past when this condition would otherwise take the module down.
@@ -2766,150 +2683,6 @@
             && !(companyAvailable && rightView === "company")
         ),
     )
-
-    // Track a slider locally while dragging; the engine is only called on release (oncommit), or a drag
-    // would restate the model dozens of times.
-    function onSliderInput(id: string, value: number) {
-        stagedValues = { ...stagedValues, [id]: value }
-        markUnrun(id)
-    }
-
-    // Every input kind ends here: a slider on release, a checkbox or dropdown on change. The engine applies the
-    // value and reports back the resulting standings — nothing here predicts or normalises, the controls take
-    // whatever the engine says. That matters for the vehicle mix specifically: moving the electric share
-    // makes the source convert vehicles, and which fuel yields (and whether the requested percentage is even
-    // reachable — a fleet counts whole vehicles) is the engine's call, not the UI's. The year itself is not
-    // recomputed here — that stays behind "Calculate", and until that's pressed the results column keeps
-    // showing its last computed picture.
-    let commitSeq = 0
-    async function onSliderCommit(id: string, value: number) {
-        if (!catalog || busy) {
-            return
-        }
-        // The value is about to reach the model, and leave the year behind: applyValues does not recompute.
-        // So the button has to stay on offer after the value lands, which is the whole reason `unrunIds`
-        // exists next to `stagedValues`. Marked here as well as on input: a checkbox or dropdown only comes
-        // through here, and a slider can be moved by keyboard or by a click on the track without a drag.
-        markUnrun(id)
-        const mine = ++commitSeq
-        try {
-            const response = await client.applyValuesRequest(
-                dataset,
-                createValuesRequest({
-                    scenarioUUID: null,
-                    values: { [id]: value },
-                    coopId,
-                }),
-            )
-            if (mine !== commitSeq) {
-                return
-            } // a later commit already landed; it wins
-            showStandings(response)
-            // The value is already applied in the model — resending it with the recompute would apply it
-            // again, and asking a fleet already at 80.4% for 80% moves it again.
-            const rest: Record<string, number> = { ...stagedValues }
-            delete rest[id]
-            stagedValues = rest
-            // A slider can switch connections on/off, and the engine drops a switched-off one from the grid
-            // topology — public EV chargers are the visible case (0% shows none, 100% shows all twenty).
-            // Re-read the map layer after every edit; /geo is a cheap static read (~16ms), so this is fine
-            // per slider.
-            client
-                .fetchGeo(dataset)
-                .then((geoData) => {
-                    if (geoData) {
-                        geo = geoData
-                    }
-                })
-                .catch(() => {})
-        } catch (err) {
-            error = errText(err)
-        }
-    }
-
-    /** Show the engine's own slider standings (`POST /values?recompute=false`) on the rail: the values it
-      holds, the ranges that move with the model, and the scenario the session is on. */
-    function showStandings(response: ValuesAppliedResponse) {
-        sliderValues = {
-            ...sliderValues,
-            ...Object.fromEntries(response.values.asJsReadonlyMapView()),
-        }
-        // Ranges derived from model state move with whatever just happened: every business switched to a
-        // heat pump is one less candidate for the other heat sliders, so their upper bound drops. Without
-        // this the slider could move past what the engine can actually reach.
-        const next: Record<string, [number, number]> = {}
-        for (const [id, range] of response.ranges.asJsReadonlyMapView()) {
-            const bounds = range.asJsReadonlyArrayView()
-            next[id] = [bounds[0], bounds[1]]
-        }
-        sliderRanges = next
-        applyScenarioState(response)
-    }
-
-    async function runCalculation() {
-        if (!catalog || busy) {
-            return
-        }
-        const body: { scenarioUUID?: string; values?: Record<string, number> } =
-            {}
-        if (stagedScenario && isServedScenario(stagedScenario)) {
-            body.scenarioUUID = stagedScenario
-        }
-        if (Object.keys(stagedValues).length > 0) {
-            body.values = stagedValues
-        }
-        busy = true
-        try {
-            // An empty body is a deliberate re-run: the values handler recomputes whatever the model holds.
-            await runYear(body)
-        } catch (err) {
-            error = errText(err)
-        } finally {
-            busy = false
-        }
-    }
-
-    /** The one POST /values that runs the year, and the reads that follow it. The caller holds `busy`. */
-    async function runYear(body: {
-        scenarioUUID?: string
-        values?: Record<string, number>
-    }) {
-        const response = await client.postValuesRequest(
-            dataset,
-            createValuesRequest({
-                scenarioUUID: body.scenarioUUID ?? null,
-                values: body.values ?? {},
-                coopId,
-            }),
-        )
-        data = response
-        // Both paths re-read the catalog, not just the scenario path: a manual edit can convert vehicles
-        // too (moving the electric slider of a class shifts that class's hydrogen/fossil sliders along
-        // with it), and the engine may not hit a requested percentage exactly (a fleet counts whole
-        // vehicles). Reading the standings back is the only way to show what the engine actually holds,
-        // rather than where the slider was released. The result carries its own `scenario` (e.g. "Custom"
-        // after a manual edit), so no separate assignment is needed here.
-        const catalogData = await client.fetchCatalog(dataset, coopId)
-        catalog = catalogData
-        catalogDataset = dataset
-        scenarioUUID = catalogData.scenarioUUID ?? null
-        sliderRanges = {}
-        sliderValues = initSliderValues(catalogData)
-        const freshGeo = await client.fetchGeo(dataset).catch(() => null) // scenario presets can turn chargers on/off
-        if (freshGeo) {
-            geo = freshGeo
-        }
-        if (body.scenarioUUID) {
-            refreshLiveState()
-            rereadCustomGcSettings()
-        }
-        stagedValues = {}
-        stagedScenario = null
-        // The picture on screen has now been through a year run with every edit made so far, so the button
-        // has nothing left to offer and takes itself off the screen. Only a COMPLETED run clears this: when the
-        // run throws, the caller's catch leaves it standing, which is right — a failed run has simulated nothing.
-        unrunIds = new Set()
-    }
 
     // Header height derives from LOGO_H, not fixed padding: the header uses py-0 so the tallest child
     // sets the height, giving 56px of logo + 1px border = 57px (vs 81px with 12px of padding above and
@@ -3049,155 +2822,6 @@
             headerWrap = nextWrap
         }
     }
-
-    /** Does the engine actually serve this pick? "Custom" does not come from the catalog and has nothing to
-      apply — it only means "the sliders as you left them", which a manual edit already puts the session in. */
-    /** The Dutch/English display name of a scenario UUID, from the metadata the catalog serves. */
-    function scenarioNameOf(
-        scenarioUUID: string | null,
-        from: CatalogResponse | null = catalog,
-    ) {
-        if (!scenarioUUID) {
-            return null
-        }
-        const meta = from?.scenariosArray.find(
-            (m) => m.scenarioUUID === scenarioUUID,
-        )
-        if (!meta) {
-            return null
-        }
-        return langState.current === "en"
-            ? meta.scenarioNameEnglish
-            : meta.scenarioNameDutch
-    }
-
-    function applyScenarioState(source: { scenarioUUID?: string | null }) {
-        scenarioUUID = source.scenarioUUID ?? null
-    }
-
-    function isServedScenario(scenarioUUID: string | null) {
-        return !!catalog?.scenariosArray.some(
-            (m) => m.scenarioUUID === scenarioUUID,
-        )
-    }
-
-    async function onScenarioPick(scenarioUUID: string | null) {
-        if (!catalog || busy) {
-            return
-        }
-        // Custom: nothing reaches the engine, and the staged edits it stands for are deliberately KEPT.
-        if (!isServedScenario(scenarioUUID)) {
-            stagedScenario = scenarioUUID
-            return
-        }
-        // A scenario replaces the model, so edits still waiting for the run belong to the model that is thrown
-        // away; they go with it.
-        stagedValues = {}
-        stagedScenario = scenarioUUID
-        markUnrun(SCENARIO_EDIT)
-        // The scenario reaches the model and the sliders move to its presets. The year is NOT run: that stays
-        // behind the Calculate band, as for every other change. `busy` is held while the model is replaced.
-        const datasetId = dataset
-        busy = true
-        loadingScenario = true
-        try {
-            // 1. Apply WITHOUT running the year; the answer is where the presets left every slider.
-            const standings = await client.applyValuesRequest(
-                datasetId,
-                createValuesRequest({
-                    scenarioUUID: scenarioUUID as string,
-                    values: {},
-                    coopId: null,
-                }),
-            )
-            if (datasetId !== dataset) {
-                // The user switched projects meanwhile. That project's load owns the screen now, and this
-                // pick is not one of its scenarios, so nothing of it is shown.
-                stagedScenario = null
-                return
-            }
-            showStandings(standings)
-            refreshLiveState()
-            // The scenario is in the model now. Left staged, the next run would apply it a second time.
-            stagedScenario = null
-            // A scenario switches assets on/off (e.g. a neighbourhood battery), so the map is read again.
-            client
-                .fetchGeo(datasetId)
-                .then((geoData) => {
-                    if (geoData && datasetId === dataset) {
-                        geo = geoData
-                        rereadCustomGcSettings()
-                    }
-                })
-                .catch(() => {})
-        } catch (err) {
-            error = errText(err)
-        } finally {
-            busy = false
-            loadingScenario = false
-        }
-    }
-
-    let savingScenario = $state(false)
-    let saveScenarioError = $state<LabelKey | null>(null)
-
-    async function onSaveScenario(
-        name: string,
-        overwrite = false,
-    ): Promise<"saved" | "exists" | "failed"> {
-        if (!catalog || busy || savingScenario) {
-            return "failed"
-        }
-        const datasetId = dataset
-        busy = true
-        savingScenario = true
-        saveScenarioError = null
-        try {
-            const response = await client.saveScenario(
-                datasetId,
-                name,
-                overwrite,
-            )
-            if (datasetId !== dataset || !catalog) {
-                return "failed"
-            }
-            if (!response.saved) {
-                if (response.exists) {
-                    return "exists"
-                }
-                saveScenarioError =
-                    response.reason === "noUser"
-                        ? "controls.saveScenario.noUser"
-                        : "controls.saveScenario.failed"
-                return "failed"
-            }
-            // The saved scenario is a new row in the catalogue's scenario list; re-read the catalogue
-            // rather than writing the response's list back into the DTO. Slider values, ranges and staged
-            // edits are left as they are — saving does not move the model. A failed refresh only leaves the
-            // list stale: the save itself succeeded, so it must not be reported as a failure.
-            try {
-                const freshCatalog = await client.fetchCatalog(
-                    datasetId,
-                    coopId,
-                )
-                if (datasetId === dataset) {
-                    catalog = freshCatalog
-                    catalogDataset = datasetId
-                    scenarioUUID = freshCatalog.scenarioUUID ?? null
-                }
-            } catch {
-                // The list stays as it was; the engine did save the scenario.
-            }
-            stagedScenario = null
-            return "saved"
-        } catch {
-            saveScenarioError = "controls.saveScenario.failed"
-            return "failed"
-        } finally {
-            busy = false
-            savingScenario = false
-        }
-    }
 </script>
 
 {#if geo}
@@ -3290,11 +2914,13 @@
      fixes itself to the same gap. -->
 {#if showCalcBar}
     <CalculateBar
-        {busy}
-        busyNote={loadingScenario ? t("rc.calc.loadingScenario") : undefined}
-        staged={unrun}
+        busy={topState.busy}
+        busyNote={topState.scenario.loadingScenario
+            ? t("rc.calc.loadingScenario")
+            : undefined}
+        staged={topState.unrun}
         blocked={customGcModeActive}
-        onrun={runCalculation}
+        onrun={topState.triggerFullSimulation}
     />
 {/if}
 
@@ -3541,7 +3167,7 @@
 {/if}
 
 <!-- Indeterminate progress bar during the first load and any recompute (~10s) -->
-{#if loading || busy}
+{#if loading || topState.busy}
     <div
         class="fixed inset-x-0 top-0 z-40 h-[2px] overflow-hidden bg-accent/15"
         aria-hidden="true"
@@ -3556,7 +3182,7 @@
      portal is a SCREEN and covers the whole window, header included, so the context it lives in has to
      rise with it. -->
 <main
-    aria-busy={loading || busy}
+    aria-busy={loading || topState.busy}
     class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
     class:zone-grid--over={portalOpen}
 >
@@ -3637,33 +3263,36 @@
                         <p>{t("filter.overlay.blockExplanation")}</p>
                     </div>
                 {/if}
-                {#if catalog}
+                {#if topState.inputTabs.catalog}
                     <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
              same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
              project's override of the AREA's Electricity page and names ids by hand, so it does not apply
              to a hub whose document may not serve them. -->
                     <ControlPanel
-                        {catalog}
-                        {scenarioUUID}
-                        {sliderRanges}
-                        inputTabs={!coopId && catalogDataset === dataset
+                        catalog={topState.inputTabs.catalog}
+                        scenarioUUID={topState.scenario.scenarioUUID}
+                        sliderRanges={topState.inputTabs.sliderRanges}
+                        inputTabs={!topState.inputTabs.coopId
+                        && topState.inputTabs.catalogDataset === dataset
                             ? activeInputTabs
                             : undefined}
-                        bind:sliderValues
-                        oninput={onSliderInput}
-                        oncommit={onSliderCommit}
-                        onscenario={onScenarioPick}
-                        onsavescenario={onSaveScenario}
-                        {savingScenario}
-                        {saveScenarioError}
-                        ondismisssaveerror={() => (saveScenarioError = null)}
-                        {busy}
-                        {stagedScenario}
+                        bind:activeTab={topState.inputTabs.activeTab}
+                        bind:sliderValues={topState.inputTabs.sliderValues}
+                        oninput={topState.onSliderInput}
+                        oncommit={topState.onSliderCommit}
+                        onscenario={topState.onScenarioPick}
+                        onsavescenario={topState.onSaveScenario}
+                        savingScenario={topState.scenario.savingScenario}
+                        saveScenarioError={topState.scenario.saveScenarioError}
+                        ondismisssaveerror={topState.scenario.clearSaveError}
+                        busy={topState.busy}
+                        stagedScenario={topState.scenario.stagedScenario}
                         onehub={setEHubOpen}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
                         ehubActive={ehubState.phase === "ACTIVE"}
-                        ehubSliderScope={coopId && ehubState.phase === "ACTIVE"
+                        ehubSliderScope={topState.inputTabs.coopId
+                        && ehubState.phase === "ACTIVE"
                             ? { members: ehubState.members.length }
                             : null}
                         {ehubCard}
@@ -3711,15 +3340,15 @@
                         gcId={scopeSel?.id ?? ""}
                         payload={data}
                         {results}
-                        {busy}
-                        staged={unrun}
+                        busy={topState.busy}
+                        staged={topState.unrun}
                         onback={() => (rightView = "scope")}
                         onpick={(id) => {
                             selectedGcId = id
                             scopeSel = { type: "gc", id }
                         }}
-                        onedit={markUnrun}
-                        onrun={runCalculation}
+                        onedit={topState.markUnrun}
+                        onrun={topState.triggerFullSimulation}
                     />
                 {:else if gcAwaitingResults}
                     <section
@@ -3741,19 +3370,19 @@
                  `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
                  any more: the Calculate button belongs to what the engine still needs to compute, not to
                  what this column is currently showing, so it's its own module under the header, fed
-                 `unrun` and `runCalculation` directly from App — see `showCalcBar` above. `unrun` DOES come
+                 `unrun` and `triggerFullSimulation` directly from App — see `showCalcBar` above. `unrun` DOES come
                  here, for a second reason: #213 says on the charts themselves that they are older than the
                  settings on the left, and both statements have to count the same edits. -->
                     <ResultsPanel
                         data={results}
-                        busy={busy || resultsPending}
+                        busy={topState.busy || resultsPending}
                         chartSelection={resultsChartSelection}
                         {dataset}
                         highlightId={selectedGcId}
-                        {unrun}
-                        hubCoopId={coopId}
+                        unrun={topState.unrun}
+                        hubCoopId={topState.inputTabs.coopId}
                         hubSelecting={resultsOfHubInMaking}
-                        scenarioName={scenarioNameOf(scenarioUUID)}
+                        scenarioName={topState.scenarioNameOf()}
                         onportal={companyAvailable
                             ? () => (rightView = "company")
                             : undefined}

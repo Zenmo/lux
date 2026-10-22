@@ -57,6 +57,7 @@
         sliderRanges = {},
         /** The project's own tabs. Only the Electricity one is read; see `overridePages` below. */
         inputTabs = undefined,
+        activeTab = $bindable(""),
         sliderValues = $bindable({}),
         oninput,
         oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
@@ -103,6 +104,7 @@
         scenarioUUID?: string | null
         sliderRanges?: Readonly<Record<string, readonly [number, number]>>
         inputTabs?: readonly InputTab[]
+        activeTab?: string
         sliderValues?: Record<string, number>
         oninput?: (id: string, value: number) => void
         oncommit?: (id: string, value: number) => void
@@ -158,13 +160,10 @@
         customGcValues = next
     })
 
-    // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
-    // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
-    let activeTab = $state(catalog.tabsArray[0]?.id)
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
-        if (!tabs.some((t) => t.id === activeTab)) {
-            activeTab = tabs[0]?.id
+        if (!tabs.some((tab) => tab.id === activeTab)) {
+            activeTab = tabs[0]?.id ?? ""
         }
     })
     /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
@@ -217,7 +216,9 @@
             ),
         },
     ])
-    const activeType = $derived(ehubSelected ? "ehub" : activeTab)
+    const activeType = $derived(
+        ehubSelected ? "ehub" : activeTab || current?.id,
+    )
     /** One click router for the row: the E-hub is App's to open, the other three are a page change here. */
     function pickTypeTab(id: string) {
         if (id === "ehub") {
