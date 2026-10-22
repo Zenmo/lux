@@ -160,7 +160,13 @@ sealed interface ResultsScope {
      */
     @Serializable
     @SerialName(NODE)
-    data class NodeScope(val id: String, val nodeType: String?, val carrier: String) : ResultsScope
+    data class NodeScope(
+        val id: String,
+        val nodeType: String?,
+        val carrier: String,
+        val downstreamGridNodeIds: Array<String>,
+        val downstreamGridConnectionIds: Array<String>,
+    ) : ResultsScope
 
     companion object {
         const val MODEL = "model"
