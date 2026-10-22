@@ -6,14 +6,13 @@ import {
     type ValuesAppliedResponse,
 } from "lux-shared"
 import { client } from "../client.js"
-import { refreshLiveState } from "../map/sunClock.svelte.js"
 import { InputTabState } from "./inputTabs.svelte.js"
+import { ResultsState } from "./results.svelte.js"
 import { ScenarioState, SCENARIO_EDIT } from "./scenario.svelte.js"
+import { ScopeState } from "./scope.svelte.js"
 
 export interface TopStateCallbacks {
     getDataset: () => string
-    hasConnectionAwaitingRun: () => boolean
-    onResultsUpdated: (results: ResultsData) => void
     onGeoUpdated: (geo: GeoResponse) => void
     onRereadCustomGcSettings: () => void
     onError: (message: string) => void
@@ -24,9 +23,12 @@ function formatError(error: unknown): string {
 }
 
 /**
- * Coordinate application state across input controls, scenario selection, and full-year simulation runs.
+ * Coordinate application state across scope selection, results data, input controls,
+ * scenario selection, and full-year simulation runs.
  */
 export class TopState {
+    readonly results = new ResultsState()
+    readonly scope: ScopeState
     readonly inputTabs = new InputTabState()
     readonly scenario = new ScenarioState()
 
@@ -40,10 +42,7 @@ export class TopState {
 
     /** Count edits awaiting a full-year simulation run, including connections added without year figures. */
     unrun = $derived(
-        Math.max(
-            this.unrunIds.size,
-            this.callbacks.hasConnectionAwaitingRun() ? 1 : 0,
-        ),
+        Math.max(this.unrunIds.size, this.results.connectionAwaitsRun ? 1 : 0),
     )
 
     /** Indicate whether the displayed simulation results are older than the current model settings. */
@@ -51,6 +50,12 @@ export class TopState {
 
     constructor(callbacks: TopStateCallbacks) {
         this.callbacks = callbacks
+        this.scope = new ScopeState({
+            getAreaData: () => this.results.areaData,
+            onPortalClosed: () => {
+                void this.refreshAfterPortal()
+            },
+        })
     }
 
     /** Record an edit ID that leaves the displayed simulation results out of sync with the model. */
@@ -66,6 +71,40 @@ export class TopState {
     /** Clear all pending unrun edit IDs after a full-year simulation completes. */
     clearUnrun = (): void => {
         this.unrunIds = new Set()
+    }
+
+    /** Update the area-wide results payload and synchronize any connection scope awaiting results. */
+    updateAreaResults = (freshResults: ResultsData): void => {
+        this.results.setAreaData(freshResults)
+        this.scope.syncWithAreaResults(freshResults)
+    }
+
+    /** Apply initial dataset results and synchronize the scope state. */
+    applyDatasetResults = (freshResults: ResultsData): void => {
+        this.results.applyDatasetResults(freshResults)
+        this.scope.syncWithAreaResults(freshResults)
+    }
+
+    /** Re-read topology and catalog standings when closing the company portal. */
+    refreshAfterPortal = async (): Promise<void> => {
+        const datasetId = this.callbacks.getDataset()
+        const [freshGeo, freshCatalog] = await Promise.all([
+            client.fetchGeo(datasetId).catch(() => null),
+            client
+                .fetchCatalog(datasetId, this.inputTabs.coopId)
+                .catch(() => null),
+        ])
+        if (datasetId !== this.callbacks.getDataset()) {
+            return
+        }
+        if (freshGeo) {
+            this.callbacks.onGeoUpdated(freshGeo)
+        }
+        if (freshCatalog) {
+            this.applyCatalog(freshCatalog, datasetId, this.inputTabs.coopId, {
+                preserveStaged: true,
+            })
+        }
     }
 
     /** Synchronize both input controls and scenario state from a newly fetched catalog. */
@@ -184,7 +223,6 @@ export class TopState {
                 return
             }
             this.applyStandings(standings)
-            refreshLiveState()
             this.scenario.stagedScenario = null
             client
                 .fetchGeo(datasetId)
@@ -309,7 +347,7 @@ export class TopState {
                 coopId,
             }),
         )
-        this.callbacks.onResultsUpdated(response)
+        this.updateAreaResults(response)
         const catalogData = await client.fetchCatalog(datasetId, coopId)
         this.applyCatalog(catalogData, datasetId, coopId)
         const freshGeo = await client.fetchGeo(datasetId).catch(() => null)
@@ -317,7 +355,6 @@ export class TopState {
             this.callbacks.onGeoUpdated(freshGeo)
         }
         if (requestBody.scenarioUUID) {
-            refreshLiveState()
             this.callbacks.onRereadCustomGcSettings()
         }
         this.scenario.stagedScenario = null

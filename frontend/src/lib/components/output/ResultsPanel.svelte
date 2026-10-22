@@ -1,35 +1,14 @@
-<script module lang="ts">
-    // The column opens on Live the first time the model opens, and on the year after that.
-    let openedBefore = false
-</script>
-
 <script lang="ts">
     // -- THE RESULTS COLUMN -----------------------------------------------------------------------------------
     // The right-hand column of the main dashboard, and now only the joinery: a menu bar that decides WHAT you
     // are looking at (`ResultsBar`), the two bands that say what the column is about and what it is waiting
     // for, and one picture (`ChartView`).
-    //
-    // Both halves left this file for issue #197: the Bedrijfsportaal's chart board shows the same pictures with
-    // the same bar over them, and the issue asks for exactly the same UI and the same option combinations. One
-    // component each, two screens.
-    //
-    // WHAT STAYED HERE is what this column owns: which connection or building it is describing, and the
-    // selection itself. `sel` is what is being previewed, `committed` is what was chosen, and the difference
-    // between them IS the hover preview -- hover an option in the bar and the picture changes, leave the
-    // option and it changes back.
     import ChartView from "./ChartView.svelte"
     import ResultsBar from "./ResultsBar.svelte"
     import StaleChrome from "./stale/StaleChrome.svelte"
     import { t, tf } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
-    import {
-        DEFAULT_SEL,
-        type Sel,
-        type DimCtx,
-        ensure,
-        isLivePeriod,
-        sameSel,
-    } from "../../resultsBar"
+    import { type Sel, type DimCtx, isLivePeriod } from "../../resultsBar"
     import { ctxOf, nodeTypeName, type ResultsView } from "../../resultsUi"
     import type { ResolvedChartSelection } from "../../results"
 
@@ -44,6 +23,13 @@
         hubSelecting = false,
         onportal = undefined,
         chartSelection,
+        sel,
+        committed,
+        previewing = false,
+        onpreview,
+        oncommit,
+        onrestore,
+        onensure,
     }: {
         data: ResultsView
         busy?: boolean
@@ -52,8 +38,9 @@
         dataset?: string
         /** Which charts this column offers, resolved by App from the project's options. */
         chartSelection: ResolvedChartSelection
-        /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
-         *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
+        /** Edits this picture has not been through a year run with. The same count
+         *  that feeds the Calculate bar, so the two can never say different things. */
+        unrun?: number
         /**
          * The energy hub's own coop id while a hub stands, else null. When the column shows that coop, the band
          * names the hub instead of counting its connections.
@@ -64,13 +51,15 @@
         /**
          * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
          * company connection, so the band shows it exactly when there is a portal to go to.
-         *
-         * What used to stand here was "Terug naar het hele gebied". That is gone on purpose (both for
-         * companies and for houses): clicking the map away from a building already drops the selection,
-         * so the band spent its one line of chrome on the move you get for free and had nowhere to put
-         * the one you cannot make anywhere else.
          */
         onportal?: (() => void) | undefined
+        sel: Sel
+        committed: Sel
+        previewing?: boolean
+        onpreview: (next: Sel) => void
+        oncommit: (next: Sel) => void
+        onrestore: () => void
+        onensure: (context: DimCtx) => void
     } = $props()
 
     // ---- the scope this column is describing ---------------------------------------------------------------
@@ -101,25 +90,8 @@
     )
     const ctx = $derived<DimCtx>(ctxOf(data, chartSelection))
 
-    // ---- the selection this column is standing on ------------------------------------------------------------
-    const startSel: Sel = openedBefore
-        ? DEFAULT_SEL
-        : { ...DEFAULT_SEL, period: "liveWeek" }
-    openedBefore = true
-    let sel = $state<Sel>({ ...startSel })
-    let committed = $state<Sel>({ ...startSel })
-    const previewing = $derived(!sameSel(sel, committed))
-
     $effect(() => {
-        const c = ctx
-        const s2 = ensure(sel, c)
-        if (!sameSel(s2, sel)) {
-            sel = s2
-        }
-        const c2 = ensure(committed, c)
-        if (!sameSel(c2, committed)) {
-            committed = c2
-        }
+        onensure(ctx)
     })
 
     /** The series on screen, handed up by ChartView, so the bar's search can offer them as rows. */
@@ -143,12 +115,9 @@
         {ctx}
         {data}
         {legendRows}
-        onpreview={(next) => (sel = next)}
-        oncommit={(next) => {
-            sel = next
-            committed = { ...next }
-        }}
-        onrestore={() => (sel = { ...committed })}
+        {onpreview}
+        {oncommit}
+        {onrestore}
         onlayout={() => reflow++}
     />
 

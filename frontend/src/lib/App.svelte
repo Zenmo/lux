@@ -39,11 +39,10 @@
         type Dataset,
         type GeoConnection,
         type GeoResponse,
-        type GridConnectionSummary,
         type GridNodeSummary,
-        type ResultsData,
     } from "lux-shared"
     import { client } from "./client.js"
+    import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
@@ -60,7 +59,7 @@
         isCategorical,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
-    import { setLuxContext, type LuxScope } from "./luxContext"
+    import { setLuxContext } from "./luxContext"
     import {
         resolveOption,
         type LuxRenderOptions,
@@ -89,7 +88,6 @@
         GC_TYPE_UTILITY,
         presenceOf,
     } from "./filters"
-    import { isCompanyGc } from "./company"
     import {
         applyControls,
         contractRequest,
@@ -229,9 +227,6 @@
     )
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
-    let data = $state<ResultsData | null>(null) // the area's results payload (KPIs + series + per-GC/per-node summaries)
-    // The results column's payload: reuses `data` at area scope and fetches from GET /results-data for narrower scopes.
-    let results = $state<ResultsData | null>(null)
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
     // What is installed on each building and connection (GET /asset-data) — see the $effect near
     // `assetConnections` below, which reads it again whenever the map data is read again.
@@ -257,22 +252,8 @@
     let loading = $state(true)
     let error = $state<string | null>(null)
 
-    /** A connection the last year run did not cover has a row without year numbers. */
-    const hasNoYearNumbers = (row: GridConnectionSummary) =>
-        row.import_MWh == null
-        && row.export_MWh == null
-        && row.consumed_MWh == null
-        && row.produced_MWh == null
-    const connectionAwaitsRun = $derived(
-        (data?.gridConnections ?? []).some(hasNoYearNumbers),
-    )
-
     const topState = new TopState({
         getDataset: () => dataset,
-        hasConnectionAwaitingRun: () => connectionAwaitsRun,
-        onResultsUpdated: (freshResults) => {
-            data = freshResults
-        },
         onGeoUpdated: (freshGeo) => {
             geo = freshGeo
         },
@@ -284,56 +265,20 @@
         },
     })
 
-    const MODEL_SCOPE: LuxScope = { kind: "model" }
-    /**
-     * The selection as the context publishes it, read from the request the column makes rather than from
-     * the results, so it is right straight away.
-     *
-     * A request that cannot name what it reads answers with the model, because the model is the read the
-     * column falls back to for it as well — see [fetchScopedResultsData].
-     */
-    function scopeOnScreen(): LuxScope {
-        const request = resultsRequest
-        switch (request?.kind) {
-            case "gc":
-                return request.id
-                    ? { kind: "gc", gridConnectionId: request.id }
-                    : MODEL_SCOPE
-            case "coop": {
-                const gridConnectionIds = request.ids ?? []
-                if (request.coopId) {
-                    return {
-                        kind: "coop",
-                        coopId: request.coopId,
-                        gridConnectionIds,
-                    }
-                }
-                return gridConnectionIds.length >= 2
-                    ? { kind: "coop", coopId: null, gridConnectionIds }
-                    : MODEL_SCOPE
-            }
-            case "node":
-                return request.id
-                    ? { kind: "node", gridNodeId: request.id }
-                    : MODEL_SCOPE
-            default:
-                return MODEL_SCOPE
-        }
-    }
     // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
     // it reads.
     setLuxContext(() => ({
         dataset,
-        scope: scopeOnScreen(),
+        scope: topState.scope.luxScope,
         sliderValues: topState.inputTabs.sliderValues,
-        results,
+        results: topState.results.scopedResults,
     }))
 
     // The project's options, resolved against what is on screen — see `Provider` in render-options.ts.
     // Only the dataset and the scope, so dragging a slider does not rebuild a menu.
     const optionContext = $derived<OptionContext>({
         dataset,
-        scope: scopeOnScreen(),
+        scope: topState.scope.luxScope,
     })
     const resolvedChartSelection = $derived(
         resolveChartSelection(resolveOption(chartSelection, optionContext)),
@@ -355,130 +300,19 @@
         showIntro = false
     }
 
-    // Map selection: click on a connection -> table highlight (cross-link) + the per-scope detail panel
-    // (GET /scope). scopeSel = {type:'gc'|'node', id} drives the detail panel; selectedGcId
-    // is the older highlight/per-GC-cost chain, kept alongside it.
-    let selectedGcId = $state<any>(null)
-    /** The detail scope the results column reads: a connection, a transformer, or a coop. */
-    type ScopeSel = {
-        type: string
-        id?: string | null
-        ids?: string[]
-        coopId?: string | null
-        kind?: "selection" | "contract" | "hub"
-    }
-    let scopeSel = $state<ScopeSel | null>(null)
-    const selectedGc = $derived(
-        selectedGcId && data?.gridConnections
-            ? data.gridConnections.find((conn) => conn.id === selectedGcId)
-            : null,
-    )
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
     const errText = (err: unknown) =>
         err instanceof Error ? err.message : String(err)
 
-    function onMapSelect(id: string) {
-        selectedGcId = id
-        // The results column follows a connection the last year run covered. One that came onto the map after
-        // that run has no results yet: the column lets go of the previous selection and shows the "no results
-        // yet" note instead (see `gcAwaitingResults`).
-        scopeSel = data?.gridConnections.some((conn) => conn.id === id)
-            ? { type: "gc", id }
-            : null
-    }
-    function onMapSelectNode(id: string) {
-        // The connection that was selected before is no longer the selection, so it loses its highlight.
-        selectedGcId = null
-        scopeSel = { type: "node", id }
-    }
-
-    // Company screen: for a company connection (GCUtility) the right panel offers a second view — the
-    // per-company screen with its own controls. Additive: the existing scope chain is unchanged, this
-    // only adds a choice, and only where the engine reports a company.
-    let rightView = $state<"scope" | "company">("scope")
-    const selectedGcType = $derived(
-        scopeSel?.type === "gc"
-            ? ((data?.gridConnections ?? []).find(
-                  (conn) => conn.id === scopeSel?.id,
-              )?.type ?? null)
-            : null,
-    )
-    const companyAvailable = $derived(isCompanyGc(selectedGcType))
-    // The company portal is a full screen over the map: while it's open the map's own controls have
-    // nothing to operate on underneath it.
-    const portalOpen = $derived(
-        !!(scopeSel && companyAvailable && rightView === "company"),
-    )
-    // A different selection falls back to the scope view — the company screen belongs to one connection.
-    $effect(() => {
-        void scopeSel
-        if (!companyAvailable && rightView === "company") {
-            rightView = "scope"
-        }
-    })
-
-    // The portal's changes reach the model at once, and several sliders on the main screen read over company
-    // connections — so the rail and the map are read again when the portal closes, whatever closed it.
-    let portalWasOpen = false
-    $effect(() => {
-        const open = portalOpen
-        if (portalWasOpen && !open) {
-            untrack(refreshAfterPortal)
-        }
-        portalWasOpen = open
-    })
-
-    async function refreshAfterPortal() {
-        const datasetId = dataset
-        const [freshGeo, freshCatalog] = await Promise.all([
-            client.fetchGeo(datasetId).catch(() => null),
-            client
-                .fetchCatalog(datasetId, topState.inputTabs.coopId)
-                .catch(() => null),
-        ])
-        if (datasetId !== dataset) {
-            return
-        }
-        if (freshGeo) {
-            geo = freshGeo
-        }
-        if (freshCatalog) {
-            topState.applyCatalog(
-                freshCatalog,
-                datasetId,
-                topState.inputTabs.coopId,
-                { preserveStaged: true },
-            )
-        }
-    }
-
-    // Every map click goes through dispatchMapClick, a per-mode handler registry. DEFAULT is the base
-    // mode; FILTER/EHUB(SELECTION)/CAPACITY_SHARING register their own handler once their screen is open.
-    const gcIds = $derived(
-        new Set<string>(
-            (data?.gridConnections ?? []).map((conn) => String(conn.id)),
-        ),
-    )
-    /** index 0 = the building total, k = connIds[k-1]. */
-    type BuildingSel = {
-        pandid: string
-        connIds: string[]
-        knownIds: string[]
-        index: number
-    }
-    let buildingSel = $state<BuildingSel | null>(null)
-    const showPicker = $derived(
-        !!buildingSel && buildingSel.knownIds.length > 1,
-    )
     /** The buttons of a building pop-up: one per connection that can be selected, by its name. */
     function connectionEntries(connIds: readonly string[]) {
         const entries = connIds
             .map((id, position) => ({
                 id,
                 index: position + 1,
-                name: String(gcRows.get(id)?.name || id),
+                name: String(topState.results.gcRows.get(id)?.name || id),
             }))
-            .filter((entry) => gcIds.has(entry.id))
+            .filter((entry) => topState.results.gcIds.has(entry.id))
         // Two connections with the same name are told apart by their id.
         const nameCount = new Map<string, number>()
         for (const entry of entries) {
@@ -495,104 +329,37 @@
             )
     }
     const pickerEntries = $derived(
-        connectionEntries(buildingSel?.connIds ?? []),
+        connectionEntries(topState.scope.buildingSel?.connIds ?? []),
     )
     /** What a connection is called in a list: a house or a company by its name, any other kind by its id. */
     function connectionLabel(id: string): string {
-        const row = gcRows.get(id)
+        const row = topState.results.gcRows.get(id)
         const named =
             row?.type === GC_TYPE_HOUSE || row?.type === GC_TYPE_UTILITY
         return (named && row?.name) || id
     }
 
-    function applyBuildingIndex(index: number) {
-        if (!buildingSel) {
-            return
-        }
-        const next = { ...buildingSel, index }
-        buildingSel = next
-        if (index === 0) {
-            // Building total: the engine builds a temporary co-op over it (GET/POST /coop) — real collective peaks.
-            selectedGcId = null
-            scopeSel =
-                next.knownIds.length > 1
-                    ? { type: "coop", id: next.pandid, ids: next.knownIds }
-                    : null
-            return
-        }
-        const id = next.connIds[index - 1]
-        selectedGcId = id ?? null
-        scopeSel = id && gcIds.has(id) ? { type: "gc", id } : null
-    }
-
-    function selectBuilding({
-        pandid,
-        connIds,
-    }: {
-        pandid: string
-        connIds: string[]
-    }) {
-        const knownIds = connIds.filter((id) => gcIds.has(id))
-        if (knownIds.length > 1) {
-            buildingSel = { pandid, connIds, knownIds, index: 0 }
-            applyBuildingIndex(0)
-            return
-        }
-        const only = knownIds[0] ?? null
-        buildingSel = {
-            pandid,
-            connIds,
-            knownIds,
-            index: only ? connIds.indexOf(only) + 1 : 0,
-        }
-        if (only) {
-            onMapSelect(only)
-        } else {
-            selectedGcId = null
-            scopeSel = null
-        }
-    }
-
     function clearMapSelection() {
-        buildingSel = null
-        selectedGcId = null
-        // During a hub session the results scope stays put until finalize moves it.
-        if (ehubState.phase === "IDLE") {
-            scopeSel = null
-        }
+        topState.scope.clearMapSelection(ehubState.phase === "IDLE")
     }
 
-    // DEFAULT mode: grid node wins over building (same order as f_selectGISRegion), then building, then a bare
-    // connection. The building branch reads its connections through `clickedConnIds` — so from the ENGINE
-    // (G3-U5), like the FILTER mode below, and not from the static BAG footprint. That difference is not
-    // cosmetic: a building with a SURVEY COMPANY (`p_owner.p_detailedCompany`) no longer has an
-    // `addressuid.…` connection in the model. The loader's Zorm branch takes that address from
-    // `c_companyBuilding_data` (ZormCompanyBuilder f_getSurveyGCBuildingData) so GenericCompanyBuilder never
-    // makes a GC for it, and gives the survey GC the survey's SEQUENCE NUMBER as its id
-    // (`p_gridConnectionID = gridConnection.getSequence()`, so "1122"). Every static id of such a building
-    // therefore points at a connection the engine doesn't know, `knownIds` stayed empty and the click did
-    // nothing. Measured on the business park (225 GCs, 13 detailed): 9 of the 162 buildings were unclickable
-    // and 3 mixed buildings were missing their survey company in the address picker.
-    //
-    // SINCE WP1 THERE IS NO STATIC LIST LEFT to diverge from — the map draws from `/geo` and carries the
-    // engine ids on the feature too. The fault above can no longer come back along that route. What stands
-    // here remains the reason `clickedConnIds` exists, not a still-live bug.
     registerMapClickHandler("DEFAULT", (click) => {
         if (click.nodeId) {
-            buildingSel = null
-            onMapSelectNode(click.nodeId)
+            topState.scope.onMapSelectNode(click.nodeId)
             return
         }
         if (click.building) {
-            selectBuilding({
-                ...click.building,
-                connIds: clickedConnIds(click),
-            })
+            topState.scope.selectBuilding(
+                {
+                    ...click.building,
+                    connIds: clickedConnIds(click),
+                },
+                topState.results.gcIds,
+            )
             return
         }
         if (click.gcId) {
-            buildingSel = null
-            onMapSelect(click.gcId)
+            topState.scope.onMapSelect(click.gcId)
             return
         }
         clearMapSelection()
@@ -625,7 +392,6 @@
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
-    const resultsReady = $derived(!!data && data.gridConnections.length > 0)
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
@@ -643,7 +409,7 @@
         if (!overlaySlots.some((slot) => slot.def.id === id)) {
             return
         }
-        if (def.requiresResults && !resultsReady) {
+        if (def.requiresResults && !topState.results.resultsReady) {
             overlayBlocked = t("map.overlay.needsYearRun")
             mapOverlay = "DEFAULT"
             return
@@ -658,7 +424,7 @@
             (slot) =>
                 slot.def.id === mapOverlay
                 && slot.enabled
-                && (!slot.def.requiresResults || resultsReady),
+                && (!slot.def.requiresResults || topState.results.resultsReady),
         )
         if (mapOverlay !== "DEFAULT" && !stillValid) {
             mapOverlay = "DEFAULT"
@@ -685,13 +451,6 @@
             )
         }
         return buildingToConns
-    })
-    const gcRows = $derived.by(() => {
-        const rows = new Map<string, GridConnectionSummary>()
-        for (const conn of data?.gridConnections ?? []) {
-            rows.set(conn.id ?? "", conn)
-        }
-        return rows
     })
     // The connections the model holds right now. The map is read again after every change, so it knows a
     // connection before the year has been run for it; the results rows above only follow after a run.
@@ -884,7 +643,7 @@
 
         if (id === "CONGESTION") {
             const loadByNode = new Map<string, number | null | undefined>()
-            for (const node of data?.gridNodes ?? []) {
+            for (const node of topState.results.areaData?.gridNodes ?? []) {
                 loadByNode.set(
                     String(node.id),
                     loadOf(node, congestionDirection),
@@ -896,7 +655,7 @@
                     nodeRanks[nodeId] = bucket.rank
                 }
             }
-            for (const building of data?.buildings ?? []) {
+            for (const building of topState.results.areaData?.buildings ?? []) {
                 const bucket = bucketOf(
                     loadOf(building, congestionDirection),
                     buckets,
@@ -980,7 +739,7 @@
         }
 
         // ELECTRICITY_CONSUMPTION: a building's yearly use, in MWh for every project type.
-        for (const building of data?.buildings ?? []) {
+        for (const building of topState.results.areaData?.buildings ?? []) {
             const bucket = bucketOf(building.consumed_MWh, buckets)
             if (bucket) {
                 ranks[String(building.id)] = bucket.rank
@@ -989,7 +748,10 @@
         // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
         for (const asset of assetConnections) {
             const assetId = String(asset.id)
-            const bucket = bucketOf(gcRows.get(assetId)?.consumed_MWh, buckets)
+            const bucket = bucketOf(
+                topState.results.gcRows.get(assetId)?.consumed_MWh,
+                buckets,
+            )
             if (bucket) {
                 assetRanks[assetId] = bucket.rank
             }
@@ -1052,7 +814,7 @@
     )
     const gcFacts = $derived(
         buildFacts({
-            rows: data?.gridConnections ?? [],
+            rows: topState.results.areaData?.gridConnections ?? [],
             buildingOf: engineBuildingOf,
             loopOf: ringOfConn,
             geoIds,
@@ -1191,7 +953,7 @@
     }
     // New year results can change who passes a filter on a year figure, so those rows ask again.
     $effect(() => {
-        if (data) {
+        if (topState.results.areaData) {
             untrack(() => void refreshServerMatches())
         }
     })
@@ -1273,9 +1035,8 @@
         filterError = null
         // Same freeze as clearMapSelection. From exitEnergyHub the phase is already IDLE, so the
         // column does return to the area there.
-        if (scopeSel?.kind === "selection" && ehubState.phase === "IDLE") {
-            scopeSel = null
-            selectedGcId = null
+        if (ehubState.phase === "IDLE") {
+            topState.scope.clearScopeIfKind("selection")
         }
         dropFilterCoop()
     }
@@ -1467,7 +1228,7 @@
         if (manualMode) {
             // A connection that is switched off cannot be selected, so a click leaves it out.
             let ids = clickedConnIds(click).filter((id: string) =>
-                gcIds.has(id),
+                topState.results.gcIds.has(id),
             )
             // While a hub is being put together, clicking a house does nothing. The click is dropped here
             // rather than filtered later, so the building never lights up as selected.
@@ -1542,13 +1303,7 @@
         if (sameIds(filterCoopIds, ids)) {
             // Same selection, different label (a threshold moved without changing who is in): the coop
             // standing on the server is still the right one, so only the heading is re-pointed.
-            scopeSel = {
-                type: "coop",
-                id: label,
-                coopId: filterCoopId,
-                ids,
-                kind: "selection",
-            }
+            topState.scope.selectFilterCoop(label, ids, filterCoopId)
             return
         }
         filterCoopIds = [...ids]
@@ -1560,17 +1315,11 @@
                 return
             }
             filterCoopId = committed?.coopId ?? null
-            scopeSel = {
-                type: "coop",
-                id: label,
-                coopId: filterCoopId,
-                ids,
-                kind: "selection",
-            }
+            topState.scope.selectFilterCoop(label, ids, filterCoopId)
         } catch (err) {
             console.error("[filter-coop] commit failed", err)
             filterCoopId = null
-            scopeSel = { type: "coop", id: label, ids, kind: "selection" }
+            topState.scope.selectFilterCoop(label, ids, null)
         }
     }
 
@@ -1603,29 +1352,15 @@
         const ids = selectionIds
         const label = filterSummary
         if (ids.length > 1) {
-            selectedGcId = null
             commitFilterCoop([...ids], label)
         } else if (ids.length === 1) {
-            selectedGcId = ids[0]
-            scopeSel = { type: "gc", id: ids[0] }
+            topState.scope.selectKnownConnection(ids[0])
             dropFilterCoop()
-        } else if (scopeSel?.kind === "selection") {
-            selectedGcId = null
-            scopeSel = null
+        } else {
+            topState.scope.clearScopeIfKind("selection")
             dropFilterCoop()
         }
     })
-
-    // The energy-hub configurator has three modes: EHUBSELECTION (pick buildings for the hub — shares
-    // FILTER's click case), EHUB (the dashboard; the map click case is deliberately empty), and
-    // CAPACITY_SHARING_SELECTION (pick two connections for a contract). State lives in lib/ehub.svelte.ts;
-    // this file only wires it to the map, the engine and the results panel.
-    const gcOptions = $derived(
-        (data?.gridConnections ?? []).map((conn) => ({
-            id: String(conn.id),
-            type: conn.type ?? undefined,
-        })),
-    )
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
     async function refreshCapacitySharing(seedControls = false) {
@@ -1656,7 +1391,10 @@
             // A self-drawn asset survives the trip: its settings page is the reason it is selected, and picking
             // the hub type should not throw that away. Any other selection still goes, as before — but not
             // while a hub is up, whose members ARE the selection.
-            if (ehubState.phase === "IDLE" && !isCustomAsset(selectedGcId)) {
+            if (
+                ehubState.phase === "IDLE"
+                && !isCustomAsset(topState.scope.selectedGcId)
+            ) {
                 clearMapSelection()
             }
             refreshCapacitySharing(true)
@@ -1718,18 +1456,7 @@
         // point, is the hub's.
         filterOpen = false
         setUiMode("EHUB")
-        selectedGcId = null
-        // The results column is pointed at the COOP, not at the selection. The engine then aggregates the
-        // hub's real membership, which also holds the collective connections the map does not draw. Setting
-        // it here means it is right from the first read, so there is nothing to widen afterwards.
-        scopeSel = hub
-            ? {
-                  type: "coop",
-                  id: "ehub",
-                  coopId: hub.coopId,
-                  kind: "hub",
-              }
-            : null
+        topState.scope.selectHubCoop(hub?.coopId ?? null)
         if (hub) {
             await topState.readCatalogForScope(hub.coopId ?? null)
         }
@@ -1760,10 +1487,7 @@
         filterOpen = false
         clearAllFilters()
         setUiMode("DEFAULT")
-        if (scopeSel?.kind === "hub") {
-            scopeSel = null
-            selectedGcId = null
-        }
+        topState.scope.clearScopeIfKind("hub")
     }
 
     // Opens the capacity-sharing modal, pre-filling the receiving connection from an already-selected
@@ -1771,8 +1495,8 @@
     function openNfatoSettings() {
         ehubState.tab = "NFATO"
         ehubState.error = null
-        if (!ehubState.recievingGC && selectedGcId) {
-            ehubState.recievingGC = selectedGcId
+        if (!ehubState.recievingGC && topState.scope.selectedGcId) {
+            ehubState.recievingGC = topState.scope.selectedGcId
         }
         setUiMode("CAPACITY_SHARING_SELECTION")
     }
@@ -1822,12 +1546,15 @@
             ehubState.flows = response.state?.flowsArray ?? []
             ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
-                data = response.results
+                topState.updateAreaResults(response.results)
                 topState.scenario.applyScenarioState(response.results)
             }
             resetCapacitySharingSettings()
             setUiMode(ehubState.phase === "ACTIVE" ? "EHUB" : "DEFAULT")
-            viewContractPair(pair.receiving ?? "", pair.sending ?? "") // show the new flows immediately
+            topState.scope.viewContractPair(
+                pair.receiving ?? "",
+                pair.sending ?? "",
+            )
         } catch (err) {
             ehubState.error = {
                 key: "ehub.error.request",
@@ -1853,13 +1580,10 @@
             ehubState.flows = response.state?.flowsArray ?? []
             ehubState.hasContracts = !!response.state?.hasContracts
             if (response.results) {
-                data = response.results
+                topState.updateAreaResults(response.results)
                 topState.scenario.applyScenarioState(response.results)
             }
-            if (scopeSel?.kind === "contract") {
-                scopeSel = null
-                selectedGcId = null
-            }
+            topState.scope.clearScopeIfKind("contract")
         } catch (err) {
             ehubState.error = {
                 key: "ehub.error.request",
@@ -1871,33 +1595,16 @@
         }
     }
 
-    /** Shows both parties of a contract as one group — the engine sums them collectively (POST /coop). */
-    function viewContractPair(receivingId: string, sendingId: string) {
-        if (!receivingId || !sendingId || receivingId === sendingId) {
-            return
-        }
-        selectedGcId = null
-        scopeSel = {
-            type: "coop",
-            id: `${sendingId} → ${receivingId}`,
-            ids: [receivingId, sendingId],
-            kind: "contract",
-        }
-    }
-
-    // (EHUBSELECTION's map click is registered next to FILTER's — one function, one behaviour, as the
-    // source's shared case label has it.)
-
     // First click picks the receiver, second the sender; picking the sender returns the mode to DEFAULT.
     registerMapClickHandler("CAPACITY_SHARING_SELECTION", (click) => {
         const ids = clickedConnIds(click)
-        const id = ids.find((gcId: string) => gcIds.has(gcId)) ?? null
+        const id =
+            ids.find((gcId: string) => topState.results.gcIds.has(gcId)) ?? null
         if (pickCapacitySharingGc(id) === "sending") {
             setUiMode("DEFAULT")
         }
     })
 
-    //
     const customGcDrawing = $derived(
         customGcState.mode
             ? {
@@ -1913,8 +1620,8 @@
     const customGcModeActive = $derived(customGcState.mode !== null)
 
     const customGcSettings = $derived(
-        isCustomAsset(selectedGcId)
-            && customGcState.settings?.id === selectedGcId
+        isCustomAsset(topState.scope.selectedGcId)
+            && customGcState.settings?.id === topState.scope.selectedGcId
             ? customGcState.settings
             : null,
     )
@@ -1923,14 +1630,15 @@
     // on. Right after the change it is on the map but not in the results yet; after a reload it has a row in
     // the results, without year numbers.
     const gcAwaitingResults = $derived.by(() => {
-        if (!selectedGcId) {
+        const selectedId = topState.scope.selectedGcId
+        if (!selectedId) {
             return false
         }
-        const row = (data?.gridConnections ?? []).find(
-            (g) => g.id === selectedGcId,
+        const row = (topState.results.areaData?.gridConnections ?? []).find(
+            (connection) => connection.id === selectedId,
         )
         if (!row) {
-            return mapConns.has(selectedGcId)
+            return mapConns.has(selectedId)
         }
         return hasNoYearNumbers(row)
     })
@@ -1938,26 +1646,14 @@
         customGcSettings?.name
             ?? tf("rc.scope.connection", {
                 name:
-                    gcRows.get(selectedGcId ?? "")?.name
-                    || mapConns.get(selectedGcId ?? "")?.name
-                    || selectedGcId
+                    topState.results.gcRows.get(
+                        topState.scope.selectedGcId ?? "",
+                    )?.name
+                    || mapConns.get(topState.scope.selectedGcId ?? "")?.name
+                    || topState.scope.selectedGcId
                     || "",
             }),
     )
-
-    // Once the year has been run, the connection that was waiting for it gets its own results.
-    $effect(() => {
-        const id = selectedGcId
-        if (!id) {
-            return
-        }
-        if (
-            (data?.gridConnections ?? []).some((g) => g.id === id)
-            && scopeSel?.id !== id
-        ) {
-            scopeSel = { type: "gc", id }
-        }
-    })
 
     async function afterCustomGcChange(
         response: CustomGcResponse,
@@ -1966,7 +1662,10 @@
         // The settings of a newly drawn asset wait until that asset is selected (`selectNewCustomGc`). Put in
         // place here, while another drawn asset is still selected, they make that other asset's page go
         // away and come back for a moment.
-        if (!response.settings || response.settings.id === selectedGcId) {
+        if (
+            !response.settings
+            || response.settings.id === topState.scope.selectedGcId
+        ) {
             applyServerState(response)
         }
         topState.scenario.applyScenarioState(response)
@@ -2018,8 +1717,7 @@
             return
         }
         applyServerState(response)
-        buildingSel = null
-        onMapSelect(id)
+        topState.scope.onMapSelect(id)
     }
 
     registerMapClickHandler("ADD_CUSTOMGC", (p: any) => {
@@ -2122,13 +1820,14 @@
 
     /** A scenario replaces the model, and the new model may hold the selected drawn asset with other settings. */
     function rereadCustomGcSettings() {
-        if (selectedGcId && isCustomAsset(selectedGcId)) {
-            loadCustomGcs(selectedGcId)
+        const selectedId = topState.scope.selectedGcId
+        if (selectedId && isCustomAsset(selectedId)) {
+            loadCustomGcs(selectedId)
         }
     }
 
     $effect(() => {
-        const id = selectedGcId
+        const id = topState.scope.selectedGcId
         if (id && isCustomAsset(id)) {
             if (customGcState.settings?.id !== id) {
                 loadCustomGcs(id)
@@ -2190,13 +1889,6 @@
         return [...pandIds]
     })
 
-    /**
-     * The selected transformer node, for the map. `scopeSel` is the only place this is tracked, so it's
-     * also the source.
-     */
-    const selectedNodeId = $derived(
-        scopeSel?.type === "node" ? scopeSel.id : null,
-    )
     // A standing hub's members, for MapView's cut: only these stay on the map, even during the NFATO pick.
     const mapHub = $derived(
         ehubState.phase === "ACTIVE"
@@ -2204,7 +1896,7 @@
             : null,
     )
     // The hub branches read `phase`, not `open`: a configured hub keeps its members coloured while the
-    // rail shows another type's sliders (#155 — "the selection coloring should not disappear").
+    // rail shows another type's sliders ("the selection coloring should not disappear").
     // kind: 'hub' paints the members in the hub teal and labels the legend row "Energiehub". The NFATO
     // pick above stays an ordinary selection, like a filter pick.
     const mapSelectionScope = $derived(
@@ -2231,15 +1923,16 @@
                       gcIds: selectionIds,
                       activeGcId: null,
                   }
-                : buildingSel
+                : topState.scope.buildingSel
                   ? {
-                        pandid: buildingSel.pandid,
-                        pandids: [String(buildingSel.pandid)],
-                        gcIds: buildingSel.knownIds,
+                        pandid: topState.scope.buildingSel.pandid,
+                        pandids: [String(topState.scope.buildingSel.pandid)],
+                        gcIds: topState.scope.buildingSel.knownIds,
                         activeGcId:
-                            buildingSel.index > 0
-                                ? (buildingSel.connIds[buildingSel.index - 1]
-                                  ?? null)
+                            topState.scope.buildingSel.index > 0
+                                ? (topState.scope.buildingSel.connIds[
+                                      topState.scope.buildingSel.index - 1
+                                  ] ?? null)
                                 : null,
                     }
                   : { pandid: null, pandids: [], gcIds: [], activeGcId: null },
@@ -2248,8 +1941,9 @@
     // the buildings and asset shapes of the connections they feed. Only in the plain map mode, and only once
     // the results on screen are that station's, since right after a click they still describe the last one.
     const mapDownstream = $derived.by(() => {
-        const view: ResultsView | null = results
+        const view: ResultsView | null = topState.results.scopedResults
         const scope = view?.scope
+        const selectedNodeId = topState.scope.selectedNodeId
         if (
             uiModeState.current !== "DEFAULT"
             || !selectedNodeId
@@ -2278,112 +1972,16 @@
     // layers (rings, building fill) keep their own source and only the asset dots read it.
     const mapSelection = $derived({
         ...mapSelectionScope,
-        nodeId: selectedNodeId,
-        gcId: selectedGcId,
+        nodeId: topState.scope.selectedNodeId,
+        gcId: topState.scope.selectedGcId,
         downstream: mapDownstream,
     })
 
-    // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
-    // scenario, company change, capacity sharing), so that object IS the "the engine has computed" signal
-    // every write path funnels through. The API server and every write route share the same in-process
-    // engine, so what POST /values just returned is already available here.
-    //
-    // The column keeps showing its previous numbers until this read lands, even though `busy` already
-    // clears when POST /values finishes — so the "computing" indicator stays up until the column has its
-    // own numbers (see the `busy` prop below).
-    let resultsPending = $state(false)
-    // Whether the results on screen were read while an energy hub was being put together. It is noted per
-    // read and kept with those results, so the heading still fits them while the next read is under way.
-    let resultsOfHubInMaking = $state(false)
-    // Which read to make for the column. A single connection and a building total are the same charts over a
-    // different rapid-run — the column doesn't change, only what it describes. A TRANSFORMER joined them in
-    // issue #149: it has no rapid-run object, so what comes back is the two blocks its own metering answers
-    // plus a long `notApplicable`, and the same column draws that.
-    //
-    // A request, not a scope: `coopId` and `ids` pick between two calls for the same coop scope.
-    type ScopeRequest = {
-        kind: "gc" | "coop" | "node"
-        id?: string | null
-        ids?: string[]
-        coopId?: string | null
-    } | null
-    const resultsRequest = $derived.by((): ScopeRequest => {
-        const sel = scopeSel
-        if (!sel) {
-            return null
-        }
-        if (sel.type === "gc") {
-            return { kind: "gc", id: sel.id }
-        }
-        if (sel.type === "coop" && sel.coopId) {
-            return { kind: "coop", id: sel.id, coopId: sel.coopId }
-        }
-        if (sel.type === "coop" && (sel.ids?.length ?? 0) >= 2) {
-            return { kind: "coop", id: sel.id, ids: sel.ids }
-        }
-        if (sel.type === "node") {
-            return { kind: "node", id: sel.id }
-        }
-        return null
-    })
-    /** The results column's read: the four scopes are one call shape with a different query. */
-    function fetchScopedResultsData(scope: ScopeRequest): Promise<ResultsData> {
-        if (scope?.kind === "gc" && scope.id) {
-            return client.fetchConnectionResultsData(dataset, scope.id)
-        }
-        if (scope?.kind === "coop" && scope.coopId) {
-            return client.fetchHeldCoopResultsData(dataset, scope.coopId)
-        }
-        if (scope?.kind === "coop" && (scope.ids?.length ?? 0) >= 2) {
-            return client.fetchCoopResultsData(dataset, scope.id ?? null, [
-                ...(scope.ids ?? []),
-            ])
-        }
-        if (scope?.kind === "node" && scope.id) {
-            return client.fetchNodeResultsData(dataset, scope.id)
-        }
-        return client.fetchResultsData(dataset)
-    }
-
     $effect(() => {
-        const payload = data
-        const scope = resultsRequest
-        if (!payload) {
-            results = null
-            resultsPending = false
-            return
-        }
+        const datasetId = untrack(() => dataset)
+        const scope = topState.scope.resultsRequest
         const hubInMaking = untrack(() => hubSelectionMode)
-        if (!scope) {
-            results = payload
-            resultsOfHubInMaking = hubInMaking
-            resultsPending = false
-            return
-        }
-        let cancelled = false
-        resultsPending = true
-        fetchScopedResultsData(scope)
-            .then((result) => {
-                if (!cancelled) {
-                    results = result
-                    resultsOfHubInMaking = hubInMaking
-                }
-            })
-            .catch((err) => {
-                if (!cancelled) {
-                    console.error("[results-data] read failed", err)
-                }
-            })
-            // Only the still-valid read may clear the busy flag — an overtaken read finishing later would
-            // otherwise report "done" while its successor is still in flight.
-            .finally(() => {
-                if (!cancelled) {
-                    resultsPending = false
-                }
-            })
-        return () => {
-            cancelled = true
-        }
+        return topState.results.syncScopedResults(datasetId, scope, hubInMaking)
     })
 
     // Writes dataset + scenario to the URL hash so the current view is shareable. Reads state, writes only
@@ -2409,10 +2007,7 @@
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
         loading = true
         error = null
-        // The selected building belongs to the previous project, so it goes with the rest of the selection.
-        buildingSel = null
-        selectedGcId = null
-        scopeSel = null
+        topState.scope.resetForDataset()
         // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
         // loop ids and manual picks from the previous project would match nothing and the next filter would
         // be rejected by the zero-result guard.
@@ -2494,7 +2089,7 @@
             // than cleared: there is no coop left on the new model to clear.
             filterCoopId = null
             filterCoopIds = []
-            data = initialResults
+            topState.applyDatasetResults(initialResults)
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
             client
                 .fetchGeo(datasetId)
@@ -2556,7 +2151,7 @@
         } catch (err) {
             if (!cancelled()) {
                 error = errText(err)
-                data = null
+                topState.results.clearResults()
                 topState.inputTabs.clearCatalog()
             }
         } finally {
@@ -2606,8 +2201,8 @@
     // untrack: setTimeStep reads the clock itself, which must not make this effect re-run on every tick.
     $effect(() => {
         const stepH =
-            results?.timeParameters?.timeStep_h
-            ?? data?.timeParameters?.timeStep_h
+            topState.results.scopedResults?.timeParameters?.timeStep_h
+            ?? topState.results.areaData?.timeParameters?.timeStep_h
         untrack(() => setTimeStep(stepH))
     })
 
@@ -2678,9 +2273,9 @@
         !!(
             !error
             && !loading
-            && data
-            && results
-            && !(companyAvailable && rightView === "company")
+            && topState.results.areaData
+            && topState.results.scopedResults
+            && !topState.scope.portalOpen
         ),
     )
 
@@ -2877,12 +2472,12 @@
 <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
      drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
      or under the portal. -->
-{#if geo && !portalOpen}
+{#if geo && !topState.scope.portalOpen}
     <MapDrawer bind:open={mapDrawerOpen}>
         {#snippet layers()}
             <MapLayersControl
                 overlay={mapOverlay as MapOverlay}
-                {resultsReady}
+                resultsReady={topState.results.resultsReady}
                 {activeOverlayTypes}
                 mapLayers={activeMapLayers}
                 {layerOn}
@@ -2980,10 +2575,7 @@
         onthreshold={setThreshold}
         onclose={toggleFilterPanel}
         oncancelloop={cancelGridLoopFilter}
-        onpickgc={(id) => {
-            selectedGcId = id
-            scopeSel = { type: "gc", id }
-        }}
+        onpickgc={topState.scope.selectKnownConnection}
     />
 {/snippet}
 
@@ -2992,7 +2584,7 @@
      `f_startEnergyHubConfiguration` opens `gr_filterInterface` and moves it under the prompt box. The
      picker carries no ✕ there, and the header's filter button is hidden for the same reason: the way out
      is "Energiehub voltooien" or "Annuleer configuratie" on the box above it. -->
-{#if ehubState.phase === "SELECTING" && data}
+{#if ehubState.phase === "SELECTING" && topState.results.areaData}
     <FloatingStack testid="ehub-selection-stack">
         <EHubSelectionBanner
             count={selectionIds.length}
@@ -3004,21 +2596,21 @@
         />
         {#if filterOpen}{@render filterPanel(false, false)}{/if}
     </FloatingStack>
-{:else if filterOpen && data}
+{:else if filterOpen && topState.results.areaData}
     {@render filterPanel(true, true)}
 {/if}
 
 <!-- The standing hub's signpost: the same corner the selection banner left, now saying the mode is on.
      Passive (pointer-events: none), so it never takes a click off the map — the NFATO pick needs them
      all. Stays up on every type tab, because the hub stands regardless of which sliders are showing. -->
-{#if ehubState.phase === "ACTIVE" && data}
+{#if ehubState.phase === "ACTIVE" && topState.results.areaData}
     <EHubActiveBanner count={ehubState.members.length} />
 {/if}
 
 <!-- The capacity-sharing modal, which only the hub card can open. -->
-{#if ehubState.open && data && ehubState.tab === "NFATO"}
+{#if ehubState.open && topState.results.areaData && ehubState.tab === "NFATO"}
     <CapacitySharingModal
-        {gcOptions}
+        gcOptions={topState.results.gcOptions}
         onconfirm={confirmCapacitySharing}
         oncancel={cancelNfato}
     />
@@ -3046,21 +2638,25 @@
         onfinalize={finalizeEnergyHubConfiguration}
         onaddnfato={openNfatoSettings}
         onremoveall={removeAllCapacitySharing}
-        onviewpair={viewContractPair}
+        onviewpair={topState.scope.viewContractPair}
         ondismisserror={() => (ehubState.error = null)}
     />
 {/snippet}
 
 <!-- Multi-connection building click: address picker (index 0 = building total). -->
-{#if buildingSel && showPicker}
+{#if topState.scope.buildingSel && topState.scope.showPicker}
     <div
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
     >
         <GcPicker
             entries={pickerEntries}
-            index={buildingSel.index}
+            index={topState.scope.buildingSel.index}
             heading={t("map.building.heading")}
-            onpick={applyBuildingIndex}
+            onpick={(index) =>
+                topState.scope.applyBuildingIndex(
+                    index,
+                    topState.results.gcIds,
+                )}
             onclose={clearMapSelection}
         />
     </div>
@@ -3086,7 +2682,7 @@
 
 <!-- Connection detail (mini card): shown on click when there's no detail panel (panel closed). Otherwise
      the per-scope detail panel on the right is used instead. -->
-{#if selectedGc && !scopeSel && !showPicker}
+{#if topState.scope.selectedGc && !topState.scope.scopeSel && !topState.scope.showPicker}
     <div
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4"
     >
@@ -3094,12 +2690,13 @@
             <div class="min-w-0">
                 <div class="text-xs text-faint">{t("common.connection")}</div>
                 <div class="break-all font-heading text-sm font-semibold">
-                    {selectedGc.name || selectedGc.id}
+                    {topState.scope.selectedGc.name
+                        || topState.scope.selectedGc.id}
                 </div>
             </div>
             <button
                 type="button"
-                onclick={() => (selectedGcId = null)}
+                onclick={topState.scope.clearSelectedGc}
                 aria-label={t("common.close")}
                 class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text"
             >
@@ -3121,35 +2718,35 @@
             <div>
                 <div class="text-xs text-faint">{t("common.production")}</div>
                 <div class="tabular-nums">
-                    {fmtMWh(selectedGc.produced_MWh)}
+                    {fmtMWh(topState.scope.selectedGc.produced_MWh)}
                     <span class="text-xs text-muted">MWh</span>
                 </div>
             </div>
             <div>
                 <div class="text-xs text-faint">{t("common.consumption")}</div>
                 <div class="tabular-nums">
-                    {fmtMWh(selectedGc.consumed_MWh)}
+                    {fmtMWh(topState.scope.selectedGc.consumed_MWh)}
                     <span class="text-xs text-muted">MWh</span>
                 </div>
             </div>
             <div>
                 <div class="text-xs text-faint">{t("common.import")}</div>
                 <div class="tabular-nums">
-                    {fmtMWh(selectedGc.import_MWh)}
+                    {fmtMWh(topState.scope.selectedGc.import_MWh)}
                     <span class="text-xs text-muted">MWh</span>
                 </div>
             </div>
             <div>
                 <div class="text-xs text-faint">{t("common.export")}</div>
                 <div class="tabular-nums">
-                    {fmtMWh(selectedGc.export_MWh)}
+                    {fmtMWh(topState.scope.selectedGc.export_MWh)}
                     <span class="text-xs text-muted">MWh</span>
                 </div>
             </div>
             <div>
                 <div class="text-xs text-faint">{t("common.peakOfftake")}</div>
                 <div class="tabular-nums">
-                    {fmt1(selectedGc.peakDelivery_kW)}
+                    {fmt1(topState.scope.selectedGc.peakDelivery_kW)}
                     <span class="text-xs text-muted">kW</span>
                 </div>
             </div>
@@ -3158,7 +2755,7 @@
                     {t("app.readout.peakFeedinShort")}
                 </div>
                 <div class="tabular-nums">
-                    {fmt1(selectedGc.peakFeedin_kW)}
+                    {fmt1(topState.scope.selectedGc.peakFeedin_kW)}
                     <span class="text-xs text-muted">kW</span>
                 </div>
             </div>
@@ -3184,7 +2781,7 @@
 <main
     aria-busy={loading || topState.busy}
     class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
-    class:zone-grid--over={portalOpen}
+    class:zone-grid--over={topState.scope.portalOpen}
 >
     {#if error}
         <div
@@ -3243,7 +2840,7 @@
             Laden…
             <span class="text-faint">de engine rekent de dataset door</span>
         </div>
-    {:else if data}
+    {:else if topState.results.areaData}
         <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
         <div class="panel-dock panel-left pointer-events-auto relative w-full">
             <!-- In FILTER mode (and EHUBSELECTION, which shares this screen) a blocker intercepts clicks over
@@ -3311,42 +2908,19 @@
             </div>
         </div>
 
-        <!-- Right panel: results column. Since the scope migration it draws the area, one connection, one
-         building total and — since issue #149 — one transformer, all itself (see `resultsRequest`). The old
-         per-scope detail panel went with that last one: it was the only thing still reaching it, and its
-         two other branches had been unreachable since the connection and building scopes moved. -->
         <div class="panel-dock panel-right pointer-events-auto w-full">
             <div class="results-content" class:lux-blocked={customGcModeActive}>
-                <!-- NO VIEW PICKER. A company connection used to put a two-segment switch (Aansluiting /
-               Bedrijfsscherm) above this column, which is a control that says what you are looking at in a
-               column whose own scope band already says it. The portal is reached from that band instead —
-               "Ga naar het bedrijfsportaal", one line down, on the connection it names. -->
-                {#if companyAvailable && rightView === "company"}
-                    <!-- `results` is this connection's own ResultsData: `resultsRequest` is already `{kind:'gc', id}`
-                 whenever the portal can be open, so its chart board reads what this column would have drawn
-                 and nothing is fetched twice. -->
-                    <!-- The portal applies each change to the model as it is made and runs the year through
-                 `runCalculation`, like the main screen. `unrun` is the one count both screens share, and
-                 `onedit` adds the portal's changes to it.
-
-                 LEAVING THE PORTAL KEEPS THE CONNECTION. `onback` used to drop `scopeSel` as well, which
-                 threw away the selection on the way out: the results column fell back to the whole area, and
-                 the scope band — the connection's name and the way back into its portal — went with it. The
-                 way out of the portal is a way back to the connection you were looking at, not a way to
-                 deselect it; clicking the map away from it is what deselects. -->
+                {#if topState.scope.portalOpen}
                     <CompanyPanel
                         {dataset}
                         chartSelection={resolvedChartSelection}
-                        gcId={scopeSel?.id ?? ""}
-                        payload={data}
-                        {results}
+                        gcId={topState.scope.scopeSel?.id ?? ""}
+                        payload={topState.results.areaData}
+                        results={topState.results.scopedResults}
                         busy={topState.busy}
                         staged={topState.unrun}
-                        onback={() => (rightView = "scope")}
-                        onpick={(id) => {
-                            selectedGcId = id
-                            scopeSel = { type: "gc", id }
-                        }}
+                        onback={topState.scope.closeCompanyPortal}
+                        onpick={topState.scope.selectKnownConnection}
                         onedit={topState.markUnrun}
                         onrun={topState.triggerFullSimulation}
                     />
@@ -3365,27 +2939,27 @@
                             })}
                         </p>
                     </section>
-                {:else if results}
-                    <!-- `data` is deliberately NOT the source here: the column reads the typesafe API (see the
-                 `results` $effect), which carries its own scope. `staged`/`oncalculate` aren't passed here
-                 any more: the Calculate button belongs to what the engine still needs to compute, not to
-                 what this column is currently showing, so it's its own module under the header, fed
-                 `unrun` and `triggerFullSimulation` directly from App — see `showCalcBar` above. `unrun` DOES come
-                 here, for a second reason: #213 says on the charts themselves that they are older than the
-                 settings on the left, and both statements have to count the same edits. -->
+                {:else if topState.results.scopedResults}
                     <ResultsPanel
-                        data={results}
-                        busy={topState.busy || resultsPending}
+                        data={topState.results.scopedResults}
+                        busy={topState.busy || topState.results.resultsPending}
                         chartSelection={resultsChartSelection}
                         {dataset}
-                        highlightId={selectedGcId}
+                        highlightId={topState.scope.selectedGcId}
                         unrun={topState.unrun}
                         hubCoopId={topState.inputTabs.coopId}
-                        hubSelecting={resultsOfHubInMaking}
+                        hubSelecting={topState.results.resultsOfHubInMaking}
                         scenarioName={topState.scenarioNameOf()}
-                        onportal={companyAvailable
-                            ? () => (rightView = "company")
+                        onportal={topState.scope.companyAvailable
+                            ? topState.scope.openCompanyPortal
                             : undefined}
+                        sel={topState.results.barSelection}
+                        committed={topState.results.barCommitted}
+                        previewing={topState.results.barPreviewing}
+                        onpreview={topState.results.previewBarSelection}
+                        oncommit={topState.results.commitBarSelection}
+                        onrestore={topState.results.restoreBarSelection}
+                        onensure={topState.results.ensureValidBarSelection}
                     />
                 {:else}
                     <!-- The first read is still in flight, or it failed (the reason is in the console). -->
