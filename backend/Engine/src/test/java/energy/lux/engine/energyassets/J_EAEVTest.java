@@ -33,7 +33,7 @@ public class J_EAEVTest {
     void evTripsCarryTheEnergyNeedTheEVGetsWhenItLeaves() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, trips);
         J_EAEV ev = createEV(tracker);
-        tracker.setStartIndex(new J_TimeVariables(0, timeParameters), noChargePoint);
+        tracker.setStartIndex(ev, new J_TimeVariables(0, timeParameters), noChargePoint);
 
         List<EVTrip> evTrips = ev.getEVTripsStartingBetween(0, 24);
 
@@ -68,7 +68,7 @@ public class J_EAEVTest {
     void aRepeatedWeekDepartsOnTheTimeline() {
         List<TripRecord> week = List.of(new TripRecord(8.0, 8.5, 20), new TripRecord(17.0, 17.75, 20));
         J_ActivityTrackerTrips tracker =
-                new J_ActivityTrackerTrips(week, null, noChargePoint, timeParameters, new J_TimeVariables(0, timeParameters));
+                new J_ActivityTrackerTrips(week, timeParameters, new J_TimeVariables(0, timeParameters));
         J_EAEV ev = createEV(tracker);
 
         assertEquals(List.of(new EVTrip(32.0, 32.5, 20, 14.0)), ev.getEVTripsStartingBetween(0, 33));

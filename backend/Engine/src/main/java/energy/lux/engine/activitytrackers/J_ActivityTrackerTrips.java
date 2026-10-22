@@ -13,7 +13,9 @@ import java.util.*;
 import org.apache.commons.lang3.tuple.Triple;
 
 /**
- * Drives a vehicle through its trips and tells the charge point when the vehicle needs charge.
+ * The trips of one vehicle, and how far the vehicle has come through them. The methods that drive the vehicle through
+ * its trips, and tell the charge point when an EV needs charge, take the vehicle as an argument: the tracker holds what
+ * the trips are, the vehicle what it makes of them.
  * <p>
  * Trips run on one timeline: hours since the start of the simulation, the clock of J_TimeVariables. A week of
  * trips, in hours since Monday 00:00, repeats over the run from the Monday on or before 1 January; trips that do
@@ -30,7 +32,6 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     // True: tripRecords is one week, repeated over the run. False: tripRecords are the trips of the run.
     private boolean repeatsWeekly = true;
     private Integer CSVRowIndex = null;
-    private I_Vehicle vehicle;
     private J_ActivityTrackerTrips originalTripTracker;
     private double nextEventStartTime_h;
     private double idleTimeToNextTrip_h;
@@ -53,14 +54,11 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     public J_ActivityTrackerTrips(
             TextFile tripsCSV,
             int CSVRowIndex,
-            I_Vehicle vehicle,
-            I_ChargePointRegistration chargePointRegistration,
             J_TimeParameters timeParameters,
             J_TimeVariables timeVariables
     ) {
         this.timeParameters = timeParameters;
         this.CSVRowIndex = CSVRowIndex;
-        this.vehicle = vehicle;
 
         tripsCSV.close();
         tripsCSV.canReadMore();
@@ -79,8 +77,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
                     new TripRecord(tripsCSV.readDouble() / 60.0, tripsCSV.readDouble() / 60.0, tripsCSV.readDouble())
             );
         }
-        // 'forward' to next activity
-        setStartIndex(timeVariables, chargePointRegistration);
+        positionAt(timeVariables);
     }
 
     /**
@@ -88,22 +85,18 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
      */
     public J_ActivityTrackerTrips(
             List<TripRecord> tripRecords,
-            I_Vehicle vehicle,
-            I_ChargePointRegistration chargePointRegistration,
             J_TimeParameters timeParameters,
             J_TimeVariables timeVariables
     ) {
         this.timeParameters = timeParameters;
-        this.vehicle = vehicle;
         this.tripRecords.addAll(tripRecords);
-        // 'forward' to next activity
-        setStartIndex(timeVariables, chargePointRegistration);
+        positionAt(timeVariables);
     }
 
     /**
      * Trips that do not repeat, in hours since the start of the simulation, such as the charging sessions of an ESDL
-     * file. The vehicle and the starting position are filled in when the tracker is connected to a grid connection,
-     * because neither is known while the trips are being read.
+     * file. The starting position is filled in when the tracker is connected to a grid connection, because it is not
+     * known while the trips are being read.
      */
     public J_ActivityTrackerTrips(J_TimeParameters timeParameters, List<TripRecord> tripRecords) {
         this.timeParameters = timeParameters;
@@ -215,7 +208,11 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
      * vehicle is already on a trip it progresses the trip to check if the trip ends this timestep. If so, it also
      * checks if a new trip is starting in that same timestep.
      */
-    public void manageActivities(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+    public void manageActivities(
+            I_Vehicle vehicle,
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
         if (hasNoTripLeft()) {
             return;
         }
@@ -226,9 +223,9 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         if (vehicle.getAvailability()) {
             // at start of timestep! check for multiple 'events' in timestep!
             if (startsInThisTimestep(eventIndex, time_h, previousTime_h)) {
-                beginTrip(timeVariables, chargePointRegistration);
+                beginTrip(vehicle, timeVariables, chargePointRegistration);
                 if (endsInThisTimestep(eventIndex, time_h, previousTime_h)) {
-                    finishTrip(timeVariables, chargePointRegistration);
+                    finishTrip(vehicle, timeVariables, chargePointRegistration);
                 }
             }
         } else {
@@ -236,9 +233,9 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
                 fuelVehicle.progressTrip(tripDistance_km / currentTripTimesteps_n);
             }
             if (endsInThisTimestep(eventIndex, time_h, previousTime_h)) {
-                finishTrip(timeVariables, chargePointRegistration);
+                finishTrip(vehicle, timeVariables, chargePointRegistration);
                 if (!hasNoTripLeft() && startsInThisTimestep(eventIndex, time_h, previousTime_h)) {
-                    beginTrip(timeVariables, chargePointRegistration);
+                    beginTrip(vehicle, timeVariables, chargePointRegistration);
                 }
             }
         }
@@ -247,24 +244,32 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     /*
      * This method 'Forwards' to the activity at time in timeVariables It also immediately calls prepareNextActivity
      */
-    public void setStartIndex(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+    public void setStartIndex(
+            I_Vehicle vehicle,
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
         // A trip that is already underway is skipped, it is not executed.
         eventIndex = findFirstTripStartingAtOrAfter(timeVariables.getT_h());
-        prepareNextActivity(timeVariables, chargePointRegistration);
+        prepareNextActivity(vehicle, timeVariables, chargePointRegistration);
     }
 
     /**
      * Starts the trips over at the time in timeVariables, for when the clock jumps back instead of stepping. A
      * vehicle that is away ends its trip first, so an EV still pays for it.
      */
-    public void restartAt(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+    public void restartAt(
+            I_Vehicle vehicle,
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
         if (!vehicle.getAvailability()) {
             vehicle.endTrip(tripDistance_km);
         } else if (vehicle instanceof J_EAEV ev && chargePointRegistration.isRegistered(ev)) {
             // setStartIndex registers it again.
             chargePointRegistration.deregisterChargingRequest(ev);
         }
-        setStartIndex(timeVariables, chargePointRegistration);
+        setStartIndex(vehicle, timeVariables, chargePointRegistration);
     }
 
     /*
@@ -272,19 +277,29 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
      * trip. If the vehicle is an EV it also calculates the charging need, including possible future trips. The
      * function passes this information to the EV and registers the charging request at the chargepoint.
      */
-    public void prepareNextActivity(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
-        double time_h = timeVariables.getT_h();
+    public void prepareNextActivity(
+            I_Vehicle vehicle,
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
+        prepareNextTrip(timeVariables.getT_h());
+        if (vehicle instanceof J_EAEV ev) {
+            prepareCharging(ev, chargePointRegistration);
+        }
+    }
+
+    // Before any vehicle is driven: the trip to start with. A trip that is already underway is skipped.
+    private void positionAt(J_TimeVariables timeVariables) {
+        eventIndex = findFirstTripStartingAtOrAfter(timeVariables.getT_h());
+        prepareNextTrip(timeVariables.getT_h());
+    }
+
+    private void prepareNextTrip(double time_h) {
         if (hasNoTripLeft()) {
             // The vehicle has driven its last trip and stays available from here on.
             nextEventStartTime_h = timeParameters.getRunEndTime_h();
             idleTimeToNextTrip_h = max(0, nextEventStartTime_h - time_h);
             tripDistance_km = 0;
-            // Still registered, unlike the ISIE source, where the EV then never charged again. With no next trip
-            // there is no need and no buffer for one, so demand-driven charging managements see nothing to do.
-            if (vehicle instanceof J_EAEV ev) {
-                ev.setEnergyNeedForNextTrip_kWh(0);
-                chargePointRegistration.registerChargingRequest(ev);
-            }
             return;
         }
 
@@ -292,31 +307,24 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         idleTimeToNextTrip_h = max(0, nextEventStartTime_h - time_h);
         // Update upcoming trip distance
         tripDistance_km = distanceScaling_fr * distance_km(eventIndex);
+    }
 
-        if (vehicle instanceof J_EAEV ev) {
-            double tripEnergy_kWh = ev.getEnergyConsumption_kWhpkm() * tripDistance_km;
-            if (idleTimeToNextTrip_h > 0
-                    && (tripEnergy_kWh - ev.getCurrentSOC_kWh()) > idleTimeToNextTrip_h * ev.getVehicleChargingCapacity_kW()) {
-                traceln(
-                        "TripTracker reports: charging need for next trip is not feasible! Time till next trip: %s hours, chargeNeed_kWh: %s",
-                        roundToDecimal(idleTimeToNextTrip_h, 2),
-                        roundToDecimal(tripEnergy_kWh - ev.getCurrentSOC_kWh(), 2)
-                );
-            }
-
+    private void prepareCharging(J_EAEV ev, I_ChargePointRegistration chargePointRegistration) {
+        if (hasNoTripLeft()) {
+            // Still registered, unlike the ISIE source, where the EV then never charged again. With no next trip
+            // there is no need and no buffer for one, so demand-driven charging managements see nothing to do.
+            ev.setEnergyNeedForNextTrip_kWh(0);
+        } else {
+            ev.traceIfTripIsNotFeasible(tripDistance_km, idleTimeToNextTrip_h);
             ev.setEnergyNeedForNextTrip_kWh(
                     ev.getEnergyNeedAtDeparture_kWh(tripOnTimeline(eventIndex), getTripAfter(eventIndex), distanceScaling_fr)
             );
-            // Register EV at the chargepoint
-            chargePointRegistration.registerChargingRequest(ev);
         }
+        // Register EV at the chargepoint
+        chargePointRegistration.registerChargingRequest(ev);
     }
 
     // Setters
-    public void setVehicle(I_Vehicle vehicle) {
-        this.vehicle = vehicle;
-    }
-
     /**
      * The tracker this one replaced, or null when this tracker is not a custom one. Set by the trip configurator
      * and read by its reset: a custom tracker that replaces another custom one inherits that one's original, so
@@ -375,11 +383,6 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     public Optional<TripRecord> getFirstTripStartingAtOrAfter_h(double time_h) {
         int trip = findFirstTripStartingAtOrAfter(time_h);
         return trip < numberOfTrips() ? Optional.of(tripOnTimeline(trip)) : Optional.empty();
-    }
-
-    // Getters
-    public I_Vehicle getVehicle() {
-        return this.vehicle;
     }
 
     private int numberOfTrips() {
@@ -444,7 +447,11 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return time_h >= endTime_h && previousTime_h < endTime_h;
     }
 
-    private void beginTrip(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+    private void beginTrip(
+            I_Vehicle vehicle,
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
         currentTripTimesteps_n = max(
                 1,
                 roundToInt((endTime_h(eventIndex) - startTime_h(eventIndex)) / timeParameters.getTimeStep_h())
@@ -456,10 +463,14 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         }
     }
 
-    private void finishTrip(J_TimeVariables timeVariables, I_ChargePointRegistration chargePointRegistration) {
+    private void finishTrip(
+            I_Vehicle vehicle,
+            J_TimeVariables timeVariables,
+            I_ChargePointRegistration chargePointRegistration
+    ) {
         vehicle.endTrip(tripDistance_km);
         eventIndex++;
-        prepareNextActivity(timeVariables, chargePointRegistration);
+        prepareNextActivity(vehicle, timeVariables, chargePointRegistration);
     }
 
     // Binary search rather than a scan: a year of trips is a long list to walk, and this runs on every rapid run
