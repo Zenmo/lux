@@ -1,6 +1,6 @@
 package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
 
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
+import energy.lux.engine.energyassets.J_EAEV.EVTrip;
 import java.util.List;
 
 /**

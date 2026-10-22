@@ -304,24 +304,12 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
                 );
             }
 
-            ev.setEnergyNeedForNextTrip_kWh(calculateEnergyNeed_kWh(ev, eventIndex));
+            ev.setEnergyNeedForNextTrip_kWh(
+                    ev.getEnergyNeedAtDeparture_kWh(tripOnTimeline(eventIndex), getTripAfter(eventIndex), distanceScaling_fr)
+            );
             // Register EV at the chargepoint
             chargePointRegistration.registerChargingRequest(ev);
         }
-    }
-
-    /**
-     * The trips that start at or after from_h and before to_h, in hours since the start of the simulation, as
-     * this EV drives them. A schedule made ahead of time plans with the same energy need that the EV gets when it
-     * leaves.
-     */
-    public List<EVTrip> getEVTripsStartingBetween(double from_h, double to_h) {
-        J_EAEV ev = getElectricVehicle();
-        List<EVTrip> evTrips = new ArrayList<>();
-        for (int trip = findFirstTripStartingAtOrAfter(from_h); trip < numberOfTrips() && startTime_h(trip) < to_h; trip++) {
-            evTrips.add(createEVTrip(ev, trip));
-        }
-        return evTrips;
     }
 
     // Setters
@@ -364,10 +352,29 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         if (firstStartingTrip > 0 && endTime_h(firstStartingTrip - 1) > t1_h) {
             matchingTrips.add(tripOnTimeline(firstStartingTrip - 1));
         }
-        for (int trip = firstStartingTrip; trip < numberOfTrips() && startTime_h(trip) < t2_h; trip++) {
-            matchingTrips.add(tripOnTimeline(trip));
-        }
+        matchingTrips.addAll(getTripsStartingBetween_h(t1_h, t2_h));
         return matchingTrips;
+    }
+
+    /**
+     * The trips that start at or after from_h and before to_h, in hours since the start of the simulation. Distances
+     * are not scaled.
+     */
+    public List<TripRecord> getTripsStartingBetween_h(double from_h, double to_h) {
+        List<TripRecord> trips = new ArrayList<>();
+        for (int trip = findFirstTripStartingAtOrAfter(from_h); trip < numberOfTrips() && startTime_h(trip) < to_h; trip++) {
+            trips.add(tripOnTimeline(trip));
+        }
+        return trips;
+    }
+
+    /**
+     * The first trip that starts at or after time_h, in hours since the start of the simulation; empty when there is
+     * none left. Distances are not scaled.
+     */
+    public Optional<TripRecord> getFirstTripStartingAtOrAfter_h(double time_h) {
+        int trip = findFirstTripStartingAtOrAfter(time_h);
+        return trip < numberOfTrips() ? Optional.of(tripOnTimeline(trip)) : Optional.empty();
     }
 
     // Getters
@@ -419,49 +426,8 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         return new TripRecord(startTime_h(trip), endTime_h(trip), distance_km(trip));
     }
 
-    private EVTrip createEVTrip(J_EAEV ev, int trip) {
-        return new EVTrip(
-                startTime_h(trip),
-                endTime_h(trip),
-                distanceScaling_fr * distance_km(trip),
-                calculateEnergyNeed_kWh(ev, trip)
-        );
-    }
-
-    private J_EAEV getElectricVehicle() {
-        if (vehicle instanceof J_EAEV ev) {
-            return ev;
-        }
-        throw new IllegalStateException(
-                "Only an EV has an energy need for its trips; this tracker drives "
-                + (vehicle == null ? "no vehicle" : vehicle.getClass().getSimpleName())
-        );
-    }
-
-    /**
-     * The energy an EV needs in its battery when it leaves for this trip: the trip itself, what the trip after it
-     * needs beyond what the time in between can charge at full power, and a buffer of 10 kWh, at most the whole
-     * battery. The buffer is fixed, not scaled with the vehicle.
-     */
-    private double calculateEnergyNeed_kWh(J_EAEV ev, int trip) {
-        double tripDistance_km = distanceScaling_fr * distance_km(trip);
-        double energyNeed_kWh = ev.getEnergyConsumption_kWhpkm() * tripDistance_km;
-
-        double endTime_h = endTime_h(trip);
-        double followingTripDistance_km = 0;
-        double followingTripStartTime_h = endTime_h;
-        if (trip + 1 < numberOfTrips()) {
-            followingTripDistance_km = distanceScaling_fr * distance_km(trip + 1);
-            followingTripStartTime_h = startTime_h(trip + 1);
-        }
-        double additionalChargingNeededForNextTrip_kWh = max(
-                0,
-                followingTripDistance_km * ev.getEnergyConsumption_kWhpkm()
-                - (followingTripStartTime_h - endTime_h) * ev.getVehicleChargingCapacity_kW()
-        );
-
-        energyNeed_kWh += additionalChargingNeededForNextTrip_kWh;
-        return min(energyNeed_kWh + 10, ev.getStorageCapacity_kWh());
+    private Optional<TripRecord> getTripAfter(int trip) {
+        return trip + 1 < numberOfTrips() ? Optional.of(tripOnTimeline(trip + 1)) : Optional.empty();
     }
 
     private boolean hasNoTripLeft() {
@@ -516,16 +482,4 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
      * A trip as it is given, without anything of the vehicle that drives it: the distance is not scaled.
      */
     public static record TripRecord(double startTime_h, double endTime_h, double distance_km) {}
-
-    /**
-     * A trip as one EV drives it, in hours since the start of the simulation. Unlike a TripRecord it carries the
-     * vehicle: the distance has distanceScaling_fr applied, and the energy need follows from the EV's consumption,
-     * charging power and battery.
-     */
-    public static record EVTrip(
-            double startTime_h,
-            double endTime_h,
-            double drivenDistance_km,
-            double energyNeedAtDeparture_kWh
-    ) {}
 }
