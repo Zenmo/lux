@@ -60,6 +60,10 @@ class LiveDataEndpoint : SessionSpecificSseEndpoint {
                     if (e is IOException) {
                         // The client went away: quiet close, not a failure.
                         sse.close()
+                    } else if (e is LiveScopeNotFoundException) {
+                        // The selection is gone from the model, for example after a scenario pick.
+                        System.err.println("[LiveDataEndpoint] live-data scope gone, closing: ${e.message}")
+                        sse.close()
                     } else {
                         System.err.println("[LiveDataEndpoint] stream failed, closing it")
                         e.printStackTrace()

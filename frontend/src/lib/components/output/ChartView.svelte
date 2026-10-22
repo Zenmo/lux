@@ -109,6 +109,7 @@
     } from "../../resultsCells"
     import {
         PERIOD_OPTS,
+        isLivePeriod,
         pageOpt,
         type Dim,
         type Sel,
@@ -129,6 +130,15 @@
         ConnectionCostPart,
         GridConnectionSummary,
     } from "lux-shared"
+    import {
+        liveBalanceOption,
+        liveLegendRows,
+        liveMemberLinesOption,
+        liveRequestOf,
+        liveScopeOf,
+        liveStackOption,
+    } from "../../liveProfiles"
+    import { LiveStream } from "../../liveStream.svelte"
 
     let {
         data,
@@ -260,10 +270,60 @@
         resolution_h: profStack?.resolution_h ?? timeStep,
         year: profIsYear,
     })
-    // Live has no graph yet: only the title, the sub-line and the tools.
+    // Live draws the last week or day of the server's live simulation, from its own stream.
     const liveProfile = $derived(
-        sel.chart === "profielen" && sel.period === "live",
+        sel.chart === "profielen" && isLivePeriod(sel.period),
     )
+    const live = new LiveStream()
+    const liveWindow = $derived(sel.period === "liveDay" ? "day" : "week")
+    $effect(() => {
+        live.setWindow(liveWindow)
+    })
+    /** A transformer has only its load, so it draws the net line on both pages. */
+    const liveNetOnly = $derived(
+        profPage === "imexp" || data.scope?.kind === "node",
+    )
+    // The stream follows WHAT is selected, not each new results answer: a run hands over a new scope object
+    // for the same selection, and that must not start the stream over.
+    const liveScopeKey = $derived(
+        [
+            data.scope?.kind ?? "model",
+            data.scope?.id ?? "",
+            ...(data.scope?.memberIds ?? []),
+        ].join("|"),
+    )
+    $effect(() => {
+        void liveScopeKey
+        const scope = untrack(() => liveScopeOf(data.scope))
+        if (!liveProfile || !dataset || !scope) {
+            return
+        }
+        const request = liveRequestOf(
+            scope,
+            profPage === "imexp" ? "imexp" : "consprod",
+            sel.carrier ?? "ELECTRICITY",
+            liveSplit,
+        )
+        const id = dataset
+        // A hidden tab reads nothing; coming back brings the last week again.
+        const follow = () =>
+            document.hidden ? live.close() : live.open(id, request)
+        follow()
+        document.addEventListener("visibilitychange", follow)
+        return () => {
+            document.removeEventListener("visibilitychange", follow)
+            live.close()
+        }
+    })
+    const liveRows = $derived.by(() => {
+        void live.drawn
+        return {
+            consumption: liveLegendRows(live.points, "consumption"),
+            production: liveLegendRows(live.points, "production"),
+            net: liveLegendRows(live.points, "net"),
+            count: live.points.length,
+        }
+    })
     /** Do the two panels draw the YEAR profile rather than a week or a day? */
     const profYearPanels = $derived(profIsYear && profPage === "consprod")
     /** Consumptie/Productie was asked for and the results hold nothing for this carrier and period. */
@@ -342,10 +402,17 @@
     )
     const profMembers = $derived(profWindow?.members ?? [])
     const splitOn = $derived(canSplitGc && splitByGc)
+    // Live streams a group's connections apart on request, on both pages, for electricity only.
+    const liveCanSplit = $derived(
+        liveProfile
+            && (sel.carrier ?? "ELECTRICITY") === "ELECTRICITY"
+            && (data.scope?.memberIds?.length ?? 0) > 1,
+    )
+    const liveSplit = $derived(liveCanSplit && splitByGc)
     // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
     // the next multi-GC selection would then open split without them asking for it.
     $effect(() => {
-        if (!canSplitGc && splitByGc) {
+        if (!canSplitGc && !liveCanSplit && splitByGc) {
             splitByGc = false
         }
     })
@@ -1240,9 +1307,9 @@
         if (cellHow("period", sel, ctx) !== "off" && sel.period) {
             toks.push({
                 dim: "period",
-                text: word(
-                    sel.period,
-                    cellValue("period", sel, ctx),
+                text: (
+                    (isLivePeriod(sel.period) ? `${t("rc.view.live")} ` : "")
+                    + word(sel.period, cellValue("period", sel, ctx))
                 ).toLocaleLowerCase(),
                 sep: ", ",
             })
@@ -1769,7 +1836,124 @@
                     </div>
                 {:else if sel.chart === "profielen"}
                     {#if liveProfile}
-                        <!-- Live draws no graph yet. -->
+                        {#if liveRows.count === 0}
+                            <div class="rc-empty" data-testid="prof-live-empty">
+                                <p class="rc-empty__title">
+                                    {live.heard
+                                        ? tf("rc.prof.noCarrierSeries", {
+                                              carrier: cellValue(
+                                                  "carrier",
+                                                  sel,
+                                                  ctx,
+                                              ),
+                                          })
+                                        : t("rc.prof.live.idle")}
+                                </p>
+                            </div>
+                        {:else}
+                            {#if liveCanSplit && data.scope?.kind !== "node"}
+                                <label
+                                    class="rc-split"
+                                    data-testid="prof-split-toggle"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        bind:checked={splitByGc}
+                                    />
+                                    <span class="rc-split__txt">
+                                        <span class="rc-split__lbl">
+                                            {t("rc.prof.split.toggle")}
+                                        </span>
+                                        <span class="rc-split__hint">
+                                            {t("rc.prof.split.hint")}
+                                        </span>
+                                    </span>
+                                </label>
+                            {/if}
+                            {#if liveNetOnly}
+                                <div class="rc-panelblock">
+                                    <p class="rc-panel__h">
+                                        {t("results.prof.carrier.net")}
+                                    </p>
+                                    <ChartPanel
+                                        build={() => {
+                                            void live.drawn
+                                            return liveSplit
+                                                ? liveMemberLinesOption(
+                                                      live.points,
+                                                      live.view.frame,
+                                                      live.view.net,
+                                                  )
+                                                : liveBalanceOption(
+                                                      live.points,
+                                                      live.view.frame,
+                                                      live.view.net,
+                                                      data.netLoad,
+                                                  )
+                                        }}
+                                        height={chartH("net")}
+                                        label={`${t("results.prof.carrier.net")} ${windowWord}`}
+                                        hidden={hiddenSeries}
+                                    />
+                                    <ChartLegend
+                                        rows={liveSplit
+                                            ? liveRows.net
+                                            : (legendGroups.net ?? [])}
+                                        {hiddenSeries}
+                                        ontoggle={toggleSeries}
+                                    />
+                                </div>
+                            {:else}
+                                <div class="rc-panelblock">
+                                    <p class="rc-panel__h">
+                                        {t("common.consumption")}
+                                    </p>
+                                    <ChartPanel
+                                        build={() => {
+                                            void live.drawn
+                                            return liveStackOption(
+                                                live.points,
+                                                "consumption",
+                                                live.view.frame,
+                                                live.view.consumption,
+                                            )
+                                        }}
+                                        height={chartH("dem")}
+                                        label={`${t("common.consumption")} ${windowWord}`}
+                                        hidden={hiddenSeries}
+                                    />
+                                    <ChartLegend
+                                        rows={liveRows.consumption}
+                                        {hiddenSeries}
+                                        ontoggle={toggleSeries}
+                                    />
+                                </div>
+                                <div class="rc-panelblock">
+                                    <p class="rc-panel__h">
+                                        {t("common.production")}
+                                    </p>
+                                    <ChartPanel
+                                        build={() => {
+                                            void live.drawn
+                                            return liveStackOption(
+                                                live.points,
+                                                "production",
+                                                live.view.frame,
+                                                live.view.production,
+                                            )
+                                        }}
+                                        height={chartH("sol")}
+                                        label={`${t("common.production")} ${windowWord}`}
+                                        hidden={hiddenSeries}
+                                    />
+                                    <ChartLegend
+                                        rows={liveRows.production}
+                                        {hiddenSeries}
+                                        ontoggle={toggleSeries}
+                                    />
+                                </div>
+                            {/if}
+                        {/if}
                     {:else if profStackGap}
                         <div class="rc-empty" data-testid="prof-year-gap">
                             <p class="rc-empty__title">

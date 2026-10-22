@@ -1,6 +1,7 @@
 package energy.lux.dto
 
 import kotlin.js.JsExport
+import kotlin.js.JsStatic
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -210,7 +211,12 @@ enum class EnergyCarrier {
     PETROLEUM_FUEL,
     HEAT,
     HYDROGEN,
-    IRON_POWDER,
+    IRON_POWDER;
+
+    companion object {
+        @JsStatic
+        val OTHER_CARRIERS = arrayOf(METHANE, HYDROGEN, PETROLEUM_FUEL, IRON_POWDER)
+    }
 }
 
 @JsExport
@@ -248,7 +254,20 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
     methaneGeneratorProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
     hydrogenFuelCellProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
     hydrogenForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HYDROGEN),
-    petroleumFuelForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.PETROLEUM_FUEL),
+    petroleumFuelForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.PETROLEUM_FUEL);
+
+    companion object {
+        /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */
+        @JsStatic
+        val HEAT_DEVICES = arrayOf(spaceHeating_kW, hotWaterConsumption_kW, ptProductionHeat_kW)
+
+        /**
+         * Heat that comes from outside or from the sun. Heat made inside the selection, by a heat pump or a boiler,
+         * already counts in the carrier it was made from.
+         */
+        @JsStatic
+        val OUTSIDE_HEAT_DEVICES = arrayOf(districtHeatDelivery_kW, ptProductionHeat_kW)
+    }
 }
 
 /** Which carriers a chart shows: electricity, heat, or every carrier together. */

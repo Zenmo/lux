@@ -22,6 +22,20 @@ data class LiveDataEvent(
     /** JS interop */
     val timeSeriesArray: Array<LiveTimeSeries> get() = timeSeries.toTypedArray()
 
+    /**
+     * The series of one side added up per point. Asset flows count on the side of their category, carrier and
+     * connection series by their direction, and net series on neither side.
+     */
+    fun sideTotal_kW(side: AssetFlowSide): Array<Double> {
+        val total_kW = DoubleArray(timeSeries.maxOfOrNull { it.values_kW.size } ?: 0)
+        for (series in timeSeries) {
+            if (series.meta.side() == side) {
+                series.values_kW.forEachIndexed { i, value_kW -> total_kW[i] += value_kW }
+            }
+        }
+        return total_kW.toTypedArray()
+    }
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 
@@ -36,8 +50,8 @@ data class LiveTimeSeries(
 }
 
 /**
- * What a [LiveTimeSeries] shows. Sealed so every series is either an asset flow or a carrier flow —
- * never both, never neither.
+ * What a [LiveTimeSeries] shows. Sealed so every series is an asset flow, a carrier flow or one connection's
+ * part of a group — always exactly one of them.
  */
 @JsExport
 @Serializable
@@ -63,4 +77,35 @@ sealed interface TimeSeriesMeta {
         /** JS interop */
         val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
     }
+
+    /** One connection of a group: its own flow of [energyCarriers] in [direction]. */
+    @Serializable
+    @SerialName("gridConnection")
+    data class GridConnectionMeta(
+        val gridConnectionId: String,
+        val name: String,
+        val direction: Direction,
+        val energyCarriers: List<EnergyCarrier>,
+    ) : TimeSeriesMeta {
+        init {
+            require(energyCarriers.isNotEmpty()) { "energyCarriers requires at least one carrier" }
+        }
+
+        /** JS interop */
+        val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
+    }
 }
+
+private fun TimeSeriesMeta.side(): AssetFlowSide? =
+    when (this) {
+        is TimeSeriesMeta.AssetFlowMeta -> assetFlowCategories.map { it.side }.distinct().singleOrNull()
+        is TimeSeriesMeta.CarrierMeta -> direction.side()
+        is TimeSeriesMeta.GridConnectionMeta -> direction.side()
+    }
+
+private fun Direction.side(): AssetFlowSide? =
+    when (this) {
+        Direction.CONSUMPTION -> AssetFlowSide.CONSUMPTION
+        Direction.PRODUCTION -> AssetFlowSide.PRODUCTION
+        Direction.NET_LOAD -> null
+    }

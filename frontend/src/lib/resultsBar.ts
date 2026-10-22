@@ -127,10 +127,12 @@ export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
      * fourth of four rows and had to be paired with a page to make sense of it — and where it made
      * Jaarsimulatie a name for "not Live" rather than for anything of its own.
      *
-     * It is offered by Profielen only, first in that chart's list. It is never a fall-back: the chart lands on
-     * Live only when the reader picks it, or when the model is first opened.
+     * It is offered by Profielen only, first in that chart's list, as one button with the last week and the
+     * last day of the live simulation behind it. It is never a fall-back: the chart lands on Live only when
+     * the reader picks it, or when the model is first opened.
      */
-    live: { id: "live", labelKey: "rc.view.live", icon: "play" },
+    liveWeek: { id: "liveWeek", labelKey: "common.week", icon: "cal-week" },
+    liveDay: { id: "liveDay", labelKey: "common.day", icon: "cal-day" },
     jaar: { id: "jaar", labelKey: "common.year", icon: "cal-year" },
     week: { id: "week", labelKey: "common.week", icon: "cal-week" },
     oneDay: { id: "oneDay", labelKey: "common.day", icon: "cal-day" },
@@ -460,7 +462,7 @@ export function periodChoicesFor(
                 ? context.profilePeriods
                 : ["jaar"]
             return {
-                opts: optsFromIds(["live", ...windows], PERIOD_OPTS),
+                opts: optsFromIds([...LIVE_PERIODS, ...windows], PERIOD_OPTS),
                 lock: null,
             }
         }
@@ -498,6 +500,12 @@ interface PeriodGroup extends Opt {
     readonly members: readonly string[]
 }
 const PERIOD_GROUPS: readonly PeriodGroup[] = [
+    {
+        id: "live",
+        labelKey: "rc.view.live",
+        icon: "play",
+        members: ["liveWeek", "liveDay"],
+    },
     {
         id: "peaks",
         labelKey: "rc.period.peaks",
@@ -561,6 +569,14 @@ export function periodButtonsFor(
     return buttons
 }
 
+/** The two windows of the live simulation, in the order Live offers them. */
+export const LIVE_PERIODS: readonly string[] = ["liveWeek", "liveDay"]
+export const isLivePeriod = (period: string | null | undefined): boolean =>
+    period != null && LIVE_PERIODS.includes(period)
+const streamsEveryCarrier = (selection: Sel): boolean =>
+    selection.chart === "profielen"
+    && isLivePeriod(selection.period)
+    && selection.page !== "imexp"
 // A carrier the results have nothing for in this chart — heat in a selection without heat — is drawn, struck
 // through and inert. It keeps its place — a choice that vanishes is one the reader stops looking for — but
 // nothing can land on it: not a click, not a hover preview, and not a fall-back when some other dimension moves.
@@ -570,6 +586,9 @@ export function optDead(
     selection: Sel,
     context: DimCtx,
 ): boolean {
+    if (dimension === "carrier" && streamsEveryCarrier(selection)) {
+        return false
+    }
     return (
         dimension === "carrier"
         && (context.deadCarriers[selection.chart]?.has(id) ?? false)
@@ -714,7 +733,9 @@ function resolvePeriod(selection: Sel, context: DimCtx): string | null {
         && periodChoices.opts.some((option) => option.id === selection.period)
         && !optDead("period", selection.period, selection, context)
     // Live is never the fall-back, so Profielen opens on the year.
-    const fallback = periodChoices.opts.filter((option) => option.id !== "live")
+    const fallback = periodChoices.opts.filter(
+        (option) => !isLivePeriod(option.id),
+    )
     return held
         ? selection.period
         : (
