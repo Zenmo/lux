@@ -27,8 +27,8 @@ const CONTROL_CONTEXT_KEY = Symbol("lux-controls")
 export interface ControlContext {
     /** Every control the open catalog serves, by id. A page names ids; this is where they resolve. */
     readonly definitions: Record<string, CatalogSlider>
-    /** The current value of every control, by id. Written through `oninput` and `oncommit`. */
-    readonly values: Record<string, number>
+    /** The current value of every control, by id. Updated through `oninput` and committed via `oncommit`. */
+    readonly values: Readonly<Record<string, number>>
     /** The bounds a control offers: the engine's own range when it reported one. */
     readonly boundsFor: (
         control: ControlDefinition,
@@ -37,10 +37,10 @@ export interface ControlContext {
     readonly localize: (control: CatalogSlider) => LocalizedControl
     /** The help text behind a control's info button. */
     readonly infoTextFor: (control: ControlDefinition) => InfoText
-    /** Fires while a slider moves. */
+    /** Fires when a control value changes. */
     readonly oninput: (controlId: string, value: number) => void
-    /** Fires once a value is final: a knob released, a box left, a checkbox or dropdown changed. */
-    readonly oncommit: (controlId: string, value: number) => void
+    /** Fires once staged control values are ready to be committed to the backend. */
+    readonly oncommit: () => void
     /** A year is running, so controls are inert meanwhile. */
     readonly busy: boolean
 }
