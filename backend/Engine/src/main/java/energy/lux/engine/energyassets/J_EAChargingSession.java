@@ -154,8 +154,7 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
             // socket currently free
             // check if we are not already past the last charging session.
             // Find next charging session on this socket
-            while (this.nextSessionIndex < this.chargingSessionDataList.size()
-                    && this.chargingSessionDataList.get(nextSessionIndex).getSocketNb() != this.socketNb) {
+            while (this.nextSessionIndex < this.chargingSessionDataList.size() && (this.chargingSessionDataList.get(nextSessionIndex).getSocketNb() != this.socketNb || this.chargingSessionDataList.get(nextSessionIndex).getStartTime_h() < timeVariables.getT_h())) {
                 this.nextSessionIndex++;
             }
 
@@ -336,6 +335,16 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         if (this.currentChargingSessionData != null && this.currentChargingSessionData.getStartTime_h() == t_h) {
             chargePointRegistration.registerChargingRequest(this);
         }
+    }
+
+    public void restartSessionIndex(I_ChargePointRegistration chargePointRegistration) {
+        this.currentChargingSessionData = null;
+        this.currentSessionChargingBalance_kWh = 0;
+        this.currentChargingSessionSOC_kWh = 0;
+        if (chargePointRegistration.isRegistered(this)) {
+            chargePointRegistration.deregisterChargingRequest(this);
+        }
+        this.nextSessionIndex = 0;
     }
 
     public void setV2GActive(boolean activateV2G) {
