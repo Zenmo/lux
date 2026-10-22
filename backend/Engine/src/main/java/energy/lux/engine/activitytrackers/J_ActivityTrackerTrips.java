@@ -28,34 +28,45 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     private static final double HOURS_PER_WEEK = 7 * HOURS_PER_DAY;
     private static final double WEEKS_PER_YEAR = 8760.0 / HOURS_PER_WEEK;
 
-    private J_TimeParameters timeParameters;
+    private final J_TimeParameters timeParameters;
     @Getter
     private final List<TripRecord> tripRecords = new ArrayList<>();
-    // Number of trips that start before the model endtime.
+    // Counts the trips that start before the run ends. Derived from the trips and the run by the main constructor,
+    // so it is not saved: a restored tracker counts again, also from a save made before this field existed.
+    @JsonIgnore
     private final int numberOfTrips;
-    // True: tripRecords is one week, repeated over the run. False: tripRecords are the trips of the run.
-    private boolean repeatsWeekly = true;
-    private Integer CSVRowIndex = null;
-    @Setter
-    @Getter
+    // True: tripRecords is one week, repeated over the run. False: tripRecords are the trips of the entire run.
+    private final boolean repeatsWeekly;
+    private final Integer CSVRowIndex;
+    @Setter @Getter
     private J_ActivityTrackerTrips originalTripTracker;
     @Getter
     private double nextEventStartTime_h;
     private double idleTimeToNextTrip_h;
     private double tripDistance_km;
-    @Getter
-    @Setter
+    @Getter @Setter
     private double distanceScaling_fr = 1.0;
     private double currentTripTimesteps_n;
     // Stored variables
     private double nextEventStartTimeStored_h;
     private double idleTimeToNextTripStored_h;
 
-    /**
-     * Empty constructor for serialization
-     */
-    public J_ActivityTrackerTrips() {
-        this.numberOfTrips = 0;
+    // Creator for deserialisation. (needed because of final fields!)
+    @JsonCreator
+    private J_ActivityTrackerTrips(
+            @JsonProperty("timeParameters") J_TimeParameters timeParameters,
+            @JsonProperty("tripRecords") List<TripRecord> tripRecords,
+            @JsonProperty("repeatsWeekly") boolean repeatsWeekly,
+            @JsonProperty("CSVRowIndex") Integer CSVRowIndex
+    ) {
+        this.timeParameters = timeParameters;
+        this.repeatsWeekly = repeatsWeekly;
+        this.CSVRowIndex = CSVRowIndex;
+        this.tripRecords.addAll(tripRecords);
+        if (!repeatsWeekly) {
+            this.tripRecords.sort(Comparator.comparingDouble(TripRecord::startTime_h));
+        }
+        this.numberOfTrips = countTripsInRun();
     }
 
     /**
@@ -67,26 +78,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
             J_TimeParameters timeParameters,
             J_TimeVariables timeVariables
     ) {
-        this.timeParameters = timeParameters;
-        this.CSVRowIndex = CSVRowIndex;
-
-        tripsCSV.close();
-        tripsCSV.canReadMore();
-        // Skips first line
-        tripsCSV.readLine();
-        while (roundToInt(tripsCSV.readDouble()) != CSVRowIndex && tripsCSV.canReadMore()) {
-            // Skip until rowIndex found
-            tripsCSV.readLine();
-        }
-        int currentLineNb = tripsCSV.getLineNumber();
-        int nbActivities = tripsCSV.readInt();
-
-        for (int i = 0; i < nbActivities; i++) {
-            this.tripRecords.add(
-                    new TripRecord(tripsCSV.readDouble() / 60.0, tripsCSV.readDouble() / 60.0, tripsCSV.readDouble())
-            );
-        }
-        this.numberOfTrips = countTripsInRun();
+        this(timeParameters, readWeekFromCsv(tripsCSV, CSVRowIndex), true, CSVRowIndex);
         setStartIndexBeforeAnyVehicle(timeVariables);
     }
 
@@ -98,9 +90,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
             J_TimeParameters timeParameters,
             J_TimeVariables timeVariables
     ) {
-        this.timeParameters = timeParameters;
-        this.tripRecords.addAll(tripRecords);
-        this.numberOfTrips = countTripsInRun();
+        this(timeParameters, tripRecords, true, null);
         setStartIndexBeforeAnyVehicle(timeVariables);
     }
 
@@ -110,11 +100,26 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
      * known while the trips are being read.
      */
     public J_ActivityTrackerTrips(J_TimeParameters timeParameters, List<TripRecord> tripRecords) {
-        this.timeParameters = timeParameters;
-        this.repeatsWeekly = false;
-        this.tripRecords.addAll(tripRecords);
-        this.tripRecords.sort(Comparator.comparingDouble(TripRecord::startTime_h));
-        this.numberOfTrips = countTripsInRun();
+        this(timeParameters, tripRecords, false, null);
+    }
+
+    // The week of trips in row CSVRowIndex of the trip CSV, in hours since Monday 00:00.
+    private static List<TripRecord> readWeekFromCsv(TextFile tripsCSV, int CSVRowIndex) {
+        tripsCSV.close();
+        tripsCSV.canReadMore();
+        // Skips first line
+        tripsCSV.readLine();
+        while (roundToInt(tripsCSV.readDouble()) != CSVRowIndex && tripsCSV.canReadMore()) {
+            // Skip until rowIndex found
+            tripsCSV.readLine();
+        }
+        int nbActivities = tripsCSV.readInt();
+
+        List<TripRecord> week = new ArrayList<>();
+        for (int i = 0; i < nbActivities; i++) {
+            week.add(new TripRecord(tripsCSV.readDouble() / 60.0, tripsCSV.readDouble() / 60.0, tripsCSV.readDouble()));
+        }
+        return week;
     }
 
     /**
