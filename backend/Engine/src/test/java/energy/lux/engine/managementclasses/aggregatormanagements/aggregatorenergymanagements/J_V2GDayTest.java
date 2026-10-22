@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
+import energy.lux.engine.energyassets.J_EAEV.EVTrip;
 import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements.J_V2GDay.DepartureTarget;
 import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements.J_V2GDay.StayRequirement;
 import java.util.Arrays;
