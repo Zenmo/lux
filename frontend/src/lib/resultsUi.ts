@@ -26,6 +26,9 @@ export type ScopeView = ResultsData["scope"] & {
     readonly nodeType?: string | null
     readonly carrier?: string | null
     readonly energyHub?: boolean
+    /** NODE scope: the stations at every level under it, and the switched-on connections they feed. */
+    readonly downstreamGridNodeIds?: readonly string[]
+    readonly downstreamGridConnectionIds?: readonly string[]
 }
 
 /** The results payload as the results column reads it. */

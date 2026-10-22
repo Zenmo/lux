@@ -289,7 +289,13 @@ class ClientRoundTripTest {
             ),
         )
         val node = ResultsData(
-            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
+            scope = ResultsScope.NodeScope(
+                id = "SF-TR1",
+                nodeType = "MVLV",
+                carrier = "ELECTRICITY",
+                downstreamGridNodeIds = arrayOf("SF-TR2"),
+                downstreamGridConnectionIds = arrayOf("GC-1", "GC-2"),
+            ),
             yearBalance_kW = arrayOf(12.0, -3.0),
         )
         val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:SF-TR1" to node))
@@ -314,13 +320,15 @@ class ClientRoundTripTest {
             assertEquals(620.0, readCoop.groupContract?.delivery?.currentSituation?.groupContractCapacity_kW)
             assertNull(readCoop.groupContract?.feedin?.currentSituation)
 
-            // The node's type and carrier are the two fields only this scope carries, and the column locks
-            // its Drager cell to the second one.
+            // The node's type, its carrier and what lies below it are the fields only this scope carries. The
+            // column locks its Drager cell to the carrier, and the map lights up what lies below.
             val readNode = await { client.fetchNodeResultsData("businesspark", "SF-TR1") }
             val nodeScope = assertInstanceOf(ResultsScope.NodeScope::class.java, readNode.scope)
             assertEquals("SF-TR1", nodeScope.id)
             assertEquals("MVLV", nodeScope.nodeType)
             assertEquals("ELECTRICITY", nodeScope.carrier)
+            assertEquals(listOf("SF-TR2"), nodeScope.downstreamGridNodeIds.toList())
+            assertEquals(listOf("GC-1", "GC-2"), nodeScope.downstreamGridConnectionIds.toList())
             assertEquals(listOf(12.0, -3.0), readNode.yearBalance_kW.toList())
         } finally {
             client.close()
