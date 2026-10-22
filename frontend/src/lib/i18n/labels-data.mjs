@@ -2804,10 +2804,6 @@ export const LABELS = {
         nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting.",
         en: "This chart is available only for: one grid connection.",
     },
-    "results.conn.needGcOrHubTitle": {
-        nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting of een energiehub.",
-        en: "This chart is available only for: one grid connection or an energy hub.",
-    },
     "results.conn.noGroupContractTitle": {
         nl: "Geen groepscontract voor deze energiehub.",
         en: "No group contract for this energy hub.",
