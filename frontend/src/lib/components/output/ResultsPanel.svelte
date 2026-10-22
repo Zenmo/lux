@@ -1,40 +1,17 @@
-<script module lang="ts">
-    // The column opens on Live the first time the model opens, and on the year after that.
-    let openedBefore = false
-</script>
-
 <script lang="ts">
-    // -- THE RESULTS COLUMN -----------------------------------------------------------------------------------
-    // The right-hand column of the main dashboard, and now only the joinery: a menu bar that decides WHAT you
-    // are looking at (`ResultsBar`), the two bands that say what the column is about and what it is waiting
-    // for, and one picture (`ChartView`).
-    //
-    // Both halves left this file for issue #197: the Bedrijfsportaal's chart board shows the same pictures with
-    // the same bar over them, and the issue asks for exactly the same UI and the same option combinations. One
-    // component each, two screens.
-    //
-    // WHAT STAYED HERE is what this column owns: which connection or building it is describing, and the
-    // selection itself. `sel` is what is being previewed, `committed` is what was chosen, and the difference
-    // between them IS the hover preview -- hover an option in the bar and the picture changes, leave the
-    // option and it changes back.
+    // The right-hand column of the main dashboard: a menu bar that decides what is shown (`ResultsBar`),
+    // the two bands that describe the active scope and stale status, and one chart view (`ChartView`).
     import ChartView from "./ChartView.svelte"
     import ResultsBar from "./ResultsBar.svelte"
     import StaleChrome from "./stale/StaleChrome.svelte"
     import { t, tf } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
-    import {
-        DEFAULT_SEL,
-        type Sel,
-        type DimCtx,
-        ensure,
-        isLivePeriod,
-        sameSel,
-    } from "../../resultsBar"
-    import { ctxOf, nodeTypeName, type ResultsView } from "../../resultsUi"
-    import type { ResolvedChartSelection } from "../../results"
+    import { isLivePeriod } from "../../resultsBar"
+    import { nodeTypeName, type ResultsView } from "../../resultsUi"
+    import type { ResultsViewState } from "../../state/results.svelte"
 
     let {
-        data,
+        results,
         busy = false,
         highlightId = null,
         scenarioName = null,
@@ -43,17 +20,15 @@
         hubCoopId = null,
         hubSelecting = false,
         onportal = undefined,
-        chartSelection,
     }: {
-        data: ResultsView
+        results: ResultsViewState
         busy?: boolean
         highlightId?: string | null
         scenarioName?: string | null
         dataset?: string
-        /** Which charts this column offers, resolved by App from the project's options. */
-        chartSelection: ResolvedChartSelection
-        /** #213 — App's `unrun`: edits this picture has not been through a year run with. The same count
-         *  that feeds the Calculate bar, so the two can never say different things. */ unrun?: number
+        /** Edits this picture has not been through a year run with. The same count
+         *  that feeds the Calculate bar, so the two can never say different things. */
+        unrun?: number
         /**
          * The energy hub's own coop id while a hub stands, else null. When the column shows that coop, the band
          * names the hub instead of counting its connections.
@@ -62,16 +37,15 @@
         /** True when these results were read while an energy hub was being put together: a group is that hub. */
         hubSelecting?: boolean
         /**
-         * THE WAY INTO THE BEDRIJFSPORTAAL, and the only one. It is handed in only when this scope IS a
-         * company connection, so the band shows it exactly when there is a portal to go to.
-         *
-         * What used to stand here was "Terug naar het hele gebied". That is gone on purpose (both for
-         * companies and for houses): clicking the map away from a building already drops the selection,
-         * so the band spent its one line of chrome on the move you get for free and had nowhere to put
-         * the one you cannot make anywhere else.
+         * Open the company portal. Handed in only when the active scope is a company connection,
+         * so the band shows the button only when there is a portal to open.
          */
         onportal?: (() => void) | undefined
     } = $props()
+
+    const data = $derived<ResultsView>(results.scopedResults!)
+    const ctx = $derived(results.barContext!)
+    const panelBusy = $derived(busy || results.resultsPending)
 
     // ---- the scope this column is describing ---------------------------------------------------------------
     const scopeKind = $derived<string>(data.scope?.kind ?? "model")
@@ -99,28 +73,6 @@
                     })
                   : "",
     )
-    const ctx = $derived<DimCtx>(ctxOf(data, chartSelection))
-
-    // ---- the selection this column is standing on ------------------------------------------------------------
-    const startSel: Sel = openedBefore
-        ? DEFAULT_SEL
-        : { ...DEFAULT_SEL, period: "liveWeek" }
-    openedBefore = true
-    let sel = $state<Sel>({ ...startSel })
-    let committed = $state<Sel>({ ...startSel })
-    const previewing = $derived(!sameSel(sel, committed))
-
-    $effect(() => {
-        const c = ctx
-        const s2 = ensure(sel, c)
-        if (!sameSel(s2, sel)) {
-            sel = s2
-        }
-        const c2 = ensure(committed, c)
-        if (!sameSel(c2, committed)) {
-            committed = c2
-        }
-    })
 
     /** The series on screen, handed up by ChartView, so the bar's search can offer them as rows. */
     let legendRows = $state<
@@ -138,17 +90,14 @@
 
 <div class="rc" bind:this={rootEl}>
     <ResultsBar
-        {sel}
-        {committed}
+        sel={results.barSelection}
+        committed={results.barCommitted}
         {ctx}
         {data}
         {legendRows}
-        onpreview={(next) => (sel = next)}
-        oncommit={(next) => {
-            sel = next
-            committed = { ...next }
-        }}
-        onrestore={() => (sel = { ...committed })}
+        onpreview={results.previewBarSelection}
+        oncommit={results.commitBarSelection}
+        onrestore={results.restoreBarSelection}
         onlayout={() => reflow++}
     />
 
@@ -199,17 +148,18 @@
        It went around `.rc-result` before the picture left this file for ChartView (#197); it goes around
        the picture either way. Live is never outdated: it draws the model as it runs now. -->
     <StaleChrome
-        count={sel.chart === "profielen" && isLivePeriod(sel.period)
+        count={results.barSelection.chart === "profielen"
+        && isLivePeriod(results.barSelection.period)
             ? 0
             : unrun}
-        {busy}
+        busy={panelBusy}
     >
         <ChartView
             {data}
-            {sel}
+            sel={results.barSelection}
             {ctx}
-            {busy}
-            {previewing}
+            busy={panelBusy}
+            previewing={results.barPreviewing}
             {scenarioName}
             {dataset}
             {reflow}
