@@ -156,13 +156,20 @@ class ApiServerTest {
     }
 
     /**
-     * The node scope, and the two fields only it puts on the wire: the node's type and its carrier. The
-     * results column locks its carrier cell to the second, so it has to survive the round trip.
+     * The node scope, and the fields only it puts on the wire: the node's type, its carrier and what lies
+     * below it. The results column locks its carrier cell to the carrier, and the map lights up what lies
+     * below, so they have to survive the round trip.
      */
     @Test
     fun theSameRouteAnswersTheGridNodeScope() {
         val node = ResultsData(
-            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
+            scope = ResultsScope.NodeScope(
+                id = "SF-TR1",
+                nodeType = "MVLV",
+                carrier = "ELECTRICITY",
+                downstreamGridNodeIds = arrayOf("SF-TR2"),
+                downstreamGridConnectionIds = arrayOf("GC-1", "GC-2"),
+            ),
             yearBalance_kW = arrayOf(12.0, -3.0),
         )
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("node:SF-TR1" to node))))
@@ -175,6 +182,8 @@ class ApiServerTest {
         assertTrue(body.contains("\"nodeType\":\"MVLV\""), body)
         assertTrue(body.contains("\"carrier\":\"ELECTRICITY\""), body)
         assertTrue(body.contains("\"yearBalance_kW\":[12.0,-3.0]"), body)
+        assertTrue(body.contains("\"downstreamGridNodeIds\":[\"SF-TR2\"]"), body)
+        assertTrue(body.contains("\"downstreamGridConnectionIds\":[\"GC-1\",\"GC-2\"]"), body)
     }
 
     @Test

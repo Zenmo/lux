@@ -463,6 +463,9 @@ constructor(
      * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
      * strikes those charts through.
      *
+     * The scope also names everything below the node: the stations at every level under it, and the
+     * connections they feed that are switched on. The map lights those up while the node is selected.
+     *
      * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
      * place, and `J_LoadDurationCurves` copies before sorting.
      */
@@ -475,6 +478,13 @@ constructor(
             id = gridNodeId,
             nodeType = gridNode.p_nodeType?.toString(),
             carrier = carrier.toString(),
+            downstreamGridNodeIds = gridNode.f_getLowerLVLConnectedGridNodes()
+                .mapNotNull { it.p_gridNodeID }
+                .toTypedArray(),
+            downstreamGridConnectionIds = gridNode.f_getAllLowerLVLConnectedGridConnections()
+                .filter { it.v_isActive }
+                .mapNotNull { it.p_gridConnectionID }
+                .toTypedArray(),
         )
         val netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) }
         ResultsDataMapper.toResultsData(
