@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -28,7 +29,7 @@ class LiveDataStreamTest {
     private val request = LiveDataRequest(
         scope = LiveDataScope.Model(),
         carrierSeries = LiveDataRequest.CarrierSeries(
-            directions = setOf(Direction.DELIVERY),
+            directions = setOf(Direction.NET_LOAD),
             energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
             splitOrSum = SplitOrSum.SPLIT,
         ),
@@ -103,6 +104,15 @@ class LiveDataStreamTest {
         awaitUntil { session.liveSimulation.tickSubscriptions.value > 0 }
         runBlocking { collecting.cancelAndJoin() }
         awaitUntil { session.liveSimulation.tickSubscriptions.value == 0 }
+    }
+
+    @Test
+    fun anUnknownConnectionIsNotFound() {
+        val session = FakeLiveSession().also(sessions::add)
+
+        assertThrows(LiveScopeNotFoundException::class.java) {
+            session.liveData(request.copy(scope = LiveDataScope.GridConnectionScope("nope")))
+        }
     }
 
     private fun awaitUntil(condition: () -> Boolean) {

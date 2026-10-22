@@ -1345,8 +1345,32 @@ export const LABELS = {
         en: "Use this chart for immediate feedback while you play with the settings on the left. For example, add solar panels and see the production appear right away, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
     },
     "info.profielen.consprod.live.read": {
-        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack.",
+    },
+    "info.profielen.consprod.live.heat.what": {
+        nl: "Het warmtegebruik van de huidige selectie voor ruimteverwarming en warm water, en de opgewekte zonnewarmte, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "Heat use of the current selection for space heating and hot water, and the solar heat it produces, updating directly as you change the settings.",
+    },
+    "info.profielen.consprod.live.heat.purpose": {
+        nl: "Gebruik deze grafiek om direct te zien wanneer de selectie warmte vraagt, bijvoorbeeld na het aanpassen van de isolatie, zonder eerst een jaarsimulatie af te wachten. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away when the selection needs heat, for example after changing the insulation, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.live.heat.read": {
+        nl: "Gebruik (boven) en zonnewarmte (onder) staan in aparte stapels, met één kleur per gebruik. Warmte uit een warmtenet staat hier niet apart: die levert dezelfde warmte die verwarming en warm water gebruiken. Je vindt hem bij Alle energiedragers. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
+        en: "Use (top) and solar heat (bottom) are shown as separate stacks, with one colour per use. Heat from a heat network is not shown separately here: it delivers the same heat that heating and hot water use. You find it under All energy carriers. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
+    },
+    "info.profielen.consprod.live.all.what": {
+        nl: "Verbruik en productie van alle energiedragers van de huidige selectie: elektriciteit per apparaat, warmte uit een warmtenet, zonnewarmte en de overige energiedragers als geheel, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "Consumption and production of every energy carrier of the current selection: electricity per device, heat from a heat network, solar heat and the other carriers as a whole, updating directly as you change the settings.",
+    },
+    "info.profielen.consprod.live.all.purpose": {
+        nl: "Gebruik deze grafiek om direct te zien hoe de selectie al haar energie gebruikt en opwekt, bijvoorbeeld na het vervangen van een gasketel door een warmtepomp. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away how the selection uses and produces all of its energy, for example after replacing a gas boiler with a heat pump. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.live.all.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per apparaat of energiedrager. Warmte die binnen de selectie wordt gemaakt, zoals door een warmtepomp, telt niet nog eens mee: die zit al in de elektriciteit of het gas waaruit ze is gemaakt. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per device or carrier. Heat made inside the selection, for example by a heat pump, is not counted again: it is already in the electricity or gas it was made from. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
     },
     "info.profielen.imexp.live.what": {
         nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net, direct bijgewerkt terwijl je de instellingen aanpast.",
@@ -1357,8 +1381,8 @@ export const LABELS = {
         en: "Use this chart for immediate feedback while you play with the settings on the left. For example, add solar panels and see right away how the net grid load changes, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
     },
     "info.profielen.imexp.live.read": {
-        nl: "De grafiek toont de netto balans: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The chart shows the net balance: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+        nl: "De grafiek toont de netto balans: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen.",
+        en: "The chart shows the net balance: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series.",
     },
     "info.profielen.consprod.pwOfftake.what": {
         nl: "Elektriciteitsverbruik en -productie in de week met de hoogste netto afname van het net, opgestapeld per assetcategorie.",
@@ -3736,12 +3760,12 @@ export const LABELS = {
         en: "sun {deg}° below the horizon",
     },
     "sun.pause": {
-        nl: "Pauzeer het jaar (loopt nu op {speed})",
-        en: "Pause the year (currently running at {speed})",
+        nl: "Pauzeer de live simulatie (loopt nu op {speed})",
+        en: "Pause the live simulation (currently running at {speed})",
     },
     "sun.play": {
-        nl: "Speel het jaar af ({speed})",
-        en: "Play the year ({speed})",
+        nl: "Start de live simulatie ({speed})",
+        en: "Start the live simulation ({speed})",
     },
     "sun.pauseAria": {
         nl: "Pauzeer",
@@ -4506,6 +4530,14 @@ export const LABELS = {
     "rc.prof.dailyAverages": {
         nl: "daggemiddelden",
         en: "daily averages",
+    },
+    "rc.prof.noCarrierSeries": {
+        nl: "Geen tijdreeks voor {carrier}",
+        en: "No time series for {carrier}",
+    },
+    "rc.prof.live.idle": {
+        nl: "De live simulatie staat nog stil. Start hem met de klok bovenaan.",
+        en: "The live simulation has not started yet. Start it with the clock at the top.",
     },
     "rc.prof.noYearSeries": {
         nl: "Geen consumptie en productie voor deze keuze",

@@ -34,7 +34,7 @@ class LiveEndpointsTest {
         assertFalse(state.running)
         assertEquals(session.liveModel.currentTime, state.timeStamp)
         assertEquals(session.liveModel.timeStep, state.timeStep)
-        assertEquals(4.hours, state.simulationTimePerSecond)
+        assertEquals(6.hours, state.simulationTimePerSecond)
     }
 
     @Test
@@ -64,7 +64,7 @@ class LiveEndpointsTest {
 
         assertEquals(BAD_REQUEST, response.status)
         assertTrue(response.bodyString().contains("must not be negative"), response.bodyString())
-        assertEquals(4.hours, session.liveSimulation.speed.simulationTimePerSecond)
+        assertEquals(6.hours, session.liveSimulation.speed.simulationTimePerSecond)
     }
 
     @Test

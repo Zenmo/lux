@@ -141,7 +141,7 @@ class LiveSimulationTest {
         assertFalse(state.running)
         assertEquals(model.currentTime, state.timeStamp)
         assertEquals(model.timeStep, state.timeStep)
-        assertEquals(4.hours, state.simulationTimePerSecond)
+        assertEquals(6.hours, state.simulationTimePerSecond)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {

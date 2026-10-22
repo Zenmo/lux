@@ -35,24 +35,32 @@ sealed interface LiveDataScope {
     @SerialName(NODE)
     data class GridNodeScope(val gridNodeId: String) : LiveDataScope
 
+    /**
+     * Several connections added up, such as the connections of one building, without a group in the model.
+     */
+    @Serializable
+    @SerialName(GCS)
+    data class GridConnectionsScope(val gridConnectionIds: List<String>) : LiveDataScope
+
     companion object {
         const val MODEL = "model"
         const val GC = "gc"
         const val COOP = "coop"
         const val NODE = "node"
+        const val GCS = "gcs"
     }
 }
 
 /**
  * Which side of a carrier flow a series shows.
  *
- * `DELIVERY` is the signed net flow: positive is taken from the grid, negative is fed in.
+ * `NET_LOAD` is the signed net flow: positive is taken from the grid, negative is fed in.
  * `CONSUMPTION` and `PRODUCTION` are non-negative magnitudes.
  */
 @JsExport
 @Serializable
 enum class Direction {
-    DELIVERY,
+    NET_LOAD,
     CONSUMPTION,
     PRODUCTION,
 }

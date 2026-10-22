@@ -27,6 +27,9 @@ data class LiveDataRequest(
                 "At least one of LiveDataRequest::carrierSeries or LiveDataRequest::assetFlowSeries is required"
             )
         }
+        if (carrierSeries?.perGridConnection == true && scope !is LiveDataScope.CoopScope && scope !is LiveDataScope.GridConnectionsScope) {
+            throw IllegalArgumentException("CarrierSeries::perGridConnection needs a group scope, not $scope")
+        }
     }
     /** The carrier flows the engine tracks: one series per direction and, split, per carrier. */
     @Serializable
@@ -34,6 +37,7 @@ data class LiveDataRequest(
         val directions: Set<Direction> = Direction.entries.toSet(),
         val energyCarriers: Set<EnergyCarrier> = EnergyCarrier.entries.toSet(),
         val splitOrSum: SplitOrSum = SplitOrSum.SPLIT,
+        val perGridConnection: Boolean = false,
     )
 
     /** The asset flows the engine tracks: one series per category, or summed. */

@@ -20,8 +20,14 @@ external interface LiveDataRequestOptions {
     val splitOrSum: SplitOrSum?
     val assetFlowCategories: Array<AssetFlowCategory>?
     val assetFlowSplitOrSum: SplitOrSum?
+    val perGridConnection: Boolean?
     val lookBackDuration: TemporalDuration?
 }
+
+/** Several connections added up, such as the connections of one building. */
+@JsExport
+fun createGridConnectionsLiveScope(gridConnectionIds: Array<String>): LiveDataScope =
+    LiveDataScope.GridConnectionsScope(gridConnectionIds.toList())
 
 /**
  * Build a [LiveDataRequest] from plain JavaScript options.
@@ -33,6 +39,7 @@ fun createLiveDataRequest(options: LiveDataRequestOptions): LiveDataRequest {
             directions = options.directions?.toSet() ?: Direction.entries.toSet(),
             energyCarriers = options.energyCarriers?.toSet() ?: EnergyCarrier.entries.toSet(),
             splitOrSum = options.splitOrSum ?: SplitOrSum.SPLIT,
+            perGridConnection = options.perGridConnection ?: false,
         )
     } else {
         null
