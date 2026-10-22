@@ -23,7 +23,13 @@
     import Onboarding from "./components/common/Onboarding.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
     import { resolveChartSelection, withEnergyHubCharts } from "./results"
-    import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
+    import {
+        sunClock,
+        setTimeStep,
+        setLiveDataset,
+        refreshLiveState,
+        play,
+    } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
         createValuesRequest,
@@ -2561,6 +2567,7 @@
                     onScenarioPick(picked.scenarioUUID)
                 }
             }
+            play()
         } catch (err) {
             if (!cancelled()) {
                 error = errText(err)
@@ -2575,6 +2582,9 @@
         }
     }
 
+    // The model this page opened last. Plain, not $state: it must not make the effect below run again.
+    let openedDataset: string | null = null
+
     $effect(() => {
         const datasetId = dataset
         if (!datasetId) {
@@ -2585,7 +2595,13 @@
         } catch {
             /* ignore */
         }
+        // Switching to another model: the server closes the one left behind, so its memory can be used again.
+        if (openedDataset && openedDataset !== datasetId) {
+            client.closeSession(openedDataset).catch(() => {})
+        }
+        openedDataset = datasetId
         let cancelled = false
+        setLiveDataset(datasetId)
         loadDataset(datasetId, () => cancelled)
         return () => {
             cancelled = true
@@ -2854,6 +2870,7 @@
             geo = freshGeo
         }
         if (body.scenarioUUID) {
+            refreshLiveState()
             rereadCustomGcSettings()
         }
         stagedValues = {}
@@ -3070,6 +3087,7 @@
                 return
             }
             showStandings(standings)
+            refreshLiveState()
             // The scenario is in the model now. Left staged, the next run would apply it a second time.
             stagedScenario = null
             // A scenario switches assets on/off (e.g. a neighbourhood battery), so the map is read again.

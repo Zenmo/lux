@@ -15,21 +15,6 @@ data class TimeParametersDto(
 
 @JsExport
 @Serializable
-data class WeekFlowDto(
-    val category: String? = null,
-    val series_kW: List<Double>? = null,
-)
-
-@JsExport
-@Serializable
-data class WeekSliceDto(
-    val production_kW: List<Double>? = null,
-    val consumption_kW: List<Double>? = null,
-    val flows: List<WeekFlowDto> = emptyList(),
-)
-
-@JsExport
-@Serializable
 data class SankeyDto(
     val flows: List<SankeyFlow> = emptyList(),
 )
@@ -92,22 +77,6 @@ data class Co2Dto(
 
 @JsExport
 @Serializable
-data class EnergyCostCarrierDto(
-    val carrier: String? = null,
-    val monthlyImport_eur: List<Double>? = null,
-    val monthlyExport_eur: List<Double>? = null,
-    val totalImport_eur: Double? = null,
-    val totalExport_eur: Double? = null,
-)
-
-@JsExport
-@Serializable
-data class EnergyCostsDto(
-    val carriers: List<EnergyCostCarrierDto> = emptyList(),
-)
-
-@JsExport
-@Serializable
 data class CapexOpexAssetDto(
     val asset: String? = null,
     val count: Double? = null,
@@ -150,31 +119,9 @@ data class TotalCostsDto(
 @Serializable
 data class ModelCostsDto(
     val tariffsAvailable: Boolean? = null,
-    val energy: EnergyCostsDto? = null,
+    val currentSituation: CurrentSituation? = null,
+    val energy: EnergyCosts? = null,
     val capexOpex: CapexOpexDto? = null,
     val connection: ConnectionCostsDto? = null,
     val total: TotalCostsDto? = null,
-)
-
-@JsExport
-@Serializable
-data class AssetFlowDto(
-    val category: String? = null,
-    val integral_MWh: Double? = null,
-    val series_kW: List<Double>? = null,
-    val resolution_h: Double? = null,
-    val full: Boolean? = null,
-    val dailySeries_kW: List<Double>? = null,
-)
-
-/**
- * One carrier's year balance (`am_totalBalanceAccumulators_kW`). ELECTRICITY is also carried on its own as
- * [ResultsData.yearBalance_kW]; this block exists for the Excel export's per-carrier columns.
- */
-@JsExport
-@Serializable
-data class CarrierBalanceDto(
-    val carrier: String? = null,
-    val series_kW: List<Double>? = null,
-    val resolution_h: Double? = null,
 )

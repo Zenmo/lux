@@ -42,7 +42,7 @@
     import CapexConfigModal from "../input/CapexConfigModal.svelte"
     import ProfileExportDialog from "./ProfileExportDialog.svelte"
     import NetloadHeatmap from "../map/NetloadHeatmap.svelte"
-    import { HEAT_SCALES, type HeatScaleId } from "../../netloadHeatmap.js"
+    import { heatScalesOf, type HeatScaleId } from "../../netloadHeatmap.js"
     import {
         defaultIncludedAssets,
         filterCapexOpex,
@@ -62,8 +62,10 @@
     import {
         yearBalanceOption,
         windowBalanceOption,
-        weekSeriesOption,
-        daySeriesOption,
+        profileStackOption,
+        profileMembersOption,
+        profileSeriesLabel,
+        profileSeriesColorVar,
         sankeyOption,
         loadDurationCurveChartOf,
         netLoadOption,
@@ -74,36 +76,27 @@
         co2CarrierColorVar,
         ecName,
         assetName,
+        energyCostAmounts,
         energyCostsOption,
-        energyCostsTotals,
+        energyCostVariant,
         capexOpexKpis,
         connectionCostsOption,
         totalCostsOption,
         groupContractOption,
-        hasAssetFlows,
-        weekDaySlice,
         seriesName,
-        weekMembersOption,
-        dayMembersOption,
-        yearFlowsOption,
-        yearFlowSeries,
-        hasYearFlows,
-        hasYearFlowsDaily,
-        yearFlowsZoomable,
-        assetFlowLabel,
-        assetFlowColorVar,
-        weekFlowsOption,
-        dayFlowsOption,
-        weekFlowSeries,
-        hasWeekFlows,
         drawnYExtent,
         pinnedXWindow,
-        type WeekSlice,
-        type TotalsCarrier,
         type CostsData,
-        type MemberSeries,
+        type ProfileAxis,
     } from "../../charts.js"
-    import { fmtMWh, fmt1, fmt1f, fmt2f, fmtEur } from "../../format.js"
+    import {
+        fmtMWh,
+        fmt1,
+        fmt1f,
+        fmt2f,
+        fmtEur,
+        fmtEurChange,
+    } from "../../format.js"
     import { monthsShort } from "../../charts.js"
     import { chartById, chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
@@ -115,28 +108,32 @@
     } from "../../resultsCells"
     import {
         PERIOD_OPTS,
+        isLivePeriod,
         pageOpt,
         type Dim,
         type Sel,
         type DimCtx,
     } from "../../resultsBar"
     import {
-        resolveWin,
-        maskFor,
-        netStats,
-        peakDayStart,
-        selfconsBars,
-        deviceBars,
-        carrierBars,
-        windowBars,
+        PROFILES_PERIOD_ID,
+        TOTALS_PERIOD_ID,
+        totalsBars,
+        totalsSplitOf,
         flowLegendRows,
         gridCurveRows,
-        periodShape,
-        fixedDayIndex,
         type BarSpec,
     } from "../../resultsData"
     import type { ResultsView } from "../../resultsUi"
-    import type { GridConnectionSummary } from "lux-shared"
+    import type { ComparedAmount, GridConnectionSummary } from "lux-shared"
+    import {
+        liveBalanceOption,
+        liveLegendRows,
+        liveMemberLinesOption,
+        liveRequestOf,
+        liveScopeOf,
+        liveStackOption,
+    } from "../../liveProfiles"
+    import { LiveStream } from "../../liveStream.svelte"
 
     let {
         data,
@@ -212,9 +209,8 @@
             * (data.timeParameters?.timeStep_h ?? 0)
             >= 8760,
     )
-    const bal = $derived(data.yearBalance_kW ?? [])
     const ecCarriers = $derived<string[]>(
-        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ""),
+        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier),
     )
     const co2Carriers = $derived<string[]>(
         (data.co2?.carriers ?? []).map((c) => c.carrier ?? ""),
@@ -250,114 +246,95 @@
         liveRange = null
     })
 
-    const winFull = $derived(
-        sel.period ? resolveWin(sel.period, bal, timeStep) : null,
+    // ---- the period on screen -----------------------------------------------------------------------------------
+    // Every window comes from the server: where it starts in the year, and per carrier the series it draws. A
+    // peak week or day is cut out of the same year data the year chart draws, so nothing here searches for a
+    // peak or cuts a day out of a week.
+    const profWindow = $derived(
+        (data.profiles?.windows ?? []).find(
+            (window) => PROFILES_PERIOD_ID[window.period.name] === sel.period,
+        ),
     )
-    // the reported range is in the axis's own units (hours of the year for the year chart)
-    const winSel = $derived.by<ReturnType<typeof resolveWin>>(() => {
-        if (!chartRange || !winFull) {
-            return winFull
-        }
-        const from = Math.max(
-            winFull.from,
-            Math.round(chartRange.min / timeStep),
-        )
-        const to = Math.min(
-            winFull.from + winFull.samples,
-            Math.round(chartRange.max / timeStep),
-        )
-        return to - from >= 2 ? { from, samples: to - from } : winFull
-    })
-    const maskSel = $derived(sel.period ? maskFor(sel.period, timeStep) : null)
-    const perDay = $derived(Math.round(24 / timeStep))
-    const profShape = $derived(periodShape(sel.period))
-    const profWeek = $derived<WeekSlice | undefined>(
-        profShape.side === "summer" ? data.summerWeek : data.winterWeek,
+    const profStack = $derived(
+        profWindow?.stacks.find((stack) => stack.carrier.name === sel.carrier),
     )
-    const profDayIdx = $derived.by<number>(() => {
-        if (!profShape.day) {
-            return 0
-        }
-        const dir = profShape.side === "summer" ? "feedin" : "delivery"
-        if (profShape.fixed) {
-            const w = resolveWin(profShape.week ?? "", bal, timeStep)
-            return w ? fixedDayIndex(bal, timeStep, w.from, dir) : 0
-        }
-        const ws = resolveWin(
-            dir === "delivery" ? "pwOfftake" : "pwFeedin",
-            bal,
-            timeStep,
-        )
-        const ds = peakDayStart(bal, timeStep, dir)
-        if (ws == null || ds == null) {
-            return 0
-        }
-        // ROUND, not floor. The peak DAY is a calendar day (peakDayStart snaps to midnight) while the week slice
-        // starts wherever the peak week's own scan put it, so the peak day almost never lines up with one of the
-        // slice's seven days — here it landed 2.98 days in. Flooring took day 2, which overlaps the real peak day
-        // by half an hour; rounding takes day 3, which overlaps it by 23.5. Invisible while the axis said
-        // "00:00..24:00"; the dates on it now name the day out loud, so it has to be the right one.
-        return Math.max(0, Math.min(6, Math.round((ds - ws.from) / perDay)))
-    })
-    const profIsDay = $derived(profShape.day)
-    /**
-     * WHERE IN THE YEAR THE DRAWN WEEK SLICE STARTS, in hours — what lets the peak-week and peak-day axes name
-     * a real date instead of counting "ma..zo" or "d1..d7" from their own left edge.
-     *
-     * The slice itself carries no timestamp: `ResultsData.summerWeek` / `winterWeek` are bare arrays. But the
-     * window IS knowable, and this file already knows it — `resolveWin` finds the peak week by scanning the
-     * year balance with `peakWeekStartIndex`, which reproduces the engine's own getPeakWeekStart_h rule, and
-     * that same number already decides which quarter-hours the key figures above are summed over. So the date
-     * on the axis and the numbers beside it describe one and the same week, by construction.
-     *
-     * The four peak PERIODS come in pairs: a peak day is a day inside its own peak week (see profDayIdx), so
-     * both members of a pair resolve to the same week and the day index does the rest.
-     */
-    const profWeekStartH = $derived.by<number>(() => {
-        const w = profShape.week
-            ? resolveWin(profShape.week, bal, timeStep)
-            : null
-        return w ? w.from * timeStep : 0
-    })
-    // Only electricity carries a time series in the payload (charts.ts R1 header: gas, fuel, heat and hydrogen
-    // have year totals and month sums, nothing per quarter hour). The carrier is choosable on all three views,
-    // so the two that cannot be drawn say so instead of borrowing the electricity curve.
-    //
-    // Unless the scope meters ONE carrier: then its series is in that carrier, and the question is whether the
-    // selection stands on it. A heat node's balance is a heat series. The `?? 'ELECTRICITY'` is what keeps this
-    // from changing anything at the three scopes that span carriers.
-    const profHasSeries = $derived(
-        sel.carrier === (data.scope?.carrier ?? "ELECTRICITY"),
-    )
-    // ---- the YEAR profile -----------------------------------------------------------------------------------
-    // Consumptie/Productie over a year draws from the payload's ASSET-FLOW accumulators, which the engine
-    // keeps over the whole run — not from `summerWeek`/`winterWeek`, which are only ever one week each. So
-    // the year panels stack the devices rather than borrow a week.
-    //
-    // Only CONSUMPTIE/PRODUCTIE reaches this: `periodChoicesFor` gives the year to the two reading views and
-    // leaves Live on week/day, and of those two reading views only this one draws the dem/sol panels at all
-    // (Import/Export draws the balance panel, off yearBalance_kW, which already worked).
     const profIsYear = $derived(sel.period === "jaar")
-    // Live has no graph yet: only the title, the sub-line and the tools.
+    const profAxis = $derived<ProfileAxis>({
+        start_h: profWindow?.start_h ?? 0,
+        hours: profWindow?.hours ?? 8760,
+        resolution_h: profStack?.resolution_h ?? timeStep,
+        year: profIsYear,
+    })
+    // Live draws the last week or day of the server's live simulation, from its own stream.
     const liveProfile = $derived(
-        sel.chart === "profielen" && sel.period === "live",
+        sel.chart === "profielen" && isLivePeriod(sel.period),
     )
-    /** Do the two panels draw the YEAR profile rather than a week slice? */
+    const live = new LiveStream()
+    const liveWindow = $derived(sel.period === "liveDay" ? "day" : "week")
+    $effect(() => {
+        live.setWindow(liveWindow)
+    })
+    /** A transformer has only its load, so it draws the net line on both pages. */
+    const liveNetOnly = $derived(
+        profPage === "imexp" || data.scope?.kind === "node",
+    )
+    // The stream follows WHAT is selected, not each new results answer: a run hands over a new scope object
+    // for the same selection, and that must not start the stream over.
+    const liveScopeKey = $derived(
+        [
+            data.scope?.kind ?? "model",
+            data.scope?.id ?? "",
+            ...(data.scope?.memberIds ?? []),
+        ].join("|"),
+    )
+    $effect(() => {
+        void liveScopeKey
+        const scope = untrack(() => liveScopeOf(data.scope))
+        if (!liveProfile || !dataset || !scope) {
+            return
+        }
+        const request = liveRequestOf(
+            scope,
+            profPage === "imexp" ? "imexp" : "consprod",
+            sel.carrier ?? "ELECTRICITY",
+            liveSplit,
+        )
+        const id = dataset
+        // A hidden tab reads nothing; coming back brings the last week again.
+        const follow = () =>
+            document.hidden ? live.close() : live.open(id, request)
+        follow()
+        document.addEventListener("visibilitychange", follow)
+        return () => {
+            document.removeEventListener("visibilitychange", follow)
+            live.close()
+        }
+    })
+    const liveRows = $derived.by(() => {
+        void live.drawn
+        return {
+            consumption: liveLegendRows(live.points, "consumption"),
+            production: liveLegendRows(live.points, "production"),
+            net: liveLegendRows(live.points, "net"),
+            count: live.points.length,
+        }
+    })
+    /** Do the two panels draw the YEAR profile rather than a week or a day? */
     const profYearPanels = $derived(profIsYear && profPage === "consprod")
-    const yearFlowsAvailable = $derived(hasYearFlows(data.assetFlows))
-    /** Zoom only where the engine kept the full profile — see charts.ts yearFlowsZoomable. */
-    const yearZoomable = $derived(
-        yearFlowsAvailable && yearFlowsZoomable(data.assetFlows),
+    /** Consumptie/Productie was asked for and the results hold nothing for this carrier and period. */
+    const profStackGap = $derived(
+        profPage === "consprod" && !liveProfile && profStack == null,
     )
-    /** The year was asked for and there is no asset-flow series to answer it with. */
-    const profYearGap = $derived(profYearPanels && !yearFlowsAvailable)
+    /** Zoom only where the year is served per time step: a year of daily averages has no finer picture. */
+    const yearZoomable = $derived((profStack?.resolution_h ?? 24) < 24)
     let yearQuarterHours = $state(false)
     const canSwitchYearResolution = $derived(
         sel.chart === "profielen"
             && profIsYear
-            && profHasSeries
             && (profPage === "consprod"
-                ? yearZoomable && hasYearFlowsDaily(data.assetFlows)
+                ? yearZoomable
+                  && ((profStack?.consumption.totalDaily_kW.length ?? 0) > 0
+                      || (profStack?.production.totalDaily_kW.length ?? 0) > 0)
                 : profPage === "imexp"
                   && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
     )
@@ -381,9 +358,8 @@
     })
 
     const MONTHS_NL = $derived(monthsShort())
-    // A sample index as a moment, so the sentence can name the stretch the time bar is showing.
-    function stampAt(idx: number): string {
-        const hour = idx * timeStep
+    // An hour of the year as a moment, so the sentence can name the stretch the time bar is showing.
+    function stampAt(hour: number): string {
         let d = Math.floor(hour / 24)
         const LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
         let m = 0
@@ -394,125 +370,62 @@
         const hh = String(Math.floor(hour % 24)).padStart(2, "0")
         return `${d + 1} ${MONTHS_NL[m]} ${hh}:00`
     }
-    const rangeWords = $derived.by<string>(() => {
-        if (!chartRange || !winSel) {
-            return ""
-        }
-        return `${stampAt(winSel.from)} – ${stampAt(winSel.from + winSel.samples)}`
-    })
-
-    const sliceMean = (
-        arr: number[] | null | undefined,
-        day: boolean,
-        dayIdx: number,
-    ): number => {
-        let a = arr ?? []
-        if (day) {
-            const s = weekDaySlice(
-                { production_kW: a, consumption_kW: a },
-                dayIdx,
-            )
-            a = s.production_kW ?? []
-        }
-        if (!a.length) {
-            return 0
-        }
-        return a.reduce((x, y) => x + y, 0) / a.length
-    }
-    const consMean = $derived(
-        sliceMean(profWeek?.consumption_kW, profIsDay, profDayIdx),
-    )
-    const prodMean = $derived(
-        sliceMean(profWeek?.production_kW, profIsDay, profDayIdx),
+    const rangeWords = $derived(
+        chartRange
+            ? `${stampAt(chartRange.min)} – ${stampAt(chartRange.max)}`
+            : "",
     )
 
     // ---- per-connection split (multi-GC selection) --------------------------------------------------------
-    // A selection of several connections is drawn as ONE band: the engine builds an EnergyCoop over them and
-    // the profile charts read its rapid-run data. That answers "what does this group do together" and hides
-    // "who inside it does it" — which for a group that exists to be compared is the more interesting half. The
-    // toggle swaps the same two charts for a stack of the members' own contributions.
-    //
-    // The members ride along on the payload (`ResultsData.members`, COOP scope only), read off the same
-    // accumulators the coop's own slices come from, so the stack and the single band are one run's numbers.
+    // A selection of several connections is drawn as ONE stack: the engine builds an EnergyCoop over them and
+    // the profile charts read its year results. The toggle swaps the same two charts for a stack of the members'
+    // own parts of the group's electricity, which the server cuts out of the same window, so the stack and the
+    // total always describe the same stretch of the year.
     let splitByGc = $state(false)
     /**
-     * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate
-     * with extra words. It is also only offered on the two views that draw the week slices — the net-balance
-     * view draws the whole year, and the payload deliberately carries no per-member year series (see
-     * `MemberSlices`).
+     * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate with
+     * extra words. NOT on the year panels: those already stack by device, and stacking a stack has no reading.
+     * Electricity only: the members' parts are their electricity.
      */
-    // NOT on the year panels: those already stack, by device, and stacking a stack has no reading. The two
-    // breakdowns answer different questions and the period picks which one is on screen.
     const canSplitGc = $derived(
-        (data.members?.length ?? 0) > 1
-            && profHasSeries
-            && !profYearGap
+        (profWindow?.members.length ?? 0) > 1
+            && sel.carrier === "ELECTRICITY"
+            && !profStackGap
             && !profYearPanels
             && sel.chart === "profielen"
             && profPage === "consprod",
     )
-    /**
-     * The members, each with the week slice the period picked — the same summer/winter choice `profWeek` makes
-     * for the aggregate, so the stack and the total always describe the same week.
-     *
-     * Labels are disambiguated here rather than on the server: two connections of one owner legitimately carry
-     * the same name (a survey company with two meters is "Demo bedrijf C" twice), and a legend with two
-     * identical rows is unreadable. Only the duplicates get their id appended, so the common case stays clean.
-     */
-    const profMembers = $derived.by<MemberSeries[]>(() => {
-        const src = data.members ?? []
-        const seen = new Map<string, number>()
-        for (const m of src) {
-            seen.set(m.label, (seen.get(m.label) ?? 0) + 1)
-        }
-        return src.map((m) => ({
-            id: m.id,
-            label:
-                (seen.get(m.label) ?? 0) > 1 ? `${m.label} (${m.id})` : m.label,
-            week: profShape.side === "summer" ? m.summerWeek : m.winterWeek,
-        }))
-    })
+    const profMembers = $derived(profWindow?.members ?? [])
     const splitOn = $derived(canSplitGc && splitByGc)
-    /**
-     * Do the WEEK and DAY panels draw the per-device stack too?
-     *
-     * Same breakdown as the year profile, off the engine's own week accumulators. Three things can take it
-     * away, in this order: the year view has its own stack; the per-connection split is the reader ASKING for a
-     * different breakdown of the same panel and wins over the default; and a scope with no active asset flows,
-     * in which case `hasWeekFlows` is false and the old aggregate curve stays.
-     */
-    const weekFlowsOn = $derived(
-        !profYearPanels && !splitOn && hasWeekFlows(profWeek),
+    // Live streams a group's connections apart on request, on both pages, for electricity only.
+    const liveCanSplit = $derived(
+        liveProfile
+            && (sel.carrier ?? "ELECTRICITY") === "ELECTRICITY"
+            && (data.scope?.memberIds?.length ?? 0) > 1,
     )
+    const liveSplit = $derived(liveCanSplit && splitByGc)
     // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
     // the next multi-GC selection would then open split without them asking for it.
     $effect(() => {
-        if (!canSplitGc && splitByGc) {
+        if (!canSplitGc && !liveCanSplit && splitByGc) {
             splitByGc = false
         }
     })
 
     // ---- Totals ---------------------------------------------------------------------------------------------
-    const totSpecs = $derived.by<BarSpec[]>(() => {
-        if (sel.chart !== "aansluitingen") {
-            return []
-        }
-        if (sel.carrier === "ELECTRICITY" && sel.period !== "jaar") {
-            return windowBars(netStats(bal, timeStep, winSel, maskSel))
-        }
-        if (sel.carrier === "HEAT" || sel.carrier === "ALL") {
-            return carrierBars(data.sankey, sel.carrier as TotalsCarrier)
-        }
-        return sel.view === "apparaten"
-            ? deviceBars(data.assetFlows)
-            : selfconsBars(data.sankey)
-    })
-    const totMax = $derived(Math.max(1e-9, ...totSpecs.map((b) => b.total_MWh)))
-    const totWindowStats = $derived(
-        sel.chart === "aansluitingen" && sel.period !== "jaar"
-            ? netStats(bal, timeStep, winSel, maskSel)
-            : null,
+    // The period and split the menu stands on, as the server sends it: the two sides with their parts.
+    const totalsPeriodTotal = $derived(
+        sel.chart === "aansluitingen"
+            ? (data.totals?.periodTotals ?? []).find(
+                  (total) =>
+                      TOTALS_PERIOD_ID[total.period.name] === sel.period
+                      && total.split.name
+                          === totalsSplitOf(sel.carrier, sel.view),
+              )
+            : undefined,
     )
+    const totSpecs = $derived<BarSpec[]>(totalsBars(totalsPeriodTotal))
+    const totMax = $derived(Math.max(1e-9, ...totSpecs.map((b) => b.total_MWh)))
     function totUnit(maxMwh: number): { div: number; unit: string } {
         return maxMwh >= 1000
             ? { div: 1000, unit: "GWh" }
@@ -538,7 +451,14 @@
     )
     const hDec = (v: number): string =>
         v >= 10 || v <= 0 ? fmtMWh(v) : fmt1f(v)
-    let heatScale = $state<HeatScaleId>("max")
+    let heatScale = $state<HeatScaleId>("LARGEST_PEAK")
+    /** The scales the server offers this selection; a choice it does not offer falls back to the first. */
+    const heatScales = $derived(heatScalesOf(data.netLoadHeatmap))
+    const shownHeatScale = $derived<HeatScaleId>(
+        heatScales.includes(heatScale)
+            ? heatScale
+            : (heatScales[0] ?? "LARGEST_PEAK"),
+    )
 
     // The zoomed x range of a week or day view lives here, not in the chart, so the two panels of
     // Consumptie/Productie show the same stretch. Any change of what is being drawn drops it — a range from
@@ -557,9 +477,8 @@
     // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so there is no zoom.
     const profZoomable = $derived(
         sel.chart === "profielen"
-            && (profPage === "imexp" || profPage === "consprod")
-            && profHasSeries
-            && !profYearGap
+            && (profPage === "imexp"
+                || (profPage === "consprod" && !profStackGap))
             && (!profYearPanels || yearZoomable),
     )
     const yearWindowed = $derived(profZoomable && profIsYear)
@@ -611,6 +530,13 @@
             && (sel.carrier === "Totaal" || ecCarriers.includes(sel.carrier))
             ? sel.carrier
             : "ELECTRICITY",
+    )
+    // The energy costs of the chosen carrier, with or without VAT as the view says.
+    const energyAmounts = $derived(
+        energyCostAmounts(
+            energyCostVariant(data.costs?.energy, sel.view),
+            ecEffective,
+        ),
     )
     let capexConfigOpen = $state(false)
     let capexIncluded = $state<string[]>(defaultIncludedAssets())
@@ -734,12 +660,30 @@
     // of the view and folds the rest away (issue #218). The mark is set here, per chart, because the choice is
     // editorial — which number a reader of THIS picture should not have to look for — and only these branches
     // know what the rows mean.
+    /** A euro amount with, where the model keeps one, the current situation and the difference with it. */
+    function comparedEur(
+        amount: ComparedAmount,
+    ): Pick<KeyFigureRow, "value" | "reference" | "delta" | "deltaTone"> {
+        if (amount.currentSituation_eur == null) {
+            return { value: fmtEur(amount.scenario_eur) }
+        }
+        // A difference that shows as zero euro gets no colour.
+        const showsAsZero = Math.round(amount.change_eur ?? 0) === 0
+        return {
+            value: fmtEur(amount.scenario_eur),
+            reference: fmtEur(amount.currentSituation_eur),
+            delta: fmtEurChange(amount.change_eur),
+            deltaTone:
+                showsAsZero || amount.changeIsFavourable == null
+                    ? undefined
+                    : amount.changeIsFavourable
+                      ? "good"
+                      : "bad",
+        }
+    }
     const kfRows = $derived.by<KeyFigureRow[]>(() => {
         const c = sel.chart
         if (c === "profielen") {
-            if (!profHasSeries || profYearGap) {
-                return []
-            }
             // NEITHER READING OF PROFIELEN PRINTS KENGETALLEN (Auke).
             //
             // Consumptie/Productie lost its four in #218: verbruik, productie, zelfconsumptie and zelfvoorziening
@@ -843,26 +787,21 @@
                 },
             ]
         }
-        if (
-            c === "energyCosts"
-            && ecCarriers.length > 0
-            && data.costs?.energy
-        ) {
-            const tot = energyCostsTotals(data.costs.energy, ecEffective)
+        if (c === "energyCosts" && ecCarriers.length > 0 && energyAmounts) {
             return [
                 {
                     label: t("results.costs.importCosts"),
-                    value: fmtEur(tot.imp),
+                    ...comparedEur(energyAmounts.importCosts),
                     featured: true,
                 },
                 {
                     label: t("results.costs.exportRevenue"),
-                    value: fmtEur(tot.exp),
+                    ...comparedEur(energyAmounts.exportRevenue),
                     featured: true,
                 },
                 {
                     label: t("results.costs.netEnergy"),
-                    value: fmtEur(tot.net),
+                    ...comparedEur(energyAmounts.netCosts),
                     featured: true,
                 },
             ]
@@ -991,36 +930,11 @@
         const c = sel.chart
         const g: Record<string, LegRow[]> = {}
         if (c === "profielen") {
-            if (!profHasSeries || profYearGap) {
-                return g
-            }
-            if (profPage !== "imexp") {
-                if (profYearPanels || weekFlowsOn) {
-                    // A device stack names its DEVICES in the serializer's own (enum-ordinal) order — the same order the
-                    // stack is built in, so a row's swatch is the band it names. Demand and supply are two charts, never
-                    // one stack, so each side is its own group. The year and the week draw the same categories from
-                    // different accumulators, so one branch serves both.
-                    for (const kind of ["consumption", "production"] as const) {
-                        const picked = profYearPanels
-                            ? yearFlowSeries(data.assetFlows, kind)
-                            : weekFlowSeries(profWeek, kind)
-                        g[kind === "consumption" ? "dem" : "sol"] = picked.map(
-                            (f) => ({
-                                label: assetFlowLabel(f.category as string),
-                                // The DEVICE's own token, not a slot — so the swatch matches the band whichever categories
-                                // this model happens to have, and there is no lap to hatch: the colours never cycle.
-                                colorVar: assetFlowColorVar(f.category),
-                                toggle: assetFlowLabel(f.category as string),
-                            }),
-                        )
-                    }
-                } else if (splitOn) {
-                    // One row per connection, in SELECTION order — the same order the stack and the palette use, so a
-                    // row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the swatch once
-                    // the ten hues wrap, which is the only thing keeping member 1 and member 11 apart.
-                    //
-                    // BOTH panels draw the same members, so both carry the same rows. Printing the list twice is the
-                    // price of the rule above: a legend that names the picture over it has to be under each picture.
+            if (profPage === "consprod" && profStack) {
+                if (splitOn) {
+                    // One row per connection, in SELECTION order — the same order the stack and the palette use,
+                    // so a row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the
+                    // swatch once the ten hues wrap. BOTH panels draw the same members, so both carry the rows.
                     const rows: LegRow[] = profMembers.map((m, i) => ({
                         label: m.label,
                         colorVar: `--dv-gc-${(i % 10) + 1}`,
@@ -1030,20 +944,21 @@
                     g.dem = rows
                     g.sol = rows
                 } else {
-                    g.dem = [
-                        {
-                            label: t("common.consumption"),
-                            colorVar: "--dv-cat-4",
-                            toggle: seriesName.consumption(),
-                        },
-                    ]
-                    g.sol = [
-                        {
-                            label: t("common.production"),
-                            colorVar: "--dv-cat-1",
-                            toggle: seriesName.production(),
-                        },
-                    ]
+                    // A stack names its series in the order the server sends them — the order the stack is built
+                    // in — so a row's swatch is the band it names. Demand and supply are two charts, so each side
+                    // is its own group.
+                    for (const kind of ["consumption", "production"] as const) {
+                        const side =
+                            kind === "consumption"
+                                ? profStack.consumption
+                                : profStack.production
+                        g[kind === "consumption" ? "dem" : "sol"] =
+                            side.series.map((series) => ({
+                                label: profileSeriesLabel(series),
+                                colorVar: profileSeriesColorVar(series),
+                                toggle: profileSeriesLabel(series),
+                            }))
+                    }
                 }
             }
             if (profPage !== "consprod") {
@@ -1128,6 +1043,30 @@
             ]
             return g
         }
+        if (c === "energyCosts") {
+            const importCosts = t("results.costs.importCosts")
+            const exportRevenue = t("results.costs.exportRevenue")
+            const netCosts = t("chart.series.netEnergyCosts")
+            g.energyCosts = [
+                {
+                    label: importCosts,
+                    colorVar: "--dv-cat-1",
+                    toggle: importCosts,
+                },
+                {
+                    label: exportRevenue,
+                    colorVar: "--dv-cat-4",
+                    toggle: exportRevenue,
+                },
+                {
+                    label: netCosts,
+                    cls: "rc-mark--line",
+                    colorVar: "--dv-net",
+                    toggle: netCosts,
+                },
+            ]
+            return g
+        }
         if (c === "co2" && co2Effective === "Totaal") {
             g.co2 = (data.co2?.carriers ?? []).map((carrier) => {
                 const name = ecName(carrier.carrier ?? "?")
@@ -1181,23 +1120,28 @@
     function profOption(
         kind: "consumption" | "production",
     ): Record<string, unknown> {
+        const side =
+            kind === "consumption"
+                ? profStack?.consumption
+                : profStack?.production
         if (profYearPanels) {
-            return yearFlowsOption(data.assetFlows, kind, chartRange, yearDaily)
+            return profileStackOption(side, profAxis, yearDaily, chartRange)
         }
-        const w0 = profWeekStartH
         if (splitOn) {
-            return profIsDay
-                ? dayMembersOption(profMembers, profDayIdx, kind, w0, xWindow)
-                : weekMembersOption(profMembers, kind, w0, xWindow)
+            const electricity = profWindow?.stacks.find(
+                (stack) => stack.carrier.name === "ELECTRICITY",
+            )
+            return profileMembersOption(
+                profMembers,
+                kind,
+                (kind === "consumption"
+                    ? electricity?.consumption.total_kW
+                    : electricity?.production.total_kW) ?? [],
+                profAxis,
+                xWindow,
+            )
         }
-        if (weekFlowsOn) {
-            return profIsDay
-                ? dayFlowsOption(profWeek, profDayIdx, kind, w0, xWindow)
-                : weekFlowsOption(profWeek, kind, w0, xWindow)
-        }
-        return profIsDay
-            ? daySeriesOption(profWeek, profDayIdx, kind, w0, xWindow)
-            : weekSeriesOption(profWeek, kind, w0, xWindow)
+        return profileStackOption(side, profAxis, false, xWindow)
     }
 
     /**
@@ -1344,9 +1288,9 @@
         if (cellHow("period", sel, ctx) !== "off" && sel.period) {
             toks.push({
                 dim: "period",
-                text: word(
-                    sel.period,
-                    cellValue("period", sel, ctx),
+                text: (
+                    (isLivePeriod(sel.period) ? `${t("rc.view.live")} ` : "")
+                    + word(sel.period, cellValue("period", sel, ctx))
                 ).toLocaleLowerCase(),
                 sep: ", ",
             })
@@ -1705,8 +1649,7 @@
     const canExportProfiles = $derived(
         sel.chart === "profielen"
             && ((data.yearBalance_kW?.length ?? 0) > 0
-                || (data.carrierBalances?.length ?? 0) > 0
-                || (data.assetFlows?.length ?? 0) > 0),
+                || (data.profiles?.carrierBalances?.length ?? 0) > 0),
     )
     let exportOpen = $state(false)
     // Close on a new chart or scope — the dialog would otherwise describe the old reading. Keyed on those and
@@ -1874,19 +1817,125 @@
                     </div>
                 {:else if sel.chart === "profielen"}
                     {#if liveProfile}
-                        <!-- Live draws no graph yet. -->
-                    {:else if !profHasSeries}
-                        <div class="rc-empty" data-testid="prof-carrier-gap">
-                            <p class="rc-empty__title">
-                                {tf("rc.prof.noCarrierSeries", {
-                                    carrier: cellValue("carrier", sel, ctx),
-                                })}
-                            </p>
-                            <p class="rc-empty__note">
-                                {t("rc.prof.noCarrierSeriesNote")}
-                            </p>
-                        </div>
-                    {:else if profYearGap}
+                        {#if liveRows.count === 0}
+                            <div class="rc-empty" data-testid="prof-live-empty">
+                                <p class="rc-empty__title">
+                                    {live.heard
+                                        ? tf("rc.prof.noCarrierSeries", {
+                                              carrier: cellValue(
+                                                  "carrier",
+                                                  sel,
+                                                  ctx,
+                                              ),
+                                          })
+                                        : t("rc.prof.live.idle")}
+                                </p>
+                            </div>
+                        {:else}
+                            {#if liveCanSplit && data.scope?.kind !== "node"}
+                                <label
+                                    class="rc-split"
+                                    data-testid="prof-split-toggle"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        bind:checked={splitByGc}
+                                    />
+                                    <span class="rc-split__txt">
+                                        <span class="rc-split__lbl">
+                                            {t("rc.prof.split.toggle")}
+                                        </span>
+                                        <span class="rc-split__hint">
+                                            {t("rc.prof.split.hint")}
+                                        </span>
+                                    </span>
+                                </label>
+                            {/if}
+                            {#if liveNetOnly}
+                                <div class="rc-panelblock">
+                                    <p class="rc-panel__h">
+                                        {t("results.prof.carrier.net")}
+                                    </p>
+                                    <ChartPanel
+                                        build={() => {
+                                            void live.drawn
+                                            return liveSplit
+                                                ? liveMemberLinesOption(
+                                                      live.points,
+                                                      live.view.frame,
+                                                      live.view.net,
+                                                  )
+                                                : liveBalanceOption(
+                                                      live.points,
+                                                      live.view.frame,
+                                                      live.view.net,
+                                                      data.netLoad,
+                                                  )
+                                        }}
+                                        height={chartH("net")}
+                                        label={`${t("results.prof.carrier.net")} ${windowWord}`}
+                                        hidden={hiddenSeries}
+                                    />
+                                    <ChartLegend
+                                        rows={liveSplit
+                                            ? liveRows.net
+                                            : (legendGroups.net ?? [])}
+                                        {hiddenSeries}
+                                        ontoggle={toggleSeries}
+                                    />
+                                </div>
+                            {:else}
+                                <div class="rc-panelblock">
+                                    <p class="rc-panel__h">
+                                        {t("common.consumption")}
+                                    </p>
+                                    <ChartPanel
+                                        build={() => {
+                                            void live.drawn
+                                            return liveStackOption(
+                                                live.points,
+                                                "consumption",
+                                                live.view.frame,
+                                                live.view.consumption,
+                                            )
+                                        }}
+                                        height={chartH("dem")}
+                                        label={`${t("common.consumption")} ${windowWord}`}
+                                        hidden={hiddenSeries}
+                                    />
+                                    <ChartLegend
+                                        rows={liveRows.consumption}
+                                        {hiddenSeries}
+                                        ontoggle={toggleSeries}
+                                    />
+                                </div>
+                                <div class="rc-panelblock">
+                                    <p class="rc-panel__h">
+                                        {t("common.production")}
+                                    </p>
+                                    <ChartPanel
+                                        build={() => {
+                                            void live.drawn
+                                            return liveStackOption(
+                                                live.points,
+                                                "production",
+                                                live.view.frame,
+                                                live.view.production,
+                                            )
+                                        }}
+                                        height={chartH("sol")}
+                                        label={`${t("common.production")} ${windowWord}`}
+                                        hidden={hiddenSeries}
+                                    />
+                                    <ChartLegend
+                                        rows={liveRows.production}
+                                        {hiddenSeries}
+                                        ontoggle={toggleSeries}
+                                    />
+                                </div>
+                            {/if}
+                        {/if}
+                    {:else if profStackGap}
                         <div class="rc-empty" data-testid="prof-year-gap">
                             <p class="rc-empty__title">
                                 {t("rc.prof.noYearSeries")}
@@ -2012,14 +2061,13 @@
                                         onwindow={onYearWindow}
                                         onplot={(e) => (barEdges = e)}
                                     />
-                                {:else if winSel}
+                                {:else if profWindow}
                                     <ChartPanel
                                         build={() =>
                                             windowBalanceOption(
-                                                bal,
+                                                profWindow.balance_kW,
+                                                profWindow.start_h,
                                                 timeStep,
-                                                winSel.from,
-                                                winSel.samples,
                                                 data.netLoad,
                                                 xWindow,
                                             )}
@@ -2052,7 +2100,7 @@
                         {/if}
                     {/if}
                 {:else if sel.chart === "aansluitingen"}
-                    {#if sel.view === "apparaten" && !hasAssetFlows(data.assetFlows)}
+                    {#if !totalsPeriodTotal}
                         <div class="rc-empty">
                             <p class="rc-empty__title">
                                 {t("results.apparaten.emptyTitle")}
@@ -2118,38 +2166,21 @@
                                     </div>
                                 </div>
                             {/each}
-                            {#if totWindowStats}
-                                <p class="rc-note">
-                                    {tf("rc.tot.windowNote", {
-                                        what: windowWord,
-                                        hours: fmtMWh(totWindowStats.hours),
-                                    })}
-                                </p>
-                            {/if}
                         </div>
                     {/if}
                 {:else if sel.chart === "netbelasting"}
                     {#if sel.view === "heatmap"}
-                        <div class="rc-scale">
-                            <SegmentedControl
-                                size="sm"
-                                ariaLabel={t("common.scale")}
-                                value={heatScale}
-                                onselect={(v) => (heatScale = v as HeatScaleId)}
-                                options={HEAT_SCALES.map((h) => ({
-                                    value: h.id,
-                                    label: t(h.labelKey),
-                                }))}
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("heat.panelTitle")}</p>
+                            <NetloadHeatmap
+                                heatmap={data.netLoadHeatmap}
+                                netLoad={data.netLoad}
+                                scales={heatScales}
+                                scale={shownHeatScale}
+                                onscale={(scale) => (heatScale = scale)}
+                                height={chartH("heatmap")}
                             />
                         </div>
-                        <NetloadHeatmap
-                            series_kW={data.yearBalance_kW}
-                            timeStep_h={timeStep}
-                            netLoad={data.netLoad}
-                            scale={heatScale}
-                            scopeLabel={t("results.net.wholeArea")}
-                            height={chartH("heatmap")}
-                        />
                     {:else}
                         <!-- THE DUURKROMME NAMES ITSELF (Auke). Every other picture in this column carries a heading over
                  its canvas; this one had only the Grafiek cell on the bar to say what it was, and that cell
@@ -2256,18 +2287,20 @@
                             {t("results.costs.noCarrierData")}
                         </p>
                     {:else if isFullYear}
-                        <p class="rc-note">
-                            {t("results.costs.monthlyCaption")}
-                        </p>
-                        <ChartPanel
-                            build={() =>
-                                energyCostsOption(
-                                    data.costs?.energy,
-                                    ecEffective,
-                                )}
-                            height={chartH("energyCosts")}
-                            label={`${t("results.chartTitle.energyCosts")} ${ecEffective}`}
-                        />
+                        <div class="rc-panelblock">
+                            <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
+                            <ChartPanel
+                                build={() => energyCostsOption(energyAmounts)}
+                                height={chartH("energyCosts")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.energyCosts")} ${ecEffective}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.energyCosts ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {/if}
                 {:else if sel.chart === "capexOpex"}
                     {#if !data.costs?.capexOpex || capexServed.length === 0}

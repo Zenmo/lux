@@ -4,55 +4,16 @@ import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.datastructures.*;
 import energy.lux.engine.optionlists.*;
-import energy.lux.engine.utils.LUXMath;
 
 import java.util.*;
 
 /**
- * What is left of the old results output: the cost math, the carrier and asset order, the rounding of year
- * series and the balance a transformer keeps, which the results still use. The cost blocks below no longer
- * have a caller; they go when the cost charts get their own classes.
+ * What is left of the old results output: the cost math and the carrier and asset order of the cost charts.
+ * The cost blocks below no longer have a caller; they go when the cost charts get their own classes.
  */
 public final class RapidRunSerializer {
 
-    /**
-     * The node's own rapid-run balance accumulator for its carrier: HEAT nodes meter into
-     * acc_annualHeatBalance_kW, everything else (ELECTRICITY) into acc_annualElectricityBalance_kW
-     * (GridNode.f_nodeMetering:297-302). Null before the first rapid run (lazy fields, set in f_resetStates).
-     */
-    public static ZeroAccumulator nodeBalanceAcc(GridNode gn) {
-        if (gn.p_energyCarrier == OL_EnergyCarriers.HEAT) return gn.acc_annualHeatBalance_kW;
-        return gn.acc_annualElectricityBalance_kW;
-    }
-
-    /**
-     * A COPY of a kW series, rounded to 0.001 kW — used for the asset-flow year series only.
-     *
-     * <p><b>Copy, never in place.</b> {@link ZeroAccumulator#getTimeSeries_kW()} returns the accumulator's OWN
-     * array when it has one (ZeroAccumulator:254). Rounding that array would round the ENGINE's live state,
-     * and every later read off the same accumulator — the year integral, the KPIs, the week slices — would
-     * quietly inherit it. This allocates.
-     *
-     * <p><b>Why round.</b> Measured on BUSINESSPARK: the five active categories are 175 200 samples, and at
-     * full double precision that is 3.11 MB of a 3.30 MB payload — one the results column re-reads after
-     * every slider move. Three decimals brings the block to 1.48 MB. 0.001 kW is one watt; in that same
-     * measurement the smallest non-zero sample is 0.00067 kW and the 1st percentile is 3.4 kW, so nothing a
-     * chart can draw survives at a finer scale than this. {@code integral_MWh} is read off the accumulator
-     * and not off this array, so the year totals stay exact regardless.
-     *
-     * <p>Non-finite samples pass through untouched rather than becoming 0.0, which is what
-     * {@code Math.round(NaN)} would give.
-     */
-    public static double[] roundedSeries(double[] s) {
-        if (s == null) return null;
-        double[] out = new double[s.length];
-        for (int i = 0; i < s.length; i++) {
-            out[i] = Double.isFinite(s[i]) ? Math.round(s[i] * 1000.0) / 1000.0 : s[i];
-        }
-        return out;
-    }
-
-    // ---- L5.3: de 4 kosten-charts (ChartEnergyCosts / ChartCAPEXAndOPEX / ChartConnectionCosts /
+    // ---- L5.3: de kosten-charts (ChartCAPEXAndOPEX / ChartConnectionCosts /
     // ChartTotalCosts) — kostenberekening SERVER-side (relocatie-principe), leesbaar uit de al gevulde
     // L4-tariefmotor + econ-catalogus (em.avgc_data.economicAVGC()). ------------------------------------------------
 
@@ -74,8 +35,8 @@ public final class RapidRunSerializer {
             OL_EnergyAssetType.ELECTRIC_VAN, OL_EnergyAssetType.ELECTRIC_TRUCK, OL_EnergyAssetType.HYDROGEN_TRUCK};
 
     /**
-     * Model-scope kostenblok: energiekosten + CAPEX/OPEX (in het origineel op ENERGYMODEL-scope ondersteund;
-     * alleen GRIDNODE is daar geblokkeerd, f_setChartEnergyCosts r.6-10 / f_setChartCAPEXAndOPEX r.5-9).
+     * Model-scope kostenblok: CAPEX/OPEX (in het origineel op ENERGYMODEL-scope ondersteund;
+     * alleen GRIDNODE is daar geblokkeerd, f_setChartCAPEXAndOPEX r.5-9).
      * {@code tariffsAvailable} meldt of de netbeheerder-tariefmotor bestaat: BUSINESSPARK/ENEXIS wel; WOONWIJK/
      * LIANDER landt in het faithful catch-pad van de loader ("No gridOperatorTariffs sheet found ( LIANDER ) ...
      * -> Connection costs chart won't be supported.", Loader:897 = AVGC_data/Functions.java r.175) en
@@ -84,144 +45,8 @@ public final class RapidRunSerializer {
     private Map<String, Object> modelCostsOf(EnergyModel em, J_RapidRunData r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("tariffsAvailable", em.avgc_data.economicAVGC().getGridOperatorTariffs() != null);
-        m.put("energy", energyCostsOf(em, r));
         m.put("capexOpex", capexOpexOf(em, r));
         return m;
-    }
-
-    /**
-     * ChartEnergyCosts (f_setChartEnergyCostsValues r.272-385) — per actieve drager (r.287, met de
-     * warmtenet-guard r.313) de maandelijkse importkosten en exportopbrengst. De per-drager-decompositie is
-     * verliesvrij: het origineel sommeert de per-EC-maandreeksen voor een selectie (r.325-328), dus "Totaal" of
-     * één drager is frontend-zijde exact dezelfde optelling. Jaartotalen per drager = LUXMath.sumArray
-     * (r.333-335). De previous-run-vergelijking (r.338-374) bestaat headless niet (scenario-baseline in de UI).
-     */
-    private Map<String, Object> energyCostsOf(EnergyModel em, J_RapidRunData r) {
-        List<Object> carriers = new ArrayList<>();
-        for (OL_EnergyCarriers ec : EC_ORDER) {
-            if (!r.activeEnergyCarriers.contains(ec)) continue; // r.287 (combobox-set r.428: activeEnergyCarriers)
-            // r.313-315: HEAT telt alleen mee bij echte warmtenet-levering (districtHeatDelivery_kW).
-            if (ec == OL_EnergyCarriers.HEAT
-                    && !r.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) continue;
-            ZeroAccumulator acc = r.am_totalBalanceAccumulators_kW.get(ec); // r.316-317
-            if (acc == null) continue;
-            double[] bal = acc.getTimeSeries_kW();
-            double res_h = acc.getSignalResolution_h();
-            double[] imp = f_calculateMonthlyEnergyImportCosts_eur(em, bal, res_h, ec);
-            double[] exp = f_calculateMonthlyEnergyExportRevenue_eur(em, bal, res_h, ec);
-            Map<String, Object> c = new LinkedHashMap<>();
-            c.put("carrier", ec.toString());
-            c.put("monthlyImport_eur", imp);
-            c.put("monthlyExport_eur", exp);
-            putD(c, "totalImport_eur", LUXMath.sumArray(imp));
-            putD(c, "totalExport_eur", LUXMath.sumArray(exp));
-            carriers.add(c);
-        }
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("carriers", carriers);
-        return m;
-    }
-
-    /**
-     * f_calculateMonthlyEnergyImportCosts_eur (ChartEnergyCosts/Functions.java r.160-208) VERBATIM:
-     * de energiebelasting wordt ÉÉN keer per drager bepaald uit de POSITIEVE jaarimport (r.167,
-     * sumArrayPos * signalResolution -> de staffel/bracket van L4.2), de dragerprijs is de catalogusprijs
-     * behalve ELECTRICITY die per tijdstap de day-ahead-prijs leest (r.199-201, eur/MWh / 1000), en op import
-     * komt (1 + BTW) x (prijs + belasting) (r.203). De maand-bucketing incl. jaar-wrap (r.174-191) is identiek
-     * aan die van de CO2-grafiek. Dode regels van het origineel (r.163 timeStep_h, r.166 values_dayAhead...) zijn
-     * weggelaten — geen gedragsverschil. reductionInEnergyTaxes_eurpyr wordt door de chart nergens toegepast.
-     */
-    public static double[] f_calculateMonthlyEnergyImportCosts_eur(EnergyModel em, double[] ECBalance_kW,
-                                                                    double signalResolution_h, OL_EnergyCarriers EC) {
-        double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
-
-        double energyCarrierCost_eur_p_kWh = em.avgc_data.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(EC);
-        double energyTaxes_eur_p_kwh = em.avgc_data.economicAVGC().getEnergyTaxesECImport_eurpkWh(
-                EC, LUXMath.sumArrayPos(ECBalance_kW) * signalResolution_h);
-        double VAT_fr = em.avgc_data.economicAVGC().getVAT_energy_fr();
-
-        double[] monthlyECImportCosts_euro = new double[12];
-
-        int hoursInYear = 8760;
-        double modelStartTime_h = em.p_timeParameters.getRunStartTime_h();
-        int currentMonth = 11;
-        for (int i = 0; i < 11; i++) {
-            if (startHourPerMonth[i + 1] >= modelStartTime_h) {
-                currentMonth = i;
-                break;
-            }
-        }
-
-        for (int i = 0; i < ECBalance_kW.length; i++) {
-            if (currentMonth == 11) {
-                if ((i * signalResolution_h + modelStartTime_h) > hoursInYear) {
-                    currentMonth = 0;
-                }
-            } else if (startHourPerMonth[currentMonth + 1] < (i * signalResolution_h + modelStartTime_h) % hoursInYear) {
-                currentMonth += 1;
-            }
-
-            double currentECImport_kW = Math.max(0, ECBalance_kW[i]);
-            if (currentECImport_kW == 0) {
-                continue;
-            }
-
-            if (EC == OL_EnergyCarriers.ELECTRICITY) {
-                energyCarrierCost_eur_p_kWh = em.pp_dayAheadElectricityPricing_eurpMWh
-                        .getValue((i * signalResolution_h + modelStartTime_h) % hoursInYear) / 1000.0;
-            }
-
-            monthlyECImportCosts_euro[currentMonth] +=
-                    (1 + VAT_fr) * ((energyCarrierCost_eur_p_kWh + energyTaxes_eur_p_kwh) * currentECImport_kW * signalResolution_h);
-        }
-
-        return monthlyECImportCosts_euro;
-    }
-
-    /**
-     * f_calculateMonthlyEnergyExportRevenue_eur (r.210-254) VERBATIM: export (max(0, -balans)) x dragerprijs
-     * (ELECTRICITY: day-ahead per tijdstap) — ZONDER belasting en ZONDER BTW (r.249), exact het origineel.
-     */
-    public static double[] f_calculateMonthlyEnergyExportRevenue_eur(EnergyModel em, double[] ECBalance_kW,
-                                                                      double signalResolution_h, OL_EnergyCarriers EC) {
-        double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
-
-        double energyCarrierCost_eur_p_kWh = em.avgc_data.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(EC);
-
-        double[] monthlyECExportRevenue_euro = new double[12];
-
-        int hoursInYear = 8760;
-        double modelStartTime_h = em.p_timeParameters.getRunStartTime_h();
-        int currentMonth = 11;
-        for (int i = 0; i < 11; i++) {
-            if (startHourPerMonth[i + 1] >= modelStartTime_h) {
-                currentMonth = i;
-                break;
-            }
-        }
-        for (int i = 0; i < ECBalance_kW.length; i++) {
-            if (currentMonth == 11) {
-                if ((i * signalResolution_h + modelStartTime_h) > hoursInYear) {
-                    currentMonth = 0;
-                }
-            } else if (startHourPerMonth[currentMonth + 1] < (i * signalResolution_h + modelStartTime_h) % hoursInYear) {
-                currentMonth += 1;
-            }
-
-            double currentECExport_kW = Math.max(0, -ECBalance_kW[i]);
-            if (currentECExport_kW == 0) {
-                continue;
-            }
-
-            if (EC == OL_EnergyCarriers.ELECTRICITY) {
-                energyCarrierCost_eur_p_kWh = em.pp_dayAheadElectricityPricing_eurpMWh
-                        .getValue((i * signalResolution_h + modelStartTime_h) % hoursInYear) / 1000.0;
-            }
-
-            monthlyECExportRevenue_euro[currentMonth] += energyCarrierCost_eur_p_kWh * currentECExport_kW * signalResolution_h;
-        }
-
-        return monthlyECExportRevenue_euro;
     }
 
     /**

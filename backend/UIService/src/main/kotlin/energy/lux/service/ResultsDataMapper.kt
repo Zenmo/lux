@@ -15,18 +15,16 @@ object ResultsDataMapper {
         kpis: ResultsKpis = ResultsKpis(),
         yearBalance_kW: List<Double>? = null,
         yearBalanceDaily_kW: List<Double>? = null,
-        summerWeek: WeekSliceDto? = null,
-        winterWeek: WeekSliceDto? = null,
+        profiles: Profiles? = null,
+        totals: Totals? = null,
+        netLoadHeatmap: NetLoadHeatmap = NetLoadHeatmap(),
         sankey: SankeyDto? = null,
         netLoad: NetLoadGrowthPotentialDto? = null,
         co2: Co2Dto? = null,
         costs: ModelCostsDto? = null,
-        assetFlows: List<AssetFlowDto> = emptyList(),
-        carrierBalances: List<CarrierBalanceDto> = emptyList(),
         gridConnections: Array<GridConnectionSummary> = emptyArray(),
         gridNodes: Array<GridNodeSummary> = emptyArray(),
         buildings: Array<BuildingSummary> = emptyArray(),
-        members: Array<MemberSlices> = emptyArray(),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsData(
         scope = scope,
@@ -36,18 +34,16 @@ object ResultsDataMapper {
         kpis = kpis,
         yearBalance_kW = yearBalance_kW?.toTypedArray() ?: emptyArray(),
         yearBalanceDaily_kW = yearBalanceDaily_kW?.toTypedArray() ?: emptyArray(),
-        summerWeek = weekSlice(summerWeek),
-        winterWeek = weekSlice(winterWeek),
+        profiles = profiles ?: Profiles(),
+        totals = totals ?: Totals(),
+        netLoadHeatmap = netLoadHeatmap,
         sankey = sankey(sankey),
         netLoad = netLoad(netLoad),
         co2 = co2(co2),
         costs = costs(costs),
-        assetFlows = assetFlows.map(::assetFlow).toTypedArray(),
-        carrierBalances = carrierBalances.map(::carrierBalance).toTypedArray(),
         gridConnections = gridConnections,
         gridNodes = gridNodes,
         buildings = buildings,
-        members = members,
         groupContract = groupContract,
     )
 
@@ -57,17 +53,6 @@ object ResultsDataMapper {
         runEndTime_h = dto?.runEndTime_h ?: 0.0,
         steps = dto?.steps ?: 0,
         startYear = dto?.startYear,
-    )
-
-    private fun weekSlice(dto: WeekSliceDto?): WeekSlice = WeekSlice(
-        production_kW = dto?.production_kW?.toTypedArray(),
-        consumption_kW = dto?.consumption_kW?.toTypedArray(),
-        flows = dto?.flows?.map(::weekFlow)?.toTypedArray() ?: emptyArray(),
-    )
-
-    private fun weekFlow(dto: WeekFlowDto): WeekFlow = WeekFlow(
-        category = dto.category ?: "",
-        series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
     )
 
     private fun sankey(dto: SankeyDto?): SankeyTotals = SankeyTotals(
@@ -129,19 +114,8 @@ object ResultsDataMapper {
         if (dto == null) return null
         return Costs(
             tariffsAvailable = dto.tariffsAvailable ?: false,
-            energy = dto.energy?.let { energyCostsDto ->
-                EnergyCosts(
-                    carriers = energyCostsDto.carriers.map {
-                        EnergyCostCarrier(
-                            carrier = it.carrier ?: "",
-                            monthlyImport_eur = it.monthlyImport_eur?.toTypedArray() ?: emptyArray(),
-                            monthlyExport_eur = it.monthlyExport_eur?.toTypedArray() ?: emptyArray(),
-                            totalImport_eur = it.totalImport_eur,
-                            totalExport_eur = it.totalExport_eur,
-                        )
-                    }.toTypedArray(),
-                )
-            },
+            currentSituation = dto.currentSituation ?: CurrentSituation.NOT_KEPT,
+            energy = dto.energy,
             capexOpex = dto.capexOpex?.let { capexOpexDto ->
                 CapexOpex(
                     assets = capexOpexDto.assets.map {
@@ -179,19 +153,4 @@ object ResultsDataMapper {
             },
         )
     }
-
-    private fun assetFlow(dto: AssetFlowDto): AssetFlow = AssetFlow(
-        category = dto.category ?: "",
-        integral_MWh = dto.integral_MWh,
-        series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
-        resolution_h = dto.resolution_h,
-        full = dto.full ?: false,
-        dailySeries_kW = dto.dailySeries_kW?.toTypedArray() ?: emptyArray(),
-    )
-
-    private fun carrierBalance(dto: CarrierBalanceDto): CarrierBalance = CarrierBalance(
-        carrier = dto.carrier ?: "",
-        series_kW = dto.series_kW?.toTypedArray() ?: emptyArray(),
-        resolution_h = dto.resolution_h,
-    )
 }

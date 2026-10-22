@@ -28,8 +28,6 @@ public abstract class LoaderProjectSettings {
 		//Project specific actors
 		OL_GridOperator grid_operator;
 		Boolean has_congestion_pricing;
-		String energy_coop;
-		String energy_supplier;
 
 		//Project totals
 		Double total_electricity_consumption_companies_kWh_p_yr;
@@ -47,17 +45,13 @@ public abstract class LoaderProjectSettings {
 		@lombok.Builder.Default
 		double run_start_time_h = 0.0;
 		@lombok.Builder.Default
-		double run_end_time_h = 8760.0;
+		double sim_duration_h = 8760; // (Rapid sim (and Live sim before loop) duration in hours since the start time h.
 		@lombok.Builder.Default
 		double time_step_h = 0.25; //Length of the simulation timestep in Hr
 		@lombok.Builder.Default
 		int summer_week_number = 18; //Week number of the year where data will be stored for to display a 'default' summerweek
 		@lombok.Builder.Default
 		int winter_week_number = 49; //Week number of the year where data will be stored for to display a 'default' winterweek
-		@lombok.Builder.Default
-		double sim_duration_h = 8760; // (Rapid sim (and Live sim before loop) duration in hours since the start time h.
-		// NOT WIRED YET: the loader builds J_TimeParameters from run_start_time_h/run_end_time_h below, which for
-		// both demos say the same thing (0 -> 8760). Point the loader at start + sim_duration_h to make this live.
 
 		//Simulation settings (Startup)
 		boolean reload_database; // Reloads the excels into the project database

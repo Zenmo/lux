@@ -23,8 +23,8 @@ public class J_LiveData {
     public EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers;
     public J_AssetsMetaData assetsMetaData;
     public J_ConnectionMetaData connectionMetaData;
-    public J_DataSetMap dsm_liveDemand_kW = new J_DataSetMap(OL_EnergyCarriers.class);
-    public J_DataSetMap dsm_liveSupply_kW = new J_DataSetMap(OL_EnergyCarriers.class);
+    public J_DataSetMap<OL_EnergyCarriers> dsm_liveDemand_kW = new J_DataSetMap(OL_EnergyCarriers.class);
+    public J_DataSetMap<OL_EnergyCarriers> dsm_liveSupply_kW = new J_DataSetMap(OL_EnergyCarriers.class);
     public DataSet data_totalDemand_kW = new DataSet(672);
     public DataSet data_totalSupply_kW = new DataSet(672);
     public DataSet data_liveElectricityBalance_kW = new DataSet(672);

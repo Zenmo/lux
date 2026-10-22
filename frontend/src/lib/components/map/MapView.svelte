@@ -2442,10 +2442,11 @@
         // WHERE `h` COMES FROM, since WP1. It used to come from the static geojson (3DBAG height per building).
         // That is gone and `/geo` carries no height, so it now comes from `/buildings-3d` — the response that
         // has arrived in 3D+ anyway — through `roofHeights()` in roofs.js. No second source, no extra request,
-        // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings that have a
-        // roof, which is the right set, but the old fallback "3D+ without roofs shows the visible extrusion"
-        // no longer exists — no roofs now means no heights. Invisible on the two demo projects; on a project
-        // without 3DBAG, 3D+ is empty from now on. That is WP6a in docs/gis-data-from-backend.md.
+        // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings 3D+ draws — the
+        // shells, and the estimated blocks roofs.js raises for buildings without one (at a default height in an
+        // area without any shell). The old fallback "3D+ without roofs shows the visible extrusion" is only
+        // reached for an area with no buildings to draw. Real heights for a project without 3DBAG are WP6a in
+        // docs/gis-data-from-backend.md.
         map.addLayer({
             id: "houses-ext",
             type: "fill-extrusion",
@@ -2700,10 +2701,12 @@
      */
     async function mountRoofs(force = false) {
         const forDataset = dataset
+        // The footprints go along so roofs.js can draw an estimated block for a building without a shell.
         const mounted = await roofsShow(
             map,
             forDataset,
             tok("--lux-accent-fill", "#007e84"),
+            drawnBuildings(geo),
             force,
         ).catch(() => false)
         // If the area changes while the geometry loads, this result is stale: writing it into `roofsOn` anyway
