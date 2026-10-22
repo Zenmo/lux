@@ -2376,13 +2376,22 @@ export function windowBalanceOption(
     const points = values.map(
         (value, i) => [startHour + i * resolution, value] as [number, number],
     )
-    const balanceParts = balanceSeries(points, 0.8, 1.2)
-    const netName = seriesName.net()
-    const red = cssVar("--dv-cap")
     const isDay = hours <= 24.01
     const xAxis = isDay
         ? dayAxis(startHour, range)
         : windowAxis(startHour, hours, range)
+    return balanceOption(points, xAxis, timeStamp, caps)
+}
+
+export function balanceOption(
+    points: ReadonlyArray<readonly [number, number]>,
+    xAxis: object,
+    stamp: (x: number) => string,
+    caps?: NetLoadData,
+) {
+    const balanceParts = balanceSeries(points, 0.8, 1.2)
+    const netName = seriesName.net()
+    const red = cssVar("--dv-cap")
     const capsSafe = caps || {}
     const delivery = capsSafe.contractedDeliveryCapacity_kW,
         feedin = capsSafe.contractedFeedinCapacity_kW
@@ -2441,7 +2450,7 @@ export function windowBalanceOption(
                 params: Array<{ seriesName?: string; value: [number, number] }>,
             ) => {
                 const kW = netAt(params, netName)
-                return `${timeStamp(params[0].value[0])}<br/>${Math.round(kW)} kW (${t(kW < 0 ? "common.feedin" : "common.offtake")})`
+                return `${stamp(params[0].value[0])}<br/>${Math.round(kW)} kW (${t(kW < 0 ? "common.feedin" : "common.offtake")})`
             },
         },
         xAxis,

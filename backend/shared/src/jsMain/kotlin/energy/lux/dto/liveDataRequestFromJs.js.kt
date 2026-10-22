@@ -20,8 +20,7 @@ external interface LiveDataRequestOptions {
     val splitOrSum: SplitOrSum?
     val assetFlowCategories: Array<AssetFlowCategory>?
     val assetFlowSplitOrSum: SplitOrSum?
-    /** Only for a group: each of its connections' own electricity, in these directions. */
-    val gridConnectionDirections: Array<Direction>?
+    val perGridConnection: Boolean?
     val lookBackDuration: TemporalDuration?
 }
 
@@ -40,6 +39,7 @@ fun createLiveDataRequest(options: LiveDataRequestOptions): LiveDataRequest {
             directions = options.directions?.toSet() ?: Direction.entries.toSet(),
             energyCarriers = options.energyCarriers?.toSet() ?: EnergyCarrier.entries.toSet(),
             splitOrSum = options.splitOrSum ?: SplitOrSum.SPLIT,
+            perGridConnection = options.perGridConnection ?: false,
         )
     } else {
         null
@@ -56,9 +56,6 @@ fun createLiveDataRequest(options: LiveDataRequestOptions): LiveDataRequest {
         scope = options.scope ?: LiveDataScope.Model(),
         carrierSeries = carrierSeries,
         assetFlowSeries = assetFlowSeries,
-        gridConnectionSeries = options.gridConnectionDirections?.let {
-            LiveDataRequest.GridConnectionSeries(it.toSet())
-        },
         lookBackDuration = options.lookBackDuration?.toKotlinDuration() ?: 7.days,
     )
 }

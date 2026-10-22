@@ -92,13 +92,10 @@ internal object LiveDataReader {
         val dataSetCache = HashMap<DataSet, Map<Instant, Double>>()
         val timeSeries = ArrayList<LiveTimeSeries>()
         request.carrierSeries?.let {
-            timeSeries.addAll(buildCarrierSeries(liveData, it, runHours, dataSetCache, timeParameters))
+            timeSeries.addAll(buildCarrierSeries(liveData, members, it, runHours, dataSetCache, timeParameters))
         }
         request.assetFlowSeries?.let {
             timeSeries.addAll(buildAssetFlowSeries(liveData, it, runHours, dataSetCache, timeParameters))
-        }
-        request.gridConnectionSeries?.let {
-            timeSeries.addAll(buildGridConnectionSeries(members, it, runHours, dataSetCache, timeParameters))
         }
 
         return LiveDataEvent(
@@ -126,14 +123,14 @@ internal object LiveDataReader {
         val carrierRequest = request.carrierSeries
         val timeSeries =
             if (carrierRequest != null
-                && Direction.DELIVERY in carrierRequest.directions
+                && Direction.NET_LOAD in carrierRequest.directions
                 && source.carrier in carrierRequest.energyCarriers
             ) {
                 val load_kW = indexByInstant(HashMap(), source.load_kW, timeParameters)
                 listOf(
                     LiveTimeSeries(
                         runHours.map { runHour -> load_kW[instantOfRunHour(runHour, timeParameters)] ?: 0.0 },
-                        TimeSeriesMeta.CarrierMeta(Direction.DELIVERY, listOf(source.carrier)),
+                        TimeSeriesMeta.CarrierMeta(Direction.NET_LOAD, listOf(source.carrier)),
                     )
                 )
             } else {
@@ -231,16 +228,35 @@ internal object LiveDataReader {
 
     private fun buildCarrierSeries(
         liveData: J_LiveData,
+        members: List<LiveMember>,
         carrierRequest: LiveDataRequest.CarrierSeries,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
         timeParameters: J_TimeParameters,
     ): List<LiveTimeSeries> =
+        if (carrierRequest.perGridConnection) {
+            members.flatMap { member ->
+                carrierSeriesOf(member.liveData, carrierRequest, runHours, dataSetCache, timeParameters) { direction, carriers ->
+                    TimeSeriesMeta.GridConnectionMeta(member.gridConnectionId, member.name, direction, carriers)
+                }
+            }
+        } else {
+            carrierSeriesOf(liveData, carrierRequest, runHours, dataSetCache, timeParameters, TimeSeriesMeta::CarrierMeta)
+        }
+
+    private fun carrierSeriesOf(
+        liveData: J_LiveData,
+        carrierRequest: LiveDataRequest.CarrierSeries,
+        runHours: List<Double>,
+        dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
+        timeParameters: J_TimeParameters,
+        meta: (Direction, List<EnergyCarrier>) -> TimeSeriesMeta,
+    ): List<LiveTimeSeries> =
         carrierRequest.directions.flatMap { direction ->
             val activeCarriers = selectActiveCarriers(liveData, direction, carrierRequest.energyCarriers)
             when (carrierRequest.splitOrSum) {
-                SplitOrSum.SPLIT -> splitCarrierSeries(liveData, direction, activeCarriers, runHours, dataSetCache, timeParameters)
-                SplitOrSum.SUM -> summedCarrierSeries(liveData, direction, activeCarriers, runHours, dataSetCache, timeParameters)
+                SplitOrSum.SPLIT -> splitCarrierSeries(liveData, direction, activeCarriers, runHours, dataSetCache, timeParameters, meta)
+                SplitOrSum.SUM -> summedCarrierSeries(liveData, direction, activeCarriers, runHours, dataSetCache, timeParameters, meta)
             }
         }
 
@@ -256,35 +272,13 @@ internal object LiveDataReader {
         val activeCarriers = when (direction) {
             Direction.CONSUMPTION -> liveData.activeConsumptionEnergyCarriers
             Direction.PRODUCTION -> liveData.activeProductionEnergyCarriers
-            Direction.DELIVERY -> liveData.activeEnergyCarriers
+            Direction.NET_LOAD -> liveData.activeEnergyCarriers
         }
         return selectedCarriers.mapNotNull { selectedCarrier ->
             val engineCarrier = OL_EnergyCarriers.valueOf(selectedCarrier.name)
             if (activeCarriers.contains(engineCarrier)) engineCarrier to selectedCarrier else null
         }
     }
-
-    private fun buildGridConnectionSeries(
-        members: List<LiveMember>,
-        gridConnectionRequest: LiveDataRequest.GridConnectionSeries,
-        runHours: List<Double>,
-        dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
-    ): List<LiveTimeSeries> =
-        members.flatMap { member ->
-            gridConnectionRequest.directions.map { direction ->
-                LiveTimeSeries(
-                    runHours.map { runHour ->
-                        carrierFlowAtRunHour(
-                            member.liveData, dataSetCache, direction, OL_EnergyCarriers.ELECTRICITY, runHour, timeParameters,
-                        )
-                    },
-                    TimeSeriesMeta.GridConnectionMeta(
-                        member.gridConnectionId, member.name, direction, EnergyCarrier.ELECTRICITY,
-                    ),
-                )
-            }
-        }
 
     private fun splitCarrierSeries(
         liveData: J_LiveData,
@@ -293,11 +287,12 @@ internal object LiveDataReader {
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
         timeParameters: J_TimeParameters,
+        meta: (Direction, List<EnergyCarrier>) -> TimeSeriesMeta,
     ): List<LiveTimeSeries> =
         activeCarriers.map { (engineCarrier, dtoCarrier) ->
             LiveTimeSeries(
                 runHours.map { runHour -> carrierFlowAtRunHour(liveData, dataSetCache, direction, engineCarrier, runHour, timeParameters) },
-                TimeSeriesMeta.CarrierMeta(direction, listOf(dtoCarrier)),
+                meta(direction, listOf(dtoCarrier)),
             )
         }
 
@@ -308,6 +303,7 @@ internal object LiveDataReader {
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
         timeParameters: J_TimeParameters,
+        meta: (Direction, List<EnergyCarrier>) -> TimeSeriesMeta,
     ): List<LiveTimeSeries> {
         if (activeCarriers.isEmpty()) return emptyList()
         return listOf(
@@ -317,7 +313,7 @@ internal object LiveDataReader {
                         carrierFlowAtRunHour(liveData, dataSetCache, direction, engineCarrier, runHour, timeParameters)
                     }
                 },
-                TimeSeriesMeta.CarrierMeta(direction, activeCarriers.map { (_, dtoCarrier) -> dtoCarrier }),
+                meta(direction, activeCarriers.map { (_, dtoCarrier) -> dtoCarrier }),
             )
         )
     }
@@ -337,7 +333,7 @@ internal object LiveDataReader {
             Direction.PRODUCTION -> supply_kW
             // Only electric batteries break the demand − supply identity (their charge and discharge
             // are neither consumption nor production), and they only affect electricity.
-            Direction.DELIVERY ->
+            Direction.NET_LOAD ->
                 if (carrier == OL_EnergyCarriers.ELECTRICITY) {
                     val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
                     valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0

@@ -34,7 +34,7 @@ import { client } from "../client.js"
 import { HOURS_IN_YEAR, HOUR_STEP, SIM_YEAR } from "./solar.js"
 import { tf } from "../i18n/labels"
 
-const SIM_TIMEZONE = "Europe/Amsterdam"
+export const SIM_TIMEZONE = "Europe/Amsterdam"
 
 /** 21 Jun 2025, 13:00 — day 172, hour 4117, engine step 16468. */
 export const SUN_DEFAULT_HOUR = 171 * 24 + 13
@@ -168,7 +168,7 @@ function nextTickInstantOfEvent(event: LiveDataEvent): Temporal.Instant {
 async function runClockStream(dataset: string, token: number) {
     const request = createLiveDataRequest({
         scope: new LiveDataScope.Model(),
-        directions: [Direction.DELIVERY],
+        directions: [Direction.NET_LOAD],
         energyCarriers: [EnergyCarrier.ELECTRICITY],
         splitOrSum: SplitOrSum.SPLIT,
         lookBackDuration: Temporal.Duration.from({ seconds: 0 }),

@@ -35,11 +35,11 @@ class LiveDataReaderTest {
     }
 
     @Test
-    fun deliveryFollowsTheElectricityBalance() {
+    fun netLoadFollowsTheElectricityBalance() {
         // At 00:15 a battery charges 1 kW: demand − supply is 7, the balance is 8.
-        val event = read(carrierSeries = carrierSeries(directions = setOf(Direction.DELIVERY), splitOrSum = SplitOrSum.SPLIT))!!
+        val event = read(carrierSeries = carrierSeries(directions = setOf(Direction.NET_LOAD), splitOrSum = SplitOrSum.SPLIT))!!
 
-        assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
         assertEquals(janFirst, event.timeStamp)
     }
 
@@ -57,16 +57,16 @@ class LiveDataReaderTest {
     }
 
     @Test
-    fun heatDeliveryIsDemandMinusSupply() {
+    fun heatNetLoadIsDemandMinusSupply() {
         val event = read(
             carrierSeries = carrierSeries(
-                directions = setOf(Direction.DELIVERY),
+                directions = setOf(Direction.NET_LOAD),
                 carriers = setOf(EnergyCarrier.HEAT),
                 splitOrSum = SplitOrSum.SPLIT,
             )
         )!!
 
-        assertEquals(listOf(4.0, 3.0, 2.0, 1.0), valuesOf(event, EnergyCarrier.HEAT, Direction.DELIVERY))
+        assertEquals(listOf(4.0, 3.0, 2.0, 1.0), valuesOf(event, EnergyCarrier.HEAT, Direction.NET_LOAD))
     }
 
     @Test
@@ -85,14 +85,14 @@ class LiveDataReaderTest {
     fun theCarrierFilterNarrowsBothShapes() {
         val split = read(
             carrierSeries = carrierSeries(
-                directions = setOf(Direction.DELIVERY),
+                directions = setOf(Direction.NET_LOAD),
                 carriers = setOf(EnergyCarrier.HEAT),
                 splitOrSum = SplitOrSum.SPLIT,
             )
         )!!
         val summed = read(
             carrierSeries = carrierSeries(
-                directions = setOf(Direction.DELIVERY),
+                directions = setOf(Direction.NET_LOAD),
                 carriers = setOf(EnergyCarrier.HEAT),
                 splitOrSum = SplitOrSum.SUM,
             )
@@ -138,33 +138,33 @@ class LiveDataReaderTest {
     @Test
     fun noCursorMeansOnlyTheLatestPoint() {
         val event = read(
-            carrierSeries = carrierSeries(directions = setOf(Direction.DELIVERY), splitOrSum = SplitOrSum.SPLIT),
+            carrierSeries = carrierSeries(directions = setOf(Direction.NET_LOAD), splitOrSum = SplitOrSum.SPLIT),
             from = null,
         )!!
 
-        assertEquals(listOf(7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
         assertEquals(Instant.parse("2023-01-01T00:45:00+01:00"), event.timeStamp)
     }
 
     @Test
     fun theCursorExcludesSeenPoints() {
         val event = read(
-            carrierSeries = carrierSeries(directions = setOf(Direction.DELIVERY), splitOrSum = SplitOrSum.SPLIT),
+            carrierSeries = carrierSeries(directions = setOf(Direction.NET_LOAD), splitOrSum = SplitOrSum.SPLIT),
             after = Instant.parse("2023-01-01T00:15:00+01:00"),
         )!!
 
-        assertEquals(listOf(2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
         assertEquals(Instant.parse("2023-01-01T00:30:00+01:00"), event.timeStamp)
     }
 
     @Test
     fun fromIncludesTheBoundaryPoint() {
         val event = read(
-            carrierSeries = carrierSeries(directions = setOf(Direction.DELIVERY), splitOrSum = SplitOrSum.SPLIT),
+            carrierSeries = carrierSeries(directions = setOf(Direction.NET_LOAD), splitOrSum = SplitOrSum.SPLIT),
             from = Instant.parse("2023-01-01T00:15:00+01:00"),
         )!!
 
-        assertEquals(listOf(8.0, 2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(8.0, 2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
         assertEquals(Instant.parse("2023-01-01T00:15:00+01:00"), event.timeStamp)
     }
 
@@ -172,7 +172,7 @@ class LiveDataReaderTest {
     fun timeGoingBackwardsReadsNothing() {
         assertNull(
             read(
-                carrierSeries = carrierSeries(directions = setOf(Direction.DELIVERY), splitOrSum = SplitOrSum.SPLIT),
+                carrierSeries = carrierSeries(directions = setOf(Direction.NET_LOAD), splitOrSum = SplitOrSum.SPLIT),
                 after = Instant.parse("2023-01-01T10:00:00+01:00"),
             )
         )
@@ -239,14 +239,14 @@ class LiveDataReaderTest {
             sum, timeParameters,
             LiveDataRequest(
                 scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
-                carrierSeries = carrierSeries(directions = setOf(Direction.CONSUMPTION, Direction.DELIVERY)),
+                carrierSeries = carrierSeries(directions = setOf(Direction.CONSUMPTION, Direction.NET_LOAD)),
                 assetFlowSeries = assetFlowSeries(categories = setOf(AssetFlowCategory.pvProductionElectric_kW)),
             ),
             after = null, from = everything,
         )!!
 
         assertEquals(listOf(20.0, 24.0, 16.0, 18.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.CONSUMPTION))
-        assertEquals(listOf(12.0, 16.0, 4.0, 14.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(12.0, 16.0, 4.0, 14.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
         assertEquals(listOf(6.0, 8.0, 0.0, 2.0), valuesOfCategory(event, AssetFlowCategory.pvProductionElectric_kW))
     }
 
@@ -264,7 +264,7 @@ class LiveDataReaderTest {
             LiveDataReader.sumOf(listOf(bakery, garage)), timeParameters,
             LiveDataRequest(
                 scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
-                gridConnectionSeries = LiveDataRequest.GridConnectionSeries(setOf(Direction.CONSUMPTION, Direction.DELIVERY)),
+                carrierSeries = LiveDataRequest.CarrierSeries(setOf(Direction.CONSUMPTION, Direction.NET_LOAD), setOf(EnergyCarrier.ELECTRICITY), perGridConnection = true),
             ),
             after = null, from = everything, members = members,
         )!!
@@ -274,7 +274,7 @@ class LiveDataReaderTest {
         assertEquals(listOf("Bakkerij", "Bakkerij", "Garage", "Garage"), metas.map { it.name })
         assertEquals(listOf(10.0, 12.0, 8.0, 9.0), valuesOfConnection(event, "A", Direction.CONSUMPTION))
         assertEquals(listOf(11.0, 13.0, 9.0, 10.0), valuesOfConnection(event, "B", Direction.CONSUMPTION))
-        assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOfConnection(event, "B", Direction.DELIVERY))
+        assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOfConnection(event, "B", Direction.NET_LOAD))
     }
 
     @Test
@@ -294,7 +294,7 @@ class LiveDataReaderTest {
         )!!
 
         assertEquals(1, event.timeSeries.size)
-        assertEquals(listOf(50.0, -20.0, 30.0, 10.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.DELIVERY))
+        assertEquals(listOf(50.0, -20.0, 30.0, 10.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
         assertEquals(Instant.parse("2023-01-01T00:45:00+01:00"), LiveDataReader.latest(source, timeParameters))
     }
 

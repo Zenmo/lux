@@ -17,13 +17,14 @@ import {
 import type { YRange } from "./charts"
 import { client } from "./client"
 import {
-    WINDOW_HOURS,
+    WINDOW,
     addLiveEvent,
     extentIn,
     liveFrameOf,
-    newestHourOf,
+    newestOf,
     noLivePoints,
     steadyRange,
+    timesOf,
     type LiveFrame,
     type LivePoints,
     type LiveWindow,
@@ -46,7 +47,10 @@ export interface LiveView {
 }
 
 const noView = (): LiveView => ({
-    frame: { min: 0, max: 0 },
+    frame: {
+        min: Temporal.Instant.fromEpochMilliseconds(0),
+        max: Temporal.Instant.fromEpochMilliseconds(0),
+    },
     consumption: null,
     production: null,
     net: null,
@@ -61,7 +65,7 @@ export class LiveStream {
     heard = $state(false)
     #reading: AsyncIterator<LiveDataEvent> | null = null
     #window: LiveWindow = "week"
-    #edgeHour: number | null = null
+    #edge: Temporal.Instant | null = null
     #frame = 0
     #lastDraw = 0
 
@@ -73,7 +77,7 @@ export class LiveStream {
         this.close()
         Object.assign(this.points, noLivePoints())
         this.view = noView()
-        this.#edgeHour = null
+        this.#edge = null
         this.heard = false
         untrack(() => this.drawn++)
         const reading = streamLiveData(client.liveClient, dataset, request)[
@@ -157,23 +161,34 @@ export class LiveStream {
         if (points.length === 0) {
             return true
         }
-        const newest = newestHourOf(points)
-        const edge = this.#edgeHour
-        // The first picture, the model starting over, or an edge left far behind: no glide, the edge jumps.
-        const jump =
-            edge == null
-            || newest < edge
-            || newest - edge > WINDOW_HOURS[this.#window] / 2
-        if (edge != null && newest < edge) {
+        const newest = newestOf(points)
+        const edge = this.#edge
+        const behind = edge == null ? null : newest.since(edge)
+        if (behind != null && behind.sign < 0) {
             this.view = noView()
         }
-        let next = jump
-            ? newest
-            : edge + (newest - edge) * (1 - Math.exp(-seconds / GLIDE_S))
-        if (newest - next < points.stepH / 4) {
+        // The first picture, the model starting over, or an edge left far behind: no glide, the edge jumps.
+        let next =
+            edge == null
+            || behind == null
+            || behind.sign < 0
+            || Temporal.Duration.compare(
+                behind,
+                timesOf(WINDOW[this.#window], 0.5),
+            ) > 0
+                ? newest
+                : edge.add(
+                      timesOf(behind, 1 - Math.exp(-seconds / GLIDE_S)),
+                  )
+        if (
+            Temporal.Duration.compare(
+                newest.since(next),
+                timesOf(points.step, 0.25),
+            ) < 0
+        ) {
             next = newest
         }
-        this.#edgeHour = next
+        this.#edge = next
         const frame = liveFrameOf(next, this.#window)
         this.view = {
             frame,
@@ -187,6 +202,6 @@ export class LiveStream {
             ),
             net: steadyRange(this.view.net, extentIn(points, frame, "net")),
         }
-        return next === newest
+        return next.equals(newest)
     }
 }

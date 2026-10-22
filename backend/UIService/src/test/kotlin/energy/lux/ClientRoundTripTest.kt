@@ -135,7 +135,7 @@ class ClientRoundTripTest {
             val request = LiveDataRequest(
                 scope = LiveDataScope.Model(),
                 carrierSeries = LiveDataRequest.CarrierSeries(
-                    directions = setOf(Direction.DELIVERY),
+                    directions = setOf(Direction.NET_LOAD),
                     energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
                     splitOrSum = SplitOrSum.SPLIT,
                 ),
@@ -149,7 +149,7 @@ class ClientRoundTripTest {
             val series = events[0].timeSeries.single()
             val meta = series.meta as TimeSeriesMeta.CarrierMeta
             assertEquals(listOf(EnergyCarrier.ELECTRICITY), meta.energyCarriers)
-            assertEquals(Direction.DELIVERY, meta.direction)
+            assertEquals(Direction.NET_LOAD, meta.direction)
             // Batching may vary when ticks are fast, but every point arrives exactly once, in order.
             val values = events.flatMap { it.timeSeries[0].values_kW }
             assertTrue(values.size >= 4, "two history points plus at least two ticks: $values")

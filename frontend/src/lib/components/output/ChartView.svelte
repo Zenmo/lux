@@ -397,9 +397,11 @@
     )
     const profMembers = $derived(profWindow?.members ?? [])
     const splitOn = $derived(canSplitGc && splitByGc)
-    // Live streams a group's connections apart on request, on both pages.
+    // Live streams a group's connections apart on request, on both pages, for electricity only.
     const liveCanSplit = $derived(
-        liveProfile && (data.scope?.memberIds?.length ?? 0) > 1,
+        liveProfile
+            && (sel.carrier ?? "ELECTRICITY") === "ELECTRICITY"
+            && (data.scope?.memberIds?.length ?? 0) > 1,
     )
     const liveSplit = $derived(liveCanSplit && splitByGc)
     // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:

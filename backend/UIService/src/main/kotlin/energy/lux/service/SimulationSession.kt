@@ -184,22 +184,9 @@ constructor(
      * Cancelling the collector is enough cleanup: nothing is registered. The scope is looked up again on
      * every tick, so a group or connection that a scenario removed ends the stream.
      *
-     * @throws IllegalArgumentException for a request with no series, or a split per connection outside a group
      * @throws LiveScopeNotFoundException for a connection, group or transformer this model does not have
      */
     open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
-        require(
-            request.carrierSeries != null || request.assetFlowSeries != null || request.gridConnectionSeries != null
-        ) {
-            "a live-data request needs a carrier series, an asset flow series or a series per connection"
-        }
-        require(
-            request.gridConnectionSeries == null
-                || request.scope is LiveDataScope.CoopScope
-                || request.scope is LiveDataScope.GridConnectionsScope
-        ) {
-            "a series per connection needs a group scope, not ${request.scope}"
-        }
         lock.withLock { liveSource(request.scope) }
         return flow {
             // Null until the first emission: with no cursor, the initial bound still applies.
@@ -262,7 +249,6 @@ constructor(
 
     private fun liveGridConnection(gridConnectionId: String): GridConnection =
         em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
-            ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
 
     /** The connections of a group, each named by its display name, with its id added when two share a name. */
@@ -346,7 +332,6 @@ constructor(
      */
     private fun connectionResults(gridConnectionId: String): ResultsData = lock.withLock {
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
-            ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
         val rapidRunData = gridConnection.rapidRunData
             ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")

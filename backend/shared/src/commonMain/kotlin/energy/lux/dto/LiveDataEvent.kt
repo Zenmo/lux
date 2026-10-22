@@ -78,15 +78,22 @@ sealed interface TimeSeriesMeta {
         val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
     }
 
-    /** One connection of a group: its own flow of [energyCarrier] in [direction]. */
+    /** One connection of a group: its own flow of [energyCarriers] in [direction]. */
     @Serializable
     @SerialName("gridConnection")
     data class GridConnectionMeta(
         val gridConnectionId: String,
         val name: String,
         val direction: Direction,
-        val energyCarrier: EnergyCarrier,
-    ) : TimeSeriesMeta
+        val energyCarriers: List<EnergyCarrier>,
+    ) : TimeSeriesMeta {
+        init {
+            require(energyCarriers.isNotEmpty()) { "energyCarriers requires at least one carrier" }
+        }
+
+        /** JS interop */
+        val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
+    }
 }
 
 private fun TimeSeriesMeta.side(): AssetFlowSide? =
@@ -100,5 +107,5 @@ private fun Direction.side(): AssetFlowSide? =
     when (this) {
         Direction.CONSUMPTION -> AssetFlowSide.CONSUMPTION
         Direction.PRODUCTION -> AssetFlowSide.PRODUCTION
-        Direction.DELIVERY -> null
+        Direction.NET_LOAD -> null
     }

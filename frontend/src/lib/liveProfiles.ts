@@ -28,15 +28,15 @@ import {
     assetFlowColorVar,
     assetFlowLabel,
     axisBase,
+    balanceOption,
     chartTextStyle,
     co2CarrierColorVar,
+    dowShort,
     ecName,
+    monthsShort,
     seriesName,
-    tickValues,
-    timeStamp,
-    timeXAxis,
+    timeAxis,
     tooltipBase,
-    windowBalanceOption,
     withNameRoom,
     yUnit,
     niceYRange,
@@ -44,23 +44,39 @@ import {
     type YRange,
 } from "./charts.js"
 import { cssVar } from "./format.js"
-import { hourOfYearFromInstant } from "./map/sunClock.svelte.js"
+import { SIM_TIMEZONE } from "./map/sunClock.svelte.js"
 import type { ScopeView } from "./resultsUi.js"
 
 export type LivePage = "consprod" | "imexp"
 export type LiveWindow = "week" | "day"
 type LiveSide = "consumption" | "production" | "net"
 
-export const WINDOW_HOURS: Readonly<Record<LiveWindow, number>> = {
-    week: 168,
-    day: 24,
+export const WINDOW: Readonly<Record<LiveWindow, Temporal.Duration>> = {
+    week: Temporal.Duration.from({ hours: 168 }),
+    day: Temporal.Duration.from({ hours: 24 }),
 }
 /**
  * The points kept reach this much further back than a week. The picture ends a little behind the newest point
  * (see liveStream), by more simulated time the faster the simulation runs; with only a week kept, its left end
  * then showed an empty strip.
  */
-const KEPT_BEYOND_WEEK_H = 24
+const KEPT_BEYOND_WEEK = Temporal.Duration.from({ hours: 24 })
+
+export const timesOf = (
+    step: Temporal.Duration,
+    count: number,
+): Temporal.Duration =>
+    Temporal.Duration.from({
+        milliseconds: Math.round(step.total({ unit: "milliseconds" }) * count),
+    })
+
+export const stepsBetween = (
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+    step: Temporal.Duration,
+): number =>
+    to.since(from).total({ unit: "milliseconds" })
+    / step.total({ unit: "milliseconds" })
 
 // ---- what the stream is asked for ---------------------------------------------------------------------------
 
@@ -131,21 +147,17 @@ export function liveRequestOf(
     if (scope instanceof LiveDataScope.GridNodeScope) {
         return createLiveDataRequest({
             scope,
-            directions: [Direction.DELIVERY],
+            directions: [Direction.NET_LOAD],
         })
     }
     const perConnection = split && isGroup(scope)
     if (page === "imexp") {
-        return perConnection
-            ? createLiveDataRequest({
-                  scope,
-                  gridConnectionDirections: [Direction.DELIVERY],
-              })
-            : createLiveDataRequest({
-                  scope,
-                  directions: [Direction.DELIVERY],
-                  energyCarriers: [EnergyCarrier.ELECTRICITY],
-              })
+        return createLiveDataRequest({
+            scope,
+            directions: [Direction.NET_LOAD],
+            energyCarriers: [EnergyCarrier.ELECTRICITY],
+            perGridConnection: perConnection,
+        })
     }
     switch (carrier) {
         case "HEAT":
@@ -167,10 +179,9 @@ export function liveRequestOf(
             return perConnection
                 ? createLiveDataRequest({
                       scope,
-                      gridConnectionDirections: [
-                          Direction.CONSUMPTION,
-                          Direction.PRODUCTION,
-                      ],
+                      directions: [Direction.CONSUMPTION, Direction.PRODUCTION],
+                      energyCarriers: [EnergyCarrier.ELECTRICITY],
+                      perGridConnection: true,
                   })
                 : createLiveDataRequest({
                       scope,
@@ -191,10 +202,10 @@ export interface LiveBand {
     values_kW: number[]
 }
 
-/** The latest points the stream has brought, at the model's time step from `startHour` on. */
+/** The latest points the stream has brought, at the model's time step from `start` on. */
 export interface LivePoints {
-    startHour: number
-    stepH: number
+    start: Temporal.Instant
+    step: Temporal.Duration
     length: number
     bands: LiveBand[]
     consumptionTotal_kW: number[]
@@ -203,8 +214,8 @@ export interface LivePoints {
 
 export function noLivePoints(): LivePoints {
     return {
-        startHour: 0,
-        stepH: 0.25,
+        start: Temporal.Instant.fromEpochMilliseconds(0),
+        step: Temporal.Duration.from({ minutes: 15 }),
         length: 0,
         bands: [],
         consumptionTotal_kW: [],
@@ -274,15 +285,14 @@ export function addLiveEvent(points: LivePoints, event: LiveDataEvent): void {
     if (count === 0) {
         return
     }
-    const startHour = hourOfYearFromInstant(liveEventTimeStamp(event)).hour
-    const stepH = liveEventTimeStep(event).total({ unit: "hours" })
-    const lastHour = points.startHour + (points.length - 1) * points.stepH
+    const start = liveEventTimeStamp(event)
+    const step = liveEventTimeStep(event)
     if (
         points.length === 0
-        || startHour <= lastHour + 1e-6
-        || stepH !== points.stepH
+        || Temporal.Instant.compare(start, newestOf(points)) <= 0
+        || Temporal.Duration.compare(step, points.step) !== 0
     ) {
-        Object.assign(points, noLivePoints(), { startHour, stepH })
+        Object.assign(points, noLivePoints(), { start, step })
     }
     const filled = new Set<string>()
     for (const one of series) {
@@ -309,7 +319,11 @@ export function addLiveEvent(points: LivePoints, event: LiveDataEvent): void {
     points.length += count
 
     const kept = Math.round(
-        (WINDOW_HOURS.week + KEPT_BEYOND_WEEK_H) / points.stepH,
+        stepsBetween(
+            points.start,
+            points.start.add(WINDOW.week).add(KEPT_BEYOND_WEEK),
+            points.step,
+        ),
     )
     const drop = points.length - kept
     if (drop > 0) {
@@ -318,30 +332,33 @@ export function addLiveEvent(points: LivePoints, event: LiveDataEvent): void {
         }
         points.consumptionTotal_kW.splice(0, drop)
         points.productionTotal_kW.splice(0, drop)
-        points.startHour += drop * points.stepH
+        points.start = instantAt(points, drop)
         points.length = kept
     }
 }
 
 // ---- what is on screen --------------------------------------------------------------------------------------
 
-/** The stretch of time on screen, in hours of the year. */
+/** The stretch of time on screen. */
 export interface LiveFrame {
-    readonly min: number
-    readonly max: number
+    readonly min: Temporal.Instant
+    readonly max: Temporal.Instant
 }
 
-/** The stretch that ends at [edgeHour]: always a full week or day, so new points come in from the right. */
+/** The stretch that ends at [edge]: always a full week or day, so new points come in from the right. */
 export const liveFrameOf = (
-    edgeHour: number,
+    edge: Temporal.Instant,
     window: LiveWindow,
 ): LiveFrame => ({
-    min: edgeHour - WINDOW_HOURS[window],
-    max: edgeHour,
+    min: edge.subtract(WINDOW[window]),
+    max: edge,
 })
 
-export const newestHourOf = (points: LivePoints): number =>
-    points.startHour + (points.length - 1) * points.stepH
+export const instantAt = (points: LivePoints, index: number): Temporal.Instant =>
+    points.start.add(timesOf(points.step, index))
+
+export const newestOf = (points: LivePoints): Temporal.Instant =>
+    instantAt(points, points.length - 1)
 
 /** The kept points inside [frame], with one more on either side so the lines run to the edges. */
 function indicesIn(
@@ -351,11 +368,11 @@ function indicesIn(
     return {
         from: Math.max(
             0,
-            Math.floor((frame.min - points.startHour) / points.stepH) - 1,
+            Math.floor(stepsBetween(points.start, frame.min, points.step)) - 1,
         ),
         to: Math.min(
             points.length - 1,
-            Math.ceil((frame.max - points.startHour) / points.stepH) + 1,
+            Math.ceil(stepsBetween(points.start, frame.max, points.step)) + 1,
         ),
     }
 }
@@ -421,35 +438,103 @@ const LABEL_EDGE = 0.12
  *   was let go, and pushed its neighbours out of sight. Near the ends a tick is drawn without its label.
  * - Within a day a label names the date and the time, and one step apart such labels nearly touch. The axis
  *   then hid every other one, and which one changed as the ticks moved. They stand a step further apart.
- * Before the start of the year there is no date to name.
  */
 function frameAxis(frame: LiveFrame) {
-    const axis = timeXAxis(frame.min, frame.max)
-    const interval =
-        axis.interval < 24
-            ? (AXIS_STEPS_H.find((step) => step > axis.interval)
-              ?? axis.interval)
-            : axis.interval
-    const span_h = frame.max - frame.min
-    const ticks = tickValues(frame.min - span_h, frame.max + span_h, interval)
-    const name = axis.axisLabel.formatter
-    const edge_h = span_h * LABEL_EDGE
+    const span = frame.max.since(frame.min)
+    const span_h = span.total({ unit: "hours" })
+    const fitted_h = timeAxis(span_h).interval
+    const interval_h =
+        fitted_h < 24
+            ? (AXIS_STEPS_H.find((step) => step > fitted_h) ?? fitted_h)
+            : fitted_h
+    const ticks = ticksIn(
+        frame.min.subtract(span),
+        frame.max.add(span),
+        interval_h,
+    )
+    const name = labelOf(interval_h)
+    const edge = timesOf(span, LABEL_EDGE)
+    const first = frame.min.add(edge).epochMilliseconds
+    const last = frame.max.subtract(edge).epochMilliseconds
+    const base = axisBase()
     return {
-        ...axis,
-        interval,
+        type: "time",
+        min: frame.min.epochMilliseconds,
+        max: frame.max.epochMilliseconds,
+        ...base,
         axisLabel: {
-            ...axis.axisLabel,
+            ...base.axisLabel,
+            hideOverlap: true,
             customValues: ticks,
-            formatter: (hour: number) =>
-                hour < 0
-                || hour < frame.min + edge_h
-                || hour > frame.max - edge_h
-                    ? ""
-                    : name(hour),
+            formatter: (epochMs: number) =>
+                epochMs < first || epochMs > last ? "" : name(epochMs),
         },
-        splitLine: { ...axis.splitLine, customValues: ticks },
+        splitLine: { ...base.splitLine, customValues: ticks },
     }
 }
+
+const zonedAt = (epochMs: number): Temporal.ZonedDateTime =>
+    Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(
+        SIM_TIMEZONE,
+    )
+
+const pad2 = (num: number): string => String(num).padStart(2, "0")
+
+const monthOf = (moment: Temporal.ZonedDateTime): string =>
+    monthsShort()[moment.month - 1].toLowerCase()
+
+const dayOf = (moment: Temporal.ZonedDateTime): string =>
+    `${moment.day} ${monthOf(moment)}`
+
+function momentStamp(epochMs: number): string {
+    const moment = zonedAt(epochMs)
+    return `${dowShort()[moment.dayOfWeek - 1]} ${dayOf(moment)} ${pad2(moment.hour)}:${pad2(moment.minute)}`
+}
+
+function labelOf(interval_h: number): (epochMs: number) => string {
+    if (interval_h >= 730) {
+        return (epochMs) => monthOf(zonedAt(epochMs))
+    }
+    if (interval_h >= 24) {
+        return (epochMs) => dayOf(zonedAt(epochMs))
+    }
+    return momentStamp
+}
+
+function ticksIn(
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+    interval_h: number,
+): number[] {
+    const ticks = new Set<number>()
+    const last = to.toZonedDateTimeISO(SIM_TIMEZONE)
+    let day = from.toZonedDateTimeISO(SIM_TIMEZONE).startOfDay()
+    while (Temporal.ZonedDateTime.compare(day, last) <= 0 && ticks.size < 400) {
+        if (interval_h >= 24) {
+            if ((day.dayOfYear - 1) % Math.round(interval_h / 24) === 0) {
+                ticks.add(day.epochMilliseconds)
+            }
+        } else {
+            for (let minutes = 0; minutes < 24 * 60; minutes += interval_h * 60) {
+                const time = Temporal.PlainTime.from({
+                    hour: Math.floor(minutes / 60),
+                    minute: minutes % 60,
+                })
+                ticks.add(day.withPlainTime(time).epochMilliseconds)
+            }
+        }
+        day = day.add({ days: 1 })
+    }
+    return [...ticks].filter(
+        (tick) =>
+            tick >= from.epochMilliseconds && tick <= to.epochMilliseconds,
+    )
+}
+
+const xOf = (points: LivePoints): { x0: number; dx: number } => ({
+    x0: points.start.epochMilliseconds,
+    dx: points.step.total({ unit: "milliseconds" }),
+})
 
 /** A y-axis on [range], or one that follows the values while there is no range yet. */
 const yAxisOn = (range: YRange | null, labelRoom: number) => ({
@@ -474,7 +559,7 @@ export function liveStackOption(
             ? points.consumptionTotal_kW
             : points.productionTotal_kW
     const { from, to } = indicesIn(points, frame)
-    const hourAt = (i: number): number => points.startHour + i * points.stepH
+    const { x0, dx } = xOf(points)
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -501,7 +586,7 @@ export function liveStackOption(
                     }))
                     .filter((row) => Math.abs(row.value_kW) >= 0.05)
                     .sort((a, b) => Math.abs(b.value_kW) - Math.abs(a.value_kW))
-                const head = `${timeStamp(first.value[0])} — <b>${Math.round(total_kW[from + first.dataIndex] ?? 0)} kW</b>`
+                const head = `${momentStamp(first.value[0])} — <b>${Math.round(total_kW[from + first.dataIndex] ?? 0)} kW</b>`
                 return [
                     head,
                     ...rows
@@ -523,7 +608,7 @@ export function liveStackOption(
                 .slice(from, to + 1)
                 .map(
                     (value_kW, k) =>
-                        [hourAt(from + k), Math.abs(value_kW)] as [
+                        [x0 + (from + k) * dx, Math.abs(value_kW)] as [
                             number,
                             number,
                         ],
@@ -544,7 +629,7 @@ export function liveMemberLinesOption(
 ) {
     const bands = points.bands.filter((band) => band.side === "net")
     const { from, to } = indicesIn(points, frame)
-    const hourAt = (i: number): number => points.startHour + i * points.stepH
+    const { x0, dx } = xOf(points)
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -561,7 +646,7 @@ export function liveMemberLinesOption(
                 .slice(from, to + 1)
                 .map(
                     (value_kW, k) =>
-                        [hourAt(from + k), value_kW] as [number, number],
+                        [x0 + (from + k) * dx, value_kW] as [number, number],
                 ),
             showSymbol: false,
             lineStyle: { width: 1.5, color: cssVar(band.colorVar) },
@@ -570,11 +655,7 @@ export function liveMemberLinesOption(
     }
 }
 
-/**
- * Import/Export: the same picture as a peak week or day of the year, with the capacity lines. That chart counts
- * its start in time steps from the beginning of the year, so the live points are put at their own steps; the
- * stretch on screen and the y-axis are the live ones.
- */
+/** Import/Export: the same picture as a peak week or day of the year, with the capacity lines. */
 export function liveBalanceOption(
     points: LivePoints,
     frame: LiveFrame,
@@ -583,15 +664,20 @@ export function liveBalanceOption(
 ) {
     const net = points.bands.find((band) => band.side === "net")
     const { from, to } = indicesIn(points, frame)
-    const option = windowBalanceOption(
-        (net?.values_kW ?? []).slice(from, to + 1),
-        points.startHour + from * points.stepH,
-        points.stepH,
+    const { x0, dx } = xOf(points)
+    const option = balanceOption(
+        (net?.values_kW ?? [])
+            .slice(from, to + 1)
+            .map(
+                (value_kW, k) =>
+                    [x0 + (from + k) * dx, value_kW] as [number, number],
+            ),
+        frameAxis(frame),
+        momentStamp,
         caps,
     )
     return {
         ...option,
-        xAxis: frameAxis(frame),
         yAxis: { ...option.yAxis, ...(range ?? {}) },
     }
 }

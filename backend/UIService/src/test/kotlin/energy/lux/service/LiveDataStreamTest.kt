@@ -29,7 +29,7 @@ class LiveDataStreamTest {
     private val request = LiveDataRequest(
         scope = LiveDataScope.Model(),
         carrierSeries = LiveDataRequest.CarrierSeries(
-            directions = setOf(Direction.DELIVERY),
+            directions = setOf(Direction.NET_LOAD),
             energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
             splitOrSum = SplitOrSum.SPLIT,
         ),
@@ -113,18 +113,6 @@ class LiveDataStreamTest {
         assertThrows(LiveScopeNotFoundException::class.java) {
             session.liveData(request.copy(scope = LiveDataScope.GridConnectionScope("nope")))
         }
-    }
-
-    @Test
-    fun aSeriesPerConnectionNeedsAGroup() {
-        val session = FakeLiveSession().also(sessions::add)
-
-        val refusal = assertThrows(IllegalArgumentException::class.java) {
-            session.liveData(
-                LiveDataRequest(LiveDataScope.Model(), gridConnectionSeries = LiveDataRequest.GridConnectionSeries())
-            )
-        }
-        assertEquals(IllegalArgumentException::class.java, refusal.javaClass)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {
