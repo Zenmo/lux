@@ -8,11 +8,15 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.*;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
 import energy.lux.engine.optionlists.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * J_EAEV
@@ -239,6 +243,72 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         return this.tripTracker;
     }
 
+    /**
+     * The trips that start at or after from_h and before to_h, in hours since the start of the simulation, as this
+     * EV drives them. A schedule made ahead of time plans with the same energy need that the EV gets when it leaves.
+     */
+    public List<EVTrip> getEVTripsStartingBetween(double from_h, double to_h) {
+        assertHasTripTracker();
+        double distanceScaling_fr = this.tripTracker.getDistanceScaling_fr();
+        List<TripRecord> trips = this.tripTracker.getTripsStartingBetween_h(from_h, to_h);
+        Optional<TripRecord> tripAfterTheLast = this.tripTracker.getFirstTripStartingAtOrAfter_h(to_h);
+        List<EVTrip> evTrips = new ArrayList<>();
+        for (int i = 0; i < trips.size(); i++) {
+            Optional<TripRecord> followingTrip = i + 1 < trips.size() ? Optional.of(trips.get(i + 1)) : tripAfterTheLast;
+            evTrips.add(createEVTrip(trips.get(i), followingTrip, distanceScaling_fr));
+        }
+        return evTrips;
+    }
+
+    /**
+     * The energy this EV needs in its battery when it leaves for the trip: the trip itself, what the following trip
+     * needs beyond what the time in between can charge at full power, and a buffer of 10 kWh, at most the whole
+     * battery. The buffer is fixed, not scaled with the vehicle.
+     *
+     * @param trip               a trip on the timeline of a trip tracker, with its distance as given
+     * @param followingTrip      the trip after it on that timeline, if there is one
+     * @param distanceScaling_fr the trip tracker's scaling of the distances
+     */
+    public double getEnergyNeedAtDeparture_kWh(
+            TripRecord trip,
+            Optional<TripRecord> followingTrip,
+            double distanceScaling_fr
+    ) {
+        double tripDistance_km = distanceScaling_fr * trip.distance_km();
+        double energyNeed_kWh = getEnergyConsumption_kWhpkm() * tripDistance_km;
+
+        double endTime_h = trip.endTime_h();
+        double followingTripDistance_km = 0;
+        double followingTripStartTime_h = endTime_h;
+        if (followingTrip.isPresent()) {
+            followingTripDistance_km = distanceScaling_fr * followingTrip.get().distance_km();
+            followingTripStartTime_h = followingTrip.get().startTime_h();
+        }
+        double additionalChargingNeededForNextTrip_kWh = max(
+                0,
+                followingTripDistance_km * getEnergyConsumption_kWhpkm()
+                - (followingTripStartTime_h - endTime_h) * getVehicleChargingCapacity_kW()
+        );
+
+        energyNeed_kWh += additionalChargingNeededForNextTrip_kWh;
+        return min(energyNeed_kWh + 10, getStorageCapacity_kWh());
+    }
+
+    private EVTrip createEVTrip(TripRecord trip, Optional<TripRecord> followingTrip, double distanceScaling_fr) {
+        return new EVTrip(
+                trip.startTime_h(),
+                trip.endTime_h(),
+                distanceScaling_fr * trip.distance_km(),
+                getEnergyNeedAtDeparture_kWh(trip, followingTrip, distanceScaling_fr)
+        );
+    }
+
+    private void assertHasTripTracker() {
+        if (this.tripTracker == null) {
+            throw new IllegalStateException("This EV has no trip tracker, so it has no trips: " + this);
+        }
+    }
+
     public boolean getAvailability() {
         return this.available;
     }
@@ -409,4 +479,16 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
                 break;
         }
     }
+
+    /**
+     * A trip as this EV drives it, in hours since the start of the simulation. Unlike the TripRecord it comes from,
+     * it carries the vehicle: the distance has the trip tracker's distance scaling applied, and the energy need
+     * follows from this EV's consumption, charging power and battery.
+     */
+    public static record EVTrip(
+            double startTime_h,
+            double endTime_h,
+            double drivenDistance_km,
+            double energyNeedAtDeparture_kWh
+    ) {}
 }
