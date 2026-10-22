@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
+import energy.lux.engine.energyassets.J_EAEV.EVTrip;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

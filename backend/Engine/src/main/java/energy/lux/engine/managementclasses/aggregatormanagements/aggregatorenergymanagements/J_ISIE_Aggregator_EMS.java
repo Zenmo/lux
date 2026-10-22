@@ -8,13 +8,13 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.EVTrip;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.*;
+import energy.lux.engine.energyassets.J_EAEV.EVTrip;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.holonalgorithms.*;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
@@ -492,7 +492,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         if (tripsFromStart.isEmpty()) {
             return List.of();
         }
-        return tripTracker.getEVTripsStartingBetween(tripsFromStart.get(0).startTime_h(), timeAtEnd_h);
+        return ev.getEVTripsStartingBetween(tripsFromStart.get(0).startTime_h(), timeAtEnd_h);
     }
 
     private static J_V2GDay.Vehicle createV2GVehicle(J_EAEV ev) {
