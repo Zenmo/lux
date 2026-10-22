@@ -218,6 +218,7 @@ class ResultsBuilder {
         energyModel: EnergyModel,
         rapidRunData: J_RapidRunData,
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+        connection: ConnectionCosts? = null,
     ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
         val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
@@ -226,24 +227,42 @@ class ResultsBuilder {
             currentSituation = comparison.first,
             energy = energy,
             capexOpex = capexOpexDto(energyModel, rapidRunData),
-            connection = null,
-            total = totalCostsDto(energyModel, rapidRunData, null, energy),
+            connection = connection,
+            total = totalCostsDto(energyModel, rapidRunData, connection?.total?.scenario_eur, energy),
         )
     }
 
+    fun areaCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
+        modelCostsDto(energyModel, rapidRunData, connection = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false))
+
     /**
-     * The costs of the group of an energy hub. Its connection costs are those with a group contract, next to
-     * every member charged on its own.
+     * The costs of the group of an energy hub: those of [groupCostsDto], with every member charged on its own,
+     * plus the same with a group contract (GTO) for the large members and the small ones charged on their own.
      */
     fun energyHubCostsDto(
         energyModel: EnergyModel,
         coop: EnergyCoop,
         members: List<GridConnection>,
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
-    ): ModelCostsDto =
-        modelCostsDto(energyModel, coop.v_rapidRunData, comparison).copy(
-            connection = ConnectionCostsChart.ofGroup(energyModel, coop, members, comparison.first == CurrentSituation.COMPARED),
+    ): ModelCostsDto {
+        val rapidRunData = coop.v_rapidRunData
+        val costs = groupCostsDto(energyModel, coop, members, comparison)
+        val energy = costs.energy ?: return costs
+        val connectionGto = ConnectionCostsChart.ofGroup(energyModel, coop, members)
+        val connectionGto_eurpyr = ConnectionCostsChart.smallMembersTotal_eur(energyModel, members)?.let { (connectionGto?.total?.scenario_eur ?: 0.0) + it }
+        return costs.copy(
+            connectionGto = connectionGto,
+            totalGto = totalCostsDto(energyModel, rapidRunData, connectionGto_eurpyr, energy),
         )
+    }
+
+    fun groupCostsDto(
+        energyModel: EnergyModel,
+        coop: EnergyCoop,
+        members: List<GridConnection>,
+        comparison: Pair<CurrentSituation, J_RapidRunData?>,
+    ): ModelCostsDto =
+        modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED))
 
     fun gcCostsDto(
         energyModel: EnergyModel,
@@ -254,7 +273,7 @@ class ResultsBuilder {
         val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
         val capexOpex = capexOpexDto(energyModel, rapidRunData)
         val connection = connectionCostsDto(energyModel, rapidRunData, comparison.second)
-        val total = totalCostsDto(energyModel, rapidRunData, connection, energy)
+        val total = totalCostsDto(energyModel, rapidRunData, connection?.total?.scenario_eur, energy)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
             currentSituation = comparison.first,
@@ -304,10 +323,9 @@ class ResultsBuilder {
     fun totalCostsDto(
         energyModel: EnergyModel,
         rapidRunData: J_RapidRunData,
-        connection: ConnectionCosts?,
+        connection_eurpyr: Double?,
         energy: EnergyCosts,
     ): TotalCostsDto {
-        val connection_eurpyr = connection?.total?.scenario_eur
         val energy_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         var capexOpex_eurpyr = 0.0
         val economicData = energyModel.avgc_data.economicAVGC()

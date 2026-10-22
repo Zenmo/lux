@@ -25,6 +25,7 @@ export type ScopeView = ResultsData["scope"] & {
     readonly memberIds?: readonly string[]
     readonly nodeType?: string | null
     readonly carrier?: string | null
+    readonly energyHub?: boolean
 }
 
 /** The results payload as the results column reads it. */

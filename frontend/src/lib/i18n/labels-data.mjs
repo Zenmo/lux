@@ -1621,8 +1621,8 @@ export const LABELS = {
         en: "Every member keeps paying the fixed amount for its own connection. For the {members} members together: {amount}.",
     },
     "info.connCosts.group.contract": {
-        nl: "Het vaste bedrag van {fixed} per jaar voor elk van de {members} deelnemers, plus het vermogen van het groepscontract maal de prijs per kW per jaar: {kW} kW × {price} = {part}. Samen {amount}. In het model doet elke aansluiting van de energiehub mee aan het groepscontract, ook een kleinverbruikaansluiting.",
-        en: "The fixed amount of {fixed} per year for each of the {members} members, plus the capacity of the group contract times the price per kW per year: {kW} kW × {price} = {part}. Together {amount}. In the model every connection of the energy hub takes part in the group contract, a small connection too.",
+        nl: "De vaste bedragen van de {members} deelnemers samen, elk volgens de eigen tariefcategorie: {fixed} per jaar. Plus het vermogen van het groepscontract maal de prijs per kW per jaar: {kW} kW × {price} = {part}. Samen {amount}. Kleinverbruikaansluitingen kunnen niet meedoen aan een groepscontract en tellen hier niet mee.",
+        en: "The fixed amounts of the {members} members together, each at its own tariff category: {fixed} per year. Plus the capacity of the group contract times the price per kW per year: {kW} kW × {price} = {part}. Together {amount}. Small connections cannot take part in a group contract and are not counted here.",
     },
     "info.connCosts.group.transport": {
         nl: "De elektriciteit die elke deelnemer zelf van het net afneemt, bij elkaar opgeteld, maal de prijs per kWh: {kWh} kWh × {price} = {amount}. Wat deelnemers onderling uitwisselen telt hier dus gewoon mee.",
@@ -1633,8 +1633,20 @@ export const LABELS = {
         en: "The highest joint offtake of each month, added up, times the price per kW per month: {kW} kW × {price} = {amount}. The monthly extra for members on a lower grid level is left out.",
     },
     "info.connCosts.group.without": {
-        nl: "De kosten in dezelfde situatie wanneer elke deelnemer apart wordt afgerekend, dus zonder groepscontract.",
-        en: "The costs in the same situation when every member is charged on its own, so without a group contract.",
+        nl: "De kosten in dezelfde situatie wanneer elke aansluiting apart wordt afgerekend, dus zonder GTO. Dit is ook het totaal van de standaardweergave.",
+        en: "The costs in the same situation when every connection is charged on its own, so without a GTO. This is also the total of the default view.",
+    },
+    "info.connCosts.group.with": {
+        nl: "De GTO-kosten van de grootverbruikaansluitingen, plus wat de kleinverbruikaansluitingen apart betalen als die er zijn.",
+        en: "The GTO costs of the large connections, plus what the small connections pay on their own if there are any.",
+    },
+    "info.connCosts.cumulative": {
+        nl: "Elke aansluiting apart afgerekend, opgeteld over de {members} aansluitingen: {amount}.",
+        en: "Every connection charged on its own, added up over the {members} connections: {amount}.",
+    },
+    "info.connCosts.group.small": {
+        nl: "Kleinverbruikaansluitingen kunnen niet meedoen aan een groepstransportovereenkomst (GTO). Ze betalen hun eigen aansluitkosten, via hun leverancier. Dit bedrag komt bovenop de GTO-kosten en telt mee in het totaal met GTO.",
+        en: "Small connections cannot take part in a group transport agreement (GTO). They pay their own connection costs, through their supplier. This amount comes on top of the GTO costs and counts in the total with GTO.",
     },
     "info.totalCosts.what": {
         nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
@@ -2869,8 +2881,32 @@ export const LABELS = {
         en: "Unknown",
     },
     "results.conn.withoutGroupContract": {
-        nl: "Zonder groepscontract",
-        en: "Without group contract",
+        nl: "Totaal zonder GTO",
+        en: "Total without GTO",
+    },
+    "results.conn.withGto": {
+        nl: "Totaal met GTO",
+        en: "Total with GTO",
+    },
+    "results.conn.calculation": {
+        nl: "Berekening aansluitkosten",
+        en: "Connection cost calculation",
+    },
+    "results.conn.calculation.gto": {
+        nl: "GTO",
+        en: "GTO",
+    },
+    "results.conn.calculation.default": {
+        nl: "Standaard",
+        en: "Default",
+    },
+    "results.conn.gtoTotal": {
+        nl: "GTO-kosten",
+        en: "GTO costs",
+    },
+    "results.conn.smallConnections": {
+        nl: "Kleinverbruikaansluitingen ({n}), apart afgerekend",
+        en: "Small connections ({n}), charged on their own",
     },
     "results.conn.monthlyPeaks": {
         nl: "Maandpieken",

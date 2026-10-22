@@ -131,14 +131,17 @@ object ResultsDataMapper {
                 )
             },
             connection = dto.connection,
-            total = dto.total?.let { totalCostsDto ->
-                TotalCosts(
-                    energy_eurpyr = totalCostsDto.energy_eurpyr,
-                    connection_eurpyr = totalCostsDto.connection_eurpyr,
-                    capexOpex_eurpyr = totalCostsDto.capexOpex_eurpyr,
-                    total_eurpyr = totalCostsDto.total_eurpyr,
-                )
-            },
+            total = dto.total?.let { totalCosts(it) },
+            connectionGto = dto.connectionGto,
+            totalGto = dto.totalGto?.let { totalCosts(it) },
         )
     }
+
+    private fun totalCosts(dto: TotalCostsDto): TotalCosts =
+        TotalCosts(
+            energy_eurpyr = dto.energy_eurpyr,
+            connection_eurpyr = dto.connection_eurpyr,
+            capexOpex_eurpyr = dto.capexOpex_eurpyr,
+            total_eurpyr = dto.total_eurpyr,
+        )
 }

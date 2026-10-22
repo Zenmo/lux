@@ -386,13 +386,13 @@ class ResultsDataMapperTest {
     }
 
     @Test
-    fun onlyOneConnectionHasConnectionCostsButEveryScopeHasTotalCosts() {
+    fun aGroupAnEnergyHubAndTheAreaHaveConnectionAndTotalCosts() {
         val group = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
         val energyHub = ResultsScope.CoopScope(id = "HUB-1", memberIds = arrayOf("A", "B"), energyHub = true)
         val area = ResultsScope.ModelScope()
 
         for (scope in listOf(group, energyHub, area)) {
-            assertTrue(scope.notApplicable.contains("connectionCosts"))
+            assertFalse(scope.notApplicable.contains("connectionCosts"))
             assertFalse(scope.notApplicable.contains("totalCosts"))
         }
     }
@@ -415,7 +415,7 @@ class ResultsDataMapperTest {
         assertEquals(2000.0, connection?.basis?.offtake_kWh)
         assertEquals(0.025, connection?.basis?.transportPrice_eurpkWh)
         assertNull(connection?.basis?.memberCount)
-        assertNull(connection?.withoutGroupContract_eur)
+        assertNull(connection?.smallConnectionCount)
         assertEquals(1010.0, results.costs?.total?.total_eurpyr)
         // and the two blocks every scope has are still there beside them
         assertEquals(7.0, results.costs?.energy?.carriers?.single()?.amounts?.importCosts?.scenario_eur)

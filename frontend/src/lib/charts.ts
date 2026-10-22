@@ -81,7 +81,7 @@ export interface TotalCostsData {
     capexOpex_eurpyr?: number | null
     total_eurpyr?: number | null
 }
-/** The costs block: model-scope carries energy + capexOpex; per-connection also carries connection + total. */
+/** The costs block. An energy hub also carries the connection and total costs with a group contract (GTO). */
 export interface CostsData {
     tariffsAvailable?: boolean
     currentSituation?: CurrentSituation
@@ -89,6 +89,8 @@ export interface CostsData {
     capexOpex?: CapexOpexData | null
     connection?: ConnectionCosts | null
     total?: TotalCostsData | null
+    connectionGto?: ConnectionCosts | null
+    totalGto?: TotalCostsData | null
 }
 
 // ---- Type scale and font, read from the design tokens -----------------------------------------------------
@@ -421,8 +423,10 @@ export function drawnYExtent(
     axisIndex = 0,
 ): { min: number; max: number } | null {
     const opt = (option ?? {}) as Record<string, unknown>
-    const off = ((opt.legend as Record<string, unknown> | undefined)?.selected
-        ?? {}) as Record<string, boolean>
+    const legend = (Array.isArray(opt.legend) ? opt.legend[0] : opt.legend) as
+        | Record<string, unknown>
+        | undefined
+    const off = (legend?.selected ?? {}) as Record<string, boolean>
     const series = (Array.isArray(opt.series) ? opt.series : []) as Array<
         Record<string, unknown>
     >
@@ -1696,14 +1700,15 @@ export function energyCostAmounts(
               ?.amounts
 }
 
-// Monthly energy costs, drawn like the group contract chart: import costs and export revenue as bars and the
-// net costs as a line, all on one axis in euro. Colours: import --dv-cat-1, export --dv-cat-4, net --dv-net
+// Monthly energy costs: import costs up and export revenue down, in one bar per month, and the net costs as
+// a line, all on one axis in euro. Colours: import --dv-cat-1, export --dv-cat-4, net --dv-net
 // (flips with the theme). The legend is the panel's own, under the chart.
 export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
     const round2 = (value: number) => Math.round(value * 100) / 100
     const bar = (name: string, values: readonly number[], token: string) => ({
         name,
         type: "bar",
+        stack: "energyCosts",
         data: values.map(round2),
         itemStyle: { color: cssVar(token) },
         barMaxWidth: 16,
@@ -1736,7 +1741,7 @@ export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
             ),
             bar(
                 t("results.costs.exportRevenue"),
-                amounts?.monthlyExportRevenue_eur ?? [],
+                (amounts?.monthlyExportRevenue_eur ?? []).map((value) => (value === 0 ? 0 : -value)),
                 "--dv-cat-4",
             ),
             {
@@ -1807,7 +1812,23 @@ function connectionCostMonths(
     return Array.from({ length: 12 }, (_, i) => months[i] ?? 0)
 }
 
-// Monthly connection costs: 12 stacked bars with the four cost parts, on a fixed scale.
+function bottomLegend(columns: readonly (readonly string[])[], left: number) {
+    const fontSize = chartFontSize()
+    const itemGap = 6
+    const rows = Math.max(...columns.map((names) => names.length))
+    const height = rows * Math.max(14, fontSize + 2) + (rows - 1) * itemGap
+    const legend = columns.map((names, i) => ({
+        orient: "vertical",
+        bottom: 0,
+        left: i === 0 ? left : "50%",
+        itemGap,
+        data: [...names],
+        textStyle: { color: cssVar("--lux-text-faint"), fontSize },
+    }))
+    return { legend, height }
+}
+
+// Monthly connection costs: 12 stacked bars with the four cost parts.
 export function connectionCostsOption(
     connectionCosts: ConnectionCosts | undefined | null,
 ) {
@@ -1815,15 +1836,6 @@ export function connectionCostsOption(
     const contract = connectionCostMonths(connectionCosts, "FIXED_CONTRACT")
     const transport = connectionCostMonths(connectionCosts, "TRANSPORT")
     const peak = connectionCostMonths(connectionCosts, "MONTHLY_PEAKS")
-    // Room above the highest bar.
-    let maxChart = 0
-    for (let i = 0; i < 12; i++) {
-        maxChart = Math.max(
-            maxChart,
-            phys[i] + contract[i] + transport[i] + peak[i],
-        )
-    }
-    maxChart *= 1.2 // headroom
     const eur = (value: number) =>
         `€ ${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`
     const bar = (name: string, data: number[], token: string, i: number) => ({
@@ -1834,17 +1846,19 @@ export function connectionCostsOption(
         itemStyle: { color: cssVar(token), decal: decal(i) },
         barMaxWidth: 22,
     })
+    const names = {
+        phys: t("chart.connCosts.physical"),
+        contract: t("chart.connCosts.fixedContract"),
+        transport: t("chart.connCosts.transport"),
+        peak: t("chart.connCosts.monthlyPeak"),
+    }
+    const left = withNameRoom(64)
+    const { legend, height } = bottomLegend([[names.phys, names.transport], [names.contract, names.peak]], left)
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(64), right: 16, top: 44, bottom: 26 },
-        legend: {
-            top: 0,
-            textStyle: {
-                color: cssVar("--lux-text-faint"),
-                fontSize: chartFontSize(),
-            },
-        },
+        grid: { left, right: 16, top: 8, bottom: 26 + height + 20 },
+        legend,
         tooltip: {
             ...tooltipBase(),
             valueFormatter: (value: number) => eur(value),
@@ -1858,7 +1872,6 @@ export function connectionCostsOption(
         yAxis: {
             type: "value",
             min: 0,
-            max: maxChart > 0 ? maxChart : 1,
             ...yUnit("€", 64),
             ...axisBase(),
             axisLabel: {
@@ -1869,10 +1882,72 @@ export function connectionCostsOption(
             },
         },
         series: [
-            bar(t("chart.connCosts.physical"), phys, "--dv-cat-6", 0),
-            bar(t("chart.connCosts.fixedContract"), contract, "--dv-cap", 1),
-            bar(t("chart.connCosts.transport"), transport, "--dv-cat-4", 2),
-            bar(t("chart.connCosts.monthlyPeak"), peak, "--dv-cat-1", 3),
+            bar(names.phys, phys, "--dv-cat-2", 0),
+            bar(names.contract, contract, "--dv-cap", 1),
+            bar(names.transport, transport, "--dv-cat-4", 2),
+            bar(names.peak, peak, "--dv-cat-1", 3),
+        ],
+    }
+}
+
+export function gtoComparisonOption(
+    gto: ConnectionCosts | undefined | null,
+    smallConnections_eur: number,
+    cumulative: ConnectionCosts | undefined | null,
+) {
+    const monthlyTotal = (costs: ConnectionCosts | undefined | null) => {
+        const parts = (
+            ["PHYSICAL_CONNECTION", "FIXED_CONTRACT", "TRANSPORT", "MONTHLY_PEAKS"] as const
+        ).map((part) => connectionCostMonths(costs, part))
+        return Array.from({ length: 12 }, (_, i) =>
+            parts.reduce((sum, months) => sum + months[i], 0),
+        )
+    }
+    const withGto = monthlyTotal(gto).map((value) => value + smallConnections_eur / 12)
+    const withoutGto = monthlyTotal(cumulative)
+    const eur = (value: number) =>
+        `€ ${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`
+    const bar = (name: string, data: number[], token: string, i: number) => ({
+        name,
+        type: "bar",
+        data: data.map((value) => Math.round(value * 100) / 100),
+        itemStyle: { color: cssVar(token), decal: decal(i) },
+        barMaxWidth: 14,
+    })
+    const withGtoName = t("results.conn.withGto")
+    const withoutGtoName = t("results.conn.withoutGroupContract")
+    const left = withNameRoom(64)
+    const { legend, height } = bottomLegend([[withGtoName], [withoutGtoName]], left)
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left, right: 16, top: 8, bottom: 26 + height + 20 },
+        legend,
+        tooltip: {
+            ...tooltipBase(),
+            valueFormatter: (value: number) => eur(value),
+        },
+        xAxis: {
+            type: "category",
+            data: MONTHS(),
+            ...axisBase(),
+            splitLine: { show: false },
+        },
+        yAxis: {
+            type: "value",
+            min: 0,
+            ...yUnit("€", 64),
+            ...axisBase(),
+            axisLabel: {
+                color: cssVar("--lux-text-faint"),
+                fontSize: chartFontSize(),
+                formatter: (value: number) =>
+                    value.toLocaleString("nl-NL", { maximumFractionDigits: 0 }),
+            },
+        },
+        series: [
+            bar(withGtoName, withGto, "--dv-cat-1", 0),
+            bar(withoutGtoName, withoutGto, "--dv-cat-6", 1),
         ],
     }
 }

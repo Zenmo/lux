@@ -3,7 +3,7 @@
     // Issue #218: the numbers were there but had to be searched for. They now stand at the top of the chart
     // view, directly under its title, in two registers:
     //
-    //   CARDS  the two to four figures that ARE the chart — a card each, label above, number large.
+    //   CARDS  the figures that ARE the chart — a card each, label above, number large.
     //   LIST   everything else, in the thin two-column rows this block has always used, folded shut until
     //          "Zie meer" is clicked. Reading the rest is a choice; missing the headline was not.
     //
@@ -76,7 +76,12 @@
         {#if cards.length > 0}
             <div class="kengetallen__cards" data-count={cards.length}>
                 {#each cards as r (r.label)}
-                    <div class="kengetallen__card">
+                    <div
+                        class="kengetallen__card"
+                        data-wide={r.wide || undefined}
+                        data-compact={r.compact || undefined}
+                        data-centred={r.centred || undefined}
+                    >
                         <span class="kengetallen__head">
                             <span class="kengetallen__label">{r.label}</span>
                             {#if r.info}<InfoPopover
@@ -186,6 +191,27 @@
         .kengetallen__cards[data-count="4"] {
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }
+    }
+    .kengetallen__card[data-wide] {
+        grid-column: 1 / -1;
+    }
+    .kengetallen__card[data-centred] {
+        align-items: center;
+        text-align: center;
+    }
+    .kengetallen__card[data-centred] .kengetallen__head,
+    .kengetallen__card[data-centred] .kengetallen__value,
+    .kengetallen__card[data-centred] .kengetallen__reference {
+        justify-content: center;
+    }
+    .kengetallen__card[data-compact] {
+        padding: var(--lux-space-1) var(--lux-space-2);
+    }
+    .kengetallen__card[data-compact] .kengetallen__number {
+        font-size: var(--lux-text-base);
+    }
+    .kengetallen__card[data-compact] .kengetallen__value {
+        margin-top: 2px;
     }
     .kengetallen__card {
         display: flex;

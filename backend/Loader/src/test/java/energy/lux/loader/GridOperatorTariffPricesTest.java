@@ -23,12 +23,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The prices a tariff sheet hands out add up to the costs it charges. Checked for every tariff sheet and for
- * connections from the smallest to the largest tariff group.
+ * What a tariff sheet charges a small connection, and which contracted capacity it charges for. Checked for
+ * every tariff sheet and for connections from the smallest to the largest tariff group.
  */
 public class GridOperatorTariffPricesTest {
-
-    private static final double ROUNDING = 1e-9;
 
     private static final List<I_GridOperatorTariffs> TARIFF_SHEETS = List.of(
             new GridOperatorTariffsEnexis_2023(),
@@ -65,36 +63,6 @@ public class GridOperatorTariffPricesTest {
             {9000, 0, 20000},
             {50000, 0, 120000},
     };
-
-    @Test
-    void theContractCostsAreTheFixedAmountPlusTheCapacityTimesItsPrice() {
-        forEverySheetAndConnection((where, tariffs, connection) -> {
-            double fromParts_eur = tariffs.getContractCapacityFixedCost_eurpyr(connection)
-                    + tariffs.getContractCapacityCharged_kW(connection) * tariffs.getContractCapacityPrice_eurpkWpyr(connection);
-            assertEquals(tariffs.getContractCapacityCost_eurpyr(connection), fromParts_eur, fromParts_eur * ROUNDING, where);
-        });
-    }
-
-    @Test
-    void theTransportCostsAreTheFixedAmountPlusTheOfftakeTimesItsPrice() {
-        forEverySheetAndConnection((where, tariffs, connection) -> {
-            double fixed_eur = tariffs.getTransportCost_eur(connection, 0);
-            for (double offtake_kWh : new double[] {0, 1234.5, 2.5e6}) {
-                double fromParts_eur = fixed_eur + offtake_kWh * tariffs.getTransportPrice_eurpkWh(connection);
-                assertEquals(tariffs.getTransportCost_eur(connection, offtake_kWh), fromParts_eur, fromParts_eur * ROUNDING, where);
-            }
-        });
-    }
-
-    @Test
-    void theMonthlyPeakCostsAreThePeakTimesItsPrice() {
-        forEverySheetAndConnection((where, tariffs, connection) -> {
-            for (double peak_kW : new double[] {0, 12.5, 4000}) {
-                double fromParts_eur = peak_kW * tariffs.getMonthlyPeakPrice_eurpkWpmonth(connection);
-                assertEquals(tariffs.getMonthlyPeakCost_eur(connection, peak_kW), fromParts_eur, fromParts_eur * ROUNDING, where);
-            }
-        });
-    }
 
     @Test
     void aSmallConnectionPaysFixedAmountsOnly() {

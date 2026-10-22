@@ -115,10 +115,9 @@ sealed interface ResultsScope {
      */
     val notApplicable: Array<String>
         get() = when (this) {
-            // Connection and total costs are those of one connection, not of the whole area.
-            is ModelScope -> arrayOf("connectionCosts", "groupContract")
+            is ModelScope -> arrayOf("groupContract")
             is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
-            is CoopScope -> arrayOf("connectionCosts", "gridConnections", "gridNodes", "buildings")
+            is CoopScope -> arrayOf("gridConnections", "gridNodes", "buildings")
             // A grid node has no J_RapidRunData, only its own year balance and what is read off it.
             is NodeScope -> arrayOf(
                 "totals", "sankey", "costs",
@@ -810,6 +809,7 @@ enum class ConnectionCostBilling {
     SMALL_CONNECTION,
     LARGE_CONNECTION,
     GROUP_CONTRACT,
+    CUMULATIVE,
 }
 
 @JsExport
@@ -851,7 +851,8 @@ data class ConnectionCosts(
     val billing: ConnectionCostBilling,
     val parts: Array<ConnectionCostPartAmounts> = emptyArray(),
     val basis: ConnectionCostBasis = ConnectionCostBasis(),
-    val withoutGroupContract_eur: Double? = null,
+    val smallConnectionCount: Int? = null,
+    val smallConnections_eur: Double? = null,
 ) {
     /** All cost parts together, and the same for the current situation when every part has one. */
     val total: ComparedAmount
@@ -891,6 +892,8 @@ data class Costs(
     val capexOpex: CapexOpex? = null,
     val connection: ConnectionCosts? = null,
     val total: TotalCosts? = null,
+    val connectionGto: ConnectionCosts? = null,
+    val totalGto: TotalCosts? = null,
 )
 
 /** One grid connection: identity, map/filter attributes, and the six per-scope totals. */

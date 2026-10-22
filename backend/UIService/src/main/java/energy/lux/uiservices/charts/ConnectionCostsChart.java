@@ -24,9 +24,10 @@ import java.util.function.Function;
 
 /**
  * The numbers of the connection costs chart: what the grid operator charges for the electricity connection
- * in a year, split in four cost parts, per month, with the amounts and prices behind them. For a group of
- * connections it gives the costs with a group contract. Next to them stand the year amounts of the current
- * situation. The shared type adds up the months. Worked out on every request, nothing is kept.
+ * in a year, split in four cost parts, per month, with the amounts and prices behind them. For several
+ * connections it gives their own bills added up, or the costs with a group contract (GTO). Next to them stand
+ * the year amounts of the current situation. The shared type adds up the months. Worked out on every request,
+ * nothing is kept.
  */
 public final class ConnectionCostsChart {
     private static final int MONTHS_PER_YEAR = 12;
@@ -70,46 +71,99 @@ public final class ConnectionCostsChart {
         if (currentSituation != null && electricityBalanceOf(currentSituation) != null) {
             currentAmounts = billOf(energyModel, tariffs, currentSituation).yearAmounts();
         }
-        return chartOf(bill, currentAmounts, null);
+        return chartOf(bill, currentAmounts, null, null);
     }
 
     /**
-     * The chart of a group of connections with a group contract. Null when the area has no tariff sheet or
-     * the group has no large connection: a group contract is for large connections only.
+     * The chart of a group of connections with a group contract (GTO). Null when the area has no tariff sheet
+     * or the group has no large connection. A group contract is for large connections only, so small members
+     * stay out of it; only their own total is carried along.
      *
-     * <p>With a group contract every member keeps paying for its own physical connection. The group pays the
-     * fixed amount once per member, and for the capacity it contracts together and its joint peak of each
-     * month. Transport is counted on what every member takes from the grid itself. All prices are those of
-     * one tariff group: that of the member with the largest contracted capacity.
-     *
-     * <p>The current situation is every member charged on its own, as they are without a group contract.
+     * <p>With a group contract every member keeps paying for its own physical connection and its own fixed
+     * amount, at its own tariff group. The group pays for the capacity it contracts together and for its joint
+     * peak of each month. Transport is counted on what every member takes from the grid itself. These prices
+     * are those of the member with the largest contracted capacity.
      */
     public static ConnectionCosts ofGroup(
             EnergyModel energyModel,
             EnergyCoop group,
-            List<GridConnection> members,
-            boolean withCurrentSituation
+            List<GridConnection> members
     ) {
         I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
-        J_RapidRunData groupResults = group.v_rapidRunData;
-        if (tariffs == null || groupResults == null || electricityBalanceOf(groupResults) == null) {
+        if (tariffs == null) {
             return null;
         }
-        List<J_RapidRunData> memberResults = resultsOf(members, member -> member.v_rapidRunData);
+        List<J_RapidRunData> memberResults = resultsOf(largeConnectionsOf(members), member -> member.v_rapidRunData);
         J_ConnectionMetaData tariffGroup = tariffGroupOf(tariffs, memberResults);
         if (tariffGroup == null) {
             return null;
         }
         List<Bill> memberBills = billsOf(energyModel, tariffs, memberResults);
-        Bill bill = groupBillOf(energyModel, tariffs, tariffGroup, group, groupResults, memberBills);
-        Map<ConnectionCostPart, Double> currentAmounts = null;
-        if (withCurrentSituation) {
-            currentAmounts = addedUp(billsOf(energyModel, tariffs, resultsOf(members, member -> member.v_originalRapidRunData)));
+        Bill bill = groupBillOf(energyModel, tariffs, tariffGroup, group, memberResults, memberBills);
+        List<J_RapidRunData> smallMemberResults = smallMemberResultsOf(members);
+        if (smallMemberResults.isEmpty()) {
+            return chartOf(bill, null, null, null);
         }
-        return chartOf(bill, currentAmounts, totalOf(addedUp(memberBills)));
+        return chartOf(bill, null, smallMemberResults.size(), totalOf(addedUp(billsOf(energyModel, tariffs, smallMemberResults))));
     }
 
-    private static ConnectionCosts chartOf(Bill bill, Map<ConnectionCostPart, Double> currentAmounts, Double withoutGroupContract_eur) {
+    public static ConnectionCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, boolean withCurrentSituation) {
+        I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
+        if (tariffs == null) {
+            return null;
+        }
+        List<Bill> bills = billsOf(energyModel, tariffs, resultsOf(connections, connection -> connection.v_rapidRunData));
+        if (bills.isEmpty()) {
+            return null;
+        }
+        Map<ConnectionCostPart, Double> currentAmounts = null;
+        if (withCurrentSituation) {
+            currentAmounts = addedUp(billsOf(energyModel, tariffs, resultsOf(connections, connection -> connection.v_originalRapidRunData)));
+        }
+        return chartOf(cumulativeBillOf(bills), currentAmounts, null, null);
+    }
+
+    private static Bill cumulativeBillOf(List<Bill> bills) {
+        Map<ConnectionCostPart, double[]> monthly_eur = new EnumMap<>(ConnectionCostPart.class);
+        for (ConnectionCostPart part : ConnectionCostPart.values()) {
+            monthly_eur.put(part, new double[MONTHS_PER_YEAR]);
+        }
+        double[] monthlyOfftake_kWh = new double[MONTHS_PER_YEAR];
+        for (Bill bill : bills) {
+            for (ConnectionCostPart part : ConnectionCostPart.values()) {
+                double[] sum_eur = monthly_eur.get(part);
+                double[] own_eur = bill.monthly_eur().get(part);
+                for (int month = 0; month < MONTHS_PER_YEAR; month++) {
+                    sum_eur[month] += own_eur[month];
+                }
+            }
+            for (int month = 0; month < MONTHS_PER_YEAR; month++) {
+                monthlyOfftake_kWh[month] += bill.monthlyOfftake_kWh()[month];
+            }
+        }
+        return new Bill(
+                ConnectionCostBilling.CUMULATIVE,
+                monthly_eur,
+                new ConnectionCostBasis(bills.size(), null, null, null, null, null, null, null, null),
+                monthlyOfftake_kWh
+        );
+    }
+
+    public static Double smallMembersTotal_eur(EnergyModel energyModel, List<GridConnection> members) {
+        I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
+        if (tariffs == null) {
+            return null;
+        }
+        return totalOf(addedUp(billsOf(energyModel, tariffs, smallMemberResultsOf(members))));
+    }
+
+    private static List<J_RapidRunData> smallMemberResultsOf(List<GridConnection> members) {
+        List<GridConnection> smallMembers = new ArrayList<>(members);
+        smallMembers.removeAll(largeConnectionsOf(members));
+        return resultsOf(smallMembers, member -> member.v_rapidRunData);
+    }
+
+    private static ConnectionCosts chartOf(Bill bill, Map<ConnectionCostPart, Double> currentAmounts, Integer smallConnectionCount, Double smallConnections_eur) {
         List<ConnectionCostPartAmounts> parts = new ArrayList<>();
         for (ConnectionCostPart part : ConnectionCostPart.values()) {
             parts.add(
@@ -124,7 +178,8 @@ public final class ConnectionCostsChart {
                 bill.billing(),
                 parts.toArray(new ConnectionCostPartAmounts[0]),
                 bill.basis(),
-                withoutGroupContract_eur == null ? null : CostChartUtil.finiteOrNull(withoutGroupContract_eur)
+                smallConnectionCount,
+                smallConnections_eur == null ? null : CostChartUtil.finiteOrNull(smallConnections_eur)
         );
     }
 
@@ -140,23 +195,26 @@ public final class ConnectionCostsChart {
         double summedPeaks_kW = LUXMath.sumArray(monthlyPeak_kW);
         Map<ConnectionCostPart, double[]> monthly_eur = new EnumMap<>(ConnectionCostPart.class);
 
+        double contractFixed_eurpyr = tariffs.getContractCapacityFixedCost_eurpyr(connection);
+        double contractCharged_kW = tariffs.getContractCapacityCharged_kW(connection);
+        double contractPrice_eurpkWpyr = tariffs.getContractCapacityPrice_eurpkWpyr(connection);
         monthly_eur.put(ConnectionCostPart.PHYSICAL_CONNECTION, spreadOverMonths(tariffs.getPhysicalCapacityCost_eurpyr(connection)));
-        monthly_eur.put(ConnectionCostPart.FIXED_CONTRACT, spreadOverMonths(tariffs.getContractCapacityCost_eurpyr(connection)));
+        monthly_eur.put(ConnectionCostPart.FIXED_CONTRACT, spreadOverMonths(contractFixed_eurpyr + contractCharged_kW * contractPrice_eurpkWpyr));
 
         // A small connection pays a fixed amount for transport, whatever it takes from the grid. That amount
         // is spread over the months.
-        double transportFixed_eur = tariffs.getTransportCost_eur(connection, 0.0);
+        double transportFixed_eur = tariffs.getTransportFixedCost_eurpyr(connection);
         double transportPrice_eurpkWh = tariffs.getTransportPrice_eurpkWh(connection);
+        double peakPrice_eurpkWpmonth = tariffs.getMonthlyPeakPrice_eurpkWpmonth(connection);
         double[] monthlyTransport_eur = new double[MONTHS_PER_YEAR];
         double[] monthlyPeak_eur = new double[MONTHS_PER_YEAR];
         for (int month = 0; month < MONTHS_PER_YEAR; month++) {
             monthlyTransport_eur[month] = transportFixed_eur / MONTHS_PER_YEAR + monthlyOfftake_kWh[month] * transportPrice_eurpkWh;
-            monthlyPeak_eur[month] = tariffs.getMonthlyPeakCost_eur(connection, monthlyPeak_kW[month]);
+            monthlyPeak_eur[month] = monthlyPeak_kW[month] * peakPrice_eurpkWpmonth;
         }
         monthly_eur.put(ConnectionCostPart.TRANSPORT, monthlyTransport_eur);
         monthly_eur.put(ConnectionCostPart.MONTHLY_PEAKS, monthlyPeak_eur);
 
-        double contractFixed_eurpyr = tariffs.getContractCapacityFixedCost_eurpyr(connection);
         if (connection.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
             // A small connection pays fixed amounts only: there is no capacity, offtake or peak to show.
             return new Bill(
@@ -183,26 +241,27 @@ public final class ConnectionCostsChart {
                         null,
                         CostChartUtil.finiteOrNull(connection.getPhysicalCapacity_kW()),
                         CostChartUtil.finiteOrNull(contractFixed_eurpyr),
-                        CostChartUtil.finiteOrNull(tariffs.getContractCapacityCharged_kW(connection)),
-                        CostChartUtil.finiteOrNull(tariffs.getContractCapacityPrice_eurpkWpyr(connection)),
+                        CostChartUtil.finiteOrNull(contractCharged_kW),
+                        CostChartUtil.finiteOrNull(contractPrice_eurpkWpyr),
                         CostChartUtil.finiteOrNull(offtake_kWh),
                         CostChartUtil.finiteOrNull(transportPrice_eurpkWh),
                         CostChartUtil.finiteOrNull(summedPeaks_kW),
-                        CostChartUtil.finiteOrNull(tariffs.getMonthlyPeakPrice_eurpkWpmonth(connection))
+                        CostChartUtil.finiteOrNull(peakPrice_eurpkWpmonth)
                 ),
                 monthlyOfftake_kWh
         );
     }
 
     /**
-     * What a group is charged with a group contract, at the prices of one tariff group.
+     * What a group is charged with a group contract. The fixed amounts are each member's own; the other prices
+     * are those of one tariff group.
      */
     private static Bill groupBillOf(
             EnergyModel energyModel,
             I_GridOperatorTariffs tariffs,
             J_ConnectionMetaData tariffGroup,
             EnergyCoop group,
-            J_RapidRunData groupResults,
+            List<J_RapidRunData> memberResults,
             List<Bill> memberBills
     ) {
         Map<ConnectionCostPart, double[]> monthly_eur = new EnumMap<>(ConnectionCostPart.class);
@@ -218,18 +277,22 @@ public final class ConnectionCostsChart {
         }
         monthly_eur.put(ConnectionCostPart.PHYSICAL_CONNECTION, spreadOverMonths(physical_eur));
 
-        // The fixed amount once per member, and the capacity the group contracts together.
-        double fixedPerMember_eurpyr = tariffs.getContractCapacityFixedCost_eurpyr(tariffGroup);
+        // Each member's own fixed amount, and the capacity the group contracts together.
+        double membersFixed_eurpyr = 0.0;
+        for (J_RapidRunData member : memberResults) {
+            membersFixed_eurpyr += tariffs.getContractCapacityFixedCost_eurpyr(member.connectionMetaData);
+        }
         double contractPrice_eurpkWpyr = tariffs.getContractCapacityPrice_eurpkWpyr(tariffGroup);
-        double groupContract_kW = group.f_getGroupContractDeliveryCapacity_kW(groupResults, energyModel.p_timeParameters);
-        double contract_eur = memberBills.size() * fixedPerMember_eurpyr + groupContract_kW * contractPrice_eurpkWpyr;
+        double[] jointBalance_kW = jointBalanceOf(memberResults);
+        double groupContract_kW = group.f_getGroupContractDeliveryCapacity_kW(jointBalance_kW, energyModel.p_timeParameters);
+        double contract_eur = membersFixed_eurpyr + groupContract_kW * contractPrice_eurpkWpyr;
         monthly_eur.put(ConnectionCostPart.FIXED_CONTRACT, spreadOverMonths(contract_eur));
 
         double transportPrice_eurpkWh = tariffs.getTransportPrice_eurpkWh(tariffGroup);
 
         // The joint peak of each month: the members' offtake and feed-in set off against each other.
         double peakPrice_eurpkWpmonth = tariffs.getMonthlyPeakPrice_eurpkWpmonth(tariffGroup);
-        double[] monthlyPeak_kW = monthlyOfftakeOf(energyModel, electricityBalanceOf(groupResults)).peak_kW();
+        double[] monthlyPeak_kW = monthlyOfftakeOf(energyModel, jointBalance_kW, electricityBalanceOf(memberResults.get(0)).getSignalResolution_h()).peak_kW();
         double[] monthlyTransport_eur = new double[MONTHS_PER_YEAR];
         double[] monthlyPeak_eur = new double[MONTHS_PER_YEAR];
         for (int month = 0; month < MONTHS_PER_YEAR; month++) {
@@ -245,7 +308,7 @@ public final class ConnectionCostsChart {
                 new ConnectionCostBasis(
                         memberBills.size(),
                         null,
-                        CostChartUtil.finiteOrNull(fixedPerMember_eurpyr),
+                        CostChartUtil.finiteOrNull(membersFixed_eurpyr),
                         CostChartUtil.finiteOrNull(groupContract_kW),
                         CostChartUtil.finiteOrNull(contractPrice_eurpkWpyr),
                         CostChartUtil.finiteOrNull(LUXMath.sumArray(monthlyOfftake_kWh)),
@@ -314,13 +377,37 @@ public final class ConnectionCostsChart {
         return results;
     }
 
+    private static List<GridConnection> largeConnectionsOf(List<GridConnection> connections) {
+        List<GridConnection> large = new ArrayList<>();
+        for (GridConnection connection : connections) {
+            J_RapidRunData connectionResults = connection.v_rapidRunData;
+            if (connectionResults != null && connectionResults.connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.LARGE_CONNECTION) {
+                large.add(connection);
+            }
+        }
+        return large;
+    }
+
+    private static double[] jointBalanceOf(List<J_RapidRunData> members) {
+        double[] joint_kW = new double[electricityBalanceOf(members.get(0)).getTimeSeries_kW().length];
+        for (J_RapidRunData member : members) {
+            double[] balance_kW = electricityBalanceOf(member).getTimeSeries_kW();
+            for (int step = 0; step < joint_kW.length; step++) {
+                joint_kW[step] += balance_kW[step];
+            }
+        }
+        return joint_kW;
+    }
+
     private static ZeroAccumulator electricityBalanceOf(J_RapidRunData rapidRunData) {
         return rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
     }
 
     private static MonthlyOfftake monthlyOfftakeOf(EnergyModel energyModel, ZeroAccumulator balance) {
-        double[] balance_kW = balance.getTimeSeries_kW();
-        double timeStep_h = balance.getSignalResolution_h();
+        return monthlyOfftakeOf(energyModel, balance.getTimeSeries_kW(), balance.getSignalResolution_h());
+    }
+
+    private static MonthlyOfftake monthlyOfftakeOf(EnergyModel energyModel, double[] balance_kW, double timeStep_h) {
         double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
         double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
         double[] offtake_kWh = new double[MONTHS_PER_YEAR];

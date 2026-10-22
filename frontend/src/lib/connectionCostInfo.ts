@@ -32,6 +32,12 @@ const INFO_KEY: Readonly<Record<Billing, Readonly<Record<Part, LabelKey>>>> = {
         TRANSPORT: "info.connCosts.group.transport",
         MONTHLY_PEAKS: "info.connCosts.group.peaks",
     },
+    CUMULATIVE: {
+        PHYSICAL_CONNECTION: "info.connCosts.cumulative",
+        FIXED_CONTRACT: "info.connCosts.cumulative",
+        TRANSPORT: "info.connCosts.cumulative",
+        MONTHLY_PEAKS: "info.connCosts.cumulative",
+    },
 }
 
 /** The amounts and prices one cost part's sentence names. */

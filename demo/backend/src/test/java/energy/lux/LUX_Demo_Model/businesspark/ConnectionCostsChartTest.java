@@ -167,7 +167,7 @@ public class ConnectionCostsChartTest {
             assertNull(amount.getChange_eur());
             assertNull(amount.getChangeIsFavourable());
         }
-        assertNull(chart.getWithoutGroupContract_eur());
+        assertNull(chart.getSmallConnectionCount());
     }
 
     /** More solar panels: the company takes less from the grid, so it pays less for transport. */
@@ -196,30 +196,30 @@ public class ConnectionCostsChartTest {
     }
 
     /**
-     * A group contract: every member its own physical connection, the fixed amount once per member, the
-     * capacity and the monthly peaks of the group together, and transport on every member's own offtake.
+     * A group contract: every member its own physical connection and its own fixed amount, the capacity and
+     * the monthly peaks of the group together, and transport on every member's own offtake.
      */
     @Test
     void aGroupIsChargedAsOneWithAGroupContract() {
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            ConnectionCosts chart = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers, true);
+            ConnectionCosts chart = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers);
             ConnectionCostBasis basis = chart.getBasis();
             assertEquals(ConnectionCostBilling.GROUP_CONTRACT, chart.getBilling());
             assertEquals(groupMembers.size(), basis.getMemberCount());
 
             double ownPhysical_eur = 0;
+            double ownFixed_eur = 0;
             double ownOfftake_kWh = 0;
             double apart_eur = 0;
-            double currentApart_eur = 0;
             double largestContract_kW = 0;
             GridConnection largest = null;
             for (GridConnection member : groupMembers) {
                 ConnectionCosts own = ConnectionCostsChart.of(energyModel, member.getRapidRunData(), member.v_originalRapidRunData);
                 ownPhysical_eur += partOf(own, ConnectionCostPart.PHYSICAL_CONNECTION).getAmount().getScenario_eur();
+                ownFixed_eur += tariffs.getContractCapacityFixedCost_eurpyr(member.getRapidRunData().connectionMetaData);
                 ownOfftake_kWh += offtake_kWh(member.getRapidRunData());
                 apart_eur += own.getTotal().getScenario_eur();
-                currentApart_eur += ConnectionCostsChart.of(energyModel, member.v_originalRapidRunData, null).getTotal().getScenario_eur();
                 double contract_kW = tariffs.getContractCapacityCharged_kW(member.getRapidRunData().connectionMetaData);
                 if (largest == null || contract_kW > largestContract_kW) {
                     largest = member;
@@ -228,7 +228,7 @@ public class ConnectionCostsChartTest {
             }
             // All prices are those of the member with the largest contracted capacity.
             var tariffGroup = largest.getRapidRunData().connectionMetaData;
-            assertEquals(tariffs.getContractCapacityFixedCost_eurpyr(tariffGroup), basis.getContractFixedAmount_eurpyr(), 0.0);
+            assertEquals(ownFixed_eur, basis.getContractFixedAmount_eurpyr(), ownFixed_eur * ROUNDING);
             assertEquals(tariffs.getContractCapacityPrice_eurpkWpyr(tariffGroup), basis.getContractPrice_eurpkWpyr(), 0.0);
             assertEquals(tariffs.getTransportPrice_eurpkWh(tariffGroup), basis.getTransportPrice_eurpkWh(), 0.0);
             assertEquals(tariffs.getMonthlyPeakPrice_eurpkWpmonth(tariffGroup), basis.getPeakPrice_eurpkWpmonth(), 0.0);
@@ -236,24 +236,18 @@ public class ConnectionCostsChartTest {
             assertAmount(chart, ConnectionCostPart.PHYSICAL_CONNECTION, ownPhysical_eur);
             double groupContract_kW = group.f_getGroupContractDeliveryCapacity_kW(group.v_rapidRunData, energyModel.p_timeParameters);
             assertTrue(groupContract_kW > 0, "the group takes electricity from the grid");
-            assertEquals(groupContract_kW, basis.getContractedCapacity_kW(), 0.0);
+            assertEquals(groupContract_kW, basis.getContractedCapacity_kW(), groupContract_kW * ROUNDING);
             assertAmount(
                     chart,
                     ConnectionCostPart.FIXED_CONTRACT,
-                    groupMembers.size() * basis.getContractFixedAmount_eurpyr() + groupContract_kW * basis.getContractPrice_eurpkWpyr()
+                    ownFixed_eur + basis.getContractedCapacity_kW() * basis.getContractPrice_eurpkWpyr()
             );
             assertEquals(ownOfftake_kWh, basis.getOfftake_kWh(), ownOfftake_kWh * ROUNDING);
             assertAmount(chart, ConnectionCostPart.TRANSPORT, ownOfftake_kWh * basis.getTransportPrice_eurpkWh());
             assertAmount(chart, ConnectionCostPart.MONTHLY_PEAKS, basis.getSummedMonthlyPeaks_kW() * basis.getPeakPrice_eurpkWpmonth());
 
-            // Next to it: the same scenario and the current situation, with every member charged on its own.
-            assertEquals(apart_eur, chart.getWithoutGroupContract_eur(), apart_eur * ROUNDING);
-            assertCompared(chart.getTotal(), currentApart_eur);
-
-            // Without a current situation to compare with, the rest stays the same.
-            ConnectionCosts withoutComparison = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers, false);
-            assertEquals(chart.getTotal().getScenario_eur(), withoutComparison.getTotal().getScenario_eur(), 0.0);
-            assertNull(withoutComparison.getTotal().getCurrentSituation_eur());
+            assertNull(chart.getTotal().getCurrentSituation_eur());
+            assertEquals(apart_eur, ConnectionCostsChart.ofConnections(energyModel, groupMembers, false).getTotal().getScenario_eur(), apart_eur * ROUNDING);
         } finally {
             energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
@@ -265,7 +259,7 @@ public class ConnectionCostsChartTest {
     void theJointPeaksOfAGroupAreNotHigherThanTheMembersPeaksAddedUp() {
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            double joint_kW = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers, false).getBasis().getSummedMonthlyPeaks_kW();
+            double joint_kW = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers).getBasis().getSummedMonthlyPeaks_kW();
             double addedUp_kW = 0;
             for (GridConnection member : groupMembers) {
                 addedUp_kW += ConnectionCostsChart.of(energyModel, member.getRapidRunData(), null).getBasis().getSummedMonthlyPeaks_kW();
@@ -297,11 +291,66 @@ public class ConnectionCostsChartTest {
         assertEquals(2, smallConnections.size(), "the business park has two small connections");
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(smallConnections), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            assertNull(ConnectionCostsChart.ofGroup(energyModel, group, smallConnections, false));
+            assertNull(ConnectionCostsChart.ofGroup(energyModel, group, smallConnections));
         } finally {
             energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
         }
+    }
+
+    @Test
+    void aSmallConnectionInTheGroupStaysOutOfTheGroupContract() {
+        GridConnection small = null;
+        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+            J_RapidRunData results = gridConnection.getRapidRunData();
+            if (gridConnection.v_isActive && results != null && results.connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION && ConnectionCostsChart.of(energyModel, results, null) != null) {
+                small = gridConnection;
+                break;
+            }
+        }
+        assertNotNull(small, "the business park has a small connection");
+        List<GridConnection> withSmall = new ArrayList<>(groupMembers);
+        withSmall.add(small);
+        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(withSmall), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
+        try {
+            ConnectionCosts mixed = ConnectionCostsChart.ofGroup(energyModel, group, withSmall);
+            ConnectionCosts largeOnly = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers);
+            assertEquals(groupMembers.size(), mixed.getBasis().getMemberCount());
+            assertEquals(largeOnly.getBasis(), mixed.getBasis());
+            assertEquals(largeOnly.getTotal().getScenario_eur(), mixed.getTotal().getScenario_eur(), 0.0);
+            double ownSmall_eur = ConnectionCostsChart.of(energyModel, small.getRapidRunData(), null).getTotal().getScenario_eur();
+            assertEquals(ownSmall_eur, ConnectionCostsChart.smallMembersTotal_eur(energyModel, withSmall), ownSmall_eur * ROUNDING);
+            assertEquals(0.0, ConnectionCostsChart.smallMembersTotal_eur(energyModel, groupMembers), 0.0);
+            assertEquals(1, mixed.getSmallConnectionCount());
+            assertEquals(ownSmall_eur, mixed.getSmallConnections_eur(), ownSmall_eur * ROUNDING);
+            assertNull(largeOnly.getSmallConnectionCount());
+            assertNull(largeOnly.getSmallConnections_eur());
+        } finally {
+            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
+            energyModel.c_actors.remove(group);
+        }
+    }
+
+    @Test
+    void theCumulativeChartIsEveryConnectionChargedOnItsOwnAddedUp() {
+        double apart_eur = 0;
+        int counted = 0;
+        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+            J_RapidRunData results = gridConnection.getRapidRunData();
+            if (!gridConnection.v_isActive || results == null) {
+                continue;
+            }
+            ConnectionCosts own = ConnectionCostsChart.of(energyModel, results, null);
+            if (own != null) {
+                apart_eur += own.getTotal().getScenario_eur();
+                counted++;
+            }
+        }
+        ConnectionCosts cumulative = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false);
+        assertEquals(ConnectionCostBilling.CUMULATIVE, cumulative.getBilling());
+        assertEquals(counted, cumulative.getBasis().getMemberCount());
+        assertEquals(apart_eur, cumulative.getTotal().getScenario_eur(), apart_eur * ROUNDING);
+        assertNull(cumulative.getTotal().getCurrentSituation_eur());
     }
 
     private static boolean isLarge(GridConnection gridConnection) {

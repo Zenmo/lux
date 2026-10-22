@@ -110,4 +110,6 @@ data class ModelCostsDto(
     val capexOpex: CapexOpexDto? = null,
     val connection: ConnectionCosts? = null,
     val total: TotalCostsDto? = null,
+    val connectionGto: ConnectionCosts? = null,
+    val totalGto: TotalCostsDto? = null,
 )

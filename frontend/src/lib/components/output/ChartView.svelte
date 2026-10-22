@@ -81,6 +81,7 @@
         energyCostVariant,
         capexOpexKpis,
         connectionCostsOption,
+        gtoComparisonOption,
         totalCostsOption,
         groupContractOption,
         seriesName,
@@ -91,6 +92,7 @@
     } from "../../charts.js"
     import {
         fmtMWh,
+        fmt0,
         fmt1,
         fmt1f,
         fmt2f,
@@ -566,6 +568,22 @@
     // produce them the `scope` block says so and the chart row strikes them through, so reaching this code
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
     const gcCosts = $derived<CostsData | null>(data.costs ?? null)
+    const isEnergyHub = $derived(data.scope?.energyHub === true)
+    let gtoSel = $state(false)
+    const gtoShown = $derived(isEnergyHub && gtoSel)
+    const connectionShown = $derived(
+        gtoShown ? (gcCosts?.connectionGto ?? null) : (gcCosts?.connection ?? null),
+    )
+    const totalShown = $derived(
+        gtoShown ? (gcCosts?.totalGto ?? null) : (gcCosts?.total ?? null),
+    )
+    const withGto_eur = $derived(
+        (gcCosts?.connectionGto?.total.scenario_eur ?? 0)
+            + (gcCosts?.connectionGto?.smallConnections_eur ?? 0),
+    )
+    const withoutGto_eur = $derived(
+        gcCosts?.connection?.total.scenario_eur ?? 0,
+    )
 
     // The direction of the group contract the view picked.
     const groupContract = $derived(
@@ -661,7 +679,7 @@
     }
 
     // ---- key figures ------------------------------------------------------------------------------------------
-    // `featured` marks the two to four figures that ARE the chart; `KeyFigures` gives those a card at the top
+    // `featured` marks the figures that ARE the chart; `KeyFigures` gives those a card at the top
     // of the view and folds the rest away (issue #218). The mark is set here, per chart, because the choice is
     // editorial — which number a reader of THIS picture should not have to look for — and only these branches
     // know what the rows mean.
@@ -840,11 +858,11 @@
                 },
             ]
         }
-        if (c === "connectionCosts" && gcCosts?.connection) {
-            // The cards are the total and the two parts that MOVE with what the connection does — transport and
-            // the monthly peak charge. The physical connection and the fixed contract are tariff, the same every
-            // year whatever is simulated, so they read as the breakdown they are and go behind the fold.
-            const cc = gcCosts.connection
+        if (c === "connectionCosts" && connectionShown) {
+            // Standaard: the four cost parts as small cards, two by two, and the total on a row of its own. GTO:
+            // the totals with and without a group contract; the small connections and the GTO itself go behind
+            // the fold.
+            const cc = connectionShown
             // Each cost part says behind its info icon which amounts and prices it follows from.
             const partRow = (
                 part: ConnectionCostPart["name"],
@@ -859,10 +877,53 @@
                 unit: t("results.unit.perYear"),
                 info: connectionCostInfo(cc, part),
                 featured,
+                compact: true,
+                centred: true,
             })
-            const rows: KeyFigureRow[] = [
-                partRow("PHYSICAL_CONNECTION", "results.conn.physical", false),
-                partRow("FIXED_CONTRACT", "results.conn.fixedContract", false),
+            if (cc.billing.name === "GROUP_CONTRACT") {
+                const gto_eur = cc.total.scenario_eur ?? 0
+                const rows: KeyFigureRow[] = [
+                    {
+                        label: t("results.conn.withGto"),
+                        value: fmtEur(withGto_eur),
+                        unit: t("results.unit.perYear"),
+                        info: t("info.connCosts.group.with"),
+                        featured: true,
+                        centred: true,
+                    },
+                    {
+                        label: t("results.conn.withoutGroupContract"),
+                        value: fmtEur(withoutGto_eur),
+                        unit: t("results.unit.perYear"),
+                        info: t("info.connCosts.group.without"),
+                        featured: true,
+                        centred: true,
+                    },
+                ]
+                if (cc.smallConnectionCount != null && cc.smallConnections_eur != null) {
+                    rows.push(
+                        {
+                            label: tf("results.conn.smallConnections", {
+                                n: fmt0(cc.smallConnectionCount),
+                            }),
+                            value: fmtEur(cc.smallConnections_eur),
+                            unit: t("results.unit.perYear"),
+                            info: t("info.connCosts.group.small"),
+                            featured: false,
+                        },
+                        {
+                            label: t("results.conn.gtoTotal"),
+                            value: fmtEur(gto_eur),
+                            unit: t("results.unit.perYear"),
+                            featured: false,
+                        },
+                    )
+                }
+                return rows
+            }
+            return [
+                partRow("PHYSICAL_CONNECTION", "results.conn.physical", true),
+                partRow("FIXED_CONTRACT", "results.conn.fixedContract", true),
                 partRow("TRANSPORT", "results.conn.transport", true),
                 partRow("MONTHLY_PEAKS", "results.conn.monthlyPeaks", true),
                 {
@@ -870,22 +931,13 @@
                     ...comparedEur(cc.total),
                     unit: t("results.unit.perYear"),
                     featured: true,
+                    wide: true,
+                    centred: true,
                 },
             ]
-            // A group: the same scenario with every member charged on its own.
-            if (cc.withoutGroupContract_eur != null) {
-                rows.push({
-                    label: t("results.conn.withoutGroupContract"),
-                    value: fmtEur(cc.withoutGroupContract_eur),
-                    unit: t("results.unit.perYear"),
-                    info: t("info.connCosts.group.without"),
-                    featured: true,
-                })
-            }
-            return rows
         }
-        if (c === "totalCosts" && gcCosts?.total) {
-            const tc = gcCosts.total
+        if (c === "totalCosts" && totalShown) {
+            const tc = totalShown
             return [
                 {
                     label: t("chart.totalCosts.energy"),
@@ -1742,6 +1794,20 @@
            reader passes on the way to the picture — the reading tools included — they are simply seen. What
            the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
            `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
+        {#if (sel.chart === "connectionCosts" || sel.chart === "totalCosts") && isEnergyHub && data.costs?.tariffsAvailable === true}
+            <div class="rc-scale">
+                <SegmentedControl
+                    size="sm"
+                    ariaLabel={t("results.conn.calculation")}
+                    value={gtoSel ? "gto" : "default"}
+                    onselect={(v) => (gtoSel = v === "gto")}
+                    options={[
+                        { value: "default", label: t("results.conn.calculation.default") },
+                        { value: "gto", label: t("results.conn.calculation.gto") },
+                    ]}
+                />
+            </div>
+        {/if}
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
         <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
@@ -2411,8 +2477,8 @@
                                 })}
                             </p>
                         </div>
-                    {:else if !gcCosts || (sel.chart === "connectionCosts" ? !gcCosts.connection : !gcCosts.total)}
-                        {#if scopeKind === "coop"}
+                    {:else if !gcCosts || (sel.chart === "connectionCosts" ? !connectionShown : !totalShown)}
+                        {#if gtoShown}
                             <div class="rc-empty">
                                 <p class="rc-empty__title">
                                     {t("results.conn.noGroupContractTitle")}
@@ -2434,12 +2500,21 @@
                             </p>
                         {/if}
                         {#if isFullYear}
-                            <ChartPanel
-                                build={() =>
-                                    connectionCostsOption(gcCosts?.connection)}
-                                height={chartH("connectionCosts")}
-                                label={`${t("results.chartTitle.connectionCosts")} ${scopeId}`}
-                            />
+                            <div class="rc-panelblock">
+                                <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
+                                <ChartPanel
+                                    build={() =>
+                                        gtoShown
+                                            ? gtoComparisonOption(
+                                                  gcCosts?.connectionGto,
+                                                  gcCosts?.connectionGto?.smallConnections_eur ?? 0,
+                                                  gcCosts?.connection,
+                                              )
+                                            : connectionCostsOption(connectionShown)}
+                                    height={chartH("connectionCosts")}
+                                    label={`${t("results.chartTitle.connectionCosts")} ${scopeId}`}
+                                />
+                            </div>
                         {/if}
                     {:else}
                         {#if scopeKind === "gc"}
@@ -2449,7 +2524,7 @@
                             </p>
                         {/if}
                         <ChartPanel
-                            build={() => totalCostsOption(gcCosts?.total)}
+                            build={() => totalCostsOption(totalShown)}
                             height={chartH("totalCosts")}
                             label={`${t("common.totalCosts")} ${scopeId}`}
                         />
