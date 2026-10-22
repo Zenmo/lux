@@ -109,26 +109,6 @@ export function liveScopeOf(
 const ELECTRIC_DEVICES = AssetFlowCategory.values().filter(
     (device) => device.carrier === EnergyCarrier.ELECTRICITY,
 )
-/** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */
-const HEAT_DEVICES = [
-    AssetFlowCategory.spaceHeating_kW,
-    AssetFlowCategory.hotWaterConsumption_kW,
-    AssetFlowCategory.ptProductionHeat_kW,
-]
-/**
- * Heat that comes from outside or from the sun. Heat made inside the selection, by a heat pump or a boiler,
- * already counts in the carrier it was made from.
- */
-const OUTSIDE_HEAT_DEVICES = [
-    AssetFlowCategory.districtHeatDelivery_kW,
-    AssetFlowCategory.ptProductionHeat_kW,
-]
-const OTHER_CARRIERS = [
-    EnergyCarrier.METHANE,
-    EnergyCarrier.HYDROGEN,
-    EnergyCarrier.PETROLEUM_FUEL,
-    EnergyCarrier.IRON_POWDER,
-]
 
 const isGroup = (scope: LiveDataScope): boolean =>
     scope instanceof LiveDataScope.GridConnectionsScope
@@ -163,17 +143,17 @@ export function liveRequestOf(
         case "HEAT":
             return createLiveDataRequest({
                 scope,
-                assetFlowCategories: HEAT_DEVICES,
+                assetFlowCategories: AssetFlowCategory.HEAT_DEVICES,
             })
         case "ALL":
             return createLiveDataRequest({
                 scope,
                 assetFlowCategories: [
                     ...ELECTRIC_DEVICES,
-                    ...OUTSIDE_HEAT_DEVICES,
+                    ...AssetFlowCategory.OUTSIDE_HEAT_DEVICES,
                 ],
                 directions: [Direction.CONSUMPTION, Direction.PRODUCTION],
-                energyCarriers: OTHER_CARRIERS,
+                energyCarriers: EnergyCarrier.OTHER_CARRIERS,
             })
         default:
             return perConnection
