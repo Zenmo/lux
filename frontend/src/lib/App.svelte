@@ -28,6 +28,7 @@
         setTimeStep,
         setLiveDataset,
         refreshLiveState,
+        play,
     } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
@@ -2566,6 +2567,7 @@
                     onScenarioPick(picked.scenarioUUID)
                 }
             }
+            play()
         } catch (err) {
             if (!cancelled()) {
                 error = errText(err)

@@ -190,16 +190,16 @@ export class LiveStream {
         }
         this.#edge = next
         const frame = liveFrameOf(next, this.#window)
+        const consumption = extentIn(points, frame, "consumption")
+        const production = extentIn(points, frame, "production")
+        const stacks = steadyRange(this.view.consumption, {
+            min: Math.min(consumption.min, production.min),
+            max: Math.max(consumption.max, production.max),
+        })
         this.view = {
             frame,
-            consumption: steadyRange(
-                this.view.consumption,
-                extentIn(points, frame, "consumption"),
-            ),
-            production: steadyRange(
-                this.view.production,
-                extentIn(points, frame, "production"),
-            ),
+            consumption: stacks,
+            production: stacks,
             net: steadyRange(this.view.net, extentIn(points, frame, "net")),
         }
         return next.equals(newest)

@@ -1288,9 +1288,9 @@
         if (cellHow("period", sel, ctx) !== "off" && sel.period) {
             toks.push({
                 dim: "period",
-                text: word(
-                    sel.period,
-                    cellValue("period", sel, ctx),
+                text: (
+                    (isLivePeriod(sel.period) ? `${t("rc.view.live")} ` : "")
+                    + word(sel.period, cellValue("period", sel, ctx))
                 ).toLocaleLowerCase(),
                 sep: ", ",
             })
@@ -1854,9 +1854,7 @@
                             {#if liveNetOnly}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("results.prof.carrier.net")} · {t(
-                                            "rc.tool.quarterHours",
-                                        )}
+                                        {t("results.prof.carrier.net")}
                                     </p>
                                     <ChartPanel
                                         build={() => {
@@ -1889,9 +1887,7 @@
                             {:else}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.consumption")} · {t(
-                                            "rc.tool.quarterHours",
-                                        )}
+                                        {t("common.consumption")}
                                     </p>
                                     <ChartPanel
                                         build={() => {
@@ -1915,9 +1911,7 @@
                                 </div>
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.production")} · {t(
-                                            "rc.tool.quarterHours",
-                                        )}
+                                        {t("common.production")}
                                     </p>
                                     <ChartPanel
                                         build={() => {
