@@ -6,6 +6,9 @@ import {
     type ValuesAppliedResponse,
 } from "lux-shared"
 import { client } from "../client.js"
+import type { MapOverlay } from "../overlays.js"
+import type { MapClickPayload } from "../uimode.svelte.js"
+import { ConnectionFilterState } from "./connectionFilter.svelte.js"
 import { InputTabState } from "./inputTabs.svelte.js"
 import { ResultsState } from "./results.svelte.js"
 import { ScenarioState, SCENARIO_EDIT } from "./scenario.svelte.js"
@@ -13,7 +16,18 @@ import { ScopeState } from "./scope.svelte.js"
 
 export interface TopStateCallbacks {
     getDataset: () => string
+    getGeo: () => GeoResponse | null
     onGeoUpdated: (geo: GeoResponse) => void
+    getEngineBuildingOf: () => ReadonlyMap<string, string>
+    getRingNodeIds: () => readonly string[]
+    ringOfConn: (connectionId: string) => string | null
+    ringOfNode: (nodeId: string | null) => string | null
+    getInstalledPVOfConnection: () => ReadonlyMap<string, number>
+    getEHubPhase: () => "IDLE" | "SELECTING" | "ACTIVE"
+    clickedConnIds: (click: MapClickPayload) => string[]
+    getMapOverlay: () => MapOverlay
+    canSelectGridNeighboursOverlay: () => boolean
+    selectOverlay: (overlay: MapOverlay) => void
     onRereadCustomGcSettings: () => void
     onError: (message: string) => void
 }
@@ -23,12 +37,13 @@ function formatError(error: unknown): string {
 }
 
 /**
- * Coordinate application state across scope selection, results data, input controls,
- * scenario selection, and full-year simulation runs.
+ * Coordinate application state across scope selection, results data, connection filtering,
+ * input controls, scenario selection, and full-year simulation runs.
  */
 export class TopState {
     readonly results = new ResultsState()
     readonly scope: ScopeState
+    readonly connectionFilter: ConnectionFilterState
     readonly inputTabs = new InputTabState()
     readonly scenario = new ScenarioState()
 
@@ -56,6 +71,35 @@ export class TopState {
                 void this.refreshAfterPortal()
             },
         })
+        this.connectionFilter = new ConnectionFilterState({
+            getDataset: () => this.callbacks.getDataset(),
+            getAreaData: () => this.results.areaData,
+            getKnownGcIds: () => this.results.gcIds,
+            getGeo: () => this.callbacks.getGeo(),
+            getEngineBuildingOf: () => this.callbacks.getEngineBuildingOf(),
+            getRingNodeIds: () => this.callbacks.getRingNodeIds(),
+            ringOfConn: (connectionId) =>
+                this.callbacks.ringOfConn(connectionId),
+            ringOfNode: (nodeId) => this.callbacks.ringOfNode(nodeId),
+            getInstalledPVOfConnection: () =>
+                this.callbacks.getInstalledPVOfConnection(),
+            getEHubPhase: () => this.callbacks.getEHubPhase(),
+            clickedConnIds: (click) => this.callbacks.clickedConnIds(click),
+            clearMapSelection: () =>
+                this.scope.clearMapSelection(
+                    this.callbacks.getEHubPhase() === "IDLE",
+                ),
+            selectFilterCoop: (label, connectionIds, coopId) =>
+                this.scope.selectFilterCoop(label, connectionIds, coopId),
+            selectKnownConnection: (connectionId) =>
+                this.scope.selectKnownConnection(connectionId),
+            clearScopeIfSelection: () =>
+                this.scope.clearScopeIfKind("selection"),
+            getMapOverlay: () => this.callbacks.getMapOverlay(),
+            canSelectGridNeighboursOverlay: () =>
+                this.callbacks.canSelectGridNeighboursOverlay(),
+            selectOverlay: (overlay) => this.callbacks.selectOverlay(overlay),
+        })
     }
 
     /** Record an edit ID that leaves the displayed simulation results out of sync with the model. */
@@ -73,16 +117,18 @@ export class TopState {
         this.unrunIds = new Set()
     }
 
-    /** Update the area-wide results payload and synchronize any connection scope awaiting results. */
+    /** Update the area-wide results payload and synchronize dependent scope and filter state. */
     updateAreaResults = (freshResults: ResultsData): void => {
         this.results.setAreaData(freshResults)
         this.scope.syncWithAreaResults(freshResults)
+        void this.connectionFilter.refreshServerMatches()
     }
 
-    /** Apply initial dataset results and synchronize the scope state. */
+    /** Apply initial dataset results and synchronize dependent scope and filter state. */
     applyDatasetResults = (freshResults: ResultsData): void => {
         this.results.applyDatasetResults(freshResults)
         this.scope.syncWithAreaResults(freshResults)
+        void this.connectionFilter.refreshServerMatches()
     }
 
     /** Re-read topology and catalog standings when closing the company portal. */
