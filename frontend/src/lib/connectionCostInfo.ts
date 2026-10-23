@@ -5,8 +5,9 @@ import type {
     ConnectionCostPart,
     ConnectionCosts,
 } from "lux-shared"
+import type { InfoText } from "./chartInfo.js"
 import { fmt0, fmt1, fmtEur, fmtEurPrice } from "./format.js"
-import { tf } from "./i18n/labels.js"
+import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 
 type Billing = ConnectionCostBilling["name"]
@@ -68,12 +69,45 @@ function numbersOf(costs: ConnectionCosts, part: Part): Record<string, string> {
 
 /** What the year amount of one cost part is made of, in words. */
 export function connectionCostInfo(costs: ConnectionCosts, part: Part): string {
+    return partSentence(costs, part, INFO_KEY[costs.billing.name][part])
+}
+
+function partSentence(costs: ConnectionCosts, part: Part, key: LabelKey): string {
     const amount = costs.parts.find(
         (candidate) => candidate.part.name === part,
     )?.amount
-    return tf(INFO_KEY[costs.billing.name][part], {
+    return tf(key, {
         ...numbersOf(costs, part),
         amount: fmtEur(amount?.scenario_eur),
         members: fmt0(costs.basis.memberCount),
     })
+}
+
+export function groupContractInfo(costs: ConnectionCosts): InfoText {
+    const gto_eur = costs.total.scenario_eur
+    const small_eur = costs.smallConnections_eur
+    return {
+        what: tf("info.connCosts.group.steps.intro", {
+            members: fmt0(costs.basis.memberCount),
+        }),
+        steps: [
+            t("info.connCosts.group.steps.tariff"),
+            partSentence(costs, "PHYSICAL_CONNECTION", "info.connCosts.group.steps.physical"),
+            tf("info.connCosts.group.steps.capacity", {
+                kW: fmt1(costs.basis.contractedCapacity_kW),
+            }),
+            partSentence(costs, "FIXED_CONTRACT", "info.connCosts.group.steps.contract"),
+            partSentence(costs, "TRANSPORT", "info.connCosts.group.steps.transport"),
+            partSentence(costs, "MONTHLY_PEAKS", "info.connCosts.group.steps.peaks"),
+            tf("info.connCosts.group.steps.total", { amount: fmtEur(gto_eur) }),
+        ],
+        note:
+            costs.smallConnectionCount != null && small_eur != null
+                ? tf("info.connCosts.group.steps.small", {
+                      n: fmt0(costs.smallConnectionCount),
+                      amount: fmtEur(small_eur),
+                      total: fmtEur((gto_eur ?? 0) + small_eur),
+                  })
+                : undefined,
+    }
 }

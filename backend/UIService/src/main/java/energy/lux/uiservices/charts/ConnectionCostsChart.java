@@ -6,6 +6,7 @@ import energy.lux.dto.ConnectionCostPart;
 import energy.lux.dto.ConnectionCostPartAmounts;
 import energy.lux.dto.ConnectionCosts;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.J_LoadDurationCurves;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
 import energy.lux.engine.dataclasses.J_ConnectionMetaData;
@@ -84,11 +85,7 @@ public final class ConnectionCostsChart {
      * peak of each month. Transport is counted on what every member takes from the grid itself. These prices
      * are those of the member with the largest contracted capacity.
      */
-    public static ConnectionCosts ofGroup(
-            EnergyModel energyModel,
-            EnergyCoop group,
-            List<GridConnection> members
-    ) {
+    public static ConnectionCosts ofGroup(EnergyModel energyModel, List<GridConnection> members) {
         I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
         if (tariffs == null) {
             return null;
@@ -99,7 +96,7 @@ public final class ConnectionCostsChart {
             return null;
         }
         List<Bill> memberBills = billsOf(energyModel, tariffs, memberResults);
-        Bill bill = groupBillOf(energyModel, tariffs, tariffGroup, group, memberResults, memberBills);
+        Bill bill = groupBillOf(energyModel, tariffs, tariffGroup, memberResults, memberBills);
         List<J_RapidRunData> smallMemberResults = smallMemberResultsOf(members);
         if (smallMemberResults.isEmpty()) {
             return chartOf(bill, null, null, null);
@@ -149,14 +146,6 @@ public final class ConnectionCostsChart {
         );
     }
 
-    public static Double smallMembersTotal_eur(EnergyModel energyModel, List<GridConnection> members) {
-        I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
-        if (tariffs == null) {
-            return null;
-        }
-        return totalOf(addedUp(billsOf(energyModel, tariffs, smallMemberResultsOf(members))));
-    }
-
     private static List<J_RapidRunData> smallMemberResultsOf(List<GridConnection> members) {
         List<GridConnection> smallMembers = new ArrayList<>(members);
         smallMembers.removeAll(largeConnectionsOf(members));
@@ -170,7 +159,7 @@ public final class ConnectionCostsChart {
                     new ConnectionCostPartAmounts(
                             part,
                             Arrays.stream(bill.monthly_eur().get(part)).boxed().toArray(Double[]::new),
-                            currentAmounts == null ? null : CostChartUtil.finiteOrNull(currentAmounts.get(part))
+                            currentAmounts == null ? null : ChartUtil.finiteOrNull(currentAmounts.get(part))
                     )
             );
         }
@@ -179,7 +168,7 @@ public final class ConnectionCostsChart {
                 parts.toArray(new ConnectionCostPartAmounts[0]),
                 bill.basis(),
                 smallConnectionCount,
-                smallConnections_eur == null ? null : CostChartUtil.finiteOrNull(smallConnections_eur)
+                smallConnections_eur == null ? null : ChartUtil.finiteOrNull(smallConnections_eur)
         );
     }
 
@@ -215,41 +204,11 @@ public final class ConnectionCostsChart {
         monthly_eur.put(ConnectionCostPart.TRANSPORT, monthlyTransport_eur);
         monthly_eur.put(ConnectionCostPart.MONTHLY_PEAKS, monthlyPeak_eur);
 
-        if (connection.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
-            // A small connection pays fixed amounts only: there is no capacity, offtake or peak to show.
-            return new Bill(
-                    ConnectionCostBilling.SMALL_CONNECTION,
-                    monthly_eur,
-                    new ConnectionCostBasis(
-                            null,
-                            CostChartUtil.finiteOrNull(connection.getPhysicalCapacity_kW()),
-                            CostChartUtil.finiteOrNull(contractFixed_eurpyr),
-                            null,
-                            null,
-                            null,
-                            null,
-                            null,
-                            null
-                    ),
-                    monthlyOfftake_kWh
-            );
-        }
-        return new Bill(
-                ConnectionCostBilling.LARGE_CONNECTION,
-                monthly_eur,
-                new ConnectionCostBasis(
-                        null,
-                        CostChartUtil.finiteOrNull(connection.getPhysicalCapacity_kW()),
-                        CostChartUtil.finiteOrNull(contractFixed_eurpyr),
-                        CostChartUtil.finiteOrNull(contractCharged_kW),
-                        CostChartUtil.finiteOrNull(contractPrice_eurpkWpyr),
-                        CostChartUtil.finiteOrNull(offtake_kWh),
-                        CostChartUtil.finiteOrNull(transportPrice_eurpkWh),
-                        CostChartUtil.finiteOrNull(summedPeaks_kW),
-                        CostChartUtil.finiteOrNull(peakPrice_eurpkWpmonth)
-                ),
-                monthlyOfftake_kWh
-        );
+        // A small connection pays fixed amounts only: there is no capacity, offtake or peak to show.
+        boolean small = connection.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION;
+        ConnectionCostBilling billing = small ? ConnectionCostBilling.SMALL_CONNECTION : ConnectionCostBilling.LARGE_CONNECTION;
+        ConnectionCostBasis basis = new ConnectionCostBasis(null, ChartUtil.finiteOrNull(connection.getPhysicalCapacity_kW()), ChartUtil.finiteOrNull(contractFixed_eurpyr), small ? null : ChartUtil.finiteOrNull(contractCharged_kW), small ? null : ChartUtil.finiteOrNull(contractPrice_eurpkWpyr), small ? null : ChartUtil.finiteOrNull(offtake_kWh), small ? null : ChartUtil.finiteOrNull(transportPrice_eurpkWh), small ? null : ChartUtil.finiteOrNull(summedPeaks_kW), small ? null : ChartUtil.finiteOrNull(peakPrice_eurpkWpmonth));
+        return new Bill(billing, monthly_eur, basis, monthlyOfftake_kWh);
     }
 
     /**
@@ -260,7 +219,6 @@ public final class ConnectionCostsChart {
             EnergyModel energyModel,
             I_GridOperatorTariffs tariffs,
             J_ConnectionMetaData tariffGroup,
-            EnergyCoop group,
             List<J_RapidRunData> memberResults,
             List<Bill> memberBills
     ) {
@@ -284,7 +242,7 @@ public final class ConnectionCostsChart {
         }
         double contractPrice_eurpkWpyr = tariffs.getContractCapacityPrice_eurpkWpyr(tariffGroup);
         double[] jointBalance_kW = jointBalanceOf(memberResults);
-        double groupContract_kW = group.f_getGroupContractDeliveryCapacity_kW(jointBalance_kW, energyModel.p_timeParameters);
+        double groupContract_kW = EnergyCoop.f_getGroupContractDeliveryCapacity_kW(new J_LoadDurationCurves(jointBalance_kW, energyModel.p_timeParameters), energyModel.p_timeParameters);
         double contract_eur = membersFixed_eurpyr + groupContract_kW * contractPrice_eurpkWpyr;
         monthly_eur.put(ConnectionCostPart.FIXED_CONTRACT, spreadOverMonths(contract_eur));
 
@@ -308,13 +266,13 @@ public final class ConnectionCostsChart {
                 new ConnectionCostBasis(
                         memberBills.size(),
                         null,
-                        CostChartUtil.finiteOrNull(membersFixed_eurpyr),
-                        CostChartUtil.finiteOrNull(groupContract_kW),
-                        CostChartUtil.finiteOrNull(contractPrice_eurpkWpyr),
-                        CostChartUtil.finiteOrNull(LUXMath.sumArray(monthlyOfftake_kWh)),
-                        CostChartUtil.finiteOrNull(transportPrice_eurpkWh),
-                        CostChartUtil.finiteOrNull(LUXMath.sumArray(monthlyPeak_kW)),
-                        CostChartUtil.finiteOrNull(peakPrice_eurpkWpmonth)
+                        ChartUtil.finiteOrNull(membersFixed_eurpyr),
+                        ChartUtil.finiteOrNull(groupContract_kW),
+                        ChartUtil.finiteOrNull(contractPrice_eurpkWpyr),
+                        ChartUtil.finiteOrNull(LUXMath.sumArray(monthlyOfftake_kWh)),
+                        ChartUtil.finiteOrNull(transportPrice_eurpkWh),
+                        ChartUtil.finiteOrNull(LUXMath.sumArray(monthlyPeak_kW)),
+                        ChartUtil.finiteOrNull(peakPrice_eurpkWpmonth)
                 ),
                 monthlyOfftake_kWh
         );
@@ -353,14 +311,7 @@ public final class ConnectionCostsChart {
      * The year amounts of several bills, added up per cost part.
      */
     private static Map<ConnectionCostPart, Double> addedUp(List<Bill> bills) {
-        Map<ConnectionCostPart, Double> sum = new EnumMap<>(ConnectionCostPart.class);
-        for (ConnectionCostPart part : ConnectionCostPart.values()) {
-            sum.put(part, 0.0);
-        }
-        for (Bill bill : bills) {
-            bill.yearAmounts().forEach((part, amount_eur) -> sum.merge(part, amount_eur, Double::sum));
-        }
-        return sum;
+        return cumulativeBillOf(bills).yearAmounts();
     }
 
     /**

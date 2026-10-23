@@ -193,11 +193,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return f_getGroupContractDeliveryCapacity_kW(rapidRunData.getLoadDurationCurves(), timeParameters);
     }
 
-    public double f_getGroupContractDeliveryCapacity_kW(double[] netLoad_kW, J_TimeParameters timeParameters) {
-        return f_getGroupContractDeliveryCapacity_kW(new J_LoadDurationCurves(netLoad_kW, timeParameters), timeParameters);
-    }
-
-    private double f_getGroupContractDeliveryCapacity_kW(J_LoadDurationCurves loadDurationCurves, J_TimeParameters timeParameters) {
+    public static double f_getGroupContractDeliveryCapacity_kW(J_LoadDurationCurves loadDurationCurves, J_TimeParameters timeParameters) {
         DataSet data_netbelastingDuurkromme_kW = loadDurationCurves.ds_loadDurationCurveTotal_kW;
         int arraySize = data_netbelastingDuurkromme_kW.size();
         if (arraySize < 8760 / timeParameters.getTimeStep_h()) {

@@ -20,6 +20,8 @@ export interface InfoText {
     /** Which question this chart answers, and which other view answers the ones it does not. */
     readonly purpose?: string
     readonly read?: string
+    readonly steps?: readonly string[]
+    readonly note?: string
 }
 
 /** The registry's own rows: every one of them IS a row name, and that stays checked. */

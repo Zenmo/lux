@@ -6,6 +6,8 @@
 // "Zie meer". The choice sits with the chart because only the branch that builds a chart's rows knows
 // which of them is its headline — the component never guesses.
 
+import type { InfoText } from "../../chartInfo.js"
+
 export interface KeyFigureRow {
     label: string
     /** Already formatted (fmtMWh / fmt1 / fmtEur / fmtPct) — nothing downstream of this calculates. */
@@ -18,7 +20,7 @@ export interface KeyFigureRow {
     /** Whether that difference is good or bad for the reader. Without it the difference is shown neutrally. */
     deltaTone?: "good" | "bad"
     /** What the figure is made of, already put into words. Shown behind an info icon. */
-    info?: string
+    info?: string | InfoText
     /** Drawn as a card above the graph instead of as a row in the folded list. */
     featured?: boolean
     wide?: boolean

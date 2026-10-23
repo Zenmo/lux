@@ -135,6 +135,9 @@ public class GridOperatorTariffsEnexis_2023 implements I_GridOperatorTariffs {
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 365 * transportCostsVastRecht_smallConnections_eurpday;
     	}
+    	if(getContractCapacityCharged_kW(connectionMetaData) <= 0) {
+    		return 0.0;
+    	}
     	return baseContractCapacityCostsTable_eurpyr.get(getLargeConnectionContractKey(connectionMetaData));
     }
     

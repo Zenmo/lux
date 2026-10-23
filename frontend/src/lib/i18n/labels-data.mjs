@@ -1636,9 +1636,41 @@ export const LABELS = {
         nl: "De kosten in dezelfde situatie wanneer elke aansluiting apart wordt afgerekend, dus zonder GTO. Dit is ook het totaal van de standaardweergave.",
         en: "The costs in the same situation when every connection is charged on its own, so without a GTO. This is also the total of the default view.",
     },
-    "info.connCosts.group.with": {
-        nl: "De GTO-kosten van de grootverbruikaansluitingen, plus wat de kleinverbruikaansluitingen apart betalen als die er zijn.",
-        en: "The GTO costs of the large connections, plus what the small connections pay on their own if there are any.",
+    "info.connCosts.group.steps.intro": {
+        nl: "De netaansluitingskosten van de {members} grootverbruikers worden, als zij een GTO aangaan, als volgt berekend:",
+        en: "The grid connection costs of the {members} large consumers, when they enter into a GTO, are calculated as follows:",
+    },
+    "info.connCosts.group.steps.tariff": {
+        nl: "Tarieven: die van de deelnemer met het hoogste gecontracteerde vermogen.",
+        en: "Tariffs: those of the member with the highest contracted capacity.",
+    },
+    "info.connCosts.group.steps.physical": {
+        nl: "Aansluiting: elke deelnemer betaalt zijn eigen aansluitvergoeding. Samen {amount}.",
+        en: "Connection: every member pays its own connection fee. Together {amount}.",
+    },
+    "info.connCosts.group.steps.capacity": {
+        nl: "Groepsvermogen: afname en teruglevering van alle deelnemers worden per kwartier opgeteld. Het vermogen dat in 35 kwartieren per jaar (8,75 uur) wordt overschreden is het groepsvermogen: {kW} kW.",
+        en: "Group capacity: the offtake and feed-in of all members are added up per quarter-hour. The capacity exceeded in 35 quarter-hours a year (8.75 hours) is the group capacity: {kW} kW.",
+    },
+    "info.connCosts.group.steps.contract": {
+        nl: "Vast contract: de vaste bedragen van de deelnemers, elk in de eigen tariefcategorie ({fixed}), plus {kW} kW × {price} per kW per jaar = {part}. Samen {amount}.",
+        en: "Fixed contract: the fixed amounts of the members, each at its own tariff category ({fixed}), plus {kW} kW × {price} per kW per year = {part}. Together {amount}.",
+    },
+    "info.connCosts.group.steps.transport": {
+        nl: "Transport: wat elke deelnemer zelf van het net afneemt, opgeteld: {kWh} kWh × {price} per kWh = {amount}.",
+        en: "Transport: what every member takes from the grid itself, added up: {kWh} kWh × {price} per kWh = {amount}.",
+    },
+    "info.connCosts.group.steps.peaks": {
+        nl: "Maandpieken: de hoogste gezamenlijke afname van elke maand, opgeteld: {kW} kW × {price} per kW per maand = {amount}.",
+        en: "Monthly peaks: the highest joint offtake of each month, added up: {kW} kW × {price} per kW per month = {amount}.",
+    },
+    "info.connCosts.group.steps.total": {
+        nl: "GTO-kosten: de vier delen samen, {amount}.",
+        en: "GTO costs: the four parts together, {amount}.",
+    },
+    "info.connCosts.group.steps.small": {
+        nl: "Daarbovenop komen de {n} kleinverbruikaansluitingen. Die kunnen niet meedoen aan een GTO en worden apart afgerekend: {amount}. Totaal met GTO: {total}.",
+        en: "On top of that come the {n} small connections. They cannot take part in a GTO and are charged on their own: {amount}. Total with GTO: {total}.",
     },
     "info.connCosts.cumulative": {
         nl: "Elke aansluiting apart afgerekend, opgeteld over de {members} aansluitingen: {amount}.",

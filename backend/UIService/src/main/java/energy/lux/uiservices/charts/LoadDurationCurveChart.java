@@ -41,14 +41,14 @@ public final class LoadDurationCurveChart {
         return netLoadOf(
                 rapidRunData.getLoadDurationCurves(),
                 timeStep_h,
-                connection == null ? null : finiteOrNull(connection.getContractedDeliveryCapacity_kW()),
-                connection == null ? null : finiteOrNull(connection.getContractedFeedinCapacity_kW()),
+                connection == null ? null : ChartUtil.finiteOrNull(connection.getContractedDeliveryCapacity_kW()),
+                connection == null ? null : ChartUtil.finiteOrNull(connection.getContractedFeedinCapacity_kW()),
                 connection == null ? null : connection.getContractedDeliveryCapacityKnown(),
                 connection == null ? null : connection.getContractedFeedinCapacityKnown(),
-                finiteOrNull(rapidRunData.getPeakDelivery_kW()),
-                finiteOrNull(rapidRunData.getPeakFeedin_kW()),
-                finiteOrNull(flexPotential.getFirst()),
-                finiteOrNull(flexPotential.getSecond())
+                ChartUtil.finiteOrNull(rapidRunData.getPeakDelivery_kW()),
+                ChartUtil.finiteOrNull(rapidRunData.getPeakFeedin_kW()),
+                ChartUtil.finiteOrNull(flexPotential.getFirst()),
+                ChartUtil.finiteOrNull(flexPotential.getSecond())
         );
     }
 
@@ -62,7 +62,7 @@ public final class LoadDurationCurveChart {
         if (balance == null) {
             return null;
         }
-        Double capacity_kW = finiteOrNull(gridNode.p_capacity_kW);
+        Double capacity_kW = ChartUtil.finiteOrNull(gridNode.p_capacity_kW);
         return netLoadOf(
                 new J_LoadDurationCurves(balance.getTimeSeries_kW(), timeParameters),
                 timeParameters.getTimeStep_h(),
@@ -70,8 +70,8 @@ public final class LoadDurationCurveChart {
                 capacity_kW,
                 true,
                 true,
-                finiteOrNull(Math.max(0, balance.getMaxPower_kW())),
-                finiteOrNull(Math.max(0, -balance.getMinPower_kW())),
+                ChartUtil.finiteOrNull(Math.max(0, balance.getMaxPower_kW())),
+                ChartUtil.finiteOrNull(Math.max(0, -balance.getMinPower_kW())),
                 null,
                 null
         );
@@ -167,10 +167,10 @@ public final class LoadDurationCurveChart {
         return new LoadDurationCurveChartDto(
                 periodGrouped,
                 drawnCurves,
-                finiteOrNull(peakDelivery_kW),
-                finiteOrNull(peakFeedin_kW),
-                hasDeliveryLimit ? finiteOrNull(peakDelivery_kW / deliveryLimit_kW * 100) : null,
-                hasFeedinLimit ? finiteOrNull(peakFeedin_kW / feedinLimit_kW * 100) : null,
+                ChartUtil.finiteOrNull(peakDelivery_kW),
+                ChartUtil.finiteOrNull(peakFeedin_kW),
+                hasDeliveryLimit ? ChartUtil.finiteOrNull(peakDelivery_kW / deliveryLimit_kW * 100) : null,
+                hasFeedinLimit ? ChartUtil.finiteOrNull(peakFeedin_kW / feedinLimit_kW * 100) : null,
                 hasDeliveryLimit ? stepsOverDeliveryLimit * timeStep_h : null,
                 hasFeedinLimit ? stepsOverFeedinLimit * timeStep_h : null,
                 Math.ceil(longestCurve_h)
@@ -198,8 +198,8 @@ public final class LoadDurationCurveChart {
                 load_kW,
                 (size - 1) * timeStep_h,
                 time_h,
-                finiteOrNull(peakDeliveryOf(sorted_kW)),
-                finiteOrNull(peakFeedinOf(sorted_kW))
+                ChartUtil.finiteOrNull(peakDeliveryOf(sorted_kW)),
+                ChartUtil.finiteOrNull(peakFeedinOf(sorted_kW))
         );
     }
 
@@ -243,9 +243,5 @@ public final class LoadDurationCurveChart {
         throw new IllegalStateException(
                 "grid node " + gridNode.p_gridNodeID + " keeps no balance for carrier " + carrier
         );
-    }
-
-    private static Double finiteOrNull(Double value) {
-        return value != null && Double.isFinite(value) ? value : null;
     }
 }

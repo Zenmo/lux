@@ -28,8 +28,6 @@ public interface I_GridOperatorTariffs {
     public default double getContractCapacityCharged_kW(J_ConnectionMetaData connectionMetaData) {
         if (connectionMetaData.getContractedDeliveryCapacity_kW() > 0) {
             return connectionMetaData.getContractedDeliveryCapacity_kW();
-        } else if (connectionMetaData.getContractedFeedinCapacity_kW() > 0) {
-            return connectionMetaData.getContractedFeedinCapacity_kW();
         }
         return 0.0;
     }

@@ -21,8 +21,12 @@
     // colour per card: the app has a standing rule that colour is never the only carrier, and uniform cards
     // read more quietly behind a graph.
     import type { KeyFigureRow } from "./keyFigures"
+    import type { InfoText } from "../../chartInfo.js"
     import InfoPopover from "../common/InfoPopover.svelte"
     import { t } from "../../i18n/labels"
+
+    const infoOf = (info: string | InfoText): InfoText =>
+        typeof info === "string" ? { what: info } : info
 
     let {
         rows,
@@ -86,7 +90,7 @@
                             <span class="kengetallen__label">{r.label}</span>
                             {#if r.info}<InfoPopover
                                     title={r.label}
-                                    info={{ what: r.info }}
+                                    info={infoOf(r.info)}
                                 />{/if}
                         </span>
                         <span class="kengetallen__value">
@@ -139,7 +143,7 @@
                                 {r.label}
                                 {#if r.info}<InfoPopover
                                         title={r.label}
-                                        info={{ what: r.info }}
+                                        info={infoOf(r.info)}
                                     />{/if}
                             </span>
                             <span class="kengetallen__rowvalue">

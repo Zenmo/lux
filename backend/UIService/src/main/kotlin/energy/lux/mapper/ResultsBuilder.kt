@@ -248,8 +248,8 @@ class ResultsBuilder {
         val rapidRunData = coop.v_rapidRunData
         val costs = groupCostsDto(energyModel, coop, members, comparison)
         val energy = costs.energy ?: return costs
-        val connectionGto = ConnectionCostsChart.ofGroup(energyModel, coop, members)
-        val connectionGto_eurpyr = ConnectionCostsChart.smallMembersTotal_eur(energyModel, members)?.let { (connectionGto?.total?.scenario_eur ?: 0.0) + it }
+        val connectionGto = ConnectionCostsChart.ofGroup(energyModel, members)
+        val connectionGto_eurpyr = connectionGto?.let { (it.total.scenario_eur ?: 0.0) + (it.smallConnections_eur ?: 0.0) }
         return costs.copy(
             connectionGto = connectionGto,
             totalGto = totalCostsDto(energyModel, rapidRunData, connectionGto_eurpyr, energy),

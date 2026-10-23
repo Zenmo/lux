@@ -100,7 +100,7 @@
         fmtEurChange,
     } from "../../format.js"
     import { monthsShort } from "../../charts.js"
-    import { connectionCostInfo } from "../../connectionCostInfo"
+    import { connectionCostInfo, groupContractInfo } from "../../connectionCostInfo"
     import { chartById, chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
     import {
@@ -887,7 +887,7 @@
                         label: t("results.conn.withGto"),
                         value: fmtEur(withGto_eur),
                         unit: t("results.unit.perYear"),
-                        info: t("info.connCosts.group.with"),
+                        info: groupContractInfo(cc),
                         featured: true,
                         centred: true,
                     },

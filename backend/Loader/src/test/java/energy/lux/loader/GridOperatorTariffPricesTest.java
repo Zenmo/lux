@@ -77,12 +77,12 @@ public class GridOperatorTariffPricesTest {
         });
     }
 
-    /** The capacity that is charged is the contracted offtake, or the contracted feed-in when there is no offtake. */
+    /** The capacity that is charged is the contracted offtake, or zero when there is no offtake. */
     @Test
-    void theChargedCapacityIsTheOfftakeOrElseTheFeedIn() {
+    void theChargedCapacityIsTheOfftakeOrElseZero() {
         forEverySheetAndConnection((where, tariffs, connection) -> {
             double offtake_kW = connection.getContractedDeliveryCapacity_kW();
-            double expected_kW = offtake_kW > 0 ? offtake_kW : connection.getContractedFeedinCapacity_kW();
+            double expected_kW = offtake_kW > 0 ? offtake_kW : 0.0;
             assertEquals(expected_kW, tariffs.getContractCapacityCharged_kW(connection), 0.0, where);
         });
     }
