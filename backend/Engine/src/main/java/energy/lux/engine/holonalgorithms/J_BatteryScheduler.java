@@ -8,6 +8,8 @@ import java.util.stream.IntStream;
  * J_BatteryScheduler
  */
 public class J_BatteryScheduler {
+    private static final double stateOfChargeMargin_kWh = 0.001;
+
     protected static class ChargingStep {
         public Integer chargeTimeStep_n;
         public double addedPower_kW;
@@ -152,7 +154,8 @@ public class J_BatteryScheduler {
                             localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n];
                 }
 
-                if (lastDischargePrice_eurpMWh - lastChargePrice_eurpMWh < priceSpreadThreshold_eurpMWh) {
+                if (priceSpread_eurpMWh(battery, lastDischargePrice_eurpMWh, lastChargePrice_eurpMWh)
+                        < priceSpreadThreshold_eurpMWh) {
                     boolean b_hasSOCmax = reachesCeiling(battery, 0, battery.SOC_kWh.length);
                     boolean b_hasSOCmin = reachesFloor(battery, 0, battery.SOC_kWh.length);
 
@@ -333,8 +336,11 @@ public class J_BatteryScheduler {
         }
         if (chargeStep.chargeTimeStep_n == null || dischargeStep.chargeTimeStep_n == null) {
             return new ChargingDischaringStep(null, null, 0.0, 0.0);
-        } else if (localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n]
-                - localMarginalPriceCurveUpwards_eurpMWh[chargeStep.chargeTimeStep_n] < priceSpreadThreshold_eurpMWh) {
+        } else if (priceSpread_eurpMWh(
+                battery,
+                localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n],
+                localMarginalPriceCurveUpwards_eurpMWh[chargeStep.chargeTimeStep_n]
+        ) < priceSpreadThreshold_eurpMWh) {
             return new ChargingDischaringStep(null, null, 0.0, 0.0);
         }
         double internalChargePower_kW = Math.min(
@@ -541,12 +547,21 @@ public class J_BatteryScheduler {
         return room_kWh;
     }
 
+    // Per kWh in the battery, so the losses of charging and of discharging count against the spread.
+    private static double priceSpread_eurpMWh(
+            J_VirtualBattery battery,
+            double dischargePrice_eurpMWh,
+            double chargePrice_eurpMWh
+    ) {
+        return dischargePrice_eurpMWh * battery.etaDischarge_fr - chargePrice_eurpMWh / battery.etaCharge_fr;
+    }
+
     private static boolean isAtCeiling(J_VirtualBattery battery, int timeStep) {
-        return battery.SOC_kWh[timeStep] >= 0.999 * battery.maximumSOC_kWh[timeStep];
+        return battery.SOC_kWh[timeStep] >= battery.maximumSOC_kWh[timeStep] - stateOfChargeMargin_kWh;
     }
 
     private static boolean isAtFloor(J_VirtualBattery battery, int timeStep) {
-        return battery.SOC_kWh[timeStep] <= battery.minimumSOC_kWh[timeStep] + 0.001 * battery.storageCapacity_kWh;
+        return battery.SOC_kWh[timeStep] <= battery.minimumSOC_kWh[timeStep] + stateOfChargeMargin_kWh;
     }
 
     private static boolean reachesCeiling(J_VirtualBattery battery, int start, int end) {
@@ -570,8 +585,8 @@ public class J_BatteryScheduler {
     // The scheduler itself never takes the state of charge out of its bounds if it wasn't yet. If it was it doesn't get worse.
     private static boolean leavesItsBounds(J_VirtualBattery battery) {
         for (int i = 0; i < battery.SOC_kWh.length; i++) {
-            if (battery.SOC_kWh[i] < battery.minimumSOC_kWh[i] - 0.0001 * battery.storageCapacity_kWh
-                    || battery.SOC_kWh[i] > battery.maximumSOC_kWh[i] * 1.00001) {
+            if (battery.SOC_kWh[i] < battery.minimumSOC_kWh[i] - stateOfChargeMargin_kWh
+                    || battery.SOC_kWh[i] > battery.maximumSOC_kWh[i] + stateOfChargeMargin_kWh) {
                 return true;
             }
         }
