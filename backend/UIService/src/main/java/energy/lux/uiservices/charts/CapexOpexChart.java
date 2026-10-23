@@ -56,8 +56,8 @@ public final class CapexOpexChart {
             assets.add(
                     new CapexOpexAsset(
                             asset,
-                            CostChartUtil.finiteOrNull(costs.count()),
-                            CostChartUtil.finiteOrNull(costs.lifetime_yr()),
+                            ChartUtil.finiteOrNull(costs.count()),
+                            ChartUtil.finiteOrNull(costs.lifetime_yr()),
                             costs.investment_eur(),
                             costs.opex_eurpyr(),
                             compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null,
