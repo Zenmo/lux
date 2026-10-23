@@ -176,20 +176,20 @@ public class GCNeighbourhoodBuilder {
 		for (int i = 0; i < numberOfEAPerVehicleType; i++){
 
 			//Create car triptrackers
-			tripTrackersVehiclesEV[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], null, null, timeParameters, timeVariables);
-			//tripTrackersVehiclesHydrogen[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], null, null, timeParameters, timeVariables);
-			tripTrackersVehiclesDiesel[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], null, null, timeParameters, timeVariables);
+			tripTrackersVehiclesEV[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], timeParameters, timeVariables);
+			//tripTrackersVehiclesHydrogen[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], timeParameters, timeVariables);
+			tripTrackersVehiclesDiesel[i] = new J_ActivityTrackerTrips(energyModel.p_householdTripsCsv, vehicleTripsIndexNrs[i], timeParameters, timeVariables);
 
 			//Create van triptrackers
-			tripTrackersVansEV[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, null, null, timeParameters, timeVariables);
-			tripTrackersVansHydrogen[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, null, null, timeParameters, timeVariables);
-			tripTrackersVansDiesel[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, null, null, timeParameters, timeVariables);
+			tripTrackersVansEV[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, timeParameters, timeVariables);
+			tripTrackersVansHydrogen[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, timeParameters, timeVariables);
+			tripTrackersVansDiesel[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, timeParameters, timeVariables);
 
 
 			//Create truck triptrackers
-			tripTrackersTrucksEV[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, null, null, timeParameters, timeVariables);
-			tripTrackersTrucksHydrogen[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, null, null, timeParameters, timeVariables);
-			tripTrackersTrucksDiesel[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, null, null, timeParameters, timeVariables);
+			tripTrackersTrucksEV[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, timeParameters, timeVariables);
+			tripTrackersTrucksHydrogen[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, timeParameters, timeVariables);
+			tripTrackersTrucksDiesel[i] = new J_ActivityTrackerTrips(energyModel.p_truckTripsCsv, i+1, timeParameters, timeVariables);
 
 
 			tripTrackersVehiclesEV[i].setAnnualDistance_km(averageKMperYearCars);
@@ -270,9 +270,6 @@ public class GCNeighbourhoodBuilder {
 				//Create the vehicles
 				J_EAEV EV = new J_EAEV(GC_NBH, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_r, timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTrackers[k]);
 
-				//Connect triptracker with vehicle
-				tripTrackers[k].setVehicle(EV);
-
 			}
 		}
 
@@ -312,9 +309,6 @@ public class GCNeighbourhoodBuilder {
 				//Create the vehicles
 				J_EAFuelVehicle hydrogenVehicle = new J_EAFuelVehicle(GC_NBH, energyConsumption_kWhpkm, timeParameters, vehicleScaling, vehicleType, tripTrackers[k], OL_EnergyCarriers.HYDROGEN, OL_AssetFlowCategories.hydrogenForTransport_kW);
 
-				//Connect triptracker with vehicle
-				tripTrackers[k].setVehicle(hydrogenVehicle);
-
 			}
 		}
 
@@ -349,9 +343,6 @@ public class GCNeighbourhoodBuilder {
 			for (int k = 0; k < numberOfEAPerVehicleType; k++) {
 				//Create the vehicles
 				J_EAFuelVehicle DieselVehicle = new J_EAFuelVehicle(GC_NBH, energyConsumption_kWhpkm, timeParameters, vehicleScaling, vehicleType, tripTrackers[k], OL_EnergyCarriers.PETROLEUM_FUEL, OL_AssetFlowCategories.petroleumFuelForTransport_kW);
-
-				//Connect triptracker with vehicle
-				tripTrackers[k].setVehicle(DieselVehicle);
 
 			}
 		}
