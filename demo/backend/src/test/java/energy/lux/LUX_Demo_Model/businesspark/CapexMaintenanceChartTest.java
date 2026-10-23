@@ -112,7 +112,7 @@ public class CapexMaintenanceChartTest {
     }
 
     @Test
-    void theTickedAssetTypesAreAddedUpOverTwentyYears() {
+    void theTickedAssetTypesAreAddedUp() {
         CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null);
         double investment_eur = 0.0;
         double maintenance_eurpyr = 0.0;
@@ -125,12 +125,12 @@ public class CapexMaintenanceChartTest {
         CapexMaintenanceAmounts together = chart.tickedAssets(ALL_ASSETS);
 
         assertTrue(investment_eur > 0 && maintenance_eurpyr > 0, "the assets of the area cost money");
-        assertEquals(YEARS_OF_ALL_ASSETS, together.getLifetime_yr(), 0.0);
+        assertNull(together.getLifetime_yr());
         assertClose(investment_eur, together.getInvestment().getScenario_eur(), "investment");
         assertClose(maintenance_eurpyr, together.getMaintenancePerYear().getScenario_eur(), "running costs");
         assertClose(costsPerYear_eurpyr, together.getCostsPerYear_eurpyr(), "costs per year");
-        assertClose(costsPerYear_eurpyr * YEARS_OF_ALL_ASSETS, together.getCostsOverLifetime_eur(), "costs over twenty years");
-        assertYears("all assets", together, YEARS_OF_ALL_ASSETS, investment_eur, maintenance_eurpyr);
+        assertNull(together.getCostsOverLifetime_eur());
+        assertEquals(0, together.getYearlyCosts_eur().length);
     }
 
     @Test
@@ -194,23 +194,8 @@ public class CapexMaintenanceChartTest {
                 payback.getReturnOverLifetime_fr(),
                 "return over the lifetime"
         );
-
-        // The two lines of the chart cross where the investment is earned back.
-        Double[] costs_eur = payback.getCumulativeAddedCosts_eur();
-        Double[] savings_eur = payback.getCumulativeSaving_eur();
-        assertEquals(YEARS_OF_ALL_ASSETS + 1, costs_eur.length);
-        assertEquals(YEARS_OF_ALL_ASSETS + 1, savings_eur.length);
-        assertClose(addedInvestment_eur, costs_eur[0], "the costs start at the added investment");
-        assertEquals(0.0, savings_eur[0], 0.0);
-        assertClose(addedInvestment_eur, payback.getYearlyAddedCosts_eur()[0], "the first bar is the added investment");
-        assertClose(addedMaintenance_eurpyr, payback.getYearlyAddedCosts_eur()[1], "every later bar is the extra running costs");
         double paybackTime_yr = payback.getPaybackTime_yr();
         assertTrue(paybackTime_yr > 0 && paybackTime_yr < YEARS_OF_ALL_ASSETS, "earned back within the twenty years: " + paybackTime_yr);
-        int yearBefore = (int) Math.floor(paybackTime_yr);
-        assertTrue(savings_eur[yearBefore] <= costs_eur[yearBefore] * (1 + ROUNDING), "not yet earned back in year " + yearBefore);
-        assertTrue(savings_eur[yearBefore + 1] >= costs_eur[yearBefore + 1] * (1 - ROUNDING), "earned back in year " + (yearBefore + 1));
-        double costsAtPayback_eur = addedInvestment_eur + addedMaintenance_eurpyr * paybackTime_yr;
-        assertClose(costsAtPayback_eur, savingOnEnergyAndConnection_eurpyr * paybackTime_yr, "the lines meet at the payback time");
     }
 
     /** A saving that is too small never earns the investment back. The return then shows the loss. */

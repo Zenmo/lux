@@ -57,6 +57,7 @@
         SHADOW_MAX_SPEED,
     } from "../../map/sunClock.svelte.js"
     import { t, tf, type LabelKey } from "../../i18n/labels"
+    import type { InfoText } from "../../chartInfo.js"
     import { langState } from "../../i18n/lang.svelte"
     import {
         yearBalanceOption,
@@ -79,6 +80,7 @@
         energyCostsOption,
         energyCostVariant,
         capexMaintenanceOption,
+        capexMaintenancePiesOption,
         capexMaintenanceVariant,
         connectionCostsOption,
         gtoComparisonOption,
@@ -98,6 +100,7 @@
         fmt2f,
         fmtEur,
         fmtEurChange,
+        fmtEurPrice,
         fmtPct,
     } from "../../format.js"
     import { monthsShort } from "../../charts.js"
@@ -849,10 +852,40 @@
         if (c === "capexMaintenance" && capexServed.length > 0 && capexAmounts) {
             const perYear = t("results.unit.perYear")
             const years = t("results.unit.year")
+            const total = assetEffective === "Totaal"
+            const asset = capexShown?.assets.find(
+                (candidate) => candidate.asset.name === assetEffective,
+            )
+            const parts = {
+                n: fmt0(assetTypes.length),
+            }
+            const sumOf = (
+                formula: LabelKey,
+                perAsset: number | null | undefined,
+                perKW: number | null | undefined,
+                perKWDecimals: number,
+                amount: number | null | undefined,
+            ): InfoText => {
+                const count = asset?.count
+                const capacity = asset?.capacity_kW
+                if (count == null || capacity == null || perAsset == null || perKW == null) {
+                    return { what: t(formula), note: tf("info.capex.step.total", { amount: fmtEur(amount) }) }
+                }
+                return {
+                    what: t(formula),
+                    note: tf("info.capex.sum", { count: fmt0(count), perAsset: fmtEurPrice(perAsset, 0), capacity: fmt1(capacity), perKW: fmtEurPrice(perKW, perKWDecimals), amount: fmtEur(amount) }),
+                }
+            }
             const rows: KeyFigureRow[] = [
                 {
                     label: t("results.capex.investment"),
                     ...comparedEur(capexAmounts.investment),
+                    info: total
+                        ? tf("info.capex.investment.total", {
+                              ...parts,
+                              amount: fmtEur(capexAmounts.investment.scenario_eur),
+                          })
+                        : sumOf("info.capex.investment.formula", asset?.investmentPerAsset_eur, asset?.investmentPerKW_eurpkW, 0, capexAmounts.investment.scenario_eur),
                     featured: true,
                     centred: true,
                 },
@@ -860,15 +893,25 @@
                     label: t("results.capex.maintenancePerYear"),
                     ...comparedEur(capexAmounts.maintenancePerYear),
                     unit: perYear,
+                    info: total
+                        ? tf("info.capex.maintenance.total", {
+                              ...parts,
+                              amount: fmtEur(capexAmounts.maintenancePerYear.scenario_eur),
+                          })
+                        : sumOf("info.capex.maintenance.formula", asset?.maintenancePerAsset_eurpyr, asset?.maintenancePerKW_eurpkWpyr, 2, capexAmounts.maintenancePerYear.scenario_eur),
                     featured: true,
                     centred: true,
                 },
             ]
-            if (assetEffective === "Totaal") {
+            if (total) {
                 rows.push({
                     label: t("results.capex.costsPerYear"),
                     value: fmtEur(capexAmounts.costsPerYear_eurpyr),
                     unit: perYear,
+                    info: tf("info.capex.costsPerYear.total", {
+                        ...parts,
+                        amount: fmtEur(capexAmounts.costsPerYear_eurpyr),
+                    }),
                 })
                 return rows
             }
@@ -882,6 +925,12 @@
                     label: t("results.capex.costsPerYear"),
                     value: fmtEur(capexAmounts.costsPerYear_eurpyr),
                     unit: perYear,
+                    info: tf("info.capex.costsPerYear.one", {
+                        investment: fmtEur(capexAmounts.investment.scenario_eur),
+                        lifetime: fmt1(capexAmounts.lifetime_yr),
+                        maintenance: fmtEur(capexAmounts.maintenancePerYear.scenario_eur),
+                        amount: fmtEur(capexAmounts.costsPerYear_eurpyr),
+                    }),
                 },
                 {
                     label: t("results.capex.costsOverLifetime"),
@@ -1543,6 +1592,7 @@
     const FIXED_R: Readonly<Record<string, number>> = {
         co2: 0.5,
         capexMaintenance: 0.5,
+        capexPies: 0.75,
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
@@ -1593,7 +1643,7 @@
         if (growSpec.length) {
             return growSpec
         }
-        const key = sel.view === "heatmap" ? "heatmap" : sel.chart
+        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : sel.chart
         const r = FIXED_R[key]
         return r ? [{ key, r, cap: 0.75 }] : []
     })
@@ -1918,6 +1968,22 @@
                     })}
                 </p>
             {/if}
+            <div class="rc-scale">
+                <SegmentedControl
+                    layout="wrap"
+                    size="sm"
+                    ariaLabel={t("results.capex.assetGroup")}
+                    value={assetEffective}
+                    onselect={(v) => (assetSel = v as string)}
+                    options={[...assetTypes, "Totaal"].map((opt) => ({
+                        value: opt,
+                        label:
+                            opt === "Totaal"
+                                ? t("common.total")
+                                : assetName(opt),
+                    }))}
+                />
+            </div>
         {/if}
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
@@ -2513,28 +2579,19 @@
                             onchange={(next) => (capexIncluded = next)}
                             onclose={() => (capexConfigOpen = false)}
                         />
-                        <div class="rc-scale">
-                            <SegmentedControl
-                                layout="wrap"
-                                size="sm"
-                                ariaLabel={t("results.capex.assetGroup")}
-                                value={assetEffective}
-                                onselect={(v) => (assetSel = v as string)}
-                                options={[...assetTypes, "Totaal"].map(
-                                    (opt) => ({
-                                        value: opt,
-                                        label:
-                                            opt === "Totaal"
-                                                ? t("common.total")
-                                                : assetName(opt),
-                                    }),
-                                )}
+                        {#if capexAmounts && assetEffective === "Totaal"}
+                            <ChartPanel
+                                build={() =>
+                                    capexMaintenancePiesOption(
+                                        (capexShown?.assets ?? []).filter(
+                                            (asset) =>
+                                                assetTypes.includes(asset.asset.name),
+                                        ),
+                                    )}
+                                height={chartH("capexPies")}
+                                label={`${t("results.chartTitle.capexMaintenance")} ${t("common.total")}`}
                             />
-                        </div>
-                        {#if capexAmounts}
-                            <p class="rc-note">
-                                {t("results.capex.caption")}
-                            </p>
+                        {:else if capexAmounts}
                             <ChartPanel
                                 build={() =>
                                     capexMaintenanceOption(

@@ -9,6 +9,7 @@ import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
     CapexMaintenance,
+    CapexMaintenanceAsset,
     ConnectionCostPart,
     ConnectionCosts,
     CurrentSituation,
@@ -1779,7 +1780,7 @@ export function capexMaintenanceOption(
             name: t("chart.capex.costsPerYear"),
             type: "bar",
             data: perYear(yearlyCosts_eur),
-            itemStyle: { color: costColor, decal: decal(0) },
+            itemStyle: { color: costColor },
             barMaxWidth: 14,
         },
         {
@@ -1839,6 +1840,103 @@ export function capexMaintenanceOption(
     }
 }
 
+export function capexMaintenancePiesOption(
+    assets: readonly CapexMaintenanceAsset[],
+) {
+    const sliceOf = (asset: CapexMaintenanceAsset, value: number, index: number) => ({
+        name: assetName(asset.asset.name),
+        value: Math.round(value),
+        itemStyle: { color: cssVar(`--dv-qual-${(index % 8) + 1}`) },
+    })
+    const investment = assets
+        .map((asset, index) => sliceOf(asset, asset.investment_eur, index))
+        .filter((slice) => slice.value > 0)
+    const maintenance = assets
+        .map((asset, index) => sliceOf(asset, asset.maintenancePerYear_eurpyr, index))
+        .filter((slice) => slice.value > 0)
+    const shares = (data: typeof investment, unit: string) => {
+        const sum = data.reduce((total, slice) => total + slice.value, 0)
+        const pct = new Map<string, string>()
+        for (const slice of data) {
+            const share = sum > 0 ? (slice.value / sum) * 100 : 0
+            const amount = `€ ${slice.value.toLocaleString("nl-NL")}${unit}`
+            pct.set(slice.name, `${share > 0 && share < 1 ? "<1%" : `${Math.round(share)}%`} · ${amount}`)
+        }
+        return pct
+    }
+    const { legend, height } = bottomLegend([investment.map((slice) => slice.name), maintenance.map((slice) => slice.name)], 16)
+    const columnShares = [shares(investment, ""), shares(maintenance, ` ${t("results.unit.perYear")}`)]
+    const legends = legend.map((column, i) => ({
+        ...column,
+        formatter: (name: string) => `${name}  ${columnShares[i].get(name) ?? ""}`,
+    }))
+    const pie = (
+        side: "left" | "right",
+        data: typeof investment,
+        tooltipKey: LabelKey,
+    ) => ({
+        type: "pie",
+        left: side === "left" ? 0 : "50%",
+        right: side === "left" ? "50%" : 0,
+        top: 28,
+        bottom: height + 16,
+        radius: ["45%", "85%"],
+        center: ["50%", "50%"],
+        label: { show: false },
+        labelLine: { show: false },
+        itemStyle: {
+            borderColor: cssVar("--lux-surface"),
+            borderWidth: 1.5,
+        },
+        tooltip: {
+            formatter: (point: {
+                name?: string
+                value?: number
+                percent?: number
+            }) =>
+                tf(tooltipKey, {
+                    name: point.name ?? "",
+                    value: (point.value ?? 0).toLocaleString("nl-NL"),
+                    pct: point.percent ?? 0,
+                }),
+        },
+        data,
+    })
+    const heading = (left: string, text: string) => ({
+        text,
+        left,
+        top: 0,
+        textAlign: "center",
+        textStyle: {
+            color: cssVar("--lux-text"),
+            fontSize: chartFontSize(),
+            fontWeight: 600,
+        },
+    })
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        title: [
+            heading("25%", t("results.capex.investment")),
+            heading("75%", t("results.capex.maintenancePerYear")),
+        ],
+        tooltip: {
+            trigger: "item",
+            backgroundColor: cssVar("--lux-overlay"),
+            borderColor: cssVar("--lux-border-strong"),
+            textStyle: {
+                color: cssVar("--lux-text"),
+                fontSize: chartFontSize(),
+            },
+        },
+        legend: legends,
+        series: [
+            pie("left", investment, "chart.capex.investmentTooltip"),
+            pie("right", maintenance, "chart.pie.tooltip"),
+        ],
+    }
+}
+
 /** The twelve months of one cost part of the connection costs, as served. */
 function connectionCostMonths(
     connectionCosts: ConnectionCosts | undefined | null,
@@ -1876,12 +1974,12 @@ export function connectionCostsOption(
     const peak = connectionCostMonths(connectionCosts, "MONTHLY_PEAKS")
     const eur = (value: number) =>
         `€ ${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`
-    const bar = (name: string, data: number[], token: string, i: number) => ({
+    const bar = (name: string, data: number[], token: string) => ({
         name,
         type: "bar",
         stack: "kosten",
         data: data.map((value) => Math.round(value * 100) / 100),
-        itemStyle: { color: cssVar(token), decal: decal(i) },
+        itemStyle: { color: cssVar(token) },
         barMaxWidth: 22,
     })
     const names = {
@@ -1920,10 +2018,10 @@ export function connectionCostsOption(
             },
         },
         series: [
-            bar(names.phys, phys, "--dv-cat-2", 0),
-            bar(names.contract, contract, "--dv-cap", 1),
-            bar(names.transport, transport, "--dv-cat-4", 2),
-            bar(names.peak, peak, "--dv-cat-1", 3),
+            bar(names.phys, phys, "--dv-cat-2"),
+            bar(names.contract, contract, "--dv-cap"),
+            bar(names.transport, transport, "--dv-cat-4"),
+            bar(names.peak, peak, "--dv-cat-1"),
         ],
     }
 }
@@ -1945,11 +2043,11 @@ export function gtoComparisonOption(
     const withoutGto = monthlyTotal(cumulative)
     const eur = (value: number) =>
         `€ ${value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`
-    const bar = (name: string, data: number[], token: string, i: number) => ({
+    const bar = (name: string, data: number[], token: string) => ({
         name,
         type: "bar",
         data: data.map((value) => Math.round(value * 100) / 100),
-        itemStyle: { color: cssVar(token), decal: decal(i) },
+        itemStyle: { color: cssVar(token) },
         barMaxWidth: 14,
     })
     const withGtoName = t("results.conn.withGto")
@@ -1984,8 +2082,8 @@ export function gtoComparisonOption(
             },
         },
         series: [
-            bar(withGtoName, withGto, "--dv-cat-1", 0),
-            bar(withoutGtoName, withoutGto, "--dv-cat-6", 1),
+            bar(withGtoName, withGto, "--dv-cat-1"),
+            bar(withoutGtoName, withoutGto, "--dv-cat-6"),
         ],
     }
 }

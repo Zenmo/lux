@@ -803,7 +803,7 @@ enum class CapexMaintenanceAssetType {
 }
 
 /**
- * The amounts of one asset type over its own lifetime, or of several over twenty years. Not sent: the CAPEX
+ * The amounts of one asset type over its own lifetime, or of several together. Not sent: the CAPEX
  * and maintenance type makes it.
  */
 @JsExport
@@ -854,15 +854,6 @@ class CapexMaintenancePayback(
         } else {
             null
         }
-
-    val yearlyAddedCosts_eur: Array<Double>
-        get() = costsPerYearOf(YEARS_OF_ALL_ASSETS, addedInvestment_eur, addedMaintenancePerYear_eurpyr)
-
-    val cumulativeAddedCosts_eur: Array<Double>
-        get() = addedUp(yearlyAddedCosts_eur)
-
-    val cumulativeSaving_eur: Array<Double>
-        get() = addedUp(costsPerYearOf(YEARS_OF_ALL_ASSETS, 0.0, savingOnEnergyAndConnection_eurpyr))
 }
 
 @JsExport
@@ -875,6 +866,11 @@ data class CapexMaintenanceAsset(
     val maintenancePerYear_eurpyr: Double = 0.0,
     val currentSituationInvestment_eur: Double? = null,
     val currentSituationMaintenancePerYear_eurpyr: Double? = null,
+    val capacity_kW: Double? = null,
+    val investmentPerAsset_eur: Double? = null,
+    val investmentPerKW_eurpkW: Double? = null,
+    val maintenancePerAsset_eurpyr: Double? = null,
+    val maintenancePerKW_eurpkWpyr: Double? = null,
 ) {
     /** The costs of a year with the investment spread over the lifetime. */
     val costsPerYear_eurpyr: Double?
@@ -893,6 +889,10 @@ data class CapexMaintenanceAsset(
         maintenancePerYear_eurpyr = maintenancePerYear_eurpyr * (1 + vat_fr),
         currentSituationInvestment_eur = currentSituationInvestment_eur?.let { it * (1 + vat_fr) },
         currentSituationMaintenancePerYear_eurpyr = currentSituationMaintenancePerYear_eurpyr?.let { it * (1 + vat_fr) },
+        investmentPerAsset_eur = investmentPerAsset_eur?.let { it * (1 + vat_fr) },
+        investmentPerKW_eurpkW = investmentPerKW_eurpkW?.let { it * (1 + vat_fr) },
+        maintenancePerAsset_eurpyr = maintenancePerAsset_eurpyr?.let { it * (1 + vat_fr) },
+        maintenancePerKW_eurpkWpyr = maintenancePerKW_eurpkWpyr?.let { it * (1 + vat_fr) },
     )
 }
 
@@ -908,12 +908,12 @@ data class CapexMaintenance(
     fun variant(vat: EnergyCostVat): CapexMaintenance =
         if (vat == EnergyCostVat.INCLUDING_VAT) CapexMaintenance(assets.map { it.withVat(vat_fr) }.toTypedArray(), vat_fr) else this
 
-    /** The ticked asset types together, over twenty years, so asset types with different lifetimes add up. */
+    /** The ticked asset types together. They have no lifetime in common, so the amounts over a lifetime stay empty. */
     fun tickedAssets(ticked: Array<CapexMaintenanceAssetType>): CapexMaintenanceAmounts {
         val chosen = assets.filter { ticked.contains(it.asset) }
         val compared = assets.any { it.currentSituationInvestment_eur != null }
         return CapexMaintenanceAmounts(
-            YEARS_OF_ALL_ASSETS,
+            null,
             ComparedAmount(
                 chosen.sumOf { it.investment_eur },
                 if (compared) chosen.sumOf { it.currentSituationInvestment_eur ?: 0.0 } else null,
@@ -929,7 +929,7 @@ data class CapexMaintenance(
     }
 }
 
-/** The years the ticked asset types together are looked at, so asset types with different lifetimes add up. */
+/** The years the return over the lifetime of all asset types together is looked at. */
 private const val YEARS_OF_ALL_ASSETS = 20.0
 
 /** The costs of every year: the investment at the start, and the same amount in each year after it. */

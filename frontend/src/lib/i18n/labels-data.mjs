@@ -1577,8 +1577,40 @@ export const LABELS = {
         en: "Use this chart to see what the assets in the scenario cost to buy and to maintain. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
     },
     "info.capexMaintenance.read": {
-        nl: "De tegels tonen de investering en het jaarlijkse onderhoud. Voor één asset-type staan onder Zie meer de levensduur en de kosten per jaar met de investering verdeeld over de levensduur; voor Totaal staan daar alleen de kosten per jaar. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Kies boven de grafiek of de bedragen zonder of met btw zijn. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. De grafiek toont per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna het onderhoud. Voor Totaal is dat 20 jaar, voor één asset-type zijn levensduur. Er wordt in die jaren niets opnieuw gekocht. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the investment and the yearly maintenance. For one asset type, 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime; for Total, it shows only the costs per year. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Choose above the chart whether the amounts are without or with VAT. Where the model keeps a current situation, it stands below with the difference. The chart shows the costs per year as bars and added up as a line: the investment in year 0, the maintenance after it. For Total that is 20 years, for one asset type its lifetime. Nothing is bought again within those years. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de investering en het jaarlijkse onderhoud. Voor één asset-type staan onder Zie meer de levensduur en de kosten per jaar met de investering verdeeld over de levensduur; voor Totaal staan daar alleen de kosten per jaar. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Kies boven de grafiek of de bedragen zonder of met btw zijn. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. Voor één asset-type toont de grafiek per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna het onderhoud, over zijn levensduur. Voor Totaal tonen twee cirkels het aandeel van elk aangevinkt asset-type in de investering en in het jaarlijkse onderhoud. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the investment and the yearly maintenance. For one asset type, 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime; for Total, it shows only the costs per year. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Choose above the chart whether the amounts are without or with VAT. Where the model keeps a current situation, it stands below with the difference. For one asset type the chart shows the costs per year as bars and added up as a line: the investment in year 0, the maintenance after it, over its lifetime. For Total, two pies show the share of each ticked asset type in the investment and in the yearly maintenance. The export button saves the image or the raw data.",
+    },
+    "info.capex.investment.formula": {
+        nl: "Investering = aantal assets van dit type × vaste prijs per asset + totaal gecombineerd vermogen in kW × prijs per kW.",
+        en: "Investment = number of assets of this type × fixed price per asset + total combined capacity in kW × price per kW.",
+    },
+    "info.capex.maintenance.formula": {
+        nl: "Onderhoud per jaar = aantal assets van dit type × vaste onderhoudsprijs per asset + totaal gecombineerd vermogen in kW × onderhoudsprijs per kW.",
+        en: "Maintenance per year = number of assets of this type × fixed maintenance price per asset + total combined capacity in kW × maintenance price per kW.",
+    },
+    "info.capex.sum": {
+        nl: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
+        en: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
+    },
+    "info.capex.step.total": {
+        nl: "Samen: {amount}",
+        en: "Together: {amount}",
+    },
+    "info.capex.costsPerYear.one": {
+        nl: "De investering verdeeld over de levensduur, plus het onderhoud per jaar: {investment} / {lifetime} jaar + {maintenance} = {amount} per jaar.",
+        en: "The investment spread over the lifetime, plus the maintenance per year: {investment} / {lifetime} years + {maintenance} = {amount} per year.",
+    },
+    "info.capex.investment.total": {
+        nl: "De investering van elk van de {n} geselecteerde asset-types, opgeteld: {amount}.",
+        en: "The investment of each of the {n} selected asset types, added up: {amount}.",
+    },
+    "info.capex.maintenance.total": {
+        nl: "Het jaarlijkse onderhoud van elk van de {n} geselecteerde asset-types, opgeteld: {amount} per jaar.",
+        en: "The yearly maintenance of each of the {n} selected asset types, added up: {amount} per year.",
+    },
+    "info.capex.costsPerYear.total": {
+        nl: "Per asset-type de investering verdeeld over de eigen levensduur plus het onderhoud per jaar, opgeteld over de {n} geselecteerde asset-types: {amount} per jaar.",
+        en: "Per asset type the investment spread over its own lifetime plus the maintenance per year, added up over the {n} selected asset types: {amount} per year.",
     },
     "info.capex.payback": {
         nl: "De extra investering gedeeld door de besparing per jaar: {investment} / {saving} = {years} jaar.",
@@ -2299,6 +2331,10 @@ export const LABELS = {
         nl: "Kosten opgeteld",
         en: "Costs added up",
     },
+    "chart.capex.investmentTooltip": {
+        nl: "{name}: € {value} ({pct}%)",
+        en: "{name}: € {value} ({pct}%)",
+    },
     "chart.connCosts.physical": {
         nl: "Fysieke aansluitings kosten",
         en: "Physical connection costs",
@@ -2883,10 +2919,6 @@ export const LABELS = {
     "results.capex.costsOverLifetime": {
         nl: "CAPEX & Onderhoud over de levensduur",
         en: "CAPEX & Maintenance over the lifetime",
-    },
-    "results.capex.caption": {
-        nl: "Per jaar: de investering in jaar 0 en daarna de jaarlijkse kosten (staven), en alles bij elkaar opgeteld (lijn).",
-        en: "Per year: the investment in year 0 and the yearly costs after it (bars), and all of it added up (line).",
     },
     "results.capex.lifetime": {
         nl: "Geschatte levensduur",

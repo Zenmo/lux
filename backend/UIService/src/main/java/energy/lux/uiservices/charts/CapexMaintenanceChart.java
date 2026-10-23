@@ -23,7 +23,7 @@ public final class CapexMaintenanceChart {
     /**
      * What one asset type costs: to buy, and per year to keep running.
      */
-    private record AssetCosts(double count, double lifetime_yr, double investment_eur, double maintenance_eurpyr) {
+    private record AssetCosts(double count, double capacity_kW, double lifetime_yr, double investment_eur, double maintenance_eurpyr) {
     }
 
     /**
@@ -46,20 +46,12 @@ public final class CapexMaintenanceChart {
                 continue;
             }
             if (costs == null) {
-                costs = new AssetCosts(0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
+                costs = new AssetCosts(0.0, 0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
             }
+            OL_EnergyAssetType assetType = engineTypeOf(asset);
+            J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
             // An asset type the current situation does not have costs nothing there.
-            assets.add(
-                    new CapexMaintenanceAsset(
-                            asset,
-                            ChartUtil.finiteOrNull(costs.count()),
-                            ChartUtil.finiteOrNull(costs.lifetime_yr()),
-                            costs.investment_eur(),
-                            costs.maintenance_eurpyr(),
-                            compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null,
-                            compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null
-                    )
-            );
+            assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType))));
         }
         return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.avgc_data.economicAVGC().getVAT_CAPEXAndMaintenance_fr());
     }
@@ -80,16 +72,9 @@ public final class CapexMaintenanceChart {
         double capacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
         double lifetime_yr = economicData.getAvgAssetLifeTime_yr(assetType);
         if (count <= 0.0) {
-            return new AssetCosts(count, lifetime_yr, 0.0, 0.0);
+            return new AssetCosts(count, capacity_kW, lifetime_yr, 0.0, 0.0);
         }
-        return new AssetCosts(
-                count,
-                lifetime_yr,
-                capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
-                        + count * economicData.getAvgAssetBaseCAPEX_eur(assetType),
-                capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType)
-                        + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)
-        );
+        return new AssetCosts(count, capacity_kW, lifetime_yr, capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType), capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType));
     }
 
     /**
