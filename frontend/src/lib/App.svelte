@@ -31,41 +31,23 @@
     } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
-        type AssetDataResponse,
-        type BuildingAssetData,
-        type BuildingSummary,
         type CapacitySharingPostResponse,
         type CustomGcResponse,
         type Dataset,
-        type GeoConnection,
-        type GeoResponse,
-        type GridNodeSummary,
     } from "lux-shared"
     import { client } from "./client.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
-    import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
     import { t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
-    import {
-        type MapOverlay,
-        bucketsFor,
-        bucketOf,
-        overlayDef,
-        loadedOverlays,
-        resolveBuildingOverlays,
-        ordinalOf,
-        isCategorical,
-    } from "./overlays"
-    import type { MapLayerId } from "./mapLayers"
+    import { loadedOverlays, resolveBuildingOverlays } from "./overlays"
     import { setLuxContext } from "./luxContext"
     import {
         resolveOption,
         type LuxRenderOptions,
         type OptionContext,
     } from "./render-options"
-    import { assetConnectionsOf } from "./map/assetTypes"
     import type { ResultsView } from "./resultsUi"
     import {
         registerMapClickHandler,
@@ -127,12 +109,6 @@
         { value: "2d", label: "2D" },
         { value: "3dplus", label: "3D" },
     ]
-    // 'kaart' resolves to the theme's dark/light basemap (see resolvedBasemap); the aerial photo is a fixed
-    // choice alongside it. PDOK grey ('grijs') is a valid, fully working basemap (tile source in MapView,
-    // attribution in the label table) that simply has no button in the picker — reachable only by setting
-    // the `lux-basemap` localStorage key directly. BASEMAP_VALUES is what the app accepts; `basemaps` below
-    // is only what the picker shows, which is why the two lists differ on purpose.
-    const BASEMAP_VALUES = ["kaart", "grijs", "luchtfoto"]
     const basemaps = $derived([
         { value: "kaart", label: t("app.basemap.map") },
         { value: "luchtfoto", label: t("app.basemap.aerial") },
@@ -183,80 +159,15 @@
             error = errText(err)
             loading = false
         })
-    let viewDim = $state<"2d" | "3dplus">("2d") // '3d' still exists in MapView but has no button — see `dims`
-    /** What the picker holds: 'kaart' follows the theme, the other three are fixed. `grijs` is only
-     *  reachable through the `lux-basemap` localStorage key. */
-    type BasemapChoice = "kaart" | "grijs" | "luchtfoto"
-    /** What the map accepts — 'kaart' resolved to the theme's own dark/light. */
-    type ResolvedBasemap = "dark" | "light" | "grijs" | "luchtfoto"
-    // Basemap: remembered across reloads, otherwise the theme default (dark/light).
-    function initBasemap(): BasemapChoice {
-        try {
-            const saved = localStorage.getItem("lux-basemap")
-            if (saved !== null && BASEMAP_VALUES.includes(saved)) {
-                return saved as BasemapChoice
-            }
-        } catch {
-            /* ignore */
-        }
-        return "kaart"
-    }
-    let basemap: BasemapChoice = $state(initBasemap())
-    // What the map actually gets: 'kaart' resolves to dark/light by theme; PDOK grey and the aerial photo
-    // are fixed choices (grey reachable only via the `lux-basemap` localStorage key — see BASEMAP_VALUES).
-    const resolvedBasemap = $derived<ResolvedBasemap>(
-        basemap === "kaart"
-            ? themeState.current === "light"
-                ? "light"
-                : "dark"
-            : basemap,
-    )
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
-    let geo = $state<GeoResponse | null>(null) // grid topology for the map
-    // What is installed on each building and connection (GET /asset-data) — see the $effect near
-    // `assetConnections` below, which reads it again whenever the map data is read again.
-    let assetData = $state<AssetDataResponse | null>(null)
-    // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
-    // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
-    // CUSTOM comes from `/asset-data`. The file is deleted, not just unhooked.)
-    let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
-    let congestie = $state<any>(null) // grid congestion (national capacity map), feeder-area choropleth
-    let congMode = $state<"afname" | "opwek">("afname") // offtake | feed-in
-    let storingen = $state<any>(null) // grid outages (Liander iStoringen, PC4, rolling 12mo)
-    let feeders = $state<any>(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
-    // Which map layers are switched on, by id. One record rather than a flag each, so the strip can toggle a
-    // layer it only knows by id.
-    let layerOn = $state<Record<MapLayerId, boolean>>({
-        net: true,
-        congestion: false,
-        chargers: false,
-        outages: false,
-        feeders: false,
-    })
-    let feederLevel = $state<"LV" | "MS" | "HV">("LV") // which level to show
     let loading = $state(true)
     let error = $state<string | null>(null)
 
     const topState: TopState = new TopState({
         getDataset: () => dataset,
-        getGeo: () => geo,
-        onGeoUpdated: (freshGeo) => {
-            geo = freshGeo
-        },
-        getEngineBuildingOf: () => engineBuildingOf,
-        getRingNodeIds: () => ringNodeIds,
-        ringOfConn: (connectionId) => ringOfConn(connectionId),
-        ringOfNode: (nodeId) => ringOfNode(nodeId),
-        getInstalledPVOfConnection: () => installedPV.ofConnection,
         getEHubPhase: () => ehubState.phase,
-        clickedConnIds: (click) => clickedConnIds(click),
-        getMapOverlay: () => mapOverlay as MapOverlay,
-        canSelectGridNeighboursOverlay: () =>
-            overlaySlots.some(
-                (slot) => slot.def.id === "GRID_NEIGHBOURS" && slot.enabled,
-            ),
-        selectOverlay: (overlay) => selectOverlay(overlay),
+        getOverlaySlots: () => overlaySlots,
         onRereadCustomGcSettings: () => {
             rereadCustomGcSettings()
         },
@@ -352,7 +263,7 @@
             topState.scope.selectBuilding(
                 {
                     ...click.building,
-                    connIds: clickedConnIds(click),
+                    connIds: topState.map.clickedConnIds(click),
                 },
                 topState.results.gcIds,
             )
@@ -378,405 +289,25 @@
     const onMapBackground = (lngLat?: { lng: number; lat: number } | null) =>
         dispatchMapClick({ lngLat: lngLat ?? { lng: 0, lat: 0 } })
 
-    // The drawer at the bottom of the map holds the layers and the legend. It starts folded in; its two
-    // tabs fold one of them out and in.
-    let mapDrawerOpen = $state<"layers" | "legend" | null>(null)
-
-    // Map overlays (colour-coded layers)
-    let mapOverlay = $state<string>("DEFAULT")
     // Which overlays this project offers, and so which get a button in the picker.
     const activeOverlayTypes = $derived(
         resolveBuildingOverlays(resolveOption(buildingOverlays, optionContext)),
     )
-    /** offtake / feed-in / both — the same union MapLayersControl declares. */
-    type CongestionDirection = "afname" | "teruglevering" | "beide"
-    let congestionDirection = $state<CongestionDirection>("afname")
-    let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
-
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
-    // Radio semantics (no deselect on re-click); refuses anything the project doesn't serve.
-    function selectOverlay(id: MapOverlay) {
-        if (id === mapOverlay) {
-            return
-        }
-        const def = overlayDef(id)
-        if (!def.served) {
-            return
-        }
-        // Guards against picking an overlay this project doesn't serve even via a call that bypasses the
-        // strip (shared state, a future shortcut) — there is no button for it either way.
-        if (!overlaySlots.some((slot) => slot.def.id === id)) {
-            return
-        }
-        if (def.requiresResults && !topState.results.resultsReady) {
-            overlayBlocked = t("map.overlay.needsYearRun")
-            mapOverlay = "DEFAULT"
-            return
-        }
-        overlayBlocked = null
-        mapOverlay = id
-    }
-    // A dataset switch — or a catalog that arrives after the first paint with a different overlay list —
-    // can make the active overlay invalid. Same fallback, no message.
+
     $effect(() => {
-        const stillValid = overlaySlots.some(
-            (slot) =>
-                slot.def.id === mapOverlay
-                && slot.enabled
-                && (!slot.def.requiresResults || topState.results.resultsReady),
-        )
-        if (mapOverlay !== "DEFAULT" && !stillValid) {
-            mapOverlay = "DEFAULT"
-        }
+        topState.map.ensureValidOverlay()
     })
 
-    // Building-to-connection links come from the engine (`/geo.buildings[].gridConnectionIds`); two lookup
-    // shapes of the same data, both fed only by `/geo`.
-    const engineBuildingOf = $derived.by(() => {
-        const connToBuilding = new Map<string, string>()
-        for (const building of geo?.buildingsArray ?? []) {
-            for (const id of building.gridConnectionIdsArray) {
-                connToBuilding.set(String(id), String(building.id))
-            }
-        }
-        return connToBuilding
-    })
-    const engineBuildingConns = $derived.by(() => {
-        const buildingToConns = new Map<string, string[]>()
-        for (const building of geo?.buildingsArray ?? []) {
-            buildingToConns.set(
-                String(building.id),
-                building.gridConnectionIdsArray.map(String),
-            )
-        }
-        return buildingToConns
-    })
-    // The connections the model holds right now. The map is read again after every change, so it knows a
-    // connection before the year has been run for it; the results rows above only follow after a run.
-    const mapConns = $derived.by(() => {
-        const byId = new Map<string, GeoConnection>()
-        for (const conn of geo?.connectionsArray ?? []) {
-            byId.set(String(conn.id), conn)
-        }
-        return byId
-    })
-    const isCustomAsset = (gcId: string | null | undefined) =>
-        !!gcId && mapConns.get(gcId)?.custom === true
-    const hasCustomGcs = $derived(
-        (geo?.connectionsArray ?? []).some((conn) => conn.custom),
-    )
-    // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
-    // and the loop filter agree on that.
-    const MV_RING_TYPE = "SUBMV"
-    /** Every MS ring the map draws, in the grid-node structure's own order. */
-    const ringNodeIds = $derived(
-        (geo?.gridNodesArray ?? [])
-            .filter((node) => node.type === MV_RING_TYPE)
-            .map((node) => String(node.id)),
-    )
-    /** The ring each connection and grid node hangs under, as the server works it out. */
-    const gridLoops = $derived.by(() => {
-        const ofConnection = new Map<string, string>()
-        for (const connection of assetData?.gridConnectionsArray ?? []) {
-            if (connection.gridLoopId) {
-                ofConnection.set(String(connection.id), connection.gridLoopId)
-            }
-        }
-        const ofNode = new Map<string, string>()
-        for (const node of assetData?.gridNodesArray ?? []) {
-            if (node.gridLoopId) {
-                ofNode.set(String(node.id), node.gridLoopId)
-            }
-        }
-        return { ofConnection, ofNode }
-    })
-    /** A grid node's MV ring: the node itself if it's SUBMV, otherwise the first SUBMV above it. */
-    function ringOfNode(nodeId: string | null) {
-        return nodeId ? (gridLoops.ofNode.get(nodeId) ?? null) : null
-    }
-    /** A connection's MV ring: that of the transformer it hangs from, null when it hangs under none. */
-    function ringOfConn(gcId: string) {
-        return gridLoops.ofConnection.get(gcId) ?? null
-    }
-    // A load as a share of the capacity, in the chosen direction (offtake / feed-in / both), as the server
-    // works it out for a transformer and for a building.
-    function loadOf(
-        row: GridNodeSummary | BuildingSummary,
-        dir: CongestionDirection,
-    ) {
-        return dir === "afname"
-            ? row.offtakeLoad_fr
-            : dir === "teruglevering"
-              ? row.feedinLoad_fr
-              : row.load_fr
-    }
-
-    /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
-    const assetConnections = $derived(assetConnectionsOf(geo))
-
-    // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
-    // asset. So it is read again every time the map data is.
     $effect(() => {
-        if (!geo) {
-            assetData = null
-            return
-        }
-        let cancelled = false
-        client
-            .fetchAssetData(untrack(() => dataset))
-            .then((fresh) => {
-                if (!cancelled) {
-                    assetData = fresh
-                }
-            })
-            .catch((err) => {
-                if (!cancelled) {
-                    console.error("[asset-data] read failed", err)
-                }
-            })
-        return () => {
-            cancelled = true
-        }
-    })
-    /** Installed PV in kW, per building and per connection. */
-    const installedPV = $derived.by(() => {
-        const ofBuilding = new Map<string, number>()
-        for (const building of assetData?.buildingsArray ?? []) {
-            ofBuilding.set(String(building.id), building.installedPVPower_kW)
-        }
-        const ofConnection = new Map<string, number>()
-        for (const connection of assetData?.gridConnectionsArray ?? []) {
-            ofConnection.set(
-                String(connection.id),
-                connection.installedPVPower_kW,
-            )
-        }
-        return { ofBuilding, ofConnection }
-    })
-
-    // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
-    // layers that apply to assets) and which ranks exist. The figures come from the server: the year figures
-    // with the results, the rest with what is installed. This block only puts each figure in its class; the
-    // class boundaries come from lib/overlays.ts and the colours from lib/map/overlayPalette.ts.
-    const overlayPaint = $derived.by(() => {
-        const id = mapOverlay
-        // DEFAULT carries no value, so no ranks: it colours each building by its type.
-        if (id === "DEFAULT") {
-            const buildingTypes: Record<string, string> = {}
-            for (const building of assetData?.buildingsArray ?? []) {
-                if (building.buildingType) {
-                    buildingTypes[String(building.id)] =
-                        building.buildingType.name
-                }
-            }
-            return {
-                id,
-                ranks: {},
-                rankList: [],
-                nodeRanks: {},
-                buildingTypes,
-            }
-        }
-        // ranks = per building, nodeRanks = per transformer node, assetRanks = per loose asset.
-        const ranks: Record<string, number> = {},
-            ranksInUse = new Set<number>(),
-            nodeRanks: Record<string, number> = {},
-            assetRanks: Record<string, number> = {}
-
-        if (id === "GRID_NEIGHBOURS") {
-            // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
-            // iteration order, so a ring keeps its rank as buildings come and go. Empty rings still get a
-            // rank, since their node and transformers still colour on the map.
-            const ringIds = [...ringNodeIds].sort((idA, idB) =>
-                String(idA).localeCompare(String(idB), "en", { numeric: true }),
-            )
-            const rankByRing = new Map<string, number>(
-                ringIds.map((rid, index) => [rid, index + 1]),
-            )
-            for (const rank of rankByRing.values()) {
-                ranksInUse.add(rank)
-            }
-            // No ring => no rank; the map paints it as unknown and the legend counts it there.
-            const rankOfRing = (ring: string | null | undefined) =>
-                ring ? rankByRing.get(ring) : undefined
-            for (const building of assetData?.buildingsArray ?? []) {
-                const rank = rankOfRing(building.gridLoopId)
-                if (rank) {
-                    ranks[String(building.id)] = rank
-                }
-            }
-            // A ring and every transformer under it share the ring's colour, so the whole chain is visible.
-            for (const node of geo?.gridNodesArray ?? []) {
-                const rank = rankOfRing(ringOfNode(node.id ?? null))
-                if (rank) {
-                    nodeRanks[String(node.id)] = rank
-                }
-            }
-            // A loose asset takes the colour of the ring its transformer is on.
-            for (const asset of assetConnections) {
-                const rank = rankOfRing(ringOfConn(String(asset.id)))
-                if (rank) {
-                    assetRanks[String(asset.id)] = rank
-                }
-            }
-            // Which SUBMV node corresponds to each rank — the legend makes one row per ring from this, rather
-            // than reverse-engineering the rings from nodeRanks (which also holds the ring's transformers).
-            const ringByRank: Record<number, string> = {}
-            for (const [rid, rank] of rankByRing) {
-                ringByRank[rank] = rid
-            }
-            return {
-                id,
-                ranks,
-                rankList: [...ranksInUse],
-                nodeRanks,
-                assetRanks,
-                ringByRank,
-            }
-        }
-
-        const buckets = bucketsFor(id as MapOverlay)
-        for (const bucket of buckets) {
-            ranksInUse.add(bucket.rank)
-        }
-
-        if (id === "CONGESTION") {
-            const loadByNode = new Map<string, number | null | undefined>()
-            for (const node of topState.results.areaData?.gridNodes ?? []) {
-                loadByNode.set(
-                    String(node.id),
-                    loadOf(node, congestionDirection),
-                )
-            }
-            for (const [nodeId, load] of loadByNode) {
-                const bucket = bucketOf(load, buckets)
-                if (bucket) {
-                    nodeRanks[nodeId] = bucket.rank
-                }
-            }
-            for (const building of topState.results.areaData?.buildings ?? []) {
-                const bucket = bucketOf(
-                    loadOf(building, congestionDirection),
-                    buckets,
-                )
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            // A loose asset takes the class of the transformer it hangs from.
-            for (const asset of assetConnections) {
-                const bucket = bucketOf(
-                    loadByNode.get(asset.parentId ?? ""),
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[String(asset.id)] = bucket.rank
-                }
-            }
-            return {
-                id,
-                ranks,
-                rankList: [...ranksInUse],
-                nodeRanks,
-                assetRanks,
-            }
-        }
-
-        // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
-        // next to the map, so the layer follows the model as it is now and needs no year run.
-        if (id === "PV_PRODUCTION") {
-            for (const building of geo?.buildingsArray ?? []) {
-                const buildingId = String(building.id)
-                const bucket = bucketOf(
-                    installedPV.ofBuilding.get(buildingId),
-                    buckets,
-                )
-                if (bucket) {
-                    ranks[buildingId] = bucket.rank
-                }
-            }
-            for (const asset of assetConnections) {
-                const assetId = String(asset.id)
-                const bucket = bucketOf(
-                    installedPV.ofConnection.get(assetId),
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[assetId] = bucket.rank
-                }
-            }
-            return {
-                id,
-                ranks,
-                rankList: [...ranksInUse],
-                nodeRanks,
-                assetRanks,
-            }
-        }
-
-        // The CATEGORICAL layers: the server says which label, parking kind or build year a building has,
-        // and this only looks up its class. PARKING_TYPE also colours the parking areas on the same scale;
-        // MapView reads those directly from /geo.parkingSpaces.
-        if (isCategorical(id as MapOverlay)) {
-            const overlay = id as MapOverlay
-            const valueOf = (building: BuildingAssetData) =>
-                overlay === "ENERGY_LABEL"
-                    ? building.energyLabel?.name
-                    : overlay === "PARKING_TYPE"
-                      ? building.parkingSpaceType?.name
-                      : building.buildYear
-            for (const building of assetData?.buildingsArray ?? []) {
-                const bucket = bucketOf(
-                    ordinalOf(overlay, valueOf(building)),
-                    buckets,
-                )
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
-        // ELECTRICITY_CONSUMPTION: a building's yearly use, in MWh for every project type.
-        for (const building of topState.results.areaData?.buildings ?? []) {
-            const bucket = bucketOf(building.consumed_MWh, buckets)
-            if (bucket) {
-                ranks[String(building.id)] = bucket.rank
-            }
-        }
-        // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
-        for (const asset of assetConnections) {
-            const assetId = String(asset.id)
-            const bucket = bucketOf(
-                topState.results.gcRows.get(assetId)?.consumed_MWh,
-                buckets,
-            )
-            if (bucket) {
-                assetRanks[assetId] = bucket.rank
-            }
-        }
-        return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
+        const datasetId = untrack(() => dataset)
+        return topState.map.syncAssetData(datasetId)
     })
 
     const manualPickEntries = $derived(
         connectionEntries(topState.connectionFilter.shownManualPick?.ids ?? []),
     )
-
-    function clickedConnIds(click: any) {
-        if (click.building) {
-            const fromEngine = engineBuildingConns.get(
-                String(click.building.pandid),
-            )
-            return fromEngine?.length
-                ? fromEngine
-                : (click.building.connIds ?? []).map(String)
-        }
-        if (click.gcId) {
-            return [String(click.gcId)]
-        }
-        return []
-    }
 
     registerMapClickHandler("FILTER", topState.connectionFilter.onMapClick)
     registerMapClickHandler(
@@ -826,7 +357,7 @@
             // while a hub is up, whose members ARE the selection.
             if (
                 ehubState.phase === "IDLE"
-                && !isCustomAsset(topState.scope.selectedGcId)
+                && !topState.map.isCustomAsset(topState.scope.selectedGcId)
             ) {
                 clearMapSelection()
             }
@@ -1013,7 +544,7 @@
 
     // First click picks the receiver, second the sender; picking the sender returns the mode to DEFAULT.
     registerMapClickHandler("CAPACITY_SHARING_SELECTION", (click) => {
-        const ids = clickedConnIds(click)
+        const ids = topState.map.clickedConnIds(click)
         const id =
             ids.find((gcId: string) => topState.results.gcIds.has(gcId)) ?? null
         if (pickCapacitySharingGc(id) === "sending") {
@@ -1036,7 +567,7 @@
     const customGcModeActive = $derived(customGcState.mode !== null)
 
     const customGcSettings = $derived(
-        isCustomAsset(topState.scope.selectedGcId)
+        topState.map.isCustomAsset(topState.scope.selectedGcId)
             && customGcState.settings?.id === topState.scope.selectedGcId
             ? customGcState.settings
             : null,
@@ -1054,7 +585,7 @@
             (connection) => connection.id === selectedId,
         )
         if (!row) {
-            return mapConns.has(selectedId)
+            return topState.map.mapConns.has(selectedId)
         }
         return hasNoYearNumbers(row)
     })
@@ -1065,7 +596,9 @@
                     topState.results.gcRows.get(
                         topState.scope.selectedGcId ?? "",
                     )?.name
-                    || mapConns.get(topState.scope.selectedGcId ?? "")?.name
+                    || topState.map.mapConns.get(
+                        topState.scope.selectedGcId ?? "",
+                    )?.name
                     || topState.scope.selectedGcId
                     || "",
             }),
@@ -1093,7 +626,7 @@
                 .catch(() => null),
         ])
         if (freshGeo) {
-            geo = freshGeo
+            topState.map.setGeo(freshGeo)
         }
         if (freshCatalog) {
             topState.applyCatalog(
@@ -1174,8 +707,9 @@
 
     registerMapClickHandler("REMOVE_CUSTOMGC", (p: any) => {
         const id =
-            [p.gcId, ...clickedConnIds(p)].find((x: string) => isCustomAsset(x))
-            ?? null
+            [p.gcId, ...topState.map.clickedConnIds(p)].find((x: string) =>
+                topState.map.isCustomAsset(x),
+            ) ?? null
         if (!id) {
             stopDrawing()
             return
@@ -1237,14 +771,14 @@
     /** A scenario replaces the model, and the new model may hold the selected drawn asset with other settings. */
     function rereadCustomGcSettings() {
         const selectedId = topState.scope.selectedGcId
-        if (selectedId && isCustomAsset(selectedId)) {
+        if (selectedId && topState.map.isCustomAsset(selectedId)) {
             loadCustomGcs(selectedId)
         }
     }
 
     $effect(() => {
         const id = topState.scope.selectedGcId
-        if (id && isCustomAsset(id)) {
+        if (id && topState.map.isCustomAsset(id)) {
             if (customGcState.settings?.id !== id) {
                 loadCustomGcs(id)
             }
@@ -1260,7 +794,7 @@
         }
         const pandIds = new Set<string>()
         for (const id of ehubState.members) {
-            const buildingId = engineBuildingOf.get(id)
+            const buildingId = topState.map.engineBuildingOf.get(id)
             if (buildingId) {
                 pandIds.add(buildingId)
             }
@@ -1277,7 +811,7 @@
     const nfatoPandIds = $derived.by(() => {
         const pandIds = new Set<string>()
         for (const id of nfatoIds) {
-            const buildingId = engineBuildingOf.get(id)
+            const buildingId = topState.map.engineBuildingOf.get(id)
             if (buildingId) {
                 pandIds.add(buildingId)
             }
@@ -1353,7 +887,7 @@
         const gcIds = (scope.downstreamGridConnectionIds ?? []).map(String)
         const pandIds = new Set<string>()
         for (const id of gcIds) {
-            const buildingId = engineBuildingOf.get(id)
+            const buildingId = topState.map.engineBuildingOf.get(id)
             if (buildingId) {
                 pandIds.add(buildingId)
             }
@@ -1424,47 +958,7 @@
         ehubState.flows = []
         ehubState.hasContracts = false
         ehubState.error = null
-        geo = null
-        chargers = null
-        congestie = null
-        storingen = null
-        feeders = null
-        // Public EV chargers (Open Charge Map): static layer.
-        fetch(`data/${datasetId}.chargers.geojson`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((json) => {
-                if (!cancelled() && json) {
-                    chargers = json
-                }
-            })
-            .catch(() => {})
-        // Grid congestion (national capacity map): feeder-area choropleth, static layer.
-        fetch(`data/${datasetId}.congestie.geojson`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((json) => {
-                if (!cancelled() && json) {
-                    congestie = json
-                }
-            })
-            .catch(() => {})
-        // Grid outages (Liander iStoringen, PC4, rolling 12mo): static layer.
-        fetch(`data/${datasetId}.storingen.geojson`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((json) => {
-                if (!cancelled() && json) {
-                    storingen = json
-                }
-            })
-            .catch(() => {})
-        // Feeder areas (bottom-up from the building→transformer linkage): static layer, refreshable.
-        fetch(`data/${datasetId}.feeders.geojson`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((json) => {
-                if (!cancelled() && json) {
-                    feeders = json
-                }
-            })
-            .catch(() => {})
+        topState.map.loadDatasetLayers(datasetId, cancelled)
         try {
             const [catalogData, initialResults] = await Promise.all([
                 client.fetchCatalog(datasetId),
@@ -1480,7 +974,7 @@
                 .fetchGeo(datasetId)
                 .then((geoData) => {
                     if (!cancelled()) {
-                        geo = geoData
+                        topState.map.setGeo(geoData)
                     }
                 })
                 .catch(() => {})
@@ -1574,7 +1068,7 @@
 
     // Remember the basemap choice across reloads; 'kaart' already follows the theme (see resolvedBasemap).
     $effect(() => {
-        const value = basemap
+        const value = topState.map.basemap
         try {
             localStorage.setItem("lux-basemap", value)
         } catch {
@@ -1804,34 +1298,34 @@
     }
 </script>
 
-{#if geo}
+{#if topState.map.geo}
     <div
         class="fixed inset-0 z-0"
         data-testid="map-host"
         data-uimode={uiModeState.current}
-        data-overlay={mapOverlay}
+        data-overlay={topState.map.mapOverlay}
     >
         <MapView
-            {geo}
-            {chargers}
-            {congestie}
-            {storingen}
-            {feeders}
-            showNet={layerOn.net}
-            showChargers={layerOn.chargers}
-            showCongestie={layerOn.congestion}
-            {congMode}
-            showStoringen={layerOn.outages}
-            showFeeders={layerOn.feeders}
-            {feederLevel}
-            {viewDim}
-            basemap={resolvedBasemap}
+            geo={topState.map.geo}
+            chargers={topState.map.chargers}
+            congestie={topState.map.congestie}
+            storingen={topState.map.storingen}
+            feeders={topState.map.feeders}
+            showNet={topState.map.layerOn.net}
+            showChargers={topState.map.layerOn.chargers}
+            showCongestie={topState.map.layerOn.congestion}
+            congMode={topState.map.congMode}
+            showStoringen={topState.map.layerOn.outages}
+            showFeeders={topState.map.layerOn.feeders}
+            feederLevel={topState.map.feederLevel}
+            viewDim={topState.map.viewDim}
+            basemap={topState.map.resolvedBasemap}
             {dataset}
             onselect={onMapConn}
             onselectnode={onMapNode}
             onbuilding={onMapBuilding}
             onbackground={onMapBackground}
-            {overlayPaint}
+            overlayPaint={topState.map.overlayPaint}
             selection={mapSelection}
             hub={mapHub}
             drawing={customGcDrawing}
@@ -1849,28 +1343,25 @@
     {dims}
     {basemaps}
     bind:dataset
-    bind:viewDim
-    bind:basemap
+    bind:viewDim={topState.map.viewDim}
+    bind:basemap={topState.map.basemap}
     blocked={customGcModeActive}
 />
 
-<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
-     drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
-     or under the portal. -->
-{#if geo && !topState.scope.portalOpen}
-    <MapDrawer bind:open={mapDrawerOpen}>
+{#if topState.map.geo && !topState.scope.portalOpen}
+    <MapDrawer bind:open={topState.map.drawerOpen}>
         {#snippet layers()}
             <MapLayersControl
-                overlay={mapOverlay as MapOverlay}
+                overlay={topState.map.mapOverlay}
                 resultsReady={topState.results.resultsReady}
                 {activeOverlayTypes}
                 mapLayers={activeMapLayers}
-                {layerOn}
-                ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
-                bind:congMode
-                {congestionDirection}
-                onselect={selectOverlay}
-                ondirection={(d) => (congestionDirection = d)}
+                layerOn={topState.map.layerOn}
+                ontoggle={topState.map.toggleLayer}
+                bind:congMode={topState.map.congMode}
+                congestionDirection={topState.map.congestionDirection}
+                onselect={topState.map.selectOverlay}
+                ondirection={topState.map.setCongestionDirection}
             />
         {/snippet}
     </MapDrawer>
@@ -1907,17 +1398,17 @@
 <Onboarding open={showIntro} onclose={closeIntro} />
 
 <!-- Exact refusal message from the engine; the map falls back to Default. -->
-{#if overlayBlocked}
+{#if topState.map.overlayBlocked}
     <div
         class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs"
         role="alert"
         data-testid="overlay-blocked"
     >
         <div class="flex items-start justify-between gap-2">
-            <span class="text-text">{overlayBlocked}</span>
+            <span class="text-text">{topState.map.overlayBlocked}</span>
             <button
                 type="button"
-                onclick={() => (overlayBlocked = null)}
+                onclick={topState.map.clearOverlayBlocked}
                 aria-label={t("map.building.close")}
                 class="-mr-1 -mt-1 grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:text-text"
             >
@@ -2277,7 +1768,7 @@
                         onaddcustomgc={startAddCustomGc}
                         onremovecustomgc={startRemoveCustomGc}
                         onremoveallcustomgc={removeAllCustomGc}
-                        {hasCustomGcs}
+                        hasCustomGcs={topState.map.hasCustomGcs}
                         {customGcSettings}
                         {customGcDrawing}
                         oncustomgccommit={commitCustomGcValue}

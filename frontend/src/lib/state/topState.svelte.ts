@@ -1,33 +1,22 @@
 import {
     createValuesRequest,
     type CatalogResponse,
-    type GeoResponse,
     type ResultsData,
     type ValuesAppliedResponse,
 } from "lux-shared"
 import { client } from "../client.js"
-import type { MapOverlay } from "../overlays.js"
-import type { MapClickPayload } from "../uimode.svelte.js"
+import type { OverlaySlot } from "../overlays.js"
 import { ConnectionFilterState } from "./connectionFilter.svelte.js"
 import { InputTabState } from "./inputTabs.svelte.js"
+import { MapState } from "./map.svelte.js"
 import { ResultsState } from "./results.svelte.js"
 import { ScenarioState, SCENARIO_EDIT } from "./scenario.svelte.js"
 import { ScopeState } from "./scope.svelte.js"
 
 export interface TopStateCallbacks {
     getDataset: () => string
-    getGeo: () => GeoResponse | null
-    onGeoUpdated: (geo: GeoResponse) => void
-    getEngineBuildingOf: () => ReadonlyMap<string, string>
-    getRingNodeIds: () => readonly string[]
-    ringOfConn: (connectionId: string) => string | null
-    ringOfNode: (nodeId: string | null) => string | null
-    getInstalledPVOfConnection: () => ReadonlyMap<string, number>
     getEHubPhase: () => "IDLE" | "SELECTING" | "ACTIVE"
-    clickedConnIds: (click: MapClickPayload) => string[]
-    getMapOverlay: () => MapOverlay
-    canSelectGridNeighboursOverlay: () => boolean
-    selectOverlay: (overlay: MapOverlay) => void
+    getOverlaySlots: () => readonly OverlaySlot[]
     onRereadCustomGcSettings: () => void
     onError: (message: string) => void
 }
@@ -37,11 +26,12 @@ function formatError(error: unknown): string {
 }
 
 /**
- * Coordinate application state across scope selection, results data, connection filtering,
- * input controls, scenario selection, and full-year simulation runs.
+ * Coordinate application state across map layers and topology, scope selection, results data,
+ * connection filtering, input controls, scenario selection, and full-year simulation runs.
  */
 export class TopState {
     readonly results = new ResultsState()
+    readonly map: MapState
     readonly scope: ScopeState
     readonly connectionFilter: ConnectionFilterState
     readonly inputTabs = new InputTabState()
@@ -65,6 +55,12 @@ export class TopState {
 
     constructor(callbacks: TopStateCallbacks) {
         this.callbacks = callbacks
+        this.map = new MapState({
+            getAreaData: () => this.results.areaData,
+            getResultsReady: () => this.results.resultsReady,
+            getGcRows: () => this.results.gcRows,
+            getOverlaySlots: () => this.callbacks.getOverlaySlots(),
+        })
         this.scope = new ScopeState({
             getAreaData: () => this.results.areaData,
             onPortalClosed: () => {
@@ -75,16 +71,14 @@ export class TopState {
             getDataset: () => this.callbacks.getDataset(),
             getAreaData: () => this.results.areaData,
             getKnownGcIds: () => this.results.gcIds,
-            getGeo: () => this.callbacks.getGeo(),
-            getEngineBuildingOf: () => this.callbacks.getEngineBuildingOf(),
-            getRingNodeIds: () => this.callbacks.getRingNodeIds(),
-            ringOfConn: (connectionId) =>
-                this.callbacks.ringOfConn(connectionId),
-            ringOfNode: (nodeId) => this.callbacks.ringOfNode(nodeId),
-            getInstalledPVOfConnection: () =>
-                this.callbacks.getInstalledPVOfConnection(),
+            getGeo: () => this.map.geo,
+            getEngineBuildingOf: () => this.map.engineBuildingOf,
+            getRingNodeIds: () => this.map.ringNodeIds,
+            ringOfConn: (connectionId) => this.map.ringOfConn(connectionId),
+            ringOfNode: (nodeId) => this.map.ringOfNode(nodeId),
+            getInstalledPVOfConnection: () => this.map.installedPV.ofConnection,
             getEHubPhase: () => this.callbacks.getEHubPhase(),
-            clickedConnIds: (click) => this.callbacks.clickedConnIds(click),
+            clickedConnIds: (click) => this.map.clickedConnIds(click),
             clearMapSelection: () =>
                 this.scope.clearMapSelection(
                     this.callbacks.getEHubPhase() === "IDLE",
@@ -95,10 +89,10 @@ export class TopState {
                 this.scope.selectKnownConnection(connectionId),
             clearScopeIfSelection: () =>
                 this.scope.clearScopeIfKind("selection"),
-            getMapOverlay: () => this.callbacks.getMapOverlay(),
+            getMapOverlay: () => this.map.mapOverlay,
             canSelectGridNeighboursOverlay: () =>
-                this.callbacks.canSelectGridNeighboursOverlay(),
-            selectOverlay: (overlay) => this.callbacks.selectOverlay(overlay),
+                this.map.canSelectGridNeighboursOverlay(),
+            selectOverlay: (overlay) => this.map.selectOverlay(overlay),
         })
     }
 
@@ -144,7 +138,7 @@ export class TopState {
             return
         }
         if (freshGeo) {
-            this.callbacks.onGeoUpdated(freshGeo)
+            this.map.setGeo(freshGeo)
         }
         if (freshCatalog) {
             this.applyCatalog(freshCatalog, datasetId, this.inputTabs.coopId, {
@@ -226,7 +220,7 @@ export class TopState {
                 .fetchGeo(datasetId)
                 .then((geoData) => {
                     if (geoData) {
-                        this.callbacks.onGeoUpdated(geoData)
+                        this.map.setGeo(geoData)
                     }
                 })
                 .catch(() => {})
@@ -274,7 +268,7 @@ export class TopState {
                 .fetchGeo(datasetId)
                 .then((geoData) => {
                     if (geoData && datasetId === this.callbacks.getDataset()) {
-                        this.callbacks.onGeoUpdated(geoData)
+                        this.map.setGeo(geoData)
                         this.callbacks.onRereadCustomGcSettings()
                     }
                 })
@@ -398,7 +392,7 @@ export class TopState {
         this.applyCatalog(catalogData, datasetId, coopId)
         const freshGeo = await client.fetchGeo(datasetId).catch(() => null)
         if (freshGeo) {
-            this.callbacks.onGeoUpdated(freshGeo)
+            this.map.setGeo(freshGeo)
         }
         if (requestBody.scenarioUUID) {
             this.callbacks.onRereadCustomGcSettings()
