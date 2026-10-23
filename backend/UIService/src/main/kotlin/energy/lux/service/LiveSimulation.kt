@@ -49,6 +49,13 @@ class LiveSimulation(
     val ticks: StateFlow<Long> = tickCounter.asStateFlow()
 
     /**
+     * How many collectors [ticks] currently has. Tests use it to prove a cancelled stream left no
+     * subscriber behind; production code does not need it.
+     */
+    val tickSubscriptions: StateFlow<Int>
+        get() = tickCounter.subscriptionCount
+
+    /**
      * How fast the simulation runs; see [LiveSimulationSpeed].
      */
     @Volatile
@@ -95,6 +102,16 @@ class LiveSimulation(
         // Inside the lock, so a start that comes in at the same time cannot begin a new loop after this.
         lock.withLock { scope.cancel() }
         pause()
+    }
+
+    /**
+     * One synchronous tick, for tests: runs a tick and publishes it exactly like the loop does, but on
+     * the calling thread, so a test controls the interleaving. Only while paused: with the loop running,
+     * its ticks interleave like any other tick.
+     */
+    internal fun tickOnce(): Unit = lock.withLock {
+        model.runTimeStep()
+        tickCounter.value++
     }
 
     fun state(): LiveState = lock.withLock {

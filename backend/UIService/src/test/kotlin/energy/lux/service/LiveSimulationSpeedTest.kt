@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test
 class LiveSimulationSpeedTest {
 
     @Test
-    fun defaultIsFourSimulatedHoursPerSecond() {
-        assertEquals(4.hours, LiveSimulationSpeed().simulationTimePerSecond)
+    fun defaultIsSixSimulatedHoursPerSecond() {
+        assertEquals(6.hours, LiveSimulationSpeed().simulationTimePerSecond)
     }
 
     @Test

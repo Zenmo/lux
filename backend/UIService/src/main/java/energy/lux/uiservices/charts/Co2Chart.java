@@ -100,12 +100,12 @@ public final class Co2Chart {
         for (int index = 0; index < carriers.size(); index++) {
             double[] monthly_kg = monthlyPerCarrier_kg.get(index);
             double total_kg = sumOf(monthly_kg);
-            Double share_pct = totalAllCarriers_kg > 0 ? finiteOrNull(total_kg / totalAllCarriers_kg * 100) : null;
+            Double share_pct = totalAllCarriers_kg > 0 ? ChartUtil.finiteOrNull(total_kg / totalAllCarriers_kg * 100) : null;
             carrierDtos.add(
                     new Co2CarrierDto(
                             carriers.get(index).toString(),
                             Arrays.stream(monthly_kg).boxed().toList(),
-                            finiteOrNull(total_kg),
+                            ChartUtil.finiteOrNull(total_kg),
                             share_pct
                     )
             );
@@ -113,7 +113,7 @@ public final class Co2Chart {
         return new Co2Dto(
                 carrierDtos,
                 Arrays.stream(monthlyAllCarriers_kg).boxed().toList(),
-                finiteOrNull(totalAllCarriers_kg)
+                ChartUtil.finiteOrNull(totalAllCarriers_kg)
         );
     }
 
@@ -174,9 +174,5 @@ public final class Co2Chart {
             sum += value;
         }
         return sum;
-    }
-
-    private static Double finiteOrNull(double value) {
-        return Double.isFinite(value) ? value : null;
     }
 }

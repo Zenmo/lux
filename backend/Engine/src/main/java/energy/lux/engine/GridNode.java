@@ -17,6 +17,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementGridBalancing;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.GISUtil;
+import energy.lux.engine.utils.LUXMath;
 import java.awt.Color;
 import java.lang.reflect.*;
 import java.util.*;
@@ -432,12 +433,12 @@ public class GridNode extends Agent {
         acc_annualElectricityBalance_kW = new ZeroAccumulator(
                 true,
                 timeParameters.getTimeStep_h(),
-                timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h()
+                timeParameters.getRunDuration_h()
         );
         acc_annualHeatBalance_kW = new ZeroAccumulator(
                 true,
                 timeParameters.getTimeStep_h(),
-                timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h()
+                timeParameters.getRunDuration_h()
         );
         // acc_annualElectricityBalance_kW.reset();
     }
@@ -492,12 +493,14 @@ public class GridNode extends Agent {
         // — so the
         // ring-buffer capacity is not result-affecting. Sized to hold a year/week without wrapping.
         if (data_totalLoad_kW == null) {
+            // The live load keeps the last week, as the live data of a connection does.
+            int liveWeekSteps = roundToInt(168 / energyModel.p_timeParameters.getTimeStep_h());
             data_totalLoad_kW = new DataSet(8760);
             data_summerWeekLoad_kW = new DataSet(700);
             data_winterWeekLoad_kW = new DataSet(700);
-            data_liveLoad_kW = new DataSet(200);
-            data_liveCapacitySupply_kW = new DataSet(200);
-            data_liveCapacityDemand_kW = new DataSet(200);
+            data_liveLoad_kW = new DataSet(liveWeekSteps);
+            data_liveCapacitySupply_kW = new DataSet(liveWeekSteps);
+            data_liveCapacityDemand_kW = new DataSet(liveWeekSteps);
         }
         v_totalInstalledWindPower_kW = 0;
         v_totalInstalledPVPower_kW = 0;
@@ -627,16 +630,11 @@ public class GridNode extends Agent {
 
         double[] balance_kW = acc_annualBalance_kW.getTimeSeries_kW();
         // index with peak import
-        Integer maxIndex = 0;
-        for (int i = 1; i < balance_kW.length; i++) {
-            if (balance_kW[i] > balance_kW[maxIndex]) {
-                maxIndex = i;
-            }
-        }
+        int maxIndex = LUXMath.indexOfMax(balance_kW);
 
         double peakTime_h = maxIndex * timeParameters.getTimeStep_h();
         double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = min(duration_h - 7 * 24, max(0, peakTime_h - 3.5 * 24));
+        double accStartTime_h = J_RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
         DataSet ds =
                 acc_annualBalance_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
@@ -656,17 +654,12 @@ public class GridNode extends Agent {
         }
 
         double[] balance_kW = acc_annualBalance_kW.getTimeSeries_kW();
-        // index with peak import
-        Integer minIndex = 0;
-        for (int i = 1; i < balance_kW.length; i++) {
-            if (balance_kW[i] < balance_kW[minIndex]) {
-                minIndex = i;
-            }
-        }
+        // index with peak export
+        int minIndex = LUXMath.indexOfMin(balance_kW);
 
         double peakTime_h = minIndex * timeParameters.getTimeStep_h();
         double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = min(duration_h - 7 * 24, max(0, peakTime_h - 3.5 * 24));
+        double accStartTime_h = J_RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
         DataSet ds =
                 acc_annualBalance_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),

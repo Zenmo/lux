@@ -183,10 +183,16 @@ const MONTHS = [
 ]
 const pad2 = (value: number) => String(value).padStart(2, "0")
 
-export function formatMoment(moment: ReturnType<typeof momentOf>) {
+export function formatMoment(moment: {
+    hours: number
+    minutes: number
+    date: number
+    month: number
+    year?: number
+}) {
     return {
         time: `${pad2(moment.hours)}:${pad2(moment.minutes)} hr`,
-        date: `${pad2(moment.date)} ${MONTHS[moment.month]} ${SIM_YEAR}`,
+        date: `${pad2(moment.date)} ${MONTHS[moment.month]} ${moment.year ?? SIM_YEAR}`,
     }
 }
 

@@ -15,6 +15,7 @@ import energy.lux.endpoints.EnergyHubGetEndpoint
 import energy.lux.endpoints.EnergyHubPostEndpoint
 import energy.lux.endpoints.FilterCoopPostEndpoint
 import energy.lux.endpoints.GeoEndpoint
+import energy.lux.endpoints.live.LiveDataEndpoint
 import energy.lux.endpoints.live.LivePauseEndpoint
 import energy.lux.endpoints.live.LiveSpeedEndpoint
 import energy.lux.endpoints.live.LiveStartEndpoint
@@ -23,6 +24,8 @@ import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioSavePostEndpoint
 import energy.lux.endpoints.SessionCloseEndpoint
 import energy.lux.endpoints.SessionSpecificEndpoint
+import energy.lux.endpoints.SessionSpecificSseEndpoint
+import energy.lux.endpoints.sseError
 import energy.lux.endpoints.ValuesEndpoint
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -30,6 +33,7 @@ import org.http4k.core.ContentType
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method
+import org.http4k.core.PolyHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
@@ -38,14 +42,20 @@ import org.http4k.filter.AllowAllOriginPolicy
 import org.http4k.filter.CorsPolicy
 import org.http4k.filter.ServerFilters
 import org.http4k.routing.RoutingHttpHandler
+import org.http4k.routing.RoutingSseHandler
 import org.http4k.routing.ResourceLoader
 import org.http4k.routing.bind
 import org.http4k.routing.orElse
+import org.http4k.routing.poly
 import org.http4k.routing.routes
+import org.http4k.routing.sse
 import org.http4k.routing.static
+import org.http4k.routing.to
 import org.http4k.server.Http4kServer
-import org.http4k.server.Netty
+import org.http4k.server.Jetty
 import org.http4k.server.asServer
+import org.http4k.sse.SseHandler
+import org.http4k.sse.SseResponse
 
 val defaultFallback: HttpHandler = { Response(Status.NOT_FOUND) }
 
@@ -88,8 +98,20 @@ fun createServer(
     port: Int,
     fallback: HttpHandler = defaultFallback,
 ): Http4kServer {
-    return createHandler(sessions, fallback).asServer(Netty(port))
+    return createPolyHandler(sessions, fallback).asServer(Jetty(port))
 }
+
+/**
+ * The HTTP routes and the SSE routes combined. The SSE routes only answer requests with an
+ * `Accept: text/event-stream` header; anything else falls through to the HTTP routes.
+ */
+fun createPolyHandler(
+    sessions: SessionRegistry,
+    fallback: HttpHandler = defaultFallback,
+): PolyHandler =
+    accessLogFilter
+        .then(corsFilter)
+        .then(poly(httpRoutes(sessions, fallback), sseRoutes(sessions)))
 
 fun createHandler(
     sessions: SessionRegistry,
@@ -97,40 +119,63 @@ fun createHandler(
 ): HttpHandler {
     return accessLogFilter
         .then(corsFilter)
-        .then(
-            routes(
-                createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
-                DatasetsEndpoint(sessions).route,
-                SessionCloseEndpoint(sessions).route,
-                createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
-                createSessionSpecificRouteHandler(sessions, ValuesEndpoint()),
-                createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
-                createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
-                createSessionSpecificRouteHandler(sessions, AssetDataEndpoint()),
-                createSessionSpecificRouteHandler(sessions, FilterMatchesEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CompanyGetEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CompanyPostEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CapacitySharingGetEndpoint()),
-                createSessionSpecificRouteHandler(sessions, CapacitySharingPostEndpoint()),
-                createSessionSpecificRouteHandler(sessions, EnergyHubGetEndpoint()),
-                createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
-                createSessionSpecificRouteHandler(sessions, FilterCoopPostEndpoint()),
-                createSessionSpecificRouteHandler(sessions, ScenarioSavePostEndpoint()),
-                createSessionSpecificRouteHandler(sessions, LiveStartEndpoint()),
-                createSessionSpecificRouteHandler(sessions, LivePauseEndpoint()),
-                createSessionSpecificRouteHandler(sessions, LiveSpeedEndpoint()),
-                createSessionSpecificRouteHandler(sessions, LiveStateEndpoint()),
-                orElse bind fallback,
-            )
-        )
+        .then(httpRoutes(sessions, fallback))
 }
+
+private fun httpRoutes(
+    sessions: SessionRegistry,
+    fallback: HttpHandler,
+): RoutingHttpHandler {
+    return routes(
+        createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
+        DatasetsEndpoint(sessions).route,
+        SessionCloseEndpoint(sessions).route,
+        createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
+        createSessionSpecificRouteHandler(sessions, ValuesEndpoint()),
+        createSessionSpecificRouteHandler(sessions, GeoEndpoint()),
+        createSessionSpecificRouteHandler(sessions, Buildings3dEndpoint()),
+        createSessionSpecificRouteHandler(sessions, AssetDataEndpoint()),
+        createSessionSpecificRouteHandler(sessions, FilterMatchesEndpoint()),
+        createSessionSpecificRouteHandler(sessions, CustomGcGetEndpoint()),
+        createSessionSpecificRouteHandler(sessions, CustomGcPostEndpoint()),
+        createSessionSpecificRouteHandler(sessions, CompanyGetEndpoint()),
+        createSessionSpecificRouteHandler(sessions, CompanyPostEndpoint()),
+        createSessionSpecificRouteHandler(sessions, CapacitySharingGetEndpoint()),
+        createSessionSpecificRouteHandler(sessions, CapacitySharingPostEndpoint()),
+        createSessionSpecificRouteHandler(sessions, EnergyHubGetEndpoint()),
+        createSessionSpecificRouteHandler(sessions, EnergyHubPostEndpoint()),
+        createSessionSpecificRouteHandler(sessions, FilterCoopPostEndpoint()),
+        createSessionSpecificRouteHandler(sessions, ScenarioSavePostEndpoint()),
+        createSessionSpecificRouteHandler(sessions, LiveStartEndpoint()),
+        createSessionSpecificRouteHandler(sessions, LivePauseEndpoint()),
+        createSessionSpecificRouteHandler(sessions, LiveSpeedEndpoint()),
+        createSessionSpecificRouteHandler(sessions, LiveStateEndpoint()),
+        orElse bind fallback,
+    )
+}
+
+private fun sseRoutes(sessions: SessionRegistry): RoutingSseHandler =
+    sse(createSessionSpecificSseRouteHandler(sessions, LiveDataEndpoint()))
 
 fun createSessionSpecificRouteHandler(
     sessions: SessionRegistry,
     endpoint: SessionSpecificEndpoint,
 ): RoutingHttpHandler = endpoint.route to sessionHandler(sessions, endpoint::handle)
+
+fun createSessionSpecificSseRouteHandler(
+    sessions: SessionRegistry,
+    endpoint: SessionSpecificSseEndpoint,
+): RoutingSseHandler {
+    val handler: SseHandler = { request ->
+        val dataset = request.query("dataset")
+        if (dataset.isNullOrBlank()) {
+            sseError(Status.BAD_REQUEST)
+        } else {
+            endpoint.handle(sessions.getSession(dataset), request)
+        }
+    }
+    return endpoint.route to handler
+}
 
 private fun sessionHandler(
     sessions: SessionRegistry,
@@ -155,7 +200,7 @@ private fun sessionHandler(
 val corsFilter: Filter = ServerFilters.Cors(
     CorsPolicy(
         originPolicy = AllowAllOriginPolicy,
-        headers = listOf("content-type"),
+        headers = listOf("content-type", "cache-control", "last-event-id"),
         methods = Method.entries,
         credentials = false,
     )

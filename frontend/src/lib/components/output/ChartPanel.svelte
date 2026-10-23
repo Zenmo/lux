@@ -62,10 +62,12 @@
      */
     function option(): any {
         const opt = build()
-        const legend = opt.legend ? { ...opt.legend } : { show: false }
-        legend.selected = Object.fromEntries(
+        const selected = Object.fromEntries(
             hidden.map((seriesName) => [seriesName, false]),
         )
+        const legend = Array.isArray(opt.legend)
+            ? opt.legend.map((one: any) => ({ ...one, selected }))
+            : { ...(opt.legend ?? { show: false }), selected }
         const tooltip = opt.tooltip
             ? { ...opt.tooltip, show: reading && opt.tooltip.show !== false }
             : undefined
@@ -282,8 +284,43 @@
         applyWindow()
         applyFocus()
     }
+    let lastPlotEdges: string | null = null
+    function publishPlotEdges(): void {
+        const rect = (chart as any)
+            ?.getModel?.()
+            ?.getComponent?.("grid", 0)
+            ?.coordinateSystem?.getRect?.()
+        const host = container?.parentElement?.parentElement
+        if (!host || !container) {
+            return
+        }
+        const series = drawn?.series?.[0]
+        let left: number | null = null
+        let right: number | null = null
+        if (rect) {
+            left = rect.x
+            right = container.clientWidth - (rect.x + rect.width)
+        } else if (typeof series?.left === "number") {
+            left = series.left
+            right = typeof series.right === "number" ? series.right : 0
+        }
+        if (left == null || right == null) {
+            host.style.removeProperty("--rc-plot-left")
+            host.style.removeProperty("--rc-plot-right")
+            lastPlotEdges = null
+            return
+        }
+        const edges = `${Math.round(left)}|${Math.max(0, Math.round(right))}`
+        if (edges === lastPlotEdges) {
+            return
+        }
+        lastPlotEdges = edges
+        host.style.setProperty("--rc-plot-left", `${Math.round(left)}px`)
+        host.style.setProperty("--rc-plot-right", `${Math.max(0, Math.round(right))}px`)
+    }
     let lastEdges: { left: number; right: number } | null = null
     function reportPlot(): void {
+        publishPlotEdges()
         if (!onplot || !container) {
             return
         }
