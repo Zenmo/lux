@@ -156,11 +156,17 @@ public class HolonAlgorithmsGoldenMasterTest {
         J_VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, 11));
 
         String prefix = "market seed " + seed + " ";
-        goldenMaster.put(prefix + "upwards", market.getMarginalPriceCurveUpwards(flexProfile_kW, load_kW));
-        goldenMaster.put(prefix + "downwards", market.getMarginalPriceCurveDownwards(flexProfile_kW, load_kW));
-        goldenMaster.put(prefix + "upwards without load", market.getMarginalPriceCurveUpwards(load_kW, null));
-        goldenMaster.put(prefix + "downwards without load", market.getMarginalPriceCurveDownwards(load_kW, null));
-        goldenMaster.put(prefix + "feedback curve", market.getMarketFeedbackDailyPriceCurve_eurpMWh(flexProfile_kW));
+        goldenMaster.put(prefix + "upwards_eurpMWh", market.getMarginalPriceCurveUpwards(flexProfile_kW, load_kW));
+        goldenMaster.put(prefix + "downwards_eurpMWh", market.getMarginalPriceCurveDownwards(flexProfile_kW, load_kW));
+        goldenMaster.put(prefix + "upwards without load_eurpMWh", market.getMarginalPriceCurveUpwards(load_kW, null));
+        goldenMaster.put(
+                prefix + "downwards without load_eurpMWh",
+                market.getMarginalPriceCurveDownwards(load_kW, null)
+        );
+        goldenMaster.put(
+                prefix + "feedback curve_eurpMWh",
+                market.getMarketFeedbackDailyPriceCurve_eurpMWh(flexProfile_kW)
+        );
     }
 
     private static J_VirtualMarket createMarket(SyntheticDay day, int seed, double marketFeedback_eurpMWhpkW) {

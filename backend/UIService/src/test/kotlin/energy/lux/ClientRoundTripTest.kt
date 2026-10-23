@@ -11,33 +11,55 @@ import energy.lux.dto.CatalogTab
 import energy.lux.dto.CompanyRequest
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
-import energy.lux.dto.LoadDurationCurve
-import energy.lux.dto.LoadDurationCurvePeriod
+import energy.lux.dto.Direction
+import energy.lux.dto.EnergyCarrier
 import energy.lux.dto.GridConnectionSummary
 import energy.lux.dto.GridNodeSummary
 import energy.lux.dto.GroupContract
 import energy.lux.dto.GroupContractDirection
 import energy.lux.dto.GroupContractValues
+import energy.lux.dto.LiveDataRequest
+import energy.lux.dto.LiveDataScope
+import energy.lux.dto.LoadDurationCurve
+import energy.lux.dto.LoadDurationCurvePeriod
+import energy.lux.dto.SplitOrSum
+import energy.lux.dto.TimeSeriesMeta
 import energy.lux.dto.LoadDurationCurvePeriodGrouped
 import energy.lux.dto.LoadDurationCurveChart
 import energy.lux.dto.NetLoadGrowthPotential
+import energy.lux.dto.AssetFlowCategory
+import energy.lux.dto.CarrierSelection
+import energy.lux.dto.Profiles
+import energy.lux.dto.ProfilesPeriod
+import energy.lux.dto.ProfilesSeries
+import energy.lux.dto.ProfilesSide
+import energy.lux.dto.ProfilesStack
+import energy.lux.dto.ProfilesWindow
+import energy.lux.dto.Totals
+import energy.lux.dto.TotalsPart
+import energy.lux.dto.TotalsPeriod
+import energy.lux.dto.TotalsPeriodTotal
+import energy.lux.dto.TotalsSide
+import energy.lux.dto.TotalsSideTotal
+import energy.lux.dto.TotalsSplit
 import energy.lux.dto.LiveSpeedRequest
 import energy.lux.dto.ResultsData
 import energy.lux.dto.ResultsKpis
 import energy.lux.dto.ResultsScope
 import energy.lux.dto.ValuesAppliedResponse
 import energy.lux.dto.ValuesRequest
-import energy.lux.dto.WeekSlice
 import energy.lux.engine.EnergyModel
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
 import energy.lux.server.createServer
+import energy.lux.service.AppendingLiveModel
 import energy.lux.service.FakeLiveSession
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
 import energy.lux.service.ValuesResult
 import energy.lux.service.testSession
+import energy.lux.service.preparedLiveModel
 import energy.lux.service.testSessionService
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -46,6 +68,12 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -69,6 +97,66 @@ class ClientRoundTripTest {
             assertTrue(await { client.liveClient.start("businesspark") }.running)
             val paused = await { client.liveClient.pause("businesspark") }
             assertFalse(paused.running)
+        } finally {
+            session.liveSimulation.pause()
+            client.close()
+            server.stop()
+        }
+    }
+
+    @Test
+    fun ktorClientClosesASession() {
+        val session = FakeLiveSession()
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
+        try {
+            session.liveSimulation.start()
+
+            await { client.closeSession("businesspark") }
+
+            assertFalse(session.liveSimulation.state().running)
+        } finally {
+            client.close()
+            server.stop()
+        }
+    }
+
+    @Test
+    fun ktorClientStreamsLiveData() {
+        val energyModel = preparedLiveModel()
+        val appending = AppendingLiveModel(energyModel)
+        repeat(2) { appending.runTimeStep() }
+        val session = FakeLiveSession(appending, energyModel)
+        val server = createServer(testSessionService(session.em, session = session), 0).start()
+        val client = DefaultLuxClient("http://127.0.0.1:${server.port()}").liveClient
+        // Slow ticks: at full speed the loop would lap the 672-point ring buffer before the test reads.
+        session.liveSimulation.start()
+        try {
+            val request = LiveDataRequest(
+                scope = LiveDataScope.Model(),
+                carrierSeries = LiveDataRequest.CarrierSeries(
+                    directions = setOf(Direction.NET_LOAD),
+                    energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
+                    splitOrSum = SplitOrSum.SPLIT,
+                ),
+                lookBackDuration = 2.days,
+            )
+            val events = await { client.liveData("businesspark", request).take(3).toList() }
+
+            assertEquals(3, events.size)
+            assertEquals(LiveDataScope.Model(), events[0].scope)
+            assertEquals(15.minutes, events[0].timeStep)
+            val series = events[0].timeSeries.single()
+            val meta = series.meta as TimeSeriesMeta.CarrierMeta
+            assertEquals(listOf(EnergyCarrier.ELECTRICITY), meta.energyCarriers)
+            assertEquals(Direction.NET_LOAD, meta.direction)
+            // Batching may vary when ticks are fast, but every point arrives exactly once, in order.
+            val values = events.flatMap { it.timeSeries[0].values_kW }
+            assertTrue(values.size >= 4, "two history points plus at least two ticks: $values")
+            assertEquals(values.indices.map { 5.0 + it * 0.5 }, values)
+            assertTrue(events.last().timeStamp > events[0].timeStamp)
+            // Cancelling the collection (take) closes the server-side stream.
+            awaitUntil { session.liveSimulation.tickSubscriptions.value == 0 }
         } finally {
             session.liveSimulation.pause()
             client.close()
@@ -108,7 +196,30 @@ class ClientRoundTripTest {
             engineVersion = "test",
             kpis = ResultsKpis(totalElectricityConsumed_MWh = 1234.5, modelSelfSufficiency_fr = null),
             yearBalance_kW = arrayOf(10.0, -5.0, 0.0),
-            summerWeek = WeekSlice(production_kW = arrayOf(1.0, 2.0)),
+            profiles = Profiles(
+                windows = arrayOf(
+                    ProfilesWindow(
+                        period = ProfilesPeriod.PEAK_DAY_DELIVERY,
+                        stacks = arrayOf(
+                            ProfilesStack(
+                                carrier = CarrierSelection.ELECTRICITY,
+                                production = ProfilesSide(
+                                    series = arrayOf(ProfilesSeries.Device(AssetFlowCategory.pvProductionElectric_kW, arrayOf(1.0, 2.0))),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            totals = Totals(
+                periodTotals = arrayOf(
+                    TotalsPeriodTotal(
+                        period = TotalsPeriod.WEEKEND,
+                        split = TotalsSplit.ALL_CARRIERS,
+                        sides = arrayOf(TotalsSideTotal(TotalsSide.IMPORT, arrayOf(TotalsPart.Carrier(EnergyCarrier.METHANE, 5.0)))),
+                    ),
+                ),
+            ),
             netLoad = NetLoadGrowthPotential(
                 loadDurationCurveCharts = arrayOf(
                     LoadDurationCurveChart(
@@ -136,8 +247,12 @@ class ClientRoundTripTest {
             assertEquals(1234.5, result.kpis.totalElectricityConsumed_MWh)
             assertNull(result.kpis.modelSelfSufficiency_fr)
             assertEquals(listOf(10.0, -5.0, 0.0), result.yearBalance_kW.toList())
-            assertEquals(listOf(1.0, 2.0), result.summerWeek.production_kW?.toList())
-            assertNull(result.summerWeek.consumption_kW)
+            val production = result.profiles.windows.single().stacks.single().production.series.single()
+            assertEquals(listOf(1.0, 2.0), production.kW.toList())
+            assertEquals("pvProductionElectric_kW", production.key)
+            val part = result.totals.periodTotals.single().sides.single().parts.single()
+            assertEquals("carrier", part.kind)
+            assertEquals(5.0, part.value_MWh)
             val year = result.netLoad.loadDurationCurveCharts.single()
             assertEquals(LoadDurationCurvePeriodGrouped.YEAR, year.periodGrouped)
             assertEquals(LoadDurationCurvePeriod.TOTAL, year.curves.single().period)
@@ -174,7 +289,13 @@ class ClientRoundTripTest {
             ),
         )
         val node = ResultsData(
-            scope = ResultsScope.NodeScope(id = "SF-TR1", nodeType = "MVLV", carrier = "ELECTRICITY"),
+            scope = ResultsScope.NodeScope(
+                id = "SF-TR1",
+                nodeType = "MVLV",
+                carrier = "ELECTRICITY",
+                downstreamGridNodeIds = arrayOf("SF-TR2"),
+                downstreamGridConnectionIds = arrayOf("GC-1", "GC-2"),
+            ),
             yearBalance_kW = arrayOf(12.0, -3.0),
         )
         val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:SF-TR1" to node))
@@ -199,13 +320,15 @@ class ClientRoundTripTest {
             assertEquals(620.0, readCoop.groupContract?.delivery?.currentSituation?.groupContractCapacity_kW)
             assertNull(readCoop.groupContract?.feedin?.currentSituation)
 
-            // The node's type and carrier are the two fields only this scope carries, and the column locks
-            // its Drager cell to the second one.
+            // The node's type, its carrier and what lies below it are the fields only this scope carries. The
+            // column locks its Drager cell to the carrier, and the map lights up what lies below.
             val readNode = await { client.fetchNodeResultsData("businesspark", "SF-TR1") }
             val nodeScope = assertInstanceOf(ResultsScope.NodeScope::class.java, readNode.scope)
             assertEquals("SF-TR1", nodeScope.id)
             assertEquals("MVLV", nodeScope.nodeType)
             assertEquals("ELECTRICITY", nodeScope.carrier)
+            assertEquals(listOf("SF-TR2"), nodeScope.downstreamGridNodeIds.toList())
+            assertEquals(listOf("GC-1", "GC-2"), nodeScope.downstreamGridConnectionIds.toList())
             assertEquals(listOf(12.0, -3.0), readNode.yearBalance_kW.toList())
         } finally {
             client.close()
@@ -486,4 +609,12 @@ private fun <T> await(block: suspend () -> T): T {
     })
     check(latch.await(30, TimeUnit.SECONDS)) { "timed out waiting for client" }
     return outcome!!.getOrThrow()
+}
+
+private fun awaitUntil(condition: () -> Boolean) {
+    val deadline = TimeSource.Monotonic.markNow() + 5.seconds
+    while (!condition()) {
+        check(!deadline.hasPassedNow()) { "condition not met within 5 s" }
+        Thread.sleep(50)
+    }
 }

@@ -124,9 +124,6 @@ public class J_EAFuelVehicle extends J_EAFixed implements I_Vehicle {
         this.setEnergyAssetType(vehicleType, energyCarrier);
         this.tripTracker = tripTracker;
         this.available = available;
-        if (tripTracker != null) {
-            tripTracker.setVehicle(this);
-        }
 
         this.assetFlowCategory = assetFlowCategory;
         this.energyCarrierConsumed = energyCarrier;

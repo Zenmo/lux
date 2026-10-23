@@ -279,7 +279,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
 
         v_liveConnectionMetaData.updateGridCapacitySharingManager(timeVariables);
 
-        c_tripTrackers.forEach(t -> t.manageActivities(timeVariables, p_chargePoint));
+        c_vehicleAssets.forEach(vehicle -> getTripTracker(vehicle).manageActivities(vehicle, timeVariables, p_chargePoint));
         c_chargingSessions.forEach(cs -> cs.manageCurrentChargingSession(timeVariables, p_chargePoint, this));
 
         f_operateFixedAssets(timeVariables);
@@ -325,9 +325,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
 
         c_energyAssets.forEach(ea -> ea.storeStatesAndReset());
 
-        c_tripTrackers.forEach(tt -> {
-            tt.storeStatesAndReset();
-            tt.setStartIndex(timeVariables, f_getChargePoint());
+        c_vehicleAssets.forEach(vehicle -> {
+            J_ActivityTrackerTrips tripTracker = getTripTracker(vehicle);
+            tripTracker.storeStatesAndReset();
+            tripTracker.setStartIndex(vehicle, timeVariables, f_getChargePoint());
         });
 
         if (p_cookingTracker != null) {
@@ -721,7 +722,20 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public void restartTripTrackers(J_TimeVariables timeVariables) {
-        c_tripTrackers.forEach(tt -> tt.restartAt(timeVariables, p_chargePoint));
+        c_vehicleAssets.forEach(vehicle -> getTripTracker(vehicle).restartAt(vehicle, timeVariables, p_chargePoint));
+    }
+
+    // Every vehicle connected here has one: f_connectTripTracker gives a vehicle without a tracker a new one.
+    private J_ActivityTrackerTrips getTripTracker(I_Vehicle vehicle) {
+        J_ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
+        if (tripTracker == null) {
+            throw new IllegalStateException(String.format(
+                    "Vehicle %s of grid connection %s has no trip tracker",
+                    vehicle,
+                    p_gridConnectionID
+            ));
+        }
+        return tripTracker;
     }
 
     public void f_startAfterDeserialisation(J_TimeParameters timeParameters, J_TimeVariables timeVariables) {
@@ -1141,11 +1155,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
     }
 
-    J_ActivityTrackerTrips f_getNewTripTracker(
-            OL_EnergyAssetType assetType,
-            I_Vehicle vehicle,
-            J_TimeParameters timeParameters
-    ) {
+    J_ActivityTrackerTrips f_getNewTripTracker(OL_EnergyAssetType assetType, J_TimeParameters timeParameters) {
         J_ActivityTrackerTrips tripTracker;
         if (assetType == OL_EnergyAssetType.ELECTRIC_TRUCK
                 || assetType == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK
@@ -1155,8 +1165,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             tripTracker = new J_ActivityTrackerTrips(
                     energyModel.p_truckTripsCsv,
                     rowIndex,
-                    vehicle,
-                    p_chargePoint,
                     timeParameters,
                     energyModel.p_timeVariables
             );
@@ -1170,8 +1178,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             tripTracker = new J_ActivityTrackerTrips(
                     energyModel.p_truckTripsCsv,
                     rowIndex,
-                    vehicle,
-                    p_chargePoint,
                     timeParameters,
                     energyModel.p_timeVariables
             );
@@ -1190,8 +1196,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             tripTracker = new J_ActivityTrackerTrips(
                     energyModel.p_householdTripsCsv,
                     rowIndex,
-                    vehicle,
-                    p_chargePoint,
                     timeParameters,
                     energyModel.p_timeVariables
             );
@@ -1396,12 +1400,13 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         if (tripTracker == null) {
             // Only provide new tripTracker when vehicle doesn't have it yet!
             OL_EnergyAssetType assetType = ((J_EA) vehicle).getEAType();
-            tripTracker = f_getNewTripTracker(assetType, vehicle, timeParameters);
+            tripTracker = f_getNewTripTracker(assetType, timeParameters);
             vehicle.setTripTracker(tripTracker);
+            tripTracker.prepareNextActivity(vehicle, energyModel.p_timeVariables, p_chargePoint);
         } else if (vehicle.getAvailability() && vehicle instanceof J_EAEV ev) {
             // J_EAEV that already has triptracker, but still needs to prepare next trip
             // to determine chargedeadline.
-            tripTracker.prepareNextActivity(energyModel.p_timeVariables, p_chargePoint);
+            tripTracker.prepareNextActivity(vehicle, energyModel.p_timeVariables, p_chargePoint);
         }
         c_tripTrackers.add(tripTracker);
     }

@@ -138,7 +138,7 @@
         aria-label={tf("info.dialog.explain", { title })}
         tabindex="-1"
         style="top:{top}px; left:{left}px"
-        class="lux-scroll fixed z-50 max-h-[calc(0.7*var(--lux-window-h))] w-[300px] max-w-[calc(var(--lux-window-w)-16px)] overflow-y-auto rounded-lg border border-border-strong bg-overlay p-4 shadow-lg"
+        class="lux-scroll fixed z-50 max-h-[calc(0.7*var(--lux-window-h))] w-[300px] max-w-[calc(var(--lux-window-w)-16px)] overflow-y-auto rounded-lg border border-border-strong bg-overlay p-4 text-left shadow-lg"
     >
         <div class="mb-2 flex items-start justify-between gap-2">
             <h4 class="font-heading text-sm font-semibold text-text">
@@ -165,6 +165,12 @@
             </button>
         </div>
         {#if whatText}<p class="text-sm text-text">{whatText}</p>{/if}
+        {#if info.steps?.length}
+            <ol class="mt-2 list-decimal space-y-1 pl-5 text-xs text-text">
+                {#each info.steps as step, i (i)}<li>{say(step)}</li>{/each}
+            </ol>
+        {/if}
+        {#if info.note}<p class="mt-3 text-xs text-muted">{say(info.note)}</p>{/if}
         {#if info.purpose}
             <div class="mt-3">
                 <div

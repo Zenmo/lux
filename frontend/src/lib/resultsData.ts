@@ -1,28 +1,23 @@
-import { t, type LabelKey } from "./i18n/labels"
+import { t, tf, type LabelKey } from "./i18n/labels"
 import {
-    peakWeekStartIndex,
+    assetFlowColorVar,
     assetFlowLabel,
-    carrierTotals,
+    carrierColorVar,
+    ecName,
     SANKEY_NODE,
     LDC_COLOR,
     loadDurationCurveChartOf,
-    DAY_FROM_H,
-    DAY_TO_H,
-    JAN1_DOW,
-    WEEKEND_FROM_DOW,
 } from "./charts.js"
+import type { SankeyData, NetLoadData } from "./charts.js"
 import type {
-    SankeyData,
-    NetLoadData,
-    AssetFlow,
-    TotalsCarrier,
-} from "./charts.js"
-import type { LoadDurationCurvePeriod } from "lux-shared"
-
-export interface Win {
-    from: number
-    samples: number
-}
+    LoadDurationCurvePeriod,
+    ProfilesPeriod,
+    TotalsPart,
+    TotalsPeriod,
+    TotalsPeriodTotal,
+    TotalsSide,
+    TotalsSplit,
+} from "lux-shared"
 
 export interface PeriodShape {
     readonly side: "summer" | "winter" | null
@@ -52,244 +47,55 @@ export function periodShape(period: string | null | undefined): PeriodShape {
     return (period && PERIOD_SHAPE[period]) || NO_WEEK
 }
 
-export function peakDayStart(
-    balance: readonly number[],
-    resolution: number,
-    direction: "delivery" | "feedin",
-): number | null {
-    const perDay = Math.round(24 / resolution)
-    if (balance.length < perDay) {
-        return null
-    }
-    let best = 0
-    for (let i = 1; i < balance.length; i++) {
-        const value = balance[i]
-        if (!isFinite(value)) {
-            continue
-        }
-        if (
-            direction === "delivery"
-                ? value > balance[best]
-                : value < balance[best]
-        ) {
-            best = i
-        }
-    }
-    return Math.min(Math.floor(best / perDay) * perDay, balance.length - perDay)
+/** The menu's period id of each period the profile results serve. */
+export const PROFILES_PERIOD_ID: Readonly<
+    Record<ProfilesPeriod["name"], string>
+> = {
+    YEAR: "jaar",
+    PEAK_WEEK_DELIVERY: "pwOfftake",
+    PEAK_WEEK_FEEDIN: "pwFeedin",
+    PEAK_DAY_DELIVERY: "pdOfftake",
+    PEAK_DAY_FEEDIN: "pdFeedin",
+    SUMMER_WEEK: "wZomer",
+    WINTER_WEEK: "wWinter",
+    SUMMER_DAY: "dZomer",
+    WINTER_DAY: "dWinter",
 }
 
-export function fixedDayIndex(
-    balance: readonly number[] | null | undefined,
-    resolution: number,
-    weekFrom: number,
-    direction: "delivery" | "feedin",
-): number {
-    const series = balance || []
-    const perDay = Math.round(24 / resolution)
-    let best = 0,
-        bestValue: number | null = null
-    for (let day = 0; day < 7; day++) {
-        for (
-            let sampleIndex = weekFrom + day * perDay;
-            sampleIndex < weekFrom + (day + 1) * perDay
-            && sampleIndex < series.length;
-            sampleIndex++
-        ) {
-            const value = series[sampleIndex]
-            if (value == null || !isFinite(value)) {
-                continue
-            }
-            if (
-                bestValue == null
-                || (direction === "delivery"
-                    ? value > bestValue
-                    : value < bestValue)
-            ) {
-                bestValue = value
-                best = day
-            }
-        }
+/** The menu's period id of each period the totals serve. */
+export const TOTALS_PERIOD_ID: Readonly<Record<TotalsPeriod["name"], string>> =
+    {
+        YEAR: "jaar",
+        WINTER_WEEK: "wWinter",
+        SUMMER_WEEK: "wZomer",
+        DAYTIME: "dag",
+        NIGHTTIME: "nacht",
+        WEEKDAY: "weekdagen",
+        WEEKEND: "weekend",
     }
-    return best
+
+/** The menu's carrier each split of the totals belongs to. */
+export const TOTALS_SPLIT_CARRIER: Readonly<
+    Record<TotalsSplit["name"], string>
+> = {
+    SELF_CONSUMPTION: "ELECTRICITY",
+    DEVICES: "ELECTRICITY",
+    HEAT: "HEAT",
+    ALL_CARRIERS: "ALL",
 }
 
-// The server sends no start hour for the engine's fixed weeks. So a fixed week opens on the peak week of its side.
-function fixedWeekStart(
-    side: "summer" | "winter",
-    balance: readonly number[] | null | undefined,
-    resolution: number,
-): number | null {
-    return peakWeekStartIndex(
-        (balance || []) as number[],
-        resolution,
-        side === "summer" ? "feedin" : "delivery",
-    )
-}
-
-export function resolveWin(
-    period: string,
-    balance: readonly number[] | null | undefined,
-    resolution: number,
-): Win | null {
-    const series = balance || []
-    const week = Math.round(168 / resolution)
-    const day = Math.round(24 / resolution)
-    if (period === "jaar") {
-        return series.length ? { from: 0, samples: series.length } : null
+/** Which split of the totals the menu's carrier and view stand for. */
+export function totalsSplitOf(
+    carrier: string | null,
+    view: string | null,
+): TotalsSplit["name"] {
+    if (carrier === "HEAT") {
+        return "HEAT"
     }
-    const shape = periodShape(period)
-    if (shape.fixed && shape.side) {
-        const start = fixedWeekStart(shape.side, series, resolution)
-        if (start == null) {
-            return null
-        }
-        if (!shape.day) {
-            return { from: start, samples: week }
-        }
-        return {
-            from:
-                start
-                + fixedDayIndex(
-                    series,
-                    resolution,
-                    start,
-                    shape.side === "summer" ? "feedin" : "delivery",
-                )
-                    * day,
-            samples: day,
-        }
+    if (carrier === "ALL") {
+        return "ALL_CARRIERS"
     }
-    // Live's two windows. The model year has no "now", so the honest week and day to open on are the ones the
-    // reader is looking for anyway: the week and the day of the highest offtake.
-    if (period === "week") {
-        const start = peakWeekStartIndex(
-            series as number[],
-            resolution,
-            "delivery",
-        )
-        return start == null ? null : { from: start, samples: week }
-    }
-    if (period === "oneDay") {
-        const start = peakDayStart(series, resolution, "delivery")
-        return start == null ? null : { from: start, samples: day }
-    }
-    if (period === "pwOfftake" || period === "pwFeedin") {
-        const start = peakWeekStartIndex(
-            series as number[],
-            resolution,
-            period === "pwOfftake" ? "delivery" : "feedin",
-        )
-        return start == null ? null : { from: start, samples: week }
-    }
-    if (period === "pdOfftake" || period === "pdFeedin") {
-        const start = peakDayStart(
-            series,
-            resolution,
-            period === "pdOfftake" ? "delivery" : "feedin",
-        )
-        return start == null ? null : { from: start, samples: day }
-    }
-    return null
-}
-
-// THE TIME BAR'S OWN RANGE. Two grips over the period's window, in absolute quarter-hour indices so the
-// numbers under the picture are read off exactly the samples the picture draws. `t0`/`t1` are fractions of
-// that window (0..1), which is what a grip position is; the window can move under them (a period change
-// drops the trim entirely) without the fractions meaning something different.
-export function trimWin(win: Win | null, t0: number, t1: number): Win | null {
-    if (!win) {
-        return null
-    }
-    const low = Math.max(0, Math.min(t0, t1))
-    const high = Math.min(1, Math.max(t0, t1))
-    const from = win.from + Math.round(low * win.samples)
-    const to = win.from + Math.round(high * win.samples)
-    const samples = Math.max(2, to - from)
-    return { from, samples }
-}
-
-export function maskFor(
-    period: string,
-    resolution: number,
-): ((i: number) => boolean) | null {
-    const perDay = Math.round(24 / resolution)
-    if (period === "dag") {
-        return (i) => {
-            const hour = (i % perDay) * resolution
-            return hour > DAY_FROM_H && hour <= DAY_TO_H
-        }
-    }
-    if (period === "nacht") {
-        return (i) => {
-            const hour = (i % perDay) * resolution
-            return !(hour > DAY_FROM_H && hour <= DAY_TO_H)
-        }
-    }
-    if (period === "weekdagen") {
-        return (i) => (Math.floor(i / perDay) + JAN1_DOW) % 7 < WEEKEND_FROM_DOW
-    }
-    if (period === "weekend") {
-        return (i) =>
-            (Math.floor(i / perDay) + JAN1_DOW) % 7 >= WEEKEND_FROM_DOW
-    }
-    return null
-}
-
-export interface NetStats {
-    import_MWh: number
-    export_MWh: number
-    peakDelivery_kW: number
-    peakFeedin_kW: number
-    meanImp_kW: number
-    meanExp_kW: number
-    hours: number
-    samples: number
-}
-
-export function netStats(
-    balance: readonly number[] | null | undefined,
-    resolution: number,
-    win: Win | null,
-    keep?: ((i: number) => boolean) | null,
-): NetStats {
-    const series = balance || []
-    const from = win ? Math.max(0, win.from) : 0
-    const to = win
-        ? Math.min(series.length, win.from + win.samples)
-        : series.length
-    let imported = 0,
-        exported = 0,
-        peak = 0,
-        trough = 0,
-        count = 0
-    for (let i = from; i < to; i++) {
-        const value = series[i]
-        if (value == null || !isFinite(value) || (keep && !keep(i))) {
-            continue
-        }
-        if (value > 0) {
-            imported += value
-        } else {
-            exported -= value
-        }
-        if (value > peak) {
-            peak = value
-        }
-        if (value < trough) {
-            trough = value
-        }
-        count++
-    }
-    return {
-        import_MWh: (imported * resolution) / 1000,
-        export_MWh: (exported * resolution) / 1000,
-        peakDelivery_kW: peak,
-        peakFeedin_kW: -trough,
-        meanImp_kW: count ? imported / count : 0,
-        meanExp_kW: count ? exported / count : 0,
-        hours: count * resolution,
-        samples: count,
-    }
+    return view === "apparaten" ? "DEVICES" : "SELF_CONSUMPTION"
 }
 
 export interface BarPart {
@@ -304,49 +110,34 @@ export interface BarSpec {
     parts: BarPart[]
 }
 
-function withShares(
-    title: string,
-    parts: Array<{ label: string; mwh: number; colorVar: string }>,
-): BarSpec {
-    const kept = parts.filter((part) => part.mwh > 0.0005)
-    const total = kept.reduce((sum, part) => sum + part.mwh, 0)
-    return {
-        title,
-        total_MWh: total,
-        parts: kept.map((part) => ({
-            ...part,
-            shareOfBar: total > 0 ? (part.mwh / total) * 100 : 0,
-        })),
-    }
+const SIDE_TITLE: Readonly<Record<TotalsSide["name"], LabelKey>> = {
+    CONSUMPTION: "common.consumption",
+    PRODUCTION: "common.production",
+    USE: "rc.tot.heatUse",
+    SOURCE: "rc.tot.heatSource",
+    IMPORT: "common.import",
+    EXPORT: "common.export",
 }
 
-export function selfconsBars(sankey: SankeyData | null | undefined): BarSpec[] {
-    const data = sankey || {}
-    const self = Math.max(0, data.selfConsumed_MWh ?? 0)
-    const imported = Math.max(0, data.importElectricity_MWh ?? 0)
-    const exported = Math.max(0, data.exportElectricity_MWh ?? 0)
-    return [
-        withShares(t("common.consumption"), [
-            {
-                label: t("rc.tot.locallyGenerated"),
-                mwh: self,
-                colorVar: "--dv-pv",
-            },
-            {
-                label: t("rc.tot.externalSources"),
-                mwh: imported,
-                colorVar: "--dv-cat-5",
-            },
-        ]),
-        withShares(t("common.production"), [
-            { label: t("rc.tot.locallyUsed"), mwh: self, colorVar: "--dv-pv" },
-            {
-                label: t("rc.tot.returnedToGrid"),
-                mwh: exported,
-                colorVar: "--dv-batt",
-            },
-        ]),
-    ]
+const ITEM_LABEL: Readonly<Record<string, LabelKey>> = {
+    LOCALLY_GENERATED: "rc.tot.locallyGenerated",
+    EXTERNAL_SOURCES: "rc.tot.externalSources",
+    LOCALLY_USED: "rc.tot.locallyUsed",
+    RETURNED_TO_GRID: "rc.tot.returnedToGrid",
+    AMBIENT_HEAT: "rc.tot.ambientHeat",
+}
+const ITEM_COLOR: Readonly<Record<string, string>> = {
+    LOCALLY_GENERATED: "--dv-pv",
+    EXTERNAL_SOURCES: "--dv-cat-5",
+    LOCALLY_USED: "--dv-pv",
+    RETURNED_TO_GRID: "--dv-batt",
+    AMBIENT_HEAT: "--dv-flow-wind",
+}
+
+// In the heat split a device stands for what it does for heat, which its own name does not say.
+const HEAT_DEVICE_LABEL: Readonly<Record<string, LabelKey>> = {
+    heatPumpElectricityConsumption_kW: "rc.tot.heatPumpElectricity",
+    electricHeaterElectricityConsumption_kW: "rc.tot.electricHeaterElectricity",
 }
 
 const QUAL = [
@@ -359,110 +150,73 @@ const QUAL = [
     "--dv-qual-8",
     "--dv-qual-4",
 ] // Okabe-Ito, fixed order; yellow last (weakest on white)
-const DEVICE_CONSUMPTION: ReadonlySet<string> = new Set([
-    "fixedConsumptionElectric_kW",
-    "batteriesChargingPower_kW",
-    "districtHeatDelivery_kW",
-    "electricHobConsumption_kW",
-    "electrolyserElectricityConsumption_kW",
-    "evChargingPower_kW",
-    "heatPumpElectricityConsumption_kW",
-    "airConditionersElectricPower_kW",
-])
-const DEVICE_ELECTRIC: ReadonlySet<string> = new Set([
-    "fixedConsumptionElectric_kW",
-    "batteriesChargingPower_kW",
-    "batteriesDischargingPower_kW",
-    "CHPProductionElectric_kW",
-    "electricHobConsumption_kW",
-    "electrolyserElectricityConsumption_kW",
-    "evChargingPower_kW",
-    "heatPumpElectricityConsumption_kW",
-    "pvProductionElectric_kW",
-    "V2GPower_kW",
-    "windProductionElectric_kW",
-    "airConditionersElectricPower_kW",
-    "hydrogenFuelCellProductionElectric_kW",
-    "dieselGeneratorProductionElectric_kW",
-    "methaneGeneratorProductionElectric_kW",
-])
 
-export function deviceBars(flows: AssetFlow[] | null | undefined): BarSpec[] {
-    const electric = (flows || []).filter(
-        (flow) => flow.category && DEVICE_ELECTRIC.has(flow.category),
-    )
-    const consumptionParts: Array<{
-        label: string
-        mwh: number
-        colorVar: string
-    }> = []
-    const productionParts: Array<{
-        label: string
-        mwh: number
-        colorVar: string
-    }> = []
-    let consumptionIndex = 0,
-        productionIndex = 0
-    for (const flow of electric) {
-        const category = flow.category as string
-        const mwh = Math.abs(flow.integral_MWh ?? 0)
-        if (DEVICE_CONSUMPTION.has(category)) {
-            consumptionParts.push({
-                label: assetFlowLabel(category),
-                mwh,
-                colorVar: QUAL[consumptionIndex++ % QUAL.length],
-            })
-        } else {
-            productionParts.push({
-                label: assetFlowLabel(category),
-                mwh,
-                colorVar: QUAL[productionIndex++ % QUAL.length],
-            })
-        }
+function partLabel(part: TotalsPart, split: TotalsSplit["name"]): string {
+    switch (part.kind) {
+        case "device":
+            return split === "HEAT" && HEAT_DEVICE_LABEL[part.key]
+                ? t(HEAT_DEVICE_LABEL[part.key])
+                : assetFlowLabel(part.key)
+        case "carrier":
+            return split === "HEAT" && part.key === "HEAT"
+                ? t("flow.districtHeatDelivery")
+                : ecName(part.key)
+        case "losses":
+            return part.key === "HEAT"
+                ? t("rc.tot.districtHeatLoss")
+                : tf("rc.tot.fuelLoss", { carrier: ecName(part.key) })
+        default:
+            return t(ITEM_LABEL[part.key])
     }
-    return [
-        withShares(t("common.consumption"), consumptionParts),
-        withShares(t("common.production"), productionParts),
-    ]
 }
 
-export function carrierBars(
-    sankey: SankeyData | null | undefined,
-    carrier: TotalsCarrier,
+/**
+ * A part's colour. The electricity devices take the fixed colour order by place, as they always did. In the
+ * heat bars a device keeps its own colour and a carrier and its losses share the carrier's colour, so gas on
+ * the source side and its losses on the use side read as one thing.
+ */
+function partColorVar(
+    part: TotalsPart,
+    split: TotalsSplit["name"],
+    place: number,
+): string {
+    switch (part.kind) {
+        case "item":
+            return ITEM_COLOR[part.key]
+        case "carrier":
+        case "losses":
+            return carrierColorVar(part.key)
+        default:
+            return split === "HEAT"
+                ? assetFlowColorVar(part.key)
+                : QUAL[place % QUAL.length]
+    }
+}
+
+/**
+ * The two bars of one period and split, as the server sends them: the parts with their names and colours,
+ * and the total and shares the results work out from the parts.
+ */
+export function totalsBars(
+    periodTotal: TotalsPeriodTotal | undefined,
 ): BarSpec[] {
-    const imported = carrierTotals(sankey, carrier, "import").map((row) => ({
-        label: row.label,
-        mwh: row.mwh,
-        colorVar: row.colorVar,
-    }))
-    const exported = carrierTotals(sankey, carrier, "export").map((row) => ({
-        label: row.label,
-        mwh: row.mwh,
-        colorVar: row.colorVar,
-    }))
-    return [
-        withShares(t("common.import"), imported),
-        withShares(t("common.export"), exported),
-    ]
-}
-
-export function windowBars(stats: NetStats): BarSpec[] {
-    return [
-        withShares(t("common.import"), [
-            {
-                label: t("carrier.electricity"),
-                mwh: stats.import_MWh,
-                colorVar: "--dv-cat-5",
-            },
-        ]),
-        withShares(t("common.export"), [
-            {
-                label: t("carrier.electricity"),
-                mwh: stats.export_MWh,
-                colorVar: "--dv-batt",
-            },
-        ]),
-    ]
+    if (!periodTotal) {
+        return []
+    }
+    const split = periodTotal.split.name
+    return periodTotal.sides.map((side) => {
+        const shares = side.shares_pct
+        return {
+            title: t(SIDE_TITLE[side.side.name]),
+            total_MWh: side.total_MWh,
+            parts: side.parts.map((part, i) => ({
+                label: partLabel(part, split),
+                mwh: part.value_MWh,
+                colorVar: partColorVar(part, split, i),
+                shareOfBar: shares[i],
+            })),
+        }
+    })
 }
 
 export interface FlowRow {

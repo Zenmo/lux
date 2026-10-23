@@ -65,6 +65,21 @@ abstract class LuxClient<T : AssetDataResult>(
         return response.decodeOrThrow(DatasetList.serializer())
     }
 
+    /**
+     * Let the server close the session of [dataset], so it lets go of that model and the memory it holds. Call it
+     * for the model the interface leaves when it switches to another one. See
+     * [energy.lux.endpoints.SessionCloseEndpoint].
+     */
+    suspend fun closeSession(dataset: String) {
+        val response = http.request("$baseUrl/session") {
+            method = HttpMethod.Delete
+            parameter("dataset", dataset)
+        }
+        if (!response.status.isSuccess()) {
+            throw Exception("HTTP error! status: ${response.status}")
+        }
+    }
+
     suspend fun fetchCatalog(dataset: String, coopId: String? = null): CatalogResponse {
         val response = http.request("$baseUrl/catalog") {
             parameter("dataset", dataset)
