@@ -271,6 +271,7 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
             return optsFromIds(["afname", "teruglevering"], VIEW_OPTS)
         // The amounts without or with VAT. The chart opens on the first.
         case "energyCosts":
+        case "capexMaintenance":
             return optsFromIds(["exclVat", "inclVat"], VIEW_OPTS)
         default:
             return []

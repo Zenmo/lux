@@ -1573,12 +1573,12 @@ export const LABELS = {
         en: "What the energy assets of the current selection cost: the investment (CAPEX) and the yearly maintenance costs.",
     },
     "info.capexMaintenance.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten om aan te schaffen en te onderhouden, en wanneer een extra investering is terugverdiend. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
-        en: "Use this chart to see what the assets in the scenario cost to buy and to maintain, and when an added investment is earned back. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten om aan te schaffen en te onderhouden. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the assets in the scenario cost to buy and to maintain. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
     },
     "info.capexMaintenance.read": {
-        nl: "De tegels tonen de investering en het jaarlijkse onderhoud; onder Zie meer staan de levensduur en de kosten per jaar met de investering verdeeld over de levensduur. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil, en toont Totaal de terugverdientijd en het rendement van wat het scenario extra investeert. De grafiek toont per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna het onderhoud. Voor Totaal is dat 20 jaar, voor één asset-type zijn levensduur. Er wordt in die jaren niets opnieuw gekocht. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the investment and the yearly maintenance; 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Where the model keeps a current situation, it stands below with the difference, and Total shows the payback time and the return of what the scenario invests more. The chart shows the costs per year as bars and added up as a line: the investment in year 0, the maintenance after it. For Total that is 20 years, for one asset type its lifetime. Nothing is bought again within those years. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de investering en het jaarlijkse onderhoud. Voor één asset-type staan onder Zie meer de levensduur en de kosten per jaar met de investering verdeeld over de levensduur; voor Totaal staan daar alleen de kosten per jaar. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Kies boven de grafiek of de bedragen zonder of met btw zijn. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. De grafiek toont per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna het onderhoud. Voor Totaal is dat 20 jaar, voor één asset-type zijn levensduur. Er wordt in die jaren niets opnieuw gekocht. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the investment and the yearly maintenance. For one asset type, 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime; for Total, it shows only the costs per year. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Choose above the chart whether the amounts are without or with VAT. Where the model keeps a current situation, it stands below with the difference. The chart shows the costs per year as bars and added up as a line: the investment in year 0, the maintenance after it. For Total that is 20 years, for one asset type its lifetime. Nothing is bought again within those years. The export button saves the image or the raw data.",
     },
     "info.capex.payback": {
         nl: "De extra investering gedeeld door de besparing per jaar: {investment} / {saving} = {years} jaar.",
@@ -1597,12 +1597,12 @@ export const LABELS = {
         en: "The saving over {lifetime} years minus the added investment, divided by the added investment.",
     },
     "info.capex.addedInvestment": {
-        nl: "Wat het scenario meer investeert dan de huidige situatie, opgeteld over de aangevinkte assets. Een asset waar het scenario minder van heeft, levert geen geld op.",
-        en: "What the scenario invests more than the current situation, added up over the ticked assets. An asset the scenario has less of gives no money back.",
+        nl: "Wat het scenario meer investeert dan de huidige situatie, opgeteld over alle assets. Een asset waar het scenario minder van heeft, levert geen geld op.",
+        en: "What the scenario invests more than the current situation, added up over all assets. An asset the scenario has less of gives no money back.",
     },
     "info.capex.savingPerYear": {
-        nl: "Wat het scenario per jaar minder kost dan de huidige situatie: energiekosten zonder btw, aansluitkosten en het onderhoud van de aangevinkte assets.",
-        en: "What the scenario costs less per year than the current situation: energy costs without VAT, connection costs and the maintenance of the ticked assets.",
+        nl: "Wat het scenario per jaar minder kost dan de huidige situatie: energiekosten zonder btw, aansluitkosten en het onderhoud van alle assets.",
+        en: "What the scenario costs less per year than the current situation: energy costs without VAT, connection costs and the maintenance of all assets.",
     },
     "info.connectionCosts.what": {
         nl: "De jaarlijkse netbeheerderskosten van één aansluiting, of van een energiehub met een groepscontract: fysieke aansluiting, vast contract, transport en maandpieken.",
@@ -1713,12 +1713,12 @@ export const LABELS = {
         en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & Maintenance.",
     },
     "info.totalCosts.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost en hoe de kosten zijn verdeeld. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
-        en: "Use this chart to see what one connection costs in total and how the costs are divided. For the details per part, use Energy costs, Connection and CAPEX.",
+        nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost, hoe de kosten zijn verdeeld en wanneer een extra investering is terugverdiend. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
+        en: "Use this chart to see what one connection costs in total, how the costs are divided and when an added investment is earned back. For the details per part, use Energy costs, Connection and CAPEX.",
     },
     "info.totalCosts.read": {
-        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & Onderhoud en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & Maintenance and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & Onderhoud en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Waar het model een huidige situatie bijhoudt, tonen de tegels ook de besparing, de terugverdientijd en het rendement van wat het scenario extra investeert, over alle assets en 20 jaar. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & Maintenance and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. Where the model keeps a current situation, the tiles also show the saving, the payback time and the return of what the scenario invests more, over all assets and 20 years. The export button saves the image or the raw data.",
     },
     "info.co2.maand.what": {
         nl: "De CO₂-uitstoot door de energie die de huidige selectie importeert, per maand en per energiedrager.",
@@ -2298,14 +2298,6 @@ export const LABELS = {
     "chart.capex.costsAddedUp": {
         nl: "Kosten opgeteld",
         en: "Costs added up",
-    },
-    "chart.capex.savingAddedUp": {
-        nl: "Besparing opgeteld",
-        en: "Saving added up",
-    },
-    "chart.capex.earnedBack": {
-        nl: "Terugverdiend",
-        en: "Earned back",
     },
     "chart.connCosts.physical": {
         nl: "Fysieke aansluitings kosten",
@@ -2895,10 +2887,6 @@ export const LABELS = {
     "results.capex.caption": {
         nl: "Per jaar: de investering in jaar 0 en daarna de jaarlijkse kosten (staven), en alles bij elkaar opgeteld (lijn).",
         en: "Per year: the investment in year 0 and the yearly costs after it (bars), and all of it added up (line).",
-    },
-    "results.capex.captionCompared": {
-        nl: "Per jaar: wat het scenario extra kost ten opzichte van de huidige situatie (staven), opgeteld (lijn), en de besparing op energie- en aansluitkosten opgeteld (stippellijn). Waar de lijnen elkaar kruisen is de extra investering terugverdiend.",
-        en: "Per year: what the scenario costs more than the current situation (bars), added up (line), and the saving on energy and connection costs added up (dashed line). Where the lines cross, the added investment is earned back.",
     },
     "results.capex.lifetime": {
         nl: "Geschatte levensduur",
@@ -3921,14 +3909,6 @@ export const LABELS = {
         nl: "Waterstof Trucks",
         en: "Hydrogen trucks",
     },
-    "capex.reason.absent": {
-        nl: "niet in deze doorrekening — de engine stuurt hier geen CAPEX & Onderhoud voor",
-        en: "not in this run — the engine sends no CAPEX & Maintenance for it",
-    },
-    "capex.reason.zero": {
-        nl: "aantal 0 in deze doorrekening — er is niets om mee te rekenen",
-        en: "count 0 in this run — there is nothing to compute with",
-    },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",
         en: "Which assets should be included in the total calculation?",
@@ -3940,18 +3920,6 @@ export const LABELS = {
     "capex.dialog.scope": {
         nl: "Geldt voor: {scope}",
         en: "Applies to: {scope}",
-    },
-    "capex.dialog.dead": {
-        nl: "De {n} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen CAPEX & Onderhoud, dus er valt niets aan of uit te vinken.",
-        en: "The {n} grey rows are not in this run — the engine sends no CAPEX & Maintenance for them, so there is nothing to tick or untick.",
-    },
-    "capex.dialog.noneTicked": {
-        nl: "Met niets aangevinkt staan CAPEX en onderhoud op € 0 — dat is de uitkomst van je keuze, geen meting.",
-        en: "With nothing ticked, CAPEX and maintenance read € 0 — that is the outcome of your choice, not a measurement.",
-    },
-    "capex.dialog.foot": {
-        nl: "{n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het totaal van CAPEX & Onderhoud, het rekent niets nieuw uit.",
-        en: "{n} assets in the original's list; leaving a tick off removes that asset's yearly amount from the CAPEX & Maintenance total, it computes nothing new.",
     },
 
     // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
@@ -4372,18 +4340,6 @@ export const LABELS = {
     "onboarding.step3.b": {
         nl: " toont de netinfrastructuur.",
         en: " shows the grid infrastructure.",
-    },
-    "capex.dialog.countA": {
-        nl: "Meegerekend: ",
-        en: "Counted: ",
-    },
-    "capex.dialog.countB": {
-        nl: " van de ",
-        en: " of the ",
-    },
-    "capex.dialog.countC": {
-        nl: " assets die deze doorrekening heeft.",
-        en: " assets this run has.",
     },
     "controls.customNote": {
         nl: "Een handmatige schuif zet het scenario op ",

@@ -130,5 +130,8 @@ object ResultsDataMapper {
             connection_eurpyr = dto.connection_eurpyr,
             capexMaintenance_eurpyr = dto.capexMaintenance_eurpyr,
             total_eurpyr = dto.total_eurpyr,
+            savingOnEnergyAndConnection_eurpyr = dto.savingOnEnergyAndConnection_eurpyr,
+            addedInvestment_eur = dto.addedInvestment_eur,
+            addedMaintenancePerYear_eurpyr = dto.addedMaintenancePerYear_eurpyr,
         )
 }

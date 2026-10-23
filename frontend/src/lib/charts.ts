@@ -21,6 +21,7 @@ import type {
     LoadDurationCurveChart,
     LoadDurationCurvePeriod,
     LoadDurationCurvePeriodGrouped,
+    TotalCosts,
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 import type { ProfilesMember, ProfilesSeries, ProfilesSide } from "lux-shared"
@@ -77,9 +78,9 @@ export interface CostsData {
     energy?: EnergyCosts | null
     capexMaintenance?: CapexMaintenance | null
     connection?: ConnectionCosts | null
-    total?: TotalCostsData | null
+    total?: TotalCosts | null
     connectionGto?: ConnectionCosts | null
-    totalGto?: TotalCostsData | null
+    totalGto?: TotalCosts | null
 }
 
 // ---- Type scale and font, read from the design tokens -----------------------------------------------------
@@ -1678,6 +1679,17 @@ export function energyCostVariant(
     )
 }
 
+export function capexMaintenanceVariant(
+    capexMaintenance: CapexMaintenance | undefined | null,
+    view: string | null,
+): CapexMaintenance | undefined {
+    return capexMaintenance?.variant(
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT,
+    )
+}
+
 /** The served amounts of the selection: one carrier, or all carriers together for 'Totaal'. */
 export function energyCostAmounts(
     variant: EnergyCostVariant | undefined,
@@ -1748,21 +1760,17 @@ export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
 
 /**
  * The costs of the assets year by year: the investment at the start and the costs of each year after it
- * (bars), and all of it added up (line). With a saving to set against it, that saving added up is a second
- * line, and the moment the two lines meet is marked: there the investment is earned back.
+ * (bars), and all of it added up (line).
  */
 export function capexMaintenanceOption(
     yearlyCosts_eur: readonly number[],
     cumulativeCosts_eur: readonly number[],
-    cumulativeSaving_eur: readonly number[] | null,
-    paybackTime_yr: number | null | undefined,
 ) {
     const lastYear = Math.max(0, yearlyCosts_eur.length - 1)
     const perYear = (values: readonly number[]) =>
         values.map((value, year) => [year, Math.round(value)])
     const costColor = cssVar("--dv-cat-4")
     const addedUpColor = cssVar("--dv-net")
-    const savingColor = cssVar("--dv-pv")
     const faint = cssVar("--lux-text-faint")
     const whole = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
@@ -1783,32 +1791,6 @@ export function capexMaintenanceOption(
             itemStyle: { color: addedUpColor },
         },
     ]
-    if (cumulativeSaving_eur) {
-        // The mark only where it falls within the years on the axis.
-        const earnedBack =
-            paybackTime_yr != null && paybackTime_yr <= lastYear
-                ? {
-                      symbol: "none",
-                      silent: true,
-                      lineStyle: { color: faint, type: "dotted" },
-                      label: {
-                          formatter: t("chart.capex.earnedBack"),
-                          color: faint,
-                          fontSize: chartFontSize(),
-                      },
-                      data: [{ xAxis: paybackTime_yr }],
-                  }
-                : undefined
-        series.push({
-            name: t("chart.capex.savingAddedUp"),
-            type: "line",
-            data: perYear(cumulativeSaving_eur),
-            showSymbol: false,
-            lineStyle: { width: 2, type: "dashed", color: savingColor },
-            itemStyle: { color: savingColor },
-            markLine: earnedBack,
-        })
-    }
     return {
         animation: false,
         textStyle: chartTextStyle(),

@@ -228,14 +228,14 @@ class ResultsBuilder {
         } else {
             null
         }
-        val capexMaintenance = CapexMaintenanceChart.of(energyModel, rapidRunData, comparison.second, saving_eurpyr)
+        val capexMaintenance = CapexMaintenanceChart.of(energyModel, rapidRunData, comparison.second)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
             currentSituation = comparison.first,
             energy = energy,
             capexMaintenance = capexMaintenance,
             connection = connection,
-            total = totalCostsDto(connection?.total?.scenario_eur, energy, capexMaintenance),
+            total = totalCostsDto(connection?.total?.scenario_eur, energy, capexMaintenance, saving_eurpyr),
         )
     }
 
@@ -259,7 +259,7 @@ class ResultsBuilder {
         val connectionGto_eurpyr = connectionGto?.let { (it.total.scenario_eur ?: 0.0) + (it.smallConnections_eur ?: 0.0) }
         return costs.copy(
             connectionGto = connectionGto,
-            totalGto = totalCostsDto(connectionGto_eurpyr, energy, capexMaintenance),
+            totalGto = totalCostsDto(connectionGto_eurpyr, energy, capexMaintenance, null),
         )
     }
 
@@ -281,14 +281,18 @@ class ResultsBuilder {
     fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): ConnectionCosts? =
         ConnectionCostsChart.of(energyModel, rapidRunData, currentSituation)
 
-    fun totalCostsDto(connection_eurpyr: Double?, energy: EnergyCosts, capexMaintenance: CapexMaintenance): TotalCostsDto {
+    fun totalCostsDto(connection_eurpyr: Double?, energy: EnergyCosts, capexMaintenance: CapexMaintenance, saving_eurpyr: Double?): TotalCostsDto {
         val energy_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
-        val capexMaintenance_eurpyr = capexMaintenance.tickedAssets(CapexMaintenanceAssetType.entries.toTypedArray()).costsPerYear_eurpyr ?: 0.0
+        val capexMaintenance_eurpyr = capexMaintenance.variant(EnergyCostVat.INCLUDING_VAT).tickedAssets(CapexMaintenanceAssetType.entries.toTypedArray()).costsPerYear_eurpyr ?: 0.0
+        val assets = capexMaintenance.assets
         return TotalCostsDto(
             energy_eurpyr = finiteOrNull(energy_eurpyr),
             connection_eurpyr = finiteOrNull(connection_eurpyr),
             capexMaintenance_eurpyr = finiteOrNull(capexMaintenance_eurpyr),
             total_eurpyr = finiteOrNull(energy_eurpyr + (connection_eurpyr ?: 0.0) + capexMaintenance_eurpyr),
+            savingOnEnergyAndConnection_eurpyr = finiteOrNull(saving_eurpyr),
+            addedInvestment_eur = saving_eurpyr?.let { finiteOrNull(assets.sumOf { maxOf(0.0, it.investment_eur - (it.currentSituationInvestment_eur ?: 0.0)) }) },
+            addedMaintenancePerYear_eurpyr = saving_eurpyr?.let { finiteOrNull(assets.sumOf { it.maintenancePerYear_eurpyr - (it.currentSituationMaintenancePerYear_eurpyr ?: 0.0) }) },
         )
     }
 

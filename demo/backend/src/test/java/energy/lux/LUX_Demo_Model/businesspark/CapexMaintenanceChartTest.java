@@ -13,7 +13,10 @@ import energy.lux.dto.CapexMaintenanceAssetType;
 import energy.lux.dto.CapexMaintenancePayback;
 import energy.lux.dto.CurrentSituation;
 import energy.lux.dto.EnergyCostVat;
+import energy.lux.dto.EnergyCosts;
 import energy.lux.dto.ModelCostsDto;
+import energy.lux.dto.TotalCosts;
+import energy.lux.dto.TotalCostsDto;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
 import energy.lux.engine.dataclasses.J_RapidRunData;
@@ -78,7 +81,7 @@ public class CapexMaintenanceChartTest {
     void everyAssetTypeOfTheAreaGivesWhatItCostsToBuyAndToKeepRunning() {
         J_RapidRunData area = energyModel.getRapidRunData();
         J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, area, null, null);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, area, null);
 
         assertTrue(chart.getAssets().length >= 2, "the area has solar panels and more");
         List<CapexMaintenanceAssetType> inFixedOrder = Arrays.stream(CapexMaintenanceAssetType.values())
@@ -110,7 +113,7 @@ public class CapexMaintenanceChartTest {
 
     @Test
     void theTickedAssetTypesAreAddedUpOverTwentyYears() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null, null);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null);
         double investment_eur = 0.0;
         double maintenance_eurpyr = 0.0;
         double costsPerYear_eurpyr = 0.0;
@@ -132,7 +135,7 @@ public class CapexMaintenanceChartTest {
 
     @Test
     void onlyTheTickedAssetTypesCountForTheAmountsTogether() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null, null);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null);
         CapexMaintenanceAmounts solarPanels = assetOf(chart, CapexMaintenanceAssetType.PHOTOVOLTAIC).getAmounts();
         CapexMaintenanceAmounts onlySolarPanels = chart.tickedAssets(new CapexMaintenanceAssetType[] {CapexMaintenanceAssetType.PHOTOVOLTAIC});
         CapexMaintenanceAmounts none = chart.tickedAssets(new CapexMaintenanceAssetType[0]);
@@ -146,9 +149,9 @@ public class CapexMaintenanceChartTest {
 
     @Test
     void withoutACurrentSituationThereIsNothingToEarnBack() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null, null);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, energyModel.getRapidRunData(), null);
 
-        assertNull(chart.payback(ALL_ASSETS));
+        assertNull(paybackOf(chart, null));
         assertNull(chart.tickedAssets(ALL_ASSETS).getInvestment().getCurrentSituation_eur());
         assertNull(chart.tickedAssets(ALL_ASSETS).getMaintenancePerYear().getChange_eur());
     }
@@ -165,10 +168,10 @@ public class CapexMaintenanceChartTest {
         assertFalse(scenario == currentSituation, "the second run made new results");
         double savingOnEnergyAndConnection_eurpyr = 50_000.0;
 
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, scenario, currentSituation, savingOnEnergyAndConnection_eurpyr);
-        CapexMaintenance ofCurrentSituation = CapexMaintenanceChart.of(energyModel, currentSituation, null, null);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, scenario, currentSituation);
+        CapexMaintenance ofCurrentSituation = CapexMaintenanceChart.of(energyModel, currentSituation, null);
         CapexMaintenanceAmounts together = chart.tickedAssets(ALL_ASSETS);
-        CapexMaintenancePayback payback = chart.payback(ALL_ASSETS);
+        CapexMaintenancePayback payback = paybackOf(chart, savingOnEnergyAndConnection_eurpyr);
 
         // Next to the scenario stands the current situation. A higher investment is neither good nor bad.
         assertClose(ofCurrentSituation.tickedAssets(ALL_ASSETS).getInvestment().getScenario_eur(), together.getInvestment().getCurrentSituation_eur(), "investment now");
@@ -213,8 +216,8 @@ public class CapexMaintenanceChartTest {
     /** A saving that is too small never earns the investment back. The return then shows the loss. */
     @Test
     void aSavingThatIsTooSmallNeverEarnsTheInvestmentBack() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.getRapidRunData(), changedCompany.v_originalRapidRunData, 0.0);
-        CapexMaintenancePayback payback = chart.payback(ALL_ASSETS);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.getRapidRunData(), changedCompany.v_originalRapidRunData);
+        CapexMaintenancePayback payback = paybackOf(chart, 0.0);
 
         assertTrue(payback.getSavingPerYear_eurpyr() < 0, "the extra running costs are all that is left");
         assertNull(payback.getPaybackTime_yr());
@@ -225,8 +228,8 @@ public class CapexMaintenanceChartTest {
     /** Seen the other way round the scenario has fewer solar panels. That gives no money back. */
     @Test
     void anAssetTypeTheScenarioHasLessOfGivesNoMoneyBack() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.v_originalRapidRunData, changedCompany.getRapidRunData(), 1_000.0);
-        CapexMaintenancePayback payback = chart.payback(ALL_ASSETS);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.v_originalRapidRunData, changedCompany.getRapidRunData());
+        CapexMaintenancePayback payback = paybackOf(chart, 1_000.0);
 
         assertTrue(chart.tickedAssets(ALL_ASSETS).getInvestment().getChange_eur() < 0, "fewer solar panels");
         assertEquals(0.0, payback.getAddedInvestment_eur(), 0.0);
@@ -254,12 +257,12 @@ public class CapexMaintenanceChartTest {
         assertTrue(energyChange_eurpyr < 0, "more solar panels lower the energy costs");
         assertClose(
                 -(energyChange_eurpyr + connectionChange_eurpyr + maintenanceChange_eurpyr),
-                costs.getCapexMaintenance().payback(ALL_ASSETS).getSavingPerYear_eurpyr(),
+                paybackOf(costs.getTotal()).getSavingPerYear_eurpyr(),
                 "saving per year"
         );
         // The total costs count every asset type.
         assertClose(
-                costs.getCapexMaintenance().tickedAssets(ALL_ASSETS).getCostsPerYear_eurpyr(),
+                costs.getCapexMaintenance().variant(EnergyCostVat.INCLUDING_VAT).tickedAssets(ALL_ASSETS).getCostsPerYear_eurpyr(),
                 costs.getTotal().getCapexMaintenance_eurpyr(),
                 "assets in the total costs"
         );
@@ -285,6 +288,14 @@ public class CapexMaintenanceChartTest {
 
     private static void assertClose(double expected, double actual, String what) {
         assertEquals(expected, actual, Math.abs(expected) * ROUNDING, what);
+    }
+
+    private static CapexMaintenancePayback paybackOf(CapexMaintenance chart, Double saving_eurpyr) {
+        return paybackOf(new ResultsBuilder().totalCostsDto(null, new EnergyCosts(), chart, saving_eurpyr));
+    }
+
+    private static CapexMaintenancePayback paybackOf(TotalCostsDto total) {
+        return new TotalCosts(total.getEnergy_eurpyr(), total.getConnection_eurpyr(), total.getCapexMaintenance_eurpyr(), total.getTotal_eurpyr(), total.getSavingOnEnergyAndConnection_eurpyr(), total.getAddedInvestment_eur(), total.getAddedMaintenancePerYear_eurpyr()).getPayback();
     }
 
     private static CapexMaintenanceAsset assetOf(CapexMaintenance chart, CapexMaintenanceAssetType asset) {

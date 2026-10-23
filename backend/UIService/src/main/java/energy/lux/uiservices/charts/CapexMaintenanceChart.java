@@ -12,9 +12,8 @@ import java.util.List;
 
 /**
  * The numbers of the CAPEX and maintenance chart: what each energy asset type costs to buy and to keep running, in the
- * scenario and, where there is one, in the current situation, and what the scenario saves per year on energy
- * and connection. The shared type adds up the asset types that are ticked and works out the costs of each year
- * and when the investment the scenario adds is earned back. Worked out on every request, nothing is kept.
+ * scenario and, where there is one, in the current situation. The shared type adds up the asset types that are
+ * ticked and works out the costs of each year. Worked out on every request, nothing is kept.
  */
 public final class CapexMaintenanceChart {
 
@@ -31,14 +30,11 @@ public final class CapexMaintenanceChart {
      * The chart of a scope with year results of its own: the area, a connection or a group of connections.
      *
      * @param currentSituation what to compare with, or null when there is nothing to compare with
-     * @param savingOnEnergyAndConnection_eurpyr what the scenario saves per year on energy and connection
-     *     costs against the current situation, or null when there is nothing to compare with
      */
     public static CapexMaintenance of(
             EnergyModel energyModel,
             J_RapidRunData scenario,
-            J_RapidRunData currentSituation,
-            Double savingOnEnergyAndConnection_eurpyr
+            J_RapidRunData currentSituation
     ) {
         List<CapexMaintenanceAsset> assets = new ArrayList<>();
         boolean compared = currentSituation != null;
@@ -65,7 +61,7 @@ public final class CapexMaintenanceChart {
                     )
             );
         }
-        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), compared ? savingOnEnergyAndConnection_eurpyr : null);
+        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.avgc_data.economicAVGC().getVAT_CAPEXAndMaintenance_fr());
     }
 
     /**

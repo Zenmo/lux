@@ -845,6 +845,9 @@ class CapexMaintenancePayback(
     val returnPerYear_fr: Double?
         get() = if (addedInvestment_eur > 0.0) (savingPerYear_eurpyr / addedInvestment_eur).finiteOrNull() else null
 
+    val years_yr: Double
+        get() = YEARS_OF_ALL_ASSETS
+
     val returnOverLifetime_fr: Double?
         get() = if (addedInvestment_eur > 0.0) {
             ((savingPerYear_eurpyr * YEARS_OF_ALL_ASSETS - addedInvestment_eur) / addedInvestment_eur).finiteOrNull()
@@ -884,23 +887,31 @@ data class CapexMaintenanceAsset(
             ComparedAmount(maintenancePerYear_eurpyr, currentSituationMaintenancePerYear_eurpyr, higherIsBetter = false),
             costsPerYear_eurpyr,
         )
+
+    internal fun withVat(vat_fr: Double): CapexMaintenanceAsset = copy(
+        investment_eur = investment_eur * (1 + vat_fr),
+        maintenancePerYear_eurpyr = maintenancePerYear_eurpyr * (1 + vat_fr),
+        currentSituationInvestment_eur = currentSituationInvestment_eur?.let { it * (1 + vat_fr) },
+        currentSituationMaintenancePerYear_eurpyr = currentSituationMaintenancePerYear_eurpyr?.let { it * (1 + vat_fr) },
+    )
 }
 
 /**
- * The asset types are sent once, and the ticked ones are added up here. [savingOnEnergyAndConnection_eurpyr]
- * is what the scenario saves per year on energy and connection; it is null when there is no current situation
- * to compare with.
+ * The asset types are sent once, and the ticked ones are added up here.
  */
 @JsExport
 @Serializable
 data class CapexMaintenance(
     val assets: Array<CapexMaintenanceAsset> = emptyArray(),
-    val savingOnEnergyAndConnection_eurpyr: Double? = null,
+    val vat_fr: Double = 0.0,
 ) {
+    fun variant(vat: EnergyCostVat): CapexMaintenance =
+        if (vat == EnergyCostVat.INCLUDING_VAT) CapexMaintenance(assets.map { it.withVat(vat_fr) }.toTypedArray(), vat_fr) else this
+
     /** The ticked asset types together, over twenty years, so asset types with different lifetimes add up. */
     fun tickedAssets(ticked: Array<CapexMaintenanceAssetType>): CapexMaintenanceAmounts {
         val chosen = assets.filter { ticked.contains(it.asset) }
-        val compared = savingOnEnergyAndConnection_eurpyr != null
+        val compared = assets.any { it.currentSituationInvestment_eur != null }
         return CapexMaintenanceAmounts(
             YEARS_OF_ALL_ASSETS,
             ComparedAmount(
@@ -914,20 +925,6 @@ data class CapexMaintenance(
                 higherIsBetter = false,
             ),
             chosen.sumOf { it.costsPerYear_eurpyr ?: 0.0 },
-        )
-    }
-
-    /**
-     * When the investment the scenario adds for the ticked asset types is earned back. Only what the scenario
-     * adds counts: an asset type it has less of gives no money back. Null without a current situation.
-     */
-    fun payback(ticked: Array<CapexMaintenanceAssetType>): CapexMaintenancePayback? {
-        val saving_eurpyr = savingOnEnergyAndConnection_eurpyr ?: return null
-        val chosen = assets.filter { ticked.contains(it.asset) }
-        return CapexMaintenancePayback(
-            chosen.sumOf { maxOf(0.0, it.investment_eur - (it.currentSituationInvestment_eur ?: 0.0)) },
-            chosen.sumOf { it.maintenancePerYear_eurpyr } - chosen.sumOf { it.currentSituationMaintenancePerYear_eurpyr ?: 0.0 },
-            saving_eurpyr,
         )
     }
 }
@@ -1031,7 +1028,17 @@ data class TotalCosts(
     val connection_eurpyr: Double? = null,
     val capexMaintenance_eurpyr: Double? = null,
     val total_eurpyr: Double? = null,
-)
+    val savingOnEnergyAndConnection_eurpyr: Double? = null,
+    val addedInvestment_eur: Double? = null,
+    val addedMaintenancePerYear_eurpyr: Double? = null,
+) {
+    val payback: CapexMaintenancePayback?
+        get() = if (savingOnEnergyAndConnection_eurpyr == null || addedInvestment_eur == null || addedMaintenancePerYear_eurpyr == null) {
+            null
+        } else {
+            CapexMaintenancePayback(addedInvestment_eur, addedMaintenancePerYear_eurpyr, savingOnEnergyAndConnection_eurpyr)
+        }
+}
 
 /**
  * The cost block of a scope. `tariffsAvailable` is false where the project has no grid-operator tariff engine.

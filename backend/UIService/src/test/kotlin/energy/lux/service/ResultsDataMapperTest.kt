@@ -54,7 +54,6 @@ class ResultsDataMapperTest {
                         currentSituationMaintenancePerYear_eurpyr = 4.0,
                     ),
                 ),
-                savingOnEnergyAndConnection_eurpyr = 25.0,
             ),
             connection = ConnectionCosts(
                 billing = ConnectionCostBilling.LARGE_CONNECTION,
@@ -67,7 +66,7 @@ class ResultsDataMapperTest {
                 ),
                 basis = ConnectionCostBasis(offtake_kWh = 2000.0, transportPrice_eurpkWh = 0.025),
             ),
-            total = TotalCostsDto(total_eurpyr = 1010.0),
+            total = TotalCostsDto(total_eurpyr = 1010.0, savingOnEnergyAndConnection_eurpyr = 25.0, addedInvestment_eur = 175.0, addedMaintenancePerYear_eurpyr = 0.0),
         ),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsDataMapper.toResultsData(
@@ -307,7 +306,7 @@ class ResultsDataMapperTest {
         val ticked = arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC)
         assertEquals(20.0, capexMaintenance?.tickedAssets(ticked)?.lifetime_yr)
         assertEquals(15.0, capexMaintenance?.tickedAssets(ticked)?.costsPerYear_eurpyr)
-        val payback = capexMaintenance?.payback(ticked)
+        val payback = results.costs?.total?.payback
         assertEquals(175.0, payback?.addedInvestment_eur)
         assertEquals(25.0, payback?.savingPerYear_eurpyr)
         assertEquals(7.0, payback?.paybackTime_yr)

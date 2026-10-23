@@ -12,7 +12,6 @@
 import type { CapexMaintenanceAsset, CapexMaintenanceAssetType } from "lux-shared"
 
 /** One row of the dialog: the engine's asset key, the dialog's own caption, and which column it stands in. */
-import { t } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 
 export interface CapexAssetRow {
@@ -89,12 +88,7 @@ export interface CapexRowModel extends CapexAssetRow {
     disabled: boolean
     /** How many of this asset the engine counted in this run; null when it sent no entry at all. */
     count: number | null
-    /** The written reason for a disabled row; empty for the two live states. */
-    reason: string
 }
-
-const REASON_ABSENT = (): string => t("capex.reason.absent")
-const REASON_ZERO = (): string => t("capex.reason.zero")
 
 /**
  * Build the 15 rows for the dialog from the payload's asset list plus the current tick state. Pure: no
@@ -117,7 +111,6 @@ export function capexRowModel(
                 state: "absent" as const,
                 disabled: true,
                 count: null,
-                reason: REASON_ABSENT(),
             }
         }
         const count = served.count ?? 0
@@ -127,13 +120,12 @@ export function capexRowModel(
                 state: "zero" as const,
                 disabled: true,
                 count,
-                reason: REASON_ZERO(),
             }
         }
         const state: CapexRowState = includedSet.has(row.key)
             ? "included"
             : "excluded"
-        return { ...row, state, disabled: false, count, reason: "" }
+        return { ...row, state, disabled: false, count }
     })
 }
 

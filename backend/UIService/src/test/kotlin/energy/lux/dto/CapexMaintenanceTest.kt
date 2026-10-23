@@ -1,5 +1,6 @@
 package energy.lux.dto
 
+import energy.lux.mapper.ResultsBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -31,7 +32,7 @@ class CapexMaintenanceTest {
         currentSituationInvestment_eur = 4_500.0,
         currentSituationMaintenancePerYear_eurpyr = 50.0,
     )
-    private val capexMaintenance = CapexMaintenance(arrayOf(solarPanels, battery), savingOnEnergyAndConnection_eurpyr = 1_080.0)
+    private val capexMaintenance = CapexMaintenance(arrayOf(solarPanels, battery))
 
     @Test
     fun oneAssetTypeCostsItsInvestmentAtTheStartAndItsMaintenanceInEveryYearAfter() {
@@ -66,7 +67,7 @@ class CapexMaintenanceTest {
 
     @Test
     fun thePaybackCountsOnlyWhatTheScenarioAdds() {
-        val payback = capexMaintenance.payback(arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC, CapexMaintenanceAssetType.STORAGE_ELECTRIC))!!
+        val payback = paybackOf(capexMaintenance, 1_080.0)!!
 
         // The battery is cheaper than before: that gives no money back.
         assertEquals(8_000.0, payback.addedInvestment_eur)
@@ -80,7 +81,7 @@ class CapexMaintenanceTest {
     @Test
     fun theTwoLinesOfTheChartCrossAtThePaybackTime() {
         // A saving that earns the investment back between two whole years.
-        val payback = capexMaintenance.copy(savingOnEnergyAndConnection_eurpyr = 1_180.0).payback(arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC))!!
+        val payback = paybackOf(capexMaintenance, 1_180.0)!!
         val time_yr = payback.paybackTime_yr!!
         assertEquals(8_000.0 / 1_100.0, time_yr, rounding)
         val costs = payback.cumulativeAddedCosts_eur
@@ -99,7 +100,12 @@ class CapexMaintenanceTest {
     fun withoutACurrentSituationThereIsNothingToEarnBack() {
         val withoutCurrentSituation = CapexMaintenance(arrayOf(solarPanels.copy(currentSituationInvestment_eur = null, currentSituationMaintenancePerYear_eurpyr = null)))
 
-        assertNull(withoutCurrentSituation.payback(arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC)))
+        assertNull(paybackOf(withoutCurrentSituation, null))
         assertNull(withoutCurrentSituation.tickedAssets(arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC)).investment.currentSituation_eur)
+    }
+
+    private fun paybackOf(capexMaintenance: CapexMaintenance, saving_eurpyr: Double?): CapexMaintenancePayback? {
+        val total = ResultsBuilder().totalCostsDto(null, EnergyCosts(), capexMaintenance, saving_eurpyr)
+        return TotalCosts(savingOnEnergyAndConnection_eurpyr = total.savingOnEnergyAndConnection_eurpyr, addedInvestment_eur = total.addedInvestment_eur, addedMaintenancePerYear_eurpyr = total.addedMaintenancePerYear_eurpyr).payback
     }
 }

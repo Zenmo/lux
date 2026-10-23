@@ -79,6 +79,7 @@
         energyCostsOption,
         energyCostVariant,
         capexMaintenanceOption,
+        capexMaintenanceVariant,
         connectionCostsOption,
         gtoComparisonOption,
         totalCostsOption,
@@ -565,18 +566,15 @@
             : "Totaal",
     )
     // The amounts of what is chosen: one asset type, or the ticked asset types together.
+    const capexShown = $derived(
+        capexMaintenanceVariant(data.costs?.capexMaintenance, sel.view),
+    )
     const capexAmounts = $derived(
         assetEffective === "Totaal"
-            ? data.costs?.capexMaintenance?.tickedAssets(tickedAssets)
-            : data.costs?.capexMaintenance?.assets.find(
+            ? capexShown?.tickedAssets(tickedAssets)
+            : capexShown?.assets.find(
                   (asset) => asset.asset.name === assetEffective,
               )?.amounts,
-    )
-    // What the scenario adds and saves is worked out for the ticked asset types together only.
-    const capexPayback = $derived(
-        assetEffective === "Totaal"
-            ? (data.costs?.capexMaintenance?.payback(tickedAssets) ?? null)
-            : null,
     )
 
     // The two GRIDCONNECTION-scope cost charts. No fetch of their own any more: at connection scope the
@@ -832,16 +830,19 @@
                     label: t("results.costs.importCosts"),
                     ...comparedEur(energyAmounts.importCosts),
                     featured: true,
+                    centred: true,
                 },
                 {
                     label: t("results.costs.exportRevenue"),
                     ...comparedEur(energyAmounts.exportRevenue),
                     featured: true,
+                    centred: true,
                 },
                 {
                     label: t("results.costs.netEnergy"),
                     ...comparedEur(energyAmounts.netCosts),
                     featured: true,
+                    centred: true,
                 },
             ]
         }
@@ -853,58 +854,23 @@
                     label: t("results.capex.investment"),
                     ...comparedEur(capexAmounts.investment),
                     featured: true,
+                    centred: true,
                 },
                 {
                     label: t("results.capex.maintenancePerYear"),
                     ...comparedEur(capexAmounts.maintenancePerYear),
                     unit: perYear,
                     featured: true,
+                    centred: true,
                 },
             ]
-            if (capexPayback) {
-                // Each figure says behind its info icon which amounts it follows from.
-                const numbers = {
-                    investment: fmtEur(capexPayback.addedInvestment_eur),
-                    saving: fmtEur(capexPayback.savingPerYear_eurpyr),
-                    years: fmt1(capexPayback.paybackTime_yr),
-                    lifetime: fmt0(capexAmounts.lifetime_yr),
-                }
-                rows.push(
-                    {
-                        label: t("results.capex.payback"),
-                        value: fmt1(capexPayback.paybackTime_yr),
-                        unit: years,
-                        info: tf(
-                            capexPayback.paybackTime_yr == null
-                                ? "info.capex.notEarnedBack"
-                                : "info.capex.payback",
-                            numbers,
-                        ),
-                        featured: true,
-                    },
-                    {
-                        label: t("results.capex.returnPerYear"),
-                        value: fmtPct(capexPayback.returnPerYear_fr),
-                        info: tf("info.capex.returnPerYear", numbers),
-                        featured: true,
-                    },
-                    {
-                        label: t("results.capex.returnOverLifetime"),
-                        value: fmtPct(capexPayback.returnOverLifetime_fr),
-                        info: tf("info.capex.returnOverLifetime", numbers),
-                    },
-                    {
-                        label: t("results.capex.addedInvestment"),
-                        value: fmtEur(capexPayback.addedInvestment_eur),
-                        info: t("info.capex.addedInvestment"),
-                    },
-                    {
-                        label: t("results.capex.savingPerYear"),
-                        value: fmtEur(capexPayback.savingPerYear_eurpyr),
-                        unit: perYear,
-                        info: t("info.capex.savingPerYear"),
-                    },
-                )
+            if (assetEffective === "Totaal") {
+                rows.push({
+                    label: t("results.capex.costsPerYear"),
+                    value: fmtEur(capexAmounts.costsPerYear_eurpyr),
+                    unit: perYear,
+                })
+                return rows
             }
             rows.push(
                 {
@@ -1004,7 +970,8 @@
         }
         if (c === "totalCosts" && totalShown) {
             const tc = totalShown
-            return [
+            const perYear = t("results.unit.perYear")
+            const rows: KeyFigureRow[] = [
                 {
                     label: t("chart.totalCosts.energy"),
                     value: fmtEur(tc.energy_eurpyr),
@@ -1036,6 +1003,53 @@
                     featured: true,
                 },
             ]
+            const payback = tc.payback
+            if (payback) {
+                // Each figure says behind its info icon which amounts it follows from.
+                const numbers = {
+                    investment: fmtEur(payback.addedInvestment_eur),
+                    saving: fmtEur(payback.savingPerYear_eurpyr),
+                    years: fmt1(payback.paybackTime_yr),
+                    lifetime: fmt0(payback.years_yr),
+                }
+                rows.push(
+                    {
+                        label: t("results.capex.payback"),
+                        value: fmt1(payback.paybackTime_yr),
+                        unit: t("results.unit.year"),
+                        info: tf(
+                            payback.paybackTime_yr == null
+                                ? "info.capex.notEarnedBack"
+                                : "info.capex.payback",
+                            numbers,
+                        ),
+                        featured: true,
+                    },
+                    {
+                        label: t("results.capex.returnPerYear"),
+                        value: fmtPct(payback.returnPerYear_fr),
+                        info: tf("info.capex.returnPerYear", numbers),
+                        featured: true,
+                    },
+                    {
+                        label: t("results.capex.returnOverLifetime"),
+                        value: fmtPct(payback.returnOverLifetime_fr),
+                        info: tf("info.capex.returnOverLifetime", numbers),
+                    },
+                    {
+                        label: t("results.capex.addedInvestment"),
+                        value: fmtEur(payback.addedInvestment_eur),
+                        info: t("info.capex.addedInvestment"),
+                    },
+                    {
+                        label: t("results.capex.savingPerYear"),
+                        value: fmtEur(payback.savingPerYear_eurpyr),
+                        unit: perYear,
+                        info: t("info.capex.savingPerYear"),
+                    },
+                )
+            }
+            return rows
         }
         return []
     })
@@ -1875,6 +1889,36 @@
                 />
             </div>
         {/if}
+        {#if sel.chart === "capexMaintenance" && data.costs?.capexMaintenance && capexServed.length > 0}
+            <button
+                type="button"
+                class="rc-cfg"
+                aria-expanded={capexConfigOpen}
+                onclick={() => (capexConfigOpen = !capexConfigOpen)}
+            >
+                {t("results.capex.configure")}
+            </button>
+            {#if assetTypes.length < capexServed.length}
+                <p class="rc-note" data-testid="capex-filter-note">
+                    {tf("results.capex.filterNote", {
+                        on: assetTypes.length,
+                        total: capexServed.length,
+                        off: capexServed.length - assetTypes.length,
+                        verb: t(
+                            assetTypes.length === 1
+                                ? "results.capex.verbCounts"
+                                : "results.capex.verbCountsPlural",
+                        ),
+                        verb2: t(
+                            capexServed.length - assetTypes.length
+                                === 1
+                                ? "results.capex.verbStands"
+                                : "results.capex.verbStandsPlural",
+                        ),
+                    })}
+                </p>
+            {/if}
+        {/if}
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
         <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
@@ -2460,34 +2504,6 @@
                             {t("results.costs.noAssetData")}
                         </p>
                     {:else}
-                        <button
-                            type="button"
-                            class="rc-cfg"
-                            aria-expanded={capexConfigOpen}
-                            onclick={() => (capexConfigOpen = !capexConfigOpen)}
-                        >
-                            {t("results.capex.configure")}
-                        </button>
-                        {#if assetTypes.length < capexServed.length}
-                            <p class="rc-note" data-testid="capex-filter-note">
-                                {tf("results.capex.filterNote", {
-                                    on: assetTypes.length,
-                                    total: capexServed.length,
-                                    off: capexServed.length - assetTypes.length,
-                                    verb: t(
-                                        assetTypes.length === 1
-                                            ? "results.capex.verbCounts"
-                                            : "results.capex.verbCountsPlural",
-                                    ),
-                                    verb2: t(
-                                        capexServed.length - assetTypes.length
-                                            === 1
-                                            ? "results.capex.verbStands"
-                                            : "results.capex.verbStandsPlural",
-                                    ),
-                                })}
-                            </p>
-                        {/if}
                         <CapexConfigModal
                             open={capexConfigOpen}
                             assets={data.costs?.capexMaintenance?.assets}
@@ -2517,27 +2533,14 @@
                         </div>
                         {#if capexAmounts}
                             <p class="rc-note">
-                                {t(
-                                    capexPayback
-                                        ? "results.capex.captionCompared"
-                                        : "results.capex.caption",
-                                )}
+                                {t("results.capex.caption")}
                             </p>
                             <ChartPanel
                                 build={() =>
-                                    capexPayback
-                                        ? capexMaintenanceOption(
-                                              capexPayback.yearlyAddedCosts_eur,
-                                              capexPayback.cumulativeAddedCosts_eur,
-                                              capexPayback.cumulativeSaving_eur,
-                                              capexPayback.paybackTime_yr,
-                                          )
-                                        : capexMaintenanceOption(
-                                              capexAmounts.yearlyCosts_eur,
-                                              capexAmounts.cumulativeCosts_eur,
-                                              null,
-                                              null,
-                                          )}
+                                    capexMaintenanceOption(
+                                        capexAmounts.yearlyCosts_eur,
+                                        capexAmounts.cumulativeCosts_eur,
+                                    )}
                                 height={chartH("capexMaintenance")}
                                 label={`${t("results.chartTitle.capexMaintenance")} ${assetEffective}`}
                             />
