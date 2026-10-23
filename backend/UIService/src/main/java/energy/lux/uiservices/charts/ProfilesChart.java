@@ -20,7 +20,6 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.utils.LUXMath;
-import energy.lux.uiservices.results.ResultsEnums;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

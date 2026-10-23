@@ -25,12 +25,6 @@ fun testSessionService(
 /**
  * A session that answers the results-column read from fixtures, one per scope.
  *
- * `SimulationSession.getResultsData()` goes through `RapidRunSerializer`, which needs a model that has
- * actually run — a bare [EnergyModel] has no `p_timeParameters` and no rapid-run data. Loading a real dataset
- * to exercise route wiring and serialization would cost minutes per test and prove nothing extra, so the
- * fixtures are injected here. The mapping from a real payload has its own test
- * ([ResultsDataMapperTest]).
- *
  * [byScope] is keyed the way the query is: `"model"`, `"gc:<id>"`, `"coop:<id>,<id>"`, `"node:<id>"`. An
  * unkeyed scope throws the same [IllegalArgumentException] the real session throws for an unknown
  * connection, so the endpoint's 404 path is exercised too.
