@@ -203,7 +203,7 @@ public class ConnectionCostsChartTest {
     void aGroupIsChargedAsOneWithAGroupContract() {
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            ConnectionCosts chart = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers);
+            ConnectionCosts chart = ConnectionCostsChart.ofGroup(energyModel, groupMembers);
             ConnectionCostBasis basis = chart.getBasis();
             assertEquals(ConnectionCostBilling.GROUP_CONTRACT, chart.getBilling());
             assertEquals(groupMembers.size(), basis.getMemberCount());
@@ -259,7 +259,7 @@ public class ConnectionCostsChartTest {
     void theJointPeaksOfAGroupAreNotHigherThanTheMembersPeaksAddedUp() {
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            double joint_kW = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers).getBasis().getSummedMonthlyPeaks_kW();
+            double joint_kW = ConnectionCostsChart.ofGroup(energyModel, groupMembers).getBasis().getSummedMonthlyPeaks_kW();
             double addedUp_kW = 0;
             for (GridConnection member : groupMembers) {
                 addedUp_kW += ConnectionCostsChart.of(energyModel, member.getRapidRunData(), null).getBasis().getSummedMonthlyPeaks_kW();
@@ -291,7 +291,7 @@ public class ConnectionCostsChartTest {
         assertEquals(2, smallConnections.size(), "the business park has two small connections");
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(smallConnections), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            assertNull(ConnectionCostsChart.ofGroup(energyModel, group, smallConnections));
+            assertNull(ConnectionCostsChart.ofGroup(energyModel, smallConnections));
         } finally {
             energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
@@ -313,14 +313,12 @@ public class ConnectionCostsChartTest {
         withSmall.add(small);
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(withSmall), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
-            ConnectionCosts mixed = ConnectionCostsChart.ofGroup(energyModel, group, withSmall);
-            ConnectionCosts largeOnly = ConnectionCostsChart.ofGroup(energyModel, group, groupMembers);
+            ConnectionCosts mixed = ConnectionCostsChart.ofGroup(energyModel, withSmall);
+            ConnectionCosts largeOnly = ConnectionCostsChart.ofGroup(energyModel, groupMembers);
             assertEquals(groupMembers.size(), mixed.getBasis().getMemberCount());
             assertEquals(largeOnly.getBasis(), mixed.getBasis());
             assertEquals(largeOnly.getTotal().getScenario_eur(), mixed.getTotal().getScenario_eur(), 0.0);
             double ownSmall_eur = ConnectionCostsChart.of(energyModel, small.getRapidRunData(), null).getTotal().getScenario_eur();
-            assertEquals(ownSmall_eur, ConnectionCostsChart.smallMembersTotal_eur(energyModel, withSmall), ownSmall_eur * ROUNDING);
-            assertEquals(0.0, ConnectionCostsChart.smallMembersTotal_eur(energyModel, groupMembers), 0.0);
             assertEquals(1, mixed.getSmallConnectionCount());
             assertEquals(ownSmall_eur, mixed.getSmallConnections_eur(), ownSmall_eur * ROUNDING);
             assertNull(largeOnly.getSmallConnectionCount());
