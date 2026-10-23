@@ -80,7 +80,7 @@ data class Co2Dto(
 data class TotalCostsDto(
     val energy_eurpyr: Double? = null,
     val connection_eurpyr: Double? = null,
-    val capexOpex_eurpyr: Double? = null,
+    val capexMaintenance_eurpyr: Double? = null,
     val total_eurpyr: Double? = null,
 )
 
@@ -90,7 +90,7 @@ data class ModelCostsDto(
     val tariffsAvailable: Boolean? = null,
     val currentSituation: CurrentSituation? = null,
     val energy: EnergyCosts? = null,
-    val capexOpex: CapexOpex? = null,
+    val capexMaintenance: CapexMaintenance? = null,
     val connection: ConnectionCosts? = null,
     val total: TotalCostsDto? = null,
     val connectionGto: ConnectionCosts? = null,

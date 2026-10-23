@@ -78,7 +78,7 @@
         energyCostAmounts,
         energyCostsOption,
         energyCostVariant,
-        capexOpexOption,
+        capexMaintenanceOption,
         connectionCostsOption,
         gtoComparisonOption,
         totalCostsOption,
@@ -132,7 +132,7 @@
         ConnectionCostPart,
         GridConnectionSummary,
     } from "lux-shared"
-    import { CapexOpexAssetType } from "lux-shared"
+    import { CapexMaintenanceAssetType } from "lux-shared"
     import {
         liveBalanceOption,
         liveLegendRows,
@@ -550,14 +550,14 @@
     let capexIncluded = $state<string[]>(defaultIncludedAssets())
     // The ticked asset types, as the shared type takes them for its sums.
     const tickedAssets = $derived(
-        capexIncluded.map((name) => CapexOpexAssetType.valueOf(name)),
+        capexIncluded.map((name) => CapexMaintenanceAssetType.valueOf(name)),
     )
     let assetSel = $state<string>("Totaal")
     const capexServed = $derived<string[]>(
-        servedAssetKeys(data.costs?.capexOpex?.assets),
+        servedAssetKeys(data.costs?.capexMaintenance?.assets),
     )
     const assetTypes = $derived<string[]>(
-        includedAssetTypes(data.costs?.capexOpex?.assets, capexIncluded),
+        includedAssetTypes(data.costs?.capexMaintenance?.assets, capexIncluded),
     )
     const assetEffective = $derived<string>(
         assetSel === "Totaal" || assetTypes.includes(assetSel)
@@ -567,15 +567,15 @@
     // The amounts of what is chosen: one asset type, or the ticked asset types together.
     const capexAmounts = $derived(
         assetEffective === "Totaal"
-            ? data.costs?.capexOpex?.tickedAssets(tickedAssets)
-            : data.costs?.capexOpex?.assets.find(
+            ? data.costs?.capexMaintenance?.tickedAssets(tickedAssets)
+            : data.costs?.capexMaintenance?.assets.find(
                   (asset) => asset.asset.name === assetEffective,
               )?.amounts,
     )
     // What the scenario adds and saves is worked out for the ticked asset types together only.
     const capexPayback = $derived(
         assetEffective === "Totaal"
-            ? (data.costs?.capexOpex?.payback(tickedAssets) ?? null)
+            ? (data.costs?.capexMaintenance?.payback(tickedAssets) ?? null)
             : null,
     )
 
@@ -845,7 +845,7 @@
                 },
             ]
         }
-        if (c === "capexOpex" && capexServed.length > 0 && capexAmounts) {
+        if (c === "capexMaintenance" && capexServed.length > 0 && capexAmounts) {
             const perYear = t("results.unit.perYear")
             const years = t("results.unit.year")
             const rows: KeyFigureRow[] = [
@@ -855,8 +855,8 @@
                     featured: true,
                 },
                 {
-                    label: t("results.capex.opexPerYear"),
-                    ...comparedEur(capexAmounts.opexPerYear),
+                    label: t("results.capex.maintenancePerYear"),
+                    ...comparedEur(capexAmounts.maintenancePerYear),
                     unit: perYear,
                     featured: true,
                 },
@@ -1024,8 +1024,8 @@
                     featured: true,
                 },
                 {
-                    label: "CAPEX & OPEX",
-                    value: fmtEur(tc.capexOpex_eurpyr),
+                    label: t("results.chartTitle.capexMaintenance"),
+                    value: fmtEur(tc.capexMaintenance_eurpyr),
                     unit: t("results.unit.perYear"),
                     featured: true,
                 },
@@ -1528,7 +1528,7 @@
     })
     const FIXED_R: Readonly<Record<string, number>> = {
         co2: 0.5,
-        capexOpex: 0.5,
+        capexMaintenance: 0.5,
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
@@ -2454,8 +2454,8 @@
                             />
                         </div>
                     {/if}
-                {:else if sel.chart === "capexOpex"}
-                    {#if !data.costs?.capexOpex || capexServed.length === 0}
+                {:else if sel.chart === "capexMaintenance"}
+                    {#if !data.costs?.capexMaintenance || capexServed.length === 0}
                         <p class="rc-empty__note">
                             {t("results.costs.noAssetData")}
                         </p>
@@ -2490,7 +2490,7 @@
                         {/if}
                         <CapexConfigModal
                             open={capexConfigOpen}
-                            assets={data.costs?.capexOpex?.assets}
+                            assets={data.costs?.capexMaintenance?.assets}
                             included={capexIncluded}
                             scopeLabel={t("results.net.wholeArea")}
                             idPrefix="capexcfg-main"
@@ -2526,20 +2526,20 @@
                             <ChartPanel
                                 build={() =>
                                     capexPayback
-                                        ? capexOpexOption(
+                                        ? capexMaintenanceOption(
                                               capexPayback.yearlyAddedCosts_eur,
                                               capexPayback.cumulativeAddedCosts_eur,
                                               capexPayback.cumulativeSaving_eur,
                                               capexPayback.paybackTime_yr,
                                           )
-                                        : capexOpexOption(
+                                        : capexMaintenanceOption(
                                               capexAmounts.yearlyCosts_eur,
                                               capexAmounts.cumulativeCosts_eur,
                                               null,
                                               null,
                                           )}
-                                height={chartH("capexOpex")}
-                                label={`${t("results.chartTitle.capexOpex")} ${assetEffective}`}
+                                height={chartH("capexMaintenance")}
+                                label={`${t("results.chartTitle.capexMaintenance")} ${assetEffective}`}
                             />
                         {/if}
                     {/if}

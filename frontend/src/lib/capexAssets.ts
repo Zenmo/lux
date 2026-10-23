@@ -1,5 +1,5 @@
 /**
- * The CAPEX/OPEX configuration dialog's 15 asset tick-boxes, all ticked by default, in two columns.
+ * The CAPEX & maintenance configuration dialog's 15 asset tick-boxes, all ticked by default, in two columns.
  *
  * The engine only ever reports a subset of the 15 asset types for a given run. Rows the engine has no
  * entry for, or reports with a zero count, show disabled with a written reason instead of a number —
@@ -9,7 +9,7 @@
  * wording verbatim, which differs from the asset names used elsewhere in the app (e.g. "Zonnepanelen"
  * here vs "PV" in charts.ts).
  */
-import type { CapexOpexAsset, CapexOpexAssetType } from "lux-shared"
+import type { CapexMaintenanceAsset, CapexMaintenanceAssetType } from "lux-shared"
 
 /** One row of the dialog: the engine's asset key, the dialog's own caption, and which column it stands in. */
 import { t } from "./i18n/labels.js"
@@ -17,7 +17,7 @@ import type { LabelKey } from "./i18n/labels.js"
 
 export interface CapexAssetRow {
     /** The name of the asset type, as the payload's `asset` field carries it. */
-    key: CapexOpexAssetType["name"]
+    key: CapexMaintenanceAssetType["name"]
     /** The string-table row with the check-box caption, verbatim from the original dialog. */
     labelKey: LabelKey
     /** 1 = left column (the first 8 of ASSET_ORDER), 2 = right column (the last 7). */
@@ -78,7 +78,7 @@ export function defaultIncludedAssets(): string[] {
  * number, because the engine sent nothing for them in this run.
  *  - `included` — the engine serves it in this run and the box is ticked: it counts in the total.
  *  - `excluded` — the engine serves it, the box is un-ticked: left out of the total.
- *  - `zero`     — the engine sent the type but with count 0, so its CAPEX/OPEX are 0: nothing to leave out.
+ *  - `zero`     — the engine sent the type but with count 0, so its CAPEX & maintenance are 0: nothing to leave out.
  *  - `absent`   — the engine sent no entry for this type in this run: no numbers exist to include.
  */
 export type CapexRowState = "included" | "excluded" | "zero" | "absent"
@@ -101,10 +101,10 @@ const REASON_ZERO = (): string => t("capex.reason.zero")
  * fetching, no engine call — it reads exactly what `GET /results` (or `GET /scope`) already put in the payload.
  */
 export function capexRowModel(
-    assets: readonly CapexOpexAsset[] | null | undefined,
+    assets: readonly CapexMaintenanceAsset[] | null | undefined,
     included: readonly string[],
 ): CapexRowModel[] {
-    const byKey = new Map<string, CapexOpexAsset>()
+    const byKey = new Map<string, CapexMaintenanceAsset>()
     for (const asset of assets ?? []) {
         byKey.set(asset.asset.name, asset)
     }
@@ -139,7 +139,7 @@ export function capexRowModel(
 
 /** The keys the engine really serves in this run (entry present AND count > 0), in the original's order. */
 export function servedAssetKeys(
-    assets: readonly CapexOpexAsset[] | null | undefined,
+    assets: readonly CapexMaintenanceAsset[] | null | undefined,
 ): string[] {
     return capexRowModel(assets, [])
         .filter((row) => !row.disabled)
@@ -151,7 +151,7 @@ export function servedAssetKeys(
  * button; the panel's existing fallback-to-total logic handles a pick that no longer exists.
  */
 export function includedAssetTypes(
-    assets: readonly CapexOpexAsset[] | null | undefined,
+    assets: readonly CapexMaintenanceAsset[] | null | undefined,
     included: readonly string[],
 ): string[] {
     const includedSet = new Set(included)

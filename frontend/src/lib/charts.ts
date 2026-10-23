@@ -8,7 +8,7 @@ import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
-    CapexOpex,
+    CapexMaintenance,
     ConnectionCostPart,
     ConnectionCosts,
     CurrentSituation,
@@ -67,7 +67,7 @@ export type Co2Selection = string
 export interface TotalCostsData {
     energy_eurpyr?: number | null
     connection_eurpyr?: number | null
-    capexOpex_eurpyr?: number | null
+    capexMaintenance_eurpyr?: number | null
     total_eurpyr?: number | null
 }
 /** The costs block. An energy hub also carries the connection and total costs with a group contract (GTO). */
@@ -75,7 +75,7 @@ export interface CostsData {
     tariffsAvailable?: boolean
     currentSituation?: CurrentSituation
     energy?: EnergyCosts | null
-    capexOpex?: CapexOpex | null
+    capexMaintenance?: CapexMaintenance | null
     connection?: ConnectionCosts | null
     total?: TotalCostsData | null
     connectionGto?: ConnectionCosts | null
@@ -1751,7 +1751,7 @@ export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
  * (bars), and all of it added up (line). With a saving to set against it, that saving added up is a second
  * line, and the moment the two lines meet is marked: there the investment is earned back.
  */
-export function capexOpexOption(
+export function capexMaintenanceOption(
     yearlyCosts_eur: readonly number[],
     cumulativeCosts_eur: readonly number[],
     cumulativeSaving_eur: readonly number[] | null,
@@ -2018,7 +2018,7 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
             totalSafe.connection_eurpyr,
             "--dv-cat-6",
         ],
-        ["CAPEX & OPEX", totalSafe.capexOpex_eurpyr, "--dv-cat-4"],
+        [t("results.chartTitle.capexMaintenance"), totalSafe.capexMaintenance_eurpyr, "--dv-cat-4"],
     ]
     const data = slices
         .map(([name, value, token], i) => ({

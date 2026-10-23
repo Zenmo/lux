@@ -101,9 +101,9 @@ export const LABELS = {
         en: "Grid connection",
     },
     /** remake — OL_ChartTypes.CAPEX_AND_OPEX */
-    "results.chart.capexOpex": {
-        nl: "CAPEX/OPEX",
-        en: "CAPEX/OPEX",
+    "results.chart.capexMaintenance": {
+        nl: "CAPEX & Onderhoud",
+        en: "CAPEX & Maintenance",
     },
     /** remake — OL_ChartTypes.TOTAL_COSTS */
     "results.chart.totalCosts": {
@@ -1568,17 +1568,17 @@ export const LABELS = {
         nl: "De drie tegels tonen de jaarlijkse importkosten, exportopbrengst en netto energiekosten. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. De grafiek toont hetzelfde per maand: staven voor importkosten en exportopbrengst (linkeras) en een lijn voor het netto maandresultaat (rechteras); onder nul is een netto opbrengst. Kies boven de grafiek een energiedrager, of Totaal, en of de bedragen zonder of met btw zijn. Import wordt berekend met de marktprijs of catalogusprijs plus energiebelasting; export levert de energieprijs op zonder belasting en btw.",
         en: "The three tiles show the yearly import costs, export revenue and net energy costs. Where the model keeps a current situation, it stands below them with the difference. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total, and whether the amounts are without or with VAT. Import is priced with the market price or catalogue price plus energy tax; export earns the energy price without tax and VAT.",
     },
-    "info.capexOpex.what": {
-        nl: "Wat de energie-assets van de huidige selectie kosten: de investering (CAPEX) en de jaarlijkse kosten om ze te laten draaien (OPEX).",
-        en: "What the energy assets of the current selection cost: the investment (CAPEX) and the yearly costs to keep them running (OPEX).",
+    "info.capexMaintenance.what": {
+        nl: "Wat de energie-assets van de huidige selectie kosten: de investering (CAPEX) en de jaarlijkse kosten voor onderhoud.",
+        en: "What the energy assets of the current selection cost: the investment (CAPEX) and the yearly maintenance costs.",
     },
-    "info.capexOpex.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten om aan te schaffen en om te laten draaien, en wanneer een extra investering is terugverdiend. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
-        en: "Use this chart to see what the assets in the scenario cost to buy and to run, and when an added investment is earned back. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+    "info.capexMaintenance.purpose": {
+        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten om aan te schaffen en te onderhouden, en wanneer een extra investering is terugverdiend. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the assets in the scenario cost to buy and to maintain, and when an added investment is earned back. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
     },
-    "info.capexOpex.read": {
-        nl: "De tegels tonen de investering en de jaarlijkse OPEX; onder Zie meer staan de levensduur en de kosten per jaar met de investering verdeeld over de levensduur. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil, en toont Totaal de terugverdientijd en het rendement van wat het scenario extra investeert. De grafiek toont per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna de OPEX. Voor Totaal is dat 20 jaar, voor één asset-type zijn levensduur. Er wordt in die jaren niets opnieuw gekocht. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the investment and the yearly OPEX; 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Where the model keeps a current situation, it stands below with the difference, and Total shows the payback time and the return of what the scenario invests more. The chart shows the costs per year as bars and added up as a line: the investment in year 0, the OPEX after it. For Total that is 20 years, for one asset type its lifetime. Nothing is bought again within those years. The export button saves the image or the raw data.",
+    "info.capexMaintenance.read": {
+        nl: "De tegels tonen de investering en het jaarlijkse onderhoud; onder Zie meer staan de levensduur en de kosten per jaar met de investering verdeeld over de levensduur. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil, en toont Totaal de terugverdientijd en het rendement van wat het scenario extra investeert. De grafiek toont per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna het onderhoud. Voor Totaal is dat 20 jaar, voor één asset-type zijn levensduur. Er wordt in die jaren niets opnieuw gekocht. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the investment and the yearly maintenance; 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Where the model keeps a current situation, it stands below with the difference, and Total shows the payback time and the return of what the scenario invests more. The chart shows the costs per year as bars and added up as a line: the investment in year 0, the maintenance after it. For Total that is 20 years, for one asset type its lifetime. Nothing is bought again within those years. The export button saves the image or the raw data.",
     },
     "info.capex.payback": {
         nl: "De extra investering gedeeld door de besparing per jaar: {investment} / {saving} = {years} jaar.",
@@ -1601,8 +1601,8 @@ export const LABELS = {
         en: "What the scenario invests more than the current situation, added up over the ticked assets. An asset the scenario has less of gives no money back.",
     },
     "info.capex.savingPerYear": {
-        nl: "Wat het scenario per jaar minder kost dan de huidige situatie: energiekosten zonder btw, aansluitkosten en de OPEX van de aangevinkte assets.",
-        en: "What the scenario costs less per year than the current situation: energy costs without VAT, connection costs and the OPEX of the ticked assets.",
+        nl: "Wat het scenario per jaar minder kost dan de huidige situatie: energiekosten zonder btw, aansluitkosten en het onderhoud van de aangevinkte assets.",
+        en: "What the scenario costs less per year than the current situation: energy costs without VAT, connection costs and the maintenance of the ticked assets.",
     },
     "info.connectionCosts.what": {
         nl: "De jaarlijkse netbeheerderskosten van één aansluiting, of van een energiehub met een groepscontract: fysieke aansluiting, vast contract, transport en maandpieken.",
@@ -1709,16 +1709,16 @@ export const LABELS = {
         en: "Small connections cannot take part in a group transport agreement (GTO). They pay their own connection costs, through their supplier. This amount comes on top of the GTO costs and counts in the total with GTO.",
     },
     "info.totalCosts.what": {
-        nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
-        en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & OPEX.",
+        nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & Onderhoud.",
+        en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & Maintenance.",
     },
     "info.totalCosts.purpose": {
         nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost en hoe de kosten zijn verdeeld. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
         en: "Use this chart to see what one connection costs in total and how the costs are divided. For the details per part, use Energy costs, Connection and CAPEX.",
     },
     "info.totalCosts.read": {
-        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & OPEX en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & OPEX and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & Onderhoud en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & Maintenance and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. The export button saves the image or the raw data.",
     },
     "info.co2.maand.what": {
         nl: "De CO₂-uitstoot door de energie die de huidige selectie importeert, per maand en per energiedrager.",
@@ -2829,8 +2829,8 @@ export const LABELS = {
         en: "Energy carrier costs",
     },
     "results.capex.configure": {
-        nl: "Klik hier om de CAPEX en OPEX berekening te configureren",
-        en: "Click here to configure the CAPEX and OPEX calculation",
+        nl: "Klik hier om de CAPEX- en onderhoudsberekening te configureren",
+        en: "Click here to configure the CAPEX and maintenance calculation",
     },
     "results.capex.filterNote": {
         nl: "{on} van de {total} assets van deze doorrekening {verb} mee in het totaal; {off} {verb2} uitgevinkt in het configuratiescherm.",
@@ -2860,9 +2860,9 @@ export const LABELS = {
         nl: "Initiële investering",
         en: "Initial investment",
     },
-    "results.capex.opexPerYear": {
-        nl: "OPEX",
-        en: "OPEX",
+    "results.capex.maintenancePerYear": {
+        nl: "Onderhoud",
+        en: "Maintenance",
     },
     "results.capex.payback": {
         nl: "Terugverdientijd",
@@ -2885,12 +2885,12 @@ export const LABELS = {
         en: "Saving",
     },
     "results.capex.costsPerYear": {
-        nl: "CAPEX & OPEX",
-        en: "CAPEX & OPEX",
+        nl: "CAPEX & Onderhoud",
+        en: "CAPEX & Maintenance",
     },
     "results.capex.costsOverLifetime": {
-        nl: "CAPEX & OPEX over de levensduur",
-        en: "CAPEX & OPEX over the lifetime",
+        nl: "CAPEX & Onderhoud over de levensduur",
+        en: "CAPEX & Maintenance over the lifetime",
     },
     "results.capex.caption": {
         nl: "Per jaar: de investering in jaar 0 en daarna de jaarlijkse kosten (staven), en alles bij elkaar opgeteld (lijn).",
@@ -3108,9 +3108,9 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.capexOpex": {
-        nl: "CAPEX & OPEX",
-        en: "CAPEX & OPEX",
+    "results.chartTitle.capexMaintenance": {
+        nl: "CAPEX & Onderhoud",
+        en: "CAPEX & Maintenance",
     },
     "results.chartTitle.connectionCosts": {
         nl: "Aansluitkosten",
@@ -3152,9 +3152,9 @@ export const LABELS = {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
     },
-    "results.chartNote.capexOpex": {
-        nl: "Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.",
-        en: "Investment and operating costs per year and over the lifetime, per asset type or as a total.",
+    "results.chartNote.capexMaintenance": {
+        nl: "Investerings- en onderhoudskosten per jaar en over de levensduur, per asset-type of als totaal.",
+        en: "Investment and maintenance costs per year and over the lifetime, per asset type or as a total.",
     },
     "results.chartNote.connectionCosts": {
         nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een tariefblad van de netbeheerder.",
@@ -3165,8 +3165,8 @@ export const LABELS = {
         en: "Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT).",
     },
     "results.chartNote.totalCosts": {
-        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar. De aansluitkosten zijn alleen bekend per individuele aansluiting; elders tellen ze als 0.",
-        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year. Connection costs are only known per individual connection; elsewhere they count as 0.",
+        nl: "Som van energiekosten, aansluitkosten en CAPEX & Onderhoud per jaar. De aansluitkosten zijn alleen bekend per individuele aansluiting; elders tellen ze als 0.",
+        en: "Sum of energy costs, connection costs and CAPEX & Maintenance per year. Connection costs are only known per individual connection; elsewhere they count as 0.",
     },
     "results.chartNote.co2": {
         nl: "CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).",
@@ -3922,8 +3922,8 @@ export const LABELS = {
         en: "Hydrogen trucks",
     },
     "capex.reason.absent": {
-        nl: "niet in deze doorrekening — de engine stuurt hier geen CAPEX/OPEX voor",
-        en: "not in this run — the engine sends no CAPEX/OPEX for it",
+        nl: "niet in deze doorrekening — de engine stuurt hier geen CAPEX & Onderhoud voor",
+        en: "not in this run — the engine sends no CAPEX & Maintenance for it",
     },
     "capex.reason.zero": {
         nl: "aantal 0 in deze doorrekening — er is niets om mee te rekenen",
@@ -3942,16 +3942,16 @@ export const LABELS = {
         en: "Applies to: {scope}",
     },
     "capex.dialog.dead": {
-        nl: "De {n} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen CAPEX/OPEX, dus er valt niets aan of uit te vinken.",
-        en: "The {n} grey rows are not in this run — the engine sends no CAPEX/OPEX for them, so there is nothing to tick or untick.",
+        nl: "De {n} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen CAPEX & Onderhoud, dus er valt niets aan of uit te vinken.",
+        en: "The {n} grey rows are not in this run — the engine sends no CAPEX & Maintenance for them, so there is nothing to tick or untick.",
     },
     "capex.dialog.noneTicked": {
-        nl: "Met niets aangevinkt staan CAPEX en OPEX op € 0 — dat is de uitkomst van je keuze, geen meting.",
-        en: "With nothing ticked, CAPEX and OPEX read € 0 — that is the outcome of your choice, not a measurement.",
+        nl: "Met niets aangevinkt staan CAPEX en onderhoud op € 0 — dat is de uitkomst van je keuze, geen meting.",
+        en: "With nothing ticked, CAPEX and maintenance read € 0 — that is the outcome of your choice, not a measurement.",
     },
     "capex.dialog.foot": {
-        nl: "{n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het CAPEX/OPEX-totaal, het rekent niets nieuw uit.",
-        en: "{n} assets in the original's list; leaving a tick off removes that asset's yearly amount from the CAPEX/OPEX total, it computes nothing new.",
+        nl: "{n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het totaal van CAPEX & Onderhoud, het rekent niets nieuw uit.",
+        en: "{n} assets in the original's list; leaving a tick off removes that asset's yearly amount from the CAPEX & Maintenance total, it computes nothing new.",
     },
 
     // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------

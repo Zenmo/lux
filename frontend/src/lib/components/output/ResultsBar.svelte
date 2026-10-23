@@ -120,7 +120,7 @@
     const capDel = $derived(data.netLoad?.contractedDeliveryCapacity_kW ?? null)
     const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
     const capexServed = $derived<string[]>(
-        servedAssetKeys(data.costs?.capexOpex?.assets),
+        servedAssetKeys(data.costs?.capexMaintenance?.assets),
     )
 
     // ---- preview-then-commit -----------------------------------------------------------------------------
@@ -504,16 +504,16 @@
             },
             {
                 labelKey: "results.capex.investment",
-                chart: "capexOpex",
+                chart: "capexMaintenance",
                 view: null,
-                whereKey: "results.chart.capexOpex",
+                whereKey: "results.chart.capexMaintenance",
                 when: () => capexServed.length > 0,
             },
             {
                 labelKey: "results.capex.lifetime",
-                chart: "capexOpex",
+                chart: "capexMaintenance",
                 view: null,
-                whereKey: "results.chart.capexOpex",
+                whereKey: "results.chart.capexMaintenance",
                 when: () => capexServed.length > 0,
             },
             {

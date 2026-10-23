@@ -224,7 +224,7 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     aansluitingen: "totals",
     netbelasting: "grid",
     sankey: "flows",
-    capexOpex: "capex",
+    capexMaintenance: "capex",
     connectionCosts: "connection",
     energyCosts: "energycost",
     totalCosts: "totalcost",
@@ -444,7 +444,7 @@ export function carrierChoicesFor(
         case "gto":
             return { opts: [carrierOpt("ELECTRICITY")], lock: "ELECTRICITY" }
         default:
-            return { opts: [], lock: null } // capexOpex, connectionCosts, totalCosts: no carrier at all
+            return { opts: [], lock: null } // capexMaintenance, connectionCosts, totalCosts: no carrier at all
     }
 }
 

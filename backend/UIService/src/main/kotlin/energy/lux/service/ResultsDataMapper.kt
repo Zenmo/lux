@@ -116,7 +116,7 @@ object ResultsDataMapper {
             tariffsAvailable = dto.tariffsAvailable ?: false,
             currentSituation = dto.currentSituation ?: CurrentSituation.NOT_KEPT,
             energy = dto.energy,
-            capexOpex = dto.capexOpex,
+            capexMaintenance = dto.capexMaintenance,
             connection = dto.connection,
             total = dto.total?.let { totalCosts(it) },
             connectionGto = dto.connectionGto,
@@ -128,7 +128,7 @@ object ResultsDataMapper {
         TotalCosts(
             energy_eurpyr = dto.energy_eurpyr,
             connection_eurpyr = dto.connection_eurpyr,
-            capexOpex_eurpyr = dto.capexOpex_eurpyr,
+            capexMaintenance_eurpyr = dto.capexMaintenance_eurpyr,
             total_eurpyr = dto.total_eurpyr,
         )
 }

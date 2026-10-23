@@ -1,8 +1,8 @@
 package energy.lux.uiservices.charts;
 
-import energy.lux.dto.CapexOpex;
-import energy.lux.dto.CapexOpexAsset;
-import energy.lux.dto.CapexOpexAssetType;
+import energy.lux.dto.CapexMaintenance;
+import energy.lux.dto.CapexMaintenanceAsset;
+import energy.lux.dto.CapexMaintenanceAssetType;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
 import energy.lux.engine.dataclasses.J_RapidRunData;
@@ -11,20 +11,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The numbers of the CAPEX and OPEX chart: what each energy asset type costs to buy and to keep running, in the
+ * The numbers of the CAPEX and maintenance chart: what each energy asset type costs to buy and to keep running, in the
  * scenario and, where there is one, in the current situation, and what the scenario saves per year on energy
  * and connection. The shared type adds up the asset types that are ticked and works out the costs of each year
  * and when the investment the scenario adds is earned back. Worked out on every request, nothing is kept.
  */
-public final class CapexOpexChart {
+public final class CapexMaintenanceChart {
 
-    private CapexOpexChart() {
+    private CapexMaintenanceChart() {
     }
 
     /**
      * What one asset type costs: to buy, and per year to keep running.
      */
-    private record AssetCosts(double count, double lifetime_yr, double investment_eur, double opex_eurpyr) {
+    private record AssetCosts(double count, double lifetime_yr, double investment_eur, double maintenance_eurpyr) {
     }
 
     /**
@@ -34,15 +34,15 @@ public final class CapexOpexChart {
      * @param savingOnEnergyAndConnection_eurpyr what the scenario saves per year on energy and connection
      *     costs against the current situation, or null when there is nothing to compare with
      */
-    public static CapexOpex of(
+    public static CapexMaintenance of(
             EnergyModel energyModel,
             J_RapidRunData scenario,
             J_RapidRunData currentSituation,
             Double savingOnEnergyAndConnection_eurpyr
     ) {
-        List<CapexOpexAsset> assets = new ArrayList<>();
+        List<CapexMaintenanceAsset> assets = new ArrayList<>();
         boolean compared = currentSituation != null;
-        for (CapexOpexAssetType asset : CapexOpexAssetType.values()) {
+        for (CapexMaintenanceAssetType asset : CapexMaintenanceAssetType.values()) {
             // An asset type that only one of the two has is listed too, so the comparison is complete.
             AssetCosts costs = costsOf(energyModel, scenario, asset);
             AssetCosts currentCosts = compared ? costsOf(energyModel, currentSituation, asset) : null;
@@ -54,18 +54,18 @@ public final class CapexOpexChart {
             }
             // An asset type the current situation does not have costs nothing there.
             assets.add(
-                    new CapexOpexAsset(
+                    new CapexMaintenanceAsset(
                             asset,
                             ChartUtil.finiteOrNull(costs.count()),
                             ChartUtil.finiteOrNull(costs.lifetime_yr()),
                             costs.investment_eur(),
-                            costs.opex_eurpyr(),
+                            costs.maintenance_eurpyr(),
                             compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null,
-                            compared ? (currentCosts == null ? 0.0 : currentCosts.opex_eurpyr()) : null
+                            compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null
                     )
             );
         }
-        return new CapexOpex(assets.toArray(new CapexOpexAsset[0]), compared ? savingOnEnergyAndConnection_eurpyr : null);
+        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), compared ? savingOnEnergyAndConnection_eurpyr : null);
     }
 
     /**
@@ -74,7 +74,7 @@ public final class CapexOpexChart {
      * <p>The investment is a price per kW times the installed capacity, plus a fixed price per asset. The
      * costs to keep it running follow the same two parts, per year.
      */
-    private static AssetCosts costsOf(EnergyModel energyModel, J_RapidRunData rapidRunData, CapexOpexAssetType asset) {
+    private static AssetCosts costsOf(EnergyModel energyModel, J_RapidRunData rapidRunData, CapexMaintenanceAssetType asset) {
         OL_EnergyAssetType assetType = engineTypeOf(asset);
         if (!rapidRunData.assetsMetaData.getActiveAssets().contains(assetType)) {
             return null;
@@ -91,15 +91,15 @@ public final class CapexOpexChart {
                 lifetime_yr,
                 capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
                         + count * economicData.getAvgAssetBaseCAPEX_eur(assetType),
-                capacity_kW * economicData.getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType)
-                        + count * economicData.getAvgAssetBaseOPEX_eurpyr(assetType)
+                capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType)
+                        + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)
         );
     }
 
     /**
      * The asset type of the model behind each asset type of the chart.
      */
-    private static OL_EnergyAssetType engineTypeOf(CapexOpexAssetType asset) {
+    private static OL_EnergyAssetType engineTypeOf(CapexMaintenanceAssetType asset) {
         return switch (asset) {
             case STORAGE_ELECTRIC -> OL_EnergyAssetType.STORAGE_ELECTRIC;
             case PHOTOVOLTAIC -> OL_EnergyAssetType.PHOTOVOLTAIC;

@@ -122,10 +122,10 @@ public class AVGCDataReader {
 
         economicAVGC.setMap_avgAssetBaseCAPEX_eur(getMap(avgc, "map_avgAssetBaseCAPEX_eur", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetSizeDependentCAPEX_eurpkW(getMap(avgc, "map_avgAssetSizeDependentCAPEX_eurpkW", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetBaseOPEX_eurpyr(getMap(avgc, "map_avgAssetBaseOPEX_eurpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetSizeDependentOPEX_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentOPEX_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setMap_avgAssetBaseMaintenance_eurpyr(getMap(avgc, "map_avgAssetBaseMaintenance_eurpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setMap_avgAssetSizeDependentMaintenance_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentMaintenance_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetLifeTime_yr(getMap(avgc, "map_avgAssetLifeTime_yr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setVAT_CAPEXAndOPEX_fr(getDouble(avgc, "VAT_CAPEXAndOPEX_fr"));
+        economicAVGC.setVAT_CAPEXAndMaintenance_fr(getDouble(avgc, "VAT_CAPEXAndMaintenance_fr"));
 
         if(gridOperator != null){
             try {

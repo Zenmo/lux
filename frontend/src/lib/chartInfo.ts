@@ -267,10 +267,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.energyCosts.purpose",
         read: "info.energyCosts.read",
     },
-    capexOpex: {
-        what: "info.capexOpex.what",
-        purpose: "info.capexOpex.purpose",
-        read: "info.capexOpex.read",
+    capexMaintenance: {
+        what: "info.capexMaintenance.what",
+        purpose: "info.capexMaintenance.purpose",
+        read: "info.capexMaintenance.read",
     },
     connectionCosts: {
         what: "info.connectionCosts.what",

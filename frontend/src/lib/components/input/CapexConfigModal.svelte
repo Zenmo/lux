@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * CAPEX/OPEX asset selection dialog: 15 checkboxes in two columns (8 left, 7 right), a close button, no
+     * CAPEX & maintenance asset selection dialog: 15 checkboxes in two columns (8 left, 7 right), a close button, no
      * OK/Cancel — a tick takes effect immediately, so this component reports every change up and keeps no
      * copy of the state.
      *
@@ -20,7 +20,7 @@
         toggleIncluded,
     } from "../../capexAssets"
     import type { CapexRowModel } from "../../capexAssets"
-    import type { CapexOpexAsset } from "lux-shared"
+    import type { CapexMaintenanceAsset } from "lux-shared"
 
     let {
         open = false,
@@ -33,8 +33,8 @@
     }: {
         /** Driven by the panel's existing `capexConfigOpen` boolean. */
         open?: boolean
-        /** The payload's CAPEX/OPEX asset list — `costs.capexOpex.assets`, exactly as the engine sent it. */
-        assets?: readonly CapexOpexAsset[] | null
+        /** The payload's CAPEX & maintenance asset list — `costs.capexMaintenance.assets`, exactly as the engine sent it. */
+        assets?: readonly CapexMaintenanceAsset[] | null
         /**
          * The keys that count in the total right now. The caller owns this state; the default is all 15 ticked,
          * so a mount that forgets to pass it shows the payload unfiltered instead of silently excluding assets.
