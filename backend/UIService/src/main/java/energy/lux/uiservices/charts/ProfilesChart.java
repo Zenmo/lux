@@ -750,7 +750,7 @@ public final class ProfilesChart {
             if (balance_kW == null || balance_kW.length == 0) {
                 continue;
             }
-            balances.add(new CarrierBalance(carrier, rounded(balance_kW), finiteOrNull(duration_h / balance_kW.length)));
+            balances.add(new CarrierBalance(carrier, rounded(balance_kW), ChartUtil.finiteOrNull(duration_h / balance_kW.length)));
         }
         return balances.toArray(new CarrierBalance[0]);
     }
@@ -819,9 +819,5 @@ public final class ProfilesChart {
             out[i] = values[i];
         }
         return out;
-    }
-
-    private static Double finiteOrNull(double value) {
-        return Double.isFinite(value) ? value : null;
     }
 }

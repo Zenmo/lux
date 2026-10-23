@@ -13,8 +13,7 @@ import java.util.*;
  */
 public final class RapidRunSerializer {
 
-    // ---- L5.3: de kosten-charts (ChartCAPEXAndOPEX / ChartConnectionCosts /
-    // ChartTotalCosts) — kostenberekening SERVER-side (relocatie-principe), leesbaar uit de al gevulde
+    // ---- L5.3: de kosten-chart ChartCAPEXAndOPEX — kostenberekening SERVER-side (relocatie-principe), leesbaar uit de al gevulde
     // L4-tariefmotor + econ-catalogus (em.avgc_data.economicAVGC()). ------------------------------------------------
 
     /** c_defaultOrderEC (UI_Results) — de vaste dragervolgorde van de EC-comboboxen. */
@@ -84,42 +83,6 @@ public final class RapidRunSerializer {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("assets", assets);
         return m;
-    }
-
-    /**
-     * f_calculateMonthlyElectricityDelivery_kWh (ChartConnectionCosts r.129-147) VERBATIM: maandbuckets op
-     * i*timeStep_h ZONDER modelstart-offset of jaar-wrap (bewust anders dan de energie/CO2-bucketing — het
-     * origineel gebruikt hier een simpelere klok); som van max(0, balans) x timeStep.
-     */
-    public static double[] f_calculateMonthlyElectricityDelivery_kWh(EnergyModel em, double[] netLoad_kW) {
-        double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
-        double timeStep_h = em.p_timeParameters.getTimeStep_h();
-
-        double[] monthlyElectricityDelivery_kWh = new double[12];
-        int currentMonth = 0;
-        for (int i = 0; i < netLoad_kW.length; i++) {
-            if (currentMonth != 11 && startHourPerMonth[currentMonth + 1] < i * timeStep_h) {
-                currentMonth += 1;
-            }
-            monthlyElectricityDelivery_kWh[currentMonth] += Math.max(0, netLoad_kW[i]) * timeStep_h;
-        }
-        return monthlyElectricityDelivery_kWh;
-    }
-
-    /** f_calculateMonthlyPeakElectricityDelivery_kW (r.71-89) VERBATIM: maandmaximum van de leverings-balans. */
-    public static double[] f_calculateMonthlyPeakElectricityDelivery_kW(EnergyModel em, double[] netLoad_kW) {
-        double[] startHourPerMonth = em.p_timeParameters.getMonthStartHours();
-        double timeStep_h = em.p_timeParameters.getTimeStep_h();
-
-        double[] monthlyPeakElectricityDelivery_kW = new double[12];
-        int currentMonth = 0;
-        for (int i = 0; i < netLoad_kW.length; i++) {
-            if (currentMonth != 11 && startHourPerMonth[currentMonth + 1] < i * timeStep_h) {
-                currentMonth += 1;
-            }
-            monthlyPeakElectricityDelivery_kW[currentMonth] = Math.max(monthlyPeakElectricityDelivery_kW[currentMonth], netLoad_kW[i]);
-        }
-        return monthlyPeakElectricityDelivery_kW;
     }
 
     /** JSON has no NaN/Infinity — emit non-finite doubles as null. */

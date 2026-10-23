@@ -1577,16 +1577,108 @@ export const LABELS = {
         en: "Use this chart to see what the assets in the scenario cost: what they cost to buy (spread over their lifetime) and to run. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
     },
     "info.connectionCosts.what": {
-        nl: "De jaarlijkse netbeheerderskosten van één aansluiting: fysieke aansluiting, vast contract, transport en maandpieken.",
-        en: "The yearly grid operator costs of one connection: physical connection, fixed contract, transport and monthly peaks.",
+        nl: "De jaarlijkse netbeheerderskosten van één aansluiting, of van een energiehub met een groepscontract: fysieke aansluiting, vast contract, transport en maandpieken.",
+        en: "The yearly grid operator costs of one connection, or of an energy hub with a group contract: physical connection, fixed contract, transport and monthly peaks.",
     },
     "info.connectionCosts.purpose": {
         nl: "Gebruik deze grafiek om te zien wat de netaansluiting per jaar kost en welk deel het grootst is, bijvoorbeeld of pieken of vaste kosten de overhand hebben. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van deze aansluiting samen gebruik je Totaal.",
         en: "Use this chart to see what the grid connection costs per year and which part is the largest, for example whether peaks or fixed costs dominate. For the energy costs, use Energy costs; for all costs of this connection together, use Total.",
     },
     "info.connectionCosts.read": {
-        nl: "De tegels tonen de jaarlijkse kosten voor transport, maandpieken en het totaal; onder Zie meer staan ook de fysieke aansluiting en het vaste contract. De grafiek toont de kosten per maand, gestapeld per soort. De fysieke aansluiting en het vaste contract zijn het jaarbedrag gedeeld door 12. Transport wordt alleen over afname berekend; teruglevering is gratis. De piekkosten volgen uit de hoogste afname in elke maand. De tarieven zijn die van de netbeheerder. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the yearly costs for transport, monthly peaks and the total; 'See more' adds the physical connection and the fixed contract. The chart shows the costs per month, stacked by type. The physical connection and the fixed contract are the year amount divided by 12. Transport is charged on offtake only; feed-in is free. The peak costs follow from the highest offtake in each month. The tariffs are those of the grid operator. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de jaarlijkse kosten voor transport, maandpieken en het totaal; onder Zie meer staan ook de fysieke aansluiting en het vaste contract. Het i-icoon bij een kostendeel laat zien uit welke hoeveelheden en prijzen het bedrag volgt. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. Bij een energiehub zijn het de kosten met een groepscontract; de tegel Zonder groepscontract toont dezelfde situatie met elke deelnemer apart afgerekend. De grafiek toont de kosten per maand, gestapeld per soort. De fysieke aansluiting en het vaste contract zijn het jaarbedrag gedeeld door 12. De tarieven zijn die van de netbeheerder. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly costs for transport, monthly peaks and the total; 'See more' adds the physical connection and the fixed contract. The info icon of a cost part shows which amounts and prices the amount follows from. Where the model keeps a current situation, it stands below with the difference. For an energy hub these are the costs with a group contract; the tile Without group contract shows the same situation with every member charged on its own. The chart shows the costs per month, stacked by type. The physical connection and the fixed contract are the year amount divided by 12. The tariffs are those of the grid operator. The export button saves the image or the raw data.",
+    },
+    "info.connCosts.physical": {
+        nl: "Vast bedrag per jaar voor het in stand houden van de aansluiting. Het hangt af van de grootte van de aansluiting ({kW} kW): {amount}.",
+        en: "Fixed amount per year for keeping the connection in place. It depends on the size of the connection ({kW} kW): {amount}.",
+    },
+    "info.connCosts.large.contract": {
+        nl: "Vast bedrag van {fixed} per jaar, plus het gecontracteerde vermogen maal de prijs per kW per jaar: {kW} kW × {price} = {part}. Samen {amount}.",
+        en: "Fixed amount of {fixed} per year, plus the contracted capacity times the price per kW per year: {kW} kW × {price} = {part}. Together {amount}.",
+    },
+    "info.connCosts.large.transport": {
+        nl: "De elektriciteit die van het net is afgenomen maal de prijs per kWh: {kWh} kWh × {price} = {amount}. Voor teruglevering betaal je geen transportkosten.",
+        en: "The electricity taken from the grid times the price per kWh: {kWh} kWh × {price} = {amount}. Feeding in costs no transport.",
+    },
+    "info.connCosts.large.peaks": {
+        nl: "De hoogste afname van elke maand, bij elkaar opgeteld, maal de prijs per kW per maand: {kW} kW × {price} = {amount}.",
+        en: "The highest offtake of each month, added up, times the price per kW per month: {kW} kW × {price} = {amount}.",
+    },
+    "info.connCosts.small.contract": {
+        nl: "Een kleinverbruikaansluiting betaalt een vast bedrag per jaar: {amount}. Het gecontracteerde vermogen telt niet mee.",
+        en: "A small connection pays a fixed amount per year: {amount}. The contracted capacity does not count.",
+    },
+    "info.connCosts.small.transport": {
+        nl: "Een kleinverbruikaansluiting betaalt een vast bedrag per jaar dat afhangt van de grootte van de aansluiting, niet van wat er wordt afgenomen: {amount}.",
+        en: "A small connection pays a fixed amount per year that depends on the size of the connection, not on what is taken from the grid: {amount}.",
+    },
+    "info.connCosts.small.peaks": {
+        nl: "Een kleinverbruikaansluiting betaalt niet voor maandpieken.",
+        en: "A small connection does not pay for monthly peaks.",
+    },
+    "info.connCosts.group.physical": {
+        nl: "Elke deelnemer blijft het vaste bedrag voor zijn eigen aansluiting betalen. Voor de {members} deelnemers samen: {amount}.",
+        en: "Every member keeps paying the fixed amount for its own connection. For the {members} members together: {amount}.",
+    },
+    "info.connCosts.group.contract": {
+        nl: "De vaste bedragen van de {members} deelnemers samen, elk volgens de eigen tariefcategorie: {fixed} per jaar. Plus het vermogen van het groepscontract maal de prijs per kW per jaar: {kW} kW × {price} = {part}. Samen {amount}. Kleinverbruikaansluitingen kunnen niet meedoen aan een groepscontract en tellen hier niet mee.",
+        en: "The fixed amounts of the {members} members together, each at its own tariff category: {fixed} per year. Plus the capacity of the group contract times the price per kW per year: {kW} kW × {price} = {part}. Together {amount}. Small connections cannot take part in a group contract and are not counted here.",
+    },
+    "info.connCosts.group.transport": {
+        nl: "De elektriciteit die elke deelnemer zelf van het net afneemt, bij elkaar opgeteld, maal de prijs per kWh: {kWh} kWh × {price} = {amount}. Wat deelnemers onderling uitwisselen telt hier dus gewoon mee.",
+        en: "The electricity every member takes from the grid itself, added up, times the price per kWh: {kWh} kWh × {price} = {amount}. What members exchange among themselves still counts here.",
+    },
+    "info.connCosts.group.peaks": {
+        nl: "De hoogste gezamenlijke afname van elke maand, bij elkaar opgeteld, maal de prijs per kW per maand: {kW} kW × {price} = {amount}. De maandelijkse toeslag voor deelnemers op een lager netvlak is niet meegerekend.",
+        en: "The highest joint offtake of each month, added up, times the price per kW per month: {kW} kW × {price} = {amount}. The monthly extra for members on a lower grid level is left out.",
+    },
+    "info.connCosts.group.without": {
+        nl: "De kosten in dezelfde situatie wanneer elke aansluiting apart wordt afgerekend, dus zonder GTO. Dit is ook het totaal van de standaardweergave.",
+        en: "The costs in the same situation when every connection is charged on its own, so without a GTO. This is also the total of the default view.",
+    },
+    "info.connCosts.group.steps.intro": {
+        nl: "De netaansluitingskosten van de {members} grootverbruikers worden, als zij een GTO aangaan, als volgt berekend:",
+        en: "The grid connection costs of the {members} large consumers, when they enter into a GTO, are calculated as follows:",
+    },
+    "info.connCosts.group.steps.tariff": {
+        nl: "Tarieven: die van de deelnemer met het hoogste gecontracteerde vermogen.",
+        en: "Tariffs: those of the member with the highest contracted capacity.",
+    },
+    "info.connCosts.group.steps.physical": {
+        nl: "Aansluiting: elke deelnemer betaalt zijn eigen aansluitvergoeding. Samen {amount}.",
+        en: "Connection: every member pays its own connection fee. Together {amount}.",
+    },
+    "info.connCosts.group.steps.capacity": {
+        nl: "Groepsvermogen: afname en teruglevering van alle deelnemers worden per kwartier opgeteld. Het vermogen dat in 35 kwartieren per jaar (8,75 uur) wordt overschreden is het groepsvermogen: {kW} kW.",
+        en: "Group capacity: the offtake and feed-in of all members are added up per quarter-hour. The capacity exceeded in 35 quarter-hours a year (8.75 hours) is the group capacity: {kW} kW.",
+    },
+    "info.connCosts.group.steps.contract": {
+        nl: "Vast contract: de vaste bedragen van de deelnemers, elk in de eigen tariefcategorie ({fixed}), plus {kW} kW × {price} per kW per jaar = {part}. Samen {amount}.",
+        en: "Fixed contract: the fixed amounts of the members, each at its own tariff category ({fixed}), plus {kW} kW × {price} per kW per year = {part}. Together {amount}.",
+    },
+    "info.connCosts.group.steps.transport": {
+        nl: "Transport: wat elke deelnemer zelf van het net afneemt, opgeteld: {kWh} kWh × {price} per kWh = {amount}.",
+        en: "Transport: what every member takes from the grid itself, added up: {kWh} kWh × {price} per kWh = {amount}.",
+    },
+    "info.connCosts.group.steps.peaks": {
+        nl: "Maandpieken: de hoogste gezamenlijke afname van elke maand, opgeteld: {kW} kW × {price} per kW per maand = {amount}.",
+        en: "Monthly peaks: the highest joint offtake of each month, added up: {kW} kW × {price} per kW per month = {amount}.",
+    },
+    "info.connCosts.group.steps.total": {
+        nl: "GTO-kosten: de vier delen samen, {amount}.",
+        en: "GTO costs: the four parts together, {amount}.",
+    },
+    "info.connCosts.group.steps.small": {
+        nl: "Daarbovenop komen de {n} kleinverbruikaansluitingen. Die kunnen niet meedoen aan een GTO en worden apart afgerekend: {amount}. Totaal met GTO: {total}.",
+        en: "On top of that come the {n} small connections. They cannot take part in a GTO and are charged on their own: {amount}. Total with GTO: {total}.",
+    },
+    "info.connCosts.cumulative": {
+        nl: "Elke aansluiting apart afgerekend, opgeteld over de {members} aansluitingen: {amount}.",
+        en: "Every connection charged on its own, added up over the {members} connections: {amount}.",
+    },
+    "info.connCosts.group.small": {
+        nl: "Kleinverbruikaansluitingen kunnen niet meedoen aan een groepstransportovereenkomst (GTO). Ze betalen hun eigen aansluitkosten, via hun leverancier. Dit bedrag komt bovenop de GTO-kosten en telt mee in het totaal met GTO.",
+        en: "Small connections cannot take part in a group transport agreement (GTO). They pay their own connection costs, through their supplier. This amount comes on top of the GTO costs and counts in the total with GTO.",
     },
     "info.totalCosts.what": {
         nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
@@ -2749,12 +2841,20 @@ export const LABELS = {
         en: "No grid tariffs for the grid operator of this area.",
     },
     "results.conn.noTariffsNote": {
-        nl: "Het tariefblad bestaat alleen voor ENEXIS (bedrijventerrein); voor deze netbeheerder wordt de grafiek — net als in het origineel — niet ondersteund.",
-        en: "The tariff sheet exists only for ENEXIS (business park); for this grid operator the chart is — just as in the original — not supported.",
+        nl: "Voor deze netbeheerder en dit jaar is er geen tariefblad, dus deze grafiek kan niet worden getoond.",
+        en: "There is no tariff sheet for this grid operator and year, so this chart cannot be shown.",
     },
     "results.conn.needGcTitle": {
         nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting.",
         en: "This chart is available only for: one grid connection.",
+    },
+    "results.conn.noGroupContractTitle": {
+        nl: "Geen groepscontract voor deze energiehub.",
+        en: "No group contract for this energy hub.",
+    },
+    "results.conn.noGroupContractNote": {
+        nl: "Een groepscontract is er alleen voor grootverbruikers. Deze energiehub heeft geen grootverbruikaansluiting.",
+        en: "A group contract is for large connections only. This energy hub has no large connection.",
     },
     "results.conn.needGcNote": {
         nl: "Klik een pand/aansluiting op de kaart om de {what} ervan te zien.",
@@ -2807,6 +2907,38 @@ export const LABELS = {
     "results.conn.transport": {
         nl: "Transport",
         en: "Transport",
+    },
+    "results.conn.unknown": {
+        nl: "Onbekend",
+        en: "Unknown",
+    },
+    "results.conn.withoutGroupContract": {
+        nl: "Totaal zonder GTO",
+        en: "Total without GTO",
+    },
+    "results.conn.withGto": {
+        nl: "Totaal met GTO",
+        en: "Total with GTO",
+    },
+    "results.conn.calculation": {
+        nl: "Berekening aansluitkosten",
+        en: "Connection cost calculation",
+    },
+    "results.conn.calculation.gto": {
+        nl: "GTO",
+        en: "GTO",
+    },
+    "results.conn.calculation.default": {
+        nl: "Standaard",
+        en: "Default",
+    },
+    "results.conn.gtoTotal": {
+        nl: "GTO-kosten",
+        en: "GTO costs",
+    },
+    "results.conn.smallConnections": {
+        nl: "Kleinverbruikaansluitingen ({n}), apart afgerekend",
+        en: "Small connections ({n}), charged on their own",
     },
     "results.conn.monthlyPeaks": {
         nl: "Maandpieken",
@@ -2937,16 +3069,16 @@ export const LABELS = {
         en: "Investment and operating costs per year and over the lifetime, per asset type or as a total.",
     },
     "results.chartNote.connectionCosts": {
-        nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS).",
-        en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a grid-operator tariff sheet (ENEXIS).",
+        nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een tariefblad van de netbeheerder.",
+        en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a tariff sheet of the grid operator.",
     },
     "results.chartNote.energyCosts": {
         nl: "Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw).",
         en: "Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT).",
     },
     "results.chartNote.totalCosts": {
-        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.",
-        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection.",
+        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar. De aansluitkosten zijn alleen bekend per individuele aansluiting; elders tellen ze als 0.",
+        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year. Connection costs are only known per individual connection; elsewhere they count as 0.",
     },
     "results.chartNote.co2": {
         nl: "CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).",

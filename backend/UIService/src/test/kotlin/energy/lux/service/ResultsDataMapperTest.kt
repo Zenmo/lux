@@ -45,7 +45,17 @@ class ResultsDataMapperTest {
             capexOpex = CapexOpexDto(
                 assets = listOf(CapexOpexAssetDto(asset = "SOLAR_PANELS", count = 3.0, capex_eurpyr = 11.0)),
             ),
-            connection = ConnectionCostsDto(total_eur = 1000.0, monthlyTransport_eur = listOf(25.0, 25.0)),
+            connection = ConnectionCosts(
+                billing = ConnectionCostBilling.LARGE_CONNECTION,
+                parts = arrayOf(
+                    ConnectionCostPartAmounts(
+                        part = ConnectionCostPart.TRANSPORT,
+                        monthly_eur = arrayOf(25.0, 25.0),
+                        currentSituation_eur = 60.0,
+                    ),
+                ),
+                basis = ConnectionCostBasis(offtake_kWh = 2000.0, transportPrice_eurpkWh = 0.025),
+            ),
             total = TotalCostsDto(total_eurpyr = 1010.0),
         ),
         groupContract: GroupContract? = null,
@@ -376,11 +386,36 @@ class ResultsDataMapperTest {
     }
 
     @Test
+    fun aGroupAnEnergyHubAndTheAreaHaveConnectionAndTotalCosts() {
+        val group = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
+        val energyHub = ResultsScope.CoopScope(id = "HUB-1", memberIds = arrayOf("A", "B"), energyHub = true)
+        val area = ResultsScope.ModelScope()
+
+        for (scope in listOf(group, energyHub, area)) {
+            assertFalse(scope.notApplicable.contains("connectionCosts"))
+            assertFalse(scope.notApplicable.contains("totalCosts"))
+        }
+    }
+
+    @Test
     fun theConnectionOnlyCostPairRidesOnTheSameCostBlock() {
         val results = mapFullPayload()
 
-        assertEquals(1000.0, results.costs?.connection?.total_eur)
-        assertEquals(listOf(25.0, 25.0), results.costs?.connection?.monthlyTransport_eur?.toList())
+        val connection = results.costs?.connection
+        assertEquals(ConnectionCostBilling.LARGE_CONNECTION, connection?.billing)
+        assertEquals(50.0, connection?.total?.scenario_eur)
+        assertEquals(60.0, connection?.total?.currentSituation_eur)
+        val transport = connection?.parts?.single()
+        assertEquals(ConnectionCostPart.TRANSPORT, transport?.part)
+        assertEquals(50.0, transport?.amount?.scenario_eur)
+        assertEquals(60.0, transport?.amount?.currentSituation_eur)
+        assertEquals(-10.0, transport?.amount?.change_eur)
+        assertEquals(true, transport?.amount?.changeIsFavourable)
+        assertEquals(listOf(25.0, 25.0), transport?.monthly_eur?.toList())
+        assertEquals(2000.0, connection?.basis?.offtake_kWh)
+        assertEquals(0.025, connection?.basis?.transportPrice_eurpkWh)
+        assertNull(connection?.basis?.memberCount)
+        assertNull(connection?.smallConnectionCount)
         assertEquals(1010.0, results.costs?.total?.total_eurpyr)
         // and the two blocks every scope has are still there beside them
         assertEquals(7.0, results.costs?.energy?.carriers?.single()?.amounts?.importCosts?.scenario_eur)

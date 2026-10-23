@@ -319,7 +319,7 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = rapidRunData?.let { builder.co2Dto(em, it) },
-            costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(em, it) },
+            costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.areaCostsDto(em, it) },
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
             gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
             buildings = em.pop_GIS_Buildings.filter { isDrawn(it) }.map { builder.buildingSummary(it) }.toTypedArray(),
@@ -405,13 +405,15 @@ constructor(
         val scope = ResultsScope.CoopScope(
             id = coopId,
             memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
+            energyHub = isEnergyHubCoop(coop),
         )
         resultsOfCoop(scope, coop, members)
     }
 
     /**
      * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
-     * paths so the two cannot drift — they differ only in who owns the coop's lifetime.
+     * paths so the two cannot drift — they differ only in who owns the coop's lifetime. The coop of an energy
+     * hub also has its connection costs with a group contract.
      */
     private fun resultsOfCoop(
         scope: ResultsScope.CoopScope,
@@ -437,7 +439,11 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = builder.modelCostsDto(em, rapidRunData, builder.currentSituationOf(coop, members)),
+            costs = if (scope.energyHub) {
+                builder.energyHubCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
+            } else {
+                builder.groupCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
+            },
             groupContract = timeParameters?.let { builder.groupContract(coop, it) },
         )
     }

@@ -130,27 +130,18 @@ object ResultsDataMapper {
                     }.toTypedArray(),
                 )
             },
-            connection = dto.connection?.let { connectionCostsDto ->
-                ConnectionCosts(
-                    physical_eurpyr = connectionCostsDto.physical_eurpyr,
-                    contract_eurpyr = connectionCostsDto.contract_eurpyr,
-                    transport_eur = connectionCostsDto.transport_eur,
-                    peak_eur = connectionCostsDto.peak_eur,
-                    total_eur = connectionCostsDto.total_eur,
-                    monthlyPhysical_eur = connectionCostsDto.monthlyPhysical_eur,
-                    monthlyContract_eur = connectionCostsDto.monthlyContract_eur,
-                    monthlyTransport_eur = connectionCostsDto.monthlyTransport_eur?.toTypedArray() ?: emptyArray(),
-                    monthlyPeak_eur = connectionCostsDto.monthlyPeak_eur?.toTypedArray() ?: emptyArray(),
-                )
-            },
-            total = dto.total?.let { totalCostsDto ->
-                TotalCosts(
-                    energy_eurpyr = totalCostsDto.energy_eurpyr,
-                    connection_eurpyr = totalCostsDto.connection_eurpyr,
-                    capexOpex_eurpyr = totalCostsDto.capexOpex_eurpyr,
-                    total_eurpyr = totalCostsDto.total_eurpyr,
-                )
-            },
+            connection = dto.connection,
+            total = dto.total?.let { totalCosts(it) },
+            connectionGto = dto.connectionGto,
+            totalGto = dto.totalGto?.let { totalCosts(it) },
         )
     }
+
+    private fun totalCosts(dto: TotalCostsDto): TotalCosts =
+        TotalCosts(
+            energy_eurpyr = dto.energy_eurpyr,
+            connection_eurpyr = dto.connection_eurpyr,
+            capexOpex_eurpyr = dto.capexOpex_eurpyr,
+            total_eurpyr = dto.total_eurpyr,
+        )
 }

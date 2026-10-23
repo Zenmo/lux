@@ -94,20 +94,6 @@ data class CapexOpexDto(
 
 @JsExport
 @Serializable
-data class ConnectionCostsDto(
-    val physical_eurpyr: Double? = null,
-    val contract_eurpyr: Double? = null,
-    val transport_eur: Double? = null,
-    val peak_eur: Double? = null,
-    val total_eur: Double? = null,
-    val monthlyPhysical_eur: Double? = null,
-    val monthlyContract_eur: Double? = null,
-    val monthlyTransport_eur: List<Double>? = null,
-    val monthlyPeak_eur: List<Double>? = null,
-)
-
-@JsExport
-@Serializable
 data class TotalCostsDto(
     val energy_eurpyr: Double? = null,
     val connection_eurpyr: Double? = null,
@@ -122,6 +108,8 @@ data class ModelCostsDto(
     val currentSituation: CurrentSituation? = null,
     val energy: EnergyCosts? = null,
     val capexOpex: CapexOpexDto? = null,
-    val connection: ConnectionCostsDto? = null,
+    val connection: ConnectionCosts? = null,
     val total: TotalCostsDto? = null,
+    val connectionGto: ConnectionCosts? = null,
+    val totalGto: TotalCostsDto? = null,
 )

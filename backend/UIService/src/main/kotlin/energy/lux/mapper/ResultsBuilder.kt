@@ -11,8 +11,8 @@ import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
-import energy.lux.engine.utils.LUXMath
 import energy.lux.uiservices.charts.Co2Chart
+import energy.lux.uiservices.charts.ConnectionCostsChart
 import energy.lux.uiservices.charts.EnergyCostsChart
 import energy.lux.uiservices.charts.LoadDurationCurveChart
 import energy.lux.uiservices.charts.NetLoadHeatmapChart
@@ -218,17 +218,51 @@ class ResultsBuilder {
         energyModel: EnergyModel,
         rapidRunData: J_RapidRunData,
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+        connection: ConnectionCosts? = null,
     ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
+        val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
             currentSituation = comparison.first,
-            energy = energyCostsDto(energyModel, rapidRunData, comparison.second),
+            energy = energy,
             capexOpex = capexOpexDto(energyModel, rapidRunData),
-            connection = null,
-            total = null,
+            connection = connection,
+            total = totalCostsDto(energyModel, rapidRunData, connection?.total?.scenario_eur, energy),
         )
     }
+
+    fun areaCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
+        modelCostsDto(energyModel, rapidRunData, connection = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false))
+
+    /**
+     * The costs of the group of an energy hub: those of [groupCostsDto], with every member charged on its own,
+     * plus the same with a group contract (GTO) for the large members and the small ones charged on their own.
+     */
+    fun energyHubCostsDto(
+        energyModel: EnergyModel,
+        coop: EnergyCoop,
+        members: List<GridConnection>,
+        comparison: Pair<CurrentSituation, J_RapidRunData?>,
+    ): ModelCostsDto {
+        val rapidRunData = coop.v_rapidRunData
+        val costs = groupCostsDto(energyModel, coop, members, comparison)
+        val energy = costs.energy ?: return costs
+        val connectionGto = ConnectionCostsChart.ofGroup(energyModel, members)
+        val connectionGto_eurpyr = connectionGto?.let { (it.total.scenario_eur ?: 0.0) + (it.smallConnections_eur ?: 0.0) }
+        return costs.copy(
+            connectionGto = connectionGto,
+            totalGto = totalCostsDto(energyModel, rapidRunData, connectionGto_eurpyr, energy),
+        )
+    }
+
+    fun groupCostsDto(
+        energyModel: EnergyModel,
+        coop: EnergyCoop,
+        members: List<GridConnection>,
+        comparison: Pair<CurrentSituation, J_RapidRunData?>,
+    ): ModelCostsDto =
+        modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED))
 
     fun gcCostsDto(
         energyModel: EnergyModel,
@@ -238,8 +272,8 @@ class ResultsBuilder {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
         val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
         val capexOpex = capexOpexDto(energyModel, rapidRunData)
-        val connection = connectionCostsDto(energyModel, rapidRunData)
-        val total = totalCostsDto(energyModel, rapidRunData, connection, energy)
+        val connection = connectionCostsDto(energyModel, rapidRunData, comparison.second)
+        val total = totalCostsDto(energyModel, rapidRunData, connection?.total?.scenario_eur, energy)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
             currentSituation = comparison.first,
@@ -283,46 +317,15 @@ class ResultsBuilder {
         return CapexOpexDto(assetDtos)
     }
 
-    fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ConnectionCostsDto? {
-        val tariffs = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs ?: return null
-        val accumulator = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY) ?: return null
-        val netLoad_kW = accumulator.timeSeries_kW
-        val connectionMetaData = rapidRunData.connectionMetaData
-
-        val physical_eurpyr = tariffs.getPhysicalCapacityCost_eurpyr(connectionMetaData)
-        val contract_eurpyr = tariffs.getContractCapacityCost_eurpyr(connectionMetaData)
-        val monthlyDelivery_kWh = RapidRunSerializer.f_calculateMonthlyElectricityDelivery_kWh(energyModel, netLoad_kW)
-        val monthlyPeak_kW = RapidRunSerializer.f_calculateMonthlyPeakElectricityDelivery_kW(energyModel, netLoad_kW)
-        val transport_eur = tariffs.getTransportCost_eur(connectionMetaData, LUXMath.sumArray(monthlyDelivery_kWh))
-        val peak_eur = tariffs.getMonthlyPeakCost_eur(connectionMetaData, LUXMath.sumArray(monthlyPeak_kW))
-
-        val monthlyTransport_eur = DoubleArray(12) { monthIndex ->
-            tariffs.getTransportCost_eur(connectionMetaData, monthlyDelivery_kWh[monthIndex])
-        }
-        val monthlyPeak_eur = DoubleArray(12) { monthIndex ->
-            tariffs.getMonthlyPeakCost_eur(connectionMetaData, monthlyPeak_kW[monthIndex])
-        }
-
-        return ConnectionCostsDto(
-            physical_eurpyr = finiteOrNull(physical_eurpyr),
-            contract_eurpyr = finiteOrNull(contract_eurpyr),
-            transport_eur = finiteOrNull(transport_eur),
-            peak_eur = finiteOrNull(peak_eur),
-            total_eur = finiteOrNull(physical_eurpyr + contract_eurpyr + transport_eur + peak_eur),
-            monthlyPhysical_eur = finiteOrNull(physical_eurpyr / 12.0),
-            monthlyContract_eur = finiteOrNull(contract_eurpyr / 12.0),
-            monthlyTransport_eur = monthlyTransport_eur.toList(),
-            monthlyPeak_eur = monthlyPeak_eur.toList(),
-        )
-    }
+    fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): ConnectionCosts? =
+        ConnectionCostsChart.of(energyModel, rapidRunData, currentSituation)
 
     fun totalCostsDto(
         energyModel: EnergyModel,
         rapidRunData: J_RapidRunData,
-        connection: ConnectionCostsDto?,
+        connection_eurpyr: Double?,
         energy: EnergyCosts,
-    ): TotalCostsDto? {
-        if (connection == null || connection.total_eur == null) return null
+    ): TotalCostsDto {
         val energy_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         var capexOpex_eurpyr = 0.0
         val economicData = energyModel.avgc_data.economicAVGC()
@@ -337,12 +340,11 @@ class ResultsBuilder {
                     count * economicData.getAvgAssetBaseOPEX_eurpyr(assetType)
             }
         }
-        val connection_eurpyr = connection.total_eur ?: 0.0
         return TotalCostsDto(
             energy_eurpyr = finiteOrNull(energy_eurpyr),
             connection_eurpyr = finiteOrNull(connection_eurpyr),
             capexOpex_eurpyr = finiteOrNull(capexOpex_eurpyr),
-            total_eurpyr = finiteOrNull(energy_eurpyr + connection_eurpyr + capexOpex_eurpyr),
+            total_eurpyr = finiteOrNull(energy_eurpyr + (connection_eurpyr ?: 0.0) + capexOpex_eurpyr),
         )
     }
 
