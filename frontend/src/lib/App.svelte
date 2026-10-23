@@ -73,21 +73,7 @@
         uiModeState,
         setUiMode,
     } from "./uimode.svelte"
-    import {
-        type ActiveFilter,
-        type FilterId,
-        VALUE_FILTERS,
-        activeKey,
-        activeLabelKey,
-        applyFilters,
-        buildFacts,
-        filterDef,
-        canJoinEnergyHub,
-        filterMenu,
-        GC_TYPE_HOUSE,
-        GC_TYPE_UTILITY,
-        presenceOf,
-    } from "./filters"
+    import { GC_TYPE_HOUSE, GC_TYPE_UTILITY } from "./filters"
     import {
         applyControls,
         contractRequest,
@@ -251,9 +237,23 @@
     const topState: TopState = new TopState({
         getDataset: () => dataset,
         getChartSelection: () => resultsChartSelection,
+        getGeo: () => geo,
         onGeoUpdated: (freshGeo) => {
             geo = freshGeo
         },
+        getEngineBuildingOf: () => engineBuildingOf,
+        getRingNodeIds: () => ringNodeIds,
+        ringOfConn: (connectionId) => ringOfConn(connectionId),
+        ringOfNode: (nodeId) => ringOfNode(nodeId),
+        getInstalledPVOfConnection: () => installedPV.ofConnection,
+        getEHubPhase: () => ehubState.phase,
+        clickedConnIds: (click) => clickedConnIds(click),
+        getMapOverlay: () => mapOverlay as MapOverlay,
+        canSelectGridNeighboursOverlay: () =>
+            overlaySlots.some(
+                (slot) => slot.def.id === "GRID_NEIGHBOURS" && slot.enabled,
+            ),
+        selectOverlay: (overlay) => selectOverlay(overlay),
         onRereadCustomGcSettings: () => {
             rereadCustomGcSettings()
         },
@@ -333,9 +333,6 @@
         return (named && row?.name) || id
     }
 
-    function clearMapSelection() {
-        topState.scope.clearMapSelection(ehubState.phase === "IDLE")
-    }
 
     registerMapClickHandler("DEFAULT", (click) => {
         if (click.nodeId) {
@@ -356,7 +353,7 @@
             topState.scope.selectMapConnection(click.gcId)
             return
         }
-        clearMapSelection()
+        topState.clearMapSelection()
     })
     const onMapBuilding = (building: any) =>
         dispatchMapClick({
@@ -753,352 +750,10 @@
         return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
     })
 
-    // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
-    // the state kept here is just what's active — filter panel open + mode, selected filter options,
-    // manual-selection mode, and the two manual picker collections.
-    let filterOpen = $state(false)
-    let activeFilters = $state<any[]>([]) // active filter rows (with arg/threshold per row)
-    let manualMode = $state(false) // manual-selection mode on/off
-    let filterLoops = $state<string[]>([]) // selected grid loops
-    let filterRegions = $state<string[]>([]) // selected neighbourhoods (user's area picks)
-    let manualSelected = $state<string[]>([]) // manually selected connections
-    let manualDeselected = $state<string[]>([]) // manually deselected connections
-    /** Both manual collections as they stood when manual mode was entered; null while the mode is off. */
-    let manualPicksAtStart = $state<{
-        selected: string[]
-        deselected: string[]
-    } | null>(null)
-    /** A building with several connections, while the pop-up asks which of them to select. */
-    let manualPick = $state<{
-        pandid: string
-        ids: string[]
-        /** the connections that are switched on in the pop-up */
-        picked: string[]
-    } | null>(null)
-    // The pop-up belongs to the manual selection, so it is only there while that is being made.
-    const shownManualPick = $derived(
-        manualMode && filterOpen ? manualPick : null,
-    )
     const manualPickEntries = $derived(
-        connectionEntries(shownManualPick?.ids ?? []),
-    )
-    let filterError = $state<string | null>(null) // the exact "filter returns nothing" message
-
-    // The filter uses the same engine linkage as the map layers; `engineBuildingOf` and
-    // `engineBuildingConns` are defined above, next to `gcRows`.
-    const geoIds = $derived(
-        new Set<string>(
-            (geo?.connectionsArray ?? []).map((conn) => String(conn.id)),
-        ),
-    )
-    // Connection -> neighbourhood, from `/geo.connections[].regionId`; the boundaries themselves are in
-    // `/geo.regions[]` and are assigned server-side by the connection's coordinate.
-    const regionOf = $derived.by(() => {
-        const byConn = new Map<string, string>()
-        for (const conn of geo?.connectionsArray ?? []) {
-            if (conn.regionId) {
-                byConn.set(String(conn.id), String(conn.regionId))
-            }
-        }
-        return byConn
-    })
-    const regions = $derived(geo?.regionsArray ?? [])
-    const regionIds = $derived(
-        new Set<string>(regions.map((region) => region.id)),
-    )
-    const gcFacts = $derived(
-        buildFacts({
-            rows: topState.results.areaData?.gridConnections ?? [],
-            buildingOf: engineBuildingOf,
-            loopOf: ringOfConn,
-            geoIds,
-            regionOf,
-            installedPVOf: installedPV.ofConnection,
-        }),
-    )
-    const gridLoopIds = $derived(new Set<string>(ringNodeIds.map(String)))
-    const presence = $derived(presenceOf(gcFacts, gridLoopIds, regionIds))
-    /** True while the user is choosing the buildings for a hub (`OL_UIMode.EHUBSELECTION`). */
-    const hubSelectionMode = $derived(ehubState.phase === "SELECTING")
-    const filterMenuRows = $derived(filterMenu(presence, hubSelectionMode))
-    /** The connections a hub may hold, by id — used to narrow whatever the filter selects. */
-    const hubEligibleIds = $derived(
-        new Set<string>(
-            gcFacts.filter(canJoinEnergyHub).map((fact: any) => fact.id),
-        ),
-    )
-    /** Companies by id. A hub needs at least one of them, on top of needing two connections. */
-    const companyIds = $derived(
-        new Set(
-            gcFacts
-                .filter((fact) => fact.type === GC_TYPE_UTILITY)
-                .map((fact) => fact.id),
-        ),
-    )
-    const pickers = $derived({
-        loops: filterLoops,
-        manualSelected,
-        manualDeselected,
-        regions: filterRegions,
-    })
-    const filterResult = $derived(applyFilters(gcFacts, activeFilters, pickers))
-    /**
-     * Who the filter currently selects.
-     *
-     * While a hub is being put together this is narrowed to the connections a hub may hold. The narrowing is
-     * silent on purpose: the filters themselves still work as they always do, so a user can pick a
-     * neighbourhood or a grid loop and simply gets the part of it that can join a hub.
-     */
-    const selectionIds = $derived(
-        hubSelectionMode
-            ? filterResult.ids.filter((id) => hubEligibleIds.has(id))
-            : filterResult.ids,
-    )
-    /** Does the current selection hold a company? The server refuses a hub without one. */
-    const selectionHasCompany = $derived(
-        selectionIds.some((id) => companyIds.has(id)),
-    )
-    const filterPrompt = $derived(
-        filterResult.promptKey ? t(filterResult.promptKey) : null,
-    )
-    /** The loop filter is on and its pick is still outstanding — the panel locks down until it lands. */
-    const awaitingGridLoop = $derived(
-        activeFilters.some(
-            (filter) => filter.id === "GRIDTOPOLOGY_SELECTEDLOOP",
-        ) && filterLoops.length === 0,
-    )
-    const sameIds = (idsA: string[], idsB: string[]) =>
-        idsA.length === idsB.length && idsA.every((id) => idsB.includes(id))
-    /** "Wis handmatige selectie" takes back the clicks of the manual session that is still open, so it only
-     *  has something to do between "Handmatige selectie" and "Selectie voltooien", after a click. */
-    const canClearManual = $derived(
-        manualMode
-            && manualPicksAtStart !== null
-            && !(
-                sameIds(manualSelected, manualPicksAtStart.selected)
-                && sameIds(manualDeselected, manualPicksAtStart.deselected)
-            ),
-    )
-    /** What the group results are named after: the active filters, in the order they were turned on. */
-    const filterSummary = $derived(
-        activeFilters.map((filter) => t(activeLabelKey(filter))).join(" + "),
+        connectionEntries(topState.connectionFilter.shownManualPick?.ids ?? []),
     )
 
-    /**
-     * A filter that isn't allowed to return zero and does is NOT applied — the user gets the exact error
-     * instead of an empty screen. `allowZero` is the one exception: while dragging a threshold, every
-     * keystroke would otherwise revert, so the zero stands and only the message shows.
-     */
-    function commitFilters(next: any[], allowZero = false) {
-        const res = applyFilters(gcFacts, next, {
-            loops: filterLoops,
-            manualSelected,
-            manualDeselected,
-            regions: filterRegions,
-        })
-        if (res.revertedKey && !allowZero) {
-            filterError = t("filter.error.noResults")
-            return false
-        }
-        filterError =
-            res.ids.length === 0 && res.revertedKey
-                ? t("filter.error.noResults")
-                : null
-        activeFilters = next
-        return true
-    }
-    // Picking any non-manual filter first clears the manual selection.
-    async function pickFilter(id: FilterId, arg?: string) {
-        const key = arg ? `${id}:${arg}` : id
-        if (activeFilters.some((filter) => activeKey(filter) === key)) {
-            return
-        }
-        const def = filterDef(id)
-        const row = await withServerMatches({
-            id,
-            arg,
-            threshold: def.threshold?.initial,
-        })
-        const base =
-            id === "MANUAL_SELECTION"
-                ? [...activeFilters]
-                : activeFilters.filter(
-                      (filter) => filter.id !== "MANUAL_SELECTION",
-                  )
-        commitFilters([...base, row])
-    }
-    /**
-     * A filter on a year figure asks the server which connections pass it, for its number. Every other
-     * filter row comes back as it is.
-     */
-    async function withServerMatches(
-        filter: ActiveFilter,
-    ): Promise<ActiveFilter> {
-        const valueFilter = VALUE_FILTERS[filter.id]
-        if (!valueFilter) {
-            return filter
-        }
-        const answer = await client.fetchFilterMatches(
-            dataset,
-            valueFilter,
-            filter.threshold ?? 0,
-        )
-        return { ...filter, matchIds: answer.gridConnectionIdsArray }
-    }
-    // New year results can change who passes a filter on a year figure, so those rows ask again.
-    $effect(() => {
-        if (topState.results.areaData) {
-            untrack(() => void refreshServerMatches())
-        }
-    })
-    async function refreshServerMatches() {
-        const rows = activeFilters
-        if (!rows.some((filter) => VALUE_FILTERS[filter.id as FilterId])) {
-            return
-        }
-        const next = await Promise.all(rows.map(withServerMatches))
-        if (activeFilters === rows) {
-            commitFilters(next, true)
-        }
-    }
-    // Drop one filter, re-apply the rest from scratch (applyFilters always starts over).
-    function removeFilter(key: string) {
-        if (key === "GRIDTOPOLOGY_SELECTEDLOOP") {
-            cancelGridLoopFilter()
-            return
-        }
-        const next = activeFilters.filter((filter) => activeKey(filter) !== key)
-        if (next.length === 0) {
-            clearAllFilters()
-            return
-        }
-        commitFilters(next, true)
-    }
-    function cancelGridLoopFilter() {
-        filterLoops = []
-        filterError = null
-        const next = activeFilters.filter(
-            (filter) => filter.id !== "GRIDTOPOLOGY_SELECTEDLOOP",
-        )
-        if (next.length === 0) {
-            clearAllFilters()
-        } else {
-            commitFilters(next, true)
-        }
-    }
-    const GRID_LOOP_OVERLAY = "GRID_NEIGHBOURS"
-    let overlayBeforeLoopPick = $state<string | null>(null)
-    $effect(() => {
-        const awaiting = awaitingGridLoop
-        // untrack: this both reads and writes `mapOverlay`, which as a reactive read would retrigger the
-        // effect it just changed. `awaiting` above is the one dependency it should have.
-        untrack(() => {
-            if (awaiting) {
-                if (mapOverlay === GRID_LOOP_OVERLAY) {
-                    return
-                }
-                if (
-                    !overlaySlots.some(
-                        (slot) =>
-                            slot.def.id === GRID_LOOP_OVERLAY && slot.enabled,
-                    )
-                ) {
-                    return
-                }
-                overlayBeforeLoopPick = mapOverlay
-                selectOverlay(GRID_LOOP_OVERLAY)
-            } else if (overlayBeforeLoopPick !== null) {
-                const previous = overlayBeforeLoopPick
-                overlayBeforeLoopPick = null
-                if (mapOverlay === GRID_LOOP_OVERLAY) {
-                    selectOverlay(previous as MapOverlay)
-                }
-            }
-        })
-    })
-    // Clears grid-loop/manual collections and turns off manual-selection mode.
-    function clearAllFilters() {
-        activeFilters = []
-        filterLoops = []
-        filterRegions = []
-        manualSelected = []
-        manualDeselected = []
-        manualMode = false
-        manualPicksAtStart = null
-        manualPick = null
-        filterError = null
-        // Same freeze as clearMapSelection. From exitEnergyHub the phase is already IDLE, so the
-        // column does return to the area there.
-        if (ehubState.phase === "IDLE") {
-            topState.scope.clearScopeIfKind("selection")
-        }
-        dropFilterCoop()
-    }
-    // The number of the last threshold change, so an older answer that arrives late is dropped.
-    let thresholdAsk = 0
-    async function setThreshold(key: string, value: number) {
-        const current = activeFilters.find(
-            (filter) => activeKey(filter) === key,
-        )
-        if (!current) {
-            return
-        }
-        const ask = ++thresholdAsk
-        const row = await withServerMatches({ ...current, threshold: value })
-        if (ask !== thresholdAsk) {
-            return
-        }
-        commitFilters(
-            activeFilters.map((filter) =>
-                activeKey(filter) === key ? row : filter,
-            ),
-            true,
-        )
-    }
-    // Toggles manual mode. It adds no filter by itself: the MANUAL_SELECTION chip appears with the first
-    // building actually clicked (toggleManualIds), so an active filter always stands for a real pick.
-    // Entering the mode records the picks it starts from, for clearManualSelection to go back to.
-    function toggleManualMode() {
-        manualMode = !manualMode
-        manualPick = null
-        manualPicksAtStart = manualMode
-            ? {
-                  selected: [...manualSelected],
-                  deselected: [...manualDeselected],
-              }
-            : null
-    }
-    // Takes back the clicks of the open manual session only — picks from an earlier, finished session stay —
-    // and keeps the mode on, so the user can pick again. The chip goes when no manual pick is left.
-    function clearManualSelection() {
-        if (!manualPicksAtStart) {
-            return
-        }
-        manualSelected = [...manualPicksAtStart.selected]
-        manualDeselected = [...manualPicksAtStart.deselected]
-        manualPick = null
-        filterError = null
-        const nothingPicked =
-            manualSelected.length === 0 && manualDeselected.length === 0
-        commitFilters(
-            nothingPicked
-                ? activeFilters.filter(
-                      (filter) => filter.id !== "MANUAL_SELECTION",
-                  )
-                : [...activeFilters],
-            true,
-        )
-    }
-
-    /**
-     * Which connections a click hit.
-     *
-     * Both branches are the engine now: `click.building.connIds` is what MapView put on the feature, and
-     * since WP1 that comes from `/geo.buildings[].gridConnectionIds` — the same source as
-     * `engineBuildingConns`. The lookup still goes first, because MapLibre hands composite properties back
-     * as JSON text (see `connIdsOf` there) and this path is the unmangled one. Before WP1 the difference
-     * was bigger: the feature then carried the static geojson's own `conn_ids`.
-     */
     function clickedConnIds(click: any) {
         if (click.building) {
             const fromEngine = engineBuildingConns.get(
@@ -1113,246 +768,24 @@
         }
         return []
     }
-    // Puts connections into the manual selection, or takes them out. Taking out goes into manualDeselected,
-    // which subtracts on top of the other filters.
-    function setManualPicks(ids: string[], select: boolean) {
-        if (ids.length === 0) {
-            return
-        }
-        const selected = new Set(manualSelected),
-            deselected = new Set(manualDeselected)
-        for (const id of ids) {
-            selected.delete(id)
-            deselected.delete(id)
-        }
-        for (const id of ids) {
-            ;(select ? selected : deselected).add(id)
-        }
-        manualSelected = [...selected]
-        manualDeselected = [...deselected]
-        if (!activeFilters.some((filter) => filter.id === "MANUAL_SELECTION")) {
-            commitFilters([...activeFilters, { id: "MANUAL_SELECTION" }], true)
-        }
-    }
-    // One click toggles ALL connections of the clicked object; already-selected means deselect.
-    function toggleManualIds(ids: string[]) {
-        const currentlySelected = new Set(selectionIds)
-        setManualPicks(ids, !ids.some((id) => currentlySelected.has(id)))
-    }
 
-    // Opens the pop-up on a building with several connections. A building of which nothing is selected yet
-    // opens with every connection switched on; any other building opens as it stands in the selection.
-    function openManualPick(pandid: string, ids: string[]) {
-        const selected = ids.filter((id) => selectionIds.includes(id))
-        manualPick = {
-            pandid,
-            ids,
-            picked: selected.length ? selected : [...ids],
-        }
-    }
-    // A click on a button of the pop-up switches that connection on or off. The button for the whole
-    // building switches them all on, or all off when they are all on.
-    function toggleManualPick(index: number) {
-        if (!manualPick) {
-            return
-        }
-        const { ids, picked } = manualPick
-        if (index === 0) {
-            const allOn = ids.every((id) => picked.includes(id))
-            manualPick = { ...manualPick, picked: allOn ? [] : [...ids] }
-            return
-        }
-        const id = ids[index - 1]
-        manualPick = {
-            ...manualPick,
-            picked: picked.includes(id)
-                ? picked.filter((pickedId) => pickedId !== id)
-                : [...picked, id],
-        }
-    }
-    // "Bevestig": the selection takes over the pop-up. What was switched on comes in, what was switched off
-    // goes out, and the rest of the selection stays as it is.
-    function confirmManualPick() {
-        if (!manualPick) {
-            return
-        }
-        const { ids, picked } = manualPick
-        manualPick = null
-        const currentlySelected = new Set(selectionIds)
-        setManualPicks(
-            ids.filter(
-                (id) => picked.includes(id) && !currentlySelected.has(id),
-            ),
-            true,
-        )
-        setManualPicks(
-            ids.filter(
-                (id) => !picked.includes(id) && currentlySelected.has(id),
-            ),
-            false,
-        )
-    }
-    // Walk whatever was clicked to its MS ring and toggle that: a building or a connection through the
-    // transformer it hangs from, a transformer node through its own ring. A click that resolves to no ring
-    // picks nothing at all — an ordinary trafo is not a loop.
-    function toggleLoopOfClick(click: any) {
-        const loop =
-            clickedConnIds(click)
-                .map((id: string) => ringOfConn(id))
-                .find(Boolean) ?? ringOfNode(click.nodeId ?? null)
-        if (!loop) {
-            return
-        }
-        const loops = new Set(filterLoops)
-        if (loops.has(loop)) {
-            loops.delete(loop)
-        } else {
-            loops.add(loop)
-        }
-        filterLoops = [...loops]
-    }
+    registerMapClickHandler("FILTER", topState.connectionFilter.onMapClick)
+    registerMapClickHandler(
+        "EHUBSELECTION",
+        topState.connectionFilter.onMapClick,
+    )
 
-    // Map click in FILTER mode: the manual picker first, then the loop picker; every other filter is
-    // panel-only and a click does nothing.
-    //
-    // EHUBSELECTION gets the SAME function, because in the source the two share one case label
-    // (`f_clickOnMap`: `case EHUBSELECTION: case FILTER:` fall through). Picking a hub's members IS the
-    // filter's manual selection, which is why a click does nothing until "Handmatige selectie" is on.
-    function onFilterMapClick(click: any) {
-        if (manualMode) {
-            // A connection that is switched off cannot be selected, so a click leaves it out.
-            let ids = clickedConnIds(click).filter((id: string) =>
-                topState.results.gcIds.has(id),
-            )
-            // While a hub is being put together, clicking a house does nothing. The click is dropped here
-            // rather than filtered later, so the building never lights up as selected.
-            if (hubSelectionMode) {
-                ids = ids.filter((id: string) => hubEligibleIds.has(id))
-            }
-            // A new click drops a pop-up that is still open, like "Annuleer".
-            manualPick = null
-            if (click.building && ids.length > 1) {
-                openManualPick(String(click.building.pandid), ids)
-            } else if (ids.length) {
-                toggleManualIds(ids)
-            }
-            return
-        }
-        if (
-            activeFilters.some(
-                (filter) => filter.id === "GRIDTOPOLOGY_SELECTEDLOOP",
-            )
-        ) {
-            toggleLoopOfClick(click)
-        }
-    }
-    registerMapClickHandler("FILTER", onFilterMapClick)
-    registerMapClickHandler("EHUBSELECTION", onFilterMapClick)
-
-    /** Which mode the map is in when the filter panel is NOT the thing driving it. */
-    function mapModeWithoutFilter() {
-        if (ehubState.phase === "SELECTING") {
-            return "EHUBSELECTION"
-        }
-        if (ehubState.phase === "ACTIVE") {
-            return "EHUB"
-        }
-        return "DEFAULT"
-    }
-
-    // Opening shows the panel and switches to FILTER mode; closing clears filters and hands the map back
-    // to whatever owns it — DEFAULT normally, but the hub's own mode when a hub is up, so that opening
-    // and closing the filter does not throw a configured hub away.
-    //
-    // A CONFIGURED HUB KEEPS ITS SCOPE. `clearMapSelection` would drop `scopeSel`, and the hub IS `scopeSel`
-    // — looking something up on the map while a hub stands must not silently swap the results column back
-    // to the whole area (#155). The `$effect` below leaves it alone for the same reason.
-    function toggleFilterPanel() {
-        filterOpen = !filterOpen
-        if (filterOpen) {
-            if (ehubState.phase !== "ACTIVE") {
-                clearMapSelection()
-            }
-            setUiMode("FILTER")
-        } else {
-            setUiMode(mapModeWithoutFilter())
-            clearAllFilters()
-        }
-    }
-
-    // The coop the SERVER is holding for the committed selection, and the membership it is over. Plain
-    // variables, not $state: the effect below writes them on every selection change and reads them to decide
-    // whether anything changed, which as reactive state would re-trigger that same effect.
-    let filterCoopId: string | null = null
-    let filterCoopIds: string[] = []
-
-    /**
-     * Make the selection stand on the server and point the results column at it.
-     *
-     * A coop that STANDS is one the engine keeps current across recomputes, so the column refreshes by
-     * naming one id instead of resending the membership. A failed commit is not fatal: the ad-hoc read
-     * takes the same membership and needs no server state, so the column still draws.
-     */
-    async function commitFilterCoop(ids: string[], label: string) {
-        if (sameIds(filterCoopIds, ids)) {
-            // Same members, new label (a threshold moved without changing who is in): only the heading changes.
-            topState.scope.selectFilterCoop(label, ids, filterCoopId)
-            return
-        }
-        filterCoopIds = [...ids]
-        try {
-            const committed = await client.configureFilterCoop(dataset, ids)
-            // A newer selection may have overtaken this one while the request was in flight; that one owns
-            // the column now, and its own commit will set the scope.
-            if (!sameIds(filterCoopIds, ids)) {
-                return
-            }
-            filterCoopId = committed?.coopId ?? null
-            topState.scope.selectFilterCoop(label, ids, filterCoopId)
-        } catch (err) {
-            console.error("[filter-coop] commit failed", err)
-            filterCoopId = null
-            topState.scope.selectFilterCoop(label, ids, null)
-        }
-    }
-
-    /** Selection dropped: the coop goes with it, so a session does not accumulate held coops. */
-    async function dropFilterCoop() {
-        if (filterCoopId === null && filterCoopIds.length === 0) {
-            return
-        }
-        filterCoopId = null
-        filterCoopIds = []
-        try {
-            await client.clearFilterCoop(dataset)
-        } catch (err) {
-            console.error("[filter-coop] clear failed", err)
-        }
-    }
-
-    // >1 connection selected => an energy co-op over the selection that the server HOLDS (the engine's real
-    // collective aggregation, not a sum of peaks); exactly 1 => that connection; 0 => the whole area.
-    //
-    // A filter scopes the RESULTS only. The rail keeps reading the whole area, because a filter is a way of
-    // looking at the model rather than of editing part of it — unlike a hub, which narrows both.
-    //
-    // Skipped while a hub is not IDLE. ACTIVE: the results column belongs to the hub (#155). SELECTING: the
-    // filter is the member picker, and the results stay frozen until finalize, not updated per pick.
     $effect(() => {
-        if (!filterOpen || ehubState.phase !== "IDLE") {
-            return
-        }
-        const ids = selectionIds
-        const label = filterSummary
-        if (ids.length > 1) {
-            commitFilterCoop([...ids], label)
-        } else if (ids.length === 1) {
-            topState.scope.selectKnownConnection(ids[0])
-            dropFilterCoop()
-        } else {
-            topState.scope.clearScopeIfKind("selection")
-            dropFilterCoop()
-        }
+        const awaiting = topState.connectionFilter.awaitingGridLoop
+        // untrack: this both reads and writes `mapOverlay`, which as a reactive read would retrigger the
+        // effect it just changed. `awaiting` above is the one dependency it should have.
+        untrack(() => {
+            topState.connectionFilter.syncGridLoopOverlay(awaiting)
+        })
+    })
+
+    $effect(() => {
+        topState.connectionFilter.syncSelectionScope()
     })
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
@@ -1388,7 +821,7 @@
                 ehubState.phase === "IDLE"
                 && !isCustomAsset(topState.scope.selectedGcId)
             ) {
-                clearMapSelection()
+                topState.clearMapSelection()
             }
             refreshCapacitySharing(true)
         }
@@ -1403,12 +836,7 @@
         ehubState.members = []
         ehubState.phase = "SELECTING"
         ehubState.error = null
-        clearAllFilters()
-        if (!filterOpen) {
-            filterOpen = true
-            clearMapSelection()
-        }
-        setUiMode("EHUBSELECTION") // after opening: toggleFilterPanel would have said FILTER
+        topState.connectionFilter.openForEnergyHubSelection()
     }
     /**
      * Moves from selection to the active hub dashboard. The members are whatever the filter selects, which
@@ -1416,15 +844,15 @@
      * dashboard by `f_finalizeEnergyHubConfiguration`.
      */
     async function finalizeEnergyHubConfiguration() {
-        if (selectionIds.length < 2) {
+        if (topState.connectionFilter.selectionIds.length < 2) {
             ehubState.error = { key: "ehub.selection.needTwo" }
             return
         }
-        if (!selectionHasCompany) {
+        if (!topState.connectionFilter.selectionHasCompany) {
             ehubState.error = { key: "ehub.selection.needCompany" }
             return
         }
-        const members = [...selectionIds]
+        const members = [...topState.connectionFilter.selectionIds]
         // Ask the server FIRST. It has rules the interface cannot check on its own, and it is the one that
         // decides. Opening the hub before it answers would leave the user on a dashboard for a hub that was
         // refused.
@@ -1440,14 +868,7 @@
         }
         ehubState.members = members
         ehubState.phase = "ACTIVE"
-        // The filter panel closes but its state is kept for as long as the hub stands, so reconfiguring the
-        // hub reopens on the filters that built it. They are cleared when the hub is closed, in
-        // `exitEnergyHub`.
-        //
-        // Clearing them here would also take the hub's coop down. There is one custom coop at a time, and
-        // clearing the filters posts a clear that removes whichever one the model carries -- which, by this
-        // point, is the hub's.
-        filterOpen = false
+        topState.connectionFilter.closeOnEnergyHubFinalize()
         setUiMode("EHUB")
         topState.scope.selectHubCoop(hub?.coopId ?? null)
         if (hub) {
@@ -1459,13 +880,7 @@
     function reconfigureEnergyHub() {
         const members = [...ehubState.members]
         startEnergyHubConfiguration()
-        if (members.length === 0) {
-            return
-        }
-        manualSelected = members
-        manualMode = true
-        manualPicksAtStart = { selected: [...members], deselected: [] }
-        commitFilters([{ id: "MANUAL_SELECTION" }], true)
+        topState.connectionFilter.preloadManualMembers(members)
     }
     // Takes the hub down and hands the screen back — the port of `f_cancelEnergyHubConfiguration`, which
     // clears the filters on the way out (`button_clearFilters.onClick`).
@@ -1477,8 +892,7 @@
         client.clearEnergyHub(dataset).catch(() => {})
         topState.readCatalogForScope(null).catch(() => {})
         resetCapacitySharingSettings()
-        filterOpen = false
-        clearAllFilters()
+        topState.connectionFilter.exitEnergyHubSelection()
         setUiMode("DEFAULT")
         topState.scope.clearScopeIfKind("hub")
     }
@@ -1760,7 +1174,7 @@
         runCustomGc(async () => {
             const response = await client.removeCustomGc(dataset, id)
             stopDrawing()
-            clearMapSelection()
+            topState.clearMapSelection()
             return response
         }, "(custom-gc:remove)")
     })
@@ -1789,7 +1203,7 @@
         runCustomGc(async () => {
             const response = await client.removeAllCustomGcs(dataset)
             stopDrawing()
-            clearMapSelection()
+            topState.clearMapSelection()
             return response
         }, "(custom-gc:remove-all)")
     }
@@ -1845,26 +1259,6 @@
         return [...pandIds]
     })
 
-    /** The buildings the current filter selection covers — the map outlines all of them, not just one. */
-    const selectedPandIds = $derived.by(() => {
-        if (!filterOpen) {
-            return []
-        }
-        const pandIds = new Set()
-        for (const id of selectionIds) {
-            const buildingId = engineBuildingOf.get(id)
-            if (buildingId) {
-                pandIds.add(buildingId)
-            }
-        }
-        // The building whose connections are being picked is outlined too, so it is clear which building
-        // the pop-up is about.
-        if (shownManualPick) {
-            pandIds.add(shownManualPick.pandid)
-        }
-        return [...pandIds]
-    })
-
     /** The two connections of an in-progress capacity-sharing pick (receiver + sender). */
     const nfatoIds = $derived<string[]>(
         [ehubState.recievingGC, ehubState.sendingGC].filter(
@@ -1909,11 +1303,13 @@
                     // Only a standing hub; while picking members they are an ordinary selection.
                     kind: ehubState.phase === "ACTIVE" ? "hub" : undefined,
                 }
-              : filterOpen && (selectionIds.length || shownManualPick)
+              : topState.connectionFilter.open
+                  && (topState.connectionFilter.selectionIds.length
+                      || topState.connectionFilter.shownManualPick)
                 ? {
                       pandid: null,
-                      pandids: selectedPandIds,
-                      gcIds: selectionIds,
+                      pandids: topState.connectionFilter.selectedPandIds,
+                      gcIds: topState.connectionFilter.selectionIds,
                       activeGcId: null,
                   }
                 : topState.scope.buildingSelection
@@ -1977,7 +1373,9 @@
     let resultsOfHubInMaking = $state(false)
     $effect(() => {
         if (topState.results.scopedResults) {
-            resultsOfHubInMaking = untrack(() => hubSelectionMode)
+            resultsOfHubInMaking = untrack(
+                () => topState.connectionFilter.hubSelectionMode,
+            )
         }
     })
 
@@ -2005,18 +1403,7 @@
         loading = true
         topState.setError(null)
         topState.scope.resetForDataset()
-        // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
-        // loop ids and manual picks from the previous project would match nothing and the next filter would
-        // be rejected by the zero-result guard.
-        activeFilters = []
-        filterLoops = []
-        filterRegions = []
-        manualSelected = []
-        manualDeselected = []
-        manualMode = false
-        manualPicksAtStart = null
-        manualPick = null
-        filterError = null
+        topState.connectionFilter.resetForDataset()
         // Same for the energy hub: members and any in-progress contract pick belong to the previous project.
         // Contracts themselves belong to that project's session (the server keeps one per dataset), so
         // they're re-fetched after the load rather than discarded.
@@ -2082,10 +1469,7 @@
                 return
             }
             topState.applyDatasetCatalog(catalogData, datasetId)
-            // ...and its filter coop, which belongs to the session that just went away. Forgotten rather
-            // than cleared: there is no coop left on the new model to clear.
-            filterCoopId = null
-            filterCoopIds = []
+            topState.connectionFilter.forgetFilterCoop()
             topState.applyDatasetResults(initialResults)
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
             client
@@ -2491,10 +1875,10 @@
        The button comes back when the hub is closed. -->
     {#if ehubState.phase === "IDLE"}
         <MapFilterButton
-            open={filterOpen}
-            count={selectionIds.length}
+            open={topState.connectionFilter.open}
+            count={topState.connectionFilter.selectionIds.length}
             blocked={customGcModeActive}
-            onclick={toggleFilterPanel}
+            onclick={topState.connectionFilter.togglePanel}
         />
     {/if}
 {/if}
@@ -2543,57 +1927,50 @@
      banner sat in the middle of the map, over the buildings the mode asks you to click. -->
 {#snippet filterPanel(floating: boolean, closable: boolean)}
     <FilterPanel
-        menu={filterMenuRows}
-        active={activeFilters}
-        {pickers}
-        {manualMode}
-        {selectionIds}
+        menu={topState.connectionFilter.menuRows}
+        active={topState.connectionFilter.activeFilters}
+        pickers={topState.connectionFilter.pickers}
+        manualMode={topState.connectionFilter.manualMode}
+        selectionIds={topState.connectionFilter.selectionIds}
         labelOf={connectionLabel}
-        {regions}
-        ontoggleregion={(id) => {
-            filterRegions = filterRegions.includes(id)
-                ? filterRegions.filter((regionId) => regionId !== id)
-                : [...filterRegions, id]
-            commitFilters([...activeFilters], true)
-        }}
-        typeCensus={presence.types}
-        total={presence.total}
-        errorText={filterError}
-        promptText={filterPrompt}
-        awaitingLoop={awaitingGridLoop}
-        {canClearManual}
+        regions={topState.connectionFilter.availableRegions}
+        ontoggleregion={topState.connectionFilter.toggleRegion}
+        typeCensus={topState.connectionFilter.presence.types}
+        total={topState.connectionFilter.presence.total}
+        errorText={topState.connectionFilter.error}
+        promptText={topState.connectionFilter.promptText}
+        awaitingLoop={topState.connectionFilter.awaitingGridLoop}
+        canClearManual={topState.connectionFilter.canClearManual}
         {floating}
         {closable}
-        onpick={pickFilter}
-        onremove={removeFilter}
-        onclearall={clearAllFilters}
-        ontogglemanual={toggleManualMode}
-        onclearmanual={clearManualSelection}
-        onthreshold={setThreshold}
-        onclose={toggleFilterPanel}
-        oncancelloop={cancelGridLoopFilter}
+        onpick={topState.connectionFilter.pickFilter}
+        onremove={topState.connectionFilter.removeFilter}
+        onclearall={topState.connectionFilter.clearAll}
+        ontogglemanual={topState.connectionFilter.toggleManualMode}
+        onclearmanual={topState.connectionFilter.clearManualSelection}
+        onthreshold={topState.connectionFilter.setThreshold}
+        onclose={topState.connectionFilter.togglePanel}
+        oncancelloop={topState.connectionFilter.cancelGridLoopFilter}
         onpickgc={topState.scope.selectKnownConnection}
     />
 {/snippet}
 
-<!-- Putting a hub together is ONE screen: the prompt box with the filter panel that picks its members
-     directly underneath, both starting below the top strip (#155). That is the source's own layout —
-     `f_startEnergyHubConfiguration` opens `gr_filterInterface` and moves it under the prompt box. The
-     picker carries no ✕ there, and the header's filter button is hidden for the same reason: the way out
-     is "Energiehub voltooien" or "Annuleer configuratie" on the box above it. -->
 {#if ehubState.phase === "SELECTING" && topState.results.areaData}
     <FloatingStack testid="ehub-selection-stack">
         <EHubSelectionBanner
-            count={selectionIds.length}
+            count={topState.connectionFilter.selectionIds.length}
             floating={false}
-            hasCompany={selectionHasCompany}
+            hasCompany={topState.connectionFilter.selectionHasCompany}
             onfinalize={finalizeEnergyHubConfiguration}
             oncancelselection={exitEnergyHub}
             ondismisserror={() => (ehubState.error = null)}
         />
-        {#if filterOpen}{@render filterPanel(false, false)}{/if}
+        {#if topState.connectionFilter.open}{@render filterPanel(
+                false,
+                false,
+            )}{/if}
     </FloatingStack>
-{:else if filterOpen && topState.results.areaData}
+{:else if topState.connectionFilter.open && topState.results.areaData}
     {@render filterPanel(true, true)}
 {/if}
 
@@ -2650,25 +2027,25 @@
             index={topState.scope.buildingSelection.index}
             heading={t("map.building.heading")}
             onpick={topState.scope.applyBuildingIndex}
-            onclose={clearMapSelection}
+            onclose={topState.clearMapSelection}
         />
     </div>
 {/if}
 
 <!-- Manual selection, building with several connections: pick which of them to select. -->
-{#if shownManualPick}
+{#if topState.connectionFilter.shownManualPick}
     <div class="manual-pick" data-testid="manual-pick">
         <GcPicker
             entries={manualPickEntries}
-            picked={shownManualPick.picked}
+            picked={topState.connectionFilter.shownManualPick.picked}
             heading={t(
-                hubSelectionMode
+                topState.connectionFilter.hubSelectionMode
                     ? "ehub.selection.pickHeading"
                     : "map.building.heading",
             )}
-            onpick={toggleManualPick}
-            onconfirm={confirmManualPick}
-            onclose={() => (manualPick = null)}
+            onpick={topState.connectionFilter.toggleManualPick}
+            onconfirm={topState.connectionFilter.confirmManualPick}
+            onclose={topState.connectionFilter.closeManualPick}
         />
     </div>
 {/if}
@@ -2844,7 +2221,7 @@
            full CONTENT, so `inset: 0` now spans everything there is to cover; the sentence is sticky so
            it stays in view while the content behind it scrolls. -->
             <div class="rail-content" class:lux-blocked={customGcModeActive}>
-                {#if filterOpen || ehubState.phase === "SELECTING"}
+                {#if topState.connectionFilter.open || ehubState.phase === "SELECTING"}
                     <div
                         class="filter-blocker"
                         data-testid="filter-blocker"

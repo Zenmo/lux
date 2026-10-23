@@ -10,6 +10,10 @@ import { client } from "../client.js"
 import { langState } from "../i18n/lang.svelte.js"
 import { refreshLiveState } from "../map/sunClock.svelte.js"
 import type { ResolvedChartSelection } from "../results.js"
+import {
+    ConnectionFilterState,
+    type ConnectionFilterAppCallbacks,
+} from "./connectionFilter.svelte.js"
 import { InputTabState, type InputTabView } from "./inputTabs.svelte.js"
 import { ResultsState, type ResultsViewState } from "./results.svelte.js"
 import { ScenarioState, type ScenarioView } from "./scenario.svelte.js"
@@ -22,8 +26,7 @@ const SCENARIO_EDIT = "(scenario)"
  * Temporary bridge hooks to state and actions that still live in App.svelte during this slice.
  * Removed as MapState and dataset/customGc state move into TopState.
  */
-export interface TopStateCallbacks {
-    getDataset: () => string
+export interface TopStateCallbacks extends ConnectionFilterAppCallbacks {
     getChartSelection: () => ResolvedChartSelection
     onGeoUpdated: (geo: GeoResponse) => void
     onRereadCustomGcSettings: () => void
@@ -34,12 +37,13 @@ function formatError(error: unknown): string {
 }
 
 /**
- * Coordinate application state across scope selection, results data, input controls,
- * scenario selection, and full-year simulation runs.
+ * Coordinate application state across scope selection, results data, connection filtering,
+ * input controls, scenario selection, and full-year simulation runs.
  */
 export class TopState {
     readonly #results: ResultsState
     readonly #scope: ScopeState
+    readonly #connectionFilter: ConnectionFilterState
     #inputTabs = $state(new InputTabState())
     #scenario = $state(new ScenarioState())
 
@@ -77,6 +81,18 @@ export class TopState {
             getScopeLabel: () => this.#scope.scopeLabel,
             getChartSelection: () => this.#callbacks.getChartSelection(),
         })
+        this.#connectionFilter = new ConnectionFilterState({
+            ...callbacks,
+            getAreaData: () => this.#results.areaData,
+            getKnownGcIds: () => this.#results.gcIds,
+            clearMapSelection: () => this.clearMapSelection(),
+            selectFilterCoop: (label, connectionIds, coopId) =>
+                this.#scope.selectFilterCoop(label, connectionIds, coopId),
+            selectKnownConnection: (connectionId) =>
+                this.#scope.selectKnownConnection(connectionId),
+            clearScopeIfSelection: () =>
+                this.#scope.clearScopeIfKind("selection"),
+        })
     }
 
     get results(): ResultsViewState {
@@ -85,6 +101,10 @@ export class TopState {
 
     get scope(): ScopeView {
         return this.#scope
+    }
+
+    get connectionFilter(): ConnectionFilterState {
+        return this.#connectionFilter
     }
 
     get inputTabs(): InputTabView {
@@ -132,6 +152,11 @@ export class TopState {
         this.#scenario.setSaveError(null)
     }
 
+    /** Clear the map selection. During a hub session the result scope stays put; only the highlight goes. */
+    clearMapSelection = (): void => {
+        this.#scope.clearMapSelection(this.#callbacks.getEHubPhase() === "IDLE")
+    }
+
     /** Record an edit ID that leaves the displayed simulation results out of sync with the model. */
     markUnrun = (editId: string): void => {
         this.#unrunIds.add(editId)
@@ -143,10 +168,12 @@ export class TopState {
 
     updateAreaResults = (freshResults: ResultsData): void => {
         this.#results.setAreaData(freshResults)
+        void this.#connectionFilter.refreshServerMatches()
     }
 
     applyDatasetResults = (freshResults: ResultsData): void => {
         this.#results.applyDatasetResults(freshResults)
+        void this.#connectionFilter.refreshServerMatches()
     }
 
     clearResults = (): void => {
