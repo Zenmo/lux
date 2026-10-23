@@ -5,10 +5,9 @@ import java.util.Arrays;
 /**
  * A battery as J_BatteryScheduler builds its schedule: the power per timestep and the state of charge that
  * results.
- * <p>
  * The state of charge stays between a floor and a ceiling per timestep. For a home battery those are 0 and the
  * storage capacity throughout, which is what the constructors set. An EV with V2G gets a floor that keeps its
- * next departure reachable and may only operate while it is plugged in; the aggregator that builds it knows the
+ * next departure reachable and may only operate while it is plugged in; the EMS that builds it knows the
  * trips, this class does not. SOC_kWh[i] is the state of charge at the end of timestep i, and the floor and the
  * ceiling are bounds on exactly that.
  */
@@ -17,7 +16,6 @@ public class J_VirtualBattery {
     public int length;
     public double maxChargePower_kW;
     public double maxDischargePower_kW;
-    // The power the scheduler adds to or takes from a timestep in one iteration.
     public double powerStep_kW;
     public double storageCapacity_kWh;
     public double initialSOC_fr;

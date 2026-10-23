@@ -9,7 +9,6 @@ import java.util.stream.IntStream;
  */
 public class J_BatteryScheduler {
     protected static class ChargingStep {
-        // Integer to allow null values
         public Integer chargeTimeStep_n;
         public double addedPower_kW;
 
@@ -20,7 +19,6 @@ public class J_BatteryScheduler {
     }
 
     protected static class ChargingDischaringStep {
-        // Integers to allow null values
         public Integer chargeTimeStep_n;
         public Integer dischargeTimeStep_n;
         public double addedChargePower_kW;
@@ -41,10 +39,6 @@ public class J_BatteryScheduler {
 
     /**
      * Returns the battery profile, not the total load (unlike J_FlexAssetScheduler).
-     * <p>
-     * The battery only operates in its allowed operating times, and its state of charge stays between the floor
-     * and the ceiling of every timestep. A profile and state of charge the battery already holds, such as the
-     * charging an EV needs for its next trip, are scheduled on top of rather than replaced.
      */
     public static double[] scheduleWrapper(
             double[] previousLoadProfile_kW,
@@ -547,12 +541,10 @@ public class J_BatteryScheduler {
         return room_kWh;
     }
 
-    // Within 0.1 % counts as full, as it did when the ceiling was always the storage capacity.
     private static boolean isAtCeiling(J_VirtualBattery battery, int timeStep) {
         return battery.SOC_kWh[timeStep] >= 0.999 * battery.maximumSOC_kWh[timeStep];
     }
 
-    // Within 0.1 % of the storage capacity counts as empty, as it did when the floor was always 0.
     private static boolean isAtFloor(J_VirtualBattery battery, int timeStep) {
         return battery.SOC_kWh[timeStep] <= battery.minimumSOC_kWh[timeStep] + 0.001 * battery.storageCapacity_kWh;
     }
@@ -575,7 +567,7 @@ public class J_BatteryScheduler {
         return false;
     }
 
-    // Only reported: the scheduler itself never takes the state of charge out of its bounds.
+    // The scheduler itself never takes the state of charge out of its bounds if it wasn't yet. If it was it doesn't get worse.
     private static boolean leavesItsBounds(J_VirtualBattery battery) {
         for (int i = 0; i < battery.SOC_kWh.length; i++) {
             if (battery.SOC_kWh[i] < battery.minimumSOC_kWh[i] - 0.0001 * battery.storageCapacity_kWh
