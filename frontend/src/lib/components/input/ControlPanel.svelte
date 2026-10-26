@@ -55,7 +55,7 @@
         scenarioUUID = null,
         /** Model-derived bounds from the last standings, by slider id. */
         sliderRanges = {},
-        /** The project's own tabs. Only the Electricity one is read; see `overridePages` below. */
+        /** The project's own tabs, each naming the catalog tab it stands in for; see `overridePages`. */
         inputTabs = undefined,
         sliderValues = $bindable({}),
         oninput,
@@ -345,17 +345,19 @@
     // This only kicks in if the default control collection is overridden in the project.
     const OVERRIDE_PAGE_SIZE = 5
 
-    // Replaces the catalog's grouped/paged Electricity sliders with `sliderIds` chunked into pages of
-    // OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them apart),
-    // still followed by the custom-GC settings page when one applies (same as defaultPages below) so a
-    // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
-    // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
+    // Replaces the OPEN tab's grouped/paged catalog sliders with the project's own entries, chunked into
+    // pages of OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them
+    // apart), still followed by the custom-GC settings page when one applies (same as defaultPages below)
+    // so a self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
+    // defaultPages — when the project left this tab alone, or when every id on it fails to resolve rather
+    // than rendering a permanently blank tab.
     //
-    // The LAST chunk gets the add/remove-asset buttons, so they end up in the same place as without an
-    // override: the backend always puts the `el_collective` group last on this tab (CatalogMapper), so
-    // either way the buttons follow every slider on the tab.
+    // The add/remove-asset buttons go on the LAST chunk, but only on the tab that holds them without an
+    // override: the backend puts `el_collective` last on the electricity tab (CatalogMapper), so either
+    // way the buttons follow every slider there. An override of another tab draws no asset buttons,
+    // exactly as that tab has none today.
     const overridePages = $derived.by(() => {
-        const tab = inputTabs?.find((t) => t.id === ELECTRICITY_TAB_ID)
+        const tab = current && inputTabs?.find((t) => t.id === current.id)
         if (!tab) {
             return null
         }
@@ -369,7 +371,7 @@
             }
             if (!sliderDefs[id]) {
                 console.error(
-                    `inputTabs: slider "${id}" on the ${ELECTRICITY_TAB_ID} tab is not in the current catalog`,
+                    `inputTabs: slider "${id}" on the ${tab.id} tab is not in the current catalog`,
                 )
                 return false
             }
@@ -380,14 +382,17 @@
             return null
         }
 
+        const holdsLocalAssets = (current?.groupsArray ?? []).some(
+            (group) => group.id === LOCAL_ASSETS_GROUP,
+        )
         const pages = []
         for (let i = 0; i < entries.length; i += OVERRIDE_PAGE_SIZE) {
             const isLastPage = i + OVERRIDE_PAGE_SIZE >= entries.length
             pages.push({
-                id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
+                id: `inputTabs:${tab.id}:${pages.length}`,
                 label: labelText(tab.label),
                 content: entries.slice(i, i + OVERRIDE_PAGE_SIZE),
-                localAssets: isLastPage,
+                localAssets: isLastPage && holdsLocalAssets,
             })
         }
         return customGcPage ? [...pages, customGcPage] : pages
@@ -416,12 +421,7 @@
     })
 
     let pageIndex = $state(0)
-    const pagesInCurrentTab = $derived.by(() => {
-        if (current?.id === ELECTRICITY_TAB_ID && overridePages) {
-            return overridePages
-        }
-        return defaultPages
-    })
+    const pagesInCurrentTab = $derived(overridePages ?? defaultPages)
     const page = $derived(
         pagesInCurrentTab[Math.min(pageIndex, pagesInCurrentTab.length - 1)],
     )
