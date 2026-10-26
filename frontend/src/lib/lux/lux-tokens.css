@@ -313,7 +313,7 @@
     --lux-cost-transport: #ffa500; /* transport */
     --lux-cost-peak: #008000; /* maandelijkse piek */
     --lux-cost-connection: #ff1493; /* pie slice: netaansluiting */
-    --lux-cost-capex: #ff8c00; /* pie slice: CAPEX & OPEX */
+    --lux-cost-capex: #ff8c00; /* pie slice: CAPEX & Maintenance */
     --lux-cost-energy: #3cb371; /* pie slice: energiekosten — the pie shows its % on every slice */
 
     /* Netbelasting: the duurkromme, its two capacity lines and the two ring gauges. The gauges already

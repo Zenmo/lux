@@ -174,8 +174,6 @@ public class GridOperatorTariffsEnexis_2025 implements I_GridOperatorTariffs {
     	return maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
     }
     
-    
-    
     private String getPhysicalConnectionKey(J_ConnectionMetaData connectionMetaData) {
     	String keyString = null;
     	boolean everythingIsMeasured = true;

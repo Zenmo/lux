@@ -118,14 +118,14 @@ export const CHARTS: readonly ChartDef[] = [
 
     // --- Financial ---
     {
-        id: "capexOpex",
-        titleKey: "results.chartTitle.capexOpex",
-        labelKey: "results.chart.capexOpex",
+        id: "capexMaintenance",
+        titleKey: "results.chartTitle.capexMaintenance",
+        labelKey: "results.chart.capexMaintenance",
         mode: "economic",
         chartType: "CAPEX_AND_OPEX",
         source: "ChartCAPEXAndOPEX",
         available: true,
-        noteKey: "results.chartNote.capexOpex",
+        noteKey: "results.chartNote.capexMaintenance",
     },
     {
         id: "connectionCosts",
@@ -174,7 +174,7 @@ export const CHARTS: readonly ChartDef[] = [
 /** Which charts each mode offers, in the order the menu shows them. */
 export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
-    economic: ["energyCosts", "connectionCosts", "capexOpex", "totalCosts"],
+    economic: ["energyCosts", "connectionCosts", "capexMaintenance", "totalCosts"],
     sustainability: ["co2"],
 } as const
 

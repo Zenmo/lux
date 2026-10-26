@@ -18,7 +18,6 @@ import energy.lux.engine.datastructures.J_AccumulatorMap;
 import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
-import energy.lux.uiservices.results.ResultsEnums;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;

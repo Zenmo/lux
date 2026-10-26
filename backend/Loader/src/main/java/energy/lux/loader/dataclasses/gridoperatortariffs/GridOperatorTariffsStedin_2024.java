@@ -150,7 +150,7 @@ public class GridOperatorTariffsStedin_2024 implements I_GridOperatorTariffs {
     	}
     	return maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
     }
-
+    
     private String getPhysicalConnectionKey(J_ConnectionMetaData connectionMetaData) {
     	String keyString = null;
     	double physicalCapacity_kW = connectionMetaData.getPhysicalCapacity_kW();

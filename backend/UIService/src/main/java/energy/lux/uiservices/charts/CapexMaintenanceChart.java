@@ -1,0 +1,102 @@
+package energy.lux.uiservices.charts;
+
+import energy.lux.dto.CapexMaintenance;
+import energy.lux.dto.CapexMaintenanceAsset;
+import energy.lux.dto.CapexMaintenanceAssetType;
+import energy.lux.engine.EnergyModel;
+import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
+import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The numbers of the CAPEX and maintenance chart: what each energy asset type costs to buy and to keep running, in the
+ * scenario and, where there is one, in the current situation. The shared type adds up the asset types that are
+ * ticked and works out the costs of each year. Worked out on every request, nothing is kept.
+ */
+public final class CapexMaintenanceChart {
+
+    private CapexMaintenanceChart() {
+    }
+
+    /**
+     * What one asset type costs: to buy, and per year to keep running.
+     */
+    private record AssetCosts(double count, double capacity_kW, double lifetime_yr, double investment_eur, double maintenance_eurpyr) {
+    }
+
+    /**
+     * The chart of a scope with year results of its own: the area, a connection or a group of connections.
+     *
+     * @param currentSituation what to compare with, or null when there is nothing to compare with
+     */
+    public static CapexMaintenance of(
+            EnergyModel energyModel,
+            J_RapidRunData scenario,
+            J_RapidRunData currentSituation
+    ) {
+        List<CapexMaintenanceAsset> assets = new ArrayList<>();
+        boolean compared = currentSituation != null;
+        for (CapexMaintenanceAssetType asset : CapexMaintenanceAssetType.values()) {
+            // An asset type that only one of the two has is listed too, so the comparison is complete.
+            AssetCosts costs = costsOf(energyModel, scenario, asset);
+            AssetCosts currentCosts = compared ? costsOf(energyModel, currentSituation, asset) : null;
+            if (costs == null && currentCosts == null) {
+                continue;
+            }
+            if (costs == null) {
+                costs = new AssetCosts(0.0, 0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
+            }
+            OL_EnergyAssetType assetType = engineTypeOf(asset);
+            J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
+            // An asset type the current situation does not have costs nothing there.
+            assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType))));
+        }
+        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.avgc_data.economicAVGC().getVAT_CAPEXAndMaintenance_fr());
+    }
+
+    /**
+     * What these results have of one asset type. Null when they have none of it.
+     *
+     * <p>The investment is a price per kW times the installed capacity, plus a fixed price per asset. The
+     * costs to keep it running follow the same two parts, per year.
+     */
+    private static AssetCosts costsOf(EnergyModel energyModel, J_RapidRunData rapidRunData, CapexMaintenanceAssetType asset) {
+        OL_EnergyAssetType assetType = engineTypeOf(asset);
+        if (!rapidRunData.assetsMetaData.getActiveAssets().contains(assetType)) {
+            return null;
+        }
+        J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
+        double count = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType);
+        double capacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
+        double lifetime_yr = economicData.getAvgAssetLifeTime_yr(assetType);
+        if (count <= 0.0) {
+            return new AssetCosts(count, capacity_kW, lifetime_yr, 0.0, 0.0);
+        }
+        return new AssetCosts(count, capacity_kW, lifetime_yr, capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType), capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType));
+    }
+
+    /**
+     * The asset type of the model behind each asset type of the chart.
+     */
+    private static OL_EnergyAssetType engineTypeOf(CapexMaintenanceAssetType asset) {
+        return switch (asset) {
+            case STORAGE_ELECTRIC -> OL_EnergyAssetType.STORAGE_ELECTRIC;
+            case PHOTOVOLTAIC -> OL_EnergyAssetType.PHOTOVOLTAIC;
+            case HEAT_PUMP_AIR -> OL_EnergyAssetType.HEAT_PUMP_AIR;
+            case PHOTOTHERMAL -> OL_EnergyAssetType.PHOTOTHERMAL;
+            case WINDMILL -> OL_EnergyAssetType.WINDMILL;
+            case ELECTROLYSER -> OL_EnergyAssetType.ELECTROLYSER;
+            case HYDROGEN_STORAGE -> OL_EnergyAssetType.HYDROGEN_STORAGE;
+            case FUEL_CELL -> OL_EnergyAssetType.FUEL_CELL;
+            case DIESEL_GENERATOR -> OL_EnergyAssetType.DIESEL_GENERATOR;
+            case METHANE_GENERATOR -> OL_EnergyAssetType.METHANE_GENERATOR;
+            case GAS_BURNER -> OL_EnergyAssetType.GAS_BURNER;
+            case ELECTRIC_VEHICLE -> OL_EnergyAssetType.ELECTRIC_VEHICLE;
+            case ELECTRIC_VAN -> OL_EnergyAssetType.ELECTRIC_VAN;
+            case ELECTRIC_TRUCK -> OL_EnergyAssetType.ELECTRIC_TRUCK;
+            case HYDROGEN_TRUCK -> OL_EnergyAssetType.HYDROGEN_TRUCK;
+        };
+    }
+}

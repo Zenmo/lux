@@ -782,23 +782,171 @@ data class EnergyCosts(
     )
 }
 
-/** ChartCAPEXAndOPEX — one active asset type with its catalogue lifetime and yearly CAPEX/OPEX. */
 @JsExport
 @Serializable
-data class CapexOpexAsset(
-    val asset: String = "",
-    val count: Double? = null,
-    val capacity_kW: Double? = null,
-    val lifetime_yr: Double? = null,
-    val capex_eurpyr: Double? = null,
-    val opex_eurpyr: Double? = null,
-)
+enum class CapexMaintenanceAssetType {
+    STORAGE_ELECTRIC,
+    PHOTOVOLTAIC,
+    HEAT_PUMP_AIR,
+    PHOTOTHERMAL,
+    WINDMILL,
+    ELECTROLYSER,
+    HYDROGEN_STORAGE,
+    FUEL_CELL,
+    DIESEL_GENERATOR,
+    METHANE_GENERATOR,
+    GAS_BURNER,
+    ELECTRIC_VEHICLE,
+    ELECTRIC_VAN,
+    ELECTRIC_TRUCK,
+    HYDROGEN_TRUCK,
+}
+
+/**
+ * The amounts of one asset type over its own lifetime, or of several together. Not sent: the CAPEX
+ * and maintenance type makes it.
+ */
+@JsExport
+class CapexMaintenanceAmounts(
+    val lifetime_yr: Double?,
+    val investment: ComparedAmount,
+    val maintenancePerYear: ComparedAmount,
+    val costsPerYear_eurpyr: Double?,
+) {
+    val costsOverLifetime_eur: Double?
+        get() = if (costsPerYear_eurpyr == null || lifetime_yr == null) null else (costsPerYear_eurpyr * lifetime_yr).finiteOrNull()
+
+    /** The costs of every year: the investment at the start, and the costs to keep running in each year after it. */
+    val yearlyCosts_eur: Array<Double>
+        get() = costsPerYearOf(lifetime_yr, investment.scenario_eur ?: 0.0, maintenancePerYear.scenario_eur ?: 0.0)
+
+    val cumulativeCosts_eur: Array<Double>
+        get() = addedUp(yearlyCosts_eur)
+}
+
+/** What the scenario adds as investment against the current situation, and when it is earned back. Not sent. */
+@JsExport
+class CapexMaintenancePayback(
+    val addedInvestment_eur: Double,
+    private val addedMaintenancePerYear_eurpyr: Double,
+    private val savingOnEnergyAndConnection_eurpyr: Double,
+) {
+    /** What is left of the saving on energy and connection once the assets' added running costs are paid. */
+    val savingPerYear_eurpyr: Double
+        get() = savingOnEnergyAndConnection_eurpyr - addedMaintenancePerYear_eurpyr
+
+    val paybackTime_yr: Double?
+        get() = if (addedInvestment_eur > 0.0 && savingPerYear_eurpyr > 0.0) {
+            (addedInvestment_eur / savingPerYear_eurpyr).finiteOrNull()
+        } else {
+            null
+        }
+
+    val returnPerYear_fr: Double?
+        get() = if (addedInvestment_eur > 0.0) (savingPerYear_eurpyr / addedInvestment_eur).finiteOrNull() else null
+
+    val years_yr: Double
+        get() = YEARS_OF_ALL_ASSETS
+
+    val returnOverLifetime_fr: Double?
+        get() = if (addedInvestment_eur > 0.0) {
+            ((savingPerYear_eurpyr * YEARS_OF_ALL_ASSETS - addedInvestment_eur) / addedInvestment_eur).finiteOrNull()
+        } else {
+            null
+        }
+}
 
 @JsExport
 @Serializable
-data class CapexOpex(
-    val assets: Array<CapexOpexAsset> = emptyArray(),
-)
+data class CapexMaintenanceAsset(
+    val asset: CapexMaintenanceAssetType,
+    val count: Double? = null,
+    val lifetime_yr: Double? = null,
+    val investment_eur: Double = 0.0,
+    val maintenancePerYear_eurpyr: Double = 0.0,
+    val currentSituationInvestment_eur: Double? = null,
+    val currentSituationMaintenancePerYear_eurpyr: Double? = null,
+    val capacity_kW: Double? = null,
+    val investmentPerAsset_eur: Double? = null,
+    val investmentPerKW_eurpkW: Double? = null,
+    val maintenancePerAsset_eurpyr: Double? = null,
+    val maintenancePerKW_eurpkWpyr: Double? = null,
+) {
+    /** The costs of a year with the investment spread over the lifetime. */
+    val costsPerYear_eurpyr: Double?
+        get() = if (lifetime_yr == null) null else (investment_eur / lifetime_yr + maintenancePerYear_eurpyr).finiteOrNull()
+
+    val amounts: CapexMaintenanceAmounts
+        get() = CapexMaintenanceAmounts(
+            lifetime_yr,
+            ComparedAmount(investment_eur, currentSituationInvestment_eur, higherIsBetter = null),
+            ComparedAmount(maintenancePerYear_eurpyr, currentSituationMaintenancePerYear_eurpyr, higherIsBetter = false),
+            costsPerYear_eurpyr,
+        )
+
+    internal fun withVat(vat_fr: Double): CapexMaintenanceAsset = copy(
+        investment_eur = investment_eur * (1 + vat_fr),
+        maintenancePerYear_eurpyr = maintenancePerYear_eurpyr * (1 + vat_fr),
+        currentSituationInvestment_eur = currentSituationInvestment_eur?.let { it * (1 + vat_fr) },
+        currentSituationMaintenancePerYear_eurpyr = currentSituationMaintenancePerYear_eurpyr?.let { it * (1 + vat_fr) },
+        investmentPerAsset_eur = investmentPerAsset_eur?.let { it * (1 + vat_fr) },
+        investmentPerKW_eurpkW = investmentPerKW_eurpkW?.let { it * (1 + vat_fr) },
+        maintenancePerAsset_eurpyr = maintenancePerAsset_eurpyr?.let { it * (1 + vat_fr) },
+        maintenancePerKW_eurpkWpyr = maintenancePerKW_eurpkWpyr?.let { it * (1 + vat_fr) },
+    )
+}
+
+/**
+ * The asset types are sent once, and the ticked ones are added up here.
+ */
+@JsExport
+@Serializable
+data class CapexMaintenance(
+    val assets: Array<CapexMaintenanceAsset> = emptyArray(),
+    val vat_fr: Double = 0.0,
+) {
+    fun variant(vat: EnergyCostVat): CapexMaintenance =
+        if (vat == EnergyCostVat.INCLUDING_VAT) CapexMaintenance(assets.map { it.withVat(vat_fr) }.toTypedArray(), vat_fr) else this
+
+    /** The ticked asset types together. They have no lifetime in common, so the amounts over a lifetime stay empty. */
+    fun tickedAssets(ticked: Array<CapexMaintenanceAssetType>): CapexMaintenanceAmounts {
+        val chosen = assets.filter { ticked.contains(it.asset) }
+        val compared = assets.any { it.currentSituationInvestment_eur != null }
+        return CapexMaintenanceAmounts(
+            null,
+            ComparedAmount(
+                chosen.sumOf { it.investment_eur },
+                if (compared) chosen.sumOf { it.currentSituationInvestment_eur ?: 0.0 } else null,
+                higherIsBetter = null,
+            ),
+            ComparedAmount(
+                chosen.sumOf { it.maintenancePerYear_eurpyr },
+                if (compared) chosen.sumOf { it.currentSituationMaintenancePerYear_eurpyr ?: 0.0 } else null,
+                higherIsBetter = false,
+            ),
+            chosen.sumOf { it.costsPerYear_eurpyr ?: 0.0 },
+        )
+    }
+}
+
+/** The years the return over the lifetime of all asset types together is looked at. */
+private const val YEARS_OF_ALL_ASSETS = 20.0
+
+/** The costs of every year: the investment at the start, and the same amount in each year after it. */
+private fun costsPerYearOf(years: Double?, investment_eur: Double, perYear_eurpyr: Double): Array<Double> {
+    if (years == null || !years.isFinite()) return emptyArray()
+    return Array(kotlin.math.ceil(years).toInt() + 1) { year -> if (year == 0) investment_eur else perYear_eurpyr }
+}
+
+private fun addedUp(perYear_eur: Array<Double>): Array<Double> {
+    var sum_eur = 0.0
+    return Array(perYear_eur.size) { year ->
+        sum_eur += perYear_eur[year]
+        sum_eur
+    }
+}
+
+private fun Double.finiteOrNull(): Double? = if (isFinite()) this else null
 
 @JsExport
 @Serializable
@@ -878,14 +1026,24 @@ data class ConnectionCosts(
 data class TotalCosts(
     val energy_eurpyr: Double? = null,
     val connection_eurpyr: Double? = null,
-    val capexOpex_eurpyr: Double? = null,
+    val capexMaintenance_eurpyr: Double? = null,
     val total_eurpyr: Double? = null,
-)
+    val savingOnEnergyAndConnection_eurpyr: Double? = null,
+    val addedInvestment_eur: Double? = null,
+    val addedMaintenancePerYear_eurpyr: Double? = null,
+) {
+    val payback: CapexMaintenancePayback?
+        get() = if (savingOnEnergyAndConnection_eurpyr == null || addedInvestment_eur == null || addedMaintenancePerYear_eurpyr == null) {
+            null
+        } else {
+            CapexMaintenancePayback(addedInvestment_eur, addedMaintenancePerYear_eurpyr, savingOnEnergyAndConnection_eurpyr)
+        }
+}
 
 /**
  * The cost block of a scope. `tariffsAvailable` is false where the project has no grid-operator tariff engine.
  *
- * `energy` and `capexOpex` exist at every scope. [connection] exists for one connection and for the group of
+ * `energy` and `capexMaintenance` exist at every scope. [connection] exists for one connection and for the group of
  * an energy hub, [total] for one connection only. They are null everywhere else and the scope block names
  * them in `notApplicable`.
  */
@@ -895,7 +1053,7 @@ data class Costs(
     val tariffsAvailable: Boolean = false,
     val currentSituation: CurrentSituation = CurrentSituation.NOT_KEPT,
     val energy: EnergyCosts? = null,
-    val capexOpex: CapexOpex? = null,
+    val capexMaintenance: CapexMaintenance? = null,
     val connection: ConnectionCosts? = null,
     val total: TotalCosts? = null,
     val connectionGto: ConnectionCosts? = null,

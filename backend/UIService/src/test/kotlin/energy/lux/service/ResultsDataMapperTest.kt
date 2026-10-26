@@ -42,8 +42,18 @@ class ResultsDataMapperTest {
                     ),
                 ),
             ),
-            capexOpex = CapexOpexDto(
-                assets = listOf(CapexOpexAssetDto(asset = "SOLAR_PANELS", count = 3.0, capex_eurpyr = 11.0)),
+            capexMaintenance = CapexMaintenance(
+                assets = arrayOf(
+                    CapexMaintenanceAsset(
+                        asset = CapexMaintenanceAssetType.PHOTOVOLTAIC,
+                        count = 3.0,
+                        lifetime_yr = 25.0,
+                        investment_eur = 275.0,
+                        maintenancePerYear_eurpyr = 4.0,
+                        currentSituationInvestment_eur = 100.0,
+                        currentSituationMaintenancePerYear_eurpyr = 4.0,
+                    ),
+                ),
             ),
             connection = ConnectionCosts(
                 billing = ConnectionCostBilling.LARGE_CONNECTION,
@@ -56,7 +66,7 @@ class ResultsDataMapperTest {
                 ),
                 basis = ConnectionCostBasis(offtake_kWh = 2000.0, transportPrice_eurpkWh = 0.025),
             ),
-            total = TotalCostsDto(total_eurpyr = 1010.0),
+            total = TotalCostsDto(total_eurpyr = 1010.0, savingOnEnergyAndConnection_eurpyr = 25.0, addedInvestment_eur = 175.0, addedMaintenancePerYear_eurpyr = 0.0),
         ),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsDataMapper.toResultsData(
@@ -282,7 +292,25 @@ class ResultsDataMapperTest {
         assertEquals(-2.0, electricityCosts?.amounts?.importCosts?.change_eur)
         assertEquals(true, electricityCosts?.amounts?.importCosts?.changeIsFavourable)
         assertEquals(5.0, energyCosts?.allCarriers?.netCosts?.scenario_eur)
-        assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
+        val capexMaintenance = results.costs?.capexMaintenance
+        val solarPanels = capexMaintenance?.assets?.single()
+        assertEquals(CapexMaintenanceAssetType.PHOTOVOLTAIC, solarPanels?.asset)
+        assertEquals(3.0, solarPanels?.count)
+        assertEquals(25.0, solarPanels?.amounts?.lifetime_yr)
+        assertEquals(275.0, solarPanels?.amounts?.investment?.scenario_eur)
+        assertEquals(100.0, solarPanels?.amounts?.investment?.currentSituation_eur)
+        assertEquals(175.0, solarPanels?.amounts?.investment?.change_eur)
+        assertNull(solarPanels?.amounts?.investment?.changeIsFavourable)
+        assertEquals(listOf(275.0, 4.0), solarPanels?.amounts?.yearlyCosts_eur?.take(2))
+        assertEquals(listOf(275.0, 279.0), solarPanels?.amounts?.cumulativeCosts_eur?.take(2))
+        val ticked = arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC)
+        assertNull(capexMaintenance?.tickedAssets(ticked)?.lifetime_yr)
+        assertEquals(15.0, capexMaintenance?.tickedAssets(ticked)?.costsPerYear_eurpyr)
+        val payback = results.costs?.total?.payback
+        assertEquals(175.0, payback?.addedInvestment_eur)
+        assertEquals(25.0, payback?.savingPerYear_eurpyr)
+        assertEquals(7.0, payback?.paybackTime_yr)
+        assertEquals(25.0 / 175.0, payback?.returnPerYear_fr)
         val window = results.profiles.windows.single()
         assertEquals(ProfilesPeriod.PEAK_WEEK_FEEDIN, window.period)
         assertEquals(100.0, window.start_h)
@@ -419,7 +447,7 @@ class ResultsDataMapperTest {
         assertEquals(1010.0, results.costs?.total?.total_eurpyr)
         // and the two blocks every scope has are still there beside them
         assertEquals(7.0, results.costs?.energy?.carriers?.single()?.amounts?.importCosts?.scenario_eur)
-        assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
+        assertEquals(CapexMaintenanceAssetType.PHOTOVOLTAIC, results.costs?.capexMaintenance?.assets?.single()?.asset)
     }
 
     @Test

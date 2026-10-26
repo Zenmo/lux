@@ -1,4 +1,4 @@
-package energy.lux.uiservices.results;
+package energy.lux.uiservices.charts;
 
 import energy.lux.dto.AssetFlowCategory;
 import energy.lux.dto.EnergyCarrier;

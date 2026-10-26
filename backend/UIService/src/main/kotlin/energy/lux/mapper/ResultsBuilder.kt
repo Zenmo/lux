@@ -11,6 +11,7 @@ import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
+import energy.lux.uiservices.charts.CapexMaintenanceChart
 import energy.lux.uiservices.charts.Co2Chart
 import energy.lux.uiservices.charts.ConnectionCostsChart
 import energy.lux.uiservices.charts.EnergyCostsChart
@@ -21,7 +22,6 @@ import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.charts.TotalsChart
 import energy.lux.uiservices.maplayers.CongestionLayer
 import energy.lux.uiservices.maplayers.ElectricityConsumptionLayer
-import energy.lux.uiservices.results.RapidRunSerializer
 
 private const val HOURS_PER_DAY = 24.0
 
@@ -221,14 +221,21 @@ class ResultsBuilder {
         connection: ConnectionCosts? = null,
     ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
-        val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
+        val energy = EnergyCostsChart.of(energyModel, rapidRunData, comparison.second)
+        val energyChange_eurpyr = energy.variant(EnergyCostVat.EXCLUDING_VAT).allCarriers.netCosts.change_eur
+        val saving_eurpyr = if (comparison.first == CurrentSituation.COMPARED) {
+            -((energyChange_eurpyr ?: 0.0) + (connection?.total?.change_eur ?: 0.0))
+        } else {
+            null
+        }
+        val capexMaintenance = CapexMaintenanceChart.of(energyModel, rapidRunData, comparison.second)
         return ModelCostsDto(
             tariffsAvailable = tariffsAvailable,
             currentSituation = comparison.first,
             energy = energy,
-            capexOpex = capexOpexDto(energyModel, rapidRunData),
+            capexMaintenance = capexMaintenance,
             connection = connection,
-            total = totalCostsDto(energyModel, rapidRunData, connection?.total?.scenario_eur, energy),
+            total = totalCostsDto(connection?.total?.scenario_eur, energy, capexMaintenance, saving_eurpyr),
         )
     }
 
@@ -245,14 +252,14 @@ class ResultsBuilder {
         members: List<GridConnection>,
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
     ): ModelCostsDto {
-        val rapidRunData = coop.v_rapidRunData
         val costs = groupCostsDto(energyModel, coop, members, comparison)
         val energy = costs.energy ?: return costs
+        val capexMaintenance = costs.capexMaintenance ?: return costs
         val connectionGto = ConnectionCostsChart.ofGroup(energyModel, members)
         val connectionGto_eurpyr = connectionGto?.let { (it.total.scenario_eur ?: 0.0) + (it.smallConnections_eur ?: 0.0) }
         return costs.copy(
             connectionGto = connectionGto,
-            totalGto = totalCostsDto(energyModel, rapidRunData, connectionGto_eurpyr, energy),
+            totalGto = totalCostsDto(connectionGto_eurpyr, energy, capexMaintenance, null),
         )
     }
 
@@ -268,83 +275,24 @@ class ResultsBuilder {
         energyModel: EnergyModel,
         rapidRunData: J_RapidRunData,
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
-    ): ModelCostsDto {
-        val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
-        val energy = energyCostsDto(energyModel, rapidRunData, comparison.second)
-        val capexOpex = capexOpexDto(energyModel, rapidRunData)
-        val connection = connectionCostsDto(energyModel, rapidRunData, comparison.second)
-        val total = totalCostsDto(energyModel, rapidRunData, connection?.total?.scenario_eur, energy)
-        return ModelCostsDto(
-            tariffsAvailable = tariffsAvailable,
-            currentSituation = comparison.first,
-            energy = energy,
-            capexOpex = capexOpex,
-            connection = connection,
-            total = total,
-        )
-    }
-
-    fun energyCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): EnergyCosts =
-        EnergyCostsChart.of(energyModel, rapidRunData, currentSituation)
-
-    fun capexOpexDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): CapexOpexDto {
-        val assetDtos = mutableListOf<CapexOpexAssetDto>()
-        val economicData = energyModel.avgc_data.economicAVGC()
-        for (assetType in RapidRunSerializer.ASSET_ORDER) {
-            if (!rapidRunData.assetsMetaData.activeAssets.contains(assetType)) continue
-            val numberOfAssets = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType)
-            val assetCapacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType)
-            val assetExpectedLifeTime_yr = economicData.getAvgAssetLifeTime_yr(assetType)
-            var capex_eurpyr = 0.0
-            var opex_eurpyr = 0.0
-            if (numberOfAssets > 0) {
-                capex_eurpyr = (assetCapacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) +
-                    numberOfAssets * economicData.getAvgAssetBaseCAPEX_eur(assetType)) / assetExpectedLifeTime_yr
-                opex_eurpyr = assetCapacity_kW * economicData.getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType) +
-                    numberOfAssets * economicData.getAvgAssetBaseOPEX_eurpyr(assetType)
-            }
-            assetDtos.add(
-                CapexOpexAssetDto(
-                    asset = assetType.toString(),
-                    count = finiteOrNull(numberOfAssets),
-                    capacity_kW = finiteOrNull(assetCapacity_kW),
-                    lifetime_yr = finiteOrNull(assetExpectedLifeTime_yr),
-                    capex_eurpyr = finiteOrNull(capex_eurpyr),
-                    opex_eurpyr = finiteOrNull(opex_eurpyr),
-                )
-            )
-        }
-        return CapexOpexDto(assetDtos)
-    }
+    ): ModelCostsDto =
+        modelCostsDto(energyModel, rapidRunData, comparison, connectionCostsDto(energyModel, rapidRunData, comparison.second))
 
     fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): ConnectionCosts? =
         ConnectionCostsChart.of(energyModel, rapidRunData, currentSituation)
 
-    fun totalCostsDto(
-        energyModel: EnergyModel,
-        rapidRunData: J_RapidRunData,
-        connection_eurpyr: Double?,
-        energy: EnergyCosts,
-    ): TotalCostsDto {
+    fun totalCostsDto(connection_eurpyr: Double?, energy: EnergyCosts, capexMaintenance: CapexMaintenance, saving_eurpyr: Double?): TotalCostsDto {
         val energy_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
-        var capexOpex_eurpyr = 0.0
-        val economicData = energyModel.avgc_data.economicAVGC()
-        for (assetType in RapidRunSerializer.ASSET_ORDER) {
-            if (!rapidRunData.assetsMetaData.activeAssets.contains(assetType)) continue
-            val count = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType)
-            if (count > 0) {
-                val assetCapacity = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType)
-                capexOpex_eurpyr += (assetCapacity * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) +
-                    count * economicData.getAvgAssetBaseCAPEX_eur(assetType)) / economicData.getAvgAssetLifeTime_yr(assetType)
-                capexOpex_eurpyr += assetCapacity * economicData.getAvgAssetSizeDependentOPEX_eurpkWpyr(assetType) +
-                    count * economicData.getAvgAssetBaseOPEX_eurpyr(assetType)
-            }
-        }
+        val capexMaintenance_eurpyr = capexMaintenance.variant(EnergyCostVat.INCLUDING_VAT).tickedAssets(CapexMaintenanceAssetType.entries.toTypedArray()).costsPerYear_eurpyr ?: 0.0
+        val assets = capexMaintenance.assets
         return TotalCostsDto(
             energy_eurpyr = finiteOrNull(energy_eurpyr),
             connection_eurpyr = finiteOrNull(connection_eurpyr),
-            capexOpex_eurpyr = finiteOrNull(capexOpex_eurpyr),
-            total_eurpyr = finiteOrNull(energy_eurpyr + (connection_eurpyr ?: 0.0) + capexOpex_eurpyr),
+            capexMaintenance_eurpyr = finiteOrNull(capexMaintenance_eurpyr),
+            total_eurpyr = finiteOrNull(energy_eurpyr + (connection_eurpyr ?: 0.0) + capexMaintenance_eurpyr),
+            savingOnEnergyAndConnection_eurpyr = finiteOrNull(saving_eurpyr),
+            addedInvestment_eur = saving_eurpyr?.let { finiteOrNull(assets.sumOf { maxOf(0.0, it.investment_eur - (it.currentSituationInvestment_eur ?: 0.0)) }) },
+            addedMaintenancePerYear_eurpyr = saving_eurpyr?.let { finiteOrNull(assets.sumOf { it.maintenancePerYear_eurpyr - (it.currentSituationMaintenancePerYear_eurpyr ?: 0.0) }) },
         )
     }
 

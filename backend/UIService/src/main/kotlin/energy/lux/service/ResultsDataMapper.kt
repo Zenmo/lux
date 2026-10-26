@@ -116,20 +116,7 @@ object ResultsDataMapper {
             tariffsAvailable = dto.tariffsAvailable ?: false,
             currentSituation = dto.currentSituation ?: CurrentSituation.NOT_KEPT,
             energy = dto.energy,
-            capexOpex = dto.capexOpex?.let { capexOpexDto ->
-                CapexOpex(
-                    assets = capexOpexDto.assets.map {
-                        CapexOpexAsset(
-                            asset = it.asset ?: "",
-                            count = it.count,
-                            capacity_kW = it.capacity_kW,
-                            lifetime_yr = it.lifetime_yr,
-                            capex_eurpyr = it.capex_eurpyr,
-                            opex_eurpyr = it.opex_eurpyr,
-                        )
-                    }.toTypedArray(),
-                )
-            },
+            capexMaintenance = dto.capexMaintenance,
             connection = dto.connection,
             total = dto.total?.let { totalCosts(it) },
             connectionGto = dto.connectionGto,
@@ -141,7 +128,10 @@ object ResultsDataMapper {
         TotalCosts(
             energy_eurpyr = dto.energy_eurpyr,
             connection_eurpyr = dto.connection_eurpyr,
-            capexOpex_eurpyr = dto.capexOpex_eurpyr,
+            capexMaintenance_eurpyr = dto.capexMaintenance_eurpyr,
             total_eurpyr = dto.total_eurpyr,
+            savingOnEnergyAndConnection_eurpyr = dto.savingOnEnergyAndConnection_eurpyr,
+            addedInvestment_eur = dto.addedInvestment_eur,
+            addedMaintenancePerYear_eurpyr = dto.addedMaintenancePerYear_eurpyr,
         )
 }

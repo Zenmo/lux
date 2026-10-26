@@ -77,28 +77,14 @@ data class Co2Dto(
 
 @JsExport
 @Serializable
-data class CapexOpexAssetDto(
-    val asset: String? = null,
-    val count: Double? = null,
-    val capacity_kW: Double? = null,
-    val lifetime_yr: Double? = null,
-    val capex_eurpyr: Double? = null,
-    val opex_eurpyr: Double? = null,
-)
-
-@JsExport
-@Serializable
-data class CapexOpexDto(
-    val assets: List<CapexOpexAssetDto> = emptyList(),
-)
-
-@JsExport
-@Serializable
 data class TotalCostsDto(
     val energy_eurpyr: Double? = null,
     val connection_eurpyr: Double? = null,
-    val capexOpex_eurpyr: Double? = null,
+    val capexMaintenance_eurpyr: Double? = null,
     val total_eurpyr: Double? = null,
+    val savingOnEnergyAndConnection_eurpyr: Double? = null,
+    val addedInvestment_eur: Double? = null,
+    val addedMaintenancePerYear_eurpyr: Double? = null,
 )
 
 @JsExport
@@ -107,7 +93,7 @@ data class ModelCostsDto(
     val tariffsAvailable: Boolean? = null,
     val currentSituation: CurrentSituation? = null,
     val energy: EnergyCosts? = null,
-    val capexOpex: CapexOpexDto? = null,
+    val capexMaintenance: CapexMaintenance? = null,
     val connection: ConnectionCosts? = null,
     val total: TotalCostsDto? = null,
     val connectionGto: ConnectionCosts? = null,
