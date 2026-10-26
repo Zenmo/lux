@@ -14,7 +14,7 @@ on:
 
 # One in-flight run per branch; a newer push cancels the older.
 concurrency:
-  group: ui-strings-${{ github.ref }}
+  group: ui-strings-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
