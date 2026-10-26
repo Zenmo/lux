@@ -15,7 +15,7 @@ on:
 
 # One in-flight run per branch; a newer push cancels the older.
 concurrency:
-    group: svelte-check-${{ github.ref }}
+    group: svelte-check-${{ github.head_ref || github.ref }}
     cancel-in-progress: true
 
 jobs:
