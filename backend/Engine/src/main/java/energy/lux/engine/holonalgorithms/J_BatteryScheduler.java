@@ -51,8 +51,7 @@ public class J_BatteryScheduler {
             J_VirtualBattery battery,
             J_VirtualMarket market,
             double timeStep_h,
-            double priceSpreadThreshold_eurpMWh,
-            boolean separateMarketAndCongestion
+            double priceSpreadThreshold_eurpMWh
     ) {
         if (battery.storageCapacity_kWh == 0) {
             return battery.profile_kW;
@@ -88,22 +87,14 @@ public class J_BatteryScheduler {
             int[] cheapestTimeIdxsUpwardsSorted;
             int[] cheapestTimeIdxsDownwardsSorted;
             if (!skipSeperateChargeAndDischarge) {
-                if (separateMarketAndCongestion) {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
-                            subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
-                            loadWithBES_kW
-                    );
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
-                            loadWithBES_kW
-                    );
-                } else {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(loadWithBES_kW, null);
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            loadWithBES_kW,
-                            null
-                    );
-                }
+                localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
+                        subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
+                        loadWithBES_kW
+                );
+                localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
+                        subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
+                        loadWithBES_kW
+                );
 
                 cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
@@ -202,31 +193,20 @@ public class J_BatteryScheduler {
                 availableToDischarge = Arrays.copyOfRange(availableToDischarge, 0, indexScheduleBefore);
 
                 double[] loadWithBESpartial_kW = Arrays.copyOfRange(loadWithBES_kW, 0, indexScheduleBefore);
-                if (separateMarketAndCongestion) {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
-                            subtractArrays(
-                                    loadWithBESpartial_kW,
-                                    Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
-                            ),
-                            loadWithBESpartial_kW
-                    );
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            subtractArrays(
-                                    loadWithBESpartial_kW,
-                                    Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
-                            ),
-                            loadWithBESpartial_kW
-                    );
-                } else {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
-                            loadWithBESpartial_kW,
-                            null
-                    );
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            loadWithBESpartial_kW,
-                            null
-                    );
-                }
+                localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
+                        subtractArrays(
+                                loadWithBESpartial_kW,
+                                Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
+                        ),
+                        loadWithBESpartial_kW
+                );
+                localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
+                        subtractArrays(
+                                loadWithBESpartial_kW,
+                                Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
+                        ),
+                        loadWithBESpartial_kW
+                );
 
                 cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);

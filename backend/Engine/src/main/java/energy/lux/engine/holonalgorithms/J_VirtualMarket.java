@@ -54,10 +54,6 @@ public class J_VirtualMarket {
      * The price curve with all marginal terms, which the schedulers of consumption assets and batteries steer on.
      */
     public double[] getMarginalPriceCurveUpwards(double[] flexProfile_kW, double[] loadProfile_kW) {
-        if (loadProfile_kW == null) {
-            assertNoImportTaxes();
-            loadProfile_kW = flexProfile_kW;
-        }
         double[] congestionTerm_eurpMWh = this.getCongestionTerm(loadProfile_kW);
         double[] marketFeedbackTerm_eurpMWh = this.getMarginalMarketFeedbackTerm(flexProfile_kW);
         boolean[] importing = this.isImportingUpwards(flexProfile_kW);
@@ -77,10 +73,6 @@ public class J_VirtualMarket {
      * The price curve with all marginal terms, which the schedulers of production assets and batteries steer on.
      */
     public double[] getMarginalPriceCurveDownwards(double[] flexProfile_kW, double[] loadProfile_kW) {
-        if (loadProfile_kW == null) {
-            assertNoImportTaxes();
-            loadProfile_kW = flexProfile_kW;
-        }
         double[] congestionTerm_eurpMWh = this.getCongestionTerm(loadProfile_kW);
         double[] marketFeedbackTerm_eurpMWh = this.getMarginalMarketFeedbackTerm(flexProfile_kW);
         boolean[] importing = this.isImportingDownwards(flexProfile_kW);
@@ -110,19 +102,6 @@ public class J_VirtualMarket {
         return priceCurve_eurpMWh;
     }
 
-    /**
-     * Without the load, the flex profile is the whole load, and the part of the grid connection's net load that
-     * is the asset's own cannot be told apart. The schedulers only call it that way when market and congestion
-     * are not separated.
-     */
-    private void assertNoImportTaxes() {
-        if (this.gridConnectionLoad_kW != null) {
-            throw new UnsupportedOperationException(
-                    "Import taxes need the flex profile of the asset alone; schedule with separateMarketAndCongestion"
-            );
-        }
-    }
-
     private double[] getCongestionSign(double[] loadProfile_kW) {
         double[] congestionSign = new double[loadProfile_kW.length];
         for (int i = 0; i < loadProfile_kW.length; i++) {
@@ -143,7 +122,6 @@ public class J_VirtualMarket {
         return congestionTerm_eurpMWh;
     }
 
-    // Like the congestion sign: a block upwards from exactly zero is imported, a block downwards from it exported.
     private boolean[] isImportingUpwards(double[] flexProfile_kW) {
         boolean[] importing = new boolean[flexProfile_kW.length];
         if (this.gridConnectionLoad_kW == null) {
@@ -167,8 +145,10 @@ public class J_VirtualMarket {
     }
 
     /**
-     * What importing costs on top of the price: VAT on the price and the asset's marginal market feedback, and
-     * the energy tax with its VAT. Exporting adds nothing.
+     * What importing costs on top of the price:
+     *  1. VAT on the original price and the asset's marginal market feedback
+     *  2. The energy tax with its VAT.
+     *  Exporting adds nothing.
      */
     private double[] getImportTaxTerm(boolean[] importing, double[] marketFeedbackTerm_eurpMWh) {
         double[] importTaxTerm_eurpMWh = new double[importing.length];

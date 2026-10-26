@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Test;
  * <p>
  * The parameters follow J_ISIE_Aggregator_EMS: 20 power steps, a price spread threshold of 10 EUR/MWh, a
  * congestion factor of 1000 EUR/MWh per kW and market feedback from the national power of each asset kind.
- * The even seeds keep market and congestion separate, the odd ones do not. Seeds 2 and 6 schedule for a house
- * that pays VAT and energy tax on what it imports; taxes need market and congestion separate, so those are even.
+ * Seeds 2 and 6 schedule for a house that pays VAT and energy tax on what it imports.
  */
 public class HolonAlgorithmsGoldenMasterTest {
     private static final double timeStep_h = SyntheticDay.timeStep_h;
@@ -91,8 +90,7 @@ public class HolonAlgorithmsGoldenMasterTest {
                 battery,
                 market,
                 timeStep_h,
-                priceSpreadThreshold_eurpMWh,
-                separatesMarketAndCongestion(seed)
+                priceSpreadThreshold_eurpMWh
         );
 
         goldenMaster.put("battery seed " + seed + " profile_kW", batteryProfile_kW);
@@ -135,8 +133,7 @@ public class HolonAlgorithmsGoldenMasterTest {
                 asset,
                 work_kWh,
                 market,
-                timeStep_h,
-                separatesMarketAndCongestion(seed)
+                timeStep_h
         );
 
         goldenMaster.put("flex asset seed " + seed + " profile_kW", asset.profile_kW);
@@ -161,11 +158,6 @@ public class HolonAlgorithmsGoldenMasterTest {
         String prefix = "market seed " + seed + " ";
         goldenMaster.put(prefix + "upwards", market.getMarginalPriceCurveUpwards(flexProfile_kW, load_kW));
         goldenMaster.put(prefix + "downwards", market.getMarginalPriceCurveDownwards(flexProfile_kW, load_kW));
-        // A market with taxes refuses these, see J_VirtualMarket.assertNoImportTaxes.
-        if (!paysImportTaxes(seed)) {
-            goldenMaster.put(prefix + "upwards without load", market.getMarginalPriceCurveUpwards(load_kW, null));
-            goldenMaster.put(prefix + "downwards without load", market.getMarginalPriceCurveDownwards(load_kW, null));
-        }
         goldenMaster.put(prefix + "feedback curve", market.getMarketFeedbackDailyPriceCurve_eurpMWh(flexProfile_kW));
     }
 
@@ -189,10 +181,6 @@ public class HolonAlgorithmsGoldenMasterTest {
 
     private static double marketFeedback_eurpMWhpkW(double nationalPower_GW, double maxPower_kW) {
         return nationalPriceElasticity_eurpMWhpGW * nationalPower_GW / maxPower_kW;
-    }
-
-    private static boolean separatesMarketAndCongestion(int seed) {
-        return seed % 2 == 0;
     }
 
     private static boolean[] allowedBetween(int firstAllowedTimeStep, int lastAllowedTimeStep) {

@@ -71,7 +71,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private double congestionDeadzone_kW;
 
     private double PRICE_SPREAD_THRESHOLD_EURPMWH = 10.0;
-    private boolean SEPERATE_MARKET_AND_CONGESTION = true;
 
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
     private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
@@ -330,8 +329,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     trip_ev,
                     work_kWh,
                     market,
-                    this.timeParameters.getTimeStep_h(),
-                    this.SEPERATE_MARKET_AND_CONGESTION
+                    this.timeParameters.getTimeStep_h()
             );
             for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
                 evProfile_kW[i] += trip_ev.profile_kW[i];
@@ -398,8 +396,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 trip_ev,
                 work_kWh,
                 market,
-                this.timeParameters.getTimeStep_h(),
-                this.SEPERATE_MARKET_AND_CONGESTION
+                this.timeParameters.getTimeStep_h()
         );
         double[] evProfile_kW = trip_ev.profile_kW;
         addProfile(gridConnectionLoad_kW, evProfile_kW);
@@ -467,8 +464,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 virtualBattery,
                 market,
                 this.timeParameters.getTimeStep_h(),
-                this.PRICE_SPREAD_THRESHOLD_EURPMWH,
-                this.SEPERATE_MARKET_AND_CONGESTION
+                this.PRICE_SPREAD_THRESHOLD_EURPMWH
         );
         for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
             totalLoad_kW[i] += batteryProfile_kW[i];
