@@ -59,5 +59,30 @@ export function getControlContext(): ControlContext {
             "No control context. A LUX control has to be rendered inside the input rail.",
         )
     }
-    return readContext()
+    return {
+        get definitions() {
+            return readContext().definitions
+        },
+        get values() {
+            return readContext().values
+        },
+        get boundsFor() {
+            return readContext().boundsFor
+        },
+        get localize() {
+            return readContext().localize
+        },
+        get infoTextFor() {
+            return readContext().infoTextFor
+        },
+        get oninput() {
+            return readContext().oninput
+        },
+        get oncommit() {
+            return readContext().oncommit
+        },
+        get busy() {
+            return readContext().busy
+        },
+    }
 }
