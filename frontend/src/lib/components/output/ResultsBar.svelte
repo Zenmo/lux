@@ -120,7 +120,7 @@
     const capDel = $derived(data.netLoad?.contractedDeliveryCapacity_kW ?? null)
     const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
     const capexServed = $derived<string[]>(
-        servedAssetKeys(data.costs?.capexOpex?.assets),
+        servedAssetKeys(data.costs?.capexMaintenance?.assets),
     )
 
     // ---- preview-then-commit -----------------------------------------------------------------------------
@@ -315,7 +315,7 @@
                     label: optLabel(o),
                     iconName: o.icon,
                     on: committed.carrier === o.id,
-                    dead: optDead("carrier", o.id),
+                    dead: optDead("carrier", o.id, committed, ctx),
                     next: () => pick("carrier", o.id, committed, ctx),
                 })),
             })
@@ -326,7 +326,7 @@
                 label: optLabel(o),
                 iconName: o.icon,
                 on: committed.period === o.id,
-                dead: optDead("period", o.id),
+                dead: optDead("period", o.id, committed, ctx),
                 next: () => pick("period", o.id, committed, ctx),
             })
             const buttons = periodButtonsFor(committed, ctx)
@@ -504,16 +504,16 @@
             },
             {
                 labelKey: "results.capex.investment",
-                chart: "capexOpex",
+                chart: "capexMaintenance",
                 view: null,
-                whereKey: "results.chart.capexOpex",
+                whereKey: "results.chart.capexMaintenance",
                 when: () => capexServed.length > 0,
             },
             {
                 labelKey: "results.capex.lifetime",
-                chart: "capexOpex",
+                chart: "capexMaintenance",
                 view: null,
-                whereKey: "results.chart.capexOpex",
+                whereKey: "results.chart.capexMaintenance",
                 when: () => capexServed.length > 0,
             },
             {

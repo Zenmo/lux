@@ -43,10 +43,30 @@
         }
     })
 
-    const read = $derived(formatMoment(momentOf(sunClock.hour)))
+    const read = $derived.by(() => {
+        if (sunClock.timeStamp) {
+            const zonedDateTime =
+                sunClock.timeStamp.toZonedDateTimeISO("Europe/Amsterdam")
+            return formatMoment({
+                hours: zonedDateTime.hour,
+                minutes: zonedDateTime.minute,
+                date: zonedDateTime.day,
+                month: zonedDateTime.month - 1,
+                year: zonedDateTime.year,
+            })
+        }
+        return formatMoment({
+            ...momentOf(sunClock.hour),
+            year: sunClock.year,
+        })
+    })
     const step = $derived(Math.round(sunClock.hour / sunClock.stepH))
     const steps = $derived(Math.round(HOURS_IN_YEAR / sunClock.stepH))
-    const dayNumber = $derived(Math.floor(sunClock.hour / 24) + 1)
+    const dayNumber = $derived(
+        sunClock.timeStamp
+            ? sunClock.timeStamp.toZonedDateTimeISO("Europe/Amsterdam").dayOfYear
+            : Math.floor(sunClock.hour / 24) + 1,
+    )
     const speedText = $derived(formatSpeed(sunClock.speed))
 
     // The instrument notice travels in the tooltip: when a map layer is active, sunLight.js holds the

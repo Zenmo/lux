@@ -3,8 +3,10 @@ package energy.lux.service
 import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
+import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
@@ -15,14 +17,13 @@ import energy.lux.mapper.CatalogMapper
 import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
+import energy.lux.uiservices.CustomCoop
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
-import energy.lux.uiservices.CustomCoop
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
 import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
-import energy.lux.engine.actors.EnergyCoop
 import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
@@ -39,6 +40,10 @@ import energy.lux.uiservices.scenarios.TripConfiguration
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlin.time.Instant
+import kotlin.time.toKotlinInstant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Service layer of the API.
@@ -165,6 +170,112 @@ constructor(
     }
 
     /**
+     * The live simulation as a stream of [LiveDataEvent], for `QUERY /live/data`.
+     *
+     * The first event carries the history: every retained point at or after the look-back before the
+     * current model time, even while the simulation is paused. Every later event carries the points
+     * completed since — usually one value per series per tick, several when a tick was slow or a rapid
+     * run held the lock. `StateFlow` conflates, so a slow collector never slows the simulation.
+     *
+     * When the model loops at the end of the year, or is replaced by a scenario, the stream continues
+     * from the current model time. It reads the current instant from `J_TimeVariables` rather than
+     * comparing counters or model instances.
+     *
+     * Cancelling the collector is enough cleanup: nothing is registered. The scope is looked up again on
+     * every tick, so a group or connection that a scenario removed ends the stream.
+     *
+     * @throws LiveScopeNotFoundException for a connection, group or transformer this model does not have
+     */
+    open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
+        lock.withLock { liveSource(request.scope) }
+        return flow {
+            // Null until the first emission: with no cursor, the initial bound still applies.
+            var after: Instant? = null
+            var lastModel: EnergyModel? = null
+            liveSimulation.ticks.collect {
+                val event = lock.withLock {
+                    val energyModel = em
+                    val timeParameters = energyModel.p_timeParameters
+                    val source = liveSource(request.scope)
+                    // The look-back is relative to the model that owns the cursor. A scenario replaces
+                    // the model, so the cursor no longer belongs to it: start the new model over.
+                    if (energyModel !== lastModel) {
+                        after = null
+                    }
+                    val from = if (after == null) {
+                        // current model time − look-back; reads the model's own time, so a swap or
+                        // loop is picked up without comparing counters
+                        energyModel.p_timeVariables.getInstant(timeParameters).toKotlinInstant() - request.lookBackDuration
+                    } else {
+                        null
+                    }
+                    val read = LiveDataReader.read(source, timeParameters, request, after, from)
+                    read?.also {
+                        // The cursor is the model's latest time, so the next read is strictly after it
+                        // even when several points were batched into one event.
+                        lastModel = energyModel
+                        after = LiveDataReader.latest(source, timeParameters)
+                    }
+                }
+                if (event != null) emit(event)
+            }
+        }
+    }
+
+    /**
+     * What a live-data scope reads in this session's model. A building total has no group in the model, so its
+     * connections are added up here; a held group reads its own live data.
+     */
+    private fun liveSource(scope: LiveDataScope): LiveSource =
+        when (scope) {
+            is LiveDataScope.Model -> LiveSource.OwnLiveData(em.v_liveData)
+            is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).v_liveData)
+            is LiveDataScope.CoopScope -> {
+                val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
+                    ?: throw LiveScopeNotFoundException("unknown coop: ${scope.coopId}")
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllChildMemberGridConnections()))
+            }
+            is LiveDataScope.GridConnectionsScope -> {
+                val members = scope.gridConnectionIds.distinct().map { liveGridConnection(it) }
+                require(members.size >= 2) { "a building total needs at least 2 grid connections, got ${members.size}" }
+                LiveSource.OwnLiveData(LiveDataReader.sumOf(members.map { it.v_liveData }), liveMembers(members))
+            }
+            is LiveDataScope.GridNodeScope -> {
+                val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == scope.gridNodeId }
+                    ?: throw LiveScopeNotFoundException("unknown grid node: ${scope.gridNodeId}")
+                LiveSource.GridNodeLoad(gridNode.data_liveLoad_kW, liveCarrierOf(gridNode))
+            }
+        }
+
+    private fun liveGridConnection(gridConnectionId: String): GridConnection =
+        em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+            ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
+
+    /** The connections of a group, each named by its display name, with its id added when two share a name. */
+    private fun liveMembers(gridConnections: List<GridConnection>): List<LiveMember> {
+        val nameCount = gridConnections.groupingBy { it.displayName }.eachCount()
+        return gridConnections.map {
+            val name = if ((nameCount[it.displayName] ?: 0) > 1) "${it.displayName} (${it.p_gridConnectionID})" else it.displayName
+            LiveMember(it.p_gridConnectionID, name, it.v_liveData)
+        }
+    }
+
+    /** A transformer streams electricity or heat; the live data knows no other node. */
+    private fun liveCarrierOf(gridNode: GridNode): EnergyCarrier =
+        when (gridNode.p_energyCarrier) {
+            OL_EnergyCarriers.ELECTRICITY -> EnergyCarrier.ELECTRICITY
+            OL_EnergyCarriers.HEAT -> EnergyCarrier.HEAT
+            OL_EnergyCarriers.METHANE,
+            OL_EnergyCarriers.HYDROGEN,
+            OL_EnergyCarriers.PETROLEUM_FUEL,
+            OL_EnergyCarriers.IRON_POWDER,
+            null,
+            -> throw IllegalStateException(
+                "grid node ${gridNode.p_gridNodeID} carries ${gridNode.p_energyCarrier}, not electricity or heat"
+            )
+        }
+
+    /**
      * Everything the results column and map draw, for one scope of this session's model as of the last rapid run.
      *
      * Three of the four scopes are the same eight charts over three different rapid-run objects — the whole
@@ -193,6 +304,7 @@ constructor(
         val rapidRunData = em.rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) }
         ResultsDataMapper.toResultsData(
             scope = ResultsScope.ModelScope(),
             scenarioUUID = scenarioUUID,
@@ -201,14 +313,13 @@ constructor(
             kpis = builder.resultsKpis(em),
             yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = rapidRunData?.let { builder.weekSliceDto(it.am_summerWeekProductionAccumulators_kW, it.am_summerWeekConsumptionAccumulators_kW, it.am_assetFlowsSummerWeek_kW, it) },
-            winterWeek = rapidRunData?.let { builder.weekSliceDto(it.am_winterWeekProductionAccumulators_kW, it.am_winterWeekConsumptionAccumulators_kW, it.am_assetFlowsWinterWeek_kW, it) },
+            profiles = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.profiles(rr, tp) } },
+            totals = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.totals(rr, tp, group = false) } },
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
-            netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) },
+            netLoad = netLoad,
             co2 = rapidRunData?.let { builder.co2Dto(em, it) },
-            costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.modelCostsDto(em, it) },
-            assetFlows = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.assetFlowsDto(rr, tp) } } ?: emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
+            costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.areaCostsDto(em, it) },
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
             gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
             buildings = em.pop_GIS_Buildings.filter { isDrawn(it) }.map { builder.buildingSummary(it) }.toTypedArray(),
@@ -221,12 +332,12 @@ constructor(
      */
     private fun connectionResults(gridConnectionId: String): ResultsData = lock.withLock {
         val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
-            ?: em.pop_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
         val rapidRunData = gridConnection.rapidRunData
             ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
         ResultsDataMapper.toResultsData(
             scope = ResultsScope.ConnectionScope(gridConnectionId, gridConnection.displayName),
@@ -236,14 +347,18 @@ constructor(
             kpis = builder.rapidRunResultsKpis(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it) },
+            totals = timeParameters?.let { builder.totals(rapidRunData, it, group = false) },
+            netLoadHeatmap = builder.netLoadHeatmap(
+                rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY),
+                timeStep_h,
+                netLoad,
+                household = gridConnection is GCHouse,
+            ),
             sankey = builder.sankeyDto(rapidRunData),
-            netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+            netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
             costs = builder.gcCostsDto(em, rapidRunData, builder.currentSituationOf(gridConnection)),
-            assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
         )
     }
 
@@ -297,8 +412,8 @@ constructor(
 
     /**
      * Everything a coop read reports, for a coop already on the model. Shared by the ad-hoc and the held
-     * paths so the two cannot drift — they differ only in who owns the coop's lifetime. Only the coop of an
-     * energy hub has connection costs, those with a group contract, and with them total costs.
+     * paths so the two cannot drift — they differ only in who owns the coop's lifetime. The coop of an energy
+     * hub also has its connection costs with a group contract.
      */
     private fun resultsOfCoop(
         scope: ResultsScope.CoopScope,
@@ -308,6 +423,7 @@ constructor(
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
+        val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
         return ResultsDataMapper.toResultsData(
             scope = scope,
@@ -317,19 +433,17 @@ constructor(
             kpis = builder.rapidRunResultsKpis(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            summerWeek = builder.weekSliceDto(rapidRunData.am_summerWeekProductionAccumulators_kW, rapidRunData.am_summerWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsSummerWeek_kW, rapidRunData),
-            winterWeek = builder.weekSliceDto(rapidRunData.am_winterWeekProductionAccumulators_kW, rapidRunData.am_winterWeekConsumptionAccumulators_kW, rapidRunData.am_assetFlowsWinterWeek_kW, rapidRunData),
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, members) },
+            totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
-            netLoad = builder.netLoadDto(rapidRunData, timeStep_h),
+            netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
             costs = if (scope.energyHub) {
                 builder.energyHubCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
             } else {
                 builder.groupCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
             },
-            assetFlows = if (timeParameters != null) builder.assetFlowsDto(rapidRunData, timeParameters) else emptyList(),
-            carrierBalances = builder.carrierBalancesDto(rapidRunData, timeParameters),
-            members = memberSlices(members),
             groupContract = timeParameters?.let { builder.groupContract(coop, it) },
         )
     }
@@ -349,9 +463,14 @@ constructor(
      *    as the envelope — see [ResultsBuilder.nodeResultsLoadDto].
      *  - `co2`, the emissions of the offtake in that same accumulator, in the node's own carrier.
      *
+     * The profiles and the heatmap are read off that same balance: the net line around the node's own peaks,
+     * and no consumption or production, because there is none behind a metering point to tell apart.
+     *
      * The other blocks are not emitted as zeros: [ResultsScope.notApplicable] names them, so the column
-     * strikes those charts through. Without `summerWeek`/`winterWeek` and `assetFlows` there is no
-     * consumption/production reading, so the profile chart shows only import/export.
+     * strikes those charts through.
+     *
+     * The scope also names everything below the node: the stations at every level under it, and the
+     * connections they feed that are switched on. The map lights those up while the node is selected.
      *
      * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
      * place, and `J_LoadDurationCurves` copies before sorting.
@@ -365,7 +484,15 @@ constructor(
             id = gridNodeId,
             nodeType = gridNode.p_nodeType?.toString(),
             carrier = carrier.toString(),
+            downstreamGridNodeIds = gridNode.f_getLowerLVLConnectedGridNodes()
+                .mapNotNull { it.p_gridNodeID }
+                .toTypedArray(),
+            downstreamGridConnectionIds = gridNode.f_getAllLowerLVLConnectedGridConnections()
+                .filter { it.v_isActive }
+                .mapNotNull { it.p_gridConnectionID }
+                .toTypedArray(),
         )
+        val netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) }
         ResultsDataMapper.toResultsData(
             scope = scope,
             scenarioUUID = scenarioUUID,
@@ -373,31 +500,12 @@ constructor(
             timeParameters = builder.timeParametersDto(em),
             yearBalance_kW = builder.nodeYearBalanceDto(gridNode),
             yearBalanceDaily_kW = builder.nodeYearBalanceDailyDto(gridNode),
-            netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) },
+            profiles = timeParameters?.let { builder.nodeProfiles(gridNode, it) },
+            netLoadHeatmap = builder.nodeNetLoadHeatmap(gridNode, timeParameters?.timeStep_h ?: 0.25, netLoad),
+            netLoad = netLoad,
             co2 = builder.nodeCo2Dto(em, gridNode),
         )
     }
-
-    private fun memberSlices(members: List<GridConnection>): Array<MemberSlices> =
-        members.map { memberConnection ->
-            val memberRapidRun = memberConnection.rapidRunData
-            val summer = memberRapidRun?.let {
-                val productionAccumulator = it.am_summerWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val consumptionAccumulator = it.am_summerWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
-            } ?: WeekSlice()
-            val winter = memberRapidRun?.let {
-                val productionAccumulator = it.am_winterWeekProductionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                val consumptionAccumulator = it.am_winterWeekConsumptionAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)
-                WeekSlice(production_kW = productionAccumulator?.timeSeries_kW?.toTypedArray(), consumption_kW = consumptionAccumulator?.timeSeries_kW?.toTypedArray())
-            } ?: WeekSlice()
-            MemberSlices(
-                id = memberConnection.p_gridConnectionID,
-                label = memberConnection.displayName,
-                summerWeek = summer,
-                winterWeek = winter,
-            )
-        }.toTypedArray()
 
     /**
      * The hub configurator's control metadata and contract state.

@@ -788,6 +788,49 @@
     // places: the layer definitions below and applyOverlayPaint paint from the same row.
     const BUILDING_LINE_OPACITY = 0.8
     const ASSET_FILL_OPACITY = 0.82
+    const HATCH_FILL_OPACITY = [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        13,
+        0.55,
+        17,
+        0.85,
+    ]
+    // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the panden.
+    // Anything above ~0.3 turned the buildings on top into one flat field of one colour.
+    const NBH_FILL_OPACITY = [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        11,
+        0.3,
+        14,
+        0.2,
+        17,
+        0.12,
+    ]
+    const NBH_LINE_OPACITY = 0.9
+    // The selection fills of a building, an asset shape and a buurt.
+    const SEL_FILL_OPACITY = [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        13,
+        0.55,
+        16,
+        0.7,
+        19,
+        0.78,
+    ]
+    const ASSET_SEL_FILL_OPACITY = 0.95
+    const NBH_SEL_FILL_OPACITY = 0.35
+    // Below a selected station. What lies below takes the selection yellow at this share of its usual
+    // opacity, so the station itself stays the strongest; everything else keeps this share of its own
+    // opacity: enough to find your way, clearly not part of it.
+    const DOWNSTREAM_SHARE = 0.65
+    const DOWNSTREAM_NODE_OPACITY = 0.75
+    const FADED_SHARE = 0.2
     function buildingFillOpacityAt(zoom: number) {
         const stops = BUILDING_FILL_OPACITY_STOPS
         if (zoom <= stops[0][0]) {
@@ -819,6 +862,19 @@
         // expression, so the selected buildings are just written last into the same table — one rule, and
         // 3D+ needs no selection logic of its own.
         const selectedIds = selectionFills() ? selPandIds() : []
+        // Below a selected station: the same two colours as the 3D extrusion, whatever map layer is on.
+        const below = downstream()
+        if (below) {
+            const colors: Record<string, string> = {}
+            for (const pandid of below.pandIds) {
+                colors[pandid] = dv("--lux-map-downstream")
+            }
+            for (const pandid of selectedIds) {
+                colors[pandid] = selColor()
+            }
+            setRoofColors(map, { colors, fallback: dv("--lux-map-faded") })
+            return
+        }
         if (!overlayActive()) {
             // Three.js roofs can't be filtered, so under a hub the non-members go grey instead.
             if (hub) {
@@ -903,33 +959,49 @@
             map.setPaintProperty(
                 "houses-fill",
                 "fill-opacity",
-                overlayIsActive
-                    ? [
-                          "interpolate",
-                          ["linear"],
-                          ["zoom"],
-                          13,
-                          0.5,
-                          16,
-                          0.62,
-                          19,
-                          0.68,
-                      ]
-                    : BUILDING_FILL_OPACITY,
+                fadeOutside(
+                    overlayIsActive
+                        ? [
+                              "interpolate",
+                              ["linear"],
+                              ["zoom"],
+                              13,
+                              0.5,
+                              16,
+                              0.62,
+                              19,
+                              0.68,
+                          ]
+                        : BUILDING_FILL_OPACITY,
+                    isDownPand(),
+                ),
+            )
+        }
+        if (map.getLayer("houses-ovl-hatch")) {
+            map.setPaintProperty(
+                "houses-ovl-hatch",
+                "fill-opacity",
+                fadeOutside(HATCH_FILL_OPACITY, isDownPand()),
             )
         }
         if (map.getLayer("houses-line")) {
+            const lineBase = overlayIsActive
+                ? ovlMatch(lineColors, overlayUnknown())
+                : dv(BUILDING_LINE_TOKEN)
             map.setPaintProperty(
                 "houses-line",
                 "line-color",
-                overlayIsActive
-                    ? ovlMatch(lineColors, overlayUnknown())
-                    : dv(BUILDING_LINE_TOKEN),
+                downstream()
+                    ? withSel(isDownPand(), selColor(), lineBase)
+                    : lineBase,
             )
             map.setPaintProperty(
                 "houses-line",
                 "line-opacity",
-                overlayIsActive ? 0.95 : BUILDING_LINE_OPACITY,
+                fadeOutside(
+                    overlayIsActive ? 0.95 : BUILDING_LINE_OPACITY,
+                    isDownPand(),
+                ),
             )
         }
         // The loose assets: the class colour under a layer that applies to them, else their own colour.
@@ -949,15 +1021,48 @@
                     ? ovlMatch(lineColors, overlayUnknown())
                     : assetColor(ASSET_LINE_TOKENS),
             )
+            map.setPaintProperty(
+                "gis-asset-fill",
+                "fill-opacity",
+                fadeOutside(ASSET_FILL_OPACITY, isDownAsset()),
+            )
+            map.setPaintProperty(
+                "gis-asset-line",
+                "line-opacity",
+                fadeOutside(1, isDownAsset()),
+            )
+        }
+        if (map.getLayer("nbh-fill")) {
+            map.setPaintProperty(
+                "nbh-fill",
+                "fill-opacity",
+                fadeOutside(NBH_FILL_OPACITY, isDownAsset()),
+            )
+            map.setPaintProperty(
+                "nbh-line",
+                "line-opacity",
+                fadeOutside(NBH_LINE_OPACITY, isDownAsset()),
+            )
         }
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
                 ? ovlMatch(colors, overlayUnknown())
                 : memberColor(buildingTypeColor())
+            // A building in 3D cannot be made see-through on its own, so below a selected station the
+            // lighter yellow and the fade are colours of their own.
             map.setPaintProperty(
                 "houses-ext",
                 "fill-extrusion-color",
-                withSel(isSelFillPand(), selColor(), extBase),
+                downstream()
+                    ? expr([
+                          "case",
+                          isSelFillPand(),
+                          selColor(),
+                          isDownPand(),
+                          dv("--lux-map-downstream"),
+                          dv("--lux-map-faded"),
+                      ])
+                    : withSel(isSelFillPand(), selColor(), extBase),
             )
         }
         // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
@@ -974,7 +1079,31 @@
             map.setPaintProperty(
                 "grid-nodes",
                 "fill-color",
-                withSel(isSelNode(), selColor(), nodeBase),
+                withSel(
+                    expr(["any", isSelNode(), isDownNode()]),
+                    selColor(),
+                    nodeBase,
+                ),
+            )
+            // The stations below the selected one take the selection yellow a little lighter; the others fade.
+            map.setPaintProperty(
+                "grid-nodes",
+                "fill-opacity",
+                downstream()
+                    ? expr([
+                          "case",
+                          isSelNode(),
+                          1,
+                          isDownNode(),
+                          DOWNSTREAM_NODE_OPACITY,
+                          FADED_SHARE,
+                      ])
+                    : 1,
+            )
+            map.setPaintProperty(
+                "grid-nodes-line",
+                "line-opacity",
+                fadeOutside(1, expr(["any", isSelNode(), isDownNode()])),
             )
             // The selected transformer gets a thicker outline: a shape cue alongside colour, since a map
             // layer already colours these nodes too (colourblind rule).
@@ -1001,8 +1130,8 @@
     }
 
     // Selection on the map: the object itself colours. selection = { pandid, pandids:[...], gcIds:[...],
-    // activeGcId, nodeId, kind }, where kind: 'hub' marks the one selection that is a MODE rather than a
-    // pick: the members of a STANDING energy hub.
+    // activeGcId, nodeId, kind, downstream }, where kind: 'hub' marks the one selection that is a MODE rather
+    // than a pick: the members of a STANDING energy hub, and downstream is what lies below a selected station.
     //
     // COLOUR says WHICH OBJECT is selected — the building (2D fill, 3D extrusion, and 3D+ roof) and the
     // transformer node. Two selection colours: the ordinary `--lux-map-selected` yellow, and the hub's
@@ -1067,6 +1196,61 @@
         whenSelected: any,
         whenNot: any,
     ): ExpressionSpecification => expr(["case", pred, whenSelected, whenNot])
+
+    // A selected station shows what lies below it (`selection.downstream`, null for any other selection):
+    // the stations under it and the buildings and asset shapes of the connections they feed take the
+    // selection yellow a little lighter, and everything else on the map fades.
+    const downstream = (): {
+        nodeIds: string[]
+        pandIds: string[]
+        gcIds: string[]
+    } | null => selection?.downstream ?? null
+    const isDownPand = () =>
+        expr([
+            "in",
+            ["get", "pandid"],
+            ["literal", downstream()?.pandIds ?? []],
+        ])
+    const isDownAsset = () =>
+        expr([
+            "in",
+            ["to-string", ["get", "id"]],
+            ["literal", downstream()?.gcIds ?? []],
+        ])
+    const isDownNode = () =>
+        expr([
+            "in",
+            ["to-string", ["get", "id"]],
+            ["literal", downstream()?.nodeIds ?? []],
+        ])
+    /** An opacity, as a number or a zoom curve, times `share` wherever `where` holds. */
+    function scaledWhere(
+        opacity: number | any[],
+        where: ExpressionSpecification,
+        share: number,
+    ): any {
+        const scaled = (value: number) => ["case", where, value * share, value]
+        if (typeof opacity === "number") {
+            return scaled(opacity)
+        }
+        const [interpolate, kind, input, ...stops] = opacity
+        return [
+            interpolate,
+            kind,
+            input,
+            ...stops.map((value: number, index: number) =>
+                index % 2 ? scaled(value) : value,
+            ),
+        ]
+    }
+    /** While a station shows what lies below it, everything outside `keep` fades. */
+    const fadeOutside = (
+        opacity: number | any[],
+        keep: ExpressionSpecification,
+    ) =>
+        downstream()
+            ? scaledWhere(opacity, expr(["!", keep]), FADED_SHARE)
+            : opacity
 
     const hubPandIds = () => (hub?.pandids ?? []).map(String)
     /** With no map layer on, a hub's members all wear the hub teal; otherwise their own colour. */
@@ -1143,24 +1327,56 @@
                 map.setPaintProperty(layer, "fill-color", selColor())
             }
         }
+        // What lies below a selected station shares these fills, a little lighter than the selection.
+        const below = downstream()
         if (map.getLayer("houses-sel-fill")) {
             map.setFilter(
                 "houses-sel-fill",
                 expr([
                     "in",
                     ["get", "pandid"],
-                    ["literal", fills ? selPandIds() : []],
+                    [
+                        "literal",
+                        [
+                            ...(fills ? selPandIds() : []),
+                            ...(below?.pandIds ?? []),
+                        ],
+                    ],
                 ]),
+            )
+            map.setPaintProperty(
+                "houses-sel-fill",
+                "fill-opacity",
+                below
+                    ? scaledWhere(
+                          SEL_FILL_OPACITY,
+                          isDownPand(),
+                          DOWNSTREAM_SHARE,
+                      )
+                    : SEL_FILL_OPACITY,
             )
         }
         const assetFill = expr([
             "in",
             ["to-string", ["get", "id"]],
-            ["literal", fills ? selAssetIds() : []],
+            [
+                "literal",
+                [...(fills ? selAssetIds() : []), ...(below?.gcIds ?? [])],
+            ],
         ])
-        for (const layer of ["gis-asset-sel-fill", "nbh-sel-fill"]) {
+        for (const [layer, opacity] of [
+            ["gis-asset-sel-fill", ASSET_SEL_FILL_OPACITY],
+            ["nbh-sel-fill", NBH_SEL_FILL_OPACITY],
+        ] as const) {
             if (map.getLayer(layer)) {
                 map.setFilter(layer, assetFill)
+                map.setPaintProperty(
+                    layer,
+                    "fill-opacity",
+                    below
+                        ? scaledWhere(opacity, isDownAsset(), DOWNSTREAM_SHARE)
+                        : opacity,
+                )
             }
         }
     }
@@ -1839,7 +2055,7 @@
             filter: ["in", ["to-string", ["get", "id"]], ["literal", []]],
             paint: {
                 "fill-color": dv("--lux-map-selected"),
-                "fill-opacity": 0.95,
+                "fill-opacity": ASSET_SEL_FILL_OPACITY,
             },
         })
         map.addLayer({
@@ -1922,21 +2138,9 @@
             id: "nbh-fill",
             type: "fill",
             source: "neighbourhoods",
-            // Low and zoom-dependent: zoomed out the buurt IS the picture, zoomed in it's context behind the
-            // panden. Anything above ~0.3 turned the buildings on top into one flat field of one colour.
             paint: {
                 "fill-color": dv("--dv-gis-neighbourhood"),
-                "fill-opacity": [
-                    "interpolate",
-                    ["linear"],
-                    ["zoom"],
-                    11,
-                    0.3,
-                    14,
-                    0.2,
-                    17,
-                    0.12,
-                ],
+                "fill-opacity": NBH_FILL_OPACITY as ExpressionSpecification,
             },
         })
         // Selected buurt: the same selection-yellow as a selected building, over its own colour. Only the
@@ -1948,7 +2152,7 @@
             filter: ["in", ["to-string", ["get", "id"]], ["literal", []]],
             paint: {
                 "fill-color": dv("--lux-map-selected"),
-                "fill-opacity": 0.35,
+                "fill-opacity": NBH_SEL_FILL_OPACITY,
             },
         })
         map.addLayer({
@@ -1958,7 +2162,7 @@
             paint: {
                 "line-color": dv("--dv-gis-neighbourhood-line"),
                 "line-width": 2,
-                "line-opacity": 0.9,
+                "line-opacity": NBH_LINE_OPACITY,
             },
         })
         map.on("mouseenter", "nbh-fill", () => showHoverCursor("neighbourhood"))
@@ -2377,20 +2581,12 @@
                     "lux-hatch-cross",
                     "lux-hatch-vertical",
                 ],
-                "fill-opacity": [
-                    "interpolate",
-                    ["linear"],
-                    ["zoom"],
-                    13,
-                    0.55,
-                    17,
-                    0.85,
-                ],
+                "fill-opacity": HATCH_FILL_OPACITY as ExpressionSpecification,
             },
         })
         // The selection fill — above the map-layer fill and the hatch, so a selected building is visible even
-        // with a map layer active. Only the filter moves (applySelection); colour and opacity are fixed,
-        // since this is one class: selected or not.
+        // with a map layer active. Only the filter moves (applySelection); the colour is fixed, and so is the
+        // opacity, except that what lies below a selected station takes it lighter.
         map.addLayer({
             id: "houses-sel-fill",
             type: "fill",
@@ -2398,17 +2594,7 @@
             filter: ["in", ["get", "pandid"], ["literal", []]],
             paint: {
                 "fill-color": dv("--lux-map-selected"),
-                "fill-opacity": [
-                    "interpolate",
-                    ["linear"],
-                    ["zoom"],
-                    13,
-                    0.55,
-                    16,
-                    0.7,
-                    19,
-                    0.78,
-                ],
+                "fill-opacity": SEL_FILL_OPACITY as ExpressionSpecification,
             },
         })
         map.addLayer({
@@ -2442,10 +2628,11 @@
         // WHERE `h` COMES FROM, since WP1. It used to come from the static geojson (3DBAG height per building).
         // That is gone and `/geo` carries no height, so it now comes from `/buildings-3d` — the response that
         // has arrived in 3D+ anyway — through `roofHeights()` in roofs.js. No second source, no extra request,
-        // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings that have a
-        // roof, which is the right set, but the old fallback "3D+ without roofs shows the visible extrusion"
-        // no longer exists — no roofs now means no heights. Invisible on the two demo projects; on a project
-        // without 3DBAG, 3D+ is empty from now on. That is WP6a in docs/gis-data-from-backend.md.
+        // no invented constant. CONSEQUENCE: the click target exists for exactly the buildings 3D+ draws — the
+        // shells, and the estimated blocks roofs.js raises for buildings without one (at a default height in an
+        // area without any shell). The old fallback "3D+ without roofs shows the visible extrusion" is only
+        // reached for an area with no buildings to draw. Real heights for a project without 3DBAG are WP6a in
+        // docs/gis-data-from-backend.md.
         map.addLayer({
             id: "houses-ext",
             type: "fill-extrusion",
@@ -2700,10 +2887,12 @@
      */
     async function mountRoofs(force = false) {
         const forDataset = dataset
+        // The footprints go along so roofs.js can draw an estimated block for a building without a shell.
         const mounted = await roofsShow(
             map,
             forDataset,
             tok("--lux-accent-fill", "#007e84"),
+            drawnBuildings(geo),
             force,
         ).catch(() => false)
         // If the area changes while the geometry loads, this result is stale: writing it into `roofsOn` anyway

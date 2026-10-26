@@ -15,19 +15,20 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 public interface I_GridOperatorTariffs {
     public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData);
 
-    public double getContractCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData);
-
-    public double getTransportCost_eur(J_ConnectionMetaData connectionMetaData, double transportedElectricity_kWh);
-
-    public double getMonthlyPeakCost_eur(J_ConnectionMetaData connectionMetaData, double monthlyPeakLoad_kW);
-
     public double getContractCapacityFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData);
 
     public double getContractCapacityPrice_eurpkWpyr(J_ConnectionMetaData connectionMetaData);
 
-    public double getContractCapacityCharged_kW(J_ConnectionMetaData connectionMetaData);
+    public double getTransportFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData);
 
     public double getTransportPrice_eurpkWh(J_ConnectionMetaData connectionMetaData);
 
     public double getMonthlyPeakPrice_eurpkWpmonth(J_ConnectionMetaData connectionMetaData);
+
+    public default double getContractCapacityCharged_kW(J_ConnectionMetaData connectionMetaData) {
+        if (connectionMetaData.getContractedDeliveryCapacity_kW() > 0) {
+            return connectionMetaData.getContractedDeliveryCapacity_kW();
+        }
+        return 0.0;
+    }
 }

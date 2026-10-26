@@ -313,7 +313,7 @@
     --lux-cost-transport: #ffa500; /* transport */
     --lux-cost-peak: #008000; /* maandelijkse piek */
     --lux-cost-connection: #ff1493; /* pie slice: netaansluiting */
-    --lux-cost-capex: #ff8c00; /* pie slice: CAPEX & OPEX */
+    --lux-cost-capex: #ff8c00; /* pie slice: CAPEX & Maintenance */
     --lux-cost-energy: #3cb371; /* pie slice: energiekosten — the pie shows its % on every slice */
 
     /* Netbelasting: the duurkromme, its two capacity lines and the two ring gauges. The gauges already
@@ -418,6 +418,12 @@
     --lux-map-building-detailed-company: #d3ecfe;
     --lux-map-building-mixed: #db7c00;
     --lux-map-building-line: #7cbfef;
+
+    /* A selected station in 3D and 3D+, where a single building cannot be made see-through: what lies below
+     the station takes a lighter yellow than the selection, and the rest of the map takes a colour close to
+     the ground, so it fades. In 2D the same look comes from the selection yellow and a lower opacity. */
+    --lux-map-downstream: #ffff80;
+    --lux-map-faded: #303236;
 
     --lux-highlight: #fcc200;
     --lux-highlight-subtle: rgba(252, 194, 0, 0.14);
@@ -676,6 +682,11 @@
     --lux-map-building-detailed-company: #052c47;
     --lux-map-building-mixed: #eb8500;
     --lux-map-building-line: #2574a8;
+
+    /* A selected station in 3D and 3D+, as in dark: a deeper yellow, since a pale one vanishes on the light
+     ground, and a faded grey just below that ground. */
+    --lux-map-downstream: #e8df5a;
+    --lux-map-faded: #e2e5e8;
 
     /* highlight was #a87c00 — measured 3.79:1 on --lux-surface, the 6th and last AA failure the E0
      audit listed. Darkened one step, same hue; measured now: 4.83 surface-2 / 5.14 bg / 5.61 surface. */

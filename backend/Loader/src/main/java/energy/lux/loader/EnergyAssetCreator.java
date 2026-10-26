@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.IntStream;
 
 import com.anylogic.engine.Utilities;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
@@ -60,12 +59,13 @@ public class EnergyAssetCreator {
     }
 
     public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh, EnergyModel energyModel) {
+        double dataTimeStep_h = 0.25;
         double extraConsumption_kWh = 0;
         double nettDelivery_kWh;
         double[] yearlyElectricityConsumption_kWh = new double[yearlyElectricityDelivery_kWh.length];
         double[] timeAxis_h = new double[yearlyElectricityDelivery_kWh.length];
         for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
-            timeAxis_h[i] = energyModel.p_timeParameters.getRunStartTime_h() + i * 0.25;
+            timeAxis_h[i] = i * dataTimeStep_h;
         }
         if (yearlyElectricityProduction_kWh != null && yearlyElectricityFeedin_kWh != null) { // delivery + feedin + production all present
             for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
@@ -78,9 +78,9 @@ public class EnergyAssetCreator {
             if (yearlyElectricityFeedin_kWh != null) { // delivery + feedin + pvPower, no production
                 double addedConsumption_kWh = 0;
                 for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
-                    double pvPowerEstimate_kW = pvPower_kW * energyModel.pp_PVProduction35DegSouth_fr.getValue(energyModel.p_timeParameters.getRunStartTime_h() + i * 0.25);
-                    double estimatedConsumption_kWh = yearlyElectricityDelivery_kWh[i] + Math.max(0, pvPowerEstimate_kW * 0.25 - yearlyElectricityFeedin_kWh[i]);
-                    addedConsumption_kWh += Math.max(0, pvPowerEstimate_kW * 0.25 - yearlyElectricityFeedin_kWh[i]);
+                    double pvPowerEstimate_kW = pvPower_kW * energyModel.pp_PVProduction35DegSouth_fr.getValue(i * dataTimeStep_h);
+                    double estimatedConsumption_kWh = yearlyElectricityDelivery_kWh[i] + Math.max(0, pvPowerEstimate_kW * dataTimeStep_h - yearlyElectricityFeedin_kWh[i]);
+                    addedConsumption_kWh += Math.max(0, pvPowerEstimate_kW * dataTimeStep_h - yearlyElectricityFeedin_kWh[i]);
                     yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                 }
             } else { // delivery + pvPower only, no feedin
@@ -103,11 +103,11 @@ public class EnergyAssetCreator {
                     double estimatedConsumption_kWh = 0;
                     double addedConsumption_kWh = 0;
                     for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
-                        pvPowerEstimate_kW = pvPower_kW * energyModel.pp_PVProduction35DegSouth_fr.getValue(energyModel.p_timeParameters.getRunStartTime_h() + i * 0.25);
+                        pvPowerEstimate_kW = pvPower_kW * energyModel.pp_PVProduction35DegSouth_fr.getValue(i * dataTimeStep_h);
                         if (yearlyElectricityDelivery_kWh[i] != 0) {
-                            estimatedConsumption_kWh = yearlyElectricityDelivery_kWh[i] + pvPowerEstimate_kW * 0.25;
+                            estimatedConsumption_kWh = yearlyElectricityDelivery_kWh[i] + pvPowerEstimate_kW * dataTimeStep_h;
                         } else {
-                            estimatedConsumption_kWh = Math.min(pvPowerEstimate_kW * 0.25, estimatedConsumption_kWh); // hold min when delivery == 0
+                            estimatedConsumption_kWh = Math.min(pvPowerEstimate_kW * dataTimeStep_h, estimatedConsumption_kWh); // hold min when delivery == 0
                         }
                         yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                     }
@@ -218,11 +218,10 @@ public class EnergyAssetCreator {
             return;
         }
         yearlyElectricityProduction_kWh = Arrays.copyOfRange(yearlyElectricityProduction_kWh, 0, 35040);
-        double[] a_arguments = IntStream.range(0, 35040).mapToDouble(i -> energyModel.p_timeParameters.getRunStartTime_h() + i * 0.25).toArray();
         double totalProduction_kWh = Arrays.stream(yearlyElectricityProduction_kWh).sum();
         double fullLoadHours_h = totalProduction_kWh / pvPower_kW;
-        double[] a_normalizedPower_fr = Arrays.stream(yearlyElectricityProduction_kWh).map(i -> 4 * i / totalProduction_kWh * fullLoadHours_h).toArray();
         double dataTimeStep_h = 0.25;
+        double[] a_normalizedPower_fr = Arrays.stream(yearlyElectricityProduction_kWh).map(i -> (1 / dataTimeStep_h) * i / totalProduction_kWh * fullLoadHours_h).toArray();
         double dataStartTime_h = 0.0;
         J_ProfilePointer profilePointer = new J_ProfilePointer(("GC: " + parentGC.p_gridConnectionID + " custom pv profile"), a_normalizedPower_fr, dataTimeStep_h, dataStartTime_h, OL_ProfileUnits.NORMALIZEDPOWER);
         energyModel.f_addProfile(profilePointer);

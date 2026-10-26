@@ -23,7 +23,13 @@
     import Onboarding from "./components/common/Onboarding.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
     import { resolveChartSelection, withEnergyHubCharts } from "./results"
-    import { sunClock, setTimeStep } from "./map/sunClock.svelte.js"
+    import {
+        sunClock,
+        setTimeStep,
+        setLiveDataset,
+        refreshLiveState,
+        play,
+    } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
         createValuesRequest,
@@ -64,6 +70,7 @@
         type OptionContext,
     } from "./render-options"
     import { assetConnectionsOf } from "./map/assetTypes"
+    import type { ResultsView } from "./resultsUi"
     import {
         registerMapClickHandler,
         dispatchMapClick,
@@ -2265,6 +2272,34 @@
                     }
                   : { pandid: null, pandids: [], gcIds: [], activeGcId: null },
     )
+    // What lies below the selected station, as the station's own results name it: the stations under it, and
+    // the buildings and asset shapes of the connections they feed. Only in the plain map mode, and only once
+    // the results on screen are that station's, since right after a click they still describe the last one.
+    const mapDownstream = $derived.by(() => {
+        const view: ResultsView | null = results
+        const scope = view?.scope
+        if (
+            uiModeState.current !== "DEFAULT"
+            || !selectedNodeId
+            || scope?.kind !== "node"
+            || scope.id !== selectedNodeId
+        ) {
+            return null
+        }
+        const gcIds = (scope.downstreamGridConnectionIds ?? []).map(String)
+        const pandIds = new Set<string>()
+        for (const id of gcIds) {
+            const buildingId = engineBuildingOf.get(id)
+            if (buildingId) {
+                pandIds.add(buildingId)
+            }
+        }
+        return {
+            nodeIds: (scope.downstreamGridNodeIds ?? []).map(String),
+            pandIds: [...pandIds],
+            gcIds,
+        }
+    })
     // `gcIds` above is only filled by a building/filter/hub selection. A bare click on a connection only
     // sets `selectedGcId`, which never reached the map — so a clicked solar/wind/battery/charger asset
     // wouldn't light up even though a building would. It rides along separately here so the existing
@@ -2273,6 +2308,7 @@
         ...mapSelectionScope,
         nodeId: selectedNodeId,
         gcId: selectedGcId,
+        downstream: mapDownstream,
     })
 
     // One re-read point instead of five. `data` gets a NEW object on every recompute (load, slider,
@@ -2561,6 +2597,7 @@
                     onScenarioPick(picked.scenarioUUID)
                 }
             }
+            play()
         } catch (err) {
             if (!cancelled()) {
                 error = errText(err)
@@ -2594,6 +2631,7 @@
         }
         openedDataset = datasetId
         let cancelled = false
+        setLiveDataset(datasetId)
         loadDataset(datasetId, () => cancelled)
         return () => {
             cancelled = true
@@ -2862,6 +2900,7 @@
             geo = freshGeo
         }
         if (body.scenarioUUID) {
+            refreshLiveState()
             rereadCustomGcSettings()
         }
         stagedValues = {}
@@ -3078,6 +3117,7 @@
                 return
             }
             showStandings(standings)
+            refreshLiveState()
             // The scenario is in the model now. Left staged, the next run would apply it a second time.
             stagedScenario = null
             // A scenario switches assets on/off (e.g. a neighbourhood battery), so the map is read again.

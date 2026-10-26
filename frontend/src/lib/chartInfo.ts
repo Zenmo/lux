@@ -20,6 +20,8 @@ export interface InfoText {
     /** Which question this chart answers, and which other view answers the ones it does not. */
     readonly purpose?: string
     readonly read?: string
+    readonly steps?: readonly string[]
+    readonly note?: string
 }
 
 /** The registry's own rows: every one of them IS a row name, and that stays checked. */
@@ -32,8 +34,9 @@ export interface ChartInfo extends InfoText {
 /**
  * The info for what the card is showing: the most specific entry wins, so a view can have its own text and
  * every other view of the chart falls back to the chart-level entry. Keys are `chart`, `chart.carrier`,
- * `chart.page`, `chart.page.period`; `page` is the view when the chart has no pages (same rule as ChartView's
- * `profPage`). The carrier key is for charts where the carrier, not a view, changes what is drawn.
+ * `chart.page`, `chart.page.period`, `chart.page.period.carrier` and `chart.carrier.page`; `page` is the view when
+ * the chart has no pages (same rule as ChartView's `profPage`). The carrier keys are for charts where the carrier,
+ * not a view, changes what is drawn.
  */
 export function chartInfoFor(sel: {
     chart: string
@@ -44,6 +47,10 @@ export function chartInfoFor(sel: {
 }): ChartInfo | undefined {
     const page = sel.page ?? sel.view
     const keys = [
+        page && sel.period && sel.carrier
+            ? `${sel.chart}.${page}.${sel.period}.${sel.carrier}`
+            : null,
+        sel.carrier && page ? `${sel.chart}.${sel.carrier}.${page}` : null,
         page && sel.period ? `${sel.chart}.${page}.${sel.period}` : null,
         page ? `${sel.chart}.${page}` : null,
         sel.carrier ? `${sel.chart}.${sel.carrier}` : null,
@@ -58,11 +65,44 @@ export function chartInfoFor(sel: {
     return undefined
 }
 
+// Live has two windows, the last week and the last day, and one text for both.
+const LIVE_CONSPROD: ChartInfo = {
+    what: "info.profielen.consprod.live.what",
+    purpose: "info.profielen.consprod.live.purpose",
+    read: "info.profielen.consprod.live.read",
+}
+const LIVE_CONSPROD_HEAT: ChartInfo = {
+    what: "info.profielen.consprod.live.heat.what",
+    purpose: "info.profielen.consprod.live.heat.purpose",
+    read: "info.profielen.consprod.live.heat.read",
+}
+const LIVE_CONSPROD_ALL: ChartInfo = {
+    what: "info.profielen.consprod.live.all.what",
+    purpose: "info.profielen.consprod.live.all.purpose",
+    read: "info.profielen.consprod.live.all.read",
+}
+const LIVE_IMEXP: ChartInfo = {
+    what: "info.profielen.imexp.live.what",
+    purpose: "info.profielen.imexp.live.purpose",
+    read: "info.profielen.imexp.live.read",
+}
+
 export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
     "profielen.consprod.jaar": {
         what: "info.profielen.consprod.jaar.what",
         purpose: "info.profielen.consprod.jaar.purpose",
         read: "info.profielen.consprod.jaar.read",
+    },
+    // Heat and every carrier together have Consumptie/Productie only, with one text for all their periods.
+    "profielen.HEAT.consprod": {
+        what: "info.profielen.heat.what",
+        purpose: "info.profielen.heat.purpose",
+        read: "info.profielen.heat.read",
+    },
+    "profielen.ALL.consprod": {
+        what: "info.profielen.all.what",
+        purpose: "info.profielen.all.purpose",
+        read: "info.profielen.all.read",
     },
     "profielen.imexp.jaar": {
         what: "info.profielen.imexp.jaar.what",
@@ -109,16 +149,14 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.profielen.imexp.dWinter.purpose",
         read: "info.profielen.imexp.d.read",
     },
-    "profielen.consprod.live": {
-        what: "info.profielen.consprod.live.what",
-        purpose: "info.profielen.consprod.live.purpose",
-        read: "info.profielen.consprod.live.read",
-    },
-    "profielen.imexp.live": {
-        what: "info.profielen.imexp.live.what",
-        purpose: "info.profielen.imexp.live.purpose",
-        read: "info.profielen.imexp.live.read",
-    },
+    "profielen.consprod.liveWeek": LIVE_CONSPROD,
+    "profielen.consprod.liveDay": LIVE_CONSPROD,
+    "profielen.consprod.liveWeek.HEAT": LIVE_CONSPROD_HEAT,
+    "profielen.consprod.liveDay.HEAT": LIVE_CONSPROD_HEAT,
+    "profielen.consprod.liveWeek.ALL": LIVE_CONSPROD_ALL,
+    "profielen.consprod.liveDay.ALL": LIVE_CONSPROD_ALL,
+    "profielen.imexp.liveWeek": LIVE_IMEXP,
+    "profielen.imexp.liveDay": LIVE_IMEXP,
     "profielen.consprod.pwOfftake": {
         what: "info.profielen.consprod.pwOfftake.what",
         purpose: "info.profielen.consprod.pwOfftake.purpose",
@@ -163,12 +201,12 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         what: "info.aansluitingen.what",
         read: "info.aansluitingen.read",
     },
-    "aansluitingen.selfcons.jaar": {
+    "aansluitingen.selfcons": {
         what: "info.aansluitingen.selfcons.jaar.what",
         purpose: "info.aansluitingen.selfcons.jaar.purpose",
         read: "info.aansluitingen.selfcons.jaar.read",
     },
-    "aansluitingen.apparaten.jaar": {
+    "aansluitingen.apparaten": {
         what: "info.aansluitingen.apparaten.jaar.what",
         purpose: "info.aansluitingen.apparaten.jaar.purpose",
         read: "info.aansluitingen.apparaten.jaar.read",
@@ -210,10 +248,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.netbelasting.duurkromme.weekweekend.purpose",
         read: "info.netbelasting.duurkromme.weekweekend.read",
     },
-    // The heatmap has no guide yet: the chart is still being built.
     "netbelasting.heatmap": {
         what: "info.netbelasting.heatmap.what",
         purpose: "info.netbelasting.heatmap.purpose",
+        read: "info.netbelasting.heatmap.read",
     },
     sankey: {
         what: "info.sankey.what",
@@ -229,10 +267,10 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.energyCosts.purpose",
         read: "info.energyCosts.read",
     },
-    capexOpex: {
-        what: "info.capexOpex.what",
-        purpose: "info.capexOpex.purpose",
-        read: "info.capexOpex.read",
+    capexMaintenance: {
+        what: "info.capexMaintenance.what",
+        purpose: "info.capexMaintenance.purpose",
+        read: "info.capexMaintenance.read",
     },
     connectionCosts: {
         what: "info.connectionCosts.what",

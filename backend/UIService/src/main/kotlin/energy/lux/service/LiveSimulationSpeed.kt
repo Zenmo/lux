@@ -10,7 +10,7 @@ import kotlin.time.Duration.Companion.seconds
  * Zero runs as fast as possible.
  */
 data class LiveSimulationSpeed(
-    val simulationTimePerSecond: Duration = 4.hours,
+    val simulationTimePerSecond: Duration = 6.hours,
 ) {
     init {
         require(!simulationTimePerSecond.isNegative()) {

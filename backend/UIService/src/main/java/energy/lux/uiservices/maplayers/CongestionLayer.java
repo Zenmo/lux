@@ -4,7 +4,7 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.gis.GIS_Building;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.uiservices.results.RapidRunSerializer;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.function.Function;
 
 /**
@@ -25,7 +25,7 @@ public final class CongestionLayer {
         if (capacity_kW == null) {
             return null;
         }
-        ZeroAccumulator balance = RapidRunSerializer.nodeBalanceAcc(gridNode);
+        ZeroAccumulator balance = balanceOf(gridNode);
         double highest_kW = balance == null ? 0.0 : finiteOrZero(balance.getMaxPower_kW());
         return Math.max(highest_kW, 0.0) / capacity_kW;
     }
@@ -39,7 +39,7 @@ public final class CongestionLayer {
         if (capacity_kW == null) {
             return null;
         }
-        ZeroAccumulator balance = RapidRunSerializer.nodeBalanceAcc(gridNode);
+        ZeroAccumulator balance = balanceOf(gridNode);
         double lowest_kW = balance == null ? 0.0 : finiteOrZero(balance.getMinPower_kW());
         return Math.max(-lowest_kW, 0.0) / capacity_kW;
     }
@@ -76,6 +76,16 @@ public final class CongestionLayer {
     private static Double capacityOf(GridNode gridNode) {
         double capacity_kW = gridNode.p_capacity_kW;
         return Double.isFinite(capacity_kW) && capacity_kW > 0 ? capacity_kW : null;
+    }
+
+    /**
+     * The node's own year balance for its carrier: a heat node keeps a heat balance, every other node an
+     * electricity balance. Null before the first year run.
+     */
+    private static ZeroAccumulator balanceOf(GridNode gridNode) {
+        return gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT
+                ? gridNode.acc_annualHeatBalance_kW
+                : gridNode.acc_annualElectricityBalance_kW;
     }
 
     private static double finiteOrZero(double power_kW) {

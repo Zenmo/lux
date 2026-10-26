@@ -8,6 +8,7 @@ declare global {
         __zeroRoofs: {
             dataset?: string
             panden?: number
+            estimated?: number
             triangles?: number
             fanFallbacks?: number
             colored?: number

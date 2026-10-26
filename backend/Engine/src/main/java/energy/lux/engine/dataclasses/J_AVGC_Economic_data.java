@@ -42,31 +42,31 @@ public class J_AVGC_Economic_data {
      * https://www.rijksoverheid.nl/onderwerpen/belasting-betalen/vraag-en-antwoord/betaal-ik-btw-over-mijn-energiebelasting
      */
     private double VAT_energy_fr;
-    // CAPEX & OPEX
+    // CAPEX & Maintenance
     /**
-     * data_Generic\Sources\CAPEX_OPEX_LifeTime/capex_references
+     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/capex_references
      */
     private Map<OL_EnergyAssetType, Double> map_avgAssetBaseCAPEX_eur;
     /**
-     * data_Generic\Sources\CAPEX_OPEX_LifeTime/capex_references
+     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/capex_references
      */
     private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentCAPEX_eurpkW;
     /**
-     * data_Generic\Sources\CAPEX_OPEX_LifeTime/capex_references
+     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/maintenance_references
      */
-    private Map<OL_EnergyAssetType, Double> map_avgAssetBaseOPEX_eurpyr;
+    private Map<OL_EnergyAssetType, Double> map_avgAssetBaseMaintenance_eurpyr;
     /**
-     * data_Generic\Sources\CAPEX_OPEX_LifeTime/opex_references
+     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/maintenance_references
      */
-    private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentOPEX_eurpkWpyr;
+    private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentMaintenance_eurpkWpyr;
     /**
-     * data_Generic\Sources\CAPEX_OPEX_LifeTime/asset_lifetime_references
+     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/asset_lifetime_references
      */
     private Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr;
     /**
      * https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/tarieven_en_vrijstellingen
      */
-    private double VAT_CAPEXAndOPEX_fr;
+    private double VAT_CAPEXAndMaintenance_fr;
     // Connection costs
     private I_GridOperatorTariffs gridOperatorTariffs;
 
@@ -100,22 +100,22 @@ public class J_AVGC_Economic_data {
         this.map_avgAssetSizeDependentCAPEX_eurpkW = map_avgAssetSizeDependentCAPEX_eurpkW;
     }
 
-    public void setMap_avgAssetBaseOPEX_eurpyr(Map<OL_EnergyAssetType, Double> map_avgAssetBaseOPEX_eurpyr) {
-        this.map_avgAssetBaseOPEX_eurpyr = map_avgAssetBaseOPEX_eurpyr;
+    public void setMap_avgAssetBaseMaintenance_eurpyr(Map<OL_EnergyAssetType, Double> map_avgAssetBaseMaintenance_eurpyr) {
+        this.map_avgAssetBaseMaintenance_eurpyr = map_avgAssetBaseMaintenance_eurpyr;
     }
 
-    public void setMap_avgAssetSizeDependentOPEX_eurpkWpyr(
-            Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentOPEX_eurpkWpyr
+    public void setMap_avgAssetSizeDependentMaintenance_eurpkWpyr(
+            Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentMaintenance_eurpkWpyr
     ) {
-        this.map_avgAssetSizeDependentOPEX_eurpkWpyr = map_avgAssetSizeDependentOPEX_eurpkWpyr;
+        this.map_avgAssetSizeDependentMaintenance_eurpkWpyr = map_avgAssetSizeDependentMaintenance_eurpkWpyr;
     }
 
     public void setMap_avgAssetLifeTime_yr(Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr) {
         this.map_avgAssetLifeTime_yr = map_avgAssetLifeTime_yr;
     }
 
-    public void setVAT_CAPEXAndOPEX_fr(double VAT_CAPEXAndOPEX_fr) {
-        this.VAT_CAPEXAndOPEX_fr = VAT_CAPEXAndOPEX_fr;
+    public void setVAT_CAPEXAndMaintenance_fr(double VAT_CAPEXAndMaintenance_fr) {
+        this.VAT_CAPEXAndMaintenance_fr = VAT_CAPEXAndMaintenance_fr;
     }
 
     public double getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers EC, double yearlyECImport_kWh) {
@@ -152,20 +152,20 @@ public class J_AVGC_Economic_data {
         return map_avgAssetSizeDependentCAPEX_eurpkW.get(assetType);
     }
 
-    public double getAvgAssetBaseOPEX_eurpyr(OL_EnergyAssetType assetType) {
-        return map_avgAssetBaseOPEX_eurpyr.get(assetType);
+    public double getAvgAssetBaseMaintenance_eurpyr(OL_EnergyAssetType assetType) {
+        return map_avgAssetBaseMaintenance_eurpyr.get(assetType);
     }
 
-    public double getAvgAssetSizeDependentOPEX_eurpkWpyr(OL_EnergyAssetType assetType) {
-        return map_avgAssetSizeDependentOPEX_eurpkWpyr.get(assetType);
+    public double getAvgAssetSizeDependentMaintenance_eurpkWpyr(OL_EnergyAssetType assetType) {
+        return map_avgAssetSizeDependentMaintenance_eurpkWpyr.get(assetType);
     }
 
     public double getAvgAssetLifeTime_yr(OL_EnergyAssetType assetType) {
         return map_avgAssetLifeTime_yr.get(assetType);
     }
 
-    public double getVAT_CAPEXAndOPEX_fr() {
-        return VAT_CAPEXAndOPEX_fr;
+    public double getVAT_CAPEXAndMaintenance_fr() {
+        return VAT_CAPEXAndMaintenance_fr;
     }
 
     public OL_EnergyTaxesBracket getEnergyTaxesBracket_Methane(double yearlyMethaneConsumption_kWh) {
@@ -190,7 +190,7 @@ public class J_AVGC_Economic_data {
         this.map_avgCostOfEnergyCarrier_eurpkWh = map_avgCostOfEnergyCarrier_eurpkWh;
     }
 
-    // CAPEX & OPEX
+    // CAPEX & Maintenance
     public void setMap_avgAssetBaseCAPEX_eur(Map<OL_EnergyAssetType, Double> map_avgAssetBaseCAPEX_eur) {
         this.map_avgAssetBaseCAPEX_eur = map_avgAssetBaseCAPEX_eur;
     }
@@ -206,7 +206,7 @@ public class J_AVGC_Economic_data {
         return map_avgCostOfEnergyCarrier_eurpkWh.get(EC);
     }
 
-    // CAPEX & OPEX
+    // CAPEX & Maintenance
     public double getAvgAssetBaseCAPEX_eur(OL_EnergyAssetType assetType) {
         return map_avgAssetBaseCAPEX_eur.get(assetType);
     }
