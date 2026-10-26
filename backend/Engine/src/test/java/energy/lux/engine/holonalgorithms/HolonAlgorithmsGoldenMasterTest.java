@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Test;
  * <p>
  * The parameters follow J_ISIE_Aggregator_EMS: 20 power steps, a price spread threshold of 10 EUR/MWh, a
  * congestion factor of 1000 EUR/MWh per kW and market feedback from the national power of each asset kind.
- * The even seeds keep market and congestion separate, the odd ones do not; every third seed has a
- * self-consumption saving, the HEMS setting of the market.
+ * Seeds 2 and 6 schedule for a house that pays VAT and energy tax on what it imports.
  */
 public class HolonAlgorithmsGoldenMasterTest {
     private static final double timeStep_h = SyntheticDay.timeStep_h;
@@ -24,7 +23,10 @@ public class HolonAlgorithmsGoldenMasterTest {
     private static final int powerStepsNumber = 20;
     private static final double priceSpreadThreshold_eurpMWh = 10.0;
     private static final double congestionFactor_eurpMWhpkW = 1000.0;
-    private static final double selfConsumptionSaving_eurpMWh = 50.0;
+    private static final double VAT_fr = 0.21;
+    private static final double energyTax_eurpMWh = 100.0;
+    // Its own stream, so the house load leaves the random draws of the other inputs as they were.
+    private static final long houseLoadSeedOffset = 1_000_000L;
 
     // The national energy system as J_ISIE_Aggregator_EMS assumes it.
     private static final double nationalPriceElasticity_eurpMWhpGW = 5.0;
@@ -88,8 +90,7 @@ public class HolonAlgorithmsGoldenMasterTest {
                 battery,
                 market,
                 timeStep_h,
-                priceSpreadThreshold_eurpMWh,
-                separatesMarketAndCongestion(seed)
+                priceSpreadThreshold_eurpMWh
         );
 
         goldenMaster.put("battery seed " + seed + " profile_kW", batteryProfile_kW);
@@ -132,8 +133,7 @@ public class HolonAlgorithmsGoldenMasterTest {
                 asset,
                 work_kWh,
                 market,
-                timeStep_h,
-                separatesMarketAndCongestion(seed)
+                timeStep_h
         );
 
         goldenMaster.put("flex asset seed " + seed + " profile_kW", asset.profile_kW);
@@ -158,11 +158,6 @@ public class HolonAlgorithmsGoldenMasterTest {
         String prefix = "market seed " + seed + " ";
         goldenMaster.put(prefix + "upwards_eurpMWh", market.getMarginalPriceCurveUpwards(flexProfile_kW, load_kW));
         goldenMaster.put(prefix + "downwards_eurpMWh", market.getMarginalPriceCurveDownwards(flexProfile_kW, load_kW));
-        goldenMaster.put(prefix + "upwards without load_eurpMWh", market.getMarginalPriceCurveUpwards(load_kW, null));
-        goldenMaster.put(
-                prefix + "downwards without load_eurpMWh",
-                market.getMarginalPriceCurveDownwards(load_kW, null)
-        );
         goldenMaster.put(
                 prefix + "feedback curve_eurpMWh",
                 market.getMarketFeedbackDailyPriceCurve_eurpMWh(flexProfile_kW)
@@ -170,21 +165,25 @@ public class HolonAlgorithmsGoldenMasterTest {
     }
 
     private static J_VirtualMarket createMarket(SyntheticDay day, int seed, double marketFeedback_eurpMWhpkW) {
-        return new J_VirtualMarket(
+        J_VirtualMarket market = new J_VirtualMarket(
                 day.priceCurve_eurpMWh(),
                 marketFeedback_eurpMWhpkW,
-                seed % 3 == 0 ? selfConsumptionSaving_eurpMWh : 0.0,
                 day.congestionDeadzone_kW(),
                 congestionFactor_eurpMWhpkW
         );
+        if (paysImportTaxes(seed)) {
+            double[] houseLoad_kW = SyntheticDay.generateHouseLoad(new Random(seed + houseLoadSeedOffset));
+            market.setImportTaxes(houseLoad_kW, VAT_fr, energyTax_eurpMWh);
+        }
+        return market;
+    }
+
+    private static boolean paysImportTaxes(int seed) {
+        return seed % 4 == 2;
     }
 
     private static double marketFeedback_eurpMWhpkW(double nationalPower_GW, double maxPower_kW) {
         return nationalPriceElasticity_eurpMWhpGW * nationalPower_GW / maxPower_kW;
-    }
-
-    private static boolean separatesMarketAndCongestion(int seed) {
-        return seed % 2 == 0;
     }
 
     private static boolean[] allowedBetween(int firstAllowedTimeStep, int lastAllowedTimeStep) {

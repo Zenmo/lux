@@ -47,15 +47,14 @@ public class J_BatterySchedulerBoundsTest {
     @Test
     void theScheduleRespectsAvailabilityAndBounds() {
         J_VirtualBattery electricVehicle = createElectricVehicleAfterV1G();
-        J_VirtualMarket market = new J_VirtualMarket(priceCurve_eurpMWh, 0.0, 0.0, Double.MAX_VALUE, 0.0);
+        J_VirtualMarket market = new J_VirtualMarket(priceCurve_eurpMWh, 0.0, Double.MAX_VALUE, 0.0);
 
         double[] profile_kW = J_BatteryScheduler.scheduleWrapper(
                 new double[priceCurve_eurpMWh.length],
                 electricVehicle,
                 market,
                 timeStep_h,
-                10.0,
-                true
+                10.0
         );
 
         assertEquals(0.0, profile_kW[5], "charged while away");
@@ -79,15 +78,14 @@ public class J_BatterySchedulerBoundsTest {
         double[] stateOfChargeWhenFull_kWh = {60, 60, 60, 60, 60, 60, 45, 45};
         double[] expensiveMorning_eurpMWh = {100, 300, 300, 300, 300, 10, 10, 100};
         J_VirtualBattery electricVehicle = createElectricVehicle(stateOfChargeWhenFull_kWh, new double[8]);
-        J_VirtualMarket market = new J_VirtualMarket(expensiveMorning_eurpMWh, 0.0, 0.0, Double.MAX_VALUE, 0.0);
+        J_VirtualMarket market = new J_VirtualMarket(expensiveMorning_eurpMWh, 0.0, Double.MAX_VALUE, 0.0);
 
         double[] profile_kW = J_BatteryScheduler.scheduleWrapper(
                 new double[expensiveMorning_eurpMWh.length],
                 electricVehicle,
                 market,
                 timeStep_h,
-                10.0,
-                true
+                10.0
         );
 
         assertTrue(profile_kW[1] + profile_kW[2] + profile_kW[3] + profile_kW[4] < 0, "the morning should be discharged");

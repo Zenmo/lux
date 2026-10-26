@@ -23,6 +23,23 @@ record SyntheticDay(double[] priceCurve_eurpMWh, double[] load_kW, double conges
         return new SyntheticDay(priceCurve_eurpMWh, load_kW, congestionDeadzone_kW);
     }
 
+    /**
+     * The net load of one house with PV: a few hundred watts at night, an evening peak, and feed-in around noon,
+     * so that the house imports in some timesteps and exports in others.
+     */
+    static double[] generateHouseLoad(Random random) {
+        double[] houseLoad_kW = new double[timeStepsInDay];
+        double solarProduction_kW = 2 + 3 * random.nextDouble();
+        for (int i = 0; i < timeStepsInDay; i++) {
+            double hour = i * timeStep_h;
+            houseLoad_kW[i] = 0.5
+                    + 0.4 * StrictMath.sin(2 * StrictMath.PI * (hour - 12) / 24)
+                    - solarProduction_kW * bump(hour, 13, 2.5)
+                    + 0.1 * random.nextGaussian();
+        }
+        return houseLoad_kW;
+    }
+
     private static double[] generatePriceCurve(Random random) {
         double[] priceCurve_eurpMWh = new double[timeStepsInDay];
         double solarDipDepth_eurpMWh = 60 * random.nextDouble();
