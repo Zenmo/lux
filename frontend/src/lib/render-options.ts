@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
+import type { TypeIconId } from "./components/common/TypeIcon.svelte"
 import type { ProjectLabel } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
@@ -62,6 +63,18 @@ export function resolveOption<T>(
         : option
 }
 
+/**
+ * A colour for the light theme and its counterpart for the dark one.
+ *
+ * Value is any CSS colour: `#c3b0ff`, or `var(--my-token)` if the project keeps its colours in a
+ * stylesheet of its own. The project gives the dark value itself, because the library cannot tell how
+ * bright a colour it did not define should be on a dark background.
+ */
+export interface ThemedColor {
+    readonly light: string
+    readonly dark: string
+}
+
 /** One project mark in the header. `href`, when given, makes the logo a link */
 export interface ProjectLogo {
     readonly component: Component<{ height: number }>
@@ -71,13 +84,16 @@ export interface ProjectLogo {
 /**
  * One tab of controls a project shows in place of the catalog's own.
  *
- * [id] names the catalog tab this stands in for. [icon] is accepted but not drawn: the tab keeps the
- * icon and colour the catalog gives it.
+ * [id] names the catalog tab this stands in for. [icon] and [accentColor] give the tab a look of its
+ * own; left out, it keeps the look of the catalog tab it replaces.
  */
 export interface InputTab {
     readonly id: string
     readonly label: ProjectLabel
-    readonly icon?: string
+    /** Glyph on the tab's button: one of the library's looks, or a component of the project's own. */
+    readonly icon?: TypeIconId | Component<{ size: number }>
+    /** Colour of the tab's button and its card. */
+    readonly accentColor?: ThemedColor
     /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
     readonly content: readonly ControlEntry[]
 }
