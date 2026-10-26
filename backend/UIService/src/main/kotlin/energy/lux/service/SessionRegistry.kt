@@ -26,10 +26,31 @@ constructor(
         }
     }
 
-    private val sessions = ConcurrentHashMap<String, SimulationSession>(initialSessions)
+    /**
+     * A model loads in its own lazy value, not in the map: the map locks a whole group of entries while it
+     * computes one, so a load of minutes would hold up the requests for, and the closing of, other models too.
+     */
+    private val sessions = ConcurrentHashMap<String, Lazy<SimulationSession>>().apply {
+        initialSessions.forEach { (dataset, session) -> put(dataset, lazyOf(session)) }
+    }
 
     fun getSession(dataset: String): SimulationSession =
-        sessions.computeIfAbsent(dataset, ::loadSession)
+        sessions.computeIfAbsent(dataset) { lazy { loadSession(dataset) } }.value
+
+    /**
+     * Close the session of [dataset] and let go of it, so the memory its model holds can be used again. The
+     * interface asks for this when it switches to another model. Asking for the dataset later loads it again,
+     * from the start.
+     *
+     * Does nothing when [dataset] is not open; in particular it does not load it. A model that is still loading
+     * has nothing running yet: the requests waiting for it still get it, and after them nothing holds on to it.
+     */
+    fun closeSession(dataset: String) {
+        val session = sessions.remove(dataset) ?: return
+        if (session.isInitialized()) {
+            session.value.close()
+        }
+    }
 
     fun warm(dataset: String) {
         getSession(dataset)

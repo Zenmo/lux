@@ -3,7 +3,7 @@
     // Issue #218: the numbers were there but had to be searched for. They now stand at the top of the chart
     // view, directly under its title, in two registers:
     //
-    //   CARDS  the two to four figures that ARE the chart — a card each, label above, number large.
+    //   CARDS  the figures that ARE the chart — a card each, label above, number large.
     //   LIST   everything else, in the thin two-column rows this block has always used, folded shut until
     //          "Zie meer" is clicked. Reading the rest is a choice; missing the headline was not.
     //
@@ -21,7 +21,12 @@
     // colour per card: the app has a standing rule that colour is never the only carrier, and uniform cards
     // read more quietly behind a graph.
     import type { KeyFigureRow } from "./keyFigures"
+    import type { InfoText } from "../../chartInfo.js"
+    import InfoPopover from "../common/InfoPopover.svelte"
     import { t } from "../../i18n/labels"
+
+    const infoOf = (info: string | InfoText): InfoText =>
+        typeof info === "string" ? { what: info } : info
 
     let {
         rows,
@@ -50,22 +55,51 @@
     }
 </script>
 
+{#snippet comparison(r: KeyFigureRow)}
+    <!-- The difference is never colour alone: it carries its sign. -->
+    {#if r.reference}
+        <span class="kengetallen__reference">
+            {t("rc.kf.current")}
+            {r.reference}
+            {#if r.delta}<span
+                    class="kengetallen__delta"
+                    data-tone={r.deltaTone}
+                >
+                    {r.delta}
+                </span>{/if}
+        </span>
+    {:else if r.delta}
+        <span class="kengetallen__delta" data-tone={r.deltaTone}>
+            {r.delta}
+        </span>
+    {/if}
+{/snippet}
+
 {#if rows.length > 0}
     <div class="kengetallen" data-testid="rc-kf">
         {#if cards.length > 0}
             <div class="kengetallen__cards" data-count={cards.length}>
                 {#each cards as r (r.label)}
-                    <div class="kengetallen__card">
-                        <span class="kengetallen__label">{r.label}</span>
+                    <div
+                        class="kengetallen__card"
+                        data-wide={r.wide || undefined}
+                        data-compact={r.compact || undefined}
+                        data-centred={r.centred || undefined}
+                    >
+                        <span class="kengetallen__head">
+                            <span class="kengetallen__label">{r.label}</span>
+                            {#if r.info}<InfoPopover
+                                    title={r.label}
+                                    info={infoOf(r.info)}
+                                />{/if}
+                        </span>
                         <span class="kengetallen__value">
                             <span class="kengetallen__number">{r.value}</span>
                             {#if r.unit}<span class="kengetallen__unit">
                                     {r.unit}
                                 </span>{/if}
                         </span>
-                        {#if r.delta}<span class="kengetallen__delta">
-                                {r.delta}
-                            </span>{/if}
+                        {@render comparison(r)}
                     </div>
                 {/each}
             </div>
@@ -105,7 +139,13 @@
                 >
                     {#each listRows as r (r.label)}
                         <div class="kengetallen__row">
-                            <span class="kengetallen__rowlabel">{r.label}</span>
+                            <span class="kengetallen__rowlabel">
+                                {r.label}
+                                {#if r.info}<InfoPopover
+                                        title={r.label}
+                                        info={infoOf(r.info)}
+                                    />{/if}
+                            </span>
                             <span class="kengetallen__rowvalue">
                                 {r.value}{#if r.unit}<span
                                         class="kengetallen__unit"
@@ -113,9 +153,7 @@
                                         {r.unit}
                                     </span>{/if}
                             </span>
-                            {#if r.delta}<span class="kengetallen__delta">
-                                    {r.delta}
-                                </span>{/if}
+                            {@render comparison(r)}
                         </div>
                     {/each}
                 </div>
@@ -158,6 +196,27 @@
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }
     }
+    .kengetallen__card[data-wide] {
+        grid-column: 1 / -1;
+    }
+    .kengetallen__card[data-centred] {
+        align-items: center;
+        text-align: center;
+    }
+    .kengetallen__card[data-centred] .kengetallen__head,
+    .kengetallen__card[data-centred] .kengetallen__value,
+    .kengetallen__card[data-centred] .kengetallen__reference {
+        justify-content: center;
+    }
+    .kengetallen__card[data-compact] {
+        padding: var(--lux-space-1) var(--lux-space-2);
+    }
+    .kengetallen__card[data-compact] .kengetallen__number {
+        font-size: var(--lux-text-base);
+    }
+    .kengetallen__card[data-compact] .kengetallen__value {
+        margin-top: 2px;
+    }
     .kengetallen__card {
         display: flex;
         flex-direction: column;
@@ -166,6 +225,16 @@
         border: 1px solid var(--lux-border);
         border-radius: var(--lux-radius-sm);
         padding: var(--lux-space-2);
+    }
+    /* The label, with the info icon in the corner of the card when the figure has one. */
+    .kengetallen__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    .kengetallen__head :global(button) {
+        margin: -4px -4px -4px 0;
     }
     .kengetallen__label {
         font-size: var(--lux-text-xs);
@@ -198,6 +267,33 @@
         font-size: var(--lux-text-xs);
         color: var(--lux-accent);
         font-variant-numeric: tabular-nums;
+    }
+    /* The same figure of the current situation, with the difference behind it. */
+    .kengetallen__reference {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 6px;
+        margin-top: 2px;
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    .kengetallen__reference .kengetallen__delta {
+        margin-top: 0;
+        color: var(--lux-text-muted);
+    }
+    .kengetallen__delta[data-tone] {
+        padding: 0 6px;
+        border-radius: var(--lux-radius-sm);
+    }
+    .kengetallen__delta[data-tone="good"] {
+        color: var(--lux-success-fg);
+        background: var(--lux-success-bg);
+    }
+    .kengetallen__delta[data-tone="bad"] {
+        color: var(--lux-danger-fg);
+        background: var(--lux-danger-bg);
     }
 
     /* ---- the fold, and the thin rows behind it ------------------------------------------------------------------ */
@@ -253,9 +349,17 @@
     .kengetallen__row:nth-last-of-type(-n + 2) {
         border-bottom: 0;
     }
+    /* The label gives way before the value does: a long label breaks, the value stays on the first line. */
     .kengetallen__rowlabel {
+        flex: 1 1 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
         color: var(--lux-text-muted);
         min-width: 0;
+    }
+    .kengetallen__rowlabel :global(button) {
+        margin: -4px 0;
     }
     .kengetallen__rowvalue {
         font-weight: 800;
@@ -265,5 +369,14 @@
     }
     .kengetallen__rowvalue .kengetallen__unit {
         margin-left: 4px;
+    }
+    /* In a thin row the current situation takes a line of its own, under the value. */
+    .kengetallen__row:has(.kengetallen__reference) {
+        flex-wrap: wrap;
+    }
+    .kengetallen__row .kengetallen__reference {
+        flex-basis: 100%;
+        justify-content: flex-end;
+        margin-top: 0;
     }
 </style>

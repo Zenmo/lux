@@ -147,42 +147,39 @@ public final class TripConfiguration {
     }
 
     /**
-     * {@code f_replaceAllCurrentTripTrackersWithCustom} (:1893) — VERBATIM, per vehicle of the class: deregister
-     * an EV from the charge point FIRST (the tracker constructor re-registers it), build the new tracker, swap
-     * it in, and keep the link back to the original.
+     * {@code f_replaceAllCurrentTripTrackersWithCustom} (:1893), per vehicle of the class: build the new tracker,
+     * swap it in, and keep the link back to the original. The source deregistered an EV from the charge point first,
+     * because its tracker constructor registered it again; here only swapping the tracker in registers it.
      */
     private static int replaceAllCurrentTripTrackersWithCustom(EnergyModel em, GridConnection gc,
                                                                OL_VehicleType vehicleType,
                                                                List<J_ActivityTrackerTrips.TripRecord> records) {
         J_TimeVariables timeVariables = em.p_timeVariables;
         J_TimeParameters timeParameters = em.p_timeParameters;
-        J_ChargePoint chargePoint = gc.f_getChargePoint();
         int n = 0;
         for (I_Vehicle vehicle : new ArrayList<>(gc.c_vehicleAssets)) {
             if (vehicle.getVehicleType() != vehicleType) continue;
             J_ActivityTrackerTrips currentTripTracker = vehicle.getTripTracker();
             if (currentTripTracker == null) continue;
-            if (vehicle instanceof J_EAEV ev && chargePoint != null && chargePoint.isRegistered(ev)) {
-                chargePoint.deregisterChargingRequest(ev);
-            }
             J_ActivityTrackerTrips newCustomTripTracker =
-                    new J_ActivityTrackerTrips(records, vehicle, chargePoint, timeParameters, timeVariables);
-            replaceTripTracker(em, gc, currentTripTracker, newCustomTripTracker);
+                    new J_ActivityTrackerTrips(records, timeParameters, timeVariables);
+            replaceTripTracker(em, gc, vehicle, currentTripTracker, newCustomTripTracker);
             storeOriginalTripTracker(currentTripTracker, newCustomTripTracker);
             n++;
         }
         return n;
     }
 
-    /** {@code f_replaceTripTrackerWithOtherTripTracker} (:2024) — VERBATIM. */
-    private static void replaceTripTracker(EnergyModel em, GridConnection gc,
+    /**
+     * {@code f_replaceTripTrackerWithOtherTripTracker} (:2024). The source took the vehicle from the current tracker;
+     * here the caller hands it in, as a tracker no longer knows its vehicle.
+     */
+    private static void replaceTripTracker(EnergyModel em, GridConnection gc, I_Vehicle vehicle,
                                            J_ActivityTrackerTrips currentTripTracker,
                                            J_ActivityTrackerTrips newTripTracker) {
-        I_Vehicle vehicle = currentTripTracker.getVehicle();
         J_ChargePoint chargePoint = gc.f_getChargePoint();
 
         gc.c_tripTrackers.remove(currentTripTracker);
-        currentTripTracker.setVehicle(null);
 
         if (vehicle instanceof J_EAEV ev && chargePoint != null && chargePoint.isRegistered(ev)) {
             chargePoint.deregisterChargingRequest(ev);
@@ -190,11 +187,9 @@ public final class TripConfiguration {
 
         newTripTracker.setDistanceScaling_fr(currentTripTracker.getDistanceScaling_fr());
         gc.c_tripTrackers.add(newTripTracker);
-        if (vehicle != null) {
-            vehicle.setTripTracker(newTripTracker);
-            vehicle.setAvailability(true);
-        }
-        newTripTracker.setStartIndex(em.p_timeVariables, chargePoint);
+        vehicle.setTripTracker(newTripTracker);
+        vehicle.setAvailability(true);
+        newTripTracker.setStartIndex(vehicle, em.p_timeVariables, chargePoint);
     }
 
     /**
@@ -221,8 +216,7 @@ public final class TripConfiguration {
             J_ActivityTrackerTrips custom = vehicle.getTripTracker();
             J_ActivityTrackerTrips original = custom != null ? custom.getOriginalTripTracker() : null;
             if (original == null) continue;
-            original.setVehicle(vehicle); // the vehicle asset may have been replaced since (source's own comment)
-            replaceTripTracker(em, gc, custom, original);
+            replaceTripTracker(em, gc, vehicle, custom, original);
             custom.setOriginalTripTracker(null);
             n++;
         }

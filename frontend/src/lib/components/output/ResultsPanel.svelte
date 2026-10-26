@@ -27,6 +27,7 @@
         type Sel,
         type DimCtx,
         ensure,
+        isLivePeriod,
         sameSel,
     } from "../../resultsBar"
     import { ctxOf, nodeTypeName, type ResultsView } from "../../resultsUi"
@@ -103,7 +104,7 @@
     // ---- the selection this column is standing on ------------------------------------------------------------
     const startSel: Sel = openedBefore
         ? DEFAULT_SEL
-        : { ...DEFAULT_SEL, period: "live" }
+        : { ...DEFAULT_SEL, period: "liveWeek" }
     openedBefore = true
     let sel = $state<Sel>({ ...startSel })
     let committed = $state<Sel>({ ...startSel })
@@ -196,8 +197,13 @@
        the picture lives in components/output/stale/; this column passes the count on and does not know what
        the result looks like. The Calculate bar of #160 counts the same number, at the top of the screen.
        It went around `.rc-result` before the picture left this file for ChartView (#197); it goes around
-       the picture either way. -->
-    <StaleChrome count={unrun} {busy}>
+       the picture either way. Live is never outdated: it draws the model as it runs now. -->
+    <StaleChrome
+        count={sel.chart === "profielen" && isLivePeriod(sel.period)
+            ? 0
+            : unrun}
+        {busy}
+    >
         <ChartView
             {data}
             {sel}

@@ -25,7 +25,7 @@ public final class ProjectSettingsBuilder {
             .start_year(2023)
             .time_step_h(0.25)
             .run_start_time_h(0.0)
-            .run_end_time_h(8760.0)
+            .sim_duration_h(8760.0)
             .summer_week_number(18)
             .winter_week_number(49)
             .projectScenarios(getProjectScenarios())

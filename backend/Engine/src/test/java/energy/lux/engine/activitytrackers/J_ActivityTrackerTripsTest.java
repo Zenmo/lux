@@ -46,15 +46,15 @@ public class J_ActivityTrackerTripsTest {
         RecordingVehicle weekVehicle = new RecordingVehicle();
         RecordingVehicle runVehicle = new RecordingVehicle();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
-        J_ActivityTrackerTrips weekTracker = weekTracker(weekVehicle, timeVariables);
+        J_ActivityTrackerTrips weekTracker = weekTracker(timeVariables);
         J_ActivityTrackerTrips runTracker = runTimelineTracker(runVehicle, timeVariables);
 
         for (int step = 0; step * timeStep_h < runEnd_h; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
             weekVehicle.now_h = timeVariables.getT_h();
             runVehicle.now_h = timeVariables.getT_h();
-            weekTracker.manageActivities(timeVariables, noChargePoint);
-            runTracker.manageActivities(timeVariables, noChargePoint);
+            weekTracker.manageActivities(weekVehicle, timeVariables, noChargePoint);
+            runTracker.manageActivities(runVehicle, timeVariables, noChargePoint);
             assertEquals(weekTracker.getNextEventStartTime_h(), runTracker.getNextEventStartTime_h(), "at " + weekVehicle.now_h);
         }
 
@@ -70,15 +70,15 @@ public class J_ActivityTrackerTripsTest {
         RecordingVehicle weekVehicle = new RecordingVehicle();
         RecordingVehicle runVehicle = new RecordingVehicle();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
-        J_ActivityTrackerTrips weekTracker = weekTracker(weekVehicle, timeVariables);
+        J_ActivityTrackerTrips weekTracker = weekTracker(timeVariables);
         J_ActivityTrackerTrips runTracker = runTimelineTracker(runVehicle, timeVariables);
 
         // Step up to Sunday 8 January 23:45; the schedule is made for the day that starts at hour 192.
         int lastStep = (int) Math.round(191.75 / timeStep_h);
         for (int step = 0; step <= lastStep; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
-            weekTracker.manageActivities(timeVariables, noChargePoint);
-            runTracker.manageActivities(timeVariables, noChargePoint);
+            weekTracker.manageActivities(weekVehicle, timeVariables, noChargePoint);
+            runTracker.manageActivities(runVehicle, timeVariables, noChargePoint);
         }
 
         List<Triple<Double, Double, Double>> weekTrips = weekTracker.getTripsNext24Hours(192);
@@ -98,15 +98,15 @@ public class J_ActivityTrackerTripsTest {
         RecordingVehicle weekVehicle = new RecordingVehicle();
         RecordingVehicle runVehicle = new RecordingVehicle();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
-        J_ActivityTrackerTrips weekTracker = weekTracker(weekVehicle, timeVariables);
+        J_ActivityTrackerTrips weekTracker = weekTracker(timeVariables);
         J_ActivityTrackerTrips runTracker = runTimelineTracker(runVehicle, timeVariables);
 
         // Into the Wednesday trip of the second week, 12:00-14:00 from hour 252
         int lastStep = (int) Math.round(253.0 / timeStep_h);
         for (int step = 0; step <= lastStep; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
-            weekTracker.manageActivities(timeVariables, noChargePoint);
-            runTracker.manageActivities(timeVariables, noChargePoint);
+            weekTracker.manageActivities(weekVehicle, timeVariables, noChargePoint);
+            runTracker.manageActivities(runVehicle, timeVariables, noChargePoint);
         }
 
         assertTrue(!weekVehicle.getAvailability() && !runVehicle.getAvailability());
@@ -123,12 +123,12 @@ public class J_ActivityTrackerTripsTest {
         RecordingVehicle vehicle = new RecordingVehicle();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
         List<TripRecord> week = List.of(new TripRecord(160.55, 167.7666, 38), new TripRecord(167.9, 2.0, 10));
-        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, vehicle, noChargePoint, timeParameters, timeVariables);
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, timeParameters, timeVariables);
 
         for (int step = 0; step * timeStep_h < 72; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
             vehicle.now_h = timeVariables.getT_h();
-            tracker.manageActivities(timeVariables, noChargePoint);
+            tracker.manageActivities(vehicle, timeVariables, noChargePoint);
         }
 
         // The run starts on Sunday 1 January, 144 hours into the week, so the first week's trips are at hours 16.55
@@ -149,13 +149,12 @@ public class J_ActivityTrackerTripsTest {
                 timeParameters,
                 List.of(new TripRecord(10.0, 11.0, 30), new TripRecord(2.0, 3.0, 30))
         );
-        tracker.setVehicle(vehicle);
-        tracker.setStartIndex(timeVariables, noChargePoint);
+        tracker.setStartIndex(vehicle, timeVariables, noChargePoint);
 
         for (int step = 0; step * timeStep_h < 48; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
             vehicle.now_h = timeVariables.getT_h();
-            tracker.manageActivities(timeVariables, noChargePoint);
+            tracker.manageActivities(vehicle, timeVariables, noChargePoint);
         }
 
         assertEquals(List.of(2.0, 10.0), vehicle.tripStarts_h);
@@ -170,10 +169,10 @@ public class J_ActivityTrackerTripsTest {
     @Test
     void anEVWithoutATripLeftIsStillRegisteredAtItsChargePoint() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, List.of());
-        new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
 
-        tracker.setStartIndex(new J_TimeVariables(0, timeParameters), recordingChargePoint(registered));
+        tracker.setStartIndex(ev, new J_TimeVariables(0, timeParameters), recordingChargePoint(registered));
 
         assertEquals(1, registered.size());
         assertEquals(0.0, registered.get(0).getEnergyNeedForNextTrip_kWh());
@@ -209,17 +208,17 @@ public class J_ActivityTrackerTripsTest {
         J_TimeParameters loopParameters = new J_TimeParameters(timeStep_h, 2023, 0, 85, 26, 2);
         J_TimeVariables timeVariables = new J_TimeVariables(0, loopParameters);
         RecordingVehicle vehicle = new RecordingVehicle();
-        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, vehicle, noChargePoint, loopParameters, timeVariables);
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, loopParameters, timeVariables);
 
         for (int loop = 0; loop < 2; loop++) {
             for (int step = 0; step * timeStep_h < 85; step++) {
                 timeVariables.updateTimeVariables(step, loopParameters);
                 vehicle.now_h = timeVariables.getT_h();
-                tracker.manageActivities(timeVariables, noChargePoint);
+                tracker.manageActivities(vehicle, timeVariables, noChargePoint);
             }
             assertFalse(vehicle.getAvailability());
             timeVariables.updateTimeVariables(0, loopParameters);
-            tracker.restartAt(timeVariables, noChargePoint);
+            tracker.restartAt(vehicle, timeVariables, noChargePoint);
             assertTrue(vehicle.getAvailability());
         }
 
@@ -230,12 +229,12 @@ public class J_ActivityTrackerTripsTest {
     @Test
     void aRestartLeavesAnEVAtHomeRegisteredOnce() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, List.of(new TripRecord(10.0, 11.0, 30)));
-        new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
-        tracker.setStartIndex(timeVariables, recordingChargePoint(registered));
+        tracker.setStartIndex(ev, timeVariables, recordingChargePoint(registered));
 
-        tracker.restartAt(timeVariables, recordingChargePoint(registered));
+        tracker.restartAt(ev, timeVariables, recordingChargePoint(registered));
 
         assertEquals(1, registered.size());
     }
@@ -245,15 +244,15 @@ public class J_ActivityTrackerTripsTest {
         // Built at hour 0 as the loader does; only the reset at the start of the rapid run moves it to the run start.
         J_TimeVariables timeVariables = new J_TimeVariables();
         RecordingVehicle vehicle = new RecordingVehicle();
-        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, vehicle, noChargePoint, runParameters, timeVariables);
+        J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(week, runParameters, timeVariables);
         timeVariables.updateTimeVariables(0, runParameters);
         tracker.storeStatesAndReset();
-        tracker.setStartIndex(timeVariables, noChargePoint);
+        tracker.setStartIndex(vehicle, timeVariables, noChargePoint);
 
         for (int step = 0; step < (runEnd_h - runStart_h) / timeStep_h; step++) {
             timeVariables.updateTimeVariables(step, runParameters);
             vehicle.now_h = timeVariables.getT_h();
-            tracker.manageActivities(timeVariables, noChargePoint);
+            tracker.manageActivities(vehicle, timeVariables, noChargePoint);
         }
 
         // The week laid out on the calendar by java.time, not by the tracker's own arithmetic.
@@ -280,8 +279,8 @@ public class J_ActivityTrackerTripsTest {
         return Math.ceil(time_h / timeStep_h) * timeStep_h;
     }
 
-    private static J_ActivityTrackerTrips weekTracker(I_Vehicle vehicle, J_TimeVariables timeVariables) {
-        return new J_ActivityTrackerTrips(week, vehicle, noChargePoint, timeParameters, timeVariables);
+    private static J_ActivityTrackerTrips weekTracker(J_TimeVariables timeVariables) {
+        return new J_ActivityTrackerTrips(week, timeParameters, timeVariables);
     }
 
     // The week laid out the way the ISIE branch does: from the Monday on or before 1 January, once per week.
@@ -293,8 +292,7 @@ public class J_ActivityTrackerTripsTest {
             }
         }
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, trips);
-        tracker.setVehicle(vehicle);
-        tracker.setStartIndex(timeVariables, noChargePoint);
+        tracker.setStartIndex(vehicle, timeVariables, noChargePoint);
         return tracker;
     }
 

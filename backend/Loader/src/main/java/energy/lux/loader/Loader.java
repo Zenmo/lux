@@ -190,7 +190,7 @@ public class Loader {
                 project.time_step_h(),
                 project.start_year(),
                 project.run_start_time_h(),
-                project.run_end_time_h(),
+                project.run_start_time_h() + project.sim_duration_h(),
                 project.summer_week_number(),
                 project.winter_week_number());
 
