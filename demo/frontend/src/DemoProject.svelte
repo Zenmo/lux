@@ -22,7 +22,6 @@
     const electricityTab: InputTab = {
         id: "electricity",
         label: { nl: "Demo Elektriciteit", en: "Demo Electricity" },
-        icon: "bolt",
         content: [
             control(
                 PvAmbitionControl,
