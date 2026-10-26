@@ -23,8 +23,7 @@ public class J_FlexAssetScheduler {
             J_VirtualFlexAsset asset,
             double work_kWh,
             J_VirtualMarket market,
-            double timeStep_h,
-            boolean separateMarketAndCongestion
+            double timeStep_h
     ) {
         double[] newLoadProfile_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
         if (asset.maxPower_kW == 0) {
@@ -34,15 +33,10 @@ public class J_FlexAssetScheduler {
         double workRemaining_kWh = work_kWh;
 
         while (DoubleCompare.greaterThanZero(workRemaining_kWh)) {
-            double[] localMarginalPriceCurve_eurpMWh;
-            if (separateMarketAndCongestion) {
-                localMarginalPriceCurve_eurpMWh = market.getMarginalPriceCurveUpwards(
-                        subtractArrays(newLoadProfile_kW, previousLoadProfile_kW),
-                        newLoadProfile_kW
-                );
-            } else {
-                localMarginalPriceCurve_eurpMWh = market.getMarginalPriceCurveUpwards(newLoadProfile_kW, null);
-            }
+            double[] localMarginalPriceCurve_eurpMWh = market.getMarginalPriceCurveUpwards(
+                    subtractArrays(newLoadProfile_kW, previousLoadProfile_kW),
+                    newLoadProfile_kW
+            );
 
             workRemaining_kWh = scheduleIteration(
                     newLoadProfile_kW,

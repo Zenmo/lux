@@ -62,13 +62,15 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     private int POWERSTEPS_NR = 20;
 
-    private double SELFCONSUMPTIONSAVING_EURPMWH = 0.0;
+    // What a house pays on top of the price for what it takes from the grid, and does not get back on what it
+    // feeds in. Zero by default, which schedules as before these existed.
+    private double VAT_FR = 0.0;
+    private double ENERGY_TAX_EURPMWH = 0.0;
     private double CONGESTIONFACTOR_EURPMWHPKW = 1000.0;
     private double CONGESTIONDEADZONE_FR = 0.9;
     private double congestionDeadzone_kW;
 
     private double PRICE_SPREAD_THRESHOLD_EURPMWH = 10.0;
-    private boolean SEPERATE_MARKET_AND_CONGESTION = true;
 
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
     private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
@@ -105,10 +107,24 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         }
     }
 
-    private record EnergyPosition(double[] load_kW, double[] marketPriceCurve_eurpMWh) {}
+    /**
+     * Where the schedule stands after the assets scheduled so far: the load of the coop, the price curve with
+     * their market feedback, and the forecast net load of every member grid connection, which decides whether a
+     * house imports or exports in a timestep.
+     */
+    private record EnergyPosition(
+            double[] load_kW,
+            double[] marketPriceCurve_eurpMWh,
+            Map<String, double[]> gridConnectionLoads_kW
+    ) {}
 
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
+    }
+
+    public void setImportTaxes(double VAT_fr, double energyTax_eurpMWh) {
+        this.VAT_FR = VAT_fr;
+        this.ENERGY_TAX_EURPMWH = energyTax_eurpMWh;
     }
 
     /**
@@ -160,7 +176,9 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         double[] dailyPriceCurve_eurpMWh = this.getDailyPriceCurve(timeAtStartForecast_h);
 
         // Start with the load of the fixed assets and of the gridconnections the aggregator does not manage
-        double[] totalLoad_kW = this.estimateTotalLoadOtherGridConnectionsAndAssets(timeAtStartForecast_h);
+        Map<String, double[]> gridConnectionLoads_kW = new HashMap<>();
+        double[] totalLoad_kW =
+                this.estimateTotalLoadOtherGridConnectionsAndAssets(timeAtStartForecast_h, gridConnectionLoads_kW);
 
         // Shuffle a copy of the GCs, so that it is random which GCs get 'the most' flexibility. Sorted first, so the
         // shuffle does not depend on the order the coop happens to hold its members in.
@@ -168,7 +186,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         gcList.sort(Comparator.comparing(gc -> gc.p_gridConnectionID));
         Collections.shuffle(gcList, this.scheduleRandom);
 
-        EnergyPosition energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        EnergyPosition energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, gridConnectionLoads_kW);
 
         energyPosition = this.createEVSchedules(timeAtStartForecast_h, gcList, energyPosition);
         energyPosition = this.createBatterySchedules(timeAtStartForecast_h, gcList, energyPosition);
@@ -206,6 +224,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         // Scaled, like the storage capacity above and the charge point that executes the setpoints. The AnyLogic
         // source read the unscaled capacityElectric_kW field.
         double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+        double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
 
         if (trips.size() > 0) {
             Pair<EnergyPosition, double[]> pair = createGridConnectionEVScheduleWithTrips(
@@ -216,7 +235,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     currentSOC_kWh,
                     maximalStorageCapacity_kWh,
                     endTimeLastTrip_h,
-                    maxPower_kW
+                    maxPower_kW,
+                    gridConnectionLoad_kW
             );
             energyPosition = pair.getLeft();
             evProfile_kW = pair.getRight();
@@ -228,7 +248,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     currentSOC_kWh,
                     maximalStorageCapacity_kWh,
                     endTimeLastTrip_h,
-                    maxPower_kW
+                    maxPower_kW,
+                    gridConnectionLoad_kW
             );
             energyPosition = pair.getLeft();
             evProfile_kW = pair.getRight();
@@ -241,6 +262,9 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     /**
      * Returns the energy position (total load and market price with feedback) and the EV profile.
+     *
+     * @param gridConnectionLoad_kW the forecast net load of the EV's grid connection, which gets the EV's
+     *                              charging added
      */
     private Pair<EnergyPosition, double[]> createGridConnectionEVScheduleWithTrips(
             double timeAtStartForecast_h,
@@ -250,7 +274,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             double currentSOC_kWh,
             double maximalStorageCapacity_kWh,
             double endTimeLastTrip_h,
-            double maxPower_kW
+            double maxPower_kW,
+            double[] gridConnectionLoad_kW
     ) {
         double[] totalLoad_kW = energyPosition.load_kW();
         double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
@@ -296,25 +321,20 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     allowedOperatingTimes
             );
 
-            J_VirtualMarket market = new J_VirtualMarket(
-                    dailyPriceCurve_eurpMWh,
-                    marketFeedback_eurpMWhpkW,
-                    this.SELFCONSUMPTIONSAVING_EURPMWH,
-                    this.congestionDeadzone_kW,
-                    this.CONGESTIONFACTOR_EURPMWHPKW
-            );
+            J_VirtualMarket market =
+                    this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
 
             totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
                     totalLoad_kW,
                     trip_ev,
                     work_kWh,
                     market,
-                    this.timeParameters.getTimeStep_h(),
-                    this.SEPERATE_MARKET_AND_CONGESTION
+                    this.timeParameters.getTimeStep_h()
             );
             for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
                 evProfile_kW[i] += trip_ev.profile_kW[i];
             }
+            addProfile(gridConnectionLoad_kW, trip_ev.profile_kW);
             // The price curve for the other flex assets
             dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(trip_ev.profile_kW);
             // The state for the next trip of this EV
@@ -322,7 +342,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             endTimeLastTrip_h = endTime_h;
         }
 
-        energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        energyPosition =
+                new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
         return Pair.of(energyPosition, evProfile_kW);
     }
 
@@ -336,20 +357,16 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             double currentSOC_kWh,
             double maximalStorageCapacity_kWh,
             double endTimeLastTrip_h,
-            double maxPower_kW
+            double maxPower_kW,
+            double[] gridConnectionLoad_kW
     ) {
         double[] totalLoad_kW = energyPosition.load_kW();
         double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
         double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
                 * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
                 / maxPower_kW;
-        J_VirtualMarket market = new J_VirtualMarket(
-                dailyPriceCurve_eurpMWh,
-                marketFeedback_eurpMWhpkW,
-                this.SELFCONSUMPTIONSAVING_EURPMWH,
-                this.congestionDeadzone_kW,
-                this.CONGESTIONFACTOR_EURPMWHPKW
-        );
+        J_VirtualMarket market =
+                this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
 
         double work_kWh = maximalStorageCapacity_kWh - currentSOC_kWh;
         double firstAvailableChargingTime_h = this.timeParameters.getTimeStep_h()
@@ -379,13 +396,14 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 trip_ev,
                 work_kWh,
                 market,
-                this.timeParameters.getTimeStep_h(),
-                this.SEPERATE_MARKET_AND_CONGESTION
+                this.timeParameters.getTimeStep_h()
         );
         double[] evProfile_kW = trip_ev.profile_kW;
+        addProfile(gridConnectionLoad_kW, evProfile_kW);
         dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(evProfile_kW);
 
-        energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        energyPosition =
+                new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
         return Pair.of(energyPosition, evProfile_kW);
     }
 
@@ -436,13 +454,9 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
         double marketFeedback_eurpMWhpkW =
                 this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / maxPower_kW;
-        J_VirtualMarket market = new J_VirtualMarket(
-                dailyPriceCurve_eurpMWh,
-                marketFeedback_eurpMWhpkW,
-                this.SELFCONSUMPTIONSAVING_EURPMWH,
-                this.congestionDeadzone_kW,
-                this.CONGESTIONFACTOR_EURPMWHPKW
-        );
+        double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
+        J_VirtualMarket market =
+                this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
 
         // Unlike J_FlexAssetScheduler, the battery scheduler returns the battery load, not the total load.
         double[] batteryProfile_kW = J_BatteryScheduler.scheduleWrapper(
@@ -450,19 +464,52 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 virtualBattery,
                 market,
                 this.timeParameters.getTimeStep_h(),
-                this.PRICE_SPREAD_THRESHOLD_EURPMWH,
-                this.SEPERATE_MARKET_AND_CONGESTION
+                this.PRICE_SPREAD_THRESHOLD_EURPMWH
         );
         for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
             totalLoad_kW[i] += batteryProfile_kW[i];
         }
+        addProfile(gridConnectionLoad_kW, batteryProfile_kW);
 
         batteryProfilesMap.put(gc.p_gridConnectionID, batteryProfile_kW);
 
         dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(batteryProfile_kW);
 
-        energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh);
+        energyPosition =
+                new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
         return energyPosition;
+    }
+
+    private J_VirtualMarket createMarket(
+            double[] dailyPriceCurve_eurpMWh,
+            double marketFeedback_eurpMWhpkW,
+            double[] gridConnectionLoad_kW
+    ) {
+        J_VirtualMarket market = new J_VirtualMarket(
+                dailyPriceCurve_eurpMWh,
+                marketFeedback_eurpMWhpkW,
+                this.congestionDeadzone_kW,
+                this.CONGESTIONFACTOR_EURPMWHPKW
+        );
+        market.setImportTaxes(gridConnectionLoad_kW, this.VAT_FR, this.ENERGY_TAX_EURPMWH);
+        return market;
+    }
+
+    /**
+     * The forecast net load of a grid connection. One that has nothing in the forecast, such as a house whose only
+     * asset is the EV being scheduled, starts at zero.
+     */
+    private double[] getGridConnectionLoad(EnergyPosition energyPosition, GridConnection gc) {
+        return energyPosition.gridConnectionLoads_kW().computeIfAbsent(
+                gc.p_gridConnectionID,
+                gridConnectionID -> new double[this.TIMESTEPS_IN_FORECAST]
+        );
+    }
+
+    private static void addProfile(double[] load_kW, double[] profile_kW) {
+        for (int i = 0; i < load_kW.length; i++) {
+            load_kW[i] += profile_kW[i];
+        }
     }
 
     private double[] getDailyPriceCurve(double timeAtStartForecast_h) {
@@ -489,10 +536,18 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return dailyPriceCurve_eurpMWh;
     }
 
-    private double[] estimateTotalLoadOtherGridConnectionsAndAssets(double timeAtStartForecast_h) {
-        double[] totalLoad_kW = this.estimateTotalBaseLoad(timeAtStartForecast_h);
-        double[] heatingAssetsLoad_kW = this.estimateTotalHeatingLoad_kW(timeAtStartForecast_h);
-        double[] simpleChargingEVsLoad_kW = this.estimateSimpleChargingEVsLoad(timeAtStartForecast_h);
+    /**
+     * The forecast load of the coop, and of every member grid connection into gridConnectionLoads_kW. The coop
+     * total is summed per kind of load, as it was before the grid connections were kept, so it does not change.
+     */
+    private double[] estimateTotalLoadOtherGridConnectionsAndAssets(
+            double timeAtStartForecast_h,
+            Map<String, double[]> gridConnectionLoads_kW
+    ) {
+        double[] totalLoad_kW = this.estimateTotalBaseLoad(timeAtStartForecast_h, gridConnectionLoads_kW);
+        double[] heatingAssetsLoad_kW = this.estimateTotalHeatingLoad_kW(timeAtStartForecast_h, gridConnectionLoads_kW);
+        double[] simpleChargingEVsLoad_kW =
+                this.estimateSimpleChargingEVsLoad(timeAtStartForecast_h, gridConnectionLoads_kW);
 
         for (int i = 0; i < totalLoad_kW.length; i++) {
             totalLoad_kW[i] += heatingAssetsLoad_kW[i] + simpleChargingEVsLoad_kW[i];
@@ -503,7 +558,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return totalLoad_kW;
     }
 
-    private double[] estimateTotalBaseLoad(double timeAtStartForecast_h) {
+    private double[] estimateTotalBaseLoad(double timeAtStartForecast_h, Map<String, double[]> gridConnectionLoads_kW) {
         double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
 
         for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
@@ -511,6 +566,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
                 loadProfile_kW[i] += gcLoad_kW[i];
             }
+            addToGridConnectionLoad(gridConnectionLoads_kW, gc, gcLoad_kW);
         }
 
         return loadProfile_kW;
@@ -540,7 +596,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return loadProfile_kW;
     }
 
-    private double[] estimateTotalHeatingLoad_kW(double timeAtStartForecast_h) {
+    private double[] estimateTotalHeatingLoad_kW(
+            double timeAtStartForecast_h,
+            Map<String, double[]> gridConnectionLoads_kW
+    ) {
         double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
 
         for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
@@ -549,6 +608,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
                 loadProfile_kW[i] += gcLoad_kW[i];
             }
+            addToGridConnectionLoad(gridConnectionLoads_kW, gc, gcLoad_kW);
         }
 
         return loadProfile_kW;
@@ -702,7 +762,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return buildingHeatDemandProfile_kW;
     }
 
-    private double[] estimateSimpleChargingEVsLoad(double timeAtStartForecast_h) {
+    private double[] estimateSimpleChargingEVsLoad(
+            double timeAtStartForecast_h,
+            Map<String, double[]> gridConnectionLoads_kW
+    ) {
         double[] EVsLoad_kW = new double[this.TIMESTEPS_IN_FORECAST];
 
         for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
@@ -712,10 +775,23 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 for (int i = 0; i < EVsLoad_kW.length; i++) {
                     EVsLoad_kW[i] += EVLoad_kW[i];
                 }
+                addToGridConnectionLoad(gridConnectionLoads_kW, gc, EVLoad_kW);
             }
         }
 
         return EVsLoad_kW;
+    }
+
+    private void addToGridConnectionLoad(
+            Map<String, double[]> gridConnectionLoads_kW,
+            GridConnection gc,
+            double[] load_kW
+    ) {
+        double[] gridConnectionLoad_kW = gridConnectionLoads_kW.computeIfAbsent(
+                gc.p_gridConnectionID,
+                gridConnectionID -> new double[this.TIMESTEPS_IN_FORECAST]
+        );
+        addProfile(gridConnectionLoad_kW, load_kW);
     }
 
     private double[] estimateSimpleChargingEVLoad(double timeAtStartForecast_h, GridConnection gc) {
