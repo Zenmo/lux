@@ -184,13 +184,29 @@
     }
     const typeLabel = (tab: CatalogTab) =>
         TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label
+    /** Which icon and colour the tab with this id wears.
+     *
+     * `type` is the name of one of the library's icons. A catalog tab id — 'electricity', 'warmte',
+     * 'mobility' — is already such a name, so a tab the project left alone falls back to its own id.
+     * `icon` is a component the project passed instead of naming a library icon.
+     */
+    const tabLook = (id: string) => {
+        const projectTab = inputTabs?.find((tab) => tab.id === id)
+        const icon = projectTab?.icon
+        return {
+            type: typeof icon === "string" ? icon : id,
+            icon: typeof icon === "function" ? icon : undefined,
+            accentColor: projectTab?.accentColor,
+        }
+    }
     // What TypeTabs draws: the catalog's own tabs, then the E-hub, whose id is not a catalog tab at all.
-    // A tab's id IS its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide.
+    // A tab's id is its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide
+    // for every tab a project has not given a look of its own.
     const typeTabs = $derived([
         ...tabs.map((tab) => ({
             id: tab.id,
-            type: tab.id,
             label: typeLabel(tab),
+            ...tabLook(tab.id),
         })),
         {
             id: "ehub",
@@ -920,7 +936,7 @@
         <TypeCard
             id="subj-panel"
             labelledBy={`subj-tab-${activeTab}`}
-            type={activeTab}
+            {...tabLook(current.id)}
             page={page.id}
             title={page.label}
             tight
