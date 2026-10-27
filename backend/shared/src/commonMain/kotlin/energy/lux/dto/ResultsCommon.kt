@@ -87,6 +87,7 @@ data class TotalCostsDto(
     val addedMaintenancePerYear_eurpyr: Double? = null,
     val energyVat_eurpyr: Double? = null,
     val capexMaintenanceVat_eurpyr: Double? = null,
+    val connectionVat_eurpyr: Double? = null,
 )
 
 @JsExport

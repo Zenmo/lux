@@ -280,7 +280,7 @@ public class CapexMaintenanceChartTest {
     }
 
     private static CapexMaintenancePayback paybackOf(TotalCostsDto total) {
-        return new TotalCosts(total.getEnergy_eurpyr(), total.getConnection_eurpyr(), total.getCapexMaintenance_eurpyr(), total.getTotal_eurpyr(), total.getSavingOnEnergyAndConnection_eurpyr(), total.getAddedInvestment_eur(), total.getAddedMaintenancePerYear_eurpyr(), total.getEnergyVat_eurpyr(), total.getCapexMaintenanceVat_eurpyr()).getPayback();
+        return new TotalCosts(total.getEnergy_eurpyr(), total.getConnection_eurpyr(), total.getCapexMaintenance_eurpyr(), total.getTotal_eurpyr(), total.getSavingOnEnergyAndConnection_eurpyr(), total.getAddedInvestment_eur(), total.getAddedMaintenancePerYear_eurpyr(), total.getEnergyVat_eurpyr(), total.getCapexMaintenanceVat_eurpyr(), total.getConnectionVat_eurpyr()).getPayback();
     }
 
     private static CapexMaintenanceAsset assetOf(CapexMaintenance chart, CapexMaintenanceAssetType asset) {

@@ -235,7 +235,7 @@ class ResultsBuilder {
             energy = energy,
             capexMaintenance = capexMaintenance,
             connection = connection,
-            total = totalCostsDto(connection?.total?.scenario_eur, energy, capexMaintenance, saving_eurpyr),
+            total = totalCostsDto(connection?.total?.scenario_eur, energy, capexMaintenance, saving_eurpyr, connection?.vat_fr ?: 0.0),
         )
     }
 
@@ -259,10 +259,10 @@ class ResultsBuilder {
         val connectionGto = ConnectionCostsChart.ofGroup(energyModel, members)
         val connectionGto_eurpyr = connectionGto?.let { (it.total.scenario_eur ?: 0.0) + (it.smallConnections_eur ?: 0.0) }
         val current = costs.totalOverTime?.firstOrNull { it.run == CostRun.CURRENT }
-        val withGto = if (connectionGto == null) null else current?.copy(run = CostRun.CURRENT_WITH_GTO, connection_eurpyr = finiteOrNull(connectionGto_eurpyr))
+        val withGto = if (connectionGto == null) null else current?.copy(run = CostRun.CURRENT_WITH_GTO, connection_eurpyr = finiteOrNull(connectionGto_eurpyr), connectionVat_eurpyr = finiteOrNull((connectionGto_eurpyr ?: 0.0) * connectionGto.vat_fr) ?: 0.0)
         return costs.copy(
             connectionGto = connectionGto,
-            totalGto = totalCostsDto(connectionGto_eurpyr, energy, capexMaintenance, null),
+            totalGto = totalCostsDto(connectionGto_eurpyr, energy, capexMaintenance, null, connectionGto?.vat_fr ?: 0.0),
             totalOverTime = costs.totalOverTime?.plus(listOfNotNull(withGto)),
         )
     }
@@ -303,6 +303,7 @@ class ResultsBuilder {
         val capexMaintenance = CapexMaintenanceChart.of(energyModel, results, original)
         val investment_eur = capexMaintenance.assets.sumOf { maxOf(0.0, it.investment_eur - (it.currentSituationInvestment_eur ?: 0.0)) }
         val maintenance_eurpyr = capexMaintenance.assets.sumOf { it.maintenancePerYear_eurpyr }
+        val connectionVat_fr = energyModel.avgc_data.economicAVGC()?.getVAT_connectionCosts_fr() ?: 0.0
         return TotalCostsOverTime(
             run = run,
             investment_eur = finiteOrNull(investment_eur) ?: 0.0,
@@ -312,6 +313,7 @@ class ResultsBuilder {
             investmentVat_eur = finiteOrNull(investment_eur * capexMaintenance.vat_fr) ?: 0.0,
             energyVat_eurpyr = finiteOrNull(energyWithVat_eurpyr - energy_eurpyr) ?: 0.0,
             maintenanceVat_eurpyr = finiteOrNull(maintenance_eurpyr * capexMaintenance.vat_fr) ?: 0.0,
+            connectionVat_eurpyr = connection_eurpyr?.let { finiteOrNull(it * connectionVat_fr) } ?: 0.0,
         )
     }
 
@@ -333,7 +335,8 @@ class ResultsBuilder {
     fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): ConnectionCosts? =
         ConnectionCostsChart.of(energyModel, rapidRunData, currentSituation)
 
-    fun totalCostsDto(connection_eurpyr: Double?, energy: EnergyCosts, capexMaintenance: CapexMaintenance, saving_eurpyr: Double?): TotalCostsDto {
+    @JvmOverloads
+    fun totalCostsDto(connection_eurpyr: Double?, energy: EnergyCosts, capexMaintenance: CapexMaintenance, saving_eurpyr: Double?, connectionVat_fr: Double = 0.0): TotalCostsDto {
         val energy_eurpyr = energy.variant(EnergyCostVat.EXCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         val energyWithVat_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         val capexMaintenance_eurpyr = capexMaintenance.variant(EnergyCostVat.EXCLUDING_VAT).tickedAssets(CapexMaintenanceAssetType.entries.toTypedArray()).costsPerYear_eurpyr ?: 0.0
@@ -349,6 +352,7 @@ class ResultsBuilder {
             addedMaintenancePerYear_eurpyr = saving_eurpyr?.let { finiteOrNull(assets.sumOf { it.maintenancePerYear_eurpyr - (it.currentSituationMaintenancePerYear_eurpyr ?: 0.0) }) },
             energyVat_eurpyr = finiteOrNull(energyWithVat_eurpyr - energy_eurpyr),
             capexMaintenanceVat_eurpyr = finiteOrNull(capexMaintenanceWithVat_eurpyr - capexMaintenance_eurpyr),
+            connectionVat_eurpyr = connection_eurpyr?.let { finiteOrNull(it * connectionVat_fr) },
         )
     }
 

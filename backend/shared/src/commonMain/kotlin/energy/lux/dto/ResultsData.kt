@@ -978,6 +978,11 @@ data class ConnectionCostPartAmounts(
     /** The amount of the year is that of its months added up. */
     val amount: ComparedAmount
         get() = ComparedAmount(monthly_eur.sum(), currentSituation_eur, higherIsBetter = false)
+
+    internal fun withVat(vat_fr: Double): ConnectionCostPartAmounts = copy(
+        monthly_eur = monthly_eur.map { it * (1 + vat_fr) }.toTypedArray(),
+        currentSituation_eur = currentSituation_eur?.let { it * (1 + vat_fr) },
+    )
 }
 
 @JsExport
@@ -999,8 +1004,16 @@ data class ConnectionCostBasis(
         } else {
             contractedCapacity_kW * contractPrice_eurpkWpyr
         }
+
+    internal fun withVat(vat_fr: Double): ConnectionCostBasis = copy(
+        contractFixedAmount_eurpyr = contractFixedAmount_eurpyr?.let { it * (1 + vat_fr) },
+        contractPrice_eurpkWpyr = contractPrice_eurpkWpyr?.let { it * (1 + vat_fr) },
+        transportPrice_eurpkWh = transportPrice_eurpkWh?.let { it * (1 + vat_fr) },
+        peakPrice_eurpkWpmonth = peakPrice_eurpkWpmonth?.let { it * (1 + vat_fr) },
+    )
 }
 
+/** The amounts are sent without btw. The variant with btw is worked out here from the rate. */
 @JsExport
 @Serializable
 data class ConnectionCosts(
@@ -1009,7 +1022,19 @@ data class ConnectionCosts(
     val basis: ConnectionCostBasis = ConnectionCostBasis(),
     val smallConnectionCount: Int? = null,
     val smallConnections_eur: Double? = null,
+    val vat_fr: Double = 0.0,
 ) {
+    fun variant(vat: EnergyCostVat): ConnectionCosts =
+        if (vat == EnergyCostVat.INCLUDING_VAT) {
+            copy(
+                parts = parts.map { it.withVat(vat_fr) }.toTypedArray(),
+                basis = basis.withVat(vat_fr),
+                smallConnections_eur = smallConnections_eur?.let { it * (1 + vat_fr) },
+            )
+        } else {
+            this
+        }
+
     /** All cost parts together, and the same for the current situation when every part has one. */
     val total: ComparedAmount
         get() {
@@ -1034,15 +1059,18 @@ data class TotalCosts(
     val addedMaintenancePerYear_eurpyr: Double? = null,
     val energyVat_eurpyr: Double? = null,
     val capexMaintenanceVat_eurpyr: Double? = null,
+    val connectionVat_eurpyr: Double? = null,
 ) {
     fun variant(vat: EnergyCostVat): TotalCosts =
         if (vat == EnergyCostVat.INCLUDING_VAT) {
             copy(
                 energy_eurpyr = energy_eurpyr?.let { it + (energyVat_eurpyr ?: 0.0) },
+                connection_eurpyr = connection_eurpyr?.let { it + (connectionVat_eurpyr ?: 0.0) },
                 capexMaintenance_eurpyr = capexMaintenance_eurpyr?.let { it + (capexMaintenanceVat_eurpyr ?: 0.0) },
-                total_eurpyr = total_eurpyr?.let { it + (energyVat_eurpyr ?: 0.0) + (capexMaintenanceVat_eurpyr ?: 0.0) },
+                total_eurpyr = total_eurpyr?.let { it + (energyVat_eurpyr ?: 0.0) + (connectionVat_eurpyr ?: 0.0) + (capexMaintenanceVat_eurpyr ?: 0.0) },
                 energyVat_eurpyr = 0.0,
                 capexMaintenanceVat_eurpyr = 0.0,
+                connectionVat_eurpyr = 0.0,
             )
         } else {
             this
@@ -1076,16 +1104,19 @@ data class TotalCostsOverTime(
     val investmentVat_eur: Double = 0.0,
     val energyVat_eurpyr: Double = 0.0,
     val maintenanceVat_eurpyr: Double = 0.0,
+    val connectionVat_eurpyr: Double = 0.0,
 ) {
     fun variant(vat: EnergyCostVat): TotalCostsOverTime =
         if (vat == EnergyCostVat.INCLUDING_VAT) {
             copy(
                 investment_eur = investment_eur + investmentVat_eur,
                 energy_eurpyr = energy_eurpyr + energyVat_eurpyr,
+                connection_eurpyr = connection_eurpyr?.let { it + connectionVat_eurpyr },
                 maintenance_eurpyr = maintenance_eurpyr + maintenanceVat_eurpyr,
                 investmentVat_eur = 0.0,
                 energyVat_eurpyr = 0.0,
                 maintenanceVat_eurpyr = 0.0,
+                connectionVat_eurpyr = 0.0,
             )
         } else {
             this

@@ -69,6 +69,7 @@ public class J_AVGC_Economic_data {
     private double VAT_CAPEXAndMaintenance_fr;
     // Connection costs
     private I_GridOperatorTariffs gridOperatorTariffs;
+    private double VAT_connectionCosts_fr;
 
     /**
      * Default constructor
@@ -116,6 +117,10 @@ public class J_AVGC_Economic_data {
 
     public void setVAT_CAPEXAndMaintenance_fr(double VAT_CAPEXAndMaintenance_fr) {
         this.VAT_CAPEXAndMaintenance_fr = VAT_CAPEXAndMaintenance_fr;
+    }
+
+    public void setVAT_connectionCosts_fr(double VAT_connectionCosts_fr) {
+        this.VAT_connectionCosts_fr = VAT_connectionCosts_fr;
     }
 
     public double getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers EC, double yearlyECImport_kWh) {
@@ -166,6 +171,10 @@ public class J_AVGC_Economic_data {
 
     public double getVAT_CAPEXAndMaintenance_fr() {
         return VAT_CAPEXAndMaintenance_fr;
+    }
+
+    public double getVAT_connectionCosts_fr() {
+        return VAT_connectionCosts_fr;
     }
 
     public OL_EnergyTaxesBracket getEnergyTaxesBracket_Methane(double yearlyMethaneConsumption_kWh) {

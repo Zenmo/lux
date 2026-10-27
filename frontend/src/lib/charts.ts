@@ -1698,6 +1698,17 @@ export function capexMaintenanceVariant(
     )
 }
 
+export function connectionCostsVariant(
+    connection: ConnectionCosts | undefined | null,
+    view: string | null,
+): ConnectionCosts | undefined {
+    return connection?.variant(
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT,
+    )
+}
+
 export function totalCostsVariant(
     total: TotalCosts | undefined | null,
     view: string | null,

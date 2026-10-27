@@ -86,6 +86,7 @@
         gtoComparisonOption,
         totalCostsOption,
         totalCostsSlices,
+        connectionCostsVariant,
         totalCostsVariant,
         totalCostsOverTimeOption,
         totalCostsOverTimeVariants,
@@ -595,9 +596,9 @@
     let gtoSel = $state(false)
     const gtoShown = $derived(isEnergyHub && gtoSel)
     let compareSel = $state(false)
-    const connectionShown = $derived(
-        gtoShown ? (gcCosts?.connectionGto ?? null) : (gcCosts?.connection ?? null),
-    )
+    const connectionVariant = $derived(connectionCostsVariant(gcCosts?.connection, sel.view) ?? null)
+    const connectionGtoVariant = $derived(connectionCostsVariant(gcCosts?.connectionGto, sel.view) ?? null)
+    const connectionShown = $derived(gtoShown ? connectionGtoVariant : connectionVariant)
     const totalShown = $derived(
         totalCostsVariant(
             gtoShown ? gcCosts?.totalGto : gcCosts?.total,
@@ -633,11 +634,11 @@
         totalRuns.filter((run) => run === currentRun || run === againstRun),
     )
     const withGto_eur = $derived(
-        (gcCosts?.connectionGto?.total.scenario_eur ?? 0)
-            + (gcCosts?.connectionGto?.smallConnections_eur ?? 0),
+        (connectionGtoVariant?.total.scenario_eur ?? 0)
+            + (connectionGtoVariant?.smallConnections_eur ?? 0),
     )
     const withoutGto_eur = $derived(
-        gcCosts?.connection?.total.scenario_eur ?? 0,
+        connectionVariant?.total.scenario_eur ?? 0,
     )
 
     // The direction of the group contract the view picked.
@@ -2749,9 +2750,9 @@
                                     build={() =>
                                         gtoShown
                                             ? gtoComparisonOption(
-                                                  gcCosts?.connectionGto,
-                                                  gcCosts?.connectionGto?.smallConnections_eur ?? 0,
-                                                  gcCosts?.connection,
+                                                  connectionGtoVariant,
+                                                  connectionGtoVariant?.smallConnections_eur ?? 0,
+                                                  connectionVariant,
                                               )
                                             : connectionCostsOption(connectionShown)}
                                     height={chartH("connectionCosts")}
