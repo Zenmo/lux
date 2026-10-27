@@ -270,10 +270,14 @@ export function fitYUnits<T>(option: T): T {
     if (!moved) {
         return option
     }
+    const alongLeft = (legend: Record<string, unknown>) =>
+        legend.left === grid.left ? { ...legend, left: nextGrid.left } : legend
+    const legend = opt.legend as Record<string, unknown> | Record<string, unknown>[] | undefined
     return {
         ...opt,
         grid: nextGrid,
         yAxis: single ? nextAxes[0] : nextAxes,
+        ...(legend == null ? {} : { legend: Array.isArray(legend) ? legend.map(alongLeft) : alongLeft(legend) }),
     } as unknown as T
 }
 
@@ -1793,6 +1797,9 @@ export function capexMaintenanceOption(
     cumulativeCosts_eur: readonly number[],
 ) {
     const lastYear = Math.max(0, yearlyCosts_eur.length - 1)
+    const yearTicks = Array.from({ length: lastYear + 1 }, (_, year) => year)
+    const barShare = 0.7
+    const edgeRoom = (1 - barShare) / 2
     const perYear = (values: readonly number[]) =>
         values.map((value, year) => [year, Math.round(value)])
     const costColor = cssVar("--dv-cat-4")
@@ -1806,7 +1813,7 @@ export function capexMaintenanceOption(
             type: "bar",
             data: perYear(yearlyCosts_eur),
             itemStyle: { color: costColor },
-            barMaxWidth: 14,
+            barWidth: `${barShare * 100}%`,
         },
         {
             name: t("chart.capex.costsAddedUp"),
@@ -1820,9 +1827,15 @@ export function capexMaintenanceOption(
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(64), right: 16, top: 44, bottom: 40 },
+        grid: { left: withNameRoom(64), right: 16, top: 16, bottom: 68, outerBoundsMode: "none" },
         legend: {
-            top: 0,
+            bottom: 0,
+            left: withNameRoom(64),
+            padding: [5, 5, 5, 0],
+            data: [
+                { name: t("chart.capex.costsPerYear") },
+                { name: t("chart.capex.costsAddedUp"), icon: "path://M0,0M0,6H25V8H0ZM25,14" },
+            ],
             textStyle: { color: faint, fontSize: chartFontSize() },
         },
         tooltip: {
@@ -1833,8 +1846,8 @@ export function capexMaintenanceOption(
         // first and the last bar whole.
         xAxis: {
             type: "value",
-            min: -1,
-            max: lastYear + 1,
+            min: -edgeRoom,
+            max: lastYear + edgeRoom,
             interval: 1,
             name: t("common.year"),
             nameLocation: "middle",
@@ -1842,9 +1855,11 @@ export function capexMaintenanceOption(
             nameTextStyle: { color: faint, fontSize: chartFontSize() },
             ...axisBase(),
             splitLine: { show: false },
+            axisTick: { customValues: yearTicks },
             axisLabel: {
                 color: faint,
                 fontSize: chartFontSize(),
+                customValues: yearTicks.filter((year) => year % 5 === 0),
                 formatter: (year: number) =>
                     year >= 0 && year <= lastYear && year % 5 === 0
                         ? String(year)
@@ -1934,8 +1949,9 @@ export function capexMaintenancePiesOption(
         textAlign: "center",
         textStyle: {
             color: cssVar("--lux-text"),
+            fontFamily: cssVar("--lux-font-heading"),
             fontSize: chartFontSize(),
-            fontWeight: 600,
+            fontWeight: "normal",
         },
     })
     return {
