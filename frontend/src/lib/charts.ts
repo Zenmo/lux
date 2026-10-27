@@ -2122,8 +2122,15 @@ export function totalCostsLineStyle(run: TotalCostsOverTime) {
     return run.run.name === "CURRENT" ? TOTAL_COSTS_LINE_STYLE.current : TOTAL_COSTS_LINE_STYLE.compared
 }
 
+const TOTAL_COSTS_RUN_LABEL: Record<CostRun["name"], LabelKey> = {
+    ORIGINAL: "chart.totalCosts.run.ORIGINAL",
+    PREVIOUS: "chart.totalCosts.run.PREVIOUS",
+    CURRENT: "chart.totalCosts.run.CURRENT",
+    CURRENT_WITH_GTO: "chart.totalCosts.run.CURRENT_WITH_GTO",
+}
+
 export function totalCostsRunName(run: CostRun["name"]): string {
-    return t(`chart.totalCosts.run.${run}`)
+    return t(TOTAL_COSTS_RUN_LABEL[run])
 }
 
 export function totalCostsOverTimeOption(
@@ -2153,6 +2160,11 @@ export function totalCostsOverTimeOption(
                           symbol: "none",
                           lineStyle: { color, type: "dashed", width: 1 },
                           label: {
+                              position: "insideEndTop",
+                              rotate: 0,
+                              align: payback_yr > lastYear / 2 ? "right" : "left",
+                              verticalAlign: "top",
+                              offset: [payback_yr > lastYear / 2 ? -6 : 6, 10],
                               color,
                               fontSize: chartFontSize(),
                               formatter: tf("chart.totalCosts.paybackMark", { years: fmtYears(payback_yr) }),
@@ -2205,8 +2217,7 @@ function fmtYears(years: number): string {
     return years.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
 }
 
-// Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
-export function totalCostsOption(total: TotalCostsData | undefined | null) {
+export function totalCostsSlices(total: TotalCostsData | undefined | null) {
     const totalSafe = total || {}
     const slices: Array<[string, number | null | undefined, string]> = [
         [t("chart.totalCosts.energy"), totalSafe.energy_eurpyr, "--dv-cat-1"],
@@ -2217,13 +2228,20 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
         ],
         [t("results.chartTitle.capexMaintenance"), totalSafe.capexMaintenance_eurpyr, "--dv-cat-4"],
     ]
-    const data = slices
-        .map(([name, value, token]) => ({
-            name,
-            value: value == null ? null : Math.round(value),
-            itemStyle: { color: cssVar(token) },
-        }))
-        .filter((slice) => slice.value != null)
+    const shown = slices
+        .filter(([, value]) => value != null)
+        .map(([name, value, colorVar]) => ({ name, value: Math.round(value as number), colorVar }))
+    const sum = shown.reduce((acc, slice) => acc + slice.value, 0)
+    return shown.map((slice) => ({ ...slice, share_pct: sum === 0 ? null : (slice.value / sum) * 100 }))
+}
+
+// Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
+export function totalCostsOption(total: TotalCostsData | undefined | null) {
+    const data = totalCostsSlices(total).map((slice) => ({
+        name: slice.name,
+        value: slice.value,
+        itemStyle: { color: cssVar(slice.colorVar) },
+    }))
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2251,15 +2269,8 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
                 type: "pie",
                 radius: ["38%", "72%"],
                 center: ["50%", "52%"],
-                label: {
-                    color: cssVar("--lux-text"),
-                    fontSize: chartFontSize(),
-                    formatter: (point: { name?: string; percent?: number }) =>
-                        `${point.name} ${point.percent ?? 0}%`,
-                },
-                labelLine: {
-                    lineStyle: { color: cssVar("--lux-border-strong") },
-                },
+                label: { show: false },
+                labelLine: { show: false },
                 itemStyle: {
                     borderColor: cssVar("--lux-surface"),
                     borderWidth: 1.5,

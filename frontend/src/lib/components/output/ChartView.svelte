@@ -85,6 +85,7 @@
         connectionCostsOption,
         gtoComparisonOption,
         totalCostsOption,
+        totalCostsSlices,
         totalCostsVariant,
         totalCostsOverTimeOption,
         totalCostsOverTimeVariants,
@@ -608,6 +609,11 @@
     )
     type CompareRun = "PREVIOUS" | "ORIGINAL" | "CURRENT_WITH_GTO"
     const COMPARE_ORDER: readonly CompareRun[] = ["PREVIOUS", "ORIGINAL", "CURRENT_WITH_GTO"]
+    const COMPARE_LABEL: Record<CompareRun, LabelKey> = {
+        PREVIOUS: "results.conn.compareWith.PREVIOUS",
+        ORIGINAL: "results.conn.compareWith.ORIGINAL",
+        CURRENT_WITH_GTO: "results.conn.compareWith.CURRENT_WITH_GTO",
+    }
     let compareWith = $state<CompareRun | null>(null)
     const currentRun = $derived(totalRuns.find((run) => run.run.name === "CURRENT"))
     const compareOptions = $derived(
@@ -1311,6 +1317,15 @@
             ]
             return g
         }
+        if (c === "totalCosts" && !compareShown) {
+            g.totalCosts = totalCostsSlices(totalShown).map((slice) => ({
+                label: slice.name,
+                colorVar: slice.colorVar,
+                toggle: slice.name,
+                share: slice.share_pct == null ? "" : `${fmt1(slice.share_pct)} %`,
+            }))
+            return g
+        }
         if (c === "totalCosts") {
             g.totalCosts = comparedRuns.map((run) => {
                 const style = totalCostsLineStyle(run)
@@ -2008,7 +2023,7 @@
                         ariaLabel={t("results.conn.compareWith")}
                         value={compareAgainst}
                         onselect={(v) => (compareWith = v)}
-                        options={compareOptions.map((name) => ({ value: name, label: t(`results.conn.compareWith.${name}`) }))}
+                        options={compareOptions.map((name) => ({ value: name, label: t(COMPARE_LABEL[name]) }))}
                     />
                 </div>
             {/if}
@@ -2752,11 +2767,19 @@
                             </p>
                         {/if}
                         {#if !compareShown}
-                            <ChartPanel
-                                build={() => totalCostsOption(totalShown)}
-                                height={chartH("totalCosts")}
-                                label={`${t("common.totalCosts")} ${scopeId}`}
-                            />
+                            <div class="rc-panelblock">
+                                <ChartPanel
+                                    build={() => totalCostsOption(totalShown)}
+                                    height={chartH("totalCosts")}
+                                    hidden={hiddenSeries}
+                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                />
+                                <ChartLegend
+                                    rows={legendGroups.totalCosts ?? []}
+                                    {hiddenSeries}
+                                    ontoggle={toggleSeries}
+                                />
+                            </div>
                         {:else if comparedRuns.length > 0}
                             <div class="rc-panelblock">
                                 <ChartPanel
