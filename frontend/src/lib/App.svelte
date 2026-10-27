@@ -120,26 +120,23 @@
         buildingOverlays = undefined,
         mapLayers = undefined,
         inputTabs = undefined,
+        datasetIcons = {},
     }: LuxRenderOptions = $props()
 
     initTheme()
     initLang()
     setFavicon()
 
-    // Dataset picker: icon-only (factory/home/region), no visible label and no tooltip. The name lives in a
-    // screen-reader-only span; selection reads via fill/weight/aria-selected, never colour alone.
-    const DATASET_ICONS: Record<string, string> = {
-        Demo_Bedrijventerrein: "factory",
-        Demo_Woonwijk: "home",
-        Demo_Regio: "region",
-    }
+    // Dataset picker: a dataset the project gave a glyph is icon-only, with no visible label and no
+    // tooltip — the name lives in a screen-reader-only span. One without keeps its name. Selection reads
+    // via fill/weight/aria-selected, never colour alone.
     let datasetList = $state<readonly Dataset[]>([])
     const datasets = $derived(
         datasetList.map((entry) => ({
             value: entry.id,
             label: entry.label,
-            icon: DATASET_ICONS[entry.id],
-            hideLabel: !!DATASET_ICONS[entry.id],
+            icon: datasetIcons[entry.id],
+            hideLabel: !!datasetIcons[entry.id],
         })),
     )
     const dims = [
