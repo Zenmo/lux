@@ -1617,8 +1617,8 @@ export const LABELS = {
         en: "The added investment divided by the saving per year: {investment} / {saving} = {years} years.",
     },
     "info.capex.notEarnedBack": {
-        nl: "Er is geen terugverdientijd: de besparing per jaar ({saving}) is niet positief, of het scenario investeert niets extra.",
-        en: "There is no payback time: the saving per year ({saving}) is not positive, or the scenario invests nothing more.",
+        nl: "Er is geen terugverdientijd: de besparing per jaar ({saving}) is niet positief, dus de investering wordt nooit terugverdiend.",
+        en: "There is no payback time: the saving per year ({saving}) is not positive, so the investment is never earned back.",
     },
     "info.capex.returnPerYear": {
         nl: "De besparing per jaar gedeeld door de extra investering: {saving} / {investment}.",
@@ -2361,6 +2361,26 @@ export const LABELS = {
         nl: "Energiekosten",
         en: "Energy costs",
     },
+    "chart.totalCosts.run.ORIGINAL": {
+        nl: "Originele simulatie",
+        en: "Original simulation",
+    },
+    "chart.totalCosts.run.PREVIOUS": {
+        nl: "Vorige simulatie",
+        en: "Previous simulation",
+    },
+    "chart.totalCosts.run.CURRENT": {
+        nl: "Huidige simulatie",
+        en: "Current simulation",
+    },
+    "chart.totalCosts.run.CURRENT_WITH_GTO": {
+        nl: "Huidige simulatie met GTO",
+        en: "Current simulation with GTO",
+    },
+    "chart.totalCosts.paybackMark": {
+        nl: "Terugverdiend na {years} jaar",
+        en: "Earned back after {years} years",
+    },
     "chart.gto.peakIndividual": {
         nl: "Piek individueel",
         en: "Individual peak",
@@ -3041,6 +3061,26 @@ export const LABELS = {
         en: "Connection cost calculation",
     },
     "results.conn.calculation.gto": {
+        nl: "GTO",
+        en: "GTO",
+    },
+    "results.conn.calculation.compare": {
+        nl: "Vergelijk",
+        en: "Compare",
+    },
+    "results.conn.compareWith": {
+        nl: "Vergelijk met:",
+        en: "Compare with:",
+    },
+    "results.conn.compareWith.PREVIOUS": {
+        nl: "Vorige simulatie",
+        en: "Previous simulation",
+    },
+    "results.conn.compareWith.ORIGINAL": {
+        nl: "Huidige situatie",
+        en: "Current situation",
+    },
+    "results.conn.compareWith.CURRENT_WITH_GTO": {
         nl: "GTO",
         en: "GTO",
     },

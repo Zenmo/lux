@@ -218,7 +218,7 @@ public class CapexMaintenanceChartTest {
 
         assertTrue(chart.tickedAssets(ALL_ASSETS).getInvestment().getChange_eur() < 0, "fewer solar panels");
         assertEquals(0.0, payback.getAddedInvestment_eur(), 0.0);
-        assertNull(payback.getPaybackTime_yr());
+        assertEquals(0.0, payback.getPaybackTime_yr(), 0.0);
         assertNull(payback.getReturnPerYear_fr());
         assertNull(payback.getReturnOverLifetime_fr());
         assertEquals(Boolean.TRUE, chart.tickedAssets(ALL_ASSETS).getMaintenancePerYear().getChangeIsFavourable());
@@ -247,7 +247,7 @@ public class CapexMaintenanceChartTest {
         );
         // The total costs count every asset type.
         assertClose(
-                costs.getCapexMaintenance().variant(EnergyCostVat.INCLUDING_VAT).tickedAssets(ALL_ASSETS).getCostsPerYear_eurpyr(),
+                costs.getCapexMaintenance().variant(EnergyCostVat.EXCLUDING_VAT).tickedAssets(ALL_ASSETS).getCostsPerYear_eurpyr(),
                 costs.getTotal().getCapexMaintenance_eurpyr(),
                 "assets in the total costs"
         );
@@ -280,7 +280,7 @@ public class CapexMaintenanceChartTest {
     }
 
     private static CapexMaintenancePayback paybackOf(TotalCostsDto total) {
-        return new TotalCosts(total.getEnergy_eurpyr(), total.getConnection_eurpyr(), total.getCapexMaintenance_eurpyr(), total.getTotal_eurpyr(), total.getSavingOnEnergyAndConnection_eurpyr(), total.getAddedInvestment_eur(), total.getAddedMaintenancePerYear_eurpyr()).getPayback();
+        return new TotalCosts(total.getEnergy_eurpyr(), total.getConnection_eurpyr(), total.getCapexMaintenance_eurpyr(), total.getTotal_eurpyr(), total.getSavingOnEnergyAndConnection_eurpyr(), total.getAddedInvestment_eur(), total.getAddedMaintenancePerYear_eurpyr(), total.getEnergyVat_eurpyr(), total.getCapexMaintenanceVat_eurpyr()).getPayback();
     }
 
     private static CapexMaintenanceAsset assetOf(CapexMaintenance chart, CapexMaintenanceAssetType asset) {

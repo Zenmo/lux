@@ -836,7 +836,9 @@ class CapexMaintenancePayback(
         get() = savingOnEnergyAndConnection_eurpyr - addedMaintenancePerYear_eurpyr
 
     val paybackTime_yr: Double?
-        get() = if (addedInvestment_eur > 0.0 && savingPerYear_eurpyr > 0.0) {
+        get() = if (addedInvestment_eur <= 0.0) {
+            if (savingPerYear_eurpyr >= 0.0) 0.0 else null
+        } else if (savingPerYear_eurpyr > 0.0) {
             (addedInvestment_eur / savingPerYear_eurpyr).finiteOrNull()
         } else {
             null
@@ -1030,13 +1032,79 @@ data class TotalCosts(
     val savingOnEnergyAndConnection_eurpyr: Double? = null,
     val addedInvestment_eur: Double? = null,
     val addedMaintenancePerYear_eurpyr: Double? = null,
+    val energyVat_eurpyr: Double? = null,
+    val capexMaintenanceVat_eurpyr: Double? = null,
 ) {
+    fun variant(vat: EnergyCostVat): TotalCosts =
+        if (vat == EnergyCostVat.INCLUDING_VAT) {
+            copy(
+                energy_eurpyr = energy_eurpyr?.let { it + (energyVat_eurpyr ?: 0.0) },
+                capexMaintenance_eurpyr = capexMaintenance_eurpyr?.let { it + (capexMaintenanceVat_eurpyr ?: 0.0) },
+                total_eurpyr = total_eurpyr?.let { it + (energyVat_eurpyr ?: 0.0) + (capexMaintenanceVat_eurpyr ?: 0.0) },
+                energyVat_eurpyr = 0.0,
+                capexMaintenanceVat_eurpyr = 0.0,
+            )
+        } else {
+            this
+        }
+
     val payback: CapexMaintenancePayback?
         get() = if (savingOnEnergyAndConnection_eurpyr == null || addedInvestment_eur == null || addedMaintenancePerYear_eurpyr == null) {
             null
         } else {
             CapexMaintenancePayback(addedInvestment_eur, addedMaintenancePerYear_eurpyr, savingOnEnergyAndConnection_eurpyr)
         }
+}
+
+@JsExport
+@Serializable
+enum class CostRun {
+    ORIGINAL,
+    PREVIOUS,
+    CURRENT,
+    CURRENT_WITH_GTO,
+}
+
+@JsExport
+@Serializable
+data class TotalCostsOverTime(
+    val run: CostRun,
+    val investment_eur: Double = 0.0,
+    val energy_eurpyr: Double = 0.0,
+    val connection_eurpyr: Double? = null,
+    val maintenance_eurpyr: Double = 0.0,
+    val investmentVat_eur: Double = 0.0,
+    val energyVat_eurpyr: Double = 0.0,
+    val maintenanceVat_eurpyr: Double = 0.0,
+) {
+    fun variant(vat: EnergyCostVat): TotalCostsOverTime =
+        if (vat == EnergyCostVat.INCLUDING_VAT) {
+            copy(
+                investment_eur = investment_eur + investmentVat_eur,
+                energy_eurpyr = energy_eurpyr + energyVat_eurpyr,
+                maintenance_eurpyr = maintenance_eurpyr + maintenanceVat_eurpyr,
+                investmentVat_eur = 0.0,
+                energyVat_eurpyr = 0.0,
+                maintenanceVat_eurpyr = 0.0,
+            )
+        } else {
+            this
+        }
+
+    val costsPerYear_eurpyr: Double
+        get() = energy_eurpyr + (connection_eurpyr ?: 0.0) + maintenance_eurpyr
+
+    val cumulativeCosts_eur: Array<Double>
+        get() = addedUp(costsPerYearOf(YEARS_OF_ALL_ASSETS, investment_eur, costsPerYear_eurpyr))
+
+    fun payback(against: TotalCostsOverTime): CapexMaintenancePayback =
+        CapexMaintenancePayback(
+            investment_eur - against.investment_eur,
+            maintenance_eurpyr - against.maintenance_eurpyr,
+            against.energy_eurpyr + (against.connection_eurpyr ?: 0.0) - energy_eurpyr - (connection_eurpyr ?: 0.0),
+        )
+
+    fun paybackTime_yr(against: TotalCostsOverTime): Double? = payback(against).paybackTime_yr
 }
 
 /**
@@ -1057,6 +1125,7 @@ data class Costs(
     val total: TotalCosts? = null,
     val connectionGto: ConnectionCosts? = null,
     val totalGto: TotalCosts? = null,
+    val totalOverTime: Array<TotalCostsOverTime> = emptyArray(),
 )
 
 /** One grid connection: identity, map/filter attributes, and the six per-scope totals. */

@@ -85,6 +85,11 @@
         connectionCostsOption,
         gtoComparisonOption,
         totalCostsOption,
+        totalCostsVariant,
+        totalCostsOverTimeOption,
+        totalCostsOverTimeVariants,
+        totalCostsRunName,
+        totalCostsLineStyle,
         groupContractOption,
         seriesName,
         drawnYExtent,
@@ -588,11 +593,38 @@
     const isEnergyHub = $derived(data.scope?.energyHub === true)
     let gtoSel = $state(false)
     const gtoShown = $derived(isEnergyHub && gtoSel)
+    let compareSel = $state(false)
     const connectionShown = $derived(
         gtoShown ? (gcCosts?.connectionGto ?? null) : (gcCosts?.connection ?? null),
     )
     const totalShown = $derived(
-        gtoShown ? (gcCosts?.totalGto ?? null) : (gcCosts?.total ?? null),
+        totalCostsVariant(
+            gtoShown ? gcCosts?.totalGto : gcCosts?.total,
+            sel.view,
+        ) ?? null,
+    )
+    const totalRuns = $derived(
+        totalCostsOverTimeVariants(gcCosts?.totalOverTime, sel.view),
+    )
+    type CompareRun = "PREVIOUS" | "ORIGINAL" | "CURRENT_WITH_GTO"
+    const COMPARE_ORDER: readonly CompareRun[] = ["PREVIOUS", "ORIGINAL", "CURRENT_WITH_GTO"]
+    let compareWith = $state<CompareRun | null>(null)
+    const currentRun = $derived(totalRuns.find((run) => run.run.name === "CURRENT"))
+    const compareOptions = $derived(
+        COMPARE_ORDER.filter((name) => totalRuns.some((run) => run.run.name === name)),
+    )
+    const comparable = $derived(currentRun !== undefined && compareOptions.length > 0)
+    const compareShown = $derived(sel.chart === "totalCosts" && compareSel && comparable)
+    const compareAgainst = $derived<CompareRun | undefined>(
+        compareWith && compareOptions.includes(compareWith)
+            ? compareWith
+            : compareOptions.includes("ORIGINAL")
+              ? "ORIGINAL"
+              : compareOptions[0],
+    )
+    const againstRun = $derived(totalRuns.find((run) => run.run.name === compareAgainst))
+    const comparedRuns = $derived(
+        totalRuns.filter((run) => run === currentRun || run === againstRun),
     )
     const withGto_eur = $derived(
         (gcCosts?.connectionGto?.total.scenario_eur ?? 0)
@@ -1020,40 +1052,11 @@
         if (c === "totalCosts" && totalShown) {
             const tc = totalShown
             const perYear = t("results.unit.perYear")
-            const rows: KeyFigureRow[] = [
-                {
-                    label: t("chart.totalCosts.energy"),
-                    value: fmtEur(tc.energy_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("common.gridConnectionCosts"),
-                    value:
-                        tc.connection_eurpyr == null
-                            ? t("results.conn.unknown")
-                            : fmtEur(tc.connection_eurpyr),
-                    unit:
-                        tc.connection_eurpyr == null
-                            ? undefined
-                            : t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("results.chartTitle.capexMaintenance"),
-                    value: fmtEur(tc.capexMaintenance_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("common.totalCosts"),
-                    value: fmtEur(tc.total_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-            ]
-            const payback = tc.payback
-            if (payback) {
+            if (compareShown) {
+                if (!currentRun || !againstRun) {
+                    return []
+                }
+                const payback = compareAgainst === "CURRENT_WITH_GTO" ? againstRun.payback(currentRun) : currentRun.payback(againstRun)
                 // Each figure says behind its info icon which amounts it follows from.
                 const numbers = {
                     investment: fmtEur(payback.addedInvestment_eur),
@@ -1061,7 +1064,7 @@
                     years: fmt1(payback.paybackTime_yr),
                     lifetime: fmt0(payback.years_yr),
                 }
-                rows.push(
+                return [
                     {
                         label: t("results.capex.payback"),
                         value: fmt1(payback.paybackTime_yr),
@@ -1073,12 +1076,14 @@
                             numbers,
                         ),
                         featured: true,
+                        centred: true,
                     },
                     {
                         label: t("results.capex.returnPerYear"),
                         value: fmtPct(payback.returnPerYear_fr),
                         info: tf("info.capex.returnPerYear", numbers),
                         featured: true,
+                        centred: true,
                     },
                     {
                         label: t("results.capex.returnOverLifetime"),
@@ -1096,9 +1101,48 @@
                         unit: perYear,
                         info: t("info.capex.savingPerYear"),
                     },
-                )
+                ]
             }
-            return rows
+            return [
+                {
+                    label: t("chart.totalCosts.energy"),
+                    value: fmtEur(tc.energy_eurpyr),
+                    unit: t("results.unit.perYear"),
+                    featured: true,
+                    compact: true,
+                    centred: true,
+                },
+                {
+                    label: t("common.gridConnectionCosts"),
+                    value:
+                        tc.connection_eurpyr == null
+                            ? t("results.conn.unknown")
+                            : fmtEur(tc.connection_eurpyr),
+                    unit:
+                        tc.connection_eurpyr == null
+                            ? undefined
+                            : t("results.unit.perYear"),
+                    featured: true,
+                    compact: true,
+                    centred: true,
+                },
+                {
+                    label: t("results.chartTitle.capexMaintenance"),
+                    value: fmtEur(tc.capexMaintenance_eurpyr),
+                    unit: t("results.unit.perYear"),
+                    featured: true,
+                    compact: true,
+                    centred: true,
+                },
+                {
+                    label: t("common.totalCosts"),
+                    value: fmtEur(tc.total_eurpyr),
+                    unit: t("results.unit.perYear"),
+                    featured: true,
+                    wide: true,
+                    centred: true,
+                },
+            ]
         }
         return []
     })
@@ -1265,6 +1309,19 @@
                     toggle: netCosts,
                 },
             ]
+            return g
+        }
+        if (c === "totalCosts") {
+            g.totalCosts = comparedRuns.map((run) => {
+                const style = totalCostsLineStyle(run)
+                const name = totalCostsRunName(run.run.name)
+                return {
+                    label: name,
+                    cls: style.lineType === "solid" ? "rc-mark--line" : "rc-mark--dash",
+                    colorVar: style.colorVar,
+                    toggle: name,
+                }
+            })
             return g
         }
         if (c === "co2" && co2Effective === "Totaal") {
@@ -1596,6 +1653,7 @@
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
+        totalCostsOverTime: 0.55,
         heatmap: 0.6,
         gto: 0.5,
     }
@@ -1643,7 +1701,7 @@
         if (growSpec.length) {
             return growSpec
         }
-        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : sel.chart
+        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : compareShown ? "totalCostsOverTime" : sel.chart
         const r = FIXED_R[key]
         return r ? [{ key, r, cap: 0.75 }] : []
     })
@@ -1925,19 +1983,35 @@
            reader passes on the way to the picture — the reading tools included — they are simply seen. What
            the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
            `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
-        {#if (sel.chart === "connectionCosts" || sel.chart === "totalCosts") && isEnergyHub && data.costs?.tariffsAvailable === true}
+        {#if ((sel.chart === "connectionCosts" && isEnergyHub) || (sel.chart === "totalCosts" && (isEnergyHub || comparable))) && data.costs?.tariffsAvailable === true && !scopeDead.has(sel.chart)}
             <div class="rc-scale">
                 <SegmentedControl
                     size="sm"
                     ariaLabel={t("results.conn.calculation")}
-                    value={gtoSel ? "gto" : "default"}
-                    onselect={(v) => (gtoSel = v === "gto")}
+                    value={compareShown ? "compare" : gtoShown ? "gto" : "default"}
+                    onselect={(v) => {
+                        gtoSel = v === "gto"
+                        compareSel = v === "compare"
+                    }}
                     options={[
                         { value: "default", label: t("results.conn.calculation.default") },
-                        { value: "gto", label: t("results.conn.calculation.gto") },
+                        ...(isEnergyHub ? [{ value: "gto", label: t("results.conn.calculation.gto") }] : []),
+                        ...(sel.chart === "totalCosts" && comparable ? [{ value: "compare", label: t("results.conn.calculation.compare") }] : []),
                     ]}
                 />
             </div>
+            {#if compareShown}
+                <div class="rc-scale rc-compare">
+                    <span class="rc-compare__label">{t("results.conn.compareWith")}</span>
+                    <SegmentedControl
+                        size="sm"
+                        ariaLabel={t("results.conn.compareWith")}
+                        value={compareAgainst}
+                        onselect={(v) => (compareWith = v)}
+                        options={compareOptions.map((name) => ({ value: name, label: t(`results.conn.compareWith.${name}`) }))}
+                    />
+                </div>
+            {/if}
         {/if}
         {#if sel.chart === "capexMaintenance" && data.costs?.capexMaintenance && capexServed.length > 0}
             <button
@@ -2677,11 +2751,29 @@
                                 <span class="rc-strong">{scopeId}</span>
                             </p>
                         {/if}
-                        <ChartPanel
-                            build={() => totalCostsOption(totalShown)}
-                            height={chartH("totalCosts")}
-                            label={`${t("common.totalCosts")} ${scopeId}`}
-                        />
+                        {#if !compareShown}
+                            <ChartPanel
+                                build={() => totalCostsOption(totalShown)}
+                                height={chartH("totalCosts")}
+                                label={`${t("common.totalCosts")} ${scopeId}`}
+                            />
+                        {:else if comparedRuns.length > 0}
+                            <div class="rc-panelblock">
+                                <ChartPanel
+                                    build={() => totalCostsOverTimeOption(comparedRuns, againstRun)}
+                                    height={chartH("totalCostsOverTime")}
+                                    hidden={hiddenSeries}
+                                    {focusSeries}
+                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                />
+                                <ChartLegend
+                                    rows={legendGroups.totalCosts ?? []}
+                                    {hiddenSeries}
+                                    ontoggle={toggleSeries}
+                                    onhover={(name) => (legendHover = name)}
+                                />
+                            </div>
+                        {/if}
                     {/if}
                 {/if}
             </div>
@@ -2866,6 +2958,14 @@
     }
     .rc-scale {
         display: flex;
+    }
+    .rc-compare {
+        align-items: center;
+        gap: var(--lux-space-2);
+    }
+    .rc-compare__label {
+        color: var(--lux-text-faint);
+        font-size: var(--lux-text-xs);
     }
     /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
      Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are

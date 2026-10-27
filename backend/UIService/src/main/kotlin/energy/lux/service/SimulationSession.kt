@@ -358,7 +358,7 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = builder.gcCostsDto(em, rapidRunData, builder.currentSituationOf(gridConnection)),
+            costs = builder.gcCostsDto(em, rapidRunData, builder.currentSituationOf(gridConnection), gridConnection),
         )
     }
 

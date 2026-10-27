@@ -120,6 +120,18 @@ public final class ConnectionCostsChart {
         return chartOf(cumulativeBillOf(bills), currentAmounts, null, null);
     }
 
+    public static ConnectionCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, Function<GridConnection, J_RapidRunData> resultsOf) {
+        I_GridOperatorTariffs tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
+        if (tariffs == null) {
+            return null;
+        }
+        List<Bill> bills = billsOf(energyModel, tariffs, resultsOf(connections, resultsOf));
+        if (bills.isEmpty()) {
+            return null;
+        }
+        return chartOf(cumulativeBillOf(bills), null, null, null);
+    }
+
     private static Bill cumulativeBillOf(List<Bill> bills) {
         Map<ConnectionCostPart, double[]> monthly_eur = new EnumMap<>(ConnectionCostPart.class);
         for (ConnectionCostPart part : ConnectionCostPart.values()) {

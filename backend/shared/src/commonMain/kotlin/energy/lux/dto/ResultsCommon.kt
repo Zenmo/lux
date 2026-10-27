@@ -85,6 +85,8 @@ data class TotalCostsDto(
     val savingOnEnergyAndConnection_eurpyr: Double? = null,
     val addedInvestment_eur: Double? = null,
     val addedMaintenancePerYear_eurpyr: Double? = null,
+    val energyVat_eurpyr: Double? = null,
+    val capexMaintenanceVat_eurpyr: Double? = null,
 )
 
 @JsExport
@@ -98,4 +100,5 @@ data class ModelCostsDto(
     val total: TotalCostsDto? = null,
     val connectionGto: ConnectionCosts? = null,
     val totalGto: TotalCostsDto? = null,
+    val totalOverTime: Array<TotalCostsOverTime>? = null,
 )

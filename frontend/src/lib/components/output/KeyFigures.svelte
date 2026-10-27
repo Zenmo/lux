@@ -197,6 +197,9 @@
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }
     }
+    .kengetallen__cards:has(> [data-compact]:nth-child(3) + [data-wide]) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .kengetallen__card[data-wide] {
         grid-column: 1 / -1;
     }

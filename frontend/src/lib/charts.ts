@@ -23,6 +23,8 @@ import type {
     LoadDurationCurvePeriod,
     LoadDurationCurvePeriodGrouped,
     TotalCosts,
+    TotalCostsOverTime,
+    CostRun,
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 import type { ProfilesMember, ProfilesSeries, ProfilesSide } from "lux-shared"
@@ -82,6 +84,7 @@ export interface CostsData {
     total?: TotalCosts | null
     connectionGto?: ConnectionCosts | null
     totalGto?: TotalCosts | null
+    totalOverTime?: readonly TotalCostsOverTime[] | null
 }
 
 // ---- Type scale and font, read from the design tokens -----------------------------------------------------
@@ -1691,6 +1694,28 @@ export function capexMaintenanceVariant(
     )
 }
 
+export function totalCostsVariant(
+    total: TotalCosts | undefined | null,
+    view: string | null,
+): TotalCosts | undefined {
+    return total?.variant(
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT,
+    )
+}
+
+export function totalCostsOverTimeVariants(
+    runs: readonly TotalCostsOverTime[] | undefined | null,
+    view: string | null,
+): TotalCostsOverTime[] {
+    const vat =
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT
+    return (runs ?? []).map((run) => run.variant(vat))
+}
+
 /** The served amounts of the selection: one carrier, or all carriers together for 'Totaal'. */
 export function energyCostAmounts(
     variant: EnergyCostVariant | undefined,
@@ -2088,6 +2113,98 @@ export function gtoComparisonOption(
     }
 }
 
+export const TOTAL_COSTS_LINE_STYLE = {
+    current: { colorVar: "--dv-cat-4", lineType: "solid" },
+    compared: { colorVar: "--dv-cat-1", lineType: "dashed" },
+} as const
+
+export function totalCostsLineStyle(run: TotalCostsOverTime) {
+    return run.run.name === "CURRENT" ? TOTAL_COSTS_LINE_STYLE.current : TOTAL_COSTS_LINE_STYLE.compared
+}
+
+export function totalCostsRunName(run: CostRun["name"]): string {
+    return t(`chart.totalCosts.run.${run}`)
+}
+
+export function totalCostsOverTimeOption(
+    runs: readonly TotalCostsOverTime[],
+    against: TotalCostsOverTime | undefined,
+) {
+    const faint = cssVar("--lux-text-faint")
+    const whole = (value: number) =>
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    const lastYear = Math.max(0, ...runs.map((run) => run.cumulativeCosts_eur.length - 1))
+    const series = runs.map((run) => {
+        const style = totalCostsLineStyle(run)
+        const color = cssVar(style.colorVar)
+        const payback_yr = against && run !== against ? run.paybackTime_yr(against) : null
+        return {
+            name: totalCostsRunName(run.run.name),
+            type: "line",
+            data: run.cumulativeCosts_eur.map((value, year) => [year, Math.round(value)]),
+            showSymbol: false,
+            lineStyle: { width: 2, color, type: style.lineType },
+            itemStyle: { color },
+            markLine:
+                payback_yr == null || payback_yr <= 0 || payback_yr > lastYear
+                    ? undefined
+                    : {
+                          silent: true,
+                          symbol: "none",
+                          lineStyle: { color, type: "dashed", width: 1 },
+                          label: {
+                              color,
+                              fontSize: chartFontSize(),
+                              formatter: tf("chart.totalCosts.paybackMark", { years: fmtYears(payback_yr) }),
+                          },
+                          data: [{ xAxis: payback_yr }],
+                      },
+        }
+    })
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left: withNameRoom(72), right: 24, top: 24, bottom: 40 },
+        legend: { show: false },
+        tooltip: {
+            ...tooltipBase(),
+            valueFormatter: (value: number) => `€ ${whole(value)}`,
+        },
+        xAxis: {
+            type: "value",
+            min: 0,
+            max: lastYear,
+            interval: 1,
+            name: t("common.year"),
+            nameLocation: "middle",
+            nameGap: 24,
+            nameTextStyle: { color: faint, fontSize: chartFontSize() },
+            ...axisBase(),
+            splitLine: { show: false },
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (year: number) => (year % 5 === 0 ? String(year) : ""),
+            },
+        },
+        yAxis: {
+            type: "value",
+            ...yUnit("€", 72),
+            ...axisBase(),
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (value: number) => whole(value),
+            },
+        },
+        series,
+    }
+}
+
+function fmtYears(years: number): string {
+    return years.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
+}
+
 // Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
 export function totalCostsOption(total: TotalCostsData | undefined | null) {
     const totalSafe = total || {}
@@ -2101,10 +2218,10 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
         [t("results.chartTitle.capexMaintenance"), totalSafe.capexMaintenance_eurpyr, "--dv-cat-4"],
     ]
     const data = slices
-        .map(([name, value, token], i) => ({
+        .map(([name, value, token]) => ({
             name,
             value: value == null ? null : Math.round(value),
-            itemStyle: { color: cssVar(token), decal: decal(i) },
+            itemStyle: { color: cssVar(token) },
         }))
         .filter((slice) => slice.value != null)
     return {
