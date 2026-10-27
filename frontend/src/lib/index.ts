@@ -7,6 +7,7 @@ export type {
     ControlEntryExtras,
     ProjectLogo,
     ThemedColor,
+    DatasetIcon,
     Provider,
     OptionContext,
 } from "./render-options"

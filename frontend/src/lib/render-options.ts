@@ -28,6 +28,12 @@ export interface LuxRenderOptions {
      */
     mapLayers?: Provider<readonly MapLayerId[]>
     /**
+     * Which glyph the dataset picker draws for a dataset, keyed by dataset id. The glyph replaces the
+     * dataset's name in the strip — the name stays for screen readers and in the tooltip. A dataset left
+     * out keeps its name.
+     */
+    datasetIcons?: Record<string, DatasetIcon>
+    /**
      * The tabs of controls this project shows in place of the catalog's own. A tab's `id` is the id of
      * the catalog tab it replaces: `electricity`, `warmte` or `mobility`. If the catalog has no tab with
      * that id, that tab is skipped.
@@ -74,6 +80,9 @@ export interface ThemedColor {
     readonly light: string
     readonly dark: string
 }
+
+/** The glyphs the dataset picker can draw — SegmentedControl's own small set. */
+export type DatasetIcon = "factory" | "home" | "region"
 
 /** One project mark in the header. `href`, when given, makes the logo a link */
 export interface ProjectLogo {

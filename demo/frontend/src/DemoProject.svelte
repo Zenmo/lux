@@ -106,6 +106,11 @@
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
+    datasetIcons={{
+        Demo_Bedrijventerrein: "factory",
+        Demo_Woonwijk: "home",
+        Demo_Regio: "region",
+    }}
     chartSelection={chartsFor}
     buildingOverlays={overlaysFor}
     inputTabs={tabsFor}
