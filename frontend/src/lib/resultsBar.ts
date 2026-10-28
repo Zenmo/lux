@@ -52,6 +52,8 @@ export interface DimCtx {
     scopeCarrier: string | null
     /** One metering point, so Profielen has one reading and not two. See `netOnlyScope` in resultsUi.ts. */
     netOnly: boolean
+    energyHub: boolean
+    costRuns: readonly string[]
 }
 
 export interface Opt {
@@ -99,8 +101,21 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
         labelKey: "ehub.nfato.direction.teruglevering",
         icon: "peak-day-low",
     },
-    exclVat: { id: "exclVat", labelKey: "rc.view.exclVat", icon: "vat-excl" },
-    inclVat: { id: "inclVat", labelKey: "rc.view.inclVat", icon: "vat-incl" },
+    costDefault: {
+        id: "costDefault",
+        labelKey: "results.conn.calculation.default",
+        icon: "totalcost",
+    },
+    costWaterfall: {
+        id: "costWaterfall",
+        labelKey: "results.conn.calculation.waterfall",
+        icon: "totals",
+    },
+    costPayback: {
+        id: "costPayback",
+        labelKey: "results.capex.payback",
+        icon: "clock",
+    },
 }
 
 /**
@@ -118,7 +133,20 @@ const PAGE_OPTS: Readonly<Record<string, Opt>> = {
         icon: "consprod",
     },
     imexp: { id: "imexp", labelKey: "rc.view.imexp", icon: "imexp" },
+    tariffDefault: {
+        id: "tariffDefault",
+        labelKey: "results.conn.calculation.default",
+        icon: "connection",
+    },
+    tariffGto: {
+        id: "tariffGto",
+        labelKey: "results.conn.calculation.gto",
+        icon: "merge",
+    },
 }
+
+export const pagesInOwnRow = (chart: string): boolean =>
+    chart === "connectionCosts" || chart === "totalCosts"
 
 export const PERIOD_OPTS: Readonly<Record<string, Opt>> = {
     /**
@@ -269,12 +297,8 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
         // The two directions of a group contract.
         case "gto":
             return optsFromIds(["afname", "teruglevering"], VIEW_OPTS)
-        // The amounts without or with VAT. The chart opens on the first.
-        case "energyCosts":
-        case "connectionCosts":
-        case "capexMaintenance":
         case "totalCosts":
-            return optsFromIds(["exclVat", "inclVat"], VIEW_OPTS)
+            return optsFromIds(["costDefault", "costWaterfall", "costPayback"], VIEW_OPTS)
         default:
             return []
     }
@@ -289,6 +313,11 @@ export function viewsFor(selection: Sel, context: DimCtx): Opt[] {
  * reader asked for. Live now reads like Jaarsimulatie does — the pair, or the net line.
  */
 export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
+    if (pagesInOwnRow(selection.chart)) {
+        return context.energyHub
+            ? optsFromIds(["tariffDefault", "tariffGto"], PAGE_OPTS)
+            : []
+    }
     if (selection.chart !== "profielen") {
         return []
     }
@@ -340,6 +369,16 @@ export interface ViewOpt {
 export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
     const out: ViewOpt[] = []
     const views = viewsFor(selection, context)
+    if (pagesInOwnRow(selection.chart)) {
+        return views.map((view) => ({
+            id: view.id,
+            view: view.id,
+            page: null,
+            labelKeys: [view.labelKey],
+            icon: view.icon,
+            dead: optDead("view", view.id, selection, context),
+        }))
+    }
     if (views.length === 0) {
         for (const page of pagesFor(selection, context)) {
             out.push({
@@ -385,6 +424,9 @@ export function viewOptionsFor(selection: Sel, context: DimCtx): ViewOpt[] {
 
 /** The id `viewOptionsFor` gives to whatever the selection is standing on right now. */
 export function viewOptId(selection: Sel): string | null {
+    if (pagesInOwnRow(selection.chart)) {
+        return selection.view
+    }
     if (selection.view == null) {
         return selection.page
     } // a pages-only chart: the page IS the row
@@ -591,6 +633,10 @@ export function optDead(
 ): boolean {
     if (dimension === "carrier" && streamsEveryCarrier(selection)) {
         return false
+    }
+    if (dimension === "view" && id === "costPayback") {
+        const simulation = selection.page === "tariffGto" ? "CURRENT_WITH_GTO" : "CURRENT"
+        return !(context.costRuns.includes(simulation) && context.costRuns.includes("ORIGINAL"))
     }
     return (
         dimension === "carrier"

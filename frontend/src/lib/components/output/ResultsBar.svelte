@@ -35,6 +35,8 @@
         stateOf,
         chartOptions,
         optDead,
+        pagesFor,
+        pagesInOwnRow,
         viewOptionsFor,
         viewOptId,
     } from "../../resultsBar"
@@ -302,6 +304,22 @@
                     on: here === o.id,
                     dead: o.dead,
                     next: () => pickViewPage(o.view, o.page, committed, ctx),
+                })),
+            })
+        }
+        const pages = pagesInOwnRow(committed.chart) ? pagesFor(committed, ctx) : []
+        if (pages.length > 1) {
+            out.push({
+                key: "page",
+                dim: "view",
+                label: t("results.conn.calculation"),
+                opts: pages.map((o) => ({
+                    id: o.id,
+                    label: optLabel(o),
+                    iconName: o.icon,
+                    on: committed.page === o.id,
+                    dead: false,
+                    next: () => pickPage(o.id, committed, ctx),
                 })),
             })
         }

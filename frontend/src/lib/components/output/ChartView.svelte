@@ -153,6 +153,7 @@
         liveStackOption,
     } from "../../liveProfiles"
     import { LiveStream } from "../../liveStream.svelte"
+    import { vatState } from "../../vat.svelte"
 
     let {
         data,
@@ -551,9 +552,10 @@
             : "ELECTRICITY",
     )
     // The energy costs of the chosen carrier, with or without VAT as the view says.
+    const vatView = $derived(vatState.included ? "inclVat" : "exclVat")
     const energyAmounts = $derived(
         energyCostAmounts(
-            energyCostVariant(data.costs?.energy, sel.view),
+            energyCostVariant(data.costs?.energy, vatView),
             ecEffective,
         ),
     )
@@ -577,7 +579,7 @@
     )
     // The amounts of what is chosen: one asset type, or the ticked asset types together.
     const capexShown = $derived(
-        capexMaintenanceVariant(data.costs?.capexMaintenance, sel.view),
+        capexMaintenanceVariant(data.costs?.capexMaintenance, vatView),
     )
     const capexAmounts = $derived(
         assetEffective === "Totaal"
@@ -593,43 +595,24 @@
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
     const gcCosts = $derived<CostsData | null>(data.costs ?? null)
     const isEnergyHub = $derived(data.scope?.energyHub === true)
-    let gtoSel = $state(false)
-    const gtoShown = $derived(isEnergyHub && gtoSel)
-    let compareSel = $state(false)
-    const connectionVariant = $derived(connectionCostsVariant(gcCosts?.connection, sel.view) ?? null)
-    const connectionGtoVariant = $derived(connectionCostsVariant(gcCosts?.connectionGto, sel.view) ?? null)
+    const gtoShown = $derived(isEnergyHub && sel.page === "tariffGto")
+    const connectionVariant = $derived(connectionCostsVariant(gcCosts?.connection, vatView) ?? null)
+    const connectionGtoVariant = $derived(connectionCostsVariant(gcCosts?.connectionGto, vatView) ?? null)
     const connectionShown = $derived(gtoShown ? connectionGtoVariant : connectionVariant)
     const totalShown = $derived(
         totalCostsVariant(
             gtoShown ? gcCosts?.totalGto : gcCosts?.total,
-            sel.view,
+            vatView,
         ) ?? null,
     )
     const totalRuns = $derived(
-        totalCostsOverTimeVariants(gcCosts?.totalOverTime, sel.view),
+        totalCostsOverTimeVariants(gcCosts?.totalOverTime, vatView),
     )
-    type CompareRun = "PREVIOUS" | "ORIGINAL" | "CURRENT_WITH_GTO"
-    const COMPARE_ORDER: readonly CompareRun[] = ["PREVIOUS", "ORIGINAL", "CURRENT_WITH_GTO"]
-    const COMPARE_LABEL: Record<CompareRun, LabelKey> = {
-        PREVIOUS: "results.conn.compareWith.PREVIOUS",
-        ORIGINAL: "results.conn.compareWith.ORIGINAL",
-        CURRENT_WITH_GTO: "results.conn.compareWith.CURRENT_WITH_GTO",
-    }
-    let compareWith = $state<CompareRun | null>(null)
-    const currentRun = $derived(totalRuns.find((run) => run.run.name === "CURRENT"))
-    const compareOptions = $derived(
-        COMPARE_ORDER.filter((name) => totalRuns.some((run) => run.run.name === name)),
-    )
-    const comparable = $derived(currentRun !== undefined && compareOptions.length > 0)
-    const compareShown = $derived(sel.chart === "totalCosts" && compareSel && comparable)
-    const compareAgainst = $derived<CompareRun | undefined>(
-        compareWith && compareOptions.includes(compareWith)
-            ? compareWith
-            : compareOptions.includes("ORIGINAL")
-              ? "ORIGINAL"
-              : compareOptions[0],
-    )
-    const againstRun = $derived(totalRuns.find((run) => run.run.name === compareAgainst))
+    const currentRun = $derived(totalRuns.find((run) => run.run.name === (gtoShown ? "CURRENT_WITH_GTO" : "CURRENT")))
+    const againstRun = $derived(totalRuns.find((run) => run.run.name === "ORIGINAL"))
+    const comparable = $derived(currentRun !== undefined && againstRun !== undefined)
+    const compareShown = $derived(sel.chart === "totalCosts" && sel.view === "costPayback" && comparable)
+    const waterfallShown = $derived(sel.chart === "totalCosts" && sel.view === "costWaterfall")
     const comparedRuns = $derived(
         totalRuns.filter((run) => run === currentRun || run === againstRun),
     )
@@ -1063,7 +1046,7 @@
                 if (!currentRun || !againstRun) {
                     return []
                 }
-                const payback = compareAgainst === "CURRENT_WITH_GTO" ? againstRun.payback(currentRun) : currentRun.payback(againstRun)
+                const payback = currentRun.payback(againstRun)
                 // Each figure says behind its info icon which amounts it follows from.
                 const numbers = {
                     investment: fmtEur(payback.addedInvestment_eur),
@@ -1941,6 +1924,7 @@
     const canExport = $derived(!liveProfile)
 
     let toolsWidth = $state(0)
+    const canSwitchVat = $derived(sel.chart === "energyCosts" || sel.chart === "connectionCosts" || sel.chart === "capexMaintenance" || sel.chart === "totalCosts")
     const hasTools = $derived(
         canLockY
             || canSwitchYearResolution
@@ -1992,6 +1976,20 @@
                     </span>
                 {/if}
             </span>
+            {#if canSwitchVat}
+                <div class="rc-vat" data-testid="vat-toggle">
+                    <SegmentedControl
+                        size="sm"
+                        ariaLabel={t("rc.vat")}
+                        value={vatState.included ? "incl" : "excl"}
+                        onselect={(v) => (vatState.included = v === "incl")}
+                        options={[
+                            { value: "excl", label: t("rc.view.exclVat") },
+                            { value: "incl", label: t("rc.view.inclVat") },
+                        ]}
+                    />
+                </div>
+            {/if}
         </header>
 
         <!-- THE KENGETALLEN, FIRST THING UNDER THE TITLE (issue #218). They used to close the card, below the
@@ -1999,36 +1997,6 @@
            reader passes on the way to the picture — the reading tools included — they are simply seen. What
            the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
            `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
-        {#if ((sel.chart === "connectionCosts" && isEnergyHub) || (sel.chart === "totalCosts" && (isEnergyHub || comparable))) && data.costs?.tariffsAvailable === true && !scopeDead.has(sel.chart)}
-            <div class="rc-scale">
-                <SegmentedControl
-                    size="sm"
-                    ariaLabel={t("results.conn.calculation")}
-                    value={compareShown ? "compare" : gtoShown ? "gto" : "default"}
-                    onselect={(v) => {
-                        gtoSel = v === "gto"
-                        compareSel = v === "compare"
-                    }}
-                    options={[
-                        { value: "default", label: t("results.conn.calculation.default") },
-                        ...(isEnergyHub ? [{ value: "gto", label: t("results.conn.calculation.gto") }] : []),
-                        ...(sel.chart === "totalCosts" && comparable ? [{ value: "compare", label: t("results.conn.calculation.compare") }] : []),
-                    ]}
-                />
-            </div>
-            {#if compareShown}
-                <div class="rc-scale rc-compare">
-                    <span class="rc-compare__label">{t("results.conn.compareWith")}</span>
-                    <SegmentedControl
-                        size="sm"
-                        ariaLabel={t("results.conn.compareWith")}
-                        value={compareAgainst}
-                        onselect={(v) => (compareWith = v)}
-                        options={compareOptions.map((name) => ({ value: name, label: t(COMPARE_LABEL[name]) }))}
-                    />
-                </div>
-            {/if}
-        {/if}
         {#if sel.chart === "capexMaintenance" && data.costs?.capexMaintenance && capexServed.length > 0}
             <button
                 type="button"
@@ -2684,10 +2652,7 @@
                         {:else if capexAmounts}
                             <ChartPanel
                                 build={() =>
-                                    capexMaintenanceOption(
-                                        capexAmounts.yearlyCosts_eur,
-                                        capexAmounts.cumulativeCosts_eur,
-                                    )}
+                                    capexMaintenanceOption(capexAmounts.cumulativeCosts_eur)}
                                 height={chartH("capexMaintenance")}
                                 label={`${t("results.chartTitle.capexMaintenance")} ${assetEffective}`}
                             />
@@ -2767,7 +2732,16 @@
                                 <span class="rc-strong">{scopeId}</span>
                             </p>
                         {/if}
-                        {#if !compareShown}
+                        {#if waterfallShown}
+                            <div class="rc-empty" data-testid="total-waterfall-empty">
+                                <p class="rc-empty__title">
+                                    {t("results.conn.calculation.waterfall")}
+                                </p>
+                                <p class="rc-empty__note">
+                                    {t("results.conn.waterfallEmpty")}
+                                </p>
+                            </div>
+                        {:else if !compareShown}
                             <div class="rc-panelblock">
                                 <ChartPanel
                                     build={() => totalCostsOption(totalShown)}
@@ -2929,6 +2903,11 @@
         color: var(--lux-accent);
         border-color: var(--lux-accent-border);
     }
+    .rc-vat {
+        flex: none;
+        margin-left: auto;
+        display: flex;
+    }
 
     /* The frame the reading tools are pinned to: everything below the chart title, tools and graphs together. */
     .rc-canvas {
@@ -2982,14 +2961,6 @@
     }
     .rc-scale {
         display: flex;
-    }
-    .rc-compare {
-        align-items: center;
-        gap: var(--lux-space-2);
-    }
-    .rc-compare__label {
-        color: var(--lux-text-faint);
-        font-size: var(--lux-text-xs);
     }
     /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
      Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are

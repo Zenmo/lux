@@ -116,5 +116,7 @@ export function ctxOf(
         },
         scopeCarrier: data.scope?.carrier ?? null,
         netOnly: netOnlyScope(data),
+        energyHub: data.scope?.energyHub === true,
+        costRuns: (data.costs?.totalOverTime ?? []).map((run) => run.run.name),
     }
 }

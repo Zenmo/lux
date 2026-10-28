@@ -2331,6 +2331,10 @@ export const LABELS = {
         nl: "Kosten opgeteld",
         en: "Costs added up",
     },
+    "chart.capex.totalOverLifetime": {
+        nl: "Totaal over de levensduur",
+        en: "Total over the lifetime",
+    },
     "chart.capex.investmentTooltip": {
         nl: "{name}: € {value} ({pct}%)",
         en: "{name}: € {value} ({pct}%)",
@@ -2362,20 +2366,20 @@ export const LABELS = {
         en: "Energy costs",
     },
     "chart.totalCosts.run.ORIGINAL": {
-        nl: "Originele simulatie",
-        en: "Original simulation",
+        nl: "Huidige situatie",
+        en: "Current situation",
     },
     "chart.totalCosts.run.PREVIOUS": {
         nl: "Vorige simulatie",
         en: "Previous simulation",
     },
     "chart.totalCosts.run.CURRENT": {
-        nl: "Huidige simulatie",
-        en: "Current simulation",
+        nl: "Simulatie",
+        en: "Simulation",
     },
     "chart.totalCosts.run.CURRENT_WITH_GTO": {
-        nl: "Huidige simulatie met GTO",
-        en: "Current simulation with GTO",
+        nl: "Simulatie met GTO",
+        en: "Simulation with GTO",
     },
     "chart.totalCosts.paybackMark": {
         nl: "Terugverdiend na {years} jaar",
@@ -3063,6 +3067,14 @@ export const LABELS = {
     "results.conn.calculation.gto": {
         nl: "GTO",
         en: "GTO",
+    },
+    "results.conn.calculation.waterfall": {
+        nl: "Waterfall",
+        en: "Waterfall",
+    },
+    "results.conn.waterfallEmpty": {
+        nl: "Nog niet beschikbaar",
+        en: "Not available yet",
     },
     "results.conn.calculation.compare": {
         nl: "Vergelijk",
@@ -4568,6 +4580,10 @@ export const LABELS = {
     "rc.view.pie": {
         nl: "Verdeling",
         en: "Distribution",
+    },
+    "rc.vat": {
+        nl: "Btw",
+        en: "VAT",
     },
     "rc.view.exclVat": {
         nl: "Excl. btw",

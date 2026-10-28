@@ -1803,37 +1803,50 @@ export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
  * The costs of the assets year by year: the investment at the start and the costs of each year after it
  * (bars), and all of it added up (line).
  */
-export function capexMaintenanceOption(
-    yearlyCosts_eur: readonly number[],
-    cumulativeCosts_eur: readonly number[],
-) {
-    const lastYear = Math.max(0, yearlyCosts_eur.length - 1)
+export function capexMaintenanceOption(cumulativeCosts_eur: readonly number[]) {
+    const lastYear = Math.max(0, cumulativeCosts_eur.length - 1)
+    const totalAt = lastYear + 1
     const yearTicks = Array.from({ length: lastYear + 1 }, (_, year) => year)
+    const positions = Array.from({ length: totalAt + 1 }, (_, x) => x)
     const barShare = 0.7
     const edgeRoom = (1 - barShare) / 2
-    const perYear = (values: readonly number[]) =>
-        values.map((value, year) => [year, Math.round(value)])
-    const costColor = cssVar("--dv-cat-4")
-    const addedUpColor = cssVar("--dv-net")
+    const cumulative = (year: number) => Math.round(cumulativeCosts_eur[year] ?? 0)
+    const step = (year: number) => cumulative(year) - cumulative(year - 1)
+    const investment = cumulative(0)
+    const total = cumulative(lastYear)
     const faint = cssVar("--lux-text-faint")
+    const fontSize = chartFontSize()
     const whole = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    const investmentName = t("results.capex.investment")
+    const maintenanceName = t("results.capex.maintenancePerYear")
+    const totalName = t("chart.capex.totalOverLifetime")
+    const at = (value: (x: number) => number | null) =>
+        positions.map((x) => [x, value(x) ?? "-"])
+    const segment = (name: string, token: string, value: (x: number) => number | null) => ({
+        name,
+        type: "bar",
+        stack: "waterfall",
+        data: at(value),
+        itemStyle: { color: cssVar(token) },
+        barWidth: `${barShare * 100}%`,
+        emphasis: { focus: "series" },
+    })
     const series: Record<string, unknown>[] = [
         {
-            name: t("chart.capex.costsPerYear"),
+            name: "base",
             type: "bar",
-            data: perYear(yearlyCosts_eur),
-            itemStyle: { color: costColor },
+            stack: "waterfall",
+            data: at((x) => (x >= 1 && x <= lastYear ? cumulative(x - 1) : null)),
+            itemStyle: { color: "transparent" },
             barWidth: `${barShare * 100}%`,
+            silent: true,
+            tooltip: { show: false },
+            emphasis: { disabled: true },
         },
-        {
-            name: t("chart.capex.costsAddedUp"),
-            type: "line",
-            data: perYear(cumulativeCosts_eur),
-            showSymbol: false,
-            lineStyle: { width: 2, color: addedUpColor },
-            itemStyle: { color: addedUpColor },
-        },
+        segment(investmentName, "--dv-cat-2", (x) => (x === 0 ? investment : null)),
+        segment(maintenanceName, "--dv-cat-4", (x) => (x >= 1 && x <= lastYear ? step(x) : null)),
+        segment(totalName, "--dv-base", (x) => (x === totalAt ? total : null)),
     ]
     return {
         animation: false,
@@ -1843,22 +1856,30 @@ export function capexMaintenanceOption(
             bottom: 0,
             left: withNameRoom(64),
             padding: [5, 5, 5, 0],
-            data: [
-                { name: t("chart.capex.costsPerYear") },
-                { name: t("chart.capex.costsAddedUp"), icon: "path://M0,0M0,6H25V8H0ZM25,14" },
-            ],
-            textStyle: { color: faint, fontSize: chartFontSize() },
+            itemGap: 20,
+            itemWidth: 12,
+            itemHeight: 12,
+            icon: "rect",
+            data: [{ name: investmentName }, { name: maintenanceName }, { name: totalName }],
+            textStyle: { color: faint, fontSize },
         },
         tooltip: {
             ...tooltipBase(),
-            valueFormatter: (value: number) => `€ ${whole(value)}`,
+            trigger: "item",
+            formatter: (param: { dataIndex: number; seriesName: string; marker: string }) => {
+                const x = param.dataIndex
+                const heading = x === totalAt ? totalName : `${t("common.year")} ${x}`
+                const amount = x === totalAt ? total : x === 0 ? investment : step(x)
+                const addedUp = x >= 1 && x <= lastYear ? `<br/>${t("chart.capex.costsAddedUp")}: € ${whole(cumulative(x))}` : ""
+                return `${heading}<br/>${param.marker}${param.seriesName}: € ${whole(amount)}${addedUp}`
+            },
         },
         // A value axis, so the mark can stand between two years. One year of room on either side keeps the
         // first and the last bar whole.
         xAxis: {
             type: "value",
             min: -edgeRoom,
-            max: lastYear + edgeRoom,
+            max: totalAt + edgeRoom,
             interval: 1,
             name: t("common.year"),
             nameLocation: "middle",
@@ -2141,12 +2162,12 @@ export function gtoComparisonOption(
 }
 
 export const TOTAL_COSTS_LINE_STYLE = {
-    current: { colorVar: "--dv-cat-4", lineType: "solid" },
+    current: { colorVar: "--dv-cat-5", lineType: "solid" },
     compared: { colorVar: "--dv-cat-1", lineType: "dashed" },
 } as const
 
 export function totalCostsLineStyle(run: TotalCostsOverTime) {
-    return run.run.name === "CURRENT" ? TOTAL_COSTS_LINE_STYLE.current : TOTAL_COSTS_LINE_STYLE.compared
+    return run.run.name === "CURRENT" || run.run.name === "CURRENT_WITH_GTO" ? TOTAL_COSTS_LINE_STYLE.current : TOTAL_COSTS_LINE_STYLE.compared
 }
 
 const TOTAL_COSTS_RUN_LABEL: Record<CostRun["name"], LabelKey> = {
@@ -2168,6 +2189,7 @@ export function totalCostsOverTimeOption(
     const whole = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
     const lastYear = Math.max(0, ...runs.map((run) => run.cumulativeCosts_eur.length - 1))
+    const markColor = cssVar("--dv-cat-4")
     const series = runs.map((run) => {
         const style = totalCostsLineStyle(run)
         const color = cssVar(style.colorVar)
@@ -2185,14 +2207,15 @@ export function totalCostsOverTimeOption(
                     : {
                           silent: true,
                           symbol: "none",
-                          lineStyle: { color, type: "dashed", width: 1 },
+                          lineStyle: { color: markColor, type: "dashed", width: 1 },
                           label: {
                               position: "insideEndTop",
                               rotate: 0,
+                              distance: 0,
                               align: payback_yr > lastYear / 2 ? "right" : "left",
                               verticalAlign: "top",
-                              offset: [payback_yr > lastYear / 2 ? -6 : 6, 10],
-                              color,
+                              offset: [payback_yr > lastYear / 2 ? -8 : 8, 10],
+                              color: markColor,
                               fontSize: chartFontSize(),
                               formatter: tf("chart.totalCosts.paybackMark", { years: fmtYears(payback_yr) }),
                           },
