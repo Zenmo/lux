@@ -2331,6 +2331,22 @@ export const LABELS = {
         nl: "CAPEX",
         en: "CAPEX",
     },
+    "chart.totalWaterfall.net": {
+        nl: "Netto totaal",
+        en: "Net total",
+    },
+    "chart.totalWaterfall.netYear": {
+        nl: "Netto dit jaar",
+        en: "Net this year",
+    },
+    "chart.totalWaterfall.netPeriod": {
+        nl: "Netto in deze periode",
+        en: "Net in this period",
+    },
+    "chart.totalWaterfall.replacement": {
+        nl: "waarvan vervanging {asset}",
+        en: "of which replacement {asset}",
+    },
     "chart.capex.totalOverLifetime": {
         nl: "Totaal over de levensduur",
         en: "Total over the lifetime",
@@ -3032,10 +3048,6 @@ export const LABELS = {
         nl: "Let op: voor deze selectie is geen huidige situatie bekend, omdat er bedrijven in zitten waarvan geen data is ontvangen. De grafiek toont alleen het scenario.",
         en: "Note: no current situation is known for this selection, because it holds companies we received no data from. The chart shows the scenario only.",
     },
-    "results.conn.gcLabel": {
-        nl: "Aansluiting:",
-        en: "Grid connection:",
-    },
     "results.conn.physical": {
         nl: "Fysieke aansluiting",
         en: "Physical connection",
@@ -3068,16 +3080,32 @@ export const LABELS = {
         nl: "GTO",
         en: "GTO",
     },
-    "results.totalWaterfall.overLifetime": {
-        nl: "Totale kosten over de maximale levensduur",
-        en: "Total costs over the maximum lifetime",
+    "results.totalWaterfall.totalAfter": {
+        nl: "Totaal na {years} jaar",
+        en: "Total after {years} years",
+    },
+    "results.totalWaterfall.horizon": {
+        nl: "Horizon",
+        en: "Horizon",
+    },
+    "results.totalWaterfall.interval": {
+        nl: "Interval",
+        en: "Interval",
+    },
+    "results.totalWaterfall.years": {
+        nl: "{years} jaar",
+        en: "{years} years",
+    },
+    "results.totalWaterfall.resetTitle": {
+        nl: "Terug naar de langste levensduur ({years} jaar)",
+        en: "Back to the longest lifetime ({years} years)",
     },
     "results.totalWaterfall.perYear": {
         nl: "Totale kosten per jaar",
         en: "Total costs per year",
     },
     "results.conn.calculation.waterfall": {
-        nl: "Waterfall",
+        nl: "Waterval",
         en: "Waterfall",
     },
     "results.conn.calculation.default": {
@@ -4561,6 +4589,10 @@ export const LABELS = {
         nl: "Maandtotalen",
         en: "Monthly totals",
     },
+    "rc.view.overview": {
+        nl: "Overzicht",
+        en: "Overview",
+    },
     "rc.view.pie": {
         nl: "Verdeling",
         en: "Distribution",
@@ -4639,9 +4671,21 @@ export const LABELS = {
         nl: "Aansluiting {name}",
         en: "Connection {name}",
     },
+    "rc.scope.connection.large": {
+        nl: "Grootverbruikaansluiting {name}",
+        en: "Large-scale connection {name}",
+    },
+    "rc.scope.connection.small": {
+        nl: "Kleinverbruikaansluiting {name}",
+        en: "Small-scale connection {name}",
+    },
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",
         en: "Building total over {count} connections",
+    },
+    "rc.scope.selection": {
+        nl: "Een selectie van {count} aansluitingen",
+        en: "A selection of {count} connections",
     },
     /** The results band while it shows the energy hub's own total. */
     "rc.scope.ehub": {

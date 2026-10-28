@@ -254,6 +254,12 @@ export class ScopeState {
             addressesConnection(current) && current.view === "company"
                 ? "company"
                 : "scope"
+        if (current.kind === "gc" && current.highlighted && current.gcId === connectionId) {
+            return
+        }
+        if (current.kind === "buildingAddress" && current.highlighted && current.connIds[current.index - 1] === connectionId) {
+            return
+        }
         if (isBuilding(current) && current.connIds.includes(connectionId)) {
             this.#selection = {
                 ...current,

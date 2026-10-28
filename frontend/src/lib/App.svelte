@@ -1344,15 +1344,17 @@
         }
         const ids = selectionIds
         const label = filterSummary
-        if (ids.length > 1) {
-            commitFilterCoop([...ids], label)
-        } else if (ids.length === 1) {
-            topState.scope.selectKnownConnection(ids[0])
-            dropFilterCoop()
-        } else {
-            topState.scope.clearScopeIfKind("selection")
-            dropFilterCoop()
-        }
+        untrack(() => {
+            if (ids.length > 1) {
+                commitFilterCoop([...ids], label)
+            } else if (ids.length === 1) {
+                topState.scope.selectKnownConnection(ids[0])
+                dropFilterCoop()
+            } else {
+                topState.scope.clearScopeIfKind("selection")
+                dropFilterCoop()
+            }
+        })
     })
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
@@ -2940,6 +2942,8 @@
                         unrun={topState.unrun}
                         hubCoopId={topState.inputTabs.coopId}
                         hubSelecting={resultsOfHubInMaking}
+                        buildingOf={engineBuildingOf}
+                        buildingConns={engineBuildingConns}
                         scenarioName={topState.scenarioNameOf()}
                         onportal={topState.scope.companyAvailable
                             ? topState.scope.openCompanyPortal

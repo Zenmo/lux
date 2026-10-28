@@ -1912,14 +1912,19 @@ export function capexMaintenanceOption(cumulativeCosts_eur: readonly number[]) {
     }
 }
 
-export function totalCostsWaterfall(assets: readonly CapexMaintenanceAsset[], energy_eurpyr: number, connection_eurpyr: number) {
+export const WATERFALL_MAX_YEARS = 50
+
+export function totalCostsWaterfall(assets: readonly CapexMaintenanceAsset[], energy_eurpyr: number, connection_eurpyr: number, horizon_yr: number | null) {
     const lives = assets
         .filter((asset) => asset.lifetime_yr != null && Number.isFinite(asset.lifetime_yr) && asset.lifetime_yr > 0)
-        .map((asset) => ({ investment_eur: asset.investment_eur, maintenance_eurpyr: asset.maintenancePerYear_eurpyr, years: Math.ceil(asset.lifetime_yr as number) }))
-    const lastYear = lives.length > 0 ? Math.max(...lives.map((life) => life.years)) : 20
+        .map((asset) => ({ name: assetName(asset.asset.name), investment_eur: asset.investment_eur, maintenance_eurpyr: asset.maintenancePerYear_eurpyr, years: Math.ceil(asset.lifetime_yr as number) }))
+    const longestYear = Math.min(WATERFALL_MAX_YEARS, lives.length > 0 ? Math.max(...lives.map((life) => life.years)) : 20)
+    const lastYear = horizon_yr ?? longestYear
     const years = Array.from({ length: lastYear + 1 }, (_, year) => year)
+    const replacedIn = (year: number) =>
+        lives.filter((life) => year > 1 && (year - 1) % life.years === 0)
     const capexIn = (year: number) =>
-        lives.reduce((sum, life) => sum + (year === 0 || (year > 1 && (year - 1) % life.years === 0) ? life.investment_eur : 0), 0)
+        year === 0 ? lives.reduce((sum, life) => sum + life.investment_eur, 0) : replacedIn(year).reduce((sum, life) => sum + life.investment_eur, 0)
     const maintenanceIn = (year: number) =>
         year === 0 ? 0 : lives.reduce((sum, life) => sum + life.maintenance_eurpyr, 0)
     const components = [
@@ -1932,16 +1937,26 @@ export function totalCostsWaterfall(assets: readonly CapexMaintenanceAsset[], en
         return { name: component.name, token: component.token, perYear, total: perYear.reduce((sum, value) => sum + value, 0) }
     })
     const yearSum = years.map((year) => components.reduce((sum, component) => sum + component.perYear[year], 0))
-    const before = years.map((year) => yearSum.slice(0, year).reduce((sum, value) => sum + value, 0))
     const total_eur = yearSum.reduce((sum, value) => sum + value, 0)
-    return { lastYear, years, components, yearSum, before, total_eur, perYear_eurpyr: total_eur / lastYear }
+    const replacements = years.map((year) => replacedIn(year).map((life) => ({ name: life.name, investment_eur: Math.round(life.investment_eur) })))
+    return { longestYear, lastYear, components, yearSum, total_eur, replacements }
 }
 
-export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCostsWaterfall>) {
-    const { lastYear, years, yearSum, before } = waterfall
-    const components = waterfall.components.map((component) => ({ ...component, color: cssVar(component.token) }))
-    const totalAt = lastYear + 1
+export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCostsWaterfall>, step_yr: number) {
+    const { lastYear, yearSum } = waterfall
+    const periods = [
+        { from: 0, to: 0 },
+        ...Array.from({ length: Math.ceil(lastYear / step_yr) }, (_, i) => ({ from: i * step_yr + 1, to: Math.min((i + 1) * step_yr, lastYear) })),
+    ]
+    const sumOver = (values: readonly number[], period: { from: number; to: number }) =>
+        values.slice(period.from, period.to + 1).reduce((sum, value) => sum + value, 0)
+    const components = waterfall.components.map((component) => ({ ...component, color: cssVar(component.token), perPeriod: periods.map((period) => sumOver(component.perYear, period)) }))
+    const periodSum = periods.map((period) => sumOver(yearSum, period))
+    const before = periods.map((_, i) => periodSum.slice(0, i).reduce((sum, value) => sum + value, 0))
+    const lastPeriod = periods.length - 1
+    const totalAt = lastPeriod + 1
     const positions = Array.from({ length: totalAt + 1 }, (_, x) => x)
+    const ticks = positions.slice(0, totalAt)
     const barShare = 0.7
     const edgeRoom = (1 - barShare) / 2
     const faint = cssVar("--lux-text-faint")
@@ -1949,19 +1964,42 @@ export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCost
     const whole = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
     const amountAt = (component: (typeof components)[number], x: number) =>
-        x === totalAt ? component.total : (component.perYear[x] ?? 0)
-    const totalName = t("chart.capex.totalOverLifetime")
+        x === totalAt ? component.total : (component.perPeriod[x] ?? 0)
+    const totalName = tf("results.totalWaterfall.totalAfter", { years: lastYear })
     const at = (value: (x: number) => number) =>
         positions.map((x) => [x, value(x)])
-    const series: Record<string, unknown>[] = [
+    const startAt = (x: number) => (x >= 1 && x <= lastPeriod ? before[x] : 0)
+    const signedSum = (x: number, sign: number) =>
+        components.reduce((sum, component) => sum + (Math.sign(amountAt(component, x)) === sign ? amountAt(component, x) : 0), 0)
+    const highest = Math.max(0, ...positions.map((x) => startAt(x) + signedSum(x, 1)))
+    const lowest = Math.min(0, ...positions.map((x) => startAt(x) + signedSum(x, -1)))
+    const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(1, (highest - lowest) / 5))))
+    const yStep = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((step) => step * 5 >= highest - lowest) ?? 10 * magnitude
+    const labelled = (x: number) => x <= lastPeriod && (step_yr > 1 || periods[x].to % 5 === 0)
+    const periodName = (x: number) =>
+        periods[x].from === periods[x].to ? `${t("common.year")} ${periods[x].to}` : `${t("common.year")} ${periods[x].from}–${periods[x].to}`
+    const replacementLines = (x: number) => {
+        const replaced = new Map<string, number>()
+        for (let year = periods[x].from; year <= periods[x].to; year++) {
+            for (const one of waterfall.replacements[year] ?? []) {
+                replaced.set(one.name, (replaced.get(one.name) ?? 0) + one.investment_eur)
+            }
+        }
+        return [...replaced].map(([name, amount]) => `&nbsp;&nbsp;${tf("chart.totalWaterfall.replacement", { asset: name })}: € ${whole(amount)}`)
+    }
+    const net = waterfall.total_eur
+    const netName = t("chart.totalWaterfall.net")
+    const netColor = cssVar("--dv-net")
+    const stackOf = (stack: string, keep: (value: number) => boolean): Record<string, unknown>[] => [
         {
             name: "base",
             type: "bar",
-            stack: "waterfall",
+            stack,
             stackStrategy: "all",
-            data: at((x) => (x >= 1 && x <= lastYear ? before[x] : 0)),
+            data: at(startAt),
             itemStyle: { color: "transparent" },
             barWidth: `${barShare * 100}%`,
+            barGap: "-100%",
             silent: true,
             tooltip: { show: false },
             emphasis: { disabled: true },
@@ -1969,20 +2007,36 @@ export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCost
         ...components.map((component) => ({
             name: component.name,
             type: "bar",
-            stack: "waterfall",
+            stack,
             stackStrategy: "all",
-            data: at((x) => amountAt(component, x)),
+            data: at((x) => (keep(amountAt(component, x)) ? amountAt(component, x) : 0)),
             itemStyle: { color: component.color },
             barWidth: `${barShare * 100}%`,
-            emphasis: { focus: "series" },
+            barGap: "-100%",
+            emphasis: { focus: "none", itemStyle: { opacity: 0.75 } },
+            legendHoverLink: false,
         })),
+    ]
+    const series: Record<string, unknown>[] = [
+        ...stackOf("costs", (value) => value > 0),
+        ...stackOf("revenue", (value) => value < 0),
+        {
+            name: netName,
+            type: "scatter",
+            data: [[totalAt, net]],
+            symbol: "rect",
+            symbolSize: [18, 3],
+            itemStyle: { color: netColor },
+            emphasis: { disabled: true },
+            z: 3,
+        },
     ]
     const swatch = (color: string) =>
         `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;background:${color}"></span>`
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(64), right: 16, top: 16, bottom: 68, outerBoundsMode: "none" },
+        grid: { left: withNameRoom(64), right: 16, top: 16, bottom: 96, outerBoundsMode: "none" },
         legend: {
             bottom: 0,
             left: withNameRoom(64),
@@ -1991,20 +2045,29 @@ export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCost
             itemWidth: 12,
             itemHeight: 12,
             icon: "rect",
-            data: components.map((component) => ({ name: component.name })),
+            data: [
+                ...components.map((component) => ({ name: component.name })),
+                { name: netName, icon: "path://M0,0M0,6H25V8H0ZM25,14" },
+            ],
             textStyle: { color: faint, fontSize },
         },
         tooltip: {
             ...tooltipBase(),
-            trigger: "item",
-            formatter: (param: { dataIndex: number }) => {
-                const x = param.dataIndex
-                const heading = x === totalAt ? totalName : `${t("common.year")} ${x}`
+            trigger: "axis",
+            axisPointer: { type: "none" },
+            formatter: (params: { axisValue: number }[]) => {
+                const x = Math.min(totalAt, Math.max(0, Math.round(params[0]?.axisValue ?? 0)))
+                const heading = x === totalAt ? totalName : periodName(x)
                 const lines = components
                     .filter((component) => amountAt(component, x) !== 0)
-                    .map((component) => `${swatch(component.color)}${component.name}: € ${whole(amountAt(component, x))}`)
-                const addedUp = x <= lastYear ? [`${t("chart.capex.costsAddedUp")}: € ${whole(before[x] + yearSum[x])}`] : []
-                return [heading, ...lines, ...addedUp].join("<br/>")
+                    .flatMap((component) => [
+                        `${swatch(component.color)}${component.name}: € ${whole(amountAt(component, x))}`,
+                        ...(component === components[0] && x !== totalAt ? replacementLines(x) : []),
+                    ])
+                const netLine = x === totalAt
+                    ? `${swatch(netColor)}${netName}: € ${whole(net)}`
+                    : `${t(periods[x].from === periods[x].to ? "chart.totalWaterfall.netYear" : "chart.totalWaterfall.netPeriod")}: € ${whole(periodSum[x])}`
+                return [heading, ...lines, netLine].join("<br/>")
             },
         },
         xAxis: {
@@ -2018,19 +2081,19 @@ export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCost
             nameTextStyle: { color: faint, fontSize },
             ...axisBase(),
             splitLine: { show: false },
-            axisTick: { customValues: years },
+            axisTick: { customValues: ticks },
             axisLabel: {
                 color: faint,
                 fontSize,
-                customValues: years.filter((year) => year % 5 === 0),
-                formatter: (year: number) =>
-                    year >= 0 && year <= lastYear && year % 5 === 0
-                        ? String(year)
-                        : "",
+                customValues: ticks.filter(labelled),
+                formatter: (x: number) => (x >= 0 && labelled(x) ? String(periods[x].to) : ""),
             },
         },
         yAxis: {
             type: "value",
+            min: Math.floor(lowest / yStep) * yStep,
+            max: Math.max(Math.ceil(highest / yStep) * yStep, Math.floor(lowest / yStep) * yStep + yStep),
+            interval: yStep,
             ...yUnit("€", 64),
             ...axisBase(),
             axisLabel: {

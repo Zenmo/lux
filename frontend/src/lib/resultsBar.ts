@@ -103,13 +103,13 @@ const VIEW_OPTS: Readonly<Record<string, Opt>> = {
     },
     costDefault: {
         id: "costDefault",
-        labelKey: "results.conn.calculation.default",
-        icon: "totalcost",
+        labelKey: "rc.view.overview",
+        icon: "pie",
     },
     costWaterfall: {
         id: "costWaterfall",
         labelKey: "results.conn.calculation.waterfall",
-        icon: "totals",
+        icon: "waterfall",
     },
     costPayback: {
         id: "costPayback",

@@ -140,7 +140,7 @@ sealed interface ResultsScope {
 
     @Serializable
     @SerialName(GC)
-    data class ConnectionScope(val id: String, val name: String? = null) : ResultsScope
+    data class ConnectionScope(val id: String, val name: String? = null, val largeConnection: Boolean? = null) : ResultsScope
 
     /** A building total: the building (pand) id it was built over, and the connections the engine aggregated. */
     @Serializable

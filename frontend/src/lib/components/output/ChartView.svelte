@@ -94,6 +94,7 @@
         totalCostsLineStyle,
         totalCostsWaterfall,
         totalCostsWaterfallOption,
+        WATERFALL_MAX_YEARS,
         groupContractOption,
         seriesName,
         drawnYExtent,
@@ -615,7 +616,17 @@
     const comparable = $derived(currentRun !== undefined && againstRun !== undefined)
     const compareShown = $derived(sel.chart === "totalCosts" && sel.view === "costPayback" && comparable)
     const waterfallShown = $derived(sel.chart === "totalCosts" && sel.view === "costWaterfall")
-    const totalWaterfall = $derived(totalCostsWaterfall(capexShown?.assets ?? [], totalShown?.energy_eurpyr ?? 0, totalShown?.connection_eurpyr ?? 0))
+    let waterfallHorizon = $state<number | null>(null)
+    let waterfallStep = $state(1)
+    const totalWaterfall = $derived(totalCostsWaterfall(capexShown?.assets ?? [], totalShown?.energy_eurpyr ?? 0, totalShown?.connection_eurpyr ?? 0, waterfallHorizon))
+    $effect(() => {
+        void sel.chart
+        void sel.view
+        void scopeKind
+        void scopeId
+        waterfallHorizon = null
+        waterfallStep = 1
+    })
     const comparedRuns = $derived(
         totalRuns.filter((run) => run === currentRun || run === againstRun),
     )
@@ -1048,14 +1059,14 @@
             if (waterfallShown) {
                 return [
                     {
-                        label: t("results.totalWaterfall.overLifetime"),
+                        label: tf("results.totalWaterfall.totalAfter", { years: totalWaterfall.lastYear }),
                         value: fmtEur(totalWaterfall.total_eur),
                         featured: true,
                         centred: true,
                     },
                     {
                         label: t("results.totalWaterfall.perYear"),
-                        value: fmtEur(totalWaterfall.perYear_eurpyr),
+                        value: fmtEur(tc.total_eurpyr),
                         unit: perYear,
                         featured: true,
                         centred: true,
@@ -2723,12 +2734,6 @@
                             </p>
                         {/if}
                     {:else if sel.chart === "connectionCosts"}
-                        {#if scopeKind === "gc"}
-                            <p class="rc-note">
-                                {t("results.conn.gcLabel")}
-                                <span class="rc-strong">{scopeId}</span>
-                            </p>
-                        {/if}
                         {#if isFullYear}
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
@@ -2747,16 +2752,48 @@
                             </div>
                         {/if}
                     {:else}
-                        {#if scopeKind === "gc"}
-                            <p class="rc-note">
-                                {t("results.conn.gcLabel")}
-                                <span class="rc-strong">{scopeId}</span>
-                            </p>
+                        {#if waterfallShown}
+                            <div class="rc-wf">
+                                <div class="rc-wf__field">
+                                    <span class="rc-wf__label">{t("results.totalWaterfall.horizon")}</span>
+                                    <input
+                                        type="range"
+                                        min="1"
+                                        max={WATERFALL_MAX_YEARS}
+                                        step="1"
+                                        value={totalWaterfall.lastYear}
+                                        aria-label={t("results.totalWaterfall.horizon")}
+                                        oninput={(event) => (waterfallHorizon = Number((event.currentTarget as HTMLInputElement).value))}
+                                        data-testid="waterfall-horizon"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="rc-wf__reset"
+                                        style:visibility={waterfallHorizon != null && waterfallHorizon !== totalWaterfall.longestYear ? "visible" : "hidden"}
+                                        title={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
+                                        aria-label={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
+                                        onclick={() => (waterfallHorizon = null)}
+                                    >
+                                        {@html icon("reset", 15)}
+                                    </button>
+                                    <span class="rc-wf__value">{tf("results.totalWaterfall.years", { years: totalWaterfall.lastYear })}</span>
+                                </div>
+                                <span class="rc-wf__field">
+                                    <span class="rc-wf__label">{t("results.totalWaterfall.interval")}</span>
+                                    <SegmentedControl
+                                        size="sm"
+                                        ariaLabel={t("results.totalWaterfall.interval")}
+                                        value={String(waterfallStep)}
+                                        onselect={(v) => (waterfallStep = Number(v))}
+                                        options={[1, 5, 10].map((years) => ({ value: String(years), label: tf("results.totalWaterfall.years", { years }) }))}
+                                    />
+                                </span>
+                            </div>
                         {/if}
                         {#if waterfallShown}
                             <div class="rc-panelblock">
                                 <ChartPanel
-                                    build={() => totalCostsWaterfallOption(totalWaterfall)}
+                                    build={() => totalCostsWaterfallOption(totalWaterfall, waterfallStep)}
                                     height={chartH("totalWaterfall")}
                                     label={`${t("common.totalCosts")} ${scopeId}`}
                                 />
@@ -2928,6 +2965,55 @@
         margin-left: auto;
         display: flex;
     }
+    .rc-wf {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        min-height: 26px;
+    }
+    .rc-canvas:has(> .rc-body > .rc-wf:first-child) > .rc-tools {
+        position: absolute;
+        top: 1px;
+        right: 0;
+        margin-top: 0;
+        z-index: 1;
+    }
+    .rc-canvas:has(> .rc-body > .rc-wf:first-child) > .rc-body > .rc-wf:first-child {
+        padding-right: calc(var(--rc-tools-w, 0px) + 8px);
+    }
+    .rc-wf__field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+    .rc-wf__label {
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-faint);
+    }
+    .rc-wf__field input {
+        width: 140px;
+        accent-color: var(--lux-accent-fill);
+        cursor: pointer;
+    }
+    .rc-wf__value {
+        min-width: 4.5em;
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text);
+        font-variant-numeric: tabular-nums;
+    }
+    .cv .rc-wf__reset {
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        color: var(--lux-text-muted);
+    }
+    .cv .rc-wf__reset:hover {
+        color: var(--lux-accent);
+    }
 
     /* The frame the reading tools are pinned to: everything below the chart title, tools and graphs together. */
     .rc-canvas {
@@ -2985,10 +3071,6 @@
     /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
      Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are
      gone with it. */
-    .rc-strong {
-        color: var(--lux-text);
-        font-variant-numeric: tabular-nums;
-    }
 
     /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
     /* The per-connection split switch. Sits above the first panel heading, indented to the same left edge as the
