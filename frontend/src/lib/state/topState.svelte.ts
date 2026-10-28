@@ -9,19 +9,22 @@ import { SvelteSet } from "svelte/reactivity"
 import { client } from "../client.js"
 import { langState } from "../i18n/lang.svelte.js"
 import { refreshLiveState } from "../map/sunClock.svelte.js"
+import type { ResolvedChartSelection } from "../results.js"
 import { InputTabState, type InputTabView } from "./inputTabs.svelte.js"
+import { ResultsState, type ResultsViewState } from "./results.svelte.js"
 import { ScenarioState, type ScenarioView } from "./scenario.svelte.js"
+import { ScopeState, type ScopeView } from "./scope.svelte.js"
 
 /** Sentinel entry used in the unrun edit set when a scenario preset is picked. */
 const SCENARIO_EDIT = "(scenario)"
 
 /**
  * Temporary bridge hooks to state and actions that still live in App.svelte during this slice.
- * Removed as ResultsState, MapState, and dataset/customGc state move into TopState.
+ * Removed as MapState and dataset/customGc state move into TopState.
  */
 export interface TopStateCallbacks {
     getDataset: () => string
-    onResultsUpdated: (results: ResultsData) => void
+    getChartSelection: () => ResolvedChartSelection
     onGeoUpdated: (geo: GeoResponse) => void
     onRereadCustomGcSettings: () => void
 }
@@ -31,9 +34,12 @@ function formatError(error: unknown): string {
 }
 
 /**
- * Coordinate application state across input controls, scenario selection, and full-year simulation runs.
+ * Coordinate application state across scope selection, results data, input controls,
+ * scenario selection, and full-year simulation runs.
  */
 export class TopState {
+    readonly #results: ResultsState
+    readonly #scope: ScopeState
     #inputTabs = $state(new InputTabState())
     #scenario = $state(new ScenarioState())
 
@@ -59,6 +65,26 @@ export class TopState {
 
     constructor(callbacks: TopStateCallbacks) {
         this.#callbacks = callbacks
+        this.#scope = new ScopeState({
+            getGcRows: () => this.#results.gcRows,
+            onPortalClosed: () => {
+                void this.refreshAfterPortal()
+            },
+        })
+        this.#results = new ResultsState({
+            getDatasetId: () => this.#callbacks.getDataset(),
+            getScope: () => this.#scope.luxScope,
+            getScopeLabel: () => this.#scope.scopeLabel,
+            getChartSelection: () => this.#callbacks.getChartSelection(),
+        })
+    }
+
+    get results(): ResultsViewState {
+        return this.#results
+    }
+
+    get scope(): ScopeView {
+        return this.#scope
     }
 
     get inputTabs(): InputTabView {
@@ -113,6 +139,40 @@ export class TopState {
 
     clearUnrun = (): void => {
         this.#unrunIds.clear()
+    }
+
+    updateAreaResults = (freshResults: ResultsData): void => {
+        this.#results.setAreaData(freshResults)
+    }
+
+    applyDatasetResults = (freshResults: ResultsData): void => {
+        this.#results.applyDatasetResults(freshResults)
+    }
+
+    clearResults = (): void => {
+        this.#results.clearResults()
+    }
+
+    /** Re-read topology and catalog standings when closing the company portal. */
+    refreshAfterPortal = async (): Promise<void> => {
+        const datasetId = this.#callbacks.getDataset()
+        const [freshGeo, freshCatalog] = await Promise.all([
+            client.fetchGeo(datasetId).catch(() => null),
+            client
+                .fetchCatalog(datasetId, this.#inputTabs.coopId)
+                .catch(() => null),
+        ])
+        if (datasetId !== this.#callbacks.getDataset()) {
+            return
+        }
+        if (freshGeo) {
+            this.#callbacks.onGeoUpdated(freshGeo)
+        }
+        if (freshCatalog) {
+            this.applyCatalog(freshCatalog, datasetId, this.#inputTabs.coopId, {
+                preserveStaged: true,
+            })
+        }
     }
 
     /** Re-instantiate both input and scenario state when switching datasets. */
@@ -436,7 +496,7 @@ export class TopState {
         if (datasetId !== this.#callbacks.getDataset()) {
             return
         }
-        this.#callbacks.onResultsUpdated(response)
+        this.updateAreaResults(response)
         const catalogData = await client.fetchCatalog(datasetId, coopId)
         if (datasetId !== this.#callbacks.getDataset()) {
             return
