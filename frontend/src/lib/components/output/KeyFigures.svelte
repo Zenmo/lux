@@ -187,7 +187,8 @@
         grid-template-columns: minmax(0, 1fr);
     }
     @container (min-width: 380px) {
-        .kengetallen__cards[data-count="3"] {
+        .kengetallen__cards[data-count="3"],
+        .kengetallen__cards[data-count="6"] {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
     }
@@ -195,6 +196,9 @@
         .kengetallen__cards[data-count="4"] {
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }
+    }
+    .kengetallen__cards:has(> [data-compact]:nth-child(3) + [data-wide]) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .kengetallen__card[data-wide] {
         grid-column: 1 / -1;

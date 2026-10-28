@@ -19,6 +19,8 @@
         unrun = 0,
         hubCoopId = null,
         hubSelecting = false,
+        buildingOf = new Map(),
+        buildingConns = new Map(),
         onportal = undefined,
     }: {
         results: ResultsViewState
@@ -36,6 +38,8 @@
         hubCoopId?: string | null
         /** True when these results were read while an energy hub was being put together: a group is that hub. */
         hubSelecting?: boolean
+        buildingOf?: ReadonlyMap<string, string>
+        buildingConns?: ReadonlyMap<string, readonly string[]>
         /**
          * Open the company portal. Handed in only when the active scope is a company connection,
          * so the band shows the button only when there is a portal to open.
@@ -59,13 +63,26 @@
         scopeKind === "coop"
             && (hubSelecting || (hubCoopId != null && scopeId === hubCoopId)),
     )
+    const wholeBuilding = $derived.by<boolean>(() => {
+        const members = data.scope?.memberIds ?? []
+        const building = members.length > 0 ? buildingOf.get(members[0]) : undefined
+        const inBuilding = building == null ? undefined : buildingConns.get(building)
+        return inBuilding != null && members.every((id) => buildingOf.get(id) === building) && new Set(members).size === new Set(inBuilding).size
+    })
     const scopeTitle = $derived<string>(
         scopeKind === "gc"
-            ? tf("rc.scope.connection", { name: data.scope?.name || scopeId })
+            ? tf(
+                  data.scope?.largeConnection == null
+                      ? "rc.scope.connection"
+                      : data.scope.largeConnection
+                        ? "rc.scope.connection.large"
+                        : "rc.scope.connection.small",
+                  { name: data.scope?.name || scopeId },
+              )
             : isHubScope
               ? t("rc.scope.ehub")
               : scopeKind === "coop"
-                ? tf("rc.scope.building", { count: String(scopeMembers) })
+                ? tf(wholeBuilding ? "rc.scope.building" : "rc.scope.selection", { count: String(scopeMembers) })
                 : scopeKind === "node"
                   ? tf("rc.scope.node", {
                         type: nodeTypeName(data.scope?.nodeType ?? ""),

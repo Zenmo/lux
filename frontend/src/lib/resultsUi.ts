@@ -22,6 +22,7 @@ export type ScopeView = ResultsData["scope"] & {
     readonly id?: string | null
     /** CONNECTION scope: what to call the connection — its company name, else its address. */
     readonly name?: string | null
+    readonly largeConnection?: boolean | null
     readonly memberIds?: readonly string[]
     readonly nodeType?: string | null
     readonly carrier?: string | null
@@ -116,5 +117,7 @@ export function ctxOf(
         },
         scopeCarrier: data.scope?.carrier ?? null,
         netOnly: netOnlyScope(data),
+        energyHub: data.scope?.energyHub === true,
+        costRuns: (data.costs?.totalOverTime ?? []).map((run) => run.run.name),
     }
 }

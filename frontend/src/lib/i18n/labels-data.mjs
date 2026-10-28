@@ -1617,8 +1617,8 @@ export const LABELS = {
         en: "The added investment divided by the saving per year: {investment} / {saving} = {years} years.",
     },
     "info.capex.notEarnedBack": {
-        nl: "Er is geen terugverdientijd: de besparing per jaar ({saving}) is niet positief, of het scenario investeert niets extra.",
-        en: "There is no payback time: the saving per year ({saving}) is not positive, or the scenario invests nothing more.",
+        nl: "Er is geen terugverdientijd: de besparing per jaar ({saving}) is niet positief, dus de investering wordt nooit terugverdiend.",
+        en: "There is no payback time: the saving per year ({saving}) is not positive, so the investment is never earned back.",
     },
     "info.capex.returnPerYear": {
         nl: "De besparing per jaar gedeeld door de extra investering: {saving} / {investment}.",
@@ -2323,13 +2323,33 @@ export const LABELS = {
         nl: "Netto energiekosten",
         en: "Net energy costs",
     },
-    "chart.capex.costsPerYear": {
-        nl: "Kosten per jaar",
-        en: "Costs per year",
-    },
     "chart.capex.costsAddedUp": {
         nl: "Kosten opgeteld",
         en: "Costs added up",
+    },
+    "chart.totalWaterfall.capex": {
+        nl: "CAPEX",
+        en: "CAPEX",
+    },
+    "chart.totalWaterfall.net": {
+        nl: "Netto totaal",
+        en: "Net total",
+    },
+    "chart.totalWaterfall.netYear": {
+        nl: "Netto dit jaar",
+        en: "Net this year",
+    },
+    "chart.totalWaterfall.netPeriod": {
+        nl: "Netto in deze periode",
+        en: "Net in this period",
+    },
+    "chart.totalWaterfall.replacement": {
+        nl: "waarvan vervanging {asset}",
+        en: "of which replacement {asset}",
+    },
+    "chart.capex.totalOverLifetime": {
+        nl: "Totaal over de levensduur",
+        en: "Total over the lifetime",
     },
     "chart.capex.investmentTooltip": {
         nl: "{name}: € {value} ({pct}%)",
@@ -2360,6 +2380,22 @@ export const LABELS = {
     "chart.totalCosts.energy": {
         nl: "Energiekosten",
         en: "Energy costs",
+    },
+    "chart.totalCosts.run.ORIGINAL": {
+        nl: "Huidige situatie",
+        en: "Current situation",
+    },
+    "chart.totalCosts.run.CURRENT": {
+        nl: "Simulatie",
+        en: "Simulation",
+    },
+    "chart.totalCosts.run.CURRENT_WITH_GTO": {
+        nl: "Simulatie met GTO",
+        en: "Simulation with GTO",
+    },
+    "chart.totalCosts.paybackMark": {
+        nl: "Terugverdiend na {years} jaar",
+        en: "Earned back after {years} years",
     },
     "chart.gto.peakIndividual": {
         nl: "Piek individueel",
@@ -2952,9 +2988,17 @@ export const LABELS = {
         nl: "Voor deze netbeheerder en dit jaar is er geen tariefblad, dus deze grafiek kan niet worden getoond.",
         en: "There is no tariff sheet for this grid operator and year, so this chart cannot be shown.",
     },
-    "results.conn.needGcTitle": {
-        nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting.",
-        en: "This chart is available only for: one grid connection.",
+    "results.conn.needGcOrHubTitle": {
+        nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting of een energiehub.",
+        en: "This chart is available only for: one grid connection or an energy hub.",
+    },
+    "results.conn.noGroupContractTitle": {
+        nl: "Geen groepscontract voor deze energiehub.",
+        en: "No group contract for this energy hub.",
+    },
+    "results.conn.noGroupContractNote": {
+        nl: "Een groepscontract is er alleen voor grootverbruikers. Deze energiehub heeft geen grootverbruikaansluiting.",
+        en: "A group contract is for large connections only. This energy hub has no large connection.",
     },
     "results.conn.noGroupContractTitle": {
         nl: "Geen groepscontract voor deze energiehub.",
@@ -3000,10 +3044,6 @@ export const LABELS = {
         nl: "Let op: voor deze selectie is geen huidige situatie bekend, omdat er bedrijven in zitten waarvan geen data is ontvangen. De grafiek toont alleen het scenario.",
         en: "Note: no current situation is known for this selection, because it holds companies we received no data from. The chart shows the scenario only.",
     },
-    "results.conn.gcLabel": {
-        nl: "Aansluiting:",
-        en: "Grid connection:",
-    },
     "results.conn.physical": {
         nl: "Fysieke aansluiting",
         en: "Physical connection",
@@ -3035,6 +3075,34 @@ export const LABELS = {
     "results.conn.calculation.gto": {
         nl: "GTO",
         en: "GTO",
+    },
+    "results.totalWaterfall.totalAfter": {
+        nl: "Totaal na {years} jaar",
+        en: "Total after {years} years",
+    },
+    "results.totalWaterfall.horizon": {
+        nl: "Horizon",
+        en: "Horizon",
+    },
+    "results.totalWaterfall.interval": {
+        nl: "Interval",
+        en: "Interval",
+    },
+    "results.totalWaterfall.years": {
+        nl: "{years} jaar",
+        en: "{years} years",
+    },
+    "results.totalWaterfall.resetTitle": {
+        nl: "Terug naar de langste levensduur ({years} jaar)",
+        en: "Back to the longest lifetime ({years} years)",
+    },
+    "results.totalWaterfall.perYear": {
+        nl: "Totale kosten per jaar",
+        en: "Total costs per year",
+    },
+    "results.conn.calculation.waterfall": {
+        nl: "Waterval",
+        en: "Waterfall",
     },
     "results.conn.calculation.default": {
         nl: "Standaard",
@@ -4517,9 +4585,17 @@ export const LABELS = {
         nl: "Maandtotalen",
         en: "Monthly totals",
     },
+    "rc.view.overview": {
+        nl: "Overzicht",
+        en: "Overview",
+    },
     "rc.view.pie": {
         nl: "Verdeling",
         en: "Distribution",
+    },
+    "rc.vat": {
+        nl: "Btw",
+        en: "VAT",
     },
     "rc.view.exclVat": {
         nl: "Excl. btw",
@@ -4591,9 +4667,21 @@ export const LABELS = {
         nl: "Aansluiting {name}",
         en: "Connection {name}",
     },
+    "rc.scope.connection.large": {
+        nl: "Grootverbruikaansluiting {name}",
+        en: "Large-scale connection {name}",
+    },
+    "rc.scope.connection.small": {
+        nl: "Kleinverbruikaansluiting {name}",
+        en: "Small-scale connection {name}",
+    },
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",
         en: "Building total over {count} connections",
+    },
+    "rc.scope.selection": {
+        nl: "Een selectie van {count} aansluitingen",
+        en: "A selection of {count} connections",
     },
     /** The results band while it shows the energy hub's own total. */
     "rc.scope.ehub": {

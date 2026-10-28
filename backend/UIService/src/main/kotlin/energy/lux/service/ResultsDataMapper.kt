@@ -121,6 +121,7 @@ object ResultsDataMapper {
             total = dto.total?.let { totalCosts(it) },
             connectionGto = dto.connectionGto,
             totalGto = dto.totalGto?.let { totalCosts(it) },
+            totalOverTime = dto.totalOverTime ?: emptyArray(),
         )
     }
 
@@ -133,5 +134,8 @@ object ResultsDataMapper {
             savingOnEnergyAndConnection_eurpyr = dto.savingOnEnergyAndConnection_eurpyr,
             addedInvestment_eur = dto.addedInvestment_eur,
             addedMaintenancePerYear_eurpyr = dto.addedMaintenancePerYear_eurpyr,
+            energyVat_eurpyr = dto.energyVat_eurpyr,
+            capexMaintenanceVat_eurpyr = dto.capexMaintenanceVat_eurpyr,
+            connectionVat_eurpyr = dto.connectionVat_eurpyr,
         )
 }

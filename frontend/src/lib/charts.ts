@@ -23,6 +23,8 @@ import type {
     LoadDurationCurvePeriod,
     LoadDurationCurvePeriodGrouped,
     TotalCosts,
+    TotalCostsOverTime,
+    CostRun,
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 import type { ProfilesMember, ProfilesSeries, ProfilesSide } from "lux-shared"
@@ -82,6 +84,7 @@ export interface CostsData {
     total?: TotalCosts | null
     connectionGto?: ConnectionCosts | null
     totalGto?: TotalCosts | null
+    totalOverTime?: readonly TotalCostsOverTime[] | null
 }
 
 // ---- Type scale and font, read from the design tokens -----------------------------------------------------
@@ -267,10 +270,14 @@ export function fitYUnits<T>(option: T): T {
     if (!moved) {
         return option
     }
+    const alongLeft = (legend: Record<string, unknown>) =>
+        legend.left === grid.left ? { ...legend, left: nextGrid.left } : legend
+    const legend = opt.legend as Record<string, unknown> | Record<string, unknown>[] | undefined
     return {
         ...opt,
         grid: nextGrid,
         yAxis: single ? nextAxes[0] : nextAxes,
+        ...(legend == null ? {} : { legend: Array.isArray(legend) ? legend.map(alongLeft) : alongLeft(legend) }),
     } as unknown as T
 }
 
@@ -1691,6 +1698,39 @@ export function capexMaintenanceVariant(
     )
 }
 
+export function connectionCostsVariant(
+    connection: ConnectionCosts | undefined | null,
+    view: string | null,
+): ConnectionCosts | undefined {
+    return connection?.variant(
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT,
+    )
+}
+
+export function totalCostsVariant(
+    total: TotalCosts | undefined | null,
+    view: string | null,
+): TotalCosts | undefined {
+    return total?.variant(
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT,
+    )
+}
+
+export function totalCostsOverTimeVariants(
+    runs: readonly TotalCostsOverTime[] | undefined | null,
+    view: string | null,
+): TotalCostsOverTime[] {
+    const vat =
+        view === "inclVat"
+            ? EnergyCostVat.INCLUDING_VAT
+            : EnergyCostVat.EXCLUDING_VAT
+    return (runs ?? []).map((run) => run.variant(vat))
+}
+
 /** The served amounts of the selection: one carrier, or all carriers together for 'Totaal'. */
 export function energyCostAmounts(
     variant: EnergyCostVariant | undefined,
@@ -1763,53 +1803,83 @@ export function energyCostsOption(amounts: EnergyCostAmounts | undefined) {
  * The costs of the assets year by year: the investment at the start and the costs of each year after it
  * (bars), and all of it added up (line).
  */
-export function capexMaintenanceOption(
-    yearlyCosts_eur: readonly number[],
-    cumulativeCosts_eur: readonly number[],
-) {
-    const lastYear = Math.max(0, yearlyCosts_eur.length - 1)
-    const perYear = (values: readonly number[]) =>
-        values.map((value, year) => [year, Math.round(value)])
-    const costColor = cssVar("--dv-cat-4")
-    const addedUpColor = cssVar("--dv-net")
+export function capexMaintenanceOption(cumulativeCosts_eur: readonly number[]) {
+    const lastYear = Math.max(0, cumulativeCosts_eur.length - 1)
+    const totalAt = lastYear + 1
+    const yearTicks = Array.from({ length: lastYear + 1 }, (_, year) => year)
+    const positions = Array.from({ length: totalAt + 1 }, (_, x) => x)
+    const barShare = 0.7
+    const edgeRoom = (1 - barShare) / 2
+    const cumulative = (year: number) => Math.round(cumulativeCosts_eur[year] ?? 0)
+    const step = (year: number) => cumulative(year) - cumulative(year - 1)
+    const investment = cumulative(0)
+    const total = cumulative(lastYear)
     const faint = cssVar("--lux-text-faint")
+    const fontSize = chartFontSize()
     const whole = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    const investmentName = t("results.capex.investment")
+    const maintenanceName = t("results.capex.maintenancePerYear")
+    const totalName = t("chart.capex.totalOverLifetime")
+    const at = (value: (x: number) => number | null) =>
+        positions.map((x) => [x, value(x) ?? "-"])
+    const segment = (name: string, token: string, value: (x: number) => number | null) => ({
+        name,
+        type: "bar",
+        stack: "waterfall",
+        data: at(value),
+        itemStyle: { color: cssVar(token) },
+        barWidth: `${barShare * 100}%`,
+        emphasis: { focus: "series" },
+    })
     const series: Record<string, unknown>[] = [
         {
-            name: t("chart.capex.costsPerYear"),
+            name: "base",
             type: "bar",
-            data: perYear(yearlyCosts_eur),
-            itemStyle: { color: costColor },
-            barMaxWidth: 14,
+            stack: "waterfall",
+            data: at((x) => (x >= 1 && x <= lastYear ? cumulative(x - 1) : null)),
+            itemStyle: { color: "transparent" },
+            barWidth: `${barShare * 100}%`,
+            silent: true,
+            tooltip: { show: false },
+            emphasis: { disabled: true },
         },
-        {
-            name: t("chart.capex.costsAddedUp"),
-            type: "line",
-            data: perYear(cumulativeCosts_eur),
-            showSymbol: false,
-            lineStyle: { width: 2, color: addedUpColor },
-            itemStyle: { color: addedUpColor },
-        },
+        segment(investmentName, "--dv-cat-2", (x) => (x === 0 ? investment : null)),
+        segment(maintenanceName, "--dv-cat-4", (x) => (x >= 1 && x <= lastYear ? step(x) : null)),
+        segment(totalName, "--dv-base", (x) => (x === totalAt ? total : null)),
     ]
     return {
         animation: false,
         textStyle: chartTextStyle(),
-        grid: { left: withNameRoom(64), right: 16, top: 44, bottom: 40 },
+        grid: { left: withNameRoom(64), right: 16, top: 16, bottom: 68, outerBoundsMode: "none" },
         legend: {
-            top: 0,
-            textStyle: { color: faint, fontSize: chartFontSize() },
+            bottom: 0,
+            left: withNameRoom(64),
+            padding: [5, 5, 5, 0],
+            itemGap: 20,
+            itemWidth: 12,
+            itemHeight: 12,
+            icon: "rect",
+            data: [{ name: investmentName }, { name: maintenanceName }, { name: totalName }],
+            textStyle: { color: faint, fontSize },
         },
         tooltip: {
             ...tooltipBase(),
-            valueFormatter: (value: number) => `€ ${whole(value)}`,
+            trigger: "item",
+            formatter: (param: { dataIndex: number; seriesName: string; marker: string }) => {
+                const x = param.dataIndex
+                const heading = x === totalAt ? totalName : `${t("common.year")} ${x}`
+                const amount = x === totalAt ? total : x === 0 ? investment : step(x)
+                const addedUp = x >= 1 && x <= lastYear ? `<br/>${t("chart.capex.costsAddedUp")}: € ${whole(cumulative(x))}` : ""
+                return `${heading}<br/>${param.marker}${param.seriesName}: € ${whole(amount)}${addedUp}`
+            },
         },
         // A value axis, so the mark can stand between two years. One year of room on either side keeps the
         // first and the last bar whole.
         xAxis: {
             type: "value",
-            min: -1,
-            max: lastYear + 1,
+            min: -edgeRoom,
+            max: totalAt + edgeRoom,
             interval: 1,
             name: t("common.year"),
             nameLocation: "middle",
@@ -1817,9 +1887,11 @@ export function capexMaintenanceOption(
             nameTextStyle: { color: faint, fontSize: chartFontSize() },
             ...axisBase(),
             splitLine: { show: false },
+            axisTick: { customValues: yearTicks },
             axisLabel: {
                 color: faint,
                 fontSize: chartFontSize(),
+                customValues: yearTicks.filter((year) => year % 5 === 0),
                 formatter: (year: number) =>
                     year >= 0 && year <= lastYear && year % 5 === 0
                         ? String(year)
@@ -1833,6 +1905,200 @@ export function capexMaintenanceOption(
             axisLabel: {
                 color: faint,
                 fontSize: chartFontSize(),
+                formatter: (value: number) => whole(value),
+            },
+        },
+        series,
+    }
+}
+
+export const WATERFALL_MAX_YEARS = 50
+
+export function totalCostsWaterfall(assets: readonly CapexMaintenanceAsset[], energy_eurpyr: number, connection_eurpyr: number, horizon_yr: number | null) {
+    const lives = assets
+        .filter((asset) => asset.lifetime_yr != null && Number.isFinite(asset.lifetime_yr) && asset.lifetime_yr > 0)
+        .map((asset) => ({ name: assetName(asset.asset.name), investment_eur: asset.investment_eur, maintenance_eurpyr: asset.maintenancePerYear_eurpyr, years: Math.ceil(asset.lifetime_yr as number) }))
+    const longestYear = Math.min(WATERFALL_MAX_YEARS, lives.length > 0 ? Math.max(...lives.map((life) => life.years)) : 20)
+    const lastYear = horizon_yr ?? longestYear
+    const years = Array.from({ length: lastYear + 1 }, (_, year) => year)
+    const replacedIn = (year: number) =>
+        lives.filter((life) => year > 1 && (year - 1) % life.years === 0)
+    const capexIn = (year: number) =>
+        year === 0 ? lives.reduce((sum, life) => sum + life.investment_eur, 0) : replacedIn(year).reduce((sum, life) => sum + life.investment_eur, 0)
+    const maintenanceIn = (year: number) =>
+        year === 0 ? 0 : lives.reduce((sum, life) => sum + life.maintenance_eurpyr, 0)
+    const components = [
+        { name: t("chart.totalWaterfall.capex"), token: "--dv-cat-2", inYear: capexIn },
+        { name: t("results.capex.maintenancePerYear"), token: "--dv-cat-4", inYear: maintenanceIn },
+        { name: t("common.gridConnectionCosts"), token: "--dv-cat-6", inYear: (year: number) => (year === 0 ? 0 : connection_eurpyr) },
+        { name: t("chart.totalCosts.energy"), token: "--dv-cat-1", inYear: (year: number) => (year === 0 ? 0 : energy_eurpyr) },
+    ].map((component) => {
+        const perYear = years.map((year) => Math.round(component.inYear(year)))
+        return { name: component.name, token: component.token, perYear, total: perYear.reduce((sum, value) => sum + value, 0) }
+    })
+    const yearSum = years.map((year) => components.reduce((sum, component) => sum + component.perYear[year], 0))
+    const total_eur = yearSum.reduce((sum, value) => sum + value, 0)
+    const replacements = years.map((year) => replacedIn(year).map((life) => ({ name: life.name, investment_eur: Math.round(life.investment_eur) })))
+    return { longestYear, lastYear, components, yearSum, total_eur, replacements }
+}
+
+export function totalCostsWaterfallOption(waterfall: ReturnType<typeof totalCostsWaterfall>, step_yr: number) {
+    const { lastYear, yearSum } = waterfall
+    const periods = [
+        { from: 0, to: 0 },
+        ...Array.from({ length: Math.ceil(lastYear / step_yr) }, (_, i) => ({ from: i * step_yr + 1, to: Math.min((i + 1) * step_yr, lastYear) })),
+    ]
+    const sumOver = (values: readonly number[], period: { from: number; to: number }) =>
+        values.slice(period.from, period.to + 1).reduce((sum, value) => sum + value, 0)
+    const components = waterfall.components.map((component) => ({ ...component, color: cssVar(component.token), perPeriod: periods.map((period) => sumOver(component.perYear, period)) }))
+    const periodSum = periods.map((period) => sumOver(yearSum, period))
+    const before = periods.map((_, i) => periodSum.slice(0, i).reduce((sum, value) => sum + value, 0))
+    const lastPeriod = periods.length - 1
+    const totalAt = lastPeriod + 1
+    const positions = Array.from({ length: totalAt + 1 }, (_, x) => x)
+    const ticks = positions.slice(0, totalAt)
+    const barShare = 0.7
+    const edgeRoom = (1 - barShare) / 2
+    const faint = cssVar("--lux-text-faint")
+    const fontSize = chartFontSize()
+    const whole = (value: number) =>
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    const amountAt = (component: (typeof components)[number], x: number) =>
+        x === totalAt ? component.total : (component.perPeriod[x] ?? 0)
+    const totalName = tf("results.totalWaterfall.totalAfter", { years: lastYear })
+    const at = (value: (x: number) => number) =>
+        positions.map((x) => [x, value(x)])
+    const startAt = (x: number) => (x >= 1 && x <= lastPeriod ? before[x] : 0)
+    const signedSum = (x: number, sign: number) =>
+        components.reduce((sum, component) => sum + (Math.sign(amountAt(component, x)) === sign ? amountAt(component, x) : 0), 0)
+    const highest = Math.max(0, ...positions.map((x) => startAt(x) + signedSum(x, 1)))
+    const lowest = Math.min(0, ...positions.map((x) => startAt(x) + signedSum(x, -1)))
+    const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(1, (highest - lowest) / 5))))
+    const yStep = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((step) => step * 5 >= highest - lowest) ?? 10 * magnitude
+    const labelled = (x: number) => x <= lastPeriod && (step_yr > 1 || periods[x].to % 5 === 0)
+    const periodName = (x: number) =>
+        periods[x].from === periods[x].to ? `${t("common.year")} ${periods[x].to}` : `${t("common.year")} ${periods[x].from}–${periods[x].to}`
+    const replacementLines = (x: number) => {
+        const replaced = new Map<string, number>()
+        for (let year = periods[x].from; year <= periods[x].to; year++) {
+            for (const one of waterfall.replacements[year] ?? []) {
+                replaced.set(one.name, (replaced.get(one.name) ?? 0) + one.investment_eur)
+            }
+        }
+        return [...replaced].map(([name, amount]) => `&nbsp;&nbsp;${tf("chart.totalWaterfall.replacement", { asset: name })}: € ${whole(amount)}`)
+    }
+    const net = waterfall.total_eur
+    const netName = t("chart.totalWaterfall.net")
+    const netColor = cssVar("--dv-net")
+    const stackOf = (stack: string, keep: (value: number) => boolean): Record<string, unknown>[] => [
+        {
+            name: "base",
+            type: "bar",
+            stack,
+            stackStrategy: "all",
+            data: at(startAt),
+            itemStyle: { color: "transparent" },
+            barWidth: `${barShare * 100}%`,
+            barGap: "-100%",
+            silent: true,
+            tooltip: { show: false },
+            emphasis: { disabled: true },
+        },
+        ...components.map((component) => ({
+            name: component.name,
+            type: "bar",
+            stack,
+            stackStrategy: "all",
+            data: at((x) => (keep(amountAt(component, x)) ? amountAt(component, x) : 0)),
+            itemStyle: { color: component.color },
+            barWidth: `${barShare * 100}%`,
+            barGap: "-100%",
+            emphasis: { focus: "none", itemStyle: { opacity: 0.75 } },
+            legendHoverLink: false,
+        })),
+    ]
+    const series: Record<string, unknown>[] = [
+        ...stackOf("costs", (value) => value > 0),
+        ...stackOf("revenue", (value) => value < 0),
+        {
+            name: netName,
+            type: "scatter",
+            data: [[totalAt, net]],
+            symbol: "rect",
+            symbolSize: [18, 3],
+            itemStyle: { color: netColor },
+            emphasis: { disabled: true },
+            z: 3,
+        },
+    ]
+    const swatch = (color: string) =>
+        `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;background:${color}"></span>`
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left: withNameRoom(64), right: 16, top: 16, bottom: 96, outerBoundsMode: "none" },
+        legend: {
+            bottom: 0,
+            left: withNameRoom(64),
+            padding: [5, 5, 5, 0],
+            itemGap: 20,
+            itemWidth: 12,
+            itemHeight: 12,
+            icon: "rect",
+            data: [
+                ...components.map((component) => ({ name: component.name })),
+                { name: netName, icon: "path://M0,0M0,6H25V8H0ZM25,14" },
+            ],
+            textStyle: { color: faint, fontSize },
+        },
+        tooltip: {
+            ...tooltipBase(),
+            trigger: "axis",
+            axisPointer: { type: "none" },
+            formatter: (params: { axisValue: number }[]) => {
+                const x = Math.min(totalAt, Math.max(0, Math.round(params[0]?.axisValue ?? 0)))
+                const heading = x === totalAt ? totalName : periodName(x)
+                const lines = components
+                    .filter((component) => amountAt(component, x) !== 0)
+                    .flatMap((component) => [
+                        `${swatch(component.color)}${component.name}: € ${whole(amountAt(component, x))}`,
+                        ...(component === components[0] && x !== totalAt ? replacementLines(x) : []),
+                    ])
+                const netLine = x === totalAt
+                    ? `${swatch(netColor)}${netName}: € ${whole(net)}`
+                    : `${t(periods[x].from === periods[x].to ? "chart.totalWaterfall.netYear" : "chart.totalWaterfall.netPeriod")}: € ${whole(periodSum[x])}`
+                return [heading, ...lines, netLine].join("<br/>")
+            },
+        },
+        xAxis: {
+            type: "value",
+            min: -edgeRoom,
+            max: totalAt + edgeRoom,
+            interval: 1,
+            name: t("common.year"),
+            nameLocation: "middle",
+            nameGap: 24,
+            nameTextStyle: { color: faint, fontSize },
+            ...axisBase(),
+            splitLine: { show: false },
+            axisTick: { customValues: ticks },
+            axisLabel: {
+                color: faint,
+                fontSize,
+                customValues: ticks.filter(labelled),
+                formatter: (x: number) => (x >= 0 && labelled(x) ? String(periods[x].to) : ""),
+            },
+        },
+        yAxis: {
+            type: "value",
+            min: Math.floor(lowest / yStep) * yStep,
+            max: Math.max(Math.ceil(highest / yStep) * yStep, Math.floor(lowest / yStep) * yStep + yStep),
+            interval: yStep,
+            ...yUnit("€", 64),
+            ...axisBase(),
+            axisLabel: {
+                color: faint,
+                fontSize,
                 formatter: (value: number) => whole(value),
             },
         },
@@ -1909,8 +2175,9 @@ export function capexMaintenancePiesOption(
         textAlign: "center",
         textStyle: {
             color: cssVar("--lux-text"),
+            fontFamily: cssVar("--lux-font-heading"),
             fontSize: chartFontSize(),
-            fontWeight: 600,
+            fontWeight: "normal",
         },
     })
     return {
@@ -2088,8 +2355,112 @@ export function gtoComparisonOption(
     }
 }
 
-// Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
-export function totalCostsOption(total: TotalCostsData | undefined | null) {
+export const TOTAL_COSTS_LINE_STYLE = {
+    current: { colorVar: "--dv-cat-5", lineType: "solid" },
+    compared: { colorVar: "--dv-cat-1", lineType: "dashed" },
+} as const
+
+export function totalCostsLineStyle(run: TotalCostsOverTime) {
+    return run.run.name === "CURRENT" || run.run.name === "CURRENT_WITH_GTO" ? TOTAL_COSTS_LINE_STYLE.current : TOTAL_COSTS_LINE_STYLE.compared
+}
+
+const TOTAL_COSTS_RUN_LABEL: Record<CostRun["name"], LabelKey> = {
+    ORIGINAL: "chart.totalCosts.run.ORIGINAL",
+    CURRENT: "chart.totalCosts.run.CURRENT",
+    CURRENT_WITH_GTO: "chart.totalCosts.run.CURRENT_WITH_GTO",
+}
+
+export function totalCostsRunName(run: CostRun["name"]): string {
+    return t(TOTAL_COSTS_RUN_LABEL[run])
+}
+
+export function totalCostsOverTimeOption(
+    runs: readonly TotalCostsOverTime[],
+    against: TotalCostsOverTime | undefined,
+) {
+    const faint = cssVar("--lux-text-faint")
+    const whole = (value: number) =>
+        value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
+    const lastYear = Math.max(0, ...runs.map((run) => run.cumulativeCosts_eur.length - 1))
+    const markColor = cssVar("--dv-cat-4")
+    const series = runs.map((run) => {
+        const style = totalCostsLineStyle(run)
+        const color = cssVar(style.colorVar)
+        const payback_yr = against && run !== against ? run.paybackTime_yr(against) : null
+        return {
+            name: totalCostsRunName(run.run.name),
+            type: "line",
+            data: run.cumulativeCosts_eur.map((value, year) => [year, Math.round(value)]),
+            showSymbol: false,
+            lineStyle: { width: 2, color, type: style.lineType },
+            itemStyle: { color },
+            markLine:
+                payback_yr == null || payback_yr <= 0 || payback_yr > lastYear
+                    ? undefined
+                    : {
+                          silent: true,
+                          symbol: "none",
+                          lineStyle: { color: markColor, type: "dashed", width: 1 },
+                          label: {
+                              position: "insideEndTop",
+                              rotate: 0,
+                              distance: 0,
+                              align: payback_yr > lastYear / 2 ? "right" : "left",
+                              verticalAlign: "top",
+                              offset: [payback_yr > lastYear / 2 ? -8 : 8, 10],
+                              color: markColor,
+                              fontSize: chartFontSize(),
+                              formatter: tf("chart.totalCosts.paybackMark", { years: fmtYears(payback_yr) }),
+                          },
+                          data: [{ xAxis: payback_yr }],
+                      },
+        }
+    })
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: { left: withNameRoom(72), right: 24, top: 24, bottom: 40 },
+        legend: { show: false },
+        tooltip: {
+            ...tooltipBase(),
+            valueFormatter: (value: number) => `€ ${whole(value)}`,
+        },
+        xAxis: {
+            type: "value",
+            min: 0,
+            max: lastYear,
+            interval: 1,
+            name: t("common.year"),
+            nameLocation: "middle",
+            nameGap: 24,
+            nameTextStyle: { color: faint, fontSize: chartFontSize() },
+            ...axisBase(),
+            splitLine: { show: false },
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (year: number) => (year % 5 === 0 ? String(year) : ""),
+            },
+        },
+        yAxis: {
+            type: "value",
+            ...yUnit("€", 72),
+            ...axisBase(),
+            axisLabel: {
+                color: faint,
+                fontSize: chartFontSize(),
+                formatter: (value: number) => whole(value),
+            },
+        },
+        series,
+    }
+}
+
+function fmtYears(years: number): string {
+    return years.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
+}
+
+export function totalCostsSlices(total: TotalCostsData | undefined | null) {
     const totalSafe = total || {}
     const slices: Array<[string, number | null | undefined, string]> = [
         [t("chart.totalCosts.energy"), totalSafe.energy_eurpyr, "--dv-cat-1"],
@@ -2100,13 +2471,20 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
         ],
         [t("results.chartTitle.capexMaintenance"), totalSafe.capexMaintenance_eurpyr, "--dv-cat-4"],
     ]
-    const data = slices
-        .map(([name, value, token], i) => ({
-            name,
-            value: value == null ? null : Math.round(value),
-            itemStyle: { color: cssVar(token), decal: decal(i) },
-        }))
-        .filter((slice) => slice.value != null)
+    const shown = slices
+        .filter(([, value]) => value != null)
+        .map(([name, value, colorVar]) => ({ name, value: Math.round(value as number), colorVar }))
+    const sum = shown.reduce((acc, slice) => acc + slice.value, 0)
+    return shown.map((slice) => ({ ...slice, share_pct: sum === 0 ? null : (slice.value / sum) * 100 }))
+}
+
+// Total cost distribution: the three yearly cost categories as a pie, values rounded to whole numbers.
+export function totalCostsOption(total: TotalCostsData | undefined | null) {
+    const data = totalCostsSlices(total).map((slice) => ({
+        name: slice.name,
+        value: slice.value,
+        itemStyle: { color: cssVar(slice.colorVar) },
+    }))
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2134,15 +2512,8 @@ export function totalCostsOption(total: TotalCostsData | undefined | null) {
                 type: "pie",
                 radius: ["38%", "72%"],
                 center: ["50%", "52%"],
-                label: {
-                    color: cssVar("--lux-text"),
-                    fontSize: chartFontSize(),
-                    formatter: (point: { name?: string; percent?: number }) =>
-                        `${point.name} ${point.percent ?? 0}%`,
-                },
-                labelLine: {
-                    lineStyle: { color: cssVar("--lux-border-strong") },
-                },
+                label: { show: false },
+                labelLine: { show: false },
                 itemStyle: {
                     borderColor: cssVar("--lux-surface"),
                     borderWidth: 1.5,

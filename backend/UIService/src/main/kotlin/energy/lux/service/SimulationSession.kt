@@ -8,6 +8,7 @@ import energy.lux.engine.gis.GIS_Building
 import energy.lux.engine.gis.GIS_Object
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
+import energy.lux.engine.optionlists.OL_ConnectionSizeType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.utils.GISUtil
@@ -340,7 +341,7 @@ constructor(
         val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
         ResultsDataMapper.toResultsData(
-            scope = ResultsScope.ConnectionScope(gridConnectionId, gridConnection.displayName),
+            scope = ResultsScope.ConnectionScope(gridConnectionId, gridConnection.displayName, rapidRunData.connectionMetaData?.connectionSizeType?.let { it == OL_ConnectionSizeType.LARGE_CONNECTION }),
             scenarioUUID = scenarioUUID,
             engineVersion = ENGINE_VERSION,
             timeParameters = builder.timeParametersDto(em),
@@ -358,7 +359,7 @@ constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = builder.gcCostsDto(em, rapidRunData, builder.currentSituationOf(gridConnection)),
+            costs = builder.gcCostsDto(em, rapidRunData, builder.currentSituationOf(gridConnection), gridConnection),
         )
     }
 

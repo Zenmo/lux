@@ -85,6 +85,16 @@
         connectionCostsOption,
         gtoComparisonOption,
         totalCostsOption,
+        totalCostsSlices,
+        connectionCostsVariant,
+        totalCostsVariant,
+        totalCostsOverTimeOption,
+        totalCostsOverTimeVariants,
+        totalCostsRunName,
+        totalCostsLineStyle,
+        totalCostsWaterfall,
+        totalCostsWaterfallOption,
+        WATERFALL_MAX_YEARS,
         groupContractOption,
         seriesName,
         drawnYExtent,
@@ -146,6 +156,7 @@
         liveStackOption,
     } from "../../liveProfiles"
     import { LiveStream } from "../../liveStream.svelte"
+    import { vatState } from "../../vat.svelte"
 
     let {
         data,
@@ -544,9 +555,10 @@
             : "ELECTRICITY",
     )
     // The energy costs of the chosen carrier, with or without VAT as the view says.
+    const vatView = $derived(vatState.included ? "inclVat" : "exclVat")
     const energyAmounts = $derived(
         energyCostAmounts(
-            energyCostVariant(data.costs?.energy, sel.view),
+            energyCostVariant(data.costs?.energy, vatView),
             ecEffective,
         ),
     )
@@ -570,7 +582,7 @@
     )
     // The amounts of what is chosen: one asset type, or the ticked asset types together.
     const capexShown = $derived(
-        capexMaintenanceVariant(data.costs?.capexMaintenance, sel.view),
+        capexMaintenanceVariant(data.costs?.capexMaintenance, vatView),
     )
     const capexAmounts = $derived(
         assetEffective === "Totaal"
@@ -586,20 +598,44 @@
     // with a null block means "connection selected, but the engine served no costs" — an honest empty state.
     const gcCosts = $derived<CostsData | null>(data.costs ?? null)
     const isEnergyHub = $derived(data.scope?.energyHub === true)
-    let gtoSel = $state(false)
-    const gtoShown = $derived(isEnergyHub && gtoSel)
-    const connectionShown = $derived(
-        gtoShown ? (gcCosts?.connectionGto ?? null) : (gcCosts?.connection ?? null),
-    )
+    const gtoShown = $derived(isEnergyHub && sel.page === "tariffGto")
+    const connectionVariant = $derived(connectionCostsVariant(gcCosts?.connection, vatView) ?? null)
+    const connectionGtoVariant = $derived(connectionCostsVariant(gcCosts?.connectionGto, vatView) ?? null)
+    const connectionShown = $derived(gtoShown ? connectionGtoVariant : connectionVariant)
     const totalShown = $derived(
-        gtoShown ? (gcCosts?.totalGto ?? null) : (gcCosts?.total ?? null),
+        totalCostsVariant(
+            gtoShown ? gcCosts?.totalGto : gcCosts?.total,
+            vatView,
+        ) ?? null,
+    )
+    const totalRuns = $derived(
+        totalCostsOverTimeVariants(gcCosts?.totalOverTime, vatView),
+    )
+    const currentRun = $derived(totalRuns.find((run) => run.run.name === (gtoShown ? "CURRENT_WITH_GTO" : "CURRENT")))
+    const againstRun = $derived(totalRuns.find((run) => run.run.name === "ORIGINAL"))
+    const comparable = $derived(currentRun !== undefined && againstRun !== undefined)
+    const compareShown = $derived(sel.chart === "totalCosts" && sel.view === "costPayback" && comparable)
+    const waterfallShown = $derived(sel.chart === "totalCosts" && sel.view === "costWaterfall")
+    let waterfallHorizon = $state<number | null>(null)
+    let waterfallStep = $state(1)
+    const totalWaterfall = $derived(totalCostsWaterfall(capexShown?.assets ?? [], totalShown?.energy_eurpyr ?? 0, totalShown?.connection_eurpyr ?? 0, waterfallHorizon))
+    $effect(() => {
+        void sel.chart
+        void sel.view
+        void scopeKind
+        void scopeId
+        waterfallHorizon = null
+        waterfallStep = 1
+    })
+    const comparedRuns = $derived(
+        totalRuns.filter((run) => run === currentRun || run === againstRun),
     )
     const withGto_eur = $derived(
-        (gcCosts?.connectionGto?.total.scenario_eur ?? 0)
-            + (gcCosts?.connectionGto?.smallConnections_eur ?? 0),
+        (connectionGtoVariant?.total.scenario_eur ?? 0)
+            + (connectionGtoVariant?.smallConnections_eur ?? 0),
     )
     const withoutGto_eur = $derived(
-        gcCosts?.connection?.total.scenario_eur ?? 0,
+        connectionVariant?.total.scenario_eur ?? 0,
     )
 
     // The direction of the group contract the view picked.
@@ -1020,40 +1056,28 @@
         if (c === "totalCosts" && totalShown) {
             const tc = totalShown
             const perYear = t("results.unit.perYear")
-            const rows: KeyFigureRow[] = [
-                {
-                    label: t("chart.totalCosts.energy"),
-                    value: fmtEur(tc.energy_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("common.gridConnectionCosts"),
-                    value:
-                        tc.connection_eurpyr == null
-                            ? t("results.conn.unknown")
-                            : fmtEur(tc.connection_eurpyr),
-                    unit:
-                        tc.connection_eurpyr == null
-                            ? undefined
-                            : t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("results.chartTitle.capexMaintenance"),
-                    value: fmtEur(tc.capexMaintenance_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-                {
-                    label: t("common.totalCosts"),
-                    value: fmtEur(tc.total_eurpyr),
-                    unit: t("results.unit.perYear"),
-                    featured: true,
-                },
-            ]
-            const payback = tc.payback
-            if (payback) {
+            if (waterfallShown) {
+                return [
+                    {
+                        label: tf("results.totalWaterfall.totalAfter", { years: totalWaterfall.lastYear }),
+                        value: fmtEur(totalWaterfall.total_eur),
+                        featured: true,
+                        centred: true,
+                    },
+                    {
+                        label: t("results.totalWaterfall.perYear"),
+                        value: fmtEur(tc.total_eurpyr),
+                        unit: perYear,
+                        featured: true,
+                        centred: true,
+                    },
+                ]
+            }
+            if (compareShown) {
+                if (!currentRun || !againstRun) {
+                    return []
+                }
+                const payback = currentRun.payback(againstRun)
                 // Each figure says behind its info icon which amounts it follows from.
                 const numbers = {
                     investment: fmtEur(payback.addedInvestment_eur),
@@ -1061,7 +1085,7 @@
                     years: fmt1(payback.paybackTime_yr),
                     lifetime: fmt0(payback.years_yr),
                 }
-                rows.push(
+                return [
                     {
                         label: t("results.capex.payback"),
                         value: fmt1(payback.paybackTime_yr),
@@ -1073,12 +1097,14 @@
                             numbers,
                         ),
                         featured: true,
+                        centred: true,
                     },
                     {
                         label: t("results.capex.returnPerYear"),
                         value: fmtPct(payback.returnPerYear_fr),
                         info: tf("info.capex.returnPerYear", numbers),
                         featured: true,
+                        centred: true,
                     },
                     {
                         label: t("results.capex.returnOverLifetime"),
@@ -1096,9 +1122,48 @@
                         unit: perYear,
                         info: t("info.capex.savingPerYear"),
                     },
-                )
+                ]
             }
-            return rows
+            return [
+                {
+                    label: t("chart.totalCosts.energy"),
+                    value: fmtEur(tc.energy_eurpyr),
+                    unit: t("results.unit.perYear"),
+                    featured: true,
+                    compact: true,
+                    centred: true,
+                },
+                {
+                    label: t("common.gridConnectionCosts"),
+                    value:
+                        tc.connection_eurpyr == null
+                            ? t("results.conn.unknown")
+                            : fmtEur(tc.connection_eurpyr),
+                    unit:
+                        tc.connection_eurpyr == null
+                            ? undefined
+                            : t("results.unit.perYear"),
+                    featured: true,
+                    compact: true,
+                    centred: true,
+                },
+                {
+                    label: t("results.chartTitle.capexMaintenance"),
+                    value: fmtEur(tc.capexMaintenance_eurpyr),
+                    unit: t("results.unit.perYear"),
+                    featured: true,
+                    compact: true,
+                    centred: true,
+                },
+                {
+                    label: t("common.totalCosts"),
+                    value: fmtEur(tc.total_eurpyr),
+                    unit: t("results.unit.perYear"),
+                    featured: true,
+                    wide: true,
+                    centred: true,
+                },
+            ]
         }
         return []
     })
@@ -1265,6 +1330,28 @@
                     toggle: netCosts,
                 },
             ]
+            return g
+        }
+        if (c === "totalCosts" && !compareShown) {
+            g.totalCosts = totalCostsSlices(totalShown).map((slice) => ({
+                label: slice.name,
+                colorVar: slice.colorVar,
+                toggle: slice.name,
+                share: slice.share_pct == null ? "" : `${fmt1(slice.share_pct)} %`,
+            }))
+            return g
+        }
+        if (c === "totalCosts") {
+            g.totalCosts = comparedRuns.map((run) => {
+                const style = totalCostsLineStyle(run)
+                const name = totalCostsRunName(run.run.name)
+                return {
+                    label: name,
+                    cls: style.lineType === "solid" ? "rc-mark--line" : "rc-mark--dash",
+                    colorVar: style.colorVar,
+                    toggle: name,
+                }
+            })
             return g
         }
         if (c === "co2" && co2Effective === "Totaal") {
@@ -1596,6 +1683,8 @@
         energyCosts: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
+        totalCostsOverTime: 0.55,
+        totalWaterfall: 0.55,
         heatmap: 0.6,
         gto: 0.5,
     }
@@ -1643,7 +1732,7 @@
         if (growSpec.length) {
             return growSpec
         }
-        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : sel.chart
+        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : compareShown ? "totalCostsOverTime" : waterfallShown ? "totalWaterfall" : sel.chart
         const r = FIXED_R[key]
         return r ? [{ key, r, cap: 0.75 }] : []
     })
@@ -1867,6 +1956,7 @@
     const canExport = $derived(!liveProfile)
 
     let toolsWidth = $state(0)
+    const canSwitchVat = $derived(sel.chart === "energyCosts" || sel.chart === "connectionCosts" || sel.chart === "capexMaintenance" || sel.chart === "totalCosts")
     const hasTools = $derived(
         canLockY
             || canSwitchYearResolution
@@ -1918,6 +2008,20 @@
                     </span>
                 {/if}
             </span>
+            {#if canSwitchVat}
+                <div class="rc-vat" data-testid="vat-toggle">
+                    <SegmentedControl
+                        size="sm"
+                        ariaLabel={t("rc.vat")}
+                        value={vatState.included ? "incl" : "excl"}
+                        onselect={(v) => (vatState.included = v === "incl")}
+                        options={[
+                            { value: "excl", label: t("rc.view.exclVat") },
+                            { value: "incl", label: t("rc.view.inclVat") },
+                        ]}
+                    />
+                </div>
+            {/if}
         </header>
 
         <!-- THE KENGETALLEN, FIRST THING UNDER THE TITLE (issue #218). They used to close the card, below the
@@ -1925,20 +2029,6 @@
            reader passes on the way to the picture — the reading tools included — they are simply seen. What
            the tools do is act on the graphs, so nothing is lost by the numbers going in front of them.
            `scheduleFit` because the fold changes this card's height, and the graphs are fitted around it. -->
-        {#if (sel.chart === "connectionCosts" || sel.chart === "totalCosts") && isEnergyHub && data.costs?.tariffsAvailable === true}
-            <div class="rc-scale">
-                <SegmentedControl
-                    size="sm"
-                    ariaLabel={t("results.conn.calculation")}
-                    value={gtoSel ? "gto" : "default"}
-                    onselect={(v) => (gtoSel = v === "gto")}
-                    options={[
-                        { value: "default", label: t("results.conn.calculation.default") },
-                        { value: "gto", label: t("results.conn.calculation.gto") },
-                    ]}
-                />
-            </div>
-        {/if}
         {#if sel.chart === "capexMaintenance" && data.costs?.capexMaintenance && capexServed.length > 0}
             <button
                 type="button"
@@ -2594,10 +2684,7 @@
                         {:else if capexAmounts}
                             <ChartPanel
                                 build={() =>
-                                    capexMaintenanceOption(
-                                        capexAmounts.yearlyCosts_eur,
-                                        capexAmounts.cumulativeCosts_eur,
-                                    )}
+                                    capexMaintenanceOption(capexAmounts.cumulativeCosts_eur)}
                                 height={chartH("capexMaintenance")}
                                 label={`${t("results.chartTitle.capexMaintenance")} ${assetEffective}`}
                             />
@@ -2619,7 +2706,7 @@
                     {:else if scopeDead.has(sel.chart)}
                         <div class="rc-empty">
                             <p class="rc-empty__title">
-                                {t("results.conn.needGcTitle")}
+                                {t("results.conn.needGcOrHubTitle")}
                             </p>
                             <p class="rc-empty__note">
                                 {tf("results.conn.needGcNote", {
@@ -2647,12 +2734,6 @@
                             </p>
                         {/if}
                     {:else if sel.chart === "connectionCosts"}
-                        {#if scopeKind === "gc"}
-                            <p class="rc-note">
-                                {t("results.conn.gcLabel")}
-                                <span class="rc-strong">{scopeId}</span>
-                            </p>
-                        {/if}
                         {#if isFullYear}
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">{t("rc.view.perMonth")}</p>
@@ -2660,9 +2741,9 @@
                                     build={() =>
                                         gtoShown
                                             ? gtoComparisonOption(
-                                                  gcCosts?.connectionGto,
-                                                  gcCosts?.connectionGto?.smallConnections_eur ?? 0,
-                                                  gcCosts?.connection,
+                                                  connectionGtoVariant,
+                                                  connectionGtoVariant?.smallConnections_eur ?? 0,
+                                                  connectionVariant,
                                               )
                                             : connectionCostsOption(connectionShown)}
                                     height={chartH("connectionCosts")}
@@ -2671,17 +2752,83 @@
                             </div>
                         {/if}
                     {:else}
-                        {#if scopeKind === "gc"}
-                            <p class="rc-note">
-                                {t("results.conn.gcLabel")}
-                                <span class="rc-strong">{scopeId}</span>
-                            </p>
+                        {#if waterfallShown}
+                            <div class="rc-wf">
+                                <div class="rc-wf__field">
+                                    <span class="rc-wf__label">{t("results.totalWaterfall.horizon")}</span>
+                                    <input
+                                        type="range"
+                                        min="1"
+                                        max={WATERFALL_MAX_YEARS}
+                                        step="1"
+                                        value={totalWaterfall.lastYear}
+                                        aria-label={t("results.totalWaterfall.horizon")}
+                                        oninput={(event) => (waterfallHorizon = Number((event.currentTarget as HTMLInputElement).value))}
+                                        data-testid="waterfall-horizon"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="rc-wf__reset"
+                                        style:visibility={waterfallHorizon != null && waterfallHorizon !== totalWaterfall.longestYear ? "visible" : "hidden"}
+                                        title={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
+                                        aria-label={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
+                                        onclick={() => (waterfallHorizon = null)}
+                                    >
+                                        {@html icon("reset", 15)}
+                                    </button>
+                                    <span class="rc-wf__value">{tf("results.totalWaterfall.years", { years: totalWaterfall.lastYear })}</span>
+                                </div>
+                                <span class="rc-wf__field">
+                                    <span class="rc-wf__label">{t("results.totalWaterfall.interval")}</span>
+                                    <SegmentedControl
+                                        size="sm"
+                                        ariaLabel={t("results.totalWaterfall.interval")}
+                                        value={String(waterfallStep)}
+                                        onselect={(v) => (waterfallStep = Number(v))}
+                                        options={[1, 5, 10].map((years) => ({ value: String(years), label: tf("results.totalWaterfall.years", { years }) }))}
+                                    />
+                                </span>
+                            </div>
                         {/if}
-                        <ChartPanel
-                            build={() => totalCostsOption(totalShown)}
-                            height={chartH("totalCosts")}
-                            label={`${t("common.totalCosts")} ${scopeId}`}
-                        />
+                        {#if waterfallShown}
+                            <div class="rc-panelblock">
+                                <ChartPanel
+                                    build={() => totalCostsWaterfallOption(totalWaterfall, waterfallStep)}
+                                    height={chartH("totalWaterfall")}
+                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                />
+                            </div>
+                        {:else if !compareShown}
+                            <div class="rc-panelblock">
+                                <ChartPanel
+                                    build={() => totalCostsOption(totalShown)}
+                                    height={chartH("totalCosts")}
+                                    hidden={hiddenSeries}
+                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                />
+                                <ChartLegend
+                                    rows={legendGroups.totalCosts ?? []}
+                                    {hiddenSeries}
+                                    ontoggle={toggleSeries}
+                                />
+                            </div>
+                        {:else if comparedRuns.length > 0}
+                            <div class="rc-panelblock">
+                                <ChartPanel
+                                    build={() => totalCostsOverTimeOption(comparedRuns, againstRun)}
+                                    height={chartH("totalCostsOverTime")}
+                                    hidden={hiddenSeries}
+                                    {focusSeries}
+                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                />
+                                <ChartLegend
+                                    rows={legendGroups.totalCosts ?? []}
+                                    {hiddenSeries}
+                                    ontoggle={toggleSeries}
+                                    onhover={(name) => (legendHover = name)}
+                                />
+                            </div>
+                        {/if}
                     {/if}
                 {/if}
             </div>
@@ -2813,6 +2960,60 @@
         color: var(--lux-accent);
         border-color: var(--lux-accent-border);
     }
+    .rc-vat {
+        flex: none;
+        margin-left: auto;
+        display: flex;
+    }
+    .rc-wf {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        min-height: 26px;
+    }
+    .rc-canvas:has(> .rc-body > .rc-wf:first-child) > .rc-tools {
+        position: absolute;
+        top: 1px;
+        right: 0;
+        margin-top: 0;
+        z-index: 1;
+    }
+    .rc-canvas:has(> .rc-body > .rc-wf:first-child) > .rc-body > .rc-wf:first-child {
+        padding-right: calc(var(--rc-tools-w, 0px) + 8px);
+    }
+    .rc-wf__field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+    .rc-wf__label {
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text-faint);
+    }
+    .rc-wf__field input {
+        width: 140px;
+        accent-color: var(--lux-accent-fill);
+        cursor: pointer;
+    }
+    .rc-wf__value {
+        min-width: 4.5em;
+        font-size: var(--lux-text-xs);
+        color: var(--lux-text);
+        font-variant-numeric: tabular-nums;
+    }
+    .cv .rc-wf__reset {
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        color: var(--lux-text-muted);
+    }
+    .cv .rc-wf__reset:hover {
+        color: var(--lux-accent);
+    }
 
     /* The frame the reading tools are pinned to: everything below the chart title, tools and graphs together. */
     .rc-canvas {
@@ -2870,10 +3071,6 @@
     /* `.rc-pages` stood here — the full-width strip that switched between Consumptie/Productie and
      Import/Export. Those two are Weergave options again, so the strip and everything that stretched it are
      gone with it. */
-    .rc-strong {
-        color: var(--lux-text);
-        font-variant-numeric: tabular-nums;
-    }
 
     /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
     /* The per-connection split switch. Sits above the first panel heading, indented to the same left edge as the

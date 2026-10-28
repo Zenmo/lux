@@ -126,6 +126,7 @@ public class AVGCDataReader {
         economicAVGC.setMap_avgAssetSizeDependentMaintenance_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentMaintenance_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetLifeTime_yr(getMap(avgc, "map_avgAssetLifeTime_yr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setVAT_CAPEXAndMaintenance_fr(getDouble(avgc, "VAT_CAPEXAndMaintenance_fr"));
+        economicAVGC.setVAT_connectionCosts_fr(getDouble(avgc, "VAT_connectionCosts_fr"));
 
         if(gridOperator != null){
             try {
