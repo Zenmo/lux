@@ -92,6 +92,8 @@
         totalCostsOverTimeVariants,
         totalCostsRunName,
         totalCostsLineStyle,
+        totalCostsWaterfall,
+        totalCostsWaterfallOption,
         groupContractOption,
         seriesName,
         drawnYExtent,
@@ -613,6 +615,7 @@
     const comparable = $derived(currentRun !== undefined && againstRun !== undefined)
     const compareShown = $derived(sel.chart === "totalCosts" && sel.view === "costPayback" && comparable)
     const waterfallShown = $derived(sel.chart === "totalCosts" && sel.view === "costWaterfall")
+    const totalWaterfall = $derived(totalCostsWaterfall(capexShown?.assets ?? [], totalShown?.energy_eurpyr ?? 0, totalShown?.connection_eurpyr ?? 0))
     const comparedRuns = $derived(
         totalRuns.filter((run) => run === currentRun || run === againstRun),
     )
@@ -1042,6 +1045,23 @@
         if (c === "totalCosts" && totalShown) {
             const tc = totalShown
             const perYear = t("results.unit.perYear")
+            if (waterfallShown) {
+                return [
+                    {
+                        label: t("results.totalWaterfall.overLifetime"),
+                        value: fmtEur(totalWaterfall.total_eur),
+                        featured: true,
+                        centred: true,
+                    },
+                    {
+                        label: t("results.totalWaterfall.perYear"),
+                        value: fmtEur(totalWaterfall.perYear_eurpyr),
+                        unit: perYear,
+                        featured: true,
+                        centred: true,
+                    },
+                ]
+            }
             if (compareShown) {
                 if (!currentRun || !againstRun) {
                     return []
@@ -1653,6 +1673,7 @@
         connectionCosts: 0.5,
         totalCosts: 0.55,
         totalCostsOverTime: 0.55,
+        totalWaterfall: 0.55,
         heatmap: 0.6,
         gto: 0.5,
     }
@@ -1700,7 +1721,7 @@
         if (growSpec.length) {
             return growSpec
         }
-        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : compareShown ? "totalCostsOverTime" : sel.chart
+        const key = sel.view === "heatmap" ? "heatmap" : sel.chart === "capexMaintenance" && assetEffective === "Totaal" ? "capexPies" : compareShown ? "totalCostsOverTime" : waterfallShown ? "totalWaterfall" : sel.chart
         const r = FIXED_R[key]
         return r ? [{ key, r, cap: 0.75 }] : []
     })
@@ -2733,13 +2754,12 @@
                             </p>
                         {/if}
                         {#if waterfallShown}
-                            <div class="rc-empty" data-testid="total-waterfall-empty">
-                                <p class="rc-empty__title">
-                                    {t("results.conn.calculation.waterfall")}
-                                </p>
-                                <p class="rc-empty__note">
-                                    {t("results.conn.waterfallEmpty")}
-                                </p>
+                            <div class="rc-panelblock">
+                                <ChartPanel
+                                    build={() => totalCostsWaterfallOption(totalWaterfall)}
+                                    height={chartH("totalWaterfall")}
+                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                />
                             </div>
                         {:else if !compareShown}
                             <div class="rc-panelblock">

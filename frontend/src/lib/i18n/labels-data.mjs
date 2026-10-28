@@ -2323,13 +2323,13 @@ export const LABELS = {
         nl: "Netto energiekosten",
         en: "Net energy costs",
     },
-    "chart.capex.costsPerYear": {
-        nl: "Kosten per jaar",
-        en: "Costs per year",
-    },
     "chart.capex.costsAddedUp": {
         nl: "Kosten opgeteld",
         en: "Costs added up",
+    },
+    "chart.totalWaterfall.capex": {
+        nl: "CAPEX",
+        en: "CAPEX",
     },
     "chart.capex.totalOverLifetime": {
         nl: "Totaal over de levensduur",
@@ -3068,33 +3068,17 @@ export const LABELS = {
         nl: "GTO",
         en: "GTO",
     },
+    "results.totalWaterfall.overLifetime": {
+        nl: "Totale kosten over de maximale levensduur",
+        en: "Total costs over the maximum lifetime",
+    },
+    "results.totalWaterfall.perYear": {
+        nl: "Totale kosten per jaar",
+        en: "Total costs per year",
+    },
     "results.conn.calculation.waterfall": {
         nl: "Waterfall",
         en: "Waterfall",
-    },
-    "results.conn.waterfallEmpty": {
-        nl: "Nog niet beschikbaar",
-        en: "Not available yet",
-    },
-    "results.conn.calculation.compare": {
-        nl: "Vergelijk",
-        en: "Compare",
-    },
-    "results.conn.compareWith": {
-        nl: "Vergelijk met:",
-        en: "Compare with:",
-    },
-    "results.conn.compareWith.PREVIOUS": {
-        nl: "Vorige simulatie",
-        en: "Previous simulation",
-    },
-    "results.conn.compareWith.ORIGINAL": {
-        nl: "Huidige situatie",
-        en: "Current situation",
-    },
-    "results.conn.compareWith.CURRENT_WITH_GTO": {
-        nl: "GTO",
-        en: "GTO",
     },
     "results.conn.calculation.default": {
         nl: "Standaard",
