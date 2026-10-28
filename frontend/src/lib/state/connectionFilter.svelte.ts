@@ -99,6 +99,12 @@ export class ConnectionFilterState {
     private overlayBeforeLoopPick: MapOverlay | null = null
     private filterCoopId: string | null = null
     private filterCoopIds: string[] = []
+    /** A configure for `filterCoopIds` is still out, so `filterCoopId` belongs to an older selection. */
+    private filterCoopPending = false
+    /** The heading for `filterCoopIds`, kept current while its configure is out. */
+    private filterCoopLabel = ""
+    /** Coop requests go out one at a time, so the server applies configure and clear in the order they were made. */
+    private coopRequests: Promise<unknown> = Promise.resolve()
     private thresholdSequence = 0
 
     shownManualPick = $derived<ManualBuildingPick | null>(
@@ -321,6 +327,10 @@ export class ConnectionFilterState {
             arg,
             threshold: definition.threshold?.initial,
         })
+        // A second pick of the same filter may have landed while this one waited for the server.
+        if (this.activeFilters.some((filter) => activeKey(filter) === key)) {
+            return
+        }
         const baseFilters =
             id === "MANUAL_SELECTION"
                 ? [...this.activeFilters]
@@ -693,20 +703,32 @@ export class ConnectionFilterState {
         this.clearAll()
     }
 
+    private queueCoopRequest = <T>(request: () => Promise<T>): Promise<T> => {
+        const next = this.coopRequests.then(request, request)
+        this.coopRequests = next.catch(() => {})
+        return next
+    }
+
     private commitFilterCoop = async (
         ids: readonly string[],
         label: string,
     ): Promise<void> => {
+        this.filterCoopLabel = label
         if (sameIds(this.filterCoopIds, ids)) {
             // Same members, new label (a threshold moved without changing who is in): only the heading changes.
-            this.callbacks.selectFilterCoop(label, ids, this.filterCoopId)
+            // While the configure for these members is still out, the coop id held here is an older one; that
+            // configure picks the new label up when it lands.
+            if (!this.filterCoopPending) {
+                this.callbacks.selectFilterCoop(label, ids, this.filterCoopId)
+            }
             return
         }
         this.filterCoopIds = [...ids]
+        this.filterCoopPending = true
+        const datasetId = this.callbacks.getDataset()
         try {
-            const committed = await client.configureFilterCoop(
-                this.callbacks.getDataset(),
-                [...ids],
+            const committed = await this.queueCoopRequest(() =>
+                client.configureFilterCoop(datasetId, [...ids]),
             )
             // A newer selection may have overtaken this one while the request was in flight; that one owns
             // the column now, and its own commit will set the scope.
@@ -714,12 +736,19 @@ export class ConnectionFilterState {
                 return
             }
             this.filterCoopId = committed?.coopId ?? null
-            this.callbacks.selectFilterCoop(label, ids, this.filterCoopId)
         } catch (error) {
+            if (!sameIds(this.filterCoopIds, ids)) {
+                return
+            }
             console.error("[filter-coop] commit failed", error)
             this.filterCoopId = null
-            this.callbacks.selectFilterCoop(label, ids, null)
         }
+        this.filterCoopPending = false
+        this.callbacks.selectFilterCoop(
+            this.filterCoopLabel,
+            ids,
+            this.filterCoopId,
+        )
     }
 
     /** Selection dropped: the coop goes with it, so a session does not accumulate held coops. */
@@ -729,8 +758,12 @@ export class ConnectionFilterState {
         }
         this.filterCoopId = null
         this.filterCoopIds = []
+        this.filterCoopPending = false
+        const datasetId = this.callbacks.getDataset()
         try {
-            await client.clearFilterCoop(this.callbacks.getDataset())
+            // Queued behind any configure still out, so that configure cannot land after this clear and
+            // leave the server holding a coop this side has already forgotten.
+            await this.queueCoopRequest(() => client.clearFilterCoop(datasetId))
         } catch (error) {
             console.error("[filter-coop] clear failed", error)
         }
@@ -788,5 +821,6 @@ export class ConnectionFilterState {
     forgetFilterCoop = (): void => {
         this.filterCoopId = null
         this.filterCoopIds = []
+        this.filterCoopPending = false
     }
 }
