@@ -57,9 +57,9 @@
         sliderRanges = {},
         /** The project's own tabs, each naming the catalog tab it stands in for; see `overridePages`. */
         inputTabs = undefined,
-        sliderValues = $bindable({}),
+        sliderValues = {},
         oninput,
-        oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
+        oncommit = undefined, // fires when staged slider values are ready to be committed to the engine
         onscenario,
         onsavescenario = undefined,
         savingScenario = false,
@@ -103,9 +103,9 @@
         scenarioUUID?: string | null
         sliderRanges?: Readonly<Record<string, readonly [number, number]>>
         inputTabs?: readonly InputTab[]
-        sliderValues?: Record<string, number>
+        sliderValues?: Readonly<Record<string, number>>
         oninput?: (id: string, value: number) => void
-        oncommit?: (id: string, value: number) => void
+        oncommit?: () => void
         onscenario?: (scenarioUUID: string) => void
         onsavescenario?: (
             name: string,
@@ -158,13 +158,12 @@
         customGcValues = next
     })
 
-    // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
-    // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
-    let activeTab = $state(catalog.tabsArray[0]?.id)
+    // svelte-ignore state_referenced_locally -- the $effect below keeps it valid
+    let activeTab = $state(catalog.tabsArray[0]?.id ?? "")
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
         if (!tabs.some((t) => t.id === activeTab)) {
-            activeTab = tabs[0]?.id
+            activeTab = tabs[0]?.id ?? ""
         }
     })
     /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
@@ -288,21 +287,6 @@
         region_ems: "radio",
     }
 
-    let radioWarnings = $state<Record<string, boolean>>({})
-    const isDisplayOnlyOption = (def: CatalogSlider, index: number) =>
-        def.disabledOptionsArray.includes(index)
-    function pickRadio(def: CatalogSlider, index: number) {
-        if (isDisplayOnlyOption(def, index)) {
-            radioWarnings[def.id] = true
-            return
-        }
-        radioWarnings[def.id] = false
-        if (index !== sliderValues[def.id]) {
-            sliderValues[def.id] = index
-            oncommit?.(def.id, index)
-        }
-    }
-
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE: Record<string, (() => string) | undefined> = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
@@ -352,8 +336,7 @@
         infoTextFor: sliderInfo,
         oninput: (controlId: string, value: number) =>
             oninput?.(controlId, value),
-        oncommit: (controlId: string, value: number) =>
-            oncommit?.(controlId, value),
+        oncommit: () => oncommit?.(),
         busy,
     }))
 
