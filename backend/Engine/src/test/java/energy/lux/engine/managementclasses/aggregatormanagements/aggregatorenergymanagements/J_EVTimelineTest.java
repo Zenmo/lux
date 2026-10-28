@@ -1,0 +1,133 @@
+package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import energy.lux.engine.energyassets.J_EAEV.EVTrip;
+import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements.J_EVTimeline.DepartureTarget;
+import energy.lux.engine.managementclasses.aggregatormanagements.aggregatorenergymanagements.J_EVTimeline.Stay;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A commuter with a 60 kWh, 11 kW EV at 30 kWh: home until 08:00, away until 17:30 on a 100 km trip of 20 kWh.
+ * In quarter hours its last timestep at home is 31 (07:45), and the first the aggregator can steer after the trip
+ * is 71: in timestep 70 (17:30) it comes home after the setpoints were set. The target must be reached one
+ * timestep early.
+ */
+public class J_EVTimelineTest {
+    static final double timeStep_h = 0.25;
+    static final int timeSteps = 96;
+    static final double currentSOC_kWh = 30;
+    static final J_EVTimeline.Vehicle vehicle = new J_EVTimeline.Vehicle(60, 11, 0.2);
+    static final J_EVTimeline.Settings settings = new J_EVTimeline.Settings(0, 1);
+    static final EVTrip commute = new EVTrip(8.0, 17.5, 100, 30);
+
+    @Test
+    void theEVIsPluggedInBeforeAndAfterItsTrip() {
+        boolean[] pluggedIn = commuterDay().getPluggedIn();
+
+        assertTrue(pluggedIn[31], "its last timestep at home");
+        assertFalse(pluggedIn[32], "the timestep it leaves in");
+        assertFalse(pluggedIn[70], "the timestep it comes home in, which has no setpoint for it");
+        assertTrue(pluggedIn[71]);
+    }
+
+    @Test
+    void theTripsEnergyIsGoneFromTheTimestepAfterTheDeparture() {
+        double[] stateOfCharge_kWh = commuterDay().getStateOfChargeWithoutCharging_kWh(0, currentSOC_kWh);
+
+        assertEquals(30.0, stateOfCharge_kWh[31]);
+        assertEquals(10.0, stateOfCharge_kWh[32]);
+        assertEquals(10.0, stateOfCharge_kWh[95]);
+    }
+
+    @Test
+    void fromTheMiddleOfATripItsEnergyIsStillToBeTaken() {
+        double[] stateOfCharge_kWh = commuterDay().getStateOfChargeWithoutCharging_kWh(12.0, 25);
+
+        assertEquals(48, stateOfCharge_kWh.length, "from 12:00 to the end of the day");
+        assertEquals(5.0, stateOfCharge_kWh[0]);
+        assertEquals(5.0, stateOfCharge_kWh[47]);
+    }
+
+    @Test
+    void aTripThatHasEndedIsInTheCurrentStateOfChargeAlready() {
+        double[] stateOfCharge_kWh = commuterDay().getStateOfChargeWithoutCharging_kWh(18.0, 10);
+
+        assertEquals(10.0, stateOfCharge_kWh[0]);
+        assertEquals(10.0, stateOfCharge_kWh[stateOfCharge_kWh.length - 1]);
+    }
+
+    @Test
+    void everyStayIsDueOneTimestepBeforeItsDeparture() {
+        assertEquals(List.of(new Stay(0, 30), new Stay(71, 95)), commuterDay().getStays());
+        assertEquals(List.of(new DepartureTarget(31, 30.0)), commuterDay().getDepartureTargets());
+    }
+
+    // 08:00-09:00, then 09:30-17:00: the half hour in between is one timestep at home, which is the margin before
+    // the second trip, so its stay is due before it starts.
+    @Test
+    void aStayShorterThanTheMarginIsDueBeforeItStarts() {
+        J_EVTimeline day = new J_EVTimeline(
+                0,
+                List.of(new EVTrip(8.0, 9.0, 50, 20), new EVTrip(9.5, 17.0, 200, 50)),
+                vehicle,
+                settings,
+                timeStep_h,
+                timeSteps
+        );
+
+        assertEquals(List.of(new Stay(0, 30), new Stay(37, 36), new Stay(69, 95)), day.getStays());
+    }
+
+    @Test
+    void aTripUnderwayAtTheStartKeepsTheEVAwayUntilItEnds() {
+        // Left at 23:00 yesterday, back at 01:00.
+        J_EVTimeline day = new J_EVTimeline(
+                24,
+                List.of(new EVTrip(23.0, 25.0, 50, 20)),
+                vehicle,
+                settings,
+                timeStep_h,
+                timeSteps
+        );
+
+        boolean[] pluggedIn = day.getPluggedIn();
+        assertFalse(pluggedIn[0]);
+        assertFalse(pluggedIn[4], "the timestep it comes home in");
+        assertTrue(pluggedIn[5]);
+        assertEquals(20.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[5]);
+        assertTrue(day.getDepartureTargets().isEmpty(), "it left before the timeline");
+    }
+
+    @Test
+    void anEVLeavesWithAtLeastTheMinimumDepartureCharge() {
+        J_EVTimeline day = new J_EVTimeline(
+                0,
+                List.of(commute),
+                vehicle,
+                new J_EVTimeline.Settings(45, 1),
+                timeStep_h,
+                timeSteps
+        );
+
+        assertEquals(45.0, day.getDepartureTargets().get(0).target_kWh());
+    }
+
+    @Test
+    void aTripThatStartsAfterTheTimelineIsRejected() {
+        List<EVTrip> trips = List.of(commute, new EVTrip(26.0, 27.0, 50, 50));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new J_EVTimeline(0, trips, vehicle, settings, timeStep_h, timeSteps)
+        );
+    }
+
+    static J_EVTimeline commuterDay() {
+        return new J_EVTimeline(0, List.of(commute), vehicle, settings, timeStep_h, timeSteps);
+    }
+}
