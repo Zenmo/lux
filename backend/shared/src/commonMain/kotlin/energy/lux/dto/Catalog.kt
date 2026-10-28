@@ -26,6 +26,18 @@ data class CatalogResponse(
     /** JS interop */
     val tabsArray get() = tabs.toTypedArray()
 
+    /** Resolve the localized display name of a scenario UUID from the catalog metadata. */
+    fun scenarioNameOf(scenarioUUID: String?, language: String): String? {
+        if (scenarioUUID == null) return null
+        val metadata = scenarios.find { it.scenarioUUID == scenarioUUID } ?: return null
+        return if (language == "en") metadata.scenarioNameEnglish else metadata.scenarioNameDutch
+    }
+
+    /** Check whether a scenario UUID exists in the catalog served by the backend. */
+    fun isServedScenario(scenarioUUID: String?): Boolean {
+        return scenarioUUID != null && scenarios.any { it.scenarioUUID == scenarioUUID }
+    }
+
     fun toJsonString(): String = encodeDto(serializer())
 }
 

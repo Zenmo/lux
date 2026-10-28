@@ -39,8 +39,8 @@
         }
         showedLockedOptionWarning = false
         if (index !== controlContext.values[candidate.id]) {
-            controlContext.values[candidate.id] = index
-            controlContext.oncommit(candidate.id, index)
+            controlContext.oninput(candidate.id, index)
+            controlContext.oncommit()
         }
     }
 </script>
@@ -51,8 +51,11 @@
             <div class="z1-ctl-main">
                 <Checkbox
                     def={control}
-                    bind:value={controlContext.values[control.id]}
-                    oninput={controlContext.oncommit}
+                    value={controlContext.values[control.id]}
+                    oninput={(controlId, value) => {
+                        controlContext.oninput(controlId, value)
+                        controlContext.oncommit()
+                    }}
                     {disabled}
                 />
             </div>
@@ -106,8 +109,11 @@
                 <Dropdown
                     def={control}
                     options={control.optionsArray}
-                    bind:value={controlContext.values[control.id]}
-                    oninput={controlContext.oncommit}
+                    value={controlContext.values[control.id]}
+                    oninput={(controlId, value) => {
+                        controlContext.oninput(controlId, value)
+                        controlContext.oncommit()
+                    }}
                     {disabled}
                 />
             </div>
@@ -124,9 +130,12 @@
                     def={control}
                     {min}
                     {max}
-                    bind:value={controlContext.values[control.id]}
+                    value={controlContext.values[control.id]}
                     oninput={controlContext.oninput}
-                    oncommit={controlContext.oncommit}
+                    oncommit={(controlId, value) => {
+                        controlContext.oninput(controlId, value)
+                        controlContext.oncommit()
+                    }}
                     {disabled}
                 >
                     {#snippet info()}
