@@ -22,7 +22,7 @@ public class J_EVTimelineTest {
     static final int timeSteps = 96;
     static final double currentSOC_kWh = 30;
     static final J_EVTimeline.Vehicle vehicle = new J_EVTimeline.Vehicle(60, 11, 0.2);
-    static final J_EVTimeline.Settings settings = new J_EVTimeline.Settings(0, 1);
+    static final J_EVTimeline.Settings settings = new J_EVTimeline.Settings(0, 1, 1);
     static final EVTrip commute = new EVTrip(8.0, 17.5, 100, 30);
 
     @Test
@@ -103,13 +103,32 @@ public class J_EVTimelineTest {
         assertTrue(day.getDepartureTargets().isEmpty(), "it left before the timeline");
     }
 
+    // Left at 20:00 yesterday, back at exactly midnight. With a delay of one timestep the state of charge was read at
+    // 23:45, before the trip ended, so its energy is still to be taken.
+    @Test
+    void aTripEndingAsTheTimelineStartsIsNotInTheStateOfChargeReadBeforeIt() {
+        J_EVTimeline day = tripEndingAtMidnight(settings);
+
+        assertEquals(10.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
+        assertFalse(day.getPluggedIn()[0], "the timestep it comes home in");
+        assertTrue(day.getPluggedIn()[1]);
+    }
+
+    @Test
+    void withoutDelayATripEndingAsTheTimelineStartsIsInTheStateOfChargeAlready() {
+        J_EVTimeline day = tripEndingAtMidnight(new J_EVTimeline.Settings(0, 1, 0));
+
+        assertEquals(30.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
+        assertTrue(day.getPluggedIn()[0], "the EMS steers the timestep it comes home in");
+    }
+
     @Test
     void anEVLeavesWithAtLeastTheMinimumDepartureCharge() {
         J_EVTimeline day = new J_EVTimeline(
                 0,
                 List.of(commute),
                 vehicle,
-                new J_EVTimeline.Settings(45, 1),
+                new J_EVTimeline.Settings(45, 1, 1),
                 timeStep_h,
                 timeSteps
         );
@@ -129,5 +148,9 @@ public class J_EVTimelineTest {
 
     static J_EVTimeline commuterDay() {
         return new J_EVTimeline(0, List.of(commute), vehicle, settings, timeStep_h, timeSteps);
+    }
+
+    static J_EVTimeline tripEndingAtMidnight(J_EVTimeline.Settings settings) {
+        return new J_EVTimeline(24, List.of(new EVTrip(20.0, 24.0, 100, 30)), vehicle, settings, timeStep_h, timeSteps);
     }
 }

@@ -12,9 +12,11 @@ import java.util.List;
  * plan of its own; J_EVChargingRequirement works out what the EV requires from a timeline of the whole run, and each
  * day's schedule reads a timeline of its forecast.
  * <p>
- * A timestep counts as plugged in only when the aggregator's setpoint for it is actually carried out. The
- * aggregator sets the setpoints of a timestep at the end of the timestep before, for the EVs that are home then,
- * so the timestep an EV comes home in is lost to it. An EV leaves in the first timestep at or after its departure,
+ * A timestep counts as plugged in only when the setpoint of the EMS for it is actually carried out. An EMS can decide
+ * on a timestep some timesteps before it runs, on the state as it was then: J_ISIE_Aggregator_EMS sets the setpoints
+ * of a timestep at the end of the timestep before, for the EVs that are home then. That delay is a setting: it loses
+ * the EMS the timesteps right after an EV comes home, and a trip that ends within it is not in the state of charge
+ * the EMS read yet. An EV leaves in the first timestep at or after its departure,
  * so the timestep before that is its last at home. A state of charge is the one at the end of its timestep. A trip's
  * energy is taken from its first timestep away on, so during the trip the state of charge is already the one the
  * EV comes home with. Charging is lossless, as in J_EAEV.
@@ -24,7 +26,12 @@ import java.util.List;
  */
 public class J_EVTimeline {
 
-    public record Settings(double minimumDepartureSOC_kWh, int departureMarginTimeSteps) {}
+    /**
+     * @param setpointDelayTimeSteps how many timesteps before a timestep the EMS decides on it: 1 for an EMS that sets
+     *                               the setpoints at the end of the timestep before, 0 for one that reads the state
+     *                               and acts within the same timestep
+     */
+    public record Settings(double minimumDepartureSOC_kWh, int departureMarginTimeSteps, int setpointDelayTimeSteps) {}
     public record Vehicle(double storageCapacity_kWh, double maxPower_kW, double energyConsumption_kWhpkm) {
         // The charging capacity is the vehicle's, the charge point is ignored.
         public static Vehicle of(J_EAEV ev) {
@@ -91,9 +98,9 @@ public class J_EVTimeline {
 
     /**
      * How the state of charge runs if the EV is not charged, from the timestep that starts at time_h, when it holds
-     * currentSOC_kWh, to the end of the timeline. A trip that has ended by time_h is in that state of charge
-     * already; every later trip takes its energy from its first timestep away on, or from time_h when it is
-     * underway then.
+     * currentSOC_kWh, to the end of the timeline. currentSOC_kWh is the state of charge the EMS read when it decided
+     * on that timestep, the setpoint delay before time_h. A trip that had ended by then is in it already; every
+     * other trip takes its energy from its first timestep away on, or from time_h when it is underway then.
      */
     public double[] getStateOfChargeWithoutCharging_kWh(double time_h, double currentSOC_kWh) {
         int firstTimeStep = (int) Math.round((time_h - timeAtStart_h) / timeStep_h);
@@ -107,8 +114,9 @@ public class J_EVTimeline {
         }
         double[] stateOfCharge_kWh = new double[timeSteps - firstTimeStep];
         Arrays.fill(stateOfCharge_kWh, currentSOC_kWh);
+        double stateOfChargeReadAt_h = time_h - settings.setpointDelayTimeSteps() * timeStep_h;
         for (TripEnergy trip : tripEnergies) {
-            if (trip.endTime_h() <= time_h) {
+            if (trip.endTime_h() <= stateOfChargeReadAt_h) {
                 continue;
             }
             for (int i = Math.max(trip.firstTimeStepAway(), firstTimeStep); i < timeSteps; i++) {
@@ -206,9 +214,9 @@ public class J_EVTimeline {
         return (int) Math.ceil((departureTime_h - timeAtStart_h) / timeStep_h) - 1;
     }
 
-    // The EV is back in the first timestep at or after the arrival
+    // The EV is back in the first timestep at or after the arrival, and the EMS steers it after the setpoint delay.
     private int firstTimeStepAfter(double arrivalTime_h) {
-        return (int) Math.ceil((arrivalTime_h - timeAtStart_h) / timeStep_h) + 1;
+        return (int) Math.ceil((arrivalTime_h - timeAtStart_h) / timeStep_h) + settings.setpointDelayTimeSteps();
     }
 
     private void unplug(int fromTimeStep, int toTimeStepExclusive) {

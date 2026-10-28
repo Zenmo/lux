@@ -84,6 +84,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     // How many timesteps before a departure its target must be met already. None needed while J_EVTimeline plans
     // exactly the timesteps the setpoints are carried out in.
     private final int EV_DEPARTURE_MARGIN_TIMESTEPS = 0;
+    // The setpoints of a timestep are set at the end of the timestep before, see operateAggregatorEnergyManagement.
+    private final int EV_SETPOINT_DELAY_TIMESTEPS = 1;
 
     // V2G, for the EVs whose charging management has it active. Placeholders until the project settles them.
     private final double V2G_MINIMUM_SOC_FR = 0.2;
@@ -548,7 +550,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private J_EVTimeline.Settings createEVSettings(J_EAEV ev) {
         return new J_EVTimeline.Settings(
                 this.EV_MINIMUM_DEPARTURE_SOC_FR * ev.getStorageCapacity_kWh(),
-                this.EV_DEPARTURE_MARGIN_TIMESTEPS
+                this.EV_DEPARTURE_MARGIN_TIMESTEPS,
+                this.EV_SETPOINT_DELAY_TIMESTEPS
         );
     }
 
