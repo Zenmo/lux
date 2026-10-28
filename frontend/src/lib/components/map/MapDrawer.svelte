@@ -193,8 +193,9 @@
         align-items: center;
         gap: var(--lux-space-1_5);
         padding: var(--lux-space-1) var(--lux-space-3);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
         background: var(--lux-surface);
+        background-clip: padding-box;
         color: var(--lux-text-muted);
         font-family: var(--lux-font-heading);
         font-size: var(--lux-text-xs);
@@ -226,7 +227,11 @@
     }
     .mdr:not([data-open=""]) .mdr__tab {
         border-top-color: transparent;
-        background: var(--lux-surface-2);
+        background-color: var(--lux-tabrow-bg);
+        color: var(--lux-tabrow-fg-muted);
+    }
+    .mdr:not([data-open=""]) .mdr__tab:hover {
+        color: var(--lux-tabrow-fg);
     }
     .mdr:not([data-open=""]) .mdr__tab:first-child {
         border-radius: 0 0 0 10px;
@@ -243,7 +248,7 @@
         clip-path: inset(0 -40px -40px -40px);
     }
     .mdr:not([data-open=""]) .mdr__tab[aria-expanded="true"] {
-        background: var(--lux-surface);
+        background-color: var(--lux-surface);
         color: var(--lux-text);
     }
     /* The arrow points the way the part will move. */
@@ -262,9 +267,10 @@
         min-width: 100%;
         max-width: 100%;
         padding: var(--mdr-panel-pad);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
         border-radius: var(--lux-radius-md);
         background: var(--lux-surface);
+        background-clip: padding-box;
         box-shadow: var(--lux-shadow-2);
         pointer-events: auto;
     }

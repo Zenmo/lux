@@ -101,14 +101,17 @@
         --card-hue: var(--lux-type-electricity);
         --card-accent: var(--lux-type-electricity-strong);
         --chip-bg: var(--card-tint);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
+        /* The type's colour strip is the card's top border, so no hairline shows above it. */
+        border-top: 6px solid var(--card-hue);
         /* corner-audit: exempt — plain rounded corners, not the house-corner cut var(--lux-radius-lg)
        carries elsewhere; redesign (issue #225 follow-up) direction for this card specifically. */
         border-radius: 14px;
-        box-shadow: var(--lux-shadow-1);
-        /* Plain white/surface — colour lives in the title, the icon, the sliders and their badge, not the
-       card itself. */
+        box-shadow: var(--lux-elevation-overlay);
+        /* Plain white/surface — colour lives in the top strip, the icon, the sliders and their badge, not
+       the card itself. --card-accent is read by Slider, for its value badge and knob borders. */
         background: var(--lux-surface);
+        background-clip: padding-box;
         overflow: hidden;
         /* Never squeezed by its column: with `overflow: hidden` above, a squeeze cuts content off rather
        than making it fit. `.card.is-scroll` overrides this. */
@@ -124,8 +127,8 @@
         --card-hue: var(--lux-type-transport);
         --card-accent: var(--lux-type-transport-strong);
     }
-    /* E-hub's pale teal tint, on the same card shell the other three types share. Its title accent
-       reads the type's own -strong token, like the other three. */
+    /* E-hub's pale teal tint, on the same card shell the other three types share. Its sliders read the
+       type's own -strong token, like the other three. */
     .card[data-type="ehub"],
     .card[data-type="connection"] {
         --card-tint: var(--lux-type-ehub-card);
@@ -155,11 +158,14 @@
         gap: 10px;
         margin: 0;
         padding: var(--lux-space-3) var(--lux-space-4);
+        /* No fill of its own. The type's colour sits in the strip along the card's top edge and in the icon
+         chip: the selected tab above already carries the full fill, and a second full fill right under it
+         would repeat the same signal and make the column loud. */
         border-bottom: 1px solid var(--lux-border);
         font: var(--lux-text-xs)/1.2 var(--lux-font-display);
         letter-spacing: 0.07em;
         text-transform: uppercase;
-        color: var(--card-accent);
+        color: var(--lux-text);
     }
     /* HolonBLOCK2CAPS carries a lot of built-in bottom leading (its line box sits well below the visible
      glyphs), so `align-items: center` on the row centres the wrong box. line-height:1 on the word
@@ -167,8 +173,8 @@
     .card__title span:last-child {
         line-height: 1;
     }
-    /* The icon rides in its own tinted chip — not a bare glyph — so it reads at a glance as "the icon
-     for this type," the same idea as TypeTabs' inactive icon colour, one step more concrete. */
+    /* The icon rides in a chip of the type's full colour with ink on it, the same pairing as the selected
+     tab, so the card and its tab read as one thing. */
     .card__icon {
         display: grid;
         place-items: center;
@@ -177,8 +183,8 @@
         height: 26px;
         /* corner-audit: exempt — a small icon chip, same flat-corner direction as .card above. */
         border-radius: 7px;
-        background: var(--chip-bg);
-        color: var(--card-accent);
+        background: var(--card-hue);
+        color: var(--lux-type-ink);
     }
 
     .card__body {

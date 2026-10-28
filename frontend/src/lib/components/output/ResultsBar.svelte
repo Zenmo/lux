@@ -1028,9 +1028,16 @@
     .rc-top {
         font-family: var(--lux-font-heading);
         background: var(--lux-surface);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
+        background-clip: padding-box;
+        /* Teal under the tab row's rounded corners, so the card's white can't show through their soft edge. */
+        background-image: linear-gradient(
+            var(--lux-tabrow-bg) 14px,
+            transparent 14px
+        );
         /* corner-audit: exempt — the results column keeps plain rounded corners. */
         border-radius: 14px;
+        box-shadow: var(--lux-elevation-overlay);
         overflow: hidden;
         /* LOAD-BEARING. Both screens put this bar in a flex COLUMN (the results column, and the chart board
        of the Bedrijfsportaal), and `overflow: hidden` costs a flex item its automatic minimum size — so
@@ -1045,8 +1052,14 @@
         align-items: end;
         gap: 4px;
         padding: 6px 6px 0;
-        background: var(--lux-surface-2);
+        /* The head band: the menu and the chart below stay white, so the chart palette keeps a neutral
+           ground. */
+        background: var(--lux-tabrow-bg);
         border-bottom: 1px solid var(--lux-border);
+    }
+    /* Folded, the tab row is the whole card, so its bottom corners need teal under them too. */
+    .rc-top:has(.rc-bar.is-folded) {
+        background-color: var(--lux-tabrow-bg);
     }
     /* With the menu folded, the bar has the same room below the tabs as above them. The card's own border
      closes it. */
@@ -1070,14 +1083,14 @@
         border-bottom: 0;
         /* corner-audit: exempt — a tab rounds both top corners and opens onto the menu below. */
         border-radius: 10px 10px 0 0;
-        color: var(--lux-text-muted);
+        color: var(--lux-tabrow-fg-muted);
         transition:
             background var(--lux-transition),
             color var(--lux-transition);
     }
     .rc-bar .rc-tab:hover {
-        background: color-mix(in srgb, var(--lux-surface) 55%, transparent);
-        color: var(--lux-text);
+        background: color-mix(in srgb, var(--lux-tabrow-fg) 8%, transparent);
+        color: var(--lux-tabrow-fg);
     }
     /* The selected tab has the same surface as the menu or chart under it, and covers the line between
      them. Like a selected browser tab, it reads as one piece with what it opened. */
@@ -1128,8 +1141,12 @@
         transform: rotate(180deg);
     }
     .rc-tab:focus-visible {
-        outline: 2px solid var(--lux-focus);
+        outline: 2px solid var(--lux-tabrow-focus);
         outline-offset: -3px;
+    }
+    /* The open tab is the menu's surface, cut out of the band, so it takes the theme's own ring. */
+    .rc-tab.is-on:focus-visible {
+        outline-color: var(--lux-focus);
     }
 
     /* ---- the menu, opened in the flow ------------------------------------------------------------------------ */
@@ -1153,10 +1170,9 @@
         padding: 8px 10px;
         transition: background var(--lux-transition);
     }
-    /* Every other row has the shade of the bar above, and a thin line lies between two rows. That keeps the
-     rows apart. */
+    /* Every other row is shaded, and a thin line lies between two rows. That keeps the rows apart. */
     .rc-opts.is-shaded {
-        background: var(--lux-surface-2);
+        background: var(--lux-tabrow-row-bg);
     }
     /* Four options as two pairs, each option the same width. The two pairs share a line when both fit.
      Otherwise each pair has a line of its own, so the row never breaks as three and one. */

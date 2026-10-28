@@ -2856,26 +2856,42 @@
     /* ---- the result surface: last row of the slab ---------------------------------------------------------------- */
     .rc-result {
         background: var(--lux-surface);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
+        background-clip: padding-box;
+        /* Teal under the head's rounded corners, so the card's white can't show through their soft edge. */
+        background-image: linear-gradient(
+            var(--lux-tabrow-bg) 14px,
+            transparent 14px
+        );
         border-top: 0;
         /* corner-audit: exempt — plain rounded bottom corners, matching ResultsBar.svelte's `.rc-top`
        (flat-corner redesign, not the house-corner cut). The previous value here silently expanded to
        10 slots and was dropped by the browser — square on all four corners regardless. */
         border-radius: 0 0 14px 14px;
+        box-shadow: var(--lux-elevation-overlay);
         padding: 10px 12px;
         display: flex;
         flex-direction: column;
         gap: 10px;
     }
+    /* The title sits on the head band the other panels use, edge to edge; the graphs stay on the white body.
+     Title on the band: 5.15:1 light, 4.95:1 dark. */
     .rc-head {
         display: flex;
         align-items: flex-start;
         gap: 9px;
+        margin: -10px -12px 0;
+        padding: 10px 12px;
+        background: var(--lux-tabrow-bg);
+        border-bottom: 1px solid var(--lux-border);
+        /* The card's 14px corner, less its 1px border: the curve the head sits in. */
+        border-radius: 13px 13px 0 0;
     }
+    /* White on the band, so the icon reads as a chip rather than a hole in it. */
     .rc-headmark {
         flex: none;
         display: inline-flex;
-        background: var(--lux-accent-subtle);
+        background: var(--lux-surface);
         color: var(--lux-accent);
         border-radius: var(--lux-radius-sm);
         padding: 5px;
@@ -2889,7 +2905,7 @@
     .rc-title {
         margin: 0;
         font: 700 var(--lux-text-base)/1.2 var(--lux-font-heading);
-        color: var(--lux-accent);
+        color: var(--lux-tabrow-accent);
     }
     /* The sub-line carries the whole "what you are looking at" sentence, so it has to wrap and be measured.
      The size is the scale's floor and stays there: SENT_STEPS makes it fit by shortening words. */
@@ -2898,16 +2914,16 @@
         min-width: 0;
         font-size: var(--lux-text-xs);
         line-height: 1.45;
-        color: var(--lux-text-muted);
+        color: var(--lux-tabrow-fg-muted);
         white-space: normal;
         overflow: hidden;
     }
     .rc-sub[data-preview="yes"] {
-        color: var(--lux-accent);
+        color: var(--lux-tabrow-accent);
         font-style: italic;
     }
     .rc-sub__sep {
-        color: var(--lux-text-faint);
+        color: var(--lux-tabrow-fg-faint);
     }
     .rc-sub[data-preview="yes"] .rc-sub__sep {
         color: inherit;

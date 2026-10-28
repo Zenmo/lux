@@ -429,9 +429,11 @@
         flex-direction: column;
         gap: var(--lux-space-1_5);
         padding: var(--lux-space-3);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
         border-radius: var(--lux-radius-md);
+        box-shadow: var(--lux-elevation-overlay);
         background: color-mix(in srgb, var(--lux-surface) 95%, transparent);
+        background-clip: padding-box;
         backdrop-filter: blur(8px);
         /* The pop-up of the manual selection places itself against this panel. */
         anchor-name: --lux-filter-panel;
