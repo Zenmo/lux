@@ -2366,7 +2366,6 @@ export function totalCostsLineStyle(run: TotalCostsOverTime) {
 
 const TOTAL_COSTS_RUN_LABEL: Record<CostRun["name"], LabelKey> = {
     ORIGINAL: "chart.totalCosts.run.ORIGINAL",
-    PREVIOUS: "chart.totalCosts.run.PREVIOUS",
     CURRENT: "chart.totalCosts.run.CURRENT",
     CURRENT_WITH_GTO: "chart.totalCosts.run.CURRENT_WITH_GTO",
 }

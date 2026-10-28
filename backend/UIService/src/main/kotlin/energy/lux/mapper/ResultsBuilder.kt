@@ -241,7 +241,7 @@ class ResultsBuilder {
 
     fun areaCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
         modelCostsDto(energyModel, rapidRunData, connection = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false))
-            .copy(totalOverTime = groupTotalOverTime(energyModel, energyModel.c_gridConnections, null, completePrevious(energyModel.v_previousRunData, energyModel.c_gridConnections), rapidRunData))
+            .copy(totalOverTime = groupTotalOverTime(energyModel, energyModel.c_gridConnections, null, rapidRunData))
 
     /**
      * The costs of the group of an energy hub: those of [groupCostsDto], with every member charged on its own,
@@ -274,7 +274,7 @@ class ResultsBuilder {
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
     ): ModelCostsDto =
         modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED))
-            .copy(totalOverTime = groupTotalOverTime(energyModel, members, coop.v_originalRapidRunData, completePrevious(coop.v_previousRunData, members), coop.v_rapidRunData))
+            .copy(totalOverTime = groupTotalOverTime(energyModel, members, coop.v_originalRapidRunData, coop.v_rapidRunData))
 
     @JvmOverloads
     fun gcCostsDto(
@@ -287,7 +287,7 @@ class ResultsBuilder {
         return if (gridConnection == null) {
             costs
         } else {
-            costs.copy(totalOverTime = totalOverTime(energyModel, listOf(CostRun.ORIGINAL to gridConnection.v_originalRapidRunData, CostRun.PREVIOUS to gridConnection.v_previousRunData, CostRun.CURRENT to rapidRunData)) { _, results -> ConnectionCostsChart.of(energyModel, results, null)?.total?.scenario_eur })
+            costs.copy(totalOverTime = totalOverTime(energyModel, listOf(CostRun.ORIGINAL to gridConnection.v_originalRapidRunData, CostRun.CURRENT to rapidRunData)) { _, results -> ConnectionCostsChart.of(energyModel, results, null)?.total?.scenario_eur })
         }
     }
 
@@ -317,20 +317,16 @@ class ResultsBuilder {
         )
     }
 
-    private fun groupTotalOverTime(energyModel: EnergyModel, members: List<GridConnection>, original: J_RapidRunData?, previous: J_RapidRunData?, current: J_RapidRunData?): Array<TotalCostsOverTime> =
-        totalOverTime(energyModel, listOf(CostRun.ORIGINAL to original, CostRun.PREVIOUS to previous, CostRun.CURRENT to current)) { run, _ ->
+    private fun groupTotalOverTime(energyModel: EnergyModel, members: List<GridConnection>, original: J_RapidRunData?, current: J_RapidRunData?): Array<TotalCostsOverTime> =
+        totalOverTime(energyModel, listOf(CostRun.ORIGINAL to original, CostRun.CURRENT to current)) { run, _ ->
             ConnectionCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, J_RapidRunData?> { member -> memberResultsOf(run, member) })?.total?.scenario_eur
         }
 
     private fun memberResultsOf(run: CostRun, member: GridConnection): J_RapidRunData? =
         when (run) {
             CostRun.ORIGINAL -> member.v_originalRapidRunData
-            CostRun.PREVIOUS -> member.v_previousRunData
             CostRun.CURRENT, CostRun.CURRENT_WITH_GTO -> member.v_rapidRunData
         }
-
-    private fun completePrevious(previous: J_RapidRunData?, members: List<GridConnection>): J_RapidRunData? =
-        previous?.takeIf { members.filter { it.v_isActive && it.v_rapidRunData != null }.all { it.v_previousRunData != null } }
 
     fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): ConnectionCosts? =
         ConnectionCostsChart.of(energyModel, rapidRunData, currentSituation)

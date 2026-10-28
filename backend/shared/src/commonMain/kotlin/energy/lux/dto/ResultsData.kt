@@ -1088,7 +1088,6 @@ data class TotalCosts(
 @Serializable
 enum class CostRun {
     ORIGINAL,
-    PREVIOUS,
     CURRENT,
     CURRENT_WITH_GTO,
 }

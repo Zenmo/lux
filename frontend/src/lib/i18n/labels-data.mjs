@@ -2385,10 +2385,6 @@ export const LABELS = {
         nl: "Huidige situatie",
         en: "Current situation",
     },
-    "chart.totalCosts.run.PREVIOUS": {
-        nl: "Vorige simulatie",
-        en: "Previous simulation",
-    },
     "chart.totalCosts.run.CURRENT": {
         nl: "Simulatie",
         en: "Simulation",
