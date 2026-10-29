@@ -869,19 +869,16 @@
                     label: t("results.costs.importCosts"),
                     ...comparedEur(energyAmounts.importCosts),
                     featured: true,
-                    centred: true,
                 },
                 {
                     label: t("results.costs.exportRevenue"),
                     ...comparedEur(energyAmounts.exportRevenue),
                     featured: true,
-                    centred: true,
                 },
                 {
                     label: t("results.costs.netEnergy"),
                     ...comparedEur(energyAmounts.netCosts),
                     featured: true,
-                    centred: true,
                 },
             ]
         }
@@ -923,7 +920,6 @@
                           })
                         : sumOf("info.capex.investment.formula", asset?.investmentPerAsset_eur, asset?.investmentPerKW_eurpkW, 0, capexAmounts.investment.scenario_eur),
                     featured: true,
-                    centred: true,
                 },
                 {
                     label: t("results.capex.maintenancePerYear"),
@@ -936,7 +932,6 @@
                           })
                         : sumOf("info.capex.maintenance.formula", asset?.maintenancePerAsset_eurpyr, asset?.maintenancePerKW_eurpkWpyr, 2, capexAmounts.maintenancePerYear.scenario_eur),
                     featured: true,
-                    centred: true,
                 },
             ]
             if (total) {
@@ -995,7 +990,6 @@
                 info: connectionCostInfo(cc, part),
                 featured,
                 compact: true,
-                centred: true,
             })
             if (cc.billing.name === "GROUP_CONTRACT") {
                 const gto_eur = cc.total.scenario_eur ?? 0
@@ -1006,7 +1000,6 @@
                         unit: t("results.unit.perYear"),
                         info: groupContractInfo(cc),
                         featured: true,
-                        centred: true,
                     },
                     {
                         label: t("results.conn.withoutGroupContract"),
@@ -1014,7 +1007,6 @@
                         unit: t("results.unit.perYear"),
                         info: t("info.connCosts.group.without"),
                         featured: true,
-                        centred: true,
                     },
                 ]
                 if (cc.smallConnectionCount != null && cc.smallConnections_eur != null) {
@@ -1049,7 +1041,6 @@
                     unit: t("results.unit.perYear"),
                     featured: true,
                     wide: true,
-                    centred: true,
                 },
             ]
         }
@@ -1062,14 +1053,12 @@
                         label: tf("results.totalWaterfall.totalAfter", { years: totalWaterfall.lastYear }),
                         value: fmtEur(totalWaterfall.total_eur),
                         featured: true,
-                        centred: true,
                     },
                     {
                         label: t("results.totalWaterfall.perYear"),
                         value: fmtEur(tc.total_eurpyr),
                         unit: perYear,
                         featured: true,
-                        centred: true,
                     },
                 ]
             }
@@ -1097,14 +1086,12 @@
                             numbers,
                         ),
                         featured: true,
-                        centred: true,
                     },
                     {
                         label: t("results.capex.returnPerYear"),
                         value: fmtPct(payback.returnPerYear_fr),
                         info: tf("info.capex.returnPerYear", numbers),
                         featured: true,
-                        centred: true,
                     },
                     {
                         label: t("results.capex.returnOverLifetime"),
@@ -1131,7 +1118,6 @@
                     unit: t("results.unit.perYear"),
                     featured: true,
                     compact: true,
-                    centred: true,
                 },
                 {
                     label: t("common.gridConnectionCosts"),
@@ -1145,7 +1131,6 @@
                             : t("results.unit.perYear"),
                     featured: true,
                     compact: true,
-                    centred: true,
                 },
                 {
                     label: t("results.chartTitle.capexMaintenance"),
@@ -1153,7 +1138,6 @@
                     unit: t("results.unit.perYear"),
                     featured: true,
                     compact: true,
-                    centred: true,
                 },
                 {
                     label: t("common.totalCosts"),
@@ -1161,7 +1145,6 @@
                     unit: t("results.unit.perYear"),
                     featured: true,
                     wide: true,
-                    centred: true,
                 },
             ]
         }
