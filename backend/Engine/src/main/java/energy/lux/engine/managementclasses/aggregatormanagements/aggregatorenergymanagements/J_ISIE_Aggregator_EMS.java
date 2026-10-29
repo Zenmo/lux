@@ -105,6 +105,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             new HashMap<String, J_EVChargingRequirement>();
     // GridConnection ID to the departures of its EV that are still to be checked, in order.
     private Map<String, Deque<DepartureCheck>> departureChecksMap = new HashMap<String, Deque<DepartureCheck>>();
+    // Kinds of asset and management already warned about, so that each is warned about once.
+    private Set<String> assetsOutsideTheForecastWarnedAbout = new HashSet<String>();
     // Since the start of the simulation, or of the rapid run while one runs.
     private int departuresChecked = 0;
     private int departuresBelowTarget = 0;
@@ -335,7 +337,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             EnergyPosition energyPosition
     ) {
         for (GridConnection gc : gcList) {
-            if (gc.c_electricVehicles.size() > 0) {
+            if (gc.c_electricVehicles.size() > 0
+                    && gc.f_getChargingManagement() instanceof J_ChargingManagementExternalSetpoint) {
                 energyPosition = createGridConnectionEVSchedule(timeAtStartForecast_h, gc, energyPosition);
             }
         }
@@ -672,7 +675,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             EnergyPosition energyPosition
     ) {
         for (GridConnection gc : gcList) {
-            if (gc.p_batteryAsset != null) {
+            if (gc.p_batteryAsset != null
+                    && gc.f_getBatteryManagement() instanceof J_BatteryManagementExternalSetpoint) {
                 energyPosition = createGridConnectionBatterySchedule(timeAtStartForecast_h, gc, energyPosition);
             }
         }
@@ -813,8 +817,41 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         }
 
         // TODO: Forecasting of SELFCONSUMPTION batteries
+        this.warnAboutAssetsOutsideTheForecast();
 
         return totalLoad_kW;
+    }
+
+    /**
+     * An asset that neither takes the aggregator's setpoints nor has its load estimated is left out of the forecast.
+     * Warned once per kind of asset and management.
+     */
+    private void warnAboutAssetsOutsideTheForecast() {
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            if (gc.c_electricVehicles.size() > 0 && !isChargingInTheForecast(gc)) {
+                this.warnOnceAboutAssetOutsideTheForecast("an EV", gc.f_getChargingManagement(), gc);
+            }
+            if (gc.p_batteryAsset != null && !(gc.f_getBatteryManagement() instanceof J_BatteryManagementExternalSetpoint)) {
+                this.warnOnceAboutAssetOutsideTheForecast("a battery", gc.f_getBatteryManagement(), gc);
+            }
+        }
+    }
+
+    private static boolean isChargingInTheForecast(GridConnection gc) {
+        return gc.f_getChargingManagement() instanceof J_ChargingManagementExternalSetpoint
+                || gc.f_getChargingManagement() instanceof J_ChargingManagementSimple;
+    }
+    
+    private void warnOnceAboutAssetOutsideTheForecast(String assetDescription, Object management, GridConnection gc) {
+        String managementName = management == null ? "no management" : management.getClass().getSimpleName();
+        if (this.assetsOutsideTheForecastWarnedAbout.add(assetDescription + " with " + managementName)) {
+            traceln(
+                    "Warning! The ISIE aggregator does not forecast %s with %s, such as the one of grid connection %s",
+                    assetDescription,
+                    managementName,
+                    gc.p_gridConnectionID
+            );
+        }
     }
 
     private double[] estimateTotalBaseLoad(double timeAtStartForecast_h, Map<String, double[]> gridConnectionLoads_kW) {
