@@ -40,6 +40,7 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
         labelKey: "capex.asset.hydrogenStorage",
         column: 1,
     },
+    { key: "STORAGE_HEAT", labelKey: "capex.asset.storageHeat", column: 1 },
     { key: "FUEL_CELL", labelKey: "capex.asset.fuelCell", column: 1 },
     {
         key: "DIESEL_GENERATOR",
@@ -59,8 +60,12 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
     },
     { key: "ELECTRIC_VAN", labelKey: "capex.asset.electricVan", column: 2 },
     { key: "ELECTRIC_TRUCK", labelKey: "capex.asset.electricTruck", column: 2 },
+    { key: "HYDROGEN_VEHICLE", labelKey: "capex.asset.hydrogenVehicle", column: 2 },
+    { key: "HYDROGEN_VAN", labelKey: "capex.asset.hydrogenVan", column: 2 },
     { key: "HYDROGEN_TRUCK", labelKey: "capex.asset.hydrogenTruck", column: 2 },
-    { key: "STORAGE_HEAT", labelKey: "capex.asset.storageHeat", column: 2 },
+    { key: "PETROLEUM_FUEL_VEHICLE", labelKey: "capex.asset.petroleumFuelVehicle", column: 2 },
+    { key: "PETROLEUM_FUEL_VAN", labelKey: "capex.asset.petroleumFuelVan", column: 2 },
+    { key: "PETROLEUM_FUEL_TRUCK", labelKey: "capex.asset.petroleumFuelTruck", column: 2 },
 ]
 
 /** The 15 keys in canonical order — the sort key for anything that must match the dialog's order. */

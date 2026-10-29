@@ -133,11 +133,11 @@ public class J_AssetsMetaData {
                             case ELECTRIC_VEHICLE:
                             case ELECTRIC_VAN:
                             case ELECTRIC_TRUCK:
-                            // case PETROLEUM_FUEL_VEHICLE:
-                            // case PETROLEUM_FUEL_VAN:
-                            // case PETROLEUM_FUEL_TRUCK:
-                            // case HYDROGEN_VEHICLE:
-                            // case HYDROGEN_VAN:
+                            case PETROLEUM_FUEL_VEHICLE:
+                            case PETROLEUM_FUEL_VAN:
+                            case PETROLEUM_FUEL_TRUCK:
+                            case HYDROGEN_VEHICLE:
+                            case HYDROGEN_VAN:
                             case HYDROGEN_TRUCK:
                                 numberOfActiveEA += ((I_Vehicle) ea).getVehicleScaling_fr();
                             default:

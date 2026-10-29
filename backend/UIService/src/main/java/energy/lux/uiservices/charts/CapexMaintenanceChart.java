@@ -99,6 +99,11 @@ public final class CapexMaintenanceChart {
             case ELECTRIC_TRUCK -> OL_EnergyAssetType.ELECTRIC_TRUCK;
             case HYDROGEN_TRUCK -> OL_EnergyAssetType.HYDROGEN_TRUCK;
             case STORAGE_HEAT -> OL_EnergyAssetType.STORAGE_HEAT;
+            case HYDROGEN_VEHICLE -> OL_EnergyAssetType.HYDROGEN_VEHICLE;
+            case HYDROGEN_VAN -> OL_EnergyAssetType.HYDROGEN_VAN;
+            case PETROLEUM_FUEL_VEHICLE -> OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE;
+            case PETROLEUM_FUEL_VAN -> OL_EnergyAssetType.PETROLEUM_FUEL_VAN;
+            case PETROLEUM_FUEL_TRUCK -> OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK;
         };
     }
 }

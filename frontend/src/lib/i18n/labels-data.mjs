@@ -2139,6 +2139,26 @@ export const LABELS = {
         nl: "Warmtebuffer",
         en: "Heat buffer",
     },
+    "asset.hydrogenVehicle": {
+        nl: "Waterstof autos",
+        en: "Hydrogen cars",
+    },
+    "asset.hydrogenVan": {
+        nl: "Waterstof busjes",
+        en: "Hydrogen vans",
+    },
+    "asset.petroleumFuelVehicle": {
+        nl: "Diesel & benzine autos",
+        en: "Diesel & petrol cars",
+    },
+    "asset.petroleumFuelVan": {
+        nl: "Diesel & benzine busjes",
+        en: "Diesel & petrol vans",
+    },
+    "asset.petroleumFuelTruck": {
+        nl: "Diesel & benzine trucks",
+        en: "Diesel & petrol trucks",
+    },
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
     "flow.fixedConsumptionElectric": {
@@ -4028,6 +4048,26 @@ export const LABELS = {
     "capex.asset.storageHeat": {
         nl: "Warmtebuffer",
         en: "Heat buffer",
+    },
+    "capex.asset.hydrogenVehicle": {
+        nl: "Waterstof Auto's",
+        en: "Hydrogen cars",
+    },
+    "capex.asset.hydrogenVan": {
+        nl: "Waterstof busjes",
+        en: "Hydrogen vans",
+    },
+    "capex.asset.petroleumFuelVehicle": {
+        nl: "Diesel & Benzine Auto's",
+        en: "Diesel & petrol cars",
+    },
+    "capex.asset.petroleumFuelVan": {
+        nl: "Diesel & Benzine busjes",
+        en: "Diesel & petrol vans",
+    },
+    "capex.asset.petroleumFuelTruck": {
+        nl: "Diesel & Benzine Trucks",
+        en: "Diesel & petrol trucks",
     },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",
