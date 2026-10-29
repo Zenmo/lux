@@ -25,5 +25,4 @@ export interface KeyFigureRow {
     featured?: boolean
     wide?: boolean
     compact?: boolean
-    centred?: boolean
 }
