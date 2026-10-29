@@ -195,6 +195,21 @@ function rampAt(elevation: number) {
     }
 }
 
+function withSolarIntensity(
+    ramp: ReturnType<typeof rampAt>,
+    solarIntensity_fr: number | null,
+) {
+    if (solarIntensity_fr == null) {
+        return ramp
+    }
+    const fraction = Math.max(0, Math.min(1, solarIntensity_fr))
+    return {
+        ...ramp,
+        sunI: lerp(RAMP[0].sunI, NEUTRAL.sunI, fraction),
+        mlI: lerp(RAMP[0].mlI, NEUTRAL.mlI, fraction),
+    }
+}
+
 /**
  * The whole look for one sun height.
  * @param elevation degrees above the horizon (negative = below)
@@ -206,9 +221,17 @@ export function sunLook(
     {
         neutral = false,
         off = !shadowsVisible(),
-    }: { neutral?: boolean; off?: boolean } = {},
+        solarIntensity_fr = null,
+    }: {
+        neutral?: boolean
+        off?: boolean
+        solarIntensity_fr?: number | null
+    } = {},
 ) {
-    const ramp = neutral || off ? NEUTRAL : rampAt(elevation)
+    const ramp =
+        neutral || off
+            ? NEUTRAL
+            : withSolarIntensity(rampAt(elevation), solarIntensity_fr)
     return {
         // The phase is the REAL one either way: the light may be held neutral, but the clock still tells
         // the truth about the hour it stands at.

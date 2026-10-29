@@ -63,15 +63,11 @@ export const sunClock = $state({
     stepH: HOUR_STEP,
     /** Written by MapView: a data layer is active, so the light is held neutral (the instrument rule). */
     neutral: false,
-    /**
-     * The shadow switch — off by default, and offered only on Profielen with Periode Live.
-     * Deliberately not remembered across reloads, unlike the theme and the basemap.
-     */
-    enabled: false,
-    /** Profielen stands on Periode Live in the results column. Written by ChartView. */
     liveView: false,
     /** The hour the shadows were last drawn at; null = none drawn. Pausing keeps it. */
     shadowHour: null as number | null,
+    solarIntensity_fr: null as number | null,
+    shadowSolarIntensity_fr: null as number | null,
 })
 
 let activeDataset = ""
@@ -171,6 +167,7 @@ async function runClockStream(dataset: string, token: number) {
         directions: [Direction.NET_LOAD],
         energyCarriers: [EnergyCarrier.ELECTRICITY],
         splitOrSum: SplitOrSum.SPLIT,
+        solarIntensity: true,
         lookBackDuration: Temporal.Duration.from({ seconds: 0 }),
     })
     try {
@@ -181,6 +178,11 @@ async function runClockStream(dataset: string, token: number) {
         )) {
             if (token !== streamToken || dataset !== activeDataset) {
                 break
+            }
+            const solarIntensity_fr = event.solarIntensityFrArray
+            if (solarIntensity_fr && solarIntensity_fr.length > 0) {
+                sunClock.solarIntensity_fr =
+                    solarIntensity_fr[solarIntensity_fr.length - 1]
             }
             applyInstant(nextTickInstantOfEvent(event))
         }
@@ -214,7 +216,7 @@ export function setTimeStep(stepH: number | null | undefined) {
 
 /** Are the shadows on the map right now? MapView lights the map from this and nothing else. */
 export function shadowsVisible() {
-    return sunClock.enabled && sunClock.liveView && sunClock.shadowHour != null
+    return sunClock.liveView && sunClock.shadowHour != null
 }
 
 /**
@@ -222,38 +224,25 @@ export function shadowsVisible() {
  * are on and Live is chosen: away from Live they keep the moment they were left at.
  */
 function followShadows() {
-    if (!sunClock.enabled || !sunClock.liveView || !sunClock.playing) {
+    if (!sunClock.liveView || !sunClock.playing) {
         return
     }
-    sunClock.shadowHour =
-        sunClock.speed <= SHADOW_MAX_SPEED ? sunClock.hour : null
+    const follows = sunClock.speed <= SHADOW_MAX_SPEED
+    sunClock.shadowHour = follows ? sunClock.hour : null
+    sunClock.shadowSolarIntensity_fr = follows
+        ? sunClock.solarIntensity_fr
+        : null
 }
 
-/** Switch the shadows on or off. Off forgets the last moment they were drawn at. */
-export function setSunEnabled(on: boolean) {
-    const next = !!on
-    if (sunClock.enabled === next) {
-        return
-    }
-    sunClock.enabled = next
-    if (next) {
-        followShadows()
-    } else {
-        sunClock.shadowHour = null
-    }
-}
-
-export function toggleSun() {
-    setSunEnabled(!sunClock.enabled)
-}
-
-/** Written by the results column: is Profielen standing on Periode Live? */
 export function setLiveView(on: boolean) {
     const next = !!on
     if (sunClock.liveView === next) {
         return
     }
     sunClock.liveView = next
+    if (!next && sunClock.playing) {
+        pause()
+    }
     followShadows()
 }
 
@@ -439,8 +428,6 @@ if (typeof window !== "undefined") {
         setSpeed,
         slower,
         faster,
-        setSunEnabled,
-        toggleSun,
         setLiveView,
         shadowsVisible,
     }

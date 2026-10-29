@@ -18,6 +18,7 @@ data class LiveDataRequest(
     /** Currently add types for weather and prices */
     val carrierSeries: LiveDataRequest.CarrierSeries? = null,
     val assetFlowSeries: LiveDataRequest.AssetFlowSeries? = null,
+    val solarIntensity: Boolean = false,
     /** How far back before the current model time the first event starts. */
     val lookBackDuration: Duration = 7.days,
 ) {

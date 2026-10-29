@@ -24,6 +24,7 @@ public class EngineProfileBuilder {
         //Weather data
         energyModel.pp_ambientTemperature_degC = f_createEngineProfile(energyModel, "ambient_temperature_degC", args, ConversionUtil.doubleListToArray(d.ambientTemperatureProfile_degC()), OL_ProfileUnits.TEMPERATURE_DEGC);
         energyModel.pp_PVProduction35DegSouth_fr = f_createEngineProfile(energyModel, "pv_production_35degsouth_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile35DegSouth_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.pp_solarIntensity_fr = energyModel.pp_PVProduction35DegSouth_fr; // Temporary fix before solar intensity factor between 0 and 1 is added to db profiles.
         energyModel.pp_PVProduction15DegEastWest_fr = f_createEngineProfile(energyModel, "pv_production_15degeastwest_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile15DegEastWest_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         

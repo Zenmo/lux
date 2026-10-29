@@ -331,6 +331,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
     public J_ProfilePointer pp_PVProduction35DegSouth_fr;
+    public J_ProfilePointer pp_solarIntensity_fr;
     public J_ProfileForecaster pf_windProduction_fr;
     public J_ProfileForecaster pf_PVProduction35DegSouth_fr;
     public J_ProfileForecaster pf_dayAheadElectricityPricing_eurpMWh;

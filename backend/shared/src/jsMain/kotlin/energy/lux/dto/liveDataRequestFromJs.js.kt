@@ -21,6 +21,7 @@ external interface LiveDataRequestOptions {
     val assetFlowCategories: Array<AssetFlowCategory>?
     val assetFlowSplitOrSum: SplitOrSum?
     val perGridConnection: Boolean?
+    val solarIntensity: Boolean?
     val lookBackDuration: TemporalDuration?
 }
 
@@ -56,6 +57,7 @@ fun createLiveDataRequest(options: LiveDataRequestOptions): LiveDataRequest {
         scope = options.scope ?: LiveDataScope.Model(),
         carrierSeries = carrierSeries,
         assetFlowSeries = assetFlowSeries,
+        solarIntensity = options.solarIntensity ?: false,
         lookBackDuration = options.lookBackDuration?.toKotlinDuration() ?: 7.days,
     )
 }

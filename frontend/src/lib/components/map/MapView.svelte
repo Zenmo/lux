@@ -3048,7 +3048,10 @@
         ),
     )
     const sunLookNow = $derived.by(() =>
-        sunLook(sunNow.elevation, { neutral: overlayActive() }),
+        sunLook(sunNow.elevation, {
+            neutral: overlayActive(),
+            solarIntensity_fr: sunClock.shadowSolarIntensity_fr,
+        }),
     )
     // The extrusion is the visible surface only in 3D, and in 3D+ only when the roofs failed to mount
     // (then 3D+ falls back to the extrusion — see setViewDim).

@@ -18,9 +18,12 @@ data class LiveDataEvent(
     /** Time between values. */
     val timeStep: Duration,
     val timeSeries: List<LiveTimeSeries>,
+    val solarIntensity_fr: List<Double>? = null,
 ) {
     /** JS interop */
     val timeSeriesArray: Array<LiveTimeSeries> get() = timeSeries.toTypedArray()
+
+    val solarIntensityFrArray: Array<Double>? get() = solarIntensity_fr?.toTypedArray()
 
     /**
      * The series of one side added up per point. Asset flows count on the side of their category, carrier and

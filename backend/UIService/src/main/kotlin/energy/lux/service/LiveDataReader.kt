@@ -9,14 +9,17 @@ import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveTimeSeries
 import energy.lux.dto.SplitOrSum
 import energy.lux.dto.TimeSeriesMeta
+import energy.lux.engine.J_ProfilePointer
 import energy.lux.engine.dataclasses.J_AssetsMetaData
 import energy.lux.engine.dataclasses.J_LiveData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_DataSetMap
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
+import java.util.Collections
 import java.util.EnumSet
 import java.util.TreeMap
+import java.util.WeakHashMap
 import kotlin.time.Instant
 import kotlin.time.toKotlinDuration
 import kotlin.time.toKotlinInstant
@@ -65,10 +68,11 @@ internal object LiveDataReader {
         request: LiveDataRequest,
         after: Instant?,
         from: Instant?,
+        solarIntensityProfile: J_ProfilePointer? = null,
     ): LiveDataEvent? =
         when (source) {
-            is LiveSource.OwnLiveData -> read(source.liveData, timeParameters, request, after, from, source.members)
-            is LiveSource.GridNodeLoad -> readGridNode(source, timeParameters, request, after, from)
+            is LiveSource.OwnLiveData -> read(source.liveData, timeParameters, request, after, from, source.members, solarIntensityProfile)
+            is LiveSource.GridNodeLoad -> readGridNode(source, timeParameters, request, after, from, solarIntensityProfile)
         }
 
     /**
@@ -85,6 +89,7 @@ internal object LiveDataReader {
         after: Instant?,
         from: Instant?,
         members: List<LiveMember> = emptyList(),
+        solarIntensityProfile: J_ProfilePointer? = null,
     ): LiveDataEvent? {
         val runHours = selectRunHours(liveData.data_totalDemand_kW, timeParameters, after, from)
         if (runHours.isEmpty()) return null
@@ -103,6 +108,7 @@ internal object LiveDataReader {
             timeStamp = instantOfRunHour(runHours.first(), timeParameters),
             timeStep = timeParameters.timeStep.toKotlinDuration(),
             timeSeries = timeSeries,
+            solarIntensity_fr = solarIntensityOf(request, solarIntensityProfile, runHours, timeParameters),
         )
     }
 
@@ -116,6 +122,7 @@ internal object LiveDataReader {
         request: LiveDataRequest,
         after: Instant?,
         from: Instant?,
+        solarIntensityProfile: J_ProfilePointer?,
     ): LiveDataEvent? {
         val runHours = selectRunHours(source.load_kW, timeParameters, after, from)
         if (runHours.isEmpty()) return null
@@ -142,8 +149,27 @@ internal object LiveDataReader {
             timeStamp = instantOfRunHour(runHours.first(), timeParameters),
             timeStep = timeParameters.timeStep.toKotlinDuration(),
             timeSeries = timeSeries,
+            solarIntensity_fr = solarIntensityOf(request, solarIntensityProfile, runHours, timeParameters),
         )
     }
+
+    private fun solarIntensityOf(
+        request: LiveDataRequest,
+        solarIntensityProfile: J_ProfilePointer?,
+        runHours: List<Double>,
+        timeParameters: J_TimeParameters,
+    ): List<Double>? {
+        if (!request.solarIntensity || solarIntensityProfile == null) {
+            return null
+        }
+        val peak = solarIntensityPeaks.getOrPut(solarIntensityProfile) { solarIntensityProfile.allValues.maxOrNull() ?: 0.0 }
+        if (peak <= 0.0) {
+            return null
+        }
+        return runHours.map { runHour -> solarIntensityProfile.getValue(timeParameters.runStartTime_h + runHour) / peak }
+    }
+
+    private val solarIntensityPeaks: MutableMap<J_ProfilePointer, Double> = Collections.synchronizedMap(WeakHashMap())
 
     /**
      * Several connections' live data added up per point, for a selection that has no group of its own in the

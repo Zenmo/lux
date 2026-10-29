@@ -4819,10 +4819,6 @@ export const LABELS = {
         nl: "Kwartierwaarden",
         en: "Quarter-hour values",
     },
-    "rc.tool.shadows": {
-        nl: "Schaduwen op de kaart — te zien tijdens het afspelen op {speed} of langzamer",
-        en: "Shadows on the map — shown while the year plays at {speed} or slower",
-    },
     "rc.prof.dailyAverages": {
         nl: "daggemiddelden",
         en: "daily averages",

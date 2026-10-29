@@ -49,13 +49,7 @@
         servedAssetKeys,
     } from "../../capexAssets"
     import { chartInfoFor } from "../../chartInfo.js"
-    import {
-        sunClock,
-        toggleSun,
-        setLiveView,
-        formatSpeed,
-        SHADOW_MAX_SPEED,
-    } from "../../map/sunClock.svelte.js"
+    import { setLiveView } from "../../map/sunClock.svelte.js"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import type { InfoText } from "../../chartInfo.js"
     import { langState } from "../../i18n/lang.svelte"
@@ -1889,32 +1883,6 @@
         return view ? `${t(chartDef.labelKey)} – ${view}` : t(chartDef.labelKey)
     })
 
-    /**
-     * THE SHADOW SWITCH, offered on Profielen with Periode Live and nowhere else — and only in the results
-     * column, since a card on the portal's board has no map beside it to cast them on.
-     *
-     * The column also tells the clock whether Live is the picture on screen, because the shadows only show
-     * while it is: leave Live and they hide, come back and they are as you left them. A hovered option is
-     * not a choice, so a preview writes nothing.
-     */
-    const canShadows = $derived(fit === "dock" && liveProfile)
-    const shadowTitle = $derived(
-        tf("rc.tool.shadows", { speed: formatSpeed(SHADOW_MAX_SPEED) }),
-    )
-    $effect(() => {
-        if (fit !== "dock" || previewing) {
-            return
-        }
-        const live = liveProfile
-        // untrack: setLiveView reads the clock (speed, hour, the switch) to place the shadows. As reactive reads
-        // they would re-run this effect on every tick of a playing year; the selection is its only dependency.
-        untrack(() => setLiveView(live))
-    })
-    $effect(() => () => {
-        if (fit === "dock") {
-            setLiveView(false)
-        }
-    })
 
     /**
      * Profielen only, where the AnyLogic menu lived. Gated on there being something to write, not on the chart
@@ -1935,6 +1903,19 @@
         exportOpen = false
     })
 
+    $effect(() => {
+        if (fit !== "dock" || previewing) {
+            return
+        }
+        const live = liveProfile
+        untrack(() => setLiveView(live))
+    })
+    $effect(() => () => {
+        if (fit === "dock") {
+            setLiveView(false)
+        }
+    })
+
     // Live has nothing drawn to export.
     const canExport = $derived(!liveProfile)
 
@@ -1944,8 +1925,7 @@
         canLockY
             || canSwitchYearResolution
             || canExport
-            || chartInfo != null
-            || canShadows,
+            || chartInfo != null,
     )
 
     /** The legend of the picture on screen, handed up so the bar's search can offer its series as rows. */
@@ -2108,19 +2088,6 @@
                                 (yearQuarterHours = !yearQuarterHours)}
                         >
                             {@html icon("clock", 15)}
-                        </button>
-                    {/if}
-                    {#if canShadows}
-                        <button
-                            type="button"
-                            class="rc-tool"
-                            data-testid="prof-shadows-toggle"
-                            aria-pressed={sunClock.enabled}
-                            title={shadowTitle}
-                            aria-label={shadowTitle}
-                            onclick={toggleSun}
-                        >
-                            {@html icon("sun-arc", 15)}
                         </button>
                     {/if}
                     {#if canExport}
