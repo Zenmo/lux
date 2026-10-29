@@ -9,6 +9,7 @@ const PATHS: Readonly<Record<string, string>> = {
     profiles:
         '<path fill="currentColor" stroke="none" fill-opacity="0.35" d="M2.8 19.2c3.2 0 4-8.4 9.2-8.4s6 8.4 9.2 8.4v1.4H2.8Z"/><path d="M2.8 13.4q2.3-5 4.6 0t4.6 0 4.6-3.2 4.6 2"/>',
     totals: '<path d="M3 20.6h18"/><rect x="4.6" y="11" width="3.8" height="7.8" rx="0.8" fill="currentColor" stroke="none"/><rect x="10.1" y="5.4" width="3.8" height="13.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="15.6" y="14.2" width="3.8" height="4.6" rx="0.8" fill="currentColor" stroke="none"/>',
+    waterfall: '<path d="M3 20.6h18"/><rect x="3.6" y="12.6" width="3.4" height="6.2" rx="0.6" fill="currentColor" stroke="none"/><rect x="7.9" y="8.8" width="3.4" height="3.8" rx="0.6" fill="currentColor" stroke="none"/><rect x="12.2" y="5.4" width="3.4" height="3.4" rx="0.6" fill="currentColor" stroke="none"/><rect x="16.5" y="5.4" width="3.4" height="13.4" rx="0.6" fill="currentColor" stroke="none"/>',
     grid: '<path d="M6.4 21 10.4 4.6M17.6 21 13.6 4.6M10.4 4.6h3.2"/><path d="M5 9h14M4 14h16"/><path d="m8.6 14 6.8 7M15.4 14l-6.8 7"/>',
     flows: '<rect x="2.6" y="5" width="2.6" height="14" rx="0.9" fill="currentColor" stroke="none"/><path d="M5.8 8.4c5.6 0 6.2-3 11.4-3M5.8 15.6c5.6 0 6.2 3 11.4 3"/><path d="m15.2 3.4 2.6 2-2.6 2M15.2 14.6l2.6 2-2.6 2"/><rect x="19.4" y="3.6" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/><rect x="19.4" y="14.8" width="2.2" height="4.4" rx="0.8" fill="currentColor" stroke="none"/>',
     devices:
@@ -38,6 +39,11 @@ const PATHS: Readonly<Record<string, string>> = {
     "cal-month":
         '<rect x="3.4" y="4.6" width="17.2" height="16" rx="2"/><path d="M3.4 9.2h17.2M8 2.6v4M16 2.6v4"/><rect x="6" y="12" width="12" height="4.6" rx="1" fill="currentColor" stroke="none"/>',
     pie: '<circle cx="12" cy="12" r="8.6"/><path d="M12 12V3.4"/><path d="m12 12 6.4 5.8"/>',
+    // A percent sign with a minus or a plus: amounts without or with VAT.
+    "vat-excl":
+        '<path d="M15.4 8.6 4.6 19.4"/><circle cx="6.2" cy="10.2" r="2.3"/><circle cx="13.8" cy="17.8" r="2.3"/><path d="M16.6 5h4.8"/>',
+    "vat-incl":
+        '<path d="M15.4 8.6 4.6 19.4"/><circle cx="6.2" cy="10.2" r="2.3"/><circle cx="13.8" cy="17.8" r="2.3"/><path d="M16.6 5h4.8M19 2.6v4.8"/>',
 
     "bolt-circle":
         '<circle cx="12" cy="12" r="8.8"/><path fill="currentColor" stroke="none" d="M13 6 8.8 12.9h2.9l-.6 5.1 4.3-6.6h-3L13 6Z"/>',
@@ -85,6 +91,7 @@ const PATHS: Readonly<Record<string, string>> = {
     ylock: '<path d="M3.4 5.2h17.2M3.4 20.6h17.2"/><rect x="6.2" y="10.4" width="4.8" height="10.2" rx="0.8" fill="currentColor" stroke="none"/><rect x="13" y="14.8" width="4.8" height="5.8" rx="0.8" fill="currentColor" stroke="none"/>',
     // Quarter-hour values: a clock at a quarter past.
     clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 6.6V12h4.6"/>',
+    reset: '<path d="M19.6 13.4a7.8 7.8 0 1 1-2.3-6.9"/><path d="M19.4 3.4v4.4H15"/>',
     search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 5.4 5.4"/>',
     chevron: '<path d="m6.4 9.4 5.6 5.6 5.6-5.6"/>',
     // Export: an arrow down into a tray. The data and the photo choice each have their own mark.

@@ -87,10 +87,12 @@
      against the column's wider gap to the next panel. Read as one block with the picture it labels. */
     .rc-legend {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         column-gap: 14px;
         row-gap: 0;
         margin-top: 4px;
+        padding-left: var(--rc-plot-left, 0px);
+        padding-right: var(--rc-plot-right, 0px);
     }
     .rc-lrow {
         display: flex;

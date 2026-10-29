@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * CAPEX/OPEX asset selection dialog: 15 checkboxes in two columns (8 left, 7 right), a close button, no
+     * CAPEX & maintenance asset selection dialog: 15 checkboxes in two columns (8 left, 7 right), a close button, no
      * OK/Cancel — a tick takes effect immediately, so this component reports every change up and keeps no
      * copy of the state.
      *
@@ -14,13 +14,12 @@
     import { tick } from "svelte"
     import { t, tf } from "../../i18n/labels"
     import {
-        CAPEX_ASSET_ROWS,
         capexRowModel,
         defaultIncludedAssets,
         toggleIncluded,
     } from "../../capexAssets"
     import type { CapexRowModel } from "../../capexAssets"
-    import type { CapexOpexAsset } from "../../charts"
+    import type { CapexMaintenanceAsset } from "lux-shared"
 
     let {
         open = false,
@@ -33,8 +32,8 @@
     }: {
         /** Driven by the panel's existing `capexConfigOpen` boolean. */
         open?: boolean
-        /** The payload's CAPEX/OPEX asset list — `costs.capexOpex.assets`, exactly as the engine sent it. */
-        assets?: readonly CapexOpexAsset[] | null
+        /** The payload's CAPEX & maintenance asset list — `costs.capexMaintenance.assets`, exactly as the engine sent it. */
+        assets?: readonly CapexMaintenanceAsset[] | null
         /**
          * The keys that count in the total right now. The caller owns this state; the default is all 15 ticked,
          * so a mount that forgets to pass it shows the payload unfiltered instead of silently excluding assets.
@@ -52,11 +51,6 @@
     const rows = $derived<CapexRowModel[]>(capexRowModel(assets, included))
     const left = $derived(rows.filter((row) => row.column === 1))
     const right = $derived(rows.filter((row) => row.column === 2))
-    const servedCount = $derived(rows.filter((row) => !row.disabled).length)
-    const includedCount = $derived(
-        rows.filter((row) => row.state === "included").length,
-    )
-    const deadCount = $derived(rows.filter((row) => row.disabled).length)
 
     const titleId = $derived(`${idPrefix}-title`)
     const hintId = $derived(`${idPrefix}-hint`)
@@ -118,18 +112,10 @@
             class="cx__box"
             checked={row.state === "included"}
             disabled={row.disabled}
-            aria-describedby={row.disabled
-                ? `${idPrefix}-why-${row.key}`
-                : undefined}
             onchange={() => toggle(row.key)}
         />
         <span class="cx__labels">
             <span class="cx__label">{t(row.labelKey)}</span>
-            {#if row.disabled}
-                <span class="cx__why" id={`${idPrefix}-why-${row.key}`}>
-                    {row.reason}
-                </span>
-            {/if}
         </span>
     </label>
 {/snippet}
@@ -197,26 +183,6 @@
                     {#each right as row (row.key)}{@render checkRow(row)}{/each}
                 </div>
             </div>
-
-            <!-- The count in words, so the state of the dialog reads without looking at 15 boxes — and so the grey
-           rows are explained once instead of fifteen times. All three numbers are counts of what the engine
-           sent; none of them is a euro. -->
-            <p class="cx__foot" data-testid="capex-config-count">
-                {t("capex.dialog.countA")}
-                <b>{includedCount}</b>
-                {t("capex.dialog.countB")}
-                <b>{servedCount}</b>
-                {t("capex.dialog.countC")}
-                {#if deadCount > 0}
-                    {tf("capex.dialog.dead", { n: deadCount })}
-                {/if}
-                {#if servedCount > 0 && includedCount === 0}
-                    {t("capex.dialog.noneTicked")}
-                {/if}
-            </p>
-            <p class="cx__foot cx__foot--faint">
-                {tf("capex.dialog.foot", { n: CAPEX_ASSET_ROWS.length })}
-            </p>
         </div>
     </div>
 {/if}
@@ -320,6 +286,7 @@
     }
     .cx__row--dead {
         cursor: not-allowed;
+        opacity: 0.45;
     }
     .cx__box {
         flex: none;
@@ -352,34 +319,6 @@
         font-weight: 400;
         color: var(--lux-text-faint);
     }
-    .cx__why {
-        margin-top: 1px;
-        font-family: var(--lux-font-body);
-        font-size: var(--lux-text-xs);
-        line-height: 1.3;
-        color: var(--lux-text-faint);
-    }
-
-    .cx__foot {
-        margin-top: var(--lux-space-4);
-        padding-top: var(--lux-space-3);
-        border-top: 1px solid var(--lux-border);
-        font-family: var(--lux-font-body);
-        font-size: var(--lux-text-xs);
-        line-height: 1.4;
-        color: var(--lux-text-muted);
-    }
-    .cx__foot b {
-        font-variant-numeric: tabular-nums;
-        color: var(--lux-text);
-    }
-    .cx__foot--faint {
-        margin-top: var(--lux-space-2);
-        padding-top: 0;
-        border-top: 0;
-        color: var(--lux-text-faint);
-    }
-
     @keyframes cxfade {
         from {
             opacity: 0;

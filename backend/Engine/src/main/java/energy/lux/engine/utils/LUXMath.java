@@ -37,6 +37,32 @@ public class LUXMath {
         return sum;
     }
 
+    /**
+     * Where the highest value is; the first one when it occurs more than once.
+     */
+    public static int indexOfMax(double[] array) {
+        int best = 0;
+        for (int i = 1; i < array.length; i++) {
+            if (array[i] > array[best]) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Where the lowest value is; the first one when it occurs more than once.
+     */
+    public static int indexOfMin(double[] array) {
+        int best = 0;
+        for (int i = 1; i < array.length; i++) {
+            if (array[i] < array[best]) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
     public static double sumArrayPos(double[] array) {
         double sum = 0;
         for (double n : array) {

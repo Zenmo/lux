@@ -53,10 +53,9 @@
     )
 
     function applyLevel(level: AmbitionLevel) {
-        controlContext.values[HOUSEHOLD_PV] = level.householdPv_pct
-        controlContext.values[COMPANY_PV] = level.companyPv_pct
-        controlContext.oncommit(HOUSEHOLD_PV, level.householdPv_pct)
-        controlContext.oncommit(COMPANY_PV, level.companyPv_pct)
+        controlContext.oninput(HOUSEHOLD_PV, level.householdPv_pct)
+        controlContext.oninput(COMPANY_PV, level.companyPv_pct)
+        controlContext.oncommit()
     }
 </script>
 

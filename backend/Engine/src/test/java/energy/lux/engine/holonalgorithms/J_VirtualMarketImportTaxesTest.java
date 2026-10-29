@@ -2,7 +2,6 @@ package energy.lux.engine.holonalgorithms;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -51,22 +50,12 @@ public class J_VirtualMarketImportTaxesTest {
     }
 
     @Test
-    void aMarketWithTaxesRefusesToGuessTheHouseFromTheTotalLoad() {
-        J_VirtualMarket market = createTaxedMarket(new double[] {1.0});
-
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> market.getMarginalPriceCurveUpwards(new double[1], null)
-        );
-    }
-
-    @Test
     void anEVChargesFromThePVSurplusFirst() {
         double[] houseLoad_kW = {1, 1, -3, -3, -3, 1, 1, 1};
         J_VirtualFlexAsset electricVehicle = new J_VirtualFlexAsset(11.0, 20, timeStep_h, houseLoad_kW.length, null);
         J_VirtualMarket market = createTaxedMarket(houseLoad_kW);
 
-        J_FlexAssetScheduler.scheduleWrapper(new double[houseLoad_kW.length], electricVehicle, 6.0, market, timeStep_h, true);
+        J_FlexAssetScheduler.scheduleWrapper(new double[houseLoad_kW.length], electricVehicle, 6.0, market, timeStep_h);
 
         for (int i = 0; i < houseLoad_kW.length; i++) {
             if (houseLoad_kW[i] >= 0) {
@@ -95,7 +84,7 @@ public class J_VirtualMarketImportTaxesTest {
         J_VirtualMarket market = createTaxedMarket(houseLoad_kW);
 
         double[] profile_kW =
-                J_BatteryScheduler.scheduleWrapper(new double[houseLoad_kW.length], battery, market, timeStep_h, 10.0, true);
+                J_BatteryScheduler.scheduleWrapper(new double[houseLoad_kW.length], battery, market, timeStep_h, 10.0);
 
         assertTrue(Arrays.stream(profile_kW).anyMatch(power_kW -> power_kW < 0), "the battery should cover the house");
         for (int i = 0; i < houseLoad_kW.length; i++) {

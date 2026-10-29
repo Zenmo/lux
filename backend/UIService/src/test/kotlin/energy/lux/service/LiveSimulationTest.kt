@@ -93,6 +93,21 @@ class LiveSimulationTest {
     }
 
     @Test
+    fun aClosedLiveSimulationStaysPaused() {
+        liveSimulation.speed = LiveSimulationSpeed(Duration.ZERO)
+        liveSimulation.start()
+        awaitUntil { model.stepsTaken.get() > 5 }
+
+        liveSimulation.close()
+        val stepsAtClose = model.stepsTaken.get()
+        liveSimulation.start()
+        Thread.sleep(100)
+
+        assertFalse(liveSimulation.state().running)
+        assertEquals(stepsAtClose, model.stepsTaken.get(), "the closed live simulation ticked again")
+    }
+
+    @Test
     fun aFailingTickPausesTheLiveSimulation() {
         model.failNextStep = true
         liveSimulation.start()
@@ -126,7 +141,7 @@ class LiveSimulationTest {
         assertFalse(state.running)
         assertEquals(model.currentTime, state.timeStamp)
         assertEquals(model.timeStep, state.timeStep)
-        assertEquals(4.hours, state.simulationTimePerSecond)
+        assertEquals(6.hours, state.simulationTimePerSecond)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {

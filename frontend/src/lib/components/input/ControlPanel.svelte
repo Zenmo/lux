@@ -55,11 +55,11 @@
         scenarioUUID = null,
         /** Model-derived bounds from the last standings, by slider id. */
         sliderRanges = {},
-        /** The project's own tabs. Only the Electricity one is read; see `overridePages` below. */
+        /** The project's own tabs, each naming the catalog tab it stands in for; see `overridePages`. */
         inputTabs = undefined,
-        sliderValues = $bindable({}),
+        sliderValues = {},
         oninput,
-        oncommit = undefined, // fires when a slider knob is RELEASED (App applies it to the engine)
+        oncommit = undefined, // fires when staged slider values are ready to be committed to the engine
         onscenario,
         onsavescenario = undefined,
         savingScenario = false,
@@ -103,9 +103,9 @@
         scenarioUUID?: string | null
         sliderRanges?: Readonly<Record<string, readonly [number, number]>>
         inputTabs?: readonly InputTab[]
-        sliderValues?: Record<string, number>
+        sliderValues?: Readonly<Record<string, number>>
         oninput?: (id: string, value: number) => void
-        oncommit?: (id: string, value: number) => void
+        oncommit?: () => void
         onscenario?: (scenarioUUID: string) => void
         onsavescenario?: (
             name: string,
@@ -158,13 +158,12 @@
         customGcValues = next
     })
 
-    // svelte-ignore state_referenced_locally -- initial value only, on purpose; the $effect below re-validates
-    // activeTab on every catalog change, so the live reference the warning asks for exists one line down.
-    let activeTab = $state(catalog.tabsArray[0]?.id)
+    // svelte-ignore state_referenced_locally -- the $effect below keeps it valid
+    let activeTab = $state(catalog.tabsArray[0]?.id ?? "")
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
         if (!tabs.some((t) => t.id === activeTab)) {
-            activeTab = tabs[0]?.id
+            activeTab = tabs[0]?.id ?? ""
         }
     })
     /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
@@ -184,13 +183,29 @@
     }
     const typeLabel = (tab: CatalogTab) =>
         TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label
+    /** Which icon and colour the tab with this id wears.
+     *
+     * `type` is the name of one of the library's icons. A catalog tab id — 'electricity', 'warmte',
+     * 'mobility' — is already such a name, so a tab the project left alone falls back to its own id.
+     * `icon` is a component the project passed instead of naming a library icon.
+     */
+    const tabLook = (id: string) => {
+        const projectTab = inputTabs?.find((tab) => tab.id === id)
+        const icon = projectTab?.icon
+        return {
+            type: typeof icon === "string" ? icon : id,
+            icon: typeof icon === "function" ? icon : undefined,
+            accentColor: projectTab?.accentColor,
+        }
+    }
     // What TypeTabs draws: the catalog's own tabs, then the E-hub, whose id is not a catalog tab at all.
-    // A tab's id IS its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide.
+    // A tab's id is its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide
+    // for every tab a project has not given a look of its own.
     const typeTabs = $derived([
         ...tabs.map((tab) => ({
             id: tab.id,
-            type: tab.id,
             label: typeLabel(tab),
+            ...tabLook(tab.id),
         })),
         {
             id: "ehub",
@@ -272,21 +287,6 @@
         region_ems: "radio",
     }
 
-    let radioWarnings = $state<Record<string, boolean>>({})
-    const isDisplayOnlyOption = (def: CatalogSlider, index: number) =>
-        def.disabledOptionsArray.includes(index)
-    function pickRadio(def: CatalogSlider, index: number) {
-        if (isDisplayOnlyOption(def, index)) {
-            radioWarnings[def.id] = true
-            return
-        }
-        radioWarnings[def.id] = false
-        if (index !== sliderValues[def.id]) {
-            sliderValues[def.id] = index
-            oncommit?.(def.id, index)
-        }
-    }
-
     const ELECTRICITY_TAB_ID = "electricity"
     const CUSTOM_GC_PAGE_TITLE: Record<string, (() => string) | undefined> = {
         SOLARFARM: () => t("customgc.page.SOLARFARM"),
@@ -336,8 +336,7 @@
         infoTextFor: sliderInfo,
         oninput: (controlId: string, value: number) =>
             oninput?.(controlId, value),
-        oncommit: (controlId: string, value: number) =>
-            oncommit?.(controlId, value),
+        oncommit: () => oncommit?.(),
         busy,
     }))
 
@@ -345,17 +344,19 @@
     // This only kicks in if the default control collection is overridden in the project.
     const OVERRIDE_PAGE_SIZE = 5
 
-    // Replaces the catalog's grouped/paged Electricity sliders with `sliderIds` chunked into pages of
-    // OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them apart),
-    // still followed by the custom-GC settings page when one applies (same as defaultPages below) so a
-    // self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
-    // defaultPages — when every id fails to resolve, rather than rendering a permanently blank tab.
+    // Replaces the OPEN tab's grouped/paged catalog sliders with the project's own entries, chunked into
+    // pages of OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them
+    // apart), still followed by the custom-GC settings page when one applies (same as defaultPages below)
+    // so a self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
+    // defaultPages — when the project left this tab alone, or when every id on it fails to resolve rather
+    // than rendering a permanently blank tab.
     //
-    // The LAST chunk gets the add/remove-asset buttons, so they end up in the same place as without an
-    // override: the backend always puts the `el_collective` group last on this tab (CatalogMapper), so
-    // either way the buttons follow every slider on the tab.
+    // The add/remove-asset buttons go on the LAST chunk, but only on the tab that holds them without an
+    // override: the backend puts `el_collective` last on the electricity tab (CatalogMapper), so either
+    // way the buttons follow every slider there. An override of another tab draws no asset buttons,
+    // exactly as that tab has none today.
     const overridePages = $derived.by(() => {
-        const tab = inputTabs?.find((t) => t.id === ELECTRICITY_TAB_ID)
+        const tab = current && inputTabs?.find((t) => t.id === current.id)
         if (!tab) {
             return null
         }
@@ -369,7 +370,7 @@
             }
             if (!sliderDefs[id]) {
                 console.error(
-                    `inputTabs: slider "${id}" on the ${ELECTRICITY_TAB_ID} tab is not in the current catalog`,
+                    `inputTabs: slider "${id}" on the ${tab.id} tab is not in the current catalog`,
                 )
                 return false
             }
@@ -380,14 +381,17 @@
             return null
         }
 
+        const holdsLocalAssets = (current?.groupsArray ?? []).some(
+            (group) => group.id === LOCAL_ASSETS_GROUP,
+        )
         const pages = []
         for (let i = 0; i < entries.length; i += OVERRIDE_PAGE_SIZE) {
             const isLastPage = i + OVERRIDE_PAGE_SIZE >= entries.length
             pages.push({
-                id: `inputTabs:${ELECTRICITY_TAB_ID}:${pages.length}`,
+                id: `inputTabs:${tab.id}:${pages.length}`,
                 label: labelText(tab.label),
                 content: entries.slice(i, i + OVERRIDE_PAGE_SIZE),
-                localAssets: isLastPage,
+                localAssets: isLastPage && holdsLocalAssets,
             })
         }
         return customGcPage ? [...pages, customGcPage] : pages
@@ -416,12 +420,7 @@
     })
 
     let pageIndex = $state(0)
-    const pagesInCurrentTab = $derived.by(() => {
-        if (current?.id === ELECTRICITY_TAB_ID && overridePages) {
-            return overridePages
-        }
-        return defaultPages
-    })
+    const pagesInCurrentTab = $derived(overridePages ?? defaultPages)
     const page = $derived(
         pagesInCurrentTab[Math.min(pageIndex, pagesInCurrentTab.length - 1)],
     )
@@ -920,7 +919,7 @@
         <TypeCard
             id="subj-panel"
             labelledBy={`subj-tab-${activeTab}`}
-            type={activeTab}
+            {...tabLook(current.id)}
             page={page.id}
             title={page.label}
             tight

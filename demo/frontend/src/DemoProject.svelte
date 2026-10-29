@@ -22,7 +22,6 @@
     const electricityTab: InputTab = {
         id: "electricity",
         label: { nl: "Demo Elektriciteit", en: "Demo Electricity" },
-        icon: "bolt",
         content: [
             control(
                 PvAmbitionControl,
@@ -43,6 +42,27 @@
             standardControl(ElectricitySliderIds.GRID_CURTAILMENT),
             standardControl(ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT),
             standardControl(ElectricitySliderIds.COMPANY_CURTAILMENT),
+        ],
+    }
+
+    const heatTab: InputTab = {
+        id: "warmte",
+        label: { nl: "Demo Warmte", en: "Demo Heat" },
+        content: [
+            standardControl("household_gas_burner_pct", {
+                sectionLabel: { nl: "Woningen", en: "Homes" },
+            }),
+            standardControl("household_heat_pump_pct"),
+            standardControl("household_hybrid_heatpump_pct"),
+            standardControl("household_airco_pct"),
+            standardControl("household_insulation_pct"),
+            standardControl("company_gas_burner_pct", {
+                sectionLabel: { nl: "Bedrijven", en: "Companies" },
+            }),
+            standardControl("company_heat_pump_pct"),
+            standardControl("company_hybrid_heatpump_pct"),
+            standardControl("company_district_heating_pct"),
+            standardControl("company_heat_demand_reduction_pct"),
         ],
     }
 
@@ -73,7 +93,7 @@
     const tabsFor = ({ dataset }: OptionContext): readonly InputTab[] => {
         switch (dataset) {
             case "Demo_Woonwijk":
-                return [electricityTab]
+                return [electricityTab, heatTab]
             // The HOUSEHOLD_* sliders above only exist for a dataset with houses (ElectricityInputs.java),
             // and the businesspark has only companies — so it keeps the catalog's own tabs.
             case "Demo_Bedrijventerrein":
@@ -86,6 +106,11 @@
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
+    datasetIcons={{
+        Demo_Bedrijventerrein: "factory",
+        Demo_Woonwijk: "home",
+        Demo_Regio: "region",
+    }}
     chartSelection={chartsFor}
     buildingOverlays={overlaysFor}
     inputTabs={tabsFor}

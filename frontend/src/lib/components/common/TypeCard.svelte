@@ -6,12 +6,15 @@
     // It left ControlPanel with TypeTabs, for the same reason: the accent vars and the title are what make
     // a page belong to its button, and a second copy of those rules is a second thing to keep true.
     import TypeIcon from "./TypeIcon.svelte"
-    import type { Snippet } from "svelte"
+    import type { Component, Snippet } from "svelte"
+    import type { ThemedColor } from "../../render-options"
 
     let {
         id,
         labelledBy,
         type,
+        icon = undefined,
+        accentColor = undefined,
         page = undefined,
         title,
         testid = undefined,
@@ -25,6 +28,10 @@
         labelledBy: string
         /** Which look it wears — the same value the tab carries. */
         type: string
+        /** A glyph of the caller's own, drawn instead of the set's own icon for this `type`. */
+        icon?: Component<{ size: number }>
+        /** A colour of the caller's own, in place of the one its `type` carries. */
+        accentColor?: ThemedColor
         /** Which page of that type is open, when the type has more than one. */
         page?: string
         title: string
@@ -41,6 +48,13 @@
         scroll?: boolean
         children: Snippet
     } = $props()
+
+    // Pass both of the caller's colours, and let the rules below pick one per theme.
+    const accentStyle = $derived(
+        accentColor
+            ? `--own-light: ${accentColor.light}; --own-dark: ${accentColor.dark}`
+            : undefined,
+    )
 </script>
 
 <!-- A <div>, not a <section>: `role="tabpanel"` on a sectioning element trips Svelte's
@@ -52,12 +66,21 @@
     tabindex="0"
     class="card"
     class:is-scroll={scroll}
+    class:has-own-accent={!!accentColor}
+    style={accentStyle}
     data-type={type}
     data-page={page}
     data-testid={testid}
 >
     <h3 class="card__title">
-        <span class="card__icon"><TypeIcon id={type} /></span>
+        <span class="card__icon">
+            {#if icon}
+                {@const Glyph = icon}
+                <Glyph size={19} />
+            {:else}
+                <TypeIcon id={type} />
+            {/if}
+        </span>
         <span>{title}</span>
     </h3>
     <!-- `lux-scroll` only while the body IS the scroller: the visible scrollbar is the only thing
@@ -108,6 +131,20 @@
         --card-tint: var(--lux-type-ehub-card);
         --card-hue: var(--lux-type-ehub);
         --card-accent: var(--lux-type-ehub-strong);
+    }
+    /* Derive the card's three shades from the one colour a caller gave. */
+    .card.has-own-accent {
+        --card-own: var(--own-light);
+        --card-hue: var(--card-own);
+        --card-tint: color-mix(
+            in srgb,
+            var(--card-own) 22%,
+            var(--lux-surface)
+        );
+        --card-accent: color-mix(in srgb, var(--card-own) 70%, var(--lux-text));
+    }
+    :global([data-theme="dark"]) .card.has-own-accent {
+        --card-own: var(--own-dark);
     }
     :global([data-theme="dark"]) .card {
         --chip-bg: color-mix(in srgb, var(--card-tint) 18%, var(--lux-surface));

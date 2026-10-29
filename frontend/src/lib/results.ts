@@ -118,14 +118,14 @@ export const CHARTS: readonly ChartDef[] = [
 
     // --- Financial ---
     {
-        id: "capexOpex",
-        titleKey: "results.chartTitle.capexOpex",
-        labelKey: "results.chart.capexOpex",
+        id: "capexMaintenance",
+        titleKey: "results.chartTitle.capexMaintenance",
+        labelKey: "results.chart.capexMaintenance",
         mode: "economic",
         chartType: "CAPEX_AND_OPEX",
         source: "ChartCAPEXAndOPEX",
         available: true,
-        noteKey: "results.chartNote.capexOpex",
+        noteKey: "results.chartNote.capexMaintenance",
     },
     {
         id: "connectionCosts",
@@ -174,7 +174,7 @@ export const CHARTS: readonly ChartDef[] = [
 /** Which charts each mode offers, in the order the menu shows them. */
 export const DEFAULT_CHART_SELECTION: ResolvedChartSelection = {
     energy: ["profielen", "aansluitingen", "netbelasting", "sankey"],
-    economic: ["capexOpex", "connectionCosts", "energyCosts", "totalCosts"],
+    economic: ["energyCosts", "connectionCosts", "capexMaintenance", "totalCosts"],
     sustainability: ["co2"],
 } as const
 
@@ -268,11 +268,10 @@ export function chartById(id: string): ChartDef | undefined {
 const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
     connectionCosts: ["connectionCosts"],
     totalCosts: ["totalCosts"],
-    // Both of these are the `sankey` block: Flows IS it, and Totals draws its carrier bars from it. The
-    // grid-node scope is the first that cannot produce one — a transformer meters a net flow through one
-    // point, which has no import/self-consumption/export decomposition (issue #149).
+    // A transformer meters a net flow through one point, which has no import/self-consumption/export
+    // decomposition, so it has neither of these (issue #149).
     sankey: ["sankey"],
-    aansluitingen: ["sankey"],
+    aansluitingen: ["totals"],
     // Only a group of connections has group contract numbers.
     gto: ["groupContract"],
 }

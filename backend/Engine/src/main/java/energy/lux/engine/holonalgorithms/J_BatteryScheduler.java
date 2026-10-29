@@ -8,8 +8,9 @@ import java.util.stream.IntStream;
  * J_BatteryScheduler
  */
 public class J_BatteryScheduler {
+    private static final double stateOfChargeMargin_kWh = 0.001;
+
     protected static class ChargingStep {
-        // Integer to allow null values
         public Integer chargeTimeStep_n;
         public double addedPower_kW;
 
@@ -20,7 +21,6 @@ public class J_BatteryScheduler {
     }
 
     protected static class ChargingDischaringStep {
-        // Integers to allow null values
         public Integer chargeTimeStep_n;
         public Integer dischargeTimeStep_n;
         public double addedChargePower_kW;
@@ -41,18 +41,13 @@ public class J_BatteryScheduler {
 
     /**
      * Returns the battery profile, not the total load (unlike J_FlexAssetScheduler).
-     * <p>
-     * The battery only operates in its allowed operating times, and its state of charge stays between the floor
-     * and the ceiling of every timestep. A profile and state of charge the battery already holds, such as the
-     * charging an EV needs for its next trip, are scheduled on top of rather than replaced.
      */
     public static double[] scheduleWrapper(
             double[] previousLoadProfile_kW,
             J_VirtualBattery battery,
             J_VirtualMarket market,
             double timeStep_h,
-            double priceSpreadThreshold_eurpMWh,
-            boolean separateMarketAndCongestion
+            double priceSpreadThreshold_eurpMWh
     ) {
         if (battery.storageCapacity_kWh == 0) {
             return battery.profile_kW;
@@ -88,22 +83,14 @@ public class J_BatteryScheduler {
             int[] cheapestTimeIdxsUpwardsSorted;
             int[] cheapestTimeIdxsDownwardsSorted;
             if (!skipSeperateChargeAndDischarge) {
-                if (separateMarketAndCongestion) {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
-                            subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
-                            loadWithBES_kW
-                    );
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
-                            loadWithBES_kW
-                    );
-                } else {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(loadWithBES_kW, null);
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            loadWithBES_kW,
-                            null
-                    );
-                }
+                localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
+                        subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
+                        loadWithBES_kW
+                );
+                localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
+                        subtractArrays(loadWithBES_kW, previousLoadProfile_kW),
+                        loadWithBES_kW
+                );
 
                 cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
@@ -158,7 +145,8 @@ public class J_BatteryScheduler {
                             localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n];
                 }
 
-                if (lastDischargePrice_eurpMWh - lastChargePrice_eurpMWh < priceSpreadThreshold_eurpMWh) {
+                if (priceSpread_eurpMWh(battery, lastDischargePrice_eurpMWh, lastChargePrice_eurpMWh)
+                        < priceSpreadThreshold_eurpMWh) {
                     boolean b_hasSOCmax = reachesCeiling(battery, 0, battery.SOC_kWh.length);
                     boolean b_hasSOCmin = reachesFloor(battery, 0, battery.SOC_kWh.length);
 
@@ -202,31 +190,20 @@ public class J_BatteryScheduler {
                 availableToDischarge = Arrays.copyOfRange(availableToDischarge, 0, indexScheduleBefore);
 
                 double[] loadWithBESpartial_kW = Arrays.copyOfRange(loadWithBES_kW, 0, indexScheduleBefore);
-                if (separateMarketAndCongestion) {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
-                            subtractArrays(
-                                    loadWithBESpartial_kW,
-                                    Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
-                            ),
-                            loadWithBESpartial_kW
-                    );
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            subtractArrays(
-                                    loadWithBESpartial_kW,
-                                    Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
-                            ),
-                            loadWithBESpartial_kW
-                    );
-                } else {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
-                            loadWithBESpartial_kW,
-                            null
-                    );
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
-                            loadWithBESpartial_kW,
-                            null
-                    );
-                }
+                localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(
+                        subtractArrays(
+                                loadWithBESpartial_kW,
+                                Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
+                        ),
+                        loadWithBESpartial_kW
+                );
+                localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(
+                        subtractArrays(
+                                loadWithBESpartial_kW,
+                                Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)
+                        ),
+                        loadWithBESpartial_kW
+                );
 
                 cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
@@ -339,8 +316,11 @@ public class J_BatteryScheduler {
         }
         if (chargeStep.chargeTimeStep_n == null || dischargeStep.chargeTimeStep_n == null) {
             return new ChargingDischaringStep(null, null, 0.0, 0.0);
-        } else if (localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n]
-                - localMarginalPriceCurveUpwards_eurpMWh[chargeStep.chargeTimeStep_n] < priceSpreadThreshold_eurpMWh) {
+        } else if (priceSpread_eurpMWh(
+                battery,
+                localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n],
+                localMarginalPriceCurveUpwards_eurpMWh[chargeStep.chargeTimeStep_n]
+        ) < priceSpreadThreshold_eurpMWh) {
             return new ChargingDischaringStep(null, null, 0.0, 0.0);
         }
         double internalChargePower_kW = Math.min(
@@ -547,14 +527,21 @@ public class J_BatteryScheduler {
         return room_kWh;
     }
 
-    // Within 0.1 % counts as full, as it did when the ceiling was always the storage capacity.
-    private static boolean isAtCeiling(J_VirtualBattery battery, int timeStep) {
-        return battery.SOC_kWh[timeStep] >= 0.999 * battery.maximumSOC_kWh[timeStep];
+    // Per kWh in the battery, so the losses of charging and of discharging count against the spread.
+    private static double priceSpread_eurpMWh(
+            J_VirtualBattery battery,
+            double dischargePrice_eurpMWh,
+            double chargePrice_eurpMWh
+    ) {
+        return dischargePrice_eurpMWh * battery.etaDischarge_fr - chargePrice_eurpMWh / battery.etaCharge_fr;
     }
 
-    // Within 0.1 % of the storage capacity counts as empty, as it did when the floor was always 0.
+    private static boolean isAtCeiling(J_VirtualBattery battery, int timeStep) {
+        return battery.SOC_kWh[timeStep] >= battery.maximumSOC_kWh[timeStep] - stateOfChargeMargin_kWh;
+    }
+
     private static boolean isAtFloor(J_VirtualBattery battery, int timeStep) {
-        return battery.SOC_kWh[timeStep] <= battery.minimumSOC_kWh[timeStep] + 0.001 * battery.storageCapacity_kWh;
+        return battery.SOC_kWh[timeStep] <= battery.minimumSOC_kWh[timeStep] + stateOfChargeMargin_kWh;
     }
 
     private static boolean reachesCeiling(J_VirtualBattery battery, int start, int end) {
@@ -575,11 +562,11 @@ public class J_BatteryScheduler {
         return false;
     }
 
-    // Only reported: the scheduler itself never takes the state of charge out of its bounds.
+    // The scheduler itself never takes the state of charge out of its bounds if it wasn't yet. If it was it doesn't get worse.
     private static boolean leavesItsBounds(J_VirtualBattery battery) {
         for (int i = 0; i < battery.SOC_kWh.length; i++) {
-            if (battery.SOC_kWh[i] < battery.minimumSOC_kWh[i] - 0.0001 * battery.storageCapacity_kWh
-                    || battery.SOC_kWh[i] > battery.maximumSOC_kWh[i] * 1.00001) {
+            if (battery.SOC_kWh[i] < battery.minimumSOC_kWh[i] - stateOfChargeMargin_kWh
+                    || battery.SOC_kWh[i] > battery.maximumSOC_kWh[i] + stateOfChargeMargin_kWh) {
                 return true;
             }
         }

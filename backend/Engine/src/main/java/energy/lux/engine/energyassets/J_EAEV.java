@@ -106,9 +106,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         this.setEnergyAssetType(vehicleType);
         this.tripTracker = tripTracker;
         this.available = available;
-        if (tripTracker != null) {
-            tripTracker.setVehicle(this);
-        }
         // Validation checks
         if (capacityElectric_kW <= 0 || storageCapacity_kWh <= 0 || energyConsumption_kWhpkm <= 0) {
             throw new RuntimeException(String.format(
@@ -292,6 +289,25 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
 
         energyNeed_kWh += additionalChargingNeededForNextTrip_kWh;
         return min(energyNeed_kWh + 10, getStorageCapacity_kWh());
+    }
+
+    /**
+     * Traces a trip that this EV cannot charge for in time: it needs more than the EV holds now plus what full power
+     * charges until it leaves.
+     *
+     * @param tripDistance_km      the distance it will drive, with the trip tracker's distance scaling applied
+     * @param timeUntilDeparture_h from now until the trip starts
+     */
+    public void traceIfTripIsNotFeasible(double tripDistance_km, double timeUntilDeparture_h) {
+        double tripEnergy_kWh = getEnergyConsumption_kWhpkm() * tripDistance_km;
+        if (timeUntilDeparture_h > 0
+                && (tripEnergy_kWh - getCurrentSOC_kWh()) > timeUntilDeparture_h * getVehicleChargingCapacity_kW()) {
+            traceln(
+                    "TripTracker reports: charging need for next trip is not feasible! Time till next trip: %s hours, chargeNeed_kWh: %s",
+                    roundToDecimal(timeUntilDeparture_h, 2),
+                    roundToDecimal(tripEnergy_kWh - getCurrentSOC_kWh(), 2)
+            );
+        }
     }
 
     private EVTrip createEVTrip(TripRecord trip, Optional<TripRecord> followingTrip, double distanceScaling_fr) {

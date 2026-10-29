@@ -6,10 +6,13 @@ export type {
     ControlEntry,
     ControlEntryExtras,
     ProjectLogo,
+    ThemedColor,
+    DatasetIcon,
     Provider,
     OptionContext,
 } from "./render-options"
 export type { ChartSelection } from "./results"
+export type { TypeIconId } from "./components/common/TypeIcon.svelte"
 // For a project that writes its own words, in one language or both.
 export { labelText } from "./i18n/labels"
 export type { ProjectLabel } from "./i18n/labels"

@@ -75,7 +75,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private double congestionDeadzone_kW;
 
     private final double PRICE_SPREAD_THRESHOLD_EURPMWH = 10.0;
-    private boolean SEPERATE_MARKET_AND_CONGESTION = true; // todo: remove this
 
     // Every EV, V1G and V2G. Placeholders until the project settles them.
     // The target an EV leaves with is its trip need, the tracker's 10 kWh buffer included, or this share of its
@@ -433,8 +432,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     stayEV,
                     work_kWh,
                     market,
-                    timeStep_h,
-                    this.SEPERATE_MARKET_AND_CONGESTION
+                    timeStep_h
             );
             addProfile(obligationProfile_kW, stayEV.profile_kW);
             addProfile(gridConnectionLoad_kW, stayEV.profile_kW);
@@ -485,8 +483,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 virtualEV,
                 market,
                 this.timeParameters.getTimeStep_h(),
-                this.V2G_PRICE_SPREAD_THRESHOLD_EURPMWH,
-                this.SEPERATE_MARKET_AND_CONGESTION
+                this.V2G_PRICE_SPREAD_THRESHOLD_EURPMWH
         ).clone();
         double[] opportunityProfile_kW = subtractProfiles(evProfile_kW, obligationProfile_kW);
         addProfile(totalLoad_kW, opportunityProfile_kW);
@@ -708,8 +705,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 virtualBattery,
                 market,
                 this.timeParameters.getTimeStep_h(),
-                this.PRICE_SPREAD_THRESHOLD_EURPMWH,
-                this.SEPERATE_MARKET_AND_CONGESTION
+                this.PRICE_SPREAD_THRESHOLD_EURPMWH
         );
         for (int i = 0; i < this.TIMESTEPS_IN_FORECAST; i++) {
             totalLoad_kW[i] += batteryProfile_kW[i];

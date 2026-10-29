@@ -92,18 +92,18 @@ export const LABELS = {
     },
     /** remake — OL_ChartTypes.ENERGY_COSTS */
     "results.chart.energyCosts": {
-        nl: "Energie kosten",
+        nl: "Energiekosten",
         en: "Energy costs",
     },
     /** remake — OL_ChartTypes.CONNECTION_COSTS */
     "results.chart.connectionCosts": {
-        nl: "Aansluiting",
-        en: "Connection",
+        nl: "Netaansluiting",
+        en: "Grid connection",
     },
     /** remake — OL_ChartTypes.CAPEX_AND_OPEX */
-    "results.chart.capexOpex": {
-        nl: "CAPEX",
-        en: "CAPEX",
+    "results.chart.capexMaintenance": {
+        nl: "CAPEX & Onderhoud",
+        en: "CAPEX & Maintenance",
     },
     /** remake — OL_ChartTypes.TOTAL_COSTS */
     "results.chart.totalCosts": {
@@ -1172,9 +1172,33 @@ export const LABELS = {
         nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as beslaat het modeljaar. De y-as toont het gemiddelde vermogen in kW. De grafiek start op daggemiddelden; met de klokknop schakel je over naar kwartierwaarden. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
         en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis spans the model year. The y-axis shows average power in kW. The chart starts on daily averages; use the clock button to switch to 15-minute values. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
+    "info.profielen.heat.what": {
+        nl: "Het warmtegebruik van de huidige selectie in de gekozen periode, opgestapeld naar ruimteverwarming en warm water.",
+        en: "The heat use of the current selection in the chosen period, stacked into space heating and hot water.",
+    },
+    "info.profielen.heat.purpose": {
+        nl: "Gebruik deze grafiek om te zien wanneer de selectie warmte gebruikt en waarvoor. Waar die warmte vandaan komt, zie je bij Totalen, Warmte. Productie blijft leeg: de bronnen van warmte, zoals gasketels en warmtepompen, worden niet in de tijd bijgehouden.",
+        en: "Use this chart to see when the selection uses heat and what for. Where that heat comes from is shown under Totals, Heat. Production stays empty: the sources of heat, such as gas boilers and heat pumps, are not tracked over time.",
+    },
+    "info.profielen.heat.read": {
+        nl: "Het gebruik (boven) staat in een stapel met één kleur per soort gebruik; de productie (onder) blijft leeg. Over het jaar start de grafiek op daggemiddelden; met de klokknop schakel je over naar kwartierwaarden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Use (top) is shown as a stack with one colour per kind of use; production (bottom) stays empty. Over the year the chart starts on daily averages; use the clock button to switch to 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.all.what": {
+        nl: "Verbruik en productie van alle energiedragers in de gekozen periode, opgestapeld per assetcategorie en per energiedrager.",
+        en: "Consumption and production of all energy carriers in the chosen period, stacked by asset category and by energy carrier.",
+    },
+    "info.profielen.all.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoe elektriciteit zich verhoudt tot de andere energiedragers, zoals gas, diesel en waterstof, en wanneer elk daarvan wordt gebruikt of geproduceerd. Voor alleen elektriciteit of de netto netbelasting kies je de energiedrager Elektriciteit. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
+        en: "Use this chart to see how electricity compares to the other energy carriers, such as gas, diesel and hydrogen, and when each of them is used or produced. For electricity only, or for the net grid load, choose the energy carrier Electricity. For the totals per energy carrier, use Totals, All energy carriers.",
+    },
+    "info.profielen.all.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels. Elektriciteit is opgedeeld per assetcategorie, met één kleur per categorie. Daarbovenop staat één band per andere energiedrager, en warmte uit het warmtenet of van zonnecollectoren. Over het jaar toont de grafiek daggemiddelden. In een week of op een dag toont hij elektriciteit en warmte per kwartier, en de andere energiedragers als daggemiddelde. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks. Electricity is split by asset category, with one colour per category. On top of it there is one band per other energy carrier, and heat from district heating or from solar collectors. Over the year the chart shows daily averages. In a week or on a day it shows electricity and heat per 15 minutes, and the other energy carriers as daily averages. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
     "info.aansluitingen.selfcons.jaar.what": {
-        nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie over het jaar, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
-        en: "The total electricity consumption and production of the current selection over the year, split into the part that stays local and the part exchanged with the grid.",
+        nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie in de gekozen periode, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
+        en: "The total electricity consumption and production of the current selection in the chosen period, split into the part that stays local and the part exchanged with the grid.",
     },
     "info.aansluitingen.selfcons.jaar.purpose": {
         nl: "Gebruik deze grafiek om te zien hoeveel elektriciteit de selectie in totaal gebruikt en produceert, en hoeveel daarvan met het net wordt uitgewisseld: hoeveel van het verbruik uit lokale opwek komt, en hoeveel van de opwek lokaal wordt gebruikt. Voor waar het verbruik vandaan komt per assetcategorie gebruik je Apparaten. Voor wanneer import en export plaatsvinden gebruik je Import/Export bij Profielen.",
@@ -1185,8 +1209,8 @@ export const LABELS = {
         en: "The top bar is consumption: the part generated locally and the part from external sources. The bottom bar is production: the part used locally and the part returned to the grid. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.apparaten.jaar.what": {
-        nl: "De jaartotalen van elektriciteitsverbruik en -productie per assetcategorie.",
-        en: "The year totals of electricity consumption and production per asset category.",
+        nl: "De totalen van elektriciteitsverbruik en -productie per assetcategorie in de gekozen periode.",
+        en: "The totals of electricity consumption and production per asset category in the chosen period.",
     },
     "info.aansluitingen.apparaten.jaar.purpose": {
         nl: "Gebruik deze grafiek om te zien waar het elektriciteitsverbruik vandaan komt en welke assets produceren. Voor het aandeel van het verbruik dat lokaal is opgewekt gebruik je Zelfconsumptie. Voor hoe de categorieën zich over de tijd ontwikkelen gebruik je Profielen, Consumptie/Productie.",
@@ -1197,8 +1221,8 @@ export const LABELS = {
         en: "The top bar is consumption and the bottom bar is production. Each part is one asset category, the same categories as in the Profiles chart. Both bars use the same scale, so you can compare their lengths. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.heat.what": {
-        nl: "De totale warmtevraag van de huidige selectie over het jaar, en waardoor die wordt gedekt.",
-        en: "The total heat demand of the current selection over the year, and what supplies it.",
+        nl: "De totale warmtevraag van de huidige selectie in de gekozen periode, en waardoor die wordt gedekt.",
+        en: "The total heat demand of the current selection in the chosen period, and what supplies it.",
     },
     "info.aansluitingen.heat.purpose": {
         nl: "Gebruik deze grafiek om te zien hoeveel warmte de selectie in totaal nodig heeft, waarvoor die warmte wordt gebruikt en waar ze vandaan komt.",
@@ -1209,8 +1233,8 @@ export const LABELS = {
         en: "The top bar is the heat demand, split into for example space heating, hot water and losses such as those of gas burners. The bottom bar is the sources that fulfil the demand, for example gas, electricity for heat pumps and heat from the surroundings. The total of each bar is shown at its right in MWh or GWh. Each part shows its amount and its share of the bar. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.all.what": {
-        nl: "De totale import en export van de huidige selectie over het jaar, per energiedrager.",
-        en: "The total import and export of the current selection over the year, per energy carrier.",
+        nl: "De totale import en export van de huidige selectie in de gekozen periode, per energiedrager.",
+        en: "The total import and export of the current selection in the chosen period, per energy carrier.",
     },
     "info.aansluitingen.all.purpose": {
         nl: "Gebruik deze grafiek om de totalen te zien van wat de selectie importeert en exporteert, over alle energiedragers zoals elektriciteit, gas, diesel en waterstof.",
@@ -1321,8 +1345,32 @@ export const LABELS = {
         en: "Use this chart for immediate feedback while you play with the settings on the left. For example, add solar panels and see the production appear right away, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
     },
     "info.profielen.consprod.live.read": {
-        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per assetcategorie. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die categorie uit de stapel te halen.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per asset category. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that category from the stack.",
+    },
+    "info.profielen.consprod.live.heat.what": {
+        nl: "Het warmtegebruik van de huidige selectie voor ruimteverwarming en warm water, en de opgewekte zonnewarmte, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "Heat use of the current selection for space heating and hot water, and the solar heat it produces, updating directly as you change the settings.",
+    },
+    "info.profielen.consprod.live.heat.purpose": {
+        nl: "Gebruik deze grafiek om direct te zien wanneer de selectie warmte vraagt, bijvoorbeeld na het aanpassen van de isolatie, zonder eerst een jaarsimulatie af te wachten. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away when the selection needs heat, for example after changing the insulation, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.live.heat.read": {
+        nl: "Gebruik (boven) en zonnewarmte (onder) staan in aparte stapels, met één kleur per gebruik. Warmte uit een warmtenet staat hier niet apart: die levert dezelfde warmte die verwarming en warm water gebruiken. Je vindt hem bij Alle energiedragers. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
+        en: "Use (top) and solar heat (bottom) are shown as separate stacks, with one colour per use. Heat from a heat network is not shown separately here: it delivers the same heat that heating and hot water use. You find it under All energy carriers. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
+    },
+    "info.profielen.consprod.live.all.what": {
+        nl: "Verbruik en productie van alle energiedragers van de huidige selectie: elektriciteit per apparaat, warmte uit een warmtenet, zonnewarmte en de overige energiedragers als geheel, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "Consumption and production of every energy carrier of the current selection: electricity per device, heat from a heat network, solar heat and the other carriers as a whole, updating directly as you change the settings.",
+    },
+    "info.profielen.consprod.live.all.purpose": {
+        nl: "Gebruik deze grafiek om direct te zien hoe de selectie al haar energie gebruikt en opwekt, bijvoorbeeld na het vervangen van een gasketel door een warmtepomp. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away how the selection uses and produces all of its energy, for example after replacing a gas boiler with a heat pump. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.live.all.read": {
+        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per apparaat of energiedrager. Warmte die binnen de selectie wordt gemaakt, zoals door een warmtepomp, telt niet nog eens mee: die zit al in de elektriciteit of het gas waaruit ze is gemaakt. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
+        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per device or carrier. Heat made inside the selection, for example by a heat pump, is not counted again: it is already in the electricity or gas it was made from. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
     },
     "info.profielen.imexp.live.what": {
         nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net, direct bijgewerkt terwijl je de instellingen aanpast.",
@@ -1333,8 +1381,8 @@ export const LABELS = {
         en: "Use this chart for immediate feedback while you play with the settings on the left. For example, add solar panels and see right away how the net grid load changes, without waiting for a full-year simulation first. For the effect over the whole year, use the Year view.",
     },
     "info.profielen.imexp.live.read": {
-        nl: "De grafiek toont de netto balans: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen. Sleep over een stuk van de grafiek om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The chart shows the net balance: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series. Drag over a section of the chart to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+        nl: "De grafiek toont de netto balans: import min export. Boven nul haalt de huidige selectie elektriciteit van het net, onder nul levert ze terug. Elektriciteit die binnen de selectie zelf wordt opgewekt en gebruikt, staat er niet in: alleen wat de grens van de selectie passeert. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Een gecontracteerde aansluitcapaciteit staat als rode horizontale lijn in de grafiek, gestippeld als de waarde een schatting is. De lijn is alleen te zien als hij binnen het bereik van de y-as valt. Klik op een legenda-item om die reeks te verbergen.",
+        en: "The chart shows the net balance: import minus export. Above zero the current selection takes electricity from the grid, below zero it feeds electricity back. Electricity generated and used inside the selection does not appear, only what crosses the boundary of the selection. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. A contracted connection capacity is drawn as a red horizontal line, dashed when the value is an estimate. The line is only visible if it falls within the range of the y-axis. Click a legend entry to hide that series.",
     },
     "info.profielen.consprod.pwOfftake.what": {
         nl: "Elektriciteitsverbruik en -productie in de week met de hoogste netto afname van het net, opgestapeld per assetcategorie.",
@@ -1492,6 +1540,10 @@ export const LABELS = {
         nl: "Gebruik deze grafiek om te zien in welke maanden en op welk moment van de dag het net het meest wordt belast of er het meest wordt teruggeleverd, in één overzicht. Voor het exacte verloop over de tijd gebruik je Profielen, Import/Export.",
         en: "Use this chart to see in which months and at what time of day the grid is loaded or fed back the most, in one picture. For the exact shape of the load over time, use Profiles, Import/Export.",
     },
+    "info.netbelasting.heatmap.read": {
+        nl: "Elk vakje is één uur van de dag in één maand. De kleur toont het hoogste kwartier in dat uur: blauw is afname van het net, geel is teruglevering. Hoe voller de kleur, hoe dichter de waarde bij 100 % komt. Een kleur die bijna wegvalt in de achtergrond betekent weinig. Rood betekent dat de waarde boven de limiet uitkomt. Met de knoppen boven de grafiek kies je waar de kleur mee vergeleken wordt; onder elke naam staat wat 100 % is. Hoogste piek is de hoogste afname of teruglevering van het jaar. Bij Netlimieten wordt afname vergeleken met de afnamelimiet en teruglevering met de terugleverlimiet; als een limiet niet bekend is, gebruikt het model een schatting. Huisaansluiting is de aansluiting van één huis en verschijnt alleen als je één huis hebt gekozen. De balk onder de grafiek laat zien welke kleur bij welke waarde hoort. Ga met de muis over een vakje om de precieze waarde te zien.",
+        en: "Each cell is one hour of the day in one month. Its colour shows the highest quarter hour in that hour: blue is offtake from the grid, yellow is feed-in. The fuller the colour, the closer the value comes to 100 %. A colour that almost fades into the background means little. Red means the value goes above the limit. The buttons above the chart choose what the colour is compared with; under each name is what 100 % is. Highest peak is the highest offtake or feed-in of the year. With Grid limits, offtake is compared with the offtake limit and feed-in with the feed-in limit; when a limit is not known, the model uses an estimate. Home connection is the connection of one home and only appears when you have chosen one home. The bar under the chart shows which colour goes with which value. Hover a cell to see the exact value.",
+    },
     "info.sankey.what": {
         nl: "De jaarlijkse energiestromen van de huidige selectie, van bron naar gebruik, over alle energiedragers.",
         en: "The yearly energy flows of the current selection, from source to use, across all energy carriers.",
@@ -1513,40 +1565,192 @@ export const LABELS = {
         en: "Use this chart to see what the selection pays for the energy it imports and earns from what it exports, which months drive the costs, and how that differs per carrier. For the costs of the grid connection itself, use Connection; for all costs of one connection together, use Total.",
     },
     "info.energyCosts.read": {
-        nl: "De drie tegels tonen de jaarlijkse importkosten, exportopbrengst en netto energiekosten. De grafiek toont hetzelfde per maand: staven voor importkosten en exportopbrengst (linkeras) en een lijn voor het netto maandresultaat (rechteras); onder nul is een netto opbrengst. Kies boven de grafiek een energiedrager, of Totaal. Import wordt berekend met de marktprijs of catalogusprijs plus energiebelasting en btw; export levert de energieprijs op zonder belasting en btw.",
-        en: "The three tiles show the yearly import costs, export revenue and net energy costs. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total. Import is priced with the market price or catalogue price plus energy tax and VAT; export earns the energy price without tax and VAT.",
+        nl: "De drie tegels tonen de jaarlijkse importkosten, exportopbrengst en netto energiekosten. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. De grafiek toont hetzelfde per maand: staven voor importkosten en exportopbrengst (linkeras) en een lijn voor het netto maandresultaat (rechteras); onder nul is een netto opbrengst. Kies boven de grafiek een energiedrager, of Totaal, en of de bedragen zonder of met btw zijn. Import wordt berekend met de marktprijs of catalogusprijs plus energiebelasting; export levert de energieprijs op zonder belasting en btw.",
+        en: "The three tiles show the yearly import costs, export revenue and net energy costs. Where the model keeps a current situation, it stands below them with the difference. The chart shows the same per month: bars for import costs and export revenue (left axis) and a line for the net monthly result (right axis); below zero is a net revenue. Choose a carrier above the chart, or Total, and whether the amounts are without or with VAT. Import is priced with the market price or catalogue price plus energy tax; export earns the energy price without tax and VAT.",
     },
-    "info.capexOpex.what": {
-        nl: "De investeringskosten (CAPEX) en operationele kosten (OPEX) van de energie-assets van de huidige selectie, per jaar.",
-        en: "The investment (CAPEX) and operating (OPEX) costs of the energy assets of the current selection, per year.",
+    "info.capexMaintenance.what": {
+        nl: "Wat de energie-assets van de huidige selectie kosten: de investering (CAPEX) en de jaarlijkse kosten voor onderhoud.",
+        en: "What the energy assets of the current selection cost: the investment (CAPEX) and the yearly maintenance costs.",
     },
-    "info.capexOpex.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten: wat ze kosten om aan te schaffen (verspreid over hun levensduur) en om te laten draaien. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
-        en: "Use this chart to see what the assets in the scenario cost: what they cost to buy (spread over their lifetime) and to run. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+    "info.capexMaintenance.purpose": {
+        nl: "Gebruik deze grafiek om te zien wat de assets in het scenario kosten om aan te schaffen en te onderhouden. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van één aansluiting samen gebruik je Totaal.",
+        en: "Use this chart to see what the assets in the scenario cost to buy and to maintain. For the energy costs, use Energy costs; for all costs of one connection together, use Total.",
+    },
+    "info.capexMaintenance.read": {
+        nl: "De tegels tonen de investering en het jaarlijkse onderhoud. Voor één asset-type staan onder Zie meer de levensduur en de kosten per jaar met de investering verdeeld over de levensduur; voor Totaal staan daar alleen de kosten per jaar. Kies een asset-type, of Totaal voor de aangevinkte assets samen. Welke assets meetellen stel je in via het configuratiescherm. Kies boven de grafiek of de bedragen zonder of met btw zijn. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. Voor één asset-type toont de grafiek per jaar de kosten als staven en opgeteld als lijn: de investering in jaar 0, daarna het onderhoud, over zijn levensduur. Voor Totaal tonen twee cirkels het aandeel van elk aangevinkt asset-type in de investering en in het jaarlijkse onderhoud. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the investment and the yearly maintenance. For one asset type, 'See more' adds the lifetime and the costs per year with the investment spread over the lifetime; for Total, it shows only the costs per year. Choose an asset type, or Total for the ticked assets together. Which assets count is set in the configuration dialog. Choose above the chart whether the amounts are without or with VAT. Where the model keeps a current situation, it stands below with the difference. For one asset type the chart shows the costs per year as bars and added up as a line: the investment in year 0, the maintenance after it, over its lifetime. For Total, two pies show the share of each ticked asset type in the investment and in the yearly maintenance. The export button saves the image or the raw data.",
+    },
+    "info.capex.investment.formula": {
+        nl: "Investering = aantal assets van dit type × vaste prijs per asset + totaal gecombineerd vermogen in kW × prijs per kW.",
+        en: "Investment = number of assets of this type × fixed price per asset + total combined capacity in kW × price per kW.",
+    },
+    "info.capex.maintenance.formula": {
+        nl: "Onderhoud per jaar = aantal assets van dit type × vaste onderhoudsprijs per asset + totaal gecombineerd vermogen in kW × onderhoudsprijs per kW.",
+        en: "Maintenance per year = number of assets of this type × fixed maintenance price per asset + total combined capacity in kW × maintenance price per kW.",
+    },
+    "info.capex.sum": {
+        nl: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
+        en: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
+    },
+    "info.capex.step.total": {
+        nl: "Samen: {amount}",
+        en: "Together: {amount}",
+    },
+    "info.capex.costsPerYear.one": {
+        nl: "De investering verdeeld over de levensduur, plus het onderhoud per jaar: {investment} / {lifetime} jaar + {maintenance} = {amount} per jaar.",
+        en: "The investment spread over the lifetime, plus the maintenance per year: {investment} / {lifetime} years + {maintenance} = {amount} per year.",
+    },
+    "info.capex.investment.total": {
+        nl: "De investering van elk van de {n} geselecteerde asset-types, opgeteld: {amount}.",
+        en: "The investment of each of the {n} selected asset types, added up: {amount}.",
+    },
+    "info.capex.maintenance.total": {
+        nl: "Het jaarlijkse onderhoud van elk van de {n} geselecteerde asset-types, opgeteld: {amount} per jaar.",
+        en: "The yearly maintenance of each of the {n} selected asset types, added up: {amount} per year.",
+    },
+    "info.capex.costsPerYear.total": {
+        nl: "Per asset-type de investering verdeeld over de eigen levensduur plus het onderhoud per jaar, opgeteld over de {n} geselecteerde asset-types: {amount} per jaar.",
+        en: "Per asset type the investment spread over its own lifetime plus the maintenance per year, added up over the {n} selected asset types: {amount} per year.",
+    },
+    "info.capex.payback": {
+        nl: "De extra investering gedeeld door de besparing per jaar: {investment} / {saving} = {years} jaar.",
+        en: "The added investment divided by the saving per year: {investment} / {saving} = {years} years.",
+    },
+    "info.capex.notEarnedBack": {
+        nl: "Er is geen terugverdientijd: de besparing per jaar ({saving}) is niet positief, dus de investering wordt nooit terugverdiend.",
+        en: "There is no payback time: the saving per year ({saving}) is not positive, so the investment is never earned back.",
+    },
+    "info.capex.returnPerYear": {
+        nl: "De besparing per jaar gedeeld door de extra investering: {saving} / {investment}.",
+        en: "The saving per year divided by the added investment: {saving} / {investment}.",
+    },
+    "info.capex.returnOverLifetime": {
+        nl: "De besparing over {lifetime} jaar min de extra investering, gedeeld door de extra investering.",
+        en: "The saving over {lifetime} years minus the added investment, divided by the added investment.",
+    },
+    "info.capex.addedInvestment": {
+        nl: "Wat het scenario meer investeert dan de huidige situatie, opgeteld over alle assets. Een asset waar het scenario minder van heeft, levert geen geld op.",
+        en: "What the scenario invests more than the current situation, added up over all assets. An asset the scenario has less of gives no money back.",
+    },
+    "info.capex.savingPerYear": {
+        nl: "Wat het scenario per jaar minder kost dan de huidige situatie: energiekosten zonder btw, aansluitkosten en het onderhoud van alle assets.",
+        en: "What the scenario costs less per year than the current situation: energy costs without VAT, connection costs and the maintenance of all assets.",
     },
     "info.connectionCosts.what": {
-        nl: "De jaarlijkse netbeheerderskosten van één aansluiting: fysieke aansluiting, vast contract, transport en maandpieken.",
-        en: "The yearly grid operator costs of one connection: physical connection, fixed contract, transport and monthly peaks.",
+        nl: "De jaarlijkse netbeheerderskosten van één aansluiting, of van een energiehub met een groepscontract: fysieke aansluiting, vast contract, transport en maandpieken.",
+        en: "The yearly grid operator costs of one connection, or of an energy hub with a group contract: physical connection, fixed contract, transport and monthly peaks.",
     },
     "info.connectionCosts.purpose": {
         nl: "Gebruik deze grafiek om te zien wat de netaansluiting per jaar kost en welk deel het grootst is, bijvoorbeeld of pieken of vaste kosten de overhand hebben. Voor de energiekosten gebruik je Energie kosten; voor alle kosten van deze aansluiting samen gebruik je Totaal.",
         en: "Use this chart to see what the grid connection costs per year and which part is the largest, for example whether peaks or fixed costs dominate. For the energy costs, use Energy costs; for all costs of this connection together, use Total.",
     },
     "info.connectionCosts.read": {
-        nl: "De tegels tonen de jaarlijkse kosten voor transport, maandpieken en het totaal; onder Zie meer staan ook de fysieke aansluiting en het vaste contract. De grafiek toont de kosten per maand, gestapeld per soort. De fysieke aansluiting en het vaste contract zijn het jaarbedrag gedeeld door 12. Transport wordt alleen over afname berekend; teruglevering is gratis. De piekkosten volgen uit de hoogste afname in elke maand. De tarieven zijn die van de netbeheerder. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the yearly costs for transport, monthly peaks and the total; 'See more' adds the physical connection and the fixed contract. The chart shows the costs per month, stacked by type. The physical connection and the fixed contract are the year amount divided by 12. Transport is charged on offtake only; feed-in is free. The peak costs follow from the highest offtake in each month. The tariffs are those of the grid operator. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de jaarlijkse kosten voor transport, maandpieken en het totaal; onder Zie meer staan ook de fysieke aansluiting en het vaste contract. Het i-icoon bij een kostendeel laat zien uit welke hoeveelheden en prijzen het bedrag volgt. Waar het model een huidige situatie bijhoudt, staat die eronder met het verschil. Bij een energiehub zijn het de kosten met een groepscontract; de tegel Zonder groepscontract toont dezelfde situatie met elke deelnemer apart afgerekend. De grafiek toont de kosten per maand, gestapeld per soort. De fysieke aansluiting en het vaste contract zijn het jaarbedrag gedeeld door 12. De tarieven zijn die van de netbeheerder. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly costs for transport, monthly peaks and the total; 'See more' adds the physical connection and the fixed contract. The info icon of a cost part shows which amounts and prices the amount follows from. Where the model keeps a current situation, it stands below with the difference. For an energy hub these are the costs with a group contract; the tile Without group contract shows the same situation with every member charged on its own. The chart shows the costs per month, stacked by type. The physical connection and the fixed contract are the year amount divided by 12. The tariffs are those of the grid operator. The export button saves the image or the raw data.",
+    },
+    "info.connCosts.physical": {
+        nl: "Vast bedrag per jaar voor het in stand houden van de aansluiting. Het hangt af van de grootte van de aansluiting ({kW} kW): {amount}.",
+        en: "Fixed amount per year for keeping the connection in place. It depends on the size of the connection ({kW} kW): {amount}.",
+    },
+    "info.connCosts.large.contract": {
+        nl: "Vast bedrag van {fixed} per jaar, plus het gecontracteerde vermogen maal de prijs per kW per jaar: {kW} kW × {price} = {part}. Samen {amount}.",
+        en: "Fixed amount of {fixed} per year, plus the contracted capacity times the price per kW per year: {kW} kW × {price} = {part}. Together {amount}.",
+    },
+    "info.connCosts.large.transport": {
+        nl: "De elektriciteit die van het net is afgenomen maal de prijs per kWh: {kWh} kWh × {price} = {amount}. Voor teruglevering betaal je geen transportkosten.",
+        en: "The electricity taken from the grid times the price per kWh: {kWh} kWh × {price} = {amount}. Feeding in costs no transport.",
+    },
+    "info.connCosts.large.peaks": {
+        nl: "De hoogste afname van elke maand, bij elkaar opgeteld, maal de prijs per kW per maand: {kW} kW × {price} = {amount}.",
+        en: "The highest offtake of each month, added up, times the price per kW per month: {kW} kW × {price} = {amount}.",
+    },
+    "info.connCosts.small.contract": {
+        nl: "Een kleinverbruikaansluiting betaalt een vast bedrag per jaar: {amount}. Het gecontracteerde vermogen telt niet mee.",
+        en: "A small connection pays a fixed amount per year: {amount}. The contracted capacity does not count.",
+    },
+    "info.connCosts.small.transport": {
+        nl: "Een kleinverbruikaansluiting betaalt een vast bedrag per jaar dat afhangt van de grootte van de aansluiting, niet van wat er wordt afgenomen: {amount}.",
+        en: "A small connection pays a fixed amount per year that depends on the size of the connection, not on what is taken from the grid: {amount}.",
+    },
+    "info.connCosts.small.peaks": {
+        nl: "Een kleinverbruikaansluiting betaalt niet voor maandpieken.",
+        en: "A small connection does not pay for monthly peaks.",
+    },
+    "info.connCosts.group.physical": {
+        nl: "Elke deelnemer blijft het vaste bedrag voor zijn eigen aansluiting betalen. Voor de {members} deelnemers samen: {amount}.",
+        en: "Every member keeps paying the fixed amount for its own connection. For the {members} members together: {amount}.",
+    },
+    "info.connCosts.group.contract": {
+        nl: "De vaste bedragen van de {members} deelnemers samen, elk volgens de eigen tariefcategorie: {fixed} per jaar. Plus het vermogen van het groepscontract maal de prijs per kW per jaar: {kW} kW × {price} = {part}. Samen {amount}. Kleinverbruikaansluitingen kunnen niet meedoen aan een groepscontract en tellen hier niet mee.",
+        en: "The fixed amounts of the {members} members together, each at its own tariff category: {fixed} per year. Plus the capacity of the group contract times the price per kW per year: {kW} kW × {price} = {part}. Together {amount}. Small connections cannot take part in a group contract and are not counted here.",
+    },
+    "info.connCosts.group.transport": {
+        nl: "De elektriciteit die elke deelnemer zelf van het net afneemt, bij elkaar opgeteld, maal de prijs per kWh: {kWh} kWh × {price} = {amount}. Wat deelnemers onderling uitwisselen telt hier dus gewoon mee.",
+        en: "The electricity every member takes from the grid itself, added up, times the price per kWh: {kWh} kWh × {price} = {amount}. What members exchange among themselves still counts here.",
+    },
+    "info.connCosts.group.peaks": {
+        nl: "De hoogste gezamenlijke afname van elke maand, bij elkaar opgeteld, maal de prijs per kW per maand: {kW} kW × {price} = {amount}. De maandelijkse toeslag voor deelnemers op een lager netvlak is niet meegerekend.",
+        en: "The highest joint offtake of each month, added up, times the price per kW per month: {kW} kW × {price} = {amount}. The monthly extra for members on a lower grid level is left out.",
+    },
+    "info.connCosts.group.without": {
+        nl: "De kosten in dezelfde situatie wanneer elke aansluiting apart wordt afgerekend, dus zonder GTO. Dit is ook het totaal van de standaardweergave.",
+        en: "The costs in the same situation when every connection is charged on its own, so without a GTO. This is also the total of the default view.",
+    },
+    "info.connCosts.group.steps.intro": {
+        nl: "De netaansluitingskosten van de {members} grootverbruikers worden, als zij een GTO aangaan, als volgt berekend:",
+        en: "The grid connection costs of the {members} large consumers, when they enter into a GTO, are calculated as follows:",
+    },
+    "info.connCosts.group.steps.tariff": {
+        nl: "Tarieven: die van de deelnemer met het hoogste gecontracteerde vermogen.",
+        en: "Tariffs: those of the member with the highest contracted capacity.",
+    },
+    "info.connCosts.group.steps.physical": {
+        nl: "Aansluiting: elke deelnemer betaalt zijn eigen aansluitvergoeding. Samen {amount}.",
+        en: "Connection: every member pays its own connection fee. Together {amount}.",
+    },
+    "info.connCosts.group.steps.capacity": {
+        nl: "Groepsvermogen: afname en teruglevering van alle deelnemers worden per kwartier opgeteld. Het vermogen dat in 35 kwartieren per jaar (8,75 uur) wordt overschreden is het groepsvermogen: {kW} kW.",
+        en: "Group capacity: the offtake and feed-in of all members are added up per quarter-hour. The capacity exceeded in 35 quarter-hours a year (8.75 hours) is the group capacity: {kW} kW.",
+    },
+    "info.connCosts.group.steps.contract": {
+        nl: "Vast contract: de vaste bedragen van de deelnemers, elk in de eigen tariefcategorie ({fixed}), plus {kW} kW × {price} per kW per jaar = {part}. Samen {amount}.",
+        en: "Fixed contract: the fixed amounts of the members, each at its own tariff category ({fixed}), plus {kW} kW × {price} per kW per year = {part}. Together {amount}.",
+    },
+    "info.connCosts.group.steps.transport": {
+        nl: "Transport: wat elke deelnemer zelf van het net afneemt, opgeteld: {kWh} kWh × {price} per kWh = {amount}.",
+        en: "Transport: what every member takes from the grid itself, added up: {kWh} kWh × {price} per kWh = {amount}.",
+    },
+    "info.connCosts.group.steps.peaks": {
+        nl: "Maandpieken: de hoogste gezamenlijke afname van elke maand, opgeteld: {kW} kW × {price} per kW per maand = {amount}.",
+        en: "Monthly peaks: the highest joint offtake of each month, added up: {kW} kW × {price} per kW per month = {amount}.",
+    },
+    "info.connCosts.group.steps.total": {
+        nl: "GTO-kosten: de vier delen samen, {amount}.",
+        en: "GTO costs: the four parts together, {amount}.",
+    },
+    "info.connCosts.group.steps.small": {
+        nl: "Daarbovenop komen de {n} kleinverbruikaansluitingen. Die kunnen niet meedoen aan een GTO en worden apart afgerekend: {amount}. Totaal met GTO: {total}.",
+        en: "On top of that come the {n} small connections. They cannot take part in a GTO and are charged on their own: {amount}. Total with GTO: {total}.",
+    },
+    "info.connCosts.cumulative": {
+        nl: "Elke aansluiting apart afgerekend, opgeteld over de {members} aansluitingen: {amount}.",
+        en: "Every connection charged on its own, added up over the {members} connections: {amount}.",
+    },
+    "info.connCosts.group.small": {
+        nl: "Kleinverbruikaansluitingen kunnen niet meedoen aan een groepstransportovereenkomst (GTO). Ze betalen hun eigen aansluitkosten, via hun leverancier. Dit bedrag komt bovenop de GTO-kosten en telt mee in het totaal met GTO.",
+        en: "Small connections cannot take part in a group transport agreement (GTO). They pay their own connection costs, through their supplier. This amount comes on top of the GTO costs and counts in the total with GTO.",
     },
     "info.totalCosts.what": {
-        nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & OPEX.",
-        en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & OPEX.",
+        nl: "De totale jaarlijkse kosten van één aansluiting: energiekosten, netaansluitingskosten en CAPEX & Onderhoud.",
+        en: "The total yearly costs of one connection: energy costs, grid connection costs and CAPEX & Maintenance.",
     },
     "info.totalCosts.purpose": {
-        nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost en hoe de kosten zijn verdeeld. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
-        en: "Use this chart to see what one connection costs in total and how the costs are divided. For the details per part, use Energy costs, Connection and CAPEX.",
+        nl: "Gebruik deze grafiek om te zien wat één aansluiting in totaal kost, hoe de kosten zijn verdeeld en wanneer een extra investering is terugverdiend. Voor de details per onderdeel gebruik je Energie kosten, Aansluiting en CAPEX.",
+        en: "Use this chart to see what one connection costs in total, how the costs are divided and when an added investment is earned back. For the details per part, use Energy costs, Connection and CAPEX.",
     },
     "info.totalCosts.read": {
-        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & OPEX en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & OPEX and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. The export button saves the image or the raw data.",
+        nl: "De tegels tonen de jaarlijkse energiekosten, netaansluitingskosten, CAPEX & Onderhoud en de totale kosten. De cirkel toont het aandeel van elk onderdeel in het totaal. De drie onderdelen zijn dezelfde berekeningen als in de andere kostengrafieken, voor deze ene aansluiting. Waar het model een huidige situatie bijhoudt, tonen de tegels ook de besparing, de terugverdientijd en het rendement van wat het scenario extra investeert, over alle assets en 20 jaar. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "The tiles show the yearly energy costs, grid connection costs, CAPEX & Maintenance and the total. The donut shows the share of each part in the total. The three parts are the same calculations as in the other cost charts, for this one connection. Where the model keeps a current situation, the tiles also show the saving, the payback time and the return of what the scenario invests more, over all assets and 20 years. The export button saves the image or the raw data.",
     },
     "info.co2.maand.what": {
         nl: "De CO₂-uitstoot door de energie die de huidige selectie importeert, per maand en per energiedrager.",
@@ -1717,10 +1921,6 @@ export const LABELS = {
     "common.day": {
         nl: "Dag",
         en: "Day",
-    },
-    "common.night": {
-        nl: "Nacht",
-        en: "Night",
     },
     "common.weekend": {
         nl: "Weekend",
@@ -2001,6 +2201,18 @@ export const LABELS = {
         nl: "Brandstof voor transport",
         en: "Fuel for transport",
     },
+    "flow.spaceHeating": {
+        nl: "Ruimteverwarming",
+        en: "Space heating",
+    },
+    "flow.hotWater": {
+        nl: "Warm water",
+        en: "Hot water",
+    },
+    "flow.electricHeater": {
+        nl: "Elektrische kachel",
+        en: "Electric heater",
+    },
 
     // --- Chart internals — series names, axis names, capacity markers, tooltips (lib/charts.ts) -------------------
     "chart.cap.delivery": {
@@ -2026,14 +2238,6 @@ export const LABELS = {
     "chart.dailyAverage": {
         nl: "daggemiddelde",
         en: "daily average",
-    },
-    "chart.series.production": {
-        nl: "productie",
-        en: "production",
-    },
-    "chart.series.consumption": {
-        nl: "verbruik",
-        en: "consumption",
     },
     "chart.sankey.ownGeneration": {
         nl: "eigen opwek",
@@ -2115,13 +2319,41 @@ export const LABELS = {
         nl: "u",
         en: "h",
     },
-    "chart.axis.netEur": {
-        nl: "€ netto",
-        en: "€ net",
-    },
     "chart.series.netEnergyCosts": {
         nl: "Netto energiekosten",
         en: "Net energy costs",
+    },
+    "chart.capex.costsAddedUp": {
+        nl: "Kosten opgeteld",
+        en: "Costs added up",
+    },
+    "chart.totalWaterfall.capex": {
+        nl: "CAPEX",
+        en: "CAPEX",
+    },
+    "chart.totalWaterfall.net": {
+        nl: "Netto totaal",
+        en: "Net total",
+    },
+    "chart.totalWaterfall.netYear": {
+        nl: "Netto dit jaar",
+        en: "Net this year",
+    },
+    "chart.totalWaterfall.netPeriod": {
+        nl: "Netto in deze periode",
+        en: "Net in this period",
+    },
+    "chart.totalWaterfall.replacement": {
+        nl: "waarvan vervanging {asset}",
+        en: "of which replacement {asset}",
+    },
+    "chart.capex.totalOverLifetime": {
+        nl: "Totaal over de levensduur",
+        en: "Total over the lifetime",
+    },
+    "chart.capex.investmentTooltip": {
+        nl: "{name}: € {value} ({pct}%)",
+        en: "{name}: € {value} ({pct}%)",
     },
     "chart.connCosts.physical": {
         nl: "Fysieke aansluitings kosten",
@@ -2143,43 +2375,27 @@ export const LABELS = {
         nl: "{name}: € {value} /jaar ({pct}%)",
         en: "{name}: € {value} /year ({pct}%)",
     },
-    "chart.axis.mwhPerYear": {
-        nl: "MWh/jaar",
-        en: "MWh/year",
-    },
 
     // --- Period buckets on the Totalen bars (lib/charts.ts periodBuckets) -----------------------------------------
-    "period.year.note": {
-        nl: "het hele doorgerekende jaar",
-        en: "the whole computed year",
-    },
-    "period.summerWeek.note": {
-        nl: "de week rond de hoogste invoeding (zelfde week als Netbelasting > Per seizoen)",
-        en: "the week around the highest feed-in (the same week as Grid load > Per season)",
-    },
-    "period.winterWeek.note": {
-        nl: "de week rond de hoogste afname (zelfde week als Netbelasting > Per seizoen)",
-        en: "the week around the highest offtake (the same week as Grid load > Per season)",
-    },
-    "period.day.note": {
-        nl: "elke dag van 06:15 t/m 18:00",
-        en: "every day from 06:15 to 18:00",
-    },
-    "period.night.note": {
-        nl: "elke dag van 18:15 t/m 06:00",
-        en: "every day from 18:15 to 06:00",
-    },
-    "period.weekdays.note": {
-        nl: "maandag t/m vrijdag",
-        en: "Monday to Friday",
-    },
-    "period.weekend.note": {
-        nl: "zaterdag en zondag",
-        en: "Saturday and Sunday",
-    },
     "chart.totalCosts.energy": {
         nl: "Energiekosten",
         en: "Energy costs",
+    },
+    "chart.totalCosts.run.ORIGINAL": {
+        nl: "Huidige situatie",
+        en: "Current situation",
+    },
+    "chart.totalCosts.run.CURRENT": {
+        nl: "Simulatie",
+        en: "Simulation",
+    },
+    "chart.totalCosts.run.CURRENT_WITH_GTO": {
+        nl: "Simulatie met GTO",
+        en: "Simulation with GTO",
+    },
+    "chart.totalCosts.paybackMark": {
+        nl: "Terugverdiend na {years} jaar",
+        en: "Earned back after {years} years",
     },
     "chart.gto.peakIndividual": {
         nl: "Piek individueel",
@@ -2676,13 +2892,9 @@ export const LABELS = {
         nl: "Energiedrager kosten",
         en: "Energy carrier costs",
     },
-    "results.costs.monthlyCaption": {
-        nl: "Per maand: importkosten en exportopbrengst (staafjes, linkeras) en de netto energiekosten (lijn, rechteras).",
-        en: "Per month: import costs and export revenue (bars, left axis) and the net energy costs (line, right axis).",
-    },
     "results.capex.configure": {
-        nl: "Klik hier om de CAPEX en OPEX berekening te configureren",
-        en: "Click here to configure the CAPEX and OPEX calculation",
+        nl: "Klik hier om de CAPEX- en onderhoudsberekening te configureren",
+        en: "Click here to configure the CAPEX and maintenance calculation",
     },
     "results.capex.filterNote": {
         nl: "{on} van de {total} assets van deze doorrekening {verb} mee in het totaal; {off} {verb2} uitgevinkt in het configuratiescherm.",
@@ -2707,6 +2919,42 @@ export const LABELS = {
     "results.capex.assetGroup": {
         nl: "Asset-type",
         en: "Asset type",
+    },
+    "results.capex.investment": {
+        nl: "Initiële investering",
+        en: "Initial investment",
+    },
+    "results.capex.maintenancePerYear": {
+        nl: "Onderhoud",
+        en: "Maintenance",
+    },
+    "results.capex.payback": {
+        nl: "Terugverdientijd",
+        en: "Payback time",
+    },
+    "results.capex.returnPerYear": {
+        nl: "Rendement per jaar",
+        en: "Return per year",
+    },
+    "results.capex.returnOverLifetime": {
+        nl: "Rendement over de levensduur",
+        en: "Return over the lifetime",
+    },
+    "results.capex.addedInvestment": {
+        nl: "Extra investering",
+        en: "Added investment",
+    },
+    "results.capex.savingPerYear": {
+        nl: "Besparing",
+        en: "Saving",
+    },
+    "results.capex.costsPerYear": {
+        nl: "CAPEX & Onderhoud",
+        en: "CAPEX & Maintenance",
+    },
+    "results.capex.costsOverLifetime": {
+        nl: "CAPEX & Onderhoud over de levensduur",
+        en: "CAPEX & Maintenance over the lifetime",
     },
     "results.capex.lifetime": {
         nl: "Geschatte levensduur",
@@ -2737,12 +2985,28 @@ export const LABELS = {
         en: "No grid tariffs for the grid operator of this area.",
     },
     "results.conn.noTariffsNote": {
-        nl: "Het tariefblad bestaat alleen voor ENEXIS (bedrijventerrein); voor deze netbeheerder wordt de grafiek — net als in het origineel — niet ondersteund.",
-        en: "The tariff sheet exists only for ENEXIS (business park); for this grid operator the chart is — just as in the original — not supported.",
+        nl: "Voor deze netbeheerder en dit jaar is er geen tariefblad, dus deze grafiek kan niet worden getoond.",
+        en: "There is no tariff sheet for this grid operator and year, so this chart cannot be shown.",
     },
-    "results.conn.needGcTitle": {
-        nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting.",
-        en: "This chart is available only for: one grid connection.",
+    "results.conn.needGcOrHubTitle": {
+        nl: "Deze grafiek is alleen beschikbaar voor: één aansluiting of een energiehub.",
+        en: "This chart is available only for: one grid connection or an energy hub.",
+    },
+    "results.conn.noGroupContractTitle": {
+        nl: "Geen groepscontract voor deze energiehub.",
+        en: "No group contract for this energy hub.",
+    },
+    "results.conn.noGroupContractNote": {
+        nl: "Een groepscontract is er alleen voor grootverbruikers. Deze energiehub heeft geen grootverbruikaansluiting.",
+        en: "A group contract is for large connections only. This energy hub has no large connection.",
+    },
+    "results.conn.noGroupContractTitle": {
+        nl: "Geen groepscontract voor deze energiehub.",
+        en: "No group contract for this energy hub.",
+    },
+    "results.conn.noGroupContractNote": {
+        nl: "Een groepscontract is er alleen voor grootverbruikers. Deze energiehub heeft geen grootverbruikaansluiting.",
+        en: "A group contract is for large connections only. This energy hub has no large connection.",
     },
     "results.conn.needGcNote": {
         nl: "Klik een pand/aansluiting op de kaart om de {what} ervan te zien.",
@@ -2780,10 +3044,6 @@ export const LABELS = {
         nl: "Let op: voor deze selectie is geen huidige situatie bekend, omdat er bedrijven in zitten waarvan geen data is ontvangen. De grafiek toont alleen het scenario.",
         en: "Note: no current situation is known for this selection, because it holds companies we received no data from. The chart shows the scenario only.",
     },
-    "results.conn.gcLabel": {
-        nl: "Aansluiting:",
-        en: "Grid connection:",
-    },
     "results.conn.physical": {
         nl: "Fysieke aansluiting",
         en: "Physical connection",
@@ -2796,6 +3056,66 @@ export const LABELS = {
         nl: "Transport",
         en: "Transport",
     },
+    "results.conn.unknown": {
+        nl: "Onbekend",
+        en: "Unknown",
+    },
+    "results.conn.withoutGroupContract": {
+        nl: "Totaal zonder GTO",
+        en: "Total without GTO",
+    },
+    "results.conn.withGto": {
+        nl: "Totaal met GTO",
+        en: "Total with GTO",
+    },
+    "results.conn.calculation": {
+        nl: "Berekening aansluitkosten",
+        en: "Connection cost calculation",
+    },
+    "results.conn.calculation.gto": {
+        nl: "GTO",
+        en: "GTO",
+    },
+    "results.totalWaterfall.totalAfter": {
+        nl: "Totaal na {years} jaar",
+        en: "Total after {years} years",
+    },
+    "results.totalWaterfall.horizon": {
+        nl: "Horizon",
+        en: "Horizon",
+    },
+    "results.totalWaterfall.interval": {
+        nl: "Interval",
+        en: "Interval",
+    },
+    "results.totalWaterfall.years": {
+        nl: "{years} jaar",
+        en: "{years} years",
+    },
+    "results.totalWaterfall.resetTitle": {
+        nl: "Terug naar de langste levensduur ({years} jaar)",
+        en: "Back to the longest lifetime ({years} years)",
+    },
+    "results.totalWaterfall.perYear": {
+        nl: "Totale kosten per jaar",
+        en: "Total costs per year",
+    },
+    "results.conn.calculation.waterfall": {
+        nl: "Waterval",
+        en: "Waterfall",
+    },
+    "results.conn.calculation.default": {
+        nl: "Standaard",
+        en: "Default",
+    },
+    "results.conn.gtoTotal": {
+        nl: "GTO-kosten",
+        en: "GTO costs",
+    },
+    "results.conn.smallConnections": {
+        nl: "Kleinverbruikaansluitingen ({n}), apart afgerekend",
+        en: "Small connections ({n}), charged on their own",
+    },
     "results.conn.monthlyPeaks": {
         nl: "Maandpieken",
         en: "Monthly peaks",
@@ -2803,148 +3123,56 @@ export const LABELS = {
 
     // --- Netbelasting heatmap — scale pills, provenance lines, legend bands ------------------
     "heat.scale.max": {
-        nl: "Max waarde",
-        en: "Max value",
+        nl: "Hoogste piek",
+        en: "Highest peak",
     },
     "heat.scale.netcap": {
-        nl: "Netcapaciteit",
-        en: "Grid capacity",
+        nl: "Netlimieten",
+        en: "Grid limits",
     },
     "heat.scale.huis": {
-        nl: "5 kW huis",
-        en: "5 kW home",
-    },
-    "heat.prov.huis": {
-        nl: "100 % = 5 kW, de aansluiting van één huis. Vaste waarde uit de bron (f_makeHeatmapTrafo r.588), geen meting.",
-        en: "100 % = 5 kW, the connection of a single home. A fixed value from the source (f_makeHeatmapTrafo r.588), not a measurement.",
-    },
-    "heat.blocked.netcap": {
-        nl: "De engine geeft voor deze selectie geen gecontracteerde afnamecapaciteit, en zonder die noemer is er geen schaal. Er wordt geen getal aangenomen om het raster te kunnen vullen.",
-        en: "The engine gives no contracted offtake capacity for this selection, and without that denominator there is no scale. No number is assumed just to fill the grid.",
-    },
-    "heat.prov.netcapKnown": {
-        nl: "100 % = {cap} gecontracteerde afnamecapaciteit, zoals de engine die voor deze selectie meldt.",
-        en: "100 % = {cap} contracted offtake capacity, as the engine reports it for this selection.",
-    },
-    "heat.prov.netcapEstimated": {
-        nl: "100 % = {cap} gecontracteerde afnamecapaciteit. De engine markeert dit getal als NIET gemeten (deliveryCapacityKnown = false): het is een aanname, en de vakjes erven die onzekerheid.",
-        en: "100 % = {cap} contracted offtake capacity. The engine marks this number as NOT measured (deliveryCapacityKnown = false): it is an assumption, and the cells inherit that uncertainty.",
-    },
-    "heat.how.fromCurve": {
-        nl: "de piekafname en piekteruglevering van de belastingduurkromme, precies de twee getallen waar het origineel deze schaal ook uit haalt",
-        en: "the peak offtake and peak feed-in of the load-duration curve, exactly the two numbers the original takes this scale from as well",
-    },
-    "heat.how.fromGrid": {
-        nl: "de grootste absolute waarde in het raster zelf (netLoad ontbreekt in deze payload)",
-        en: "the largest absolute value in the grid itself (netLoad is missing from this payload)",
+        nl: "Huisaansluiting",
+        en: "Home connection",
     },
     "heat.blocked.allZero": {
         nl: "De reeks is overal nul, dus er is geen grootste waarde om op te schalen.",
         en: "The series is zero everywhere, so there is no largest value to scale to.",
     },
-    "heat.prov.max": {
-        nl: "100 % = {ref}, {how}.",
-        en: "100 % = {ref}, {how}.",
-    },
-    "heat.band.deliveryOver": {
-        nl: "afname boven de schaal (verzadigd)",
-        en: "offtake above the scale (saturated)",
-    },
-    "heat.band.deliveryJustUnder": {
-        nl: "afname vlak onder de schaal",
-        en: "offtake just under the scale",
-    },
-    "heat.band.deliveryOverHalf": {
-        nl: "afname, ruim de helft",
-        en: "offtake, well over half",
-    },
-    "heat.band.deliveryToHalf": {
-        nl: "afname, tot de helft",
-        en: "offtake, up to half",
-    },
-    "heat.band.feedinToHalf": {
-        nl: "teruglevering, tot de helft",
-        en: "feed-in, up to half",
-    },
-    "heat.band.feedinOverHalf": {
-        nl: "teruglevering, ruim de helft",
-        en: "feed-in, well over half",
-    },
-    "heat.band.feedinJustUnder": {
-        nl: "teruglevering vlak onder de schaal",
-        en: "feed-in just under the scale",
-    },
-    "heat.band.feedinOver": {
-        nl: "teruglevering boven de schaal (verzadigd)",
-        en: "feed-in above the scale (saturated)",
-    },
-    "heat.samples": {
-        nl: "{used} van {expected} kwartieren",
-        en: "{used} of {expected} quarter-hours",
-    },
-    "heat.tooltipWhen": {
-        nl: "{month}, {from}–{to} uur",
-        en: "{month}, {from}–{to} h",
-    },
-    "heat.viewing": {
-        nl: "Je bekijkt nu resultaten van:",
-        en: "You are now viewing results for:",
-    },
-    "heat.scaleGroup": {
-        nl: "Schaal van de heatmap",
-        en: "Heatmap scale",
-    },
     "heat.blockedTitle": {
         nl: "Deze selectie heeft geen kwartierreeks over het jaar, en zonder die reeks is er geen raster te vullen.",
         en: "This selection has no quarter-hour series over the year, and without that series there is no grid to fill.",
     },
-    "heat.blockedNote": {
-        nl: "Het gebied als geheel heeft hem wel ({field}, 35.040 punten); per losse aansluiting levert de engine alleen belastingduurkrommes — en die zijn gesorteerd op grootte, dus de maand en het uur zijn er niet meer uit te halen.",
-        en: "The area as a whole does have it ({field}, 35,040 points); per individual connection the engine delivers only load-duration curves — and those are sorted by size, so the month and the hour can no longer be recovered from them.",
+    "heat.panelTitle": {
+        nl: "Piekbelasting per maand en uur van de dag",
+        en: "Peak load per month and hour of the day",
     },
-    "heat.numbersInCells": {
-        nl: "Getallen in de vakjes",
-        en: "Numbers in the cells",
+    "heat.scaleInText.max": {
+        nl: "de hoogste piek",
+        en: "the highest peak",
     },
-    "heat.tooNarrow": {
-        nl: "te smal — houd de muis op een vakje",
-        en: "too narrow — hover a cell",
+    "heat.scaleLeadIn": {
+        nl: "Kleur ten opzichte van",
+        en: "Colour relative to",
     },
-    "heat.whatCellsMean": {
-        nl: "Wat de vakjes betekenen",
-        en: "What the cells mean",
+    "heat.scaleInText.offtakeLimit": {
+        nl: "de afnamelimiet",
+        en: "the offtake limit",
     },
-    "heat.signNote": {
-        nl: "Elk vakje draagt zijn teken: {plus} is afname van het net, {minus} is teruglevering aan het net.",
-        en: "Every cell carries its sign: {plus} is offtake from the grid, {minus} is feed-in to the grid.",
+    "heat.scaleInText.feedinLimit": {
+        nl: "de terugleverlimiet",
+        en: "the feed-in limit",
     },
-    "heat.colourNote": {
-        nl: 'Hoe voller de kleur, hoe groter de waarde; wit is bijna niets. Zet "{toggle}" aan voor de waarde zelf, of houd de muis op een vakje voor het precieze getal.',
-        en: 'The fuller the colour, the larger the value; white is next to nothing. Switch "{toggle}" on for the value itself, or hover a cell for the exact number.',
+    "heat.scaleInText.huis": {
+        nl: "de huisaansluiting",
+        en: "the home connection",
     },
-    "heat.strongestFeedin": {
-        nl: "Sterkste teruglevering:",
-        en: "Strongest feed-in:",
-    },
-    "heat.strongestOfftake": {
-        nl: "Sterkste afname:",
-        en: "Strongest offtake:",
-    },
-    "heat.methodNote": {
-        nl: "Een vakje is het {strongest} in dat maand-uur-vak, uit de netto jaarreeks van de engine ({field}; februari telt 28 dagen, net als in de bron). Het origineel neemt hier het sterkste {single} elektrische apparaatkwartier in plaats van de netto waarde; die reeksen per apparaat staan niet in {results}, alleen hun jaartotalen. Zelfde vakjes en zelfde regel, andere grootheid — en de schaalgrens hierboven komt uit dezelfde netto reeks als in het origineel.",
-        en: "A cell is the {strongest} in that month-hour box, from the engine's net year series ({field}; February counts 28 days, just as in the source). The original takes the strongest {single} electrical device quarter-hour here instead of the net value; those per-device series are not in {results}, only their year totals. Same cells and same rule, a different quantity — and the scale limit above comes from the same net series as in the original.",
-    },
-    "heat.strongestQuarter": {
-        nl: "sterkste kwartier",
-        en: "strongest quarter-hour",
-    },
-    "heat.single": {
-        nl: "losse",
-        en: "individual",
+    "heat.overScale": {
+        nl: "Boven de limiet",
+        en: "Above the limit",
     },
     "heat.tooltipValue": {
-        nl: "{word}: <b>{kW} kW</b>",
-        en: "{word}: <b>{kW} kW</b>",
+        nl: "{word}: {kW} kW",
+        en: "{word}: {kW} kW",
     },
 
     // --- Chart registry — panel titles and one-line notes (master was lib/results.ts) ---------
@@ -2968,9 +3196,9 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
-    "results.chartTitle.capexOpex": {
-        nl: "CAPEX & OPEX",
-        en: "CAPEX & OPEX",
+    "results.chartTitle.capexMaintenance": {
+        nl: "CAPEX & Onderhoud",
+        en: "CAPEX & Maintenance",
     },
     "results.chartTitle.connectionCosts": {
         nl: "Aansluitkosten",
@@ -3012,21 +3240,21 @@ export const LABELS = {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
     },
-    "results.chartNote.capexOpex": {
-        nl: "Investerings- en exploitatiekosten per jaar en over de levensduur, per asset-type of als totaal.",
-        en: "Investment and operating costs per year and over the lifetime, per asset type or as a total.",
+    "results.chartNote.capexMaintenance": {
+        nl: "Investerings- en onderhoudskosten per jaar en over de levensduur, per asset-type of als totaal.",
+        en: "Investment and maintenance costs per year and over the lifetime, per asset type or as a total.",
     },
     "results.chartNote.connectionCosts": {
-        nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een netbeheerder-tariefblad (ENEXIS).",
-        en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a grid-operator tariff sheet (ENEXIS).",
+        nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een tariefblad van de netbeheerder.",
+        en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a tariff sheet of the grid operator.",
     },
     "results.chartNote.energyCosts": {
         nl: "Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw).",
         en: "Import costs, export revenue and net energy costs per month and per carrier (day-ahead price, energy-tax brackets and VAT).",
     },
     "results.chartNote.totalCosts": {
-        nl: "Som van energiekosten, aansluitkosten en CAPEX & OPEX per jaar — alleen per individuele aansluiting.",
-        en: "Sum of energy costs, connection costs and CAPEX & OPEX per year — only per individual connection.",
+        nl: "Som van energiekosten, aansluitkosten en CAPEX & Onderhoud per jaar. De aansluitkosten zijn alleen bekend per individuele aansluiting; elders tellen ze als 0.",
+        en: "Sum of energy costs, connection costs and CAPEX & Maintenance per year. Connection costs are only known per individual connection; elsewhere they count as 0.",
     },
     "results.chartNote.co2": {
         nl: "CO₂ door energie-import: per maand en per drager (elektriciteit via het uurlijkse emissieprofiel, overige dragers via de life-cycle-factoren).",
@@ -3781,14 +4009,6 @@ export const LABELS = {
         nl: "Waterstof Trucks",
         en: "Hydrogen trucks",
     },
-    "capex.reason.absent": {
-        nl: "niet in deze doorrekening — de engine stuurt hier geen CAPEX/OPEX voor",
-        en: "not in this run — the engine sends no CAPEX/OPEX for it",
-    },
-    "capex.reason.zero": {
-        nl: "aantal 0 in deze doorrekening — er is niets om mee te rekenen",
-        en: "count 0 in this run — there is nothing to compute with",
-    },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",
         en: "Which assets should be included in the total calculation?",
@@ -3800,18 +4020,6 @@ export const LABELS = {
     "capex.dialog.scope": {
         nl: "Geldt voor: {scope}",
         en: "Applies to: {scope}",
-    },
-    "capex.dialog.dead": {
-        nl: "De {n} grijze regels zitten niet in deze doorrekening — daarvoor stuurt de engine geen CAPEX/OPEX, dus er valt niets aan of uit te vinken.",
-        en: "The {n} grey rows are not in this run — the engine sends no CAPEX/OPEX for them, so there is nothing to tick or untick.",
-    },
-    "capex.dialog.noneTicked": {
-        nl: "Met niets aangevinkt staan CAPEX en OPEX op € 0 — dat is de uitkomst van je keuze, geen meting.",
-        en: "With nothing ticked, CAPEX and OPEX read € 0 — that is the outcome of your choice, not a measurement.",
-    },
-    "capex.dialog.foot": {
-        nl: "{n} assets in de lijst van het origineel; een vinkje weglaten haalt het jaarbedrag van dat asset uit het CAPEX/OPEX-totaal, het rekent niets nieuw uit.",
-        en: "{n} assets in the original's list; leaving a tick off removes that asset's yearly amount from the CAPEX/OPEX total, it computes nothing new.",
     },
 
     // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
@@ -3840,12 +4048,12 @@ export const LABELS = {
         en: "sun {deg}° below the horizon",
     },
     "sun.pause": {
-        nl: "Pauzeer het jaar (loopt nu op {speed})",
-        en: "Pause the year (currently running at {speed})",
+        nl: "Pauzeer de live simulatie (loopt nu op {speed})",
+        en: "Pause the live simulation (currently running at {speed})",
     },
     "sun.play": {
-        nl: "Speel het jaar af ({speed})",
-        en: "Play the year ({speed})",
+        nl: "Start de live simulatie ({speed})",
+        en: "Start the live simulation ({speed})",
     },
     "sun.pauseAria": {
         nl: "Pauzeer",
@@ -3912,20 +4120,12 @@ export const LABELS = {
         en: "day",
     },
     "heat.tooltipMultiple": {
-        nl: "{x} x {label}{est}",
-        en: "{x} x {label}{est}",
+        nl: "{x} x {scale}",
+        en: "{x} x {scale}",
     },
     "heat.tooltipPercent": {
-        nl: "{pct} % van {label}{est}",
-        en: "{pct} % of {label}{est}",
-    },
-    "heat.estimatedSuffix": {
-        nl: " (geschat)",
-        en: " (estimated)",
-    },
-    "heat.strongestInCell": {
-        nl: "sterkste kwartier in dit vak",
-        en: "strongest quarter-hour in this cell",
+        nl: "{pct} % van {scale}",
+        en: "{pct} % of {scale}",
     },
     "heat.axisHourOfDay": {
         nl: "uur van de dag",
@@ -4241,18 +4441,6 @@ export const LABELS = {
         nl: " toont de netinfrastructuur.",
         en: " shows the grid infrastructure.",
     },
-    "capex.dialog.countA": {
-        nl: "Meegerekend: ",
-        en: "Counted: ",
-    },
-    "capex.dialog.countB": {
-        nl: " van de ",
-        en: " of the ",
-    },
-    "capex.dialog.countC": {
-        nl: " assets die deze doorrekening heeft.",
-        en: " assets this run has.",
-    },
     "controls.customNote": {
         nl: "Een handmatige schuif zet het scenario op ",
         en: "Moving a slider by hand sets the scenario to ",
@@ -4397,9 +4585,25 @@ export const LABELS = {
         nl: "Maandtotalen",
         en: "Monthly totals",
     },
+    "rc.view.overview": {
+        nl: "Overzicht",
+        en: "Overview",
+    },
     "rc.view.pie": {
         nl: "Verdeling",
         en: "Distribution",
+    },
+    "rc.vat": {
+        nl: "Btw",
+        en: "VAT",
+    },
+    "rc.view.exclVat": {
+        nl: "Excl. btw",
+        en: "Excl. VAT",
+    },
+    "rc.view.inclVat": {
+        nl: "Incl. btw",
+        en: "Incl. VAT",
     },
     "rc.period.peakWeekOfftake": {
         nl: "Piekweek afname",
@@ -4463,9 +4667,21 @@ export const LABELS = {
         nl: "Aansluiting {name}",
         en: "Connection {name}",
     },
+    "rc.scope.connection.large": {
+        nl: "Grootverbruikaansluiting {name}",
+        en: "Large-scale connection {name}",
+    },
+    "rc.scope.connection.small": {
+        nl: "Kleinverbruikaansluiting {name}",
+        en: "Small-scale connection {name}",
+    },
     "rc.scope.building": {
         nl: "Pandtotaal over {count} aansluitingen",
         en: "Building total over {count} connections",
+    },
+    "rc.scope.selection": {
+        nl: "Een selectie van {count} aansluitingen",
+        en: "A selection of {count} connections",
     },
     /** The results band while it shows the energy hub's own total. */
     "rc.scope.ehub": {
@@ -4485,8 +4701,8 @@ export const LABELS = {
         en: "{label} — cannot be answered for this selection",
     },
     "rc.opt.noData": {
-        nl: "{label} — nog geen engine-data",
-        en: "{label} — no engine data yet",
+        nl: "{label} — niet in deze selectie",
+        en: "{label} — not in this selection",
     },
     "rc.mode.dead": {
         nl: "{label} — niet beschikbaar: nog geen grafieken met data",
@@ -4615,17 +4831,17 @@ export const LABELS = {
         nl: "Geen tijdreeks voor {carrier}",
         en: "No time series for {carrier}",
     },
-    "rc.prof.noCarrierSeriesNote": {
-        nl: "De engine levert alleen voor elektriciteit een reeks per kwartier. Gas, warmte, brandstof en waterstof hebben jaartotalen en maandbedragen, en niets per kwartier — er valt voor deze drager dus geen profiel te tekenen.",
-        en: "The engine only serves a quarter-hourly series for electricity. Gas, heat, fuel and hydrogen have year totals and monthly amounts, and nothing per quarter hour — so there is no profile to draw for this carrier.",
+    "rc.prof.live.idle": {
+        nl: "De live simulatie staat nog stil. Start hem met de klok bovenaan.",
+        en: "The live simulation has not started yet. Start it with the clock at the top.",
     },
     "rc.prof.noYearSeries": {
-        nl: "Geen jaarreeks voor consumptie en productie",
-        en: "No year series for consumption and production",
+        nl: "Geen consumptie en productie voor deze keuze",
+        en: "No consumption and production for this choice",
     },
     "rc.prof.noYearSeriesNote": {
-        nl: "Het jaarprofiel wordt per apparaat opgebouwd uit de asset-flow-reeksen van de motor, en deze doorrekening heeft er geen. Kies een piekweek of piekdag, of bekijk Import/Export voor het hele jaar.",
-        en: "The year profile is built per device from the engine asset-flow series, and this run carries none. Pick a peak week or peak day, or use Import/Export for the whole year.",
+        nl: "Voor deze energiedrager en periode heeft de doorrekening geen reeksen. Kies een andere energiedrager of periode, of bekijk Import/Export.",
+        en: "For this energy carrier and period the run has no series. Pick another energy carrier or period, or use Import/Export.",
     },
     /** The fold under the cards: the kengetallen that did not make the cards start out of sight. */
     "rc.kf.more": {
@@ -4635,6 +4851,10 @@ export const LABELS = {
     "rc.kf.less": {
         nl: "Zie minder",
         en: "Show less",
+    },
+    "rc.kf.current": {
+        nl: "Huidig",
+        en: "Current",
     },
     "rc.kf.imported": {
         nl: "Geïmporteerd",
@@ -4660,9 +4880,33 @@ export const LABELS = {
         nl: "Teruggeleverd aan het net",
         en: "Returned to the grid",
     },
-    "rc.tot.windowNote": {
-        nl: "Gesommeerd over {what}: {hours} uur uit de kwartierreeks van de netto elektriciteitsbalans.",
-        en: "Summed over {what}: {hours} hours out of the quarter-hour series of the net electricity balance.",
+    "rc.tot.heatUse": {
+        nl: "Gebruik",
+        en: "Use",
+    },
+    "rc.tot.heatSource": {
+        nl: "Bron",
+        en: "Source",
+    },
+    "rc.tot.fuelLoss": {
+        nl: "{carrier} verliezen",
+        en: "{carrier} losses",
+    },
+    "rc.tot.districtHeatLoss": {
+        nl: "Warmtenet verliezen",
+        en: "District heating losses",
+    },
+    "rc.tot.heatPumpElectricity": {
+        nl: "Stroom voor warmtepomp",
+        en: "Electricity for heat pump",
+    },
+    "rc.tot.ambientHeat": {
+        nl: "Warmte uit omgeving",
+        en: "Heat from surroundings",
+    },
+    "rc.tot.electricHeaterElectricity": {
+        nl: "Stroom voor elektrische kachel",
+        en: "Electricity for electric heater",
     },
     "rc.flows.note": {
         nl: "Altijd het hele jaar — Stromen heeft geen periode.",

@@ -73,8 +73,10 @@ public class RoundTripSerializationStructureTest {
 
         J_ConnectionMetaData md = em.c_gridConnections.get(0).v_liveConnectionMetaData;
         assertEquals(before.getPhysicalCapacityCost_eurpyr(md), after.getPhysicalCapacityCost_eurpyr(md), "physicalCapacityCost");
-        assertEquals(before.getContractCapacityCost_eurpyr(md), after.getContractCapacityCost_eurpyr(md), "contractCapacityCost");
-        assertEquals(before.getTransportCost_eur(md, 10000), after.getTransportCost_eur(md, 10000), "transportCost");
-        assertEquals(before.getMonthlyPeakCost_eur(md, 50), after.getMonthlyPeakCost_eur(md, 50), "monthlyPeakCost");
+        assertEquals(before.getContractCapacityFixedCost_eurpyr(md), after.getContractCapacityFixedCost_eurpyr(md), "contractCapacityFixedCost");
+        assertEquals(before.getContractCapacityPrice_eurpkWpyr(md), after.getContractCapacityPrice_eurpkWpyr(md), "contractCapacityPrice");
+        assertEquals(before.getTransportFixedCost_eurpyr(md), after.getTransportFixedCost_eurpyr(md), "transportFixedCost");
+        assertEquals(before.getTransportPrice_eurpkWh(md), after.getTransportPrice_eurpkWh(md), "transportPrice");
+        assertEquals(before.getMonthlyPeakPrice_eurpkWpmonth(md), after.getMonthlyPeakPrice_eurpkWpmonth(md), "monthlyPeakPrice");
     }
 }

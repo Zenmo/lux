@@ -1,38 +1,21 @@
-// Net-load heatmap: 12 months x 24 hours, data prep + color scale. This is the data backbone of
-// `components/NetloadHeatmap.svelte` — everything here is pure (no DOM except reading CSS tokens for the
-// axis chrome at the bottom), so the calculation core can be tested on its own.
-//
-// One deliberate deviation, stated on screen too: the original fills each cell with the single largest
-// individual device-flow in that hour, picked across many per-category channels. The engine doesn't
-// serialize per-category time series — only per-category yearly totals, and a single net quarter-hourly
-// series. This heatmap therefore uses that net series: per cell, the quarter-hour value with the largest
-// absolute magnitude. Same cells, same sign convention (>= 0 offtake, < 0 feed-in), same max-magnitude
-// rule — just a net quantity instead of the largest individual flow. The "Max value" scale is unaffected
-// by this: its own reference is derived from the same net series either way.
-//
-// The fixed days-per-month table intentionally has no leap-year logic (February is always 28).
+// Net-load heatmap: 12 months x 24 hours, the colour scale and the chart option. The server sends the cells:
+// per month and hour of the day the net quarter hour furthest from zero (>= 0 offtake, < 0 feed-in). This file
+// lays them out, picks the colour of each and draws the grid; everything here is pure (no DOM except reading
+// CSS tokens for the axis chrome at the bottom).
 
 import { cssVar } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 
-/** The three scale pills above the grid. */
-export type HeatScaleId = "max" | "netcap" | "huis"
+/** A scale the server offers for the selection, by the name of the shared enum value. */
+export type HeatScaleId = "LARGEST_PEAK" | "GRID_CAPACITY" | "HOUSEHOLD"
 
-export interface HeatScaleDef {
-    readonly id: HeatScaleId
-    /** The string-table row that names this pill — read it with `t()`. */
-    readonly labelKey: LabelKey
-    readonly setting: "MAX" | "TRAFO" | "FIVEKW"
+/** The string-table row that names each scale button. */
+export const HEAT_SCALE_LABEL: Readonly<Record<HeatScaleId, LabelKey>> = {
+    LARGEST_PEAK: "heat.scale.max",
+    GRID_CAPACITY: "heat.scale.netcap",
+    HOUSEHOLD: "heat.scale.huis",
 }
-
-export const HEAT_SCALE_DEFAULT: HeatScaleId = "max"
-
-export const HEAT_SCALES: readonly HeatScaleDef[] = [
-    { id: "max", labelKey: "heat.scale.max", setting: "MAX" },
-    { id: "netcap", labelKey: "heat.scale.netcap", setting: "TRAFO" },
-    { id: "huis", labelKey: "heat.scale.huis", setting: "FIVEKW" },
-] as const
 
 export const heatMonths = (): string[] =>
     Array.from({ length: 12 }, (_, monthIndex) =>
@@ -45,11 +28,7 @@ export const heatMonthsShort = (): string[] =>
         t(`common.month.short.${monthIndex + 1}` as LabelKey).toLowerCase(),
     )
 
-/** No leap-year logic: February is always 28. Sum x 24h / 0.25h = 35,040, matching the year series length. */
-const DAYS_IN_MONTH: readonly number[] = [
-    31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
-] as const
-
+/** One cell as the server sends it. */
 export interface HeatCell {
     /** 0 = January … 11 = December */
     readonly month: number
@@ -64,481 +43,335 @@ export interface HeatCell {
 export interface HeatGrid {
     /** 12 rows (month) x 24 columns (hour). */
     readonly cells: readonly (readonly HeatCell[])[]
-    /** How many points of the series were actually used. */
-    readonly samplesUsed: number
-    /** How many the month layout expected (365 x 24 / resolution). */
-    readonly samplesExpected: number
-    /** Strongest feed-in (most negative) and strongest offtake, with their cell — for the summary line. */
-    readonly peakFeedin: HeatCell | null
-    readonly peakDelivery: HeatCell | null
 }
 
-/**
- * The 12x24 aggregation. Each cell keeps the value with the largest absolute magnitude, sign included —
- * an average would smooth away the peak this chart exists to show. Because every month length is a
- * multiple of 96 quarter-hours, an hour index within a month lines up with the same hour across the
- * whole series, so aggregation doesn't depend on where a month starts.
- */
-export function monthHourPeakGrid(
-    series_kW: readonly number[] | null | undefined,
-    timeStep_h: number,
-): HeatGrid {
-    const series = series_kW ?? []
-    const resolution = timeStep_h > 0 ? timeStep_h : 0.25
-    const peakValue = Array.from({ length: 12 }, () =>
-        new Array<number>(24).fill(0),
-    )
-    const samples = Array.from({ length: 12 }, () =>
-        new Array<number>(24).fill(0),
-    )
+/** The heatmap the server sends. */
+export interface ServedHeatmap {
+    readonly cells: readonly HeatCell[]
+    /** The scales this selection is offered, in the server's order. */
+    readonly scales: readonly { readonly name: string }[]
+    /** The year's strongest offtake or strongest feed-in, whichever is larger. */
+    readonly largestPeak_kW: number
+    /** 100 % on the scale of one house: the connection of one house. */
+    readonly householdConnection_kW: number
+}
 
-    let sampleIndex = 0
-    let samplesExpected = 0
-    for (let month = 0; month < 12; month++) {
-        const samplesInMonth = Math.round(
-            (DAYS_IN_MONTH[month] * 24) / resolution,
-        )
-        samplesExpected += samplesInMonth
-        for (
-            let sampleInMonth = 0;
-            sampleInMonth < samplesInMonth;
-            sampleInMonth++, sampleIndex++
-        ) {
-            const hour = Math.trunc((sampleInMonth * resolution) % 24)
-            if (hour < 0 || hour > 23) {
-                continue
-            }
-            const sampleValue = series[sampleIndex]
-            // A partial run (fewer than 35,040 points) shouldn't index past the end of the series.
-            if (sampleValue == null || !Number.isFinite(sampleValue)) {
-                continue
-            }
-            if (
-                samples[month][hour] === 0
-                || Math.abs(sampleValue) > Math.abs(peakValue[month][hour])
-            ) {
-                peakValue[month][hour] = sampleValue
-            }
-            samples[month][hour]++
-        }
+/** The heatmap laid out as 12 rows of 24 cells. */
+export function heatGridOf(
+    heatmap: ServedHeatmap | null | undefined,
+): HeatGrid | null {
+    if (!heatmap || heatmap.cells.length === 0) {
+        return null
     }
-
-    const cells: HeatCell[][] = []
-    let peakFeedin: HeatCell | null = null
-    let peakDelivery: HeatCell | null = null
-    for (let month = 0; month < 12; month++) {
-        const row: HeatCell[] = []
-        for (let hour = 0; hour < 24; hour++) {
-            const cell: HeatCell = {
-                month,
-                hour,
-                value_kW: peakValue[month][hour],
-                samples: samples[month][hour],
-            }
-            row.push(cell)
-            if (cell.samples === 0) {
-                continue
-            }
-            if (
-                cell.value_kW < 0
-                && (peakFeedin == null || cell.value_kW < peakFeedin.value_kW)
-            ) {
-                peakFeedin = cell
-            }
-            if (
-                cell.value_kW >= 0
-                && (peakDelivery == null
-                    || cell.value_kW > peakDelivery.value_kW)
-            ) {
-                peakDelivery = cell
-            }
-        }
-        cells.push(row)
-    }
-
     return {
-        cells,
-        samplesUsed: Math.min(sampleIndex, series.length),
-        samplesExpected,
-        peakFeedin,
-        peakDelivery,
+        cells: Array.from({ length: 12 }, (_, month) =>
+            heatmap.cells.filter((cell) => cell.month === month),
+        ),
     }
 }
 
-/** What the chosen pill treats as 100%, plus whether that number is measured or estimated. */
+/** The scales the server offers for this selection. */
+export function heatScalesOf(
+    heatmap: ServedHeatmap | null | undefined,
+): HeatScaleId[] {
+    return (heatmap?.scales ?? []).map((scale) => scale.name as HeatScaleId)
+}
+
+/** What 100 % is for one direction of the flow. */
+export interface HeatScaleSide {
+    readonly ref_kW: number
+    /** Its name inside a sentence: "54 % van de terugleverlimiet". */
+    readonly inText: string
+    /** False when this direction has no limit of its own and borrows the other one: then nothing is above it. */
+    readonly canExceed: boolean
+}
+
+/** What the chosen scale treats as 100 %, for offtake and for feed-in. */
 export interface HeatScaleRef {
     readonly id: HeatScaleId
+    /** The name on its button. */
     readonly label: string
-    /** The reference value in kW. `null` = this pill can't be filled; show a written line instead of a grid. */
-    readonly ref_kW: number | null
-    /** Is this reference a value the engine reports, or an assumption? */
-    readonly known: boolean
-    /** One line: where this number comes from. Goes under the grid. */
-    readonly provenance: string
-    /** Set when `ref_kW` is null: why this scale can't show anything. */
+    /** The value under the name on its button: one value, or feed-in · offtake when they differ. */
+    readonly value: string
+    /** Null when this scale can't be filled; a written line shows instead of a grid. */
+    readonly offtake: HeatScaleSide | null
+    readonly feedin: HeatScaleSide | null
+    /** Set when the sides are null: why this scale can't show anything. */
     readonly blocked: string | null
 }
 
-/** The fields of `/results.netLoad` (and `/scope.netLoad`) this chart needs. */
+/** The fields of the results' `netLoad` this chart needs. */
 export interface HeatNetLoad {
     contractedDeliveryCapacity_kW?: number | null
-    deliveryCapacityKnown?: boolean | null
-    peakDelivery_kW?: number | null
-    peakFeedin_kW?: number | null
+    contractedFeedinCapacity_kW?: number | null
 }
 
+const isLimit = (value_kW: number | null | undefined): value_kW is number =>
+    value_kW != null && Number.isFinite(value_kW) && value_kW > 0
+
 /**
- * The scale reference per pill:
- *  • MAX    — the larger of the engine's own peak offtake and peak feed-in. Falls back to scanning the
- *             grid itself when `netLoad` isn't available.
- *  • TRAFO  — the connection's contracted delivery capacity. At area level the engine may not know this
- *             for certain, in which case it's an assumption and the label says so.
- *  • FIVEKW — a fixed 5 kW, not a measurement.
+ * The 100 % of each scale, as the server sends it: the largest peak and the house's connection on the
+ * heatmap, the offtake and feed-in limits on the results' net load. On the limits each direction is compared
+ * with its own limit; a direction without one is drawn against the other limit and is never above it.
  */
 export function heatScaleRef(
     id: HeatScaleId,
+    heatmap: ServedHeatmap | null | undefined,
     netLoad: HeatNetLoad | null | undefined,
-    grid: HeatGrid | null,
 ): HeatScaleRef {
-    const labelKey = HEAT_SCALES.find((scale) => scale.id === id)?.labelKey
-    const label = labelKey ? t(labelKey) : id
-
-    if (id === "huis") {
+    const label = t(HEAT_SCALE_LABEL[id])
+    const both = (ref_kW: number, inText: string): HeatScaleRef => {
+        const side = { ref_kW, inText, canExceed: true }
         return {
             id,
             label,
-            ref_kW: 5,
-            known: true,
+            value: fmtCompact(ref_kW),
+            offtake: side,
+            feedin: side,
             blocked: null,
-            provenance: t("heat.prov.huis"),
         }
     }
-
-    if (id === "netcap") {
-        const capacity = netLoad?.contractedDeliveryCapacity_kW
-        if (capacity == null || !Number.isFinite(capacity) || capacity <= 0) {
+    if (id === "HOUSEHOLD") {
+        return both(
+            heatmap?.householdConnection_kW ?? 5,
+            t("heat.scaleInText.huis"),
+        )
+    }
+    if (id === "GRID_CAPACITY") {
+        const offtakeLimit = netLoad?.contractedDeliveryCapacity_kW
+        const feedinLimit = netLoad?.contractedFeedinCapacity_kW
+        const offtakeSide = isLimit(offtakeLimit)
+            ? {
+                  ref_kW: offtakeLimit,
+                  inText: t("heat.scaleInText.offtakeLimit"),
+                  canExceed: true,
+              }
+            : null
+        const feedinSide = isLimit(feedinLimit)
+            ? {
+                  ref_kW: feedinLimit,
+                  inText: t("heat.scaleInText.feedinLimit"),
+                  canExceed: true,
+              }
+            : null
+        const offtake =
+            offtakeSide ?? (feedinSide && { ...feedinSide, canExceed: false })
+        const feedin =
+            feedinSide ?? (offtakeSide && { ...offtakeSide, canExceed: false })
+        if (!offtake || !feedin) {
             return {
                 id,
                 label,
-                ref_kW: null,
-                known: false,
-                provenance: "",
-                blocked: t("heat.blocked.netcap"),
+                value: "",
+                offtake: null,
+                feedin: null,
+                blocked: t("heat.blocked.allZero"),
             }
         }
-        const known = netLoad?.deliveryCapacityKnown === true
-        return {
-            id,
-            label,
-            ref_kW: capacity,
-            known,
-            blocked: null,
-            provenance: tf(
-                known ? "heat.prov.netcapKnown" : "heat.prov.netcapEstimated",
-                { cap: fmtKW(capacity) },
-            ),
-        }
+        // The order of the scale bar under the chart: feed-in on the left, offtake on the right.
+        const value =
+            offtakeSide
+            && feedinSide
+            && offtakeSide.ref_kW !== feedinSide.ref_kW
+                ? `${fmtCompact(feedinSide.ref_kW)} · ${fmtCompact(offtakeSide.ref_kW)}`
+                : fmtCompact((offtakeSide ?? feedinSide)!.ref_kW)
+        return { id, label, value, offtake, feedin, blocked: null }
     }
-
-    // 'max'
-    const peakDelivery = numOrNull(netLoad?.peakDelivery_kW)
-    const peakFeedin = numOrNull(netLoad?.peakFeedin_kW)
-    let ref: number | null = null
-    let how = ""
-    if (peakDelivery != null || peakFeedin != null) {
-        ref = Math.max(
-            Math.max(0, peakDelivery ?? 0),
-            Math.abs(Math.min(0, -(peakFeedin ?? 0))),
-        )
-        how = t("heat.how.fromCurve")
-    } else if (grid) {
-        let highest = 0
-        for (const row of grid.cells) {
-            for (const cell of row) {
-                if (cell.samples > 0) {
-                    highest = Math.max(highest, Math.abs(cell.value_kW))
-                }
-            }
-        }
-        ref = highest > 0 ? highest : null
-        how = t("heat.how.fromGrid")
-    }
-    if (ref == null || ref <= 0) {
-        return {
-            id,
-            label,
-            ref_kW: null,
-            known: false,
-            provenance: "",
-            blocked: t("heat.blocked.allZero"),
-        }
-    }
-    return {
-        id,
-        label,
-        ref_kW: ref,
-        known: true,
-        blocked: null,
-        provenance: tf("heat.prov.max", { ref: fmtKW(ref), how }),
-    }
+    const largestPeak_kW = heatmap?.largestPeak_kW ?? 0
+    return largestPeak_kW > 0
+        ? both(largestPeak_kW, t("heat.scaleInText.max"))
+        : {
+              id,
+              label,
+              value: "",
+              offtake: null,
+              feedin: null,
+              blocked: t("heat.blocked.allZero"),
+          }
 }
 
-function numOrNull(value: number | null | undefined): number | null {
-    return value != null && Number.isFinite(value) ? value : null
+/** The side of the scale a cell belongs to, by the direction of its flow. */
+export function heatSideOf(
+    ref: HeatScaleRef,
+    value_kW: number,
+): HeatScaleSide | null {
+    return value_kW < 0 ? ref.feedin : ref.offtake
 }
 
-/** Dutch-locale thousands separator, kW suffix. */
-export function fmtKW(value: number): string {
-    return `${Math.round(value).toLocaleString("nl-NL")} kW`
+// Colours — offtake in the charts' blue, feed-in in the gold that solar output has in the profile charts. A
+// cell's share of the chosen 100 % decides how full the colour is; near zero it fades into the panel, so an
+// empty hour reads as empty instead of as a white block. A cell above the chosen 100 % is filled with the
+// capacity red, whichever way the power flows. Blue against gold is the pair colour-blind readers keep apart
+// best, and the scale bar under the chart names both.
+
+/** How far a cell's colour moves from the panel towards its hue: a trace even near zero, full at 100 %. */
+function heatWeight(share: number): number {
+    return 0.12 + 0.88 * Math.pow(Math.min(Math.max(share, 0), 1), 0.85)
 }
 
 /**
- * Two branches on the sign of the value:
- *   value >= 0 (offtake)   white -> yellow -> orange -> red -> dark red
- *   value <  0 (feed-in)   white -> green -> blue -> dark blue
- * In both, ratio = |value| / reference, capped at 1.2 — anything above the reference lands on the saturated
- * end color. Uses `Math.trunc` (not `Math.round`) to match the integer truncation the ramp is defined by.
+ * The red, green and blue of a theme colour. The tokens are written as six hex digits, but a production
+ * build shortens them where it can (`#ffffff` becomes `#fff`, `#0077bb` becomes `#07b`), so short hex and
+ * `rgb()` are read as well.
+ */
+function rgbOf(color: string): [number, number, number] | null {
+    const value = color.trim()
+    const hex = /^#([0-9a-f]{3,8})$/i.exec(value)?.[1]
+    if (hex && (hex.length === 3 || hex.length === 4)) {
+        return [0, 1, 2].map((i) => parseInt(hex[i] + hex[i], 16)) as [
+            number,
+            number,
+            number,
+        ]
+    }
+    if (hex && (hex.length === 6 || hex.length === 8)) {
+        return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [
+            number,
+            number,
+            number,
+        ]
+    }
+    const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(value)
+    return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null
+}
+
+/** [hue] mixed into [base] by [weight] (0 = base, 1 = hue). A colour that cannot be read gives the hue itself. */
+function mixColour(base: string, hue: string, weight: number): string {
+    const from = rgbOf(base)
+    const to = rgbOf(hue)
+    if (!from || !to) {
+        return hue
+    }
+    const channel = (i: number) =>
+        Math.round(from[i] + (to[i] - from[i]) * weight)
+            .toString(16)
+            .padStart(2, "0")
+    return `#${channel(0)}${channel(1)}${channel(2)}`
+}
+
+/** The panel and the hues, read from the theme so the light theme fades into its own panel. */
+function heatPalette() {
+    return {
+        panel: cssVar("--lux-surface") || "#1d1d1b",
+        offtake: cssVar("--dv-cat-2") || "#0077bb",
+        feedin: cssVar("--dv-flow-pv") || "#fcd268",
+        overScale: cssVar("--dv-cap") || "#cc3311",
+    }
+}
+
+/**
+ * The colour of one cell: its hue by sign, as full as its share of the 100 % of its direction, and the
+ * capacity red when it goes above a limit of its own.
  *
  * Returns `null` when there's no reference: no color is the honest answer, not a gray that implies a value.
  */
 export function heatmapColor(
     value_kW: number,
-    ref_kW: number | null,
+    ref: HeatScaleRef,
 ): string | null {
-    if (ref_kW == null || !(ref_kW > 0) || !Number.isFinite(value_kW)) {
+    const side = heatSideOf(ref, value_kW)
+    if (!side || !(side.ref_kW > 0) || !Number.isFinite(value_kW)) {
         return null
     }
-    let r: number, g: number, b: number
-    if (value_kW >= 0) {
-        const ratio = Math.min(value_kW / ref_kW, 1.2)
-        if (ratio < 0.5) {
-            // white -> yellow
-            r = 255
-            g = 255
-            b = Math.trunc(255 * (1 - ratio / 0.5))
-        } else if (ratio < 0.9) {
-            // yellow -> orange
-            r = 255
-            g = Math.trunc(255 * (1 - ((ratio - 0.5) / 0.4) * 0.5))
-            b = 0
-        } else if (ratio < 1.0) {
-            // orange -> red
-            r = 255
-            g = Math.trunc(128 * (1 - (ratio - 0.9) / 0.1))
-            b = 0
-        } else {
-            // red -> dark red
-            r = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5))
-            g = 0
-            b = 0
-        }
-    } else {
-        const ratio = Math.min(Math.abs(value_kW) / ref_kW, 1.2)
-        if (ratio < 0.5) {
-            // white -> green
-            r = Math.trunc(255 * (1 - ratio / 0.5))
-            g = 255
-            b = Math.trunc(255 * (1 - ratio / 0.5))
-        } else if (ratio < 0.9) {
-            // green -> blue
-            r = 0
-            g = Math.trunc(255 * (1 - (ratio - 0.5) / 0.4))
-            b = Math.trunc((255 * (ratio - 0.5)) / 0.4)
-        } else if (ratio < 1.0) {
-            // blue
-            r = 0
-            g = 0
-            b = 255
-        } else {
-            // dark blue
-            r = 0
-            g = 0
-            b = Math.trunc(255 * (1 - Math.min((ratio - 1.0) / 0.2, 1.0) * 0.5))
-        }
+    const palette = heatPalette()
+    if (side.canExceed && Math.abs(value_kW) > side.ref_kW) {
+        return palette.overScale
     }
-    return `#${hex2(r)}${hex2(g)}${hex2(b)}`
-}
-
-function hex2(value: number): string {
-    return Math.max(0, Math.min(255, value)).toString(16).padStart(2, "0")
-}
-
-/**
- * Is this cell light enough that black text reads on it? Uses relative luminance (WCAG), not hue, so the
- * sign in the cell stays readable independent of color.
- */
-export function heatCellTextIsDark(fill: string | null): boolean {
-    if (!fill || fill.length !== 7) {
-        return true
-    }
-    const channels = [1, 3, 5].map((offset) => {
-        const channel = parseInt(fill.slice(offset, offset + 2), 16) / 255
-        return channel <= 0.03928
-            ? channel / 12.92
-            : Math.pow((channel + 0.055) / 1.055, 2.4)
-    })
-    return (
-        0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-        > 0.42
+    return mixColour(
+        palette.panel,
+        value_kW < 0 ? palette.feedin : palette.offtake,
+        heatWeight(Math.abs(value_kW) / side.ref_kW),
     )
 }
 
-// Legend — words and numbers, not color alone. Magnitude lives in lightness (white = nothing, saturated =
-// full), which is colorblind-safe since lightness isn't a color channel. Sign lives only in the color
-// family (green/blue vs. yellow/red), which IS the red-green confusion — so each cell also carries a '+'
-// or '-' (see the component), and every band below names its own words and numbers.
-
-export interface HeatBand {
-    /** 'feedin' (value < 0) or 'delivery' (value >= 0). */
-    readonly sign: "feedin" | "delivery"
-    /** Lower and upper bound as a fraction of the reference; `toPct` null = "and above". */
-    readonly fromPct: number
-    readonly toPct: number | null
-    /** Sample color from the middle of this band, from the same function the cells use. */
-    readonly color: string
-    /** Words: what this band means. */
-    readonly words: string
-    /** Numbers: this band's kW range at the current reference. */
-    readonly range: string
+/** The steps of the scale bar under the chart, from near zero to 100 %, from the same rule as the cells. */
+export function heatScaleSteps(
+    sign: "feedin" | "offtake",
+    count = 8,
+): string[] {
+    const palette = heatPalette()
+    const hue = sign === "feedin" ? palette.feedin : palette.offtake
+    return Array.from({ length: count }, (_, i) =>
+        mixColour(palette.panel, hue, heatWeight((i + 1) / count)),
+    )
 }
 
-/** The four bands per sign, with their kW bounds at this reference. Breakpoints: 0.5 / 0.9 / 1.0 / 1.2. */
-export function heatBands(ref_kW: number | null): readonly HeatBand[] {
-    if (ref_kW == null || !(ref_kW > 0)) {
-        return []
-    }
-    const formatKw = (fraction: number) =>
-        Math.round(ref_kW * fraction).toLocaleString("nl-NL")
-    const band = (
-        sign: "feedin" | "delivery",
-        fromPct: number,
-        toPct: number | null,
-        at: number,
-        words: string,
-    ): HeatBand => ({
-        sign,
-        fromPct,
-        toPct,
-        color:
-            heatmapColor(sign === "feedin" ? -ref_kW * at : ref_kW * at, ref_kW)
-            ?? "#ffffff",
-        words,
-        range:
-            toPct == null
-                ? `vanaf ${formatKw(fromPct)} kW`
-                : `${formatKw(fromPct)} – ${formatKw(toPct)} kW`,
-    })
-    return [
-        band("delivery", 1.0, null, 1.25, t("heat.band.deliveryOver")),
-        band("delivery", 0.9, 1.0, 0.95, t("heat.band.deliveryJustUnder")),
-        band("delivery", 0.5, 0.9, 0.7, t("heat.band.deliveryOverHalf")),
-        band("delivery", 0, 0.5, 0.25, t("heat.band.deliveryToHalf")),
-        band("feedin", 0, 0.5, 0.25, t("heat.band.feedinToHalf")),
-        band("feedin", 0.5, 0.9, 0.7, t("heat.band.feedinOverHalf")),
-        band("feedin", 0.9, 1.0, 0.95, t("heat.band.feedinJustUnder")),
-        band("feedin", 1.0, null, 1.25, t("heat.band.feedinOver")),
-    ]
-}
-
-/** Which bands actually occur in this grid — a legend showing colors that aren't present would be misleading. */
-export function heatBandsPresent(
+/** Does any cell go above a limit of its own? Those cells are red, and the legend gets a line for it. */
+export function heatHasOverScale(
     grid: HeatGrid | null,
-    ref_kW: number | null,
-): readonly HeatBand[] {
-    const all = heatBands(ref_kW)
-    if (!grid || ref_kW == null || !(ref_kW > 0)) {
-        return all
-    }
-    return all.filter((band) => {
-        for (const row of grid.cells) {
-            for (const cell of row) {
-                if (cell.samples === 0) {
-                    continue
-                }
-                const isFeedin = cell.value_kW < 0
-                if ((band.sign === "feedin") !== isFeedin) {
-                    continue
-                }
-                const ratio = Math.abs(cell.value_kW) / ref_kW
-                if (
-                    ratio >= band.fromPct
-                    && (band.toPct == null ? true : ratio < band.toPct)
-                ) {
-                    return true
-                }
-            }
-        }
+    ref: HeatScaleRef,
+): boolean {
+    if (!grid) {
         return false
-    })
+    }
+    return grid.cells.some((row) =>
+        row.some((cell) => {
+            const side = heatSideOf(ref, cell.value_kW)
+            return (
+                cell.samples > 0
+                && !!side?.canExceed
+                && Math.abs(cell.value_kW) > side.ref_kW
+            )
+        }),
+    )
 }
 
 // ECharts option — native heatmap series.
 
-/** How a cell carries its text: the sign (colorblind fallback) or the full value. */
-export type HeatCellText = "sign" | "value"
-
-// --lux-text-xs is the type scale's floor and the whole scale this canvas gets: ECharts cannot read a
-// custom property, so the token is resolved here, and every label in the option below uses it as-is.
-// Nothing derives a smaller size from it (the cell labels and axis ticks used to, at xs-3 and xs-2,
-// which put chart text at 9-10px); a label that will not fit is hidden by heatCellTextFits, not shrunk.
+// The chart text is the app's body font at --lux-text-xs, the same two tokens every other chart reads.
+// ECharts cannot read a custom property, so both are resolved here. A real font name matters for the hover
+// window too: it is built from the same font, and a value such as "inherit" made the browser drop the whole
+// rule, so the window fell back to the page's larger text.
 function chartFont(): number {
     const parsed = parseFloat(cssVar("--lux-text-xs") || "")
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 12
 }
 
-/** Compact kW: MW with one decimal once values reach the thousands, otherwise whole kW. */
+function chartFontFamily(): string {
+    return cssVar("--lux-font-body") || "sans-serif"
+}
+
+/**
+ * A kW number for this chart: one decimal below 10 kW, so the scale of one house does not read as
+ * "0 – 1 kW", and whole kW above.
+ */
+function fmtKwNumber(value_kW: number): string {
+    return value_kW.toLocaleString("nl-NL", {
+        maximumFractionDigits: Math.abs(value_kW) < 10 ? 1 : 0,
+    })
+}
+
+/** Compact kW: MW with one decimal once values reach the thousands, otherwise kW as above. */
 export function fmtCompact(value: number): string {
     const absolute = Math.abs(value)
     if (absolute >= 1000) {
         return `${(value / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} MW`
     }
-    return `${Math.round(value).toLocaleString("nl-NL")} kW`
+    return `${fmtKwNumber(value)} kW`
 }
 
 export interface HeatOptionArgs {
     readonly grid: HeatGrid
     readonly ref: HeatScaleRef
-    /** Text in the cells. 'sign' shows only '+'/'-', 'value' shows the compact value. */
-    readonly cellText: HeatCellText
-    /** Panel width in px; decides whether text still fits in a cell. */
-    readonly widthPx: number
 }
 
-/** Space reserved on the left for month names; the component uses the same constant. */
-const GRID_LEFT = 78
-
-/** How wide one cell becomes at this panel width. */
-export function heatCellWidth(widthPx: number): number {
-    return Math.max(0, (widthPx - GRID_LEFT - 12) / 24)
-}
+/** Room on the left for the short month names. */
+const GRID_LEFT = 34
 
 /**
- * Does the requested text still fit in a cell? One rule shared by the option builder and the component,
- * so the component's text-mode toggle is never a dead control. A sign is one character (>= 14px); a value
- * like "-20.3 MW" needs upward of fifty-three.
- *
- * Both thresholds are measured against --lux-text-xs, which is what chartFont() now returns for cell
- * labels too. They were 13 and 40 while the labels were drawn at xs-3 (9px); scaled by 12/9 that is
- * 17 and 53. The sign keeps the tighter 14 because a "+" is far narrower than the ".3 MW" the value
- * threshold has to clear, and 17 would switch the sign off on panels where it still reads fine.
+ * A color list along the real ramp, from the feed-in 100 % (left) to the offtake 100 % (right), for the
+ * `visualMap` below. Used only as a fallback path; individual cells get their color from `heatmapColor`.
  */
-export function heatCellTextFits(
-    widthPx: number,
-    cellText: HeatCellText,
-): boolean {
-    const cellWidth = heatCellWidth(widthPx)
-    return cellText === "value" ? cellWidth >= 53 : cellWidth >= 14
-}
-
-/**
- * A color list along the real ramp, from -reference (left) to +reference (right), for the `visualMap`
- * below. Used only as a fallback path; individual cells get their color from `heatmapColor`.
- */
-function rampStops(ref_kW: number, stopCount = 41): string[] {
+function rampStops(
+    ref: HeatScaleRef,
+    min_kW: number,
+    max_kW: number,
+    stopCount = 41,
+): string[] {
     const out: string[] = []
     for (let i = 0; i < stopCount; i++) {
-        const value = -ref_kW + (2 * ref_kW * i) / (stopCount - 1)
-        out.push(heatmapColor(value, ref_kW) ?? "#ffffff")
+        const value = min_kW + ((max_kW - min_kW) * i) / (stopCount - 1)
+        out.push(heatmapColor(value, ref) ?? "#ffffff")
     }
     return out
 }
@@ -546,10 +379,9 @@ function rampStops(ref_kW: number, stopCount = 41): string[] {
 /**
  * The option for a native ECharts `heatmap` series.
  *
- * Each cell's color comes from `heatmapColor` individually, not from ECharts' own color interpolation:
- * the ramp is a different piecewise function per sign with a hard white floor, and an interpolated
- * `visualMap` would round off those breakpoints. Per-cell `itemStyle.color` wins over the visualMap color,
- * so the exact ramp stays in control.
+ * Each cell's color comes from `heatmapColor` individually, not from ECharts' own color interpolation, so
+ * the cells and the scale bar under the chart come from one rule. Each cell is drawn with an edge in the
+ * panel's own colour, which leaves a small gap between cells instead of grid lines.
  *
  * A `visualMap` is still required, even though it's invisible (`show: false`) and the legend under the
  * grid does the explaining: ECharts throws in development mode if a heatmap series has no visualMap
@@ -560,15 +392,12 @@ function rampStops(ref_kW: number, stopCount = 41): string[] {
  * January is on top (`inverse: true` on the category y-axis).
  */
 export function netloadHeatmapOption(args: HeatOptionArgs) {
-    const { grid, ref, cellText, widthPx } = args
+    const { grid, ref } = args
     const fontSize = chartFont()
+    const fontFamily = chartFontFamily()
     const text = cssVar("--lux-text") || "#1d1d1b"
     const faint = cssVar("--lux-text-faint") || "#6a6862"
-    const border = cssVar("--lux-border") || "#cfe1e0"
-
-    const left = GRID_LEFT
-    const cellWidth = heatCellWidth(widthPx)
-    const showText = heatCellTextFits(widthPx, cellText)
+    const palette = heatPalette()
 
     const data = [] as Array<Record<string, unknown>>
     for (const row of grid.cells) {
@@ -576,24 +405,13 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             if (cell.samples === 0) {
                 continue
             } // no data = no cell, no color
-            const fill = heatmapColor(cell.value_kW, ref.ref_kW)
             data.push({
                 value: [cell.hour, cell.month, cell.value_kW],
                 itemStyle: {
-                    color: fill ?? "transparent",
-                    borderColor: border,
-                    borderWidth: 0.5,
-                },
-                label: {
-                    show: showText,
-                    color: heatCellTextIsDark(fill) ? "#1d1d1b" : "#ffffff",
-                    fontSize,
-                    formatter: () =>
-                        cellText === "value"
-                            ? `${cell.value_kW < 0 ? "-" : "+"}${fmtCompact(Math.abs(cell.value_kW))}`
-                            : cell.value_kW < 0
-                              ? "-"
-                              : "+",
+                    color: heatmapColor(cell.value_kW, ref) ?? "transparent",
+                    borderColor: palette.panel,
+                    borderWidth: 1,
+                    borderRadius: 2,
                 },
             })
         }
@@ -601,55 +419,48 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
 
     return {
         animation: false,
-        textStyle: { fontFamily: "inherit", color: text, fontSize },
-        grid: { left, right: 12, top: 10, bottom: 34 },
+        textStyle: { fontFamily, color: text, fontSize },
+        grid: { left: GRID_LEFT, right: 4, top: 4, bottom: 36 },
         tooltip: {
+            // The look of every other chart's hover window; `confine` keeps it inside the chart, so a cell at
+            // the edge never pushes it past the card.
             trigger: "item",
+            confine: true,
             backgroundColor: cssVar("--lux-overlay") || "#ffffff",
             borderColor: cssVar("--lux-border-strong") || "#55554f",
-            textStyle: { color: text, fontSize },
+            textStyle: { color: text, fontSize, fontFamily },
             formatter: (params: { value: [number, number, number] }) => {
                 const [hour, month, value] = params.value
-                const percent = ref.ref_kW
-                    ? (Math.abs(value) / ref.ref_kW) * 100
-                    : null
                 const word = t(value < 0 ? "common.feedin" : "common.offtake")
                 const hourRange = `${String(hour).padStart(2, "0")}:00 – ${String((hour + 1) % 24).padStart(2, "0")}:00`
                 const lines = [
-                    `<b>${heatMonths()[month]}</b>, ${hourRange}`,
+                    `${heatMonths()[month]}, ${hourRange}`,
                     tf("heat.tooltipValue", {
-                        word,
-                        kW: Math.round(Math.abs(value)).toLocaleString("nl-NL"),
+                        word: word.charAt(0).toUpperCase() + word.slice(1),
+                        kW: fmtKwNumber(Math.abs(value)),
                     }),
                 ]
-                if (percent != null) {
-                    // Against the 5kW-house scale a percentage can run into the hundreds of thousands and stop being
-                    // readable; past 1000% a multiple ("400x") reads better for the same number.
-                    const estimatedSuffix = ref.known
-                        ? ""
-                        : t("heat.estimatedSuffix")
+                const side = heatSideOf(ref, value)
+                if (side) {
+                    const percent = (Math.abs(value) / side.ref_kW) * 100
+                    // Against a small scale such as one house's connection a percentage can run high and stop
+                    // being readable; past 1000% a multiple ("40 x") reads better for the same number.
                     lines.push(
                         percent >= 1000
                             ? tf("heat.tooltipMultiple", {
                                   x: (percent / 100).toLocaleString("nl-NL", {
                                       maximumFractionDigits: 0,
                                   }),
-                                  label: ref.label,
-                                  est: estimatedSuffix,
+                                  scale: side.inText,
                               })
                             : tf("heat.tooltipPercent", {
                                   pct: percent.toLocaleString("nl-NL", {
-                                      maximumFractionDigits:
-                                          percent >= 100 ? 0 : 1,
+                                      maximumFractionDigits: 0,
                                   }),
-                                  label: ref.label,
-                                  est: estimatedSuffix,
+                                  scale: side.inText,
                               }),
                     )
                 }
-                lines.push(
-                    `<span style="opacity:.7">${t("heat.strongestInCell")}</span>`,
-                )
                 return lines.join("<br>")
             },
         },
@@ -660,23 +471,18 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             nameLocation: "middle",
             nameGap: 22,
             nameTextStyle: { color: faint, fontSize },
-            axisLine: { lineStyle: { color: border } },
+            axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: {
-                color: faint,
-                fontSize,
-                // Every hour, or every other one. 20, up from 16: the threshold has to clear a
-                // two-digit hour at --lux-text-xs, and these ticks used to be drawn at xs-2.
-                interval: cellWidth >= 20 ? 0 : 1,
-            },
+            // Every third hour: 0, 3, 6 … 21.
+            axisLabel: { color: faint, fontSize, interval: 2 },
             splitArea: { show: false },
         },
         yAxis: {
             type: "category",
             // January on top, December on the bottom.
-            data: heatMonths(),
+            data: heatMonthsShort(),
             inverse: true,
-            axisLine: { lineStyle: { color: border } },
+            axisLine: { show: false },
             axisTick: { show: false },
             axisLabel: { color: faint, fontSize },
             splitArea: { show: false },
@@ -687,9 +493,15 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
             type: "continuous",
             seriesIndex: 0,
             dimension: 2,
-            min: -(ref.ref_kW ?? 1),
-            max: ref.ref_kW ?? 1,
-            inRange: { color: rampStops(ref.ref_kW ?? 1) },
+            min: -(ref.feedin?.ref_kW ?? 1),
+            max: ref.offtake?.ref_kW ?? 1,
+            inRange: {
+                color: rampStops(
+                    ref,
+                    -(ref.feedin?.ref_kW ?? 1),
+                    ref.offtake?.ref_kW ?? 1,
+                ),
+            },
         },
         series: [
             {
@@ -698,7 +510,7 @@ export function netloadHeatmapOption(args: HeatOptionArgs) {
                 progressive: 0,
                 emphasis: {
                     itemStyle: {
-                        borderColor: cssVar("--lux-text") || "#1d1d1b",
+                        borderColor: text,
                         borderWidth: 1.5,
                     },
                 },

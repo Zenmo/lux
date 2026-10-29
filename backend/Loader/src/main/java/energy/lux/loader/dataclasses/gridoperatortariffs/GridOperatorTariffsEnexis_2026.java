@@ -124,43 +124,44 @@ public class GridOperatorTariffsEnexis_2026 implements I_GridOperatorTariffs {
     	}
     }
 
-    public double getContractCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){
-    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
-    		return 365 * transportCostsVastRecht_smallConnections_eurpday;
-    	}
-    	else {
-    		String keyString = getLargeConnectionContractKey(connectionMetaData);
-    		double baseContractCapacityCosts_eurpyr = baseContractCapacityCostsTable_eurpyr.get(keyString);
-    		double contractCapacityUsedForCalculation_kW =0;
-    		if(connectionMetaData.getContractedDeliveryCapacity_kW() > 0) {
-    			contractCapacityUsedForCalculation_kW = connectionMetaData.getContractedDeliveryCapacity_kW(); //Bij zowel afname als teruglevering is de contractwaarde levering leidend.
-    		}
-    		else if(connectionMetaData.getContractedFeedinCapacity_kW() > 0){
-    			contractCapacityUsedForCalculation_kW = connectionMetaData.getContractedFeedinCapacity_kW();
-    		}
-    		double contractSizeDependendContractCapacityCost = contractCapacityUsedForCalculation_kW * contractCapacityCostsTable_eurpkWpyr.get(keyString);
-    		return baseContractCapacityCosts_eurpyr + contractSizeDependendContractCapacityCost;
-    	}
-    }
-
-    public double getTransportCost_eur(J_ConnectionMetaData connectionMetaData, double transportedElectricity_kWh){
+    public double getTransportFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 365 * transportCostsTable_smallConnections_eurpday.get(getPhysicalConnectionKey(connectionMetaData));
     	}
-    	else { //NOTE: EVERYTHING IS COUNTED AS NORMAL TARIF FOR NOW: ONLY SMALLEST GROUP HAS DIFFERENCE IN COST
-    		return transportedElectricity_kWh*transportCostsTable_largeConnections_normalTarif_eurpkWh.get(getLargeConnectionContractKey(connectionMetaData));
-    	}
+    	return 0.0;
     }
-
-    public double getMonthlyPeakCost_eur(J_ConnectionMetaData connectionMetaData, double monthlyPeakLoad_kW){
+    
+    public double getContractCapacityFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
-    		return 0;
+    		return 365 * transportCostsVastRecht_smallConnections_eurpday;
     	}
-    	else {
-    		return monthlyPeakLoad_kW*maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
+    	if(getContractCapacityCharged_kW(connectionMetaData) <= 0) {
+    		return 0.0;
     	}
+    	return baseContractCapacityCostsTable_eurpyr.get(getLargeConnectionContractKey(connectionMetaData));
     }
-
+    
+    public double getContractCapacityPrice_eurpkWpyr(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 0.0;
+    	}
+    	return contractCapacityCostsTable_eurpkWpyr.get(getLargeConnectionContractKey(connectionMetaData)); //Bij zowel afname als teruglevering is de contractwaarde levering leidend.
+    }
+    
+    public double getTransportPrice_eurpkWh(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 0.0;
+    	}
+    	return transportCostsTable_largeConnections_normalTarif_eurpkWh.get(getLargeConnectionContractKey(connectionMetaData)); //NOTE: EVERYTHING IS COUNTED AS NORMAL TARIF FOR NOW: ONLY SMALLEST GROUP HAS DIFFERENCE IN COST
+    }
+    
+    public double getMonthlyPeakPrice_eurpkWpmonth(J_ConnectionMetaData connectionMetaData){
+    	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
+    		return 0.0;
+    	}
+    	return maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
+    }
+    
     private String getPhysicalConnectionKey(J_ConnectionMetaData connectionMetaData) {
     	String keyString = null;
     	boolean everythingIsMeasured = true;
@@ -218,13 +219,7 @@ public class GridOperatorTariffsEnexis_2026 implements I_GridOperatorTariffs {
     		throw new RuntimeException("getLargeConnectionContractKey not useable for small connnection meta data.");
     	}
 
-		double contractCapacityUsedForCalculation_kW =0;
-		if(connectionMetaData.getContractedDeliveryCapacity_kW() > 0) {
-			contractCapacityUsedForCalculation_kW = connectionMetaData.getContractedDeliveryCapacity_kW();
-		}
-		else if(connectionMetaData.getContractedFeedinCapacity_kW() > 0){
-			contractCapacityUsedForCalculation_kW = connectionMetaData.getContractedFeedinCapacity_kW();
-		}
+		double contractCapacityUsedForCalculation_kW = getContractCapacityCharged_kW(connectionMetaData);
 		double physicalCapacity_kW = connectionMetaData.getPhysicalCapacity_kW();
 
         if(contractCapacityUsedForCalculation_kW <=50) {

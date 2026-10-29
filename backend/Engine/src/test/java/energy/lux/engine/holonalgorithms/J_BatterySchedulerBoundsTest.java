@@ -54,8 +54,7 @@ public class J_BatterySchedulerBoundsTest {
                 electricVehicle,
                 market,
                 timeStep_h,
-                10.0,
-                true
+                10.0
         );
 
         assertEquals(0.0, profile_kW[5], "charged while away");
@@ -86,8 +85,7 @@ public class J_BatterySchedulerBoundsTest {
                 electricVehicle,
                 market,
                 timeStep_h,
-                10.0,
-                true
+                10.0
         );
 
         assertTrue(profile_kW[1] + profile_kW[2] + profile_kW[3] + profile_kW[4] < 0, "the morning should be discharged");

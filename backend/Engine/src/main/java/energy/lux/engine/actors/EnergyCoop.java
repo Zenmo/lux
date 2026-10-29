@@ -190,7 +190,11 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     }
 
     public double f_getGroupContractDeliveryCapacity_kW(J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
-        DataSet data_netbelastingDuurkromme_kW = rapidRunData.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
+        return f_getGroupContractDeliveryCapacity_kW(rapidRunData.getLoadDurationCurves(), timeParameters);
+    }
+
+    public static double f_getGroupContractDeliveryCapacity_kW(J_LoadDurationCurves loadDurationCurves, J_TimeParameters timeParameters) {
+        DataSet data_netbelastingDuurkromme_kW = loadDurationCurves.ds_loadDurationCurveTotal_kW;
         int arraySize = data_netbelastingDuurkromme_kW.size();
         if (arraySize < 8760 / timeParameters.getTimeStep_h()) {
             traceln("GroupContractDeliveryCapacity is zero because simulation is less than a full year long!");
@@ -1057,6 +1061,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_rapidRunData.am_daytimeConsumptionForHeating_kW.add(
                         gc.v_rapidRunData.am_daytimeConsumptionForHeating_kW
                 );
+                v_rapidRunData.acc_daytimePrimaryEnergyProductionHeatpumps_kW.add(
+                        gc.v_rapidRunData.acc_daytimePrimaryEnergyProductionHeatpumps_kW
+                );
+                v_rapidRunData.am_assetFlowsDaytime_kW.add(gc.v_rapidRunData.am_assetFlowsDaytime_kW);
                 // Weekend
                 v_rapidRunData.acc_weekendElectricityConsumption_kW.add(
                         gc.v_rapidRunData.acc_weekendElectricityConsumption_kW
@@ -1076,6 +1084,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_rapidRunData.am_weekendConsumptionForHeating_kW.add(
                         gc.v_rapidRunData.am_weekendConsumptionForHeating_kW
                 );
+                v_rapidRunData.acc_weekendPrimaryEnergyProductionHeatpumps_kW.add(
+                        gc.v_rapidRunData.acc_weekendPrimaryEnergyProductionHeatpumps_kW
+                );
+                v_rapidRunData.am_assetFlowsWeekend_kW.add(gc.v_rapidRunData.am_assetFlowsWeekend_kW);
                 // Summerweek
                 v_rapidRunData.am_summerWeekBalanceAccumulators_kW.add(
                         gc.v_rapidRunData.am_summerWeekBalanceAccumulators_kW
@@ -1489,6 +1501,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_originalRapidRunData.am_daytimeConsumptionForHeating_kW.add(
                         gc.v_originalRapidRunData.am_daytimeConsumptionForHeating_kW
                 );
+                v_originalRapidRunData.acc_daytimePrimaryEnergyProductionHeatpumps_kW.add(
+                        gc.v_originalRapidRunData.acc_daytimePrimaryEnergyProductionHeatpumps_kW
+                );
+                v_originalRapidRunData.am_assetFlowsDaytime_kW.add(gc.v_originalRapidRunData.am_assetFlowsDaytime_kW);
                 // Weekend
                 v_originalRapidRunData.acc_weekendElectricityConsumption_kW.add(
                         gc.v_originalRapidRunData.acc_weekendElectricityConsumption_kW
@@ -1510,6 +1526,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_originalRapidRunData.am_weekendConsumptionForHeating_kW.add(
                         gc.v_originalRapidRunData.am_weekendConsumptionForHeating_kW
                 );
+                v_originalRapidRunData.acc_weekendPrimaryEnergyProductionHeatpumps_kW.add(
+                        gc.v_originalRapidRunData.acc_weekendPrimaryEnergyProductionHeatpumps_kW
+                );
+                v_originalRapidRunData.am_assetFlowsWeekend_kW.add(gc.v_originalRapidRunData.am_assetFlowsWeekend_kW);
                 // Summerweek
                 v_originalRapidRunData.am_summerWeekBalanceAccumulators_kW.add(
                         gc.v_originalRapidRunData.am_summerWeekBalanceAccumulators_kW

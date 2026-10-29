@@ -3,8 +3,12 @@
 // and typed in lux-shared's .d.mts. App.svelte does the reading (one place, after every recompute) and
 // hands the payload down as `ResultsView`.
 
-import { storeTotalAssetFlows } from "./charts.js"
 import type { ResolvedChartSelection } from "./results"
+import {
+    PROFILES_PERIOD_ID,
+    TOTALS_PERIOD_ID,
+    TOTALS_SPLIT_CARRIER,
+} from "./resultsData"
 import type { DimCtx } from "./resultsBar"
 import { t, type LabelKey } from "./i18n/labels"
 import type { ResultsData } from "lux-shared"
@@ -18,9 +22,14 @@ export type ScopeView = ResultsData["scope"] & {
     readonly id?: string | null
     /** CONNECTION scope: what to call the connection — its company name, else its address. */
     readonly name?: string | null
+    readonly largeConnection?: boolean | null
     readonly memberIds?: readonly string[]
     readonly nodeType?: string | null
     readonly carrier?: string | null
+    readonly energyHub?: boolean
+    /** NODE scope: the stations at every level under it, and the switched-on connections they feed. */
+    readonly downstreamGridNodeIds?: readonly string[]
+    readonly downstreamGridConnectionIds?: readonly string[]
 }
 
 /** The results payload as the results column reads it. */
@@ -28,16 +37,36 @@ export type ResultsView = ResultsData & { readonly scope: ScopeView }
 
 /**
  * A scope that can only be read as a NET flow: one metering point, with no production and no consumption
- * behind it to tell apart. A grid node is the only one today.
+ * behind it to tell apart. A grid node is the only one, and the server names it so in the scope.
  *
- * Read off `notApplicable` rather than off `scope.kind`, because the fields ARE the reason. Both halves of
- * Profielen's Consumptie/Productie reading come from blocks a node has none of — the week pair off
- * `summerWeek`/`winterWeek`, the year pair off `assetFlows` — so the payload saying it cannot produce those
- * is already the statement "this has one reading, not two".
+ * Not read off empty profiles: a connection without devices has no stacks either, and it still has the two
+ * readings, only empty.
  */
 export function netOnlyScope(data: ResultsView): boolean {
-    const cannot = new Set(data.scope?.notApplicable ?? [])
-    return cannot.has("summerWeek") && cannot.has("assetFlows")
+    return data.scope?.kind === "node"
+}
+
+const CARRIERS = ["ELECTRICITY", "HEAT", "ALL"] as const
+
+/** The carriers of a chart the results have nothing for. */
+function deadOf(served: ReadonlySet<string>): ReadonlySet<string> {
+    return new Set(CARRIERS.filter((carrier) => !served.has(carrier)))
+}
+
+/** Totalen's periods per carrier, in the order the results serve them. */
+function totalsPeriodsOf(
+    data: ResultsView,
+): Readonly<Record<string, readonly string[]>> {
+    const out: Record<string, string[]> = {}
+    for (const total of data.totals?.periodTotals ?? []) {
+        const carrier = TOTALS_SPLIT_CARRIER[total.split.name]
+        const period = TOTALS_PERIOD_ID[total.period.name]
+        const list = (out[carrier] ??= [])
+        if (!list.includes(period)) {
+            list.push(period)
+        }
+    }
+    return out
 }
 
 /**
@@ -72,8 +101,23 @@ export function ctxOf(
             (data.timeParameters?.steps ?? 0)
                 * (data.timeParameters?.timeStep_h ?? 0)
             >= 8760,
-        storeTotalAssetFlows: storeTotalAssetFlows(data.assetFlows),
+        profilePeriods: (data.profiles?.windows ?? []).map(
+            (window) => PROFILES_PERIOD_ID[window.period.name],
+        ),
+        totalsPeriods: totalsPeriodsOf(data),
+        deadCarriers: {
+            profielen: deadOf(
+                new Set(
+                    (data.profiles?.windows ?? []).flatMap((window) =>
+                        window.stacks.map((stack) => stack.carrier.name),
+                    ),
+                ),
+            ),
+            aansluitingen: deadOf(new Set(Object.keys(totalsPeriodsOf(data)))),
+        },
         scopeCarrier: data.scope?.carrier ?? null,
         netOnly: netOnlyScope(data),
+        energyHub: data.scope?.energyHub === true,
+        costRuns: (data.costs?.totalOverTime ?? []).map((run) => run.run.name),
     }
 }

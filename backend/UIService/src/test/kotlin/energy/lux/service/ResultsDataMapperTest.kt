@@ -27,16 +27,46 @@ class ResultsDataMapperTest {
         scenarioUUID: String? = SCENARIO_UUID,
         costs: ModelCostsDto? = ModelCostsDto(
             tariffsAvailable = true,
-            energy = EnergyCostsDto(
-                carriers = listOf(
-                    EnergyCostCarrierDto(carrier = "ELECTRICITY", monthlyImport_eur = listOf(7.0), totalImport_eur = 7.0),
+            currentSituation = CurrentSituation.COMPARED,
+            energy = EnergyCosts(
+                vat_fr = 0.21,
+                carriers = arrayOf(
+                    EnergyCostCarrier(
+                        carrier = "ELECTRICITY",
+                        amounts = EnergyCostAmounts(
+                            monthlyImportCosts_eur = arrayOf(7.0),
+                            monthlyExportRevenue_eur = arrayOf(2.0),
+                            currentSituationImportCosts_eur = 9.0,
+                            currentSituationExportRevenue_eur = 1.0,
+                        ),
+                    ),
                 ),
             ),
-            capexOpex = CapexOpexDto(
-                assets = listOf(CapexOpexAssetDto(asset = "SOLAR_PANELS", count = 3.0, capex_eurpyr = 11.0)),
+            capexMaintenance = CapexMaintenance(
+                assets = arrayOf(
+                    CapexMaintenanceAsset(
+                        asset = CapexMaintenanceAssetType.PHOTOVOLTAIC,
+                        count = 3.0,
+                        lifetime_yr = 25.0,
+                        investment_eur = 275.0,
+                        maintenancePerYear_eurpyr = 4.0,
+                        currentSituationInvestment_eur = 100.0,
+                        currentSituationMaintenancePerYear_eurpyr = 4.0,
+                    ),
+                ),
             ),
-            connection = ConnectionCostsDto(total_eur = 1000.0, monthlyTransport_eur = listOf(25.0, 25.0)),
-            total = TotalCostsDto(total_eurpyr = 1010.0),
+            connection = ConnectionCosts(
+                billing = ConnectionCostBilling.LARGE_CONNECTION,
+                parts = arrayOf(
+                    ConnectionCostPartAmounts(
+                        part = ConnectionCostPart.TRANSPORT,
+                        monthly_eur = arrayOf(25.0, 25.0),
+                        currentSituation_eur = 60.0,
+                    ),
+                ),
+                basis = ConnectionCostBasis(offtake_kWh = 2000.0, transportPrice_eurpkWh = 0.025),
+            ),
+            total = TotalCostsDto(total_eurpyr = 1010.0, savingOnEnergyAndConnection_eurpyr = 25.0, addedInvestment_eur = 175.0, addedMaintenancePerYear_eurpyr = 0.0),
         ),
         groupContract: GroupContract? = null,
     ): ResultsData = ResultsDataMapper.toResultsData(
@@ -54,14 +84,58 @@ class ResultsDataMapperTest {
         ),
         yearBalance_kW = listOf(10.0, -5.0, 0.0),
         yearBalanceDaily_kW = listOf(2.5, -1.0),
-        summerWeek = WeekSliceDto(
-            production_kW = listOf(1.0, 2.0),
-            consumption_kW = null,
-            flows = listOf(
-                WeekFlowDto(category = "pvProductionElectric_kW", series_kW = listOf(1.0, 2.0))
+        profiles = Profiles(
+            windows = arrayOf(
+                ProfilesWindow(
+                    period = ProfilesPeriod.PEAK_WEEK_FEEDIN,
+                    start_h = 100.0,
+                    hours = 168.0,
+                    stacks = arrayOf(
+                        ProfilesStack(
+                            carrier = CarrierSelection.ALL,
+                            consumption = ProfilesSide(
+                                series = arrayOf(
+                                    ProfilesSeries.Device(AssetFlowCategory.fixedConsumptionElectric_kW, arrayOf(1.0, 2.0)),
+                                    ProfilesSeries.Carrier(EnergyCarrier.METHANE, arrayOf(3.0, 3.0)),
+                                ),
+                                total_kW = arrayOf(4.0, 5.0),
+                            ),
+                        ),
+                    ),
+                    balance_kW = arrayOf(1.0, -2.0),
+                    members = arrayOf(ProfilesMember(id = "GC-1", label = "Demo bedrijf D", consumption_kW = arrayOf(1.0, 2.0))),
+                ),
+            ),
+            carrierBalances = arrayOf(
+                CarrierBalance(carrier = EnergyCarrier.ELECTRICITY, series_kW = arrayOf(10.0, -5.0, 0.0), resolution_h = 0.25),
+                CarrierBalance(carrier = EnergyCarrier.METHANE, series_kW = arrayOf(3.0), resolution_h = 24.0),
             ),
         ),
-        winterWeek = WeekSliceDto(production_kW = null, consumption_kW = listOf(3.0)),
+        totals = Totals(
+            periodTotals = arrayOf(
+                TotalsPeriodTotal(
+                    period = TotalsPeriod.DAYTIME,
+                    split = TotalsSplit.HEAT,
+                    sides = arrayOf(
+                        TotalsSideTotal(
+                            side = TotalsSide.SOURCE,
+                            parts = arrayOf(
+                                TotalsPart.Carrier(EnergyCarrier.METHANE, 30.0),
+                                TotalsPart.Item(TotalsItem.AMBIENT_HEAT, 10.0),
+                            ),
+                        ),
+                        TotalsSideTotal(side = TotalsSide.USE, parts = arrayOf(TotalsPart.Losses(EnergyCarrier.METHANE, 4.0))),
+                    ),
+                ),
+            ),
+        ),
+        netLoadHeatmap = NetLoadHeatmap(
+            cells = arrayOf(
+                NetLoadHeatmapCell(month = 0, hour = 12, value_kW = 7.0, samples = 124),
+                NetLoadHeatmapCell(month = 5, hour = 13, value_kW = -9.0, samples = 120),
+                NetLoadHeatmapCell(month = 6, hour = 13, value_kW = 0.0, samples = 0),
+            ),
+        ),
         sankey = SankeyDto(
             flows = listOf(
                 SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
@@ -108,21 +182,6 @@ class ResultsDataMapperTest {
             total_kg = 3.0,
         ),
         costs = costs,
-        assetFlows = listOf(
-            AssetFlowDto(
-                category = "pvProductionElectric_kW",
-                integral_MWh = 678.9,
-                series_kW = listOf(10.0, 20.0),
-                resolution_h = 0.25,
-                full = true,
-                dailySeries_kW = listOf(15.0),
-            ),
-            AssetFlowDto(category = "evChargingPower_kW", integral_MWh = 12.0),
-        ),
-        carrierBalances = listOf(
-            CarrierBalanceDto(carrier = "ELECTRICITY", series_kW = listOf(10.0, -5.0, 0.0), resolution_h = 0.25),
-            CarrierBalanceDto(carrier = "METHANE", series_kW = listOf(3.0), resolution_h = 24.0),
-        ),
         gridConnections = arrayOf(
             GridConnectionSummary(
                 id = "GC-1",
@@ -173,8 +232,6 @@ class ResultsDataMapperTest {
         assertNull(results.kpis.modelSelfSufficiency_fr)
         assertEquals(listOf(10.0, -5.0, 0.0), results.yearBalance_kW.toList())
         assertEquals(listOf(2.5, -1.0), results.yearBalanceDaily_kW.toList())
-        assertEquals(listOf(1.0, 2.0), results.summerWeek.production_kW?.toList())
-        assertNull(results.summerWeek.consumption_kW)
         assertEquals(
             listOf(
                 SankeyFlow(source = SankeyNodeId.OWN_GENERATION, target = SankeyNodeId.CONSUMPTION, value_MWh = 100.0),
@@ -193,10 +250,6 @@ class ResultsDataMapperTest {
             ),
             results.sankey.nodes.toList(),
         )
-        assertEquals(100.0, results.sankey.selfConsumed_MWh)
-        assertEquals(50.0, results.sankey.importElectricity_MWh)
-        assertEquals(25.0, results.sankey.exportElectricity_MWh)
-        assertNull(results.sankey.importMethane_MWh)
         assertEquals(
             listOf(LoadDurationCurvePeriodGrouped.YEAR, LoadDurationCurvePeriodGrouped.SEASON),
             results.netLoad.loadDurationCurveCharts.map { it.periodGrouped },
@@ -226,23 +279,57 @@ class ResultsDataMapperTest {
         assertEquals(listOf(1.0, 2.0), results.co2?.monthly_kg?.toList())
         assertEquals(3.0, results.co2?.total_kg)
         assertTrue(results.costs?.tariffsAvailable == true)
-        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
-        assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
-        assertEquals(listOf(1.0, 2.0), results.summerWeek.flows.single().series_kW.toList())
-        assertEquals("pvProductionElectric_kW", results.summerWeek.flows.single().category)
-        assertEquals(2, results.assetFlows.size)
-        assertEquals("pvProductionElectric_kW", results.assetFlows[0].category)
-        assertEquals(listOf(10.0, 20.0), results.assetFlows[0].series_kW.toList())
-        assertEquals(0.25, results.assetFlows[0].resolution_h)
-        assertTrue(results.assetFlows[0].full)
-        assertEquals(listOf(15.0), results.assetFlows[0].dailySeries_kW.toList())
-        assertEquals(0, results.assetFlows[1].series_kW.size)
-        assertFalse(results.assetFlows[1].full)
-        assertEquals(0, results.assetFlows[1].dailySeries_kW.size)
-        assertEquals(listOf("ELECTRICITY", "METHANE"), results.carrierBalances.map { it.carrier })
-        assertEquals(listOf(10.0, -5.0, 0.0), results.carrierBalances[0].series_kW.toList())
-        assertEquals(0.25, results.carrierBalances[0].resolution_h)
-        assertEquals(24.0, results.carrierBalances[1].resolution_h)
+        assertEquals(CurrentSituation.COMPARED, results.costs?.currentSituation)
+        assertEquals(0.21, results.costs?.energy?.vat_fr)
+        val energyCosts = results.costs?.energy?.variant(EnergyCostVat.EXCLUDING_VAT)
+        val electricityCosts = energyCosts?.carriers?.single()
+        assertEquals("ELECTRICITY", electricityCosts?.carrier)
+        assertEquals(listOf(7.0), electricityCosts?.amounts?.monthlyImportCosts_eur?.toList())
+        assertEquals(listOf(2.0), electricityCosts?.amounts?.monthlyExportRevenue_eur?.toList())
+        assertEquals(listOf(5.0), electricityCosts?.amounts?.monthlyNetCosts_eur?.toList())
+        assertEquals(7.0, electricityCosts?.amounts?.importCosts?.scenario_eur)
+        assertEquals(9.0, electricityCosts?.amounts?.importCosts?.currentSituation_eur)
+        assertEquals(-2.0, electricityCosts?.amounts?.importCosts?.change_eur)
+        assertEquals(true, electricityCosts?.amounts?.importCosts?.changeIsFavourable)
+        assertEquals(5.0, energyCosts?.allCarriers?.netCosts?.scenario_eur)
+        val capexMaintenance = results.costs?.capexMaintenance
+        val solarPanels = capexMaintenance?.assets?.single()
+        assertEquals(CapexMaintenanceAssetType.PHOTOVOLTAIC, solarPanels?.asset)
+        assertEquals(3.0, solarPanels?.count)
+        assertEquals(25.0, solarPanels?.amounts?.lifetime_yr)
+        assertEquals(275.0, solarPanels?.amounts?.investment?.scenario_eur)
+        assertEquals(100.0, solarPanels?.amounts?.investment?.currentSituation_eur)
+        assertEquals(175.0, solarPanels?.amounts?.investment?.change_eur)
+        assertNull(solarPanels?.amounts?.investment?.changeIsFavourable)
+        assertEquals(listOf(275.0, 4.0), solarPanels?.amounts?.yearlyCosts_eur?.take(2))
+        assertEquals(listOf(275.0, 279.0), solarPanels?.amounts?.cumulativeCosts_eur?.take(2))
+        val ticked = arrayOf(CapexMaintenanceAssetType.PHOTOVOLTAIC)
+        assertNull(capexMaintenance?.tickedAssets(ticked)?.lifetime_yr)
+        assertEquals(15.0, capexMaintenance?.tickedAssets(ticked)?.costsPerYear_eurpyr)
+        val payback = results.costs?.total?.payback
+        assertEquals(175.0, payback?.addedInvestment_eur)
+        assertEquals(25.0, payback?.savingPerYear_eurpyr)
+        assertEquals(7.0, payback?.paybackTime_yr)
+        assertEquals(25.0 / 175.0, payback?.returnPerYear_fr)
+        val window = results.profiles.windows.single()
+        assertEquals(ProfilesPeriod.PEAK_WEEK_FEEDIN, window.period)
+        assertEquals(100.0, window.start_h)
+        assertEquals(listOf(1.0, -2.0), window.balance_kW.toList())
+        assertEquals("Demo bedrijf D", window.members.single().label)
+        val consumption = window.stacks.single().consumption
+        assertEquals(listOf("fixedConsumptionElectric_kW", "METHANE"), consumption.series.map { it.key })
+        assertEquals(listOf(4.0, 5.0), consumption.total_kW.toList())
+        assertEquals(listOf(EnergyCarrier.ELECTRICITY, EnergyCarrier.METHANE), results.profiles.carrierBalances.map { it.carrier })
+        assertEquals(24.0, results.profiles.carrierBalances[1].resolution_h)
+        // A side's total and the shares of its parts follow from the parts.
+        val source = results.totals.periodTotals.single().sides[0]
+        assertEquals(40.0, source.total_MWh)
+        assertEquals(listOf(75.0, 25.0), source.shares_pct.toList())
+        assertEquals(listOf("carrier", "item"), source.parts.map { it.kind })
+        assertEquals(listOf("METHANE", "AMBIENT_HEAT"), source.parts.map { it.key })
+        assertEquals("losses", results.totals.periodTotals.single().sides[1].parts.single().kind)
+        assertEquals(7.0, results.netLoadHeatmap.strongestOfftake?.value_kW)
+        assertEquals(-9.0, results.netLoadHeatmap.strongestFeedin?.value_kW)
         assertEquals(listOf("GC-1", "GC-2"), results.gridConnections.map { it.id })
         assertEquals("Demo bedrijf D", results.gridConnections[0].name)
         assertEquals("GCUtility", results.gridConnections[0].type)
@@ -280,8 +367,9 @@ class ResultsDataMapperTest {
         assertEquals(0, results.yearBalanceDaily_kW.size)
         assertEquals(0, results.gridConnections.size)
         assertEquals(0, results.gridNodes.size)
-        assertEquals(0, results.assetFlows.size)
-        assertEquals(0, results.carrierBalances.size)
+        assertEquals(0, results.profiles.windows.size)
+        assertEquals(0, results.totals.periodTotals.size)
+        assertEquals(0, results.netLoadHeatmap.cells.size)
         assertEquals(0, results.sankey.flows.size)
         assertEquals(0, results.sankey.nodes.size)
         assertNull(results.timeParameters.startYear)
@@ -326,15 +414,40 @@ class ResultsDataMapperTest {
     }
 
     @Test
+    fun aGroupAnEnergyHubAndTheAreaHaveConnectionAndTotalCosts() {
+        val group = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B"))
+        val energyHub = ResultsScope.CoopScope(id = "HUB-1", memberIds = arrayOf("A", "B"), energyHub = true)
+        val area = ResultsScope.ModelScope()
+
+        for (scope in listOf(group, energyHub, area)) {
+            assertFalse(scope.notApplicable.contains("connectionCosts"))
+            assertFalse(scope.notApplicable.contains("totalCosts"))
+        }
+    }
+
+    @Test
     fun theConnectionOnlyCostPairRidesOnTheSameCostBlock() {
         val results = mapFullPayload()
 
-        assertEquals(1000.0, results.costs?.connection?.total_eur)
-        assertEquals(listOf(25.0, 25.0), results.costs?.connection?.monthlyTransport_eur?.toList())
+        val connection = results.costs?.connection
+        assertEquals(ConnectionCostBilling.LARGE_CONNECTION, connection?.billing)
+        assertEquals(50.0, connection?.total?.scenario_eur)
+        assertEquals(60.0, connection?.total?.currentSituation_eur)
+        val transport = connection?.parts?.single()
+        assertEquals(ConnectionCostPart.TRANSPORT, transport?.part)
+        assertEquals(50.0, transport?.amount?.scenario_eur)
+        assertEquals(60.0, transport?.amount?.currentSituation_eur)
+        assertEquals(-10.0, transport?.amount?.change_eur)
+        assertEquals(true, transport?.amount?.changeIsFavourable)
+        assertEquals(listOf(25.0, 25.0), transport?.monthly_eur?.toList())
+        assertEquals(2000.0, connection?.basis?.offtake_kWh)
+        assertEquals(0.025, connection?.basis?.transportPrice_eurpkWh)
+        assertNull(connection?.basis?.memberCount)
+        assertNull(connection?.smallConnectionCount)
         assertEquals(1010.0, results.costs?.total?.total_eurpyr)
         // and the two blocks every scope has are still there beside them
-        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.totalImport_eur)
-        assertEquals("SOLAR_PANELS", results.costs?.capexOpex?.assets?.single()?.asset)
+        assertEquals(7.0, results.costs?.energy?.carriers?.single()?.amounts?.importCosts?.scenario_eur)
+        assertEquals(CapexMaintenanceAssetType.PHOTOVOLTAIC, results.costs?.capexMaintenance?.assets?.single()?.asset)
     }
 
     @Test
@@ -348,62 +461,7 @@ class ResultsDataMapperTest {
         assertInstanceOf(ResultsScope.ModelScope::class.java, results.scope)
         assertNull(results.costs?.connection)
         assertNull(results.costs?.total)
-    }
-
-    @Test
-    fun mapsRealRapidRunAssetFlowsTimeSeriesAndWeekFlows() {
-        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        val rapidRunData = J_RapidRunData(timeParameters, true)
-        rapidRunData.assetsMetaData = J_AssetsMetaData()
-        rapidRunData.initializeAccumulators(
-            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
-            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
-            java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
-            java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
-        )
-        val flowAcc = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
-        flowAcc.setTimeStep_h(1.0)
-        flowAcc.addStep(100.0)
-        flowAcc.addStep(200.0)
-
-        val summerAcc = rapidRunData.am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
-        summerAcc.setTimeStep_h(1.0)
-        summerAcc.addStep(50.0)
-
-        val builder = ResultsBuilder()
-        val flowsDto = builder.assetFlowsDto(rapidRunData, timeParameters)
-        assertEquals(1, flowsDto.size)
-        assertEquals(168, flowsDto[0].series_kW?.size)
-        assertEquals(100.0, flowsDto[0].series_kW?.get(0))
-        assertEquals(200.0, flowsDto[0].series_kW?.get(1))
-        assertEquals(1.0, flowsDto[0].resolution_h)
-        assertEquals(true, flowsDto[0].full)
-
-        val summerDto = builder.weekSliceDto(
-            rapidRunData.am_summerWeekProductionAccumulators_kW,
-            rapidRunData.am_summerWeekConsumptionAccumulators_kW,
-            rapidRunData.am_assetFlowsSummerWeek_kW,
-            rapidRunData,
-        )
-        assertEquals(1, summerDto.flows.size)
-        assertEquals(168, summerDto.flows[0].series_kW?.size)
-        assertEquals(50.0, summerDto.flows[0].series_kW?.get(0))
-
-        val resultsData = ResultsDataMapper.toResultsData(
-            scope = ResultsScope.ModelScope(),
-            scenarioUUID = "Custom",
-            assetFlows = flowsDto,
-            summerWeek = summerDto,
-        )
-        assertEquals(1, resultsData.assetFlows.size)
-        assertEquals(168, resultsData.assetFlows[0].series_kW.size)
-        assertEquals(100.0, resultsData.assetFlows[0].series_kW[0])
-        assertEquals(1.0, resultsData.assetFlows[0].resolution_h)
-        assertTrue(resultsData.assetFlows[0].full)
-
-        assertEquals(1, resultsData.summerWeek.flows.size)
-        assertEquals(168, resultsData.summerWeek.flows[0].series_kW.size)
-        assertEquals(50.0, resultsData.summerWeek.flows[0].series_kW[0])
+        assertEquals(CurrentSituation.NOT_KEPT, results.costs?.currentSituation)
     }
 
     @Test
@@ -427,8 +485,9 @@ class ResultsDataMapperTest {
         repeat(24) { balanceAcc.addStep(12.0) }
 
         val builder = ResultsBuilder()
-        val flowDaily = builder.assetFlowsDto(rapidRunData, timeParameters).single().dailySeries_kW
-        assertEquals(listOf(12.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), flowDaily)
+        val year = builder.profiles(rapidRunData, timeParameters).windows.first()
+        val flowDaily = year.stacks.single { it.carrier == CarrierSelection.ELECTRICITY }.production.series.single().daily_kW
+        assertEquals(listOf(12.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), flowDaily.toList())
         assertEquals(listOf(-48.0, 12.0, 0.0, 0.0, 0.0, 0.0, 0.0), builder.yearBalanceDailyDto(rapidRunData))
         assertNull(builder.yearBalanceDailyDto(null))
     }
@@ -455,14 +514,14 @@ class ResultsDataMapperTest {
                 java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
             )
         }
-        val balances = builder.carrierBalancesDto(withoutDistrictHeat, timeParameters)
+        val balances = builder.profiles(withoutDistrictHeat, timeParameters).carrierBalances
 
-        // EC_ORDER minus HEAT: the accumulator exists, but without districtHeatDelivery_kW heat is not a
-        // carrier the original offers.
-        assertEquals(listOf("ELECTRICITY", "METHANE"), balances.map { it.carrier })
-        assertEquals(168, balances[0].series_kW?.size)
+        // Without heat from a heat network, heat is not a carrier taken from outside, although the
+        // accumulator exists.
+        assertEquals(listOf(EnergyCarrier.ELECTRICITY, EnergyCarrier.METHANE), balances.map { it.carrier })
+        assertEquals(168, balances[0].series_kW.size)
         assertEquals(1.0, balances[0].resolution_h)
-        assertEquals(7, balances[1].series_kW?.size)
+        assertEquals(7, balances[1].series_kW.size)
         assertEquals(24.0, balances[1].resolution_h)
 
         val withDistrictHeat = J_RapidRunData(timeParameters, true).apply {
@@ -474,10 +533,9 @@ class ResultsDataMapperTest {
         }
 
         assertEquals(
-            listOf("ELECTRICITY", "METHANE", "HEAT"),
-            builder.carrierBalancesDto(withDistrictHeat, timeParameters).map { it.carrier },
+            listOf(EnergyCarrier.ELECTRICITY, EnergyCarrier.METHANE, EnergyCarrier.HEAT),
+            builder.profiles(withDistrictHeat, timeParameters).carrierBalances.map { it.carrier },
         )
-        assertEquals(0, builder.carrierBalancesDto(null, timeParameters).size)
     }
 
     private fun gcScope() = ResultsScope.ConnectionScope(id = "GC-1")

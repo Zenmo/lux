@@ -35,6 +35,8 @@
         stateOf,
         chartOptions,
         optDead,
+        pagesFor,
+        pagesInOwnRow,
         viewOptionsFor,
         viewOptId,
     } from "../../resultsBar"
@@ -112,7 +114,7 @@
     // offers must not depend on which chart happens to be on screen, so they come off `data` and not off the
     // picture's own state.
     const ecCarriers = $derived<string[]>(
-        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier ?? ""),
+        (data.costs?.energy?.carriers ?? []).map((c) => c.carrier),
     )
     const co2Carriers = $derived<string[]>(
         (data.co2?.carriers ?? []).map((c) => c.carrier ?? ""),
@@ -120,7 +122,7 @@
     const capDel = $derived(data.netLoad?.contractedDeliveryCapacity_kW ?? null)
     const capFeed = $derived(data.netLoad?.contractedFeedinCapacity_kW ?? null)
     const capexServed = $derived<string[]>(
-        servedAssetKeys(data.costs?.capexOpex?.assets),
+        servedAssetKeys(data.costs?.capexMaintenance?.assets),
     )
 
     // ---- preview-then-commit -----------------------------------------------------------------------------
@@ -270,12 +272,15 @@
     // fixed carrier or period is still named in the chart's sub-line. The rows are also there while the menu
     // is closed, so they stay in view while it slides away.
     const rows = $derived.by<MenuRow[]>(() => {
+        const charts = chartOptions(committed.mode, ctx)
         const out: MenuRow[] = [
             {
                 key: "chart",
                 dim: "chart",
                 label: t(DIM_WORD.chart),
-                opts: chartOptions(committed.mode, ctx).map((c) => ({
+                // Four charts stand as two pairs too, so a row of long names never breaks as three and one.
+                pairs: charts.length === 4 ? "fit" : undefined,
+                opts: charts.map((c) => ({
                     id: c.id,
                     label: t(c.labelKey),
                     iconName: c.icon,
@@ -302,6 +307,22 @@
                 })),
             })
         }
+        const pages = pagesInOwnRow(committed.chart) ? pagesFor(committed, ctx) : []
+        if (pages.length > 1) {
+            out.push({
+                key: "page",
+                dim: "view",
+                label: t("results.conn.calculation"),
+                opts: pages.map((o) => ({
+                    id: o.id,
+                    label: optLabel(o),
+                    iconName: o.icon,
+                    on: committed.page === o.id,
+                    dead: false,
+                    next: () => pickPage(o.id, committed, ctx),
+                })),
+            })
+        }
         if (stateOf("carrier", committed, ctx) === "free") {
             out.push({
                 key: "carrier",
@@ -312,7 +333,7 @@
                     label: optLabel(o),
                     iconName: o.icon,
                     on: committed.carrier === o.id,
-                    dead: optDead("carrier", o.id),
+                    dead: optDead("carrier", o.id, committed, ctx),
                     next: () => pick("carrier", o.id, committed, ctx),
                 })),
             })
@@ -323,7 +344,7 @@
                 label: optLabel(o),
                 iconName: o.icon,
                 on: committed.period === o.id,
-                dead: optDead("period", o.id),
+                dead: optDead("period", o.id, committed, ctx),
                 next: () => pick("period", o.id, committed, ctx),
             })
             const buttons = periodButtonsFor(committed, ctx)
@@ -500,10 +521,17 @@
                 when: () => ecCarriers.length > 0,
             },
             {
-                labelKey: "results.capex.lifetime",
-                chart: "capexOpex",
+                labelKey: "results.capex.investment",
+                chart: "capexMaintenance",
                 view: null,
-                whereKey: "results.chart.capexOpex",
+                whereKey: "results.chart.capexMaintenance",
+                when: () => capexServed.length > 0,
+            },
+            {
+                labelKey: "results.capex.lifetime",
+                chart: "capexMaintenance",
+                view: null,
+                whereKey: "results.chart.capexMaintenance",
                 when: () => capexServed.length > 0,
             },
             {
