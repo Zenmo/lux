@@ -91,14 +91,14 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private final double NATIONAL_V2G_POWER_GW = 10.0;
     // Wear of the EV battery: a spread below this is not worth a cycle.
     private final double V2G_PRICE_SPREAD_THRESHOLD_EURPMWH = 50.0;
-    // A departure counts as below its target when it misses it by more than this.
-    private final double DEPARTURE_TOLERANCE_KWH = 0.001;
+    // A departure counts as below its target, and an EV as below its floor, when it misses it by more than this.
+    private final double STATE_OF_CHARGE_TOLERANCE_KWH = 0.001;
 
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
     private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the (24 hour) battery profile. Supports only one battery per GC.
     private Map<String, double[]> batteryProfilesMap = new HashMap<String, double[]>();
-    // GridConnection ID to the floor of its V2G EV, which a discharge setpoint may not take it below.
+    // GridConnection ID to the floor the plan keeps its V2G EV above.
     private Map<String, double[]> v2gFloorsMap = new HashMap<String, double[]>();
     // GridConnection ID to what its EV requires over the whole run.
     private Map<String, J_EVChargingRequirement> chargingRequirementsMap =
@@ -112,6 +112,13 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private int lastRapidRunDeparturesChecked = 0;
     @Getter
     private int lastRapidRunDeparturesBelowTarget = 0;
+    // Since the start of the simulation, or of the rapid run while one runs.
+    private int timeStepsCheckedAgainstFloor = 0;
+    private int timeStepsBelowFloor = 0;
+    @Getter
+    private int lastRapidRunTimeStepsCheckedAgainstFloor = 0;
+    @Getter
+    private int lastRapidRunTimeStepsBelowFloor = 0;
 
     private static final long SCHEDULE_SEED = 20260916L;
     private Random scheduleRandom = new Random(SCHEDULE_SEED);
@@ -124,6 +131,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private Map<String, Deque<DepartureCheck>> departureChecksMapStored;
     private int departuresCheckedStored;
     private int departuresBelowTargetStored;
+    private int timeStepsCheckedAgainstFloorStored;
+    private int timeStepsBelowFloorStored;
 
     /**
      * Empty constructor for serialization
@@ -180,6 +189,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      */
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
         this.checkDepartures(timeVariables);
+        this.checkFloors(timeVariables);
 
         double timeAtStartForecast_h;
         if (timeVariables.getT_h() == 0.0) {
@@ -203,12 +213,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     if (chargePoint.getCurrentActiveChargingRequests().size() > 0) {
                         I_ChargingRequest chargingRequest = chargePoint.getCurrentActiveChargingRequests().get(0);
                         double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
-                        double setpoint_kW = evProfile_kW[timeStepOfToday];
-                        if (setpoint_kW < 0) {
-                            setpoint_kW = this.limitDischargeToFloor(gc, chargingRequest, setpoint_kW, timeStepOfToday);
-                        }
                         Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
-                        chargingSetpoints.put(chargingRequest, setpoint_kW);
+                        chargingSetpoints.put(chargingRequest, evProfile_kW[timeStepOfToday]);
                         chargingManagement.setChargingSetpoints(chargingSetpoints);
                     }
                 }
@@ -229,28 +235,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         this.v2gFloorsMap.clear();
     }
 
-    /**
-     * The safety net under the plan: a discharge never takes the EV below the floor of this timestep, measured on
-     * the state of charge it actually has. The plan already keeps to the floor; this catches a plan that runs a
-     * timestep off, or a state of charge that drifted from it. Charging is never changed here.
-     */
-    private double limitDischargeToFloor(
-            GridConnection gc,
-            I_ChargingRequest chargingRequest,
-            double setpoint_kW,
-            int timeStepOfToday
-    ) {
-        double[] floor_kWh = this.v2gFloorsMap.get(gc.p_gridConnectionID);
-        if (floor_kWh == null) {
-            throw new IllegalStateException(String.format(
-                    "Grid connection %s has a discharge setpoint but no V2G floor",
-                    gc.p_gridConnectionID
-            ));
-        }
-        double lowestSetpoint_kW =
-                (floor_kWh[timeStepOfToday] - chargingRequest.getCurrentSOC_kWh()) / this.timeParameters.getTimeStep_h();
-        return min(0, max(setpoint_kW, lowestSetpoint_kW));
-    }
 
     /**
      * Counts every planned departure of an EV that leaves below what it should have. A departure is checked
@@ -278,7 +262,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     private void checkDeparture(GridConnection gc, J_EAEV ev, DepartureCheck departureCheck, double time_h) {
         this.departuresChecked++;
-        if (ev.getCurrentSOC_kWh() < departureCheck.requiredSOC_kWh() - DEPARTURE_TOLERANCE_KWH) {
+        if (ev.getCurrentSOC_kWh() < departureCheck.requiredSOC_kWh() - STATE_OF_CHARGE_TOLERANCE_KWH) {
             this.departuresBelowTarget++;
             traceln(
                     "EV of grid connection %s left by hour %s with %s kWh, below the %s kWh it should have",
@@ -286,6 +270,40 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     time_h,
                     roundToDecimal(ev.getCurrentSOC_kWh(), 2),
                     roundToDecimal(departureCheck.requiredSOC_kWh(), 2)
+            );
+        }
+    }
+
+    /**
+     * Counts every timestep a V2G EV ends below the floor its plan keeps it above. The scheduler never plans below
+     * the floor, so an EV below it means its state of charge drifted from the plan. Only an EV that is home is
+     * checked: during a trip its state of charge is still the one it left with, while the floor already counts the
+     * trip's energy as gone. Runs before a new plan replaces the floors, on the timestep the last plan ended with.
+     */
+    private void checkFloors(J_TimeVariables timeVariables) {
+        int timeStepOfTodayJustRun = roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h());
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            double[] floor_kWh = this.v2gFloorsMap.get(gc.p_gridConnectionID);
+            if (floor_kWh == null) {
+                continue;
+            }
+            J_EAEV ev = gc.c_electricVehicles.get(0);
+            if (ev.getAvailability()) {
+                this.checkFloor(gc, ev, floor_kWh[timeStepOfTodayJustRun], timeVariables.getT_h());
+            }
+        }
+    }
+
+    private void checkFloor(GridConnection gc, J_EAEV ev, double floor_kWh, double time_h) {
+        this.timeStepsCheckedAgainstFloor++;
+        if (ev.getCurrentSOC_kWh() < floor_kWh - STATE_OF_CHARGE_TOLERANCE_KWH) {
+            this.timeStepsBelowFloor++;
+            traceln(
+                    "EV of grid connection %s ended the timestep at hour %s with %s kWh, below its V2G floor of %s kWh",
+                    gc.p_gridConnectionID,
+                    time_h,
+                    roundToDecimal(ev.getCurrentSOC_kWh(), 2),
+                    roundToDecimal(floor_kWh, 2)
             );
         }
     }
@@ -1132,6 +1150,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         departureChecksMapStored = departureChecksMap;
         departuresCheckedStored = departuresChecked;
         departuresBelowTargetStored = departuresBelowTarget;
+        timeStepsCheckedAgainstFloorStored = timeStepsCheckedAgainstFloor;
+        timeStepsBelowFloorStored = timeStepsBelowFloor;
         // New objects rather than clear() or a reseed: the stored ones must keep the live state. Every rapid run
         // shuffles from the seed, so running it twice gives the same result.
         scheduleRandom = new Random(SCHEDULE_SEED);
@@ -1141,6 +1161,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         departureChecksMap = new HashMap<>();
         departuresChecked = 0;
         departuresBelowTarget = 0;
+        timeStepsCheckedAgainstFloor = 0;
+        timeStepsBelowFloor = 0;
         // Worked out again from the inputs as they are now; the live simulation then keeps those too.
         chargingRequirementsMap = new HashMap<>();
     }
@@ -1155,6 +1177,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         lastRapidRunDeparturesBelowTarget = departuresBelowTarget;
         departuresChecked = departuresCheckedStored;
         departuresBelowTarget = departuresBelowTargetStored;
+        lastRapidRunTimeStepsCheckedAgainstFloor = timeStepsCheckedAgainstFloor;
+        lastRapidRunTimeStepsBelowFloor = timeStepsBelowFloor;
+        timeStepsCheckedAgainstFloor = timeStepsCheckedAgainstFloorStored;
+        timeStepsBelowFloor = timeStepsBelowFloorStored;
     }
 
     @Override
