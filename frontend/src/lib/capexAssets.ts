@@ -45,12 +45,12 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
     {
         key: "DIESEL_GENERATOR",
         labelKey: "capex.asset.dieselGenerator",
-        column: 2,
+        column: 1,
     },
     {
         key: "METHANE_GENERATOR",
         labelKey: "capex.asset.methaneGenerator",
-        column: 2,
+        column: 1,
     },
     { key: "GAS_BURNER", labelKey: "capex.asset.gasBurner", column: 2 },
     {

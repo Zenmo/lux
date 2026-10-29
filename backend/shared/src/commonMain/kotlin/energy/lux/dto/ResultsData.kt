@@ -1136,7 +1136,9 @@ data class TotalCostsOverTime(
         get() = energy_eurpyr + (connection_eurpyr ?: 0.0) + maintenance_eurpyr
 
     val cumulativeCosts_eur: Array<Double>
-        get() = addedUp(costsPerYearOf(YEARS_OF_ALL_ASSETS, investment_eur, costsPerYear_eurpyr))
+        get() = cumulativeCostsOver_eur(YEARS_OF_ALL_ASSETS)
+
+    fun cumulativeCostsOver_eur(years_yr: Double): Array<Double> = addedUp(costsPerYearOf(years_yr, investment_eur, costsPerYear_eurpyr))
 
     fun payback(against: TotalCostsOverTime): CapexMaintenancePayback =
         CapexMaintenancePayback(

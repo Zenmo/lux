@@ -2148,16 +2148,16 @@ export const LABELS = {
         en: "Hydrogen vans",
     },
     "asset.petroleumFuelVehicle": {
-        nl: "Diesel & benzine autos",
-        en: "Diesel & petrol cars",
+        nl: "Brandstof auto's",
+        en: "Fuel cars",
     },
     "asset.petroleumFuelVan": {
-        nl: "Diesel & benzine busjes",
-        en: "Diesel & petrol vans",
+        nl: "Brandstof busjes",
+        en: "Fuel vans",
     },
     "asset.petroleumFuelTruck": {
-        nl: "Diesel & benzine trucks",
-        en: "Diesel & petrol trucks",
+        nl: "Brandstof trucks",
+        en: "Fuel trucks",
     },
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
@@ -4058,16 +4058,16 @@ export const LABELS = {
         en: "Hydrogen vans",
     },
     "capex.asset.petroleumFuelVehicle": {
-        nl: "Diesel & Benzine Auto's",
-        en: "Diesel & petrol cars",
+        nl: "Brandstof auto's",
+        en: "Fuel cars",
     },
     "capex.asset.petroleumFuelVan": {
-        nl: "Diesel & Benzine busjes",
-        en: "Diesel & petrol vans",
+        nl: "Brandstof busjes",
+        en: "Fuel vans",
     },
     "capex.asset.petroleumFuelTruck": {
-        nl: "Diesel & Benzine Trucks",
-        en: "Diesel & petrol trucks",
+        nl: "Brandstof trucks",
+        en: "Fuel trucks",
     },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",

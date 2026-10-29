@@ -95,6 +95,7 @@
         totalCostsWaterfall,
         totalCostsWaterfallOption,
         WATERFALL_MAX_YEARS,
+        longestAssetLifetime_yr,
         groupContractOption,
         seriesName,
         drawnYExtent,
@@ -2824,7 +2825,7 @@
                         {:else if comparedRuns.length > 0}
                             <div class="rc-panelblock">
                                 <ChartPanel
-                                    build={() => totalCostsOverTimeOption(comparedRuns, againstRun)}
+                                    build={() => totalCostsOverTimeOption(comparedRuns, againstRun, longestAssetLifetime_yr(capexShown?.assets ?? []))}
                                     height={chartH("totalCostsOverTime")}
                                     hidden={hiddenSeries}
                                     {focusSeries}
