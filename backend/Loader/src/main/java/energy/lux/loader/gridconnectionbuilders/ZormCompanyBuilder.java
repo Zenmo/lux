@@ -822,7 +822,7 @@ public class ZormCompanyBuilder {
     protected OL_GridConnectionHeatingType f_heatingSurveyCompany(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals) {
         OL_GridConnectionHeatingType heatingType = f_getHeatingTypeSurvey(engineGC, surveyGC);
         if (heatingType == OL_GridConnectionHeatingType.CUSTOM) {
-            f_addCustomHeatingSetup(engineGC, surveyGC);
+            f_addCustomHeatingSetup(engineGC, surveyGC, energyModel, energyAssetCreator, avgc_data, project, p_remainingTotals);
         } else {
             Double peakHeatConsumption_kW = f_createSurveyHeatProfiles(engineGC, surveyGC, heatingType, energyModel, energyAssetCreator, avgc_data, project, p_remainingTotals);
             if (peakHeatConsumption_kW != null) {
@@ -1067,7 +1067,7 @@ public class ZormCompanyBuilder {
         }
     }
 
-    protected double f_addCustomHeatingSetup(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC) {
+    protected void f_addCustomHeatingSetup(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals) {
         throw new RuntimeException("HeatingType is CUSTOM. You must override the function: f_addCustomHeatingSetup!");
     }
 }
