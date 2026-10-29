@@ -1668,6 +1668,7 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
     ELECTRIC_VAN: "asset.electricVan",
     ELECTRIC_TRUCK: "asset.electricTruck",
     HYDROGEN_TRUCK: "asset.hydrogenTruck",
+    STORAGE_HEAT: "asset.storageHeat",
 }
 /** The asset name in the active language; an unknown asset keeps its raw enum name. */
 export function assetName(asset: string): string {

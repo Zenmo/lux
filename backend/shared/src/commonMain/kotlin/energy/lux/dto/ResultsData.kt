@@ -800,6 +800,7 @@ enum class CapexMaintenanceAssetType {
     ELECTRIC_VAN,
     ELECTRIC_TRUCK,
     HYDROGEN_TRUCK,
+    STORAGE_HEAT,
 }
 
 /**
@@ -873,6 +874,9 @@ data class CapexMaintenanceAsset(
     val investmentPerKW_eurpkW: Double? = null,
     val maintenancePerAsset_eurpyr: Double? = null,
     val maintenancePerKW_eurpkWpyr: Double? = null,
+    val storageCapacity_kWh: Double? = null,
+    val investmentPerKWh_eurpkWh: Double? = null,
+    val maintenancePerKWh_eurpkWhpyr: Double? = null,
 ) {
     /** The costs of a year with the investment spread over the lifetime. */
     val costsPerYear_eurpyr: Double?
@@ -895,6 +899,8 @@ data class CapexMaintenanceAsset(
         investmentPerKW_eurpkW = investmentPerKW_eurpkW?.let { it * (1 + vat_fr) },
         maintenancePerAsset_eurpyr = maintenancePerAsset_eurpyr?.let { it * (1 + vat_fr) },
         maintenancePerKW_eurpkWpyr = maintenancePerKW_eurpkWpyr?.let { it * (1 + vat_fr) },
+        investmentPerKWh_eurpkWh = investmentPerKWh_eurpkWh?.let { it * (1 + vat_fr) },
+        maintenancePerKWh_eurpkWhpyr = maintenancePerKWh_eurpkWhpyr?.let { it * (1 + vat_fr) },
     )
 }
 

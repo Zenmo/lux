@@ -897,15 +897,24 @@
             }
             const sumOf = (
                 formula: LabelKey,
+                storageFormula: LabelKey,
                 perAsset: number | null | undefined,
                 perKW: number | null | undefined,
+                perKWh: number | null | undefined,
                 perKWDecimals: number,
                 amount: number | null | undefined,
             ): InfoText => {
                 const count = asset?.count
                 const capacity = asset?.capacity_kW
+                const storage = asset?.storageCapacity_kWh
                 if (count == null || capacity == null || perAsset == null || perKW == null) {
                     return { what: t(formula), note: tf("info.capex.step.total", { amount: fmtEur(amount) }) }
+                }
+                if (storage != null && storage > 0 && perKWh != null) {
+                    return {
+                        what: t(storageFormula),
+                        note: tf("info.capex.sumStorage", { count: fmt0(count), perAsset: fmtEurPrice(perAsset, 0), capacity: fmt1(capacity), perKW: fmtEurPrice(perKW, perKWDecimals), storage: fmt1(storage), perKWh: fmtEurPrice(perKWh, perKWDecimals), amount: fmtEur(amount) }),
+                    }
                 }
                 return {
                     what: t(formula),
@@ -921,7 +930,7 @@
                               ...parts,
                               amount: fmtEur(capexAmounts.investment.scenario_eur),
                           })
-                        : sumOf("info.capex.investment.formula", asset?.investmentPerAsset_eur, asset?.investmentPerKW_eurpkW, 0, capexAmounts.investment.scenario_eur),
+                        : sumOf("info.capex.investment.formula", "info.capex.investment.formulaStorage", asset?.investmentPerAsset_eur, asset?.investmentPerKW_eurpkW, asset?.investmentPerKWh_eurpkWh, 0, capexAmounts.investment.scenario_eur),
                     featured: true,
                     centred: true,
                 },
@@ -934,7 +943,7 @@
                               ...parts,
                               amount: fmtEur(capexAmounts.maintenancePerYear.scenario_eur),
                           })
-                        : sumOf("info.capex.maintenance.formula", asset?.maintenancePerAsset_eurpyr, asset?.maintenancePerKW_eurpkWpyr, 2, capexAmounts.maintenancePerYear.scenario_eur),
+                        : sumOf("info.capex.maintenance.formula", "info.capex.maintenance.formulaStorage", asset?.maintenancePerAsset_eurpyr, asset?.maintenancePerKW_eurpkWpyr, asset?.maintenancePerKWh_eurpkWhpyr, 2, capexAmounts.maintenancePerYear.scenario_eur),
                     featured: true,
                     centred: true,
                 },

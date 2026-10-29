@@ -18,54 +18,25 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_AVGC_Economic_data {
     // Energy costs
-    /**
-     * data_Generic\Sources\EnergyCarrierPrices
-     */
     private Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh;
     private Map<OL_EnergyCarriers, Double> map_energyTaxesECImport_eurpkWh;
-    /**
-     * Source:
-     * https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/overige_belastingen/belastingen_op_milieugrondslag/energiebelasting/?utm_source=chatgpt.com
-     */
     private Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>> map_bracketDependentEnergyTaxesECImport_eurpkWh;
     /**
      * Numbers are excluding VAT! Full subtraction of energy taxes are including VAT!
-     *
-     * <p>-https://www.engie.nl/klantenservice/overheidsheffingen/vermindering-energiebelasting
-     * -https://www.rijksoverheid.nl/onderwerpen/energie-thuis/vraag-en-antwoord/opbouw-energierekening
      *
      * <p>Definition: In the Netherlands each year every GridConnection that is considered a
      * 'Verblijfsobject' (All houses, most companies) get a fixed reduction in energy costs.
      */
     private double reductionInEnergyTaxes_eurpyr;
-    /**
-     * https://www.rijksoverheid.nl/onderwerpen/belasting-betalen/vraag-en-antwoord/betaal-ik-btw-over-mijn-energiebelasting
-     */
     private double VAT_energy_fr;
     // CAPEX & Maintenance
-    /**
-     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/capex_references
-     */
     private Map<OL_EnergyAssetType, Double> map_avgAssetBaseCAPEX_eur;
-    /**
-     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/capex_references
-     */
     private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentCAPEX_eurpkW;
-    /**
-     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/maintenance_references
-     */
+    private Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentCAPEX_eurpkWh;
     private Map<OL_EnergyAssetType, Double> map_avgAssetBaseMaintenance_eurpyr;
-    /**
-     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/maintenance_references
-     */
     private Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentMaintenance_eurpkWpyr;
-    /**
-     * data_Generic\Sources\CAPEX_Maintenance_LifeTime/asset_lifetime_references
-     */
+    private Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentMaintenance_eurpkWhpyr;
     private Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr;
-    /**
-     * https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/tarieven_en_vrijstellingen
-     */
     private double VAT_CAPEXAndMaintenance_fr;
     // Connection costs
     private I_GridOperatorTariffs gridOperatorTariffs;
@@ -101,6 +72,10 @@ public class J_AVGC_Economic_data {
         this.map_avgAssetSizeDependentCAPEX_eurpkW = map_avgAssetSizeDependentCAPEX_eurpkW;
     }
 
+    public void setMap_avgAssetStorageDependentCAPEX_eurpkWh(Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentCAPEX_eurpkWh) {
+        this.map_avgAssetStorageDependentCAPEX_eurpkWh = map_avgAssetStorageDependentCAPEX_eurpkWh;
+    }
+
     public void setMap_avgAssetBaseMaintenance_eurpyr(Map<OL_EnergyAssetType, Double> map_avgAssetBaseMaintenance_eurpyr) {
         this.map_avgAssetBaseMaintenance_eurpyr = map_avgAssetBaseMaintenance_eurpyr;
     }
@@ -109,6 +84,10 @@ public class J_AVGC_Economic_data {
             Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentMaintenance_eurpkWpyr
     ) {
         this.map_avgAssetSizeDependentMaintenance_eurpkWpyr = map_avgAssetSizeDependentMaintenance_eurpkWpyr;
+    }
+
+    public void setMap_avgAssetStorageDependentMaintenance_eurpkWhpyr(Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentMaintenance_eurpkWhpyr) {
+        this.map_avgAssetStorageDependentMaintenance_eurpkWhpyr = map_avgAssetStorageDependentMaintenance_eurpkWhpyr;
     }
 
     public void setMap_avgAssetLifeTime_yr(Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr) {
@@ -157,12 +136,20 @@ public class J_AVGC_Economic_data {
         return map_avgAssetSizeDependentCAPEX_eurpkW.get(assetType);
     }
 
+    public double getAvgAssetStorageDependentCAPEX_eurpkWh(OL_EnergyAssetType assetType) {
+        return map_avgAssetStorageDependentCAPEX_eurpkWh.get(assetType);
+    }
+
     public double getAvgAssetBaseMaintenance_eurpyr(OL_EnergyAssetType assetType) {
         return map_avgAssetBaseMaintenance_eurpyr.get(assetType);
     }
 
     public double getAvgAssetSizeDependentMaintenance_eurpkWpyr(OL_EnergyAssetType assetType) {
         return map_avgAssetSizeDependentMaintenance_eurpkWpyr.get(assetType);
+    }
+
+    public double getAvgAssetStorageDependentMaintenance_eurpkWhpyr(OL_EnergyAssetType assetType) {
+        return map_avgAssetStorageDependentMaintenance_eurpkWhpyr.get(assetType);
     }
 
     public double getAvgAssetLifeTime_yr(OL_EnergyAssetType assetType) {
@@ -178,8 +165,6 @@ public class J_AVGC_Economic_data {
     }
 
     public OL_EnergyTaxesBracket getEnergyTaxesBracket_Methane(double yearlyMethaneConsumption_kWh) {
-        // Source:
-        // https://www.greenchoice.nl/zakelijk/wet-overheid/overheidsheffingen/
         if (yearlyMethaneConsumption_kWh < 1_001) {
             return OL_EnergyTaxesBracket.BRACKET_1;
         } else if (yearlyMethaneConsumption_kWh < 170_001) {
@@ -228,8 +213,6 @@ public class J_AVGC_Economic_data {
     //// Support functions
     // Energy taxes bracket getters
     public OL_EnergyTaxesBracket getEnergyTaxesBracket_Electricity(double yearlyElectricityConsumption_kWh) {
-        // Source:
-        // https://www.greenchoice.nl/zakelijk/wet-overheid/overheidsheffingen/
         if (yearlyElectricityConsumption_kWh < 2901) {
             return OL_EnergyTaxesBracket.BRACKET_1;
         } else if (yearlyElectricityConsumption_kWh < 10_001) {

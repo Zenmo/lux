@@ -1592,6 +1592,18 @@ export const LABELS = {
         nl: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
         en: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
     },
+    "info.capex.investment.formulaStorage": {
+        nl: "Investering = aantal assets van dit type × vaste prijs per asset + totaal gecombineerd vermogen in kW × prijs per kW + totale opslagcapaciteit in kWh × prijs per kWh.",
+        en: "Investment = number of assets of this type × fixed price per asset + total combined capacity in kW × price per kW + total storage capacity in kWh × price per kWh.",
+    },
+    "info.capex.maintenance.formulaStorage": {
+        nl: "Onderhoud per jaar = aantal assets van dit type × vaste onderhoudsprijs per asset + totaal gecombineerd vermogen in kW × onderhoudsprijs per kW + totale opslagcapaciteit in kWh × onderhoudsprijs per kWh.",
+        en: "Maintenance per year = number of assets of this type × fixed maintenance price per asset + total combined capacity in kW × maintenance price per kW + total storage capacity in kWh × maintenance price per kWh.",
+    },
+    "info.capex.sumStorage": {
+        nl: "{count} × {perAsset} + {capacity} kW × {perKW} + {storage} kWh × {perKWh} = {amount}",
+        en: "{count} × {perAsset} + {capacity} kW × {perKW} + {storage} kWh × {perKWh} = {amount}",
+    },
     "info.capex.step.total": {
         nl: "Samen: {amount}",
         en: "Together: {amount}",
@@ -2122,6 +2134,10 @@ export const LABELS = {
     "asset.hydrogenTruck": {
         nl: "Waterstof trucks",
         en: "Hydrogen trucks",
+    },
+    "asset.storageHeat": {
+        nl: "Warmtebuffer",
+        en: "Heat buffer",
     },
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
@@ -4008,6 +4024,10 @@ export const LABELS = {
     "capex.asset.hydrogenTruck": {
         nl: "Waterstof Trucks",
         en: "Hydrogen trucks",
+    },
+    "capex.asset.storageHeat": {
+        nl: "Warmtebuffer",
+        en: "Heat buffer",
     },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",

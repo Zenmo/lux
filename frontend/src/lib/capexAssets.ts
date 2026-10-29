@@ -60,6 +60,7 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
     { key: "ELECTRIC_VAN", labelKey: "capex.asset.electricVan", column: 2 },
     { key: "ELECTRIC_TRUCK", labelKey: "capex.asset.electricTruck", column: 2 },
     { key: "HYDROGEN_TRUCK", labelKey: "capex.asset.hydrogenTruck", column: 2 },
+    { key: "STORAGE_HEAT", labelKey: "capex.asset.storageHeat", column: 2 },
 ]
 
 /** The 15 keys in canonical order — the sort key for anything that must match the dialog's order. */
