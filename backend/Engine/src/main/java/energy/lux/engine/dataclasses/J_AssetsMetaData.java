@@ -109,13 +109,21 @@ public class J_AssetsMetaData {
                                 capacityEA_kW += ((J_EAProduction) ea).getCapacityHeat_kW();
                                 break;
                             case GAS_BURNER:
+                            case HYDROGEN_BURNER:
                             case HEAT_PUMP_AIR:
+                            case HEAT_PUMP_GROUND:
+                            case HEAT_PUMP_WATER:
+                            case AIR_CONDITIONER:
                             case ELECTROLYSER:
                                 capacityEA_kW += ((J_EAConversion) ea).getInputCapacity_kW();
+                                break;
+                            case METHANE_CHP:
+                                capacityEA_kW += ((J_EAConversionGasCHP) ea).getOutputElectricCapacity_kW();
                                 break;
                             case DIESEL_GENERATOR:
                             case METHANE_GENERATOR:
                             case FUEL_CELL:
+                            case HEAT_DELIVERY_SET:
                                 capacityEA_kW += ((J_EAConversion) ea).getOutputCapacity_kW();
                                 break;
                             case STORAGE_ELECTRIC:
@@ -129,6 +137,10 @@ public class J_AssetsMetaData {
                             case STORAGE_HEAT:
                                 capacityEA_kW += ((J_EAStorageHeat) ea).getCapacityHeat_kW();
                                 storageCapacityEA_kWh += ((J_EAStorageHeat) ea).getStorageCapacity_kWh();
+                                break;
+                            case STORAGE_GAS:
+                                capacityEA_kW += ((J_EAStorageGas) ea).getCapacityGas_kW();
+                                storageCapacityEA_kWh += ((J_EAStorageGas) ea).getStorageCapacity_kWh();
                                 break;
                             case ELECTRIC_VEHICLE:
                             case ELECTRIC_VAN:

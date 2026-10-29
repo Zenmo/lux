@@ -2159,6 +2159,34 @@ export const LABELS = {
         nl: "Brandstof trucks",
         en: "Fuel trucks",
     },
+    "asset.storageGas": {
+        nl: "Gasopslag",
+        en: "Gas storage",
+    },
+    "asset.hydrogenBurner": {
+        nl: "Waterstofbrander",
+        en: "Hydrogen burner",
+    },
+    "asset.heatDeliverySet": {
+        nl: "Warmte-afleverset",
+        en: "Heat delivery set",
+    },
+    "asset.heatPumpGround": {
+        nl: "Bodemwarmtepomp",
+        en: "Ground source heat pump",
+    },
+    "asset.heatPumpWater": {
+        nl: "Water-water warmtepomp",
+        en: "Water source heat pump",
+    },
+    "asset.methaneChp": {
+        nl: "Gas WKK",
+        en: "Gas CHP",
+    },
+    "asset.airConditioner": {
+        nl: "Airco",
+        en: "Air conditioner",
+    },
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
     "flow.fixedConsumptionElectric": {
@@ -4068,6 +4096,34 @@ export const LABELS = {
     "capex.asset.petroleumFuelTruck": {
         nl: "Brandstof trucks",
         en: "Fuel trucks",
+    },
+    "capex.asset.storageGas": {
+        nl: "Gasopslag",
+        en: "Gas storage",
+    },
+    "capex.asset.hydrogenBurner": {
+        nl: "Waterstofbranders",
+        en: "Hydrogen burners",
+    },
+    "capex.asset.heatDeliverySet": {
+        nl: "Warmte-afleversets",
+        en: "Heat delivery sets",
+    },
+    "capex.asset.heatPumpGround": {
+        nl: "Bodemwarmtepompen",
+        en: "Ground source heat pumps",
+    },
+    "capex.asset.heatPumpWater": {
+        nl: "Water-water warmtepompen",
+        en: "Water source heat pumps",
+    },
+    "capex.asset.methaneChp": {
+        nl: "Gas WKK's",
+        en: "Gas CHPs",
+    },
+    "capex.asset.airConditioner": {
+        nl: "Airco's",
+        en: "Air conditioners",
     },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",

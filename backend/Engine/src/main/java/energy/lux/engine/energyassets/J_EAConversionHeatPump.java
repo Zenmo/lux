@@ -54,6 +54,11 @@ public class J_EAConversionHeatPump extends J_EAConversion implements I_HeatingA
         this.outputTemperature_degC = outputTemperature_degC;
 
         this.ambientTempType = ambientTempType;
+        this.energyAssetType = switch (ambientTempType) {
+            case AMBIENT_AIR, BUILDING -> OL_EnergyAssetType.HEAT_PUMP_AIR;
+            case FIXED -> OL_EnergyAssetType.HEAT_PUMP_GROUND;
+            case HEAT_GRID, HEAT_STORAGE -> OL_EnergyAssetType.HEAT_PUMP_WATER;
+        };
         this.updateAmbientTemperature(this.baseTemperature_degC);
 
         this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);

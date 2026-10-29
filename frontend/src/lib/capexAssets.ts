@@ -32,6 +32,8 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
     },
     { key: "PHOTOVOLTAIC", labelKey: "capex.asset.photovoltaic", column: 1 },
     { key: "HEAT_PUMP_AIR", labelKey: "capex.asset.heatPumpAir", column: 1 },
+    { key: "HEAT_PUMP_GROUND", labelKey: "capex.asset.heatPumpGround", column: 1 },
+    { key: "HEAT_PUMP_WATER", labelKey: "capex.asset.heatPumpWater", column: 1 },
     { key: "PHOTOTHERMAL", labelKey: "capex.asset.photothermal", column: 1 },
     { key: "WINDMILL", labelKey: "capex.asset.windmill", column: 1 },
     { key: "ELECTROLYSER", labelKey: "capex.asset.electrolyser", column: 1 },
@@ -41,6 +43,7 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
         column: 1,
     },
     { key: "STORAGE_HEAT", labelKey: "capex.asset.storageHeat", column: 1 },
+    { key: "STORAGE_GAS", labelKey: "capex.asset.storageGas", column: 1 },
     { key: "FUEL_CELL", labelKey: "capex.asset.fuelCell", column: 1 },
     {
         key: "DIESEL_GENERATOR",
@@ -53,6 +56,10 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
         column: 1,
     },
     { key: "GAS_BURNER", labelKey: "capex.asset.gasBurner", column: 2 },
+    { key: "HYDROGEN_BURNER", labelKey: "capex.asset.hydrogenBurner", column: 2 },
+    { key: "HEAT_DELIVERY_SET", labelKey: "capex.asset.heatDeliverySet", column: 2 },
+    { key: "METHANE_CHP", labelKey: "capex.asset.methaneChp", column: 2 },
+    { key: "AIR_CONDITIONER", labelKey: "capex.asset.airConditioner", column: 2 },
     {
         key: "ELECTRIC_VEHICLE",
         labelKey: "capex.asset.electricVehicle",

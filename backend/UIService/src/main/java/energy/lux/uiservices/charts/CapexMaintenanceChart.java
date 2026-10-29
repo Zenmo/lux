@@ -86,6 +86,8 @@ public final class CapexMaintenanceChart {
             case STORAGE_ELECTRIC -> OL_EnergyAssetType.STORAGE_ELECTRIC;
             case PHOTOVOLTAIC -> OL_EnergyAssetType.PHOTOVOLTAIC;
             case HEAT_PUMP_AIR -> OL_EnergyAssetType.HEAT_PUMP_AIR;
+            case HEAT_PUMP_GROUND -> OL_EnergyAssetType.HEAT_PUMP_GROUND;
+            case HEAT_PUMP_WATER -> OL_EnergyAssetType.HEAT_PUMP_WATER;
             case PHOTOTHERMAL -> OL_EnergyAssetType.PHOTOTHERMAL;
             case WINDMILL -> OL_EnergyAssetType.WINDMILL;
             case ELECTROLYSER -> OL_EnergyAssetType.ELECTROLYSER;
@@ -94,6 +96,11 @@ public final class CapexMaintenanceChart {
             case DIESEL_GENERATOR -> OL_EnergyAssetType.DIESEL_GENERATOR;
             case METHANE_GENERATOR -> OL_EnergyAssetType.METHANE_GENERATOR;
             case GAS_BURNER -> OL_EnergyAssetType.GAS_BURNER;
+            case HYDROGEN_BURNER -> OL_EnergyAssetType.HYDROGEN_BURNER;
+            case HEAT_DELIVERY_SET -> OL_EnergyAssetType.HEAT_DELIVERY_SET;
+            case METHANE_CHP -> OL_EnergyAssetType.METHANE_CHP;
+            case AIR_CONDITIONER -> OL_EnergyAssetType.AIR_CONDITIONER;
+            case STORAGE_GAS -> OL_EnergyAssetType.STORAGE_GAS;
             case ELECTRIC_VEHICLE -> OL_EnergyAssetType.ELECTRIC_VEHICLE;
             case ELECTRIC_VAN -> OL_EnergyAssetType.ELECTRIC_VAN;
             case ELECTRIC_TRUCK -> OL_EnergyAssetType.ELECTRIC_TRUCK;

@@ -9,6 +9,7 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.I_AssetOwner;
 import energy.lux.engine.dataclasses.*;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 
 /**
@@ -40,6 +41,7 @@ public class J_EAStorageGas extends J_EAStorage {
         this.capacityGas_kW = capacityGas_kW;
         this.storageCapacity_kWh = storageCapacity_kWh;
         this.stateOfCharge_fr = stateOfCharge_fr;
+        this.energyAssetType = OL_EnergyAssetType.STORAGE_GAS;
         this.activeProductionEnergyCarriers.add(this.energyCarrier);
         this.activeConsumptionEnergyCarriers.add(this.energyCarrier);
         registerEnergyAsset(timeParameters);
