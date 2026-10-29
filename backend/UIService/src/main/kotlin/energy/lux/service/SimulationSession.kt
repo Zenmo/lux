@@ -198,16 +198,16 @@ constructor(
                     val energyModel = em
                     val timeParameters = energyModel.p_timeParameters
                     val source = liveSource(request.scope)
-                    val modelTime = energyModel.p_timeVariables.getInstant(timeParameters).toKotlinInstant()
+                    val latest = LiveDataReader.latest(source, timeParameters)
                     // The look-back is relative to the model that owns the cursor. A scenario replaces
                     // the model, so the cursor no longer belongs to it: start the new model over.
-                    if (energyModel !== lastModel || after?.let { modelTime < it } == true) {
+                    if (energyModel !== lastModel || (latest != null && after?.let { latest < it } == true)) {
                         after = null
                     }
                     val from = if (after == null) {
                         // current model time − look-back; reads the model's own time, so a swap or
                         // loop is picked up without comparing counters
-                        modelTime - request.lookBackDuration
+                        energyModel.p_timeVariables.getInstant(timeParameters).toKotlinInstant() - request.lookBackDuration
                     } else {
                         null
                     }
