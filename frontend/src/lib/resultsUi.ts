@@ -29,6 +29,9 @@ export type ScopeView = ResultsData["scope"] & {
     /** NODE scope: the stations at every level under it, and the switched-on connections they feed. */
     readonly downstreamGridNodeIds?: readonly string[]
     readonly downstreamGridConnectionIds?: readonly string[]
+    /** NODE scope, region model only: the grid operator and voltage from the national capacity map. */
+    readonly operator?: string | null
+    readonly voltage_kV?: number | null
 }
 
 /** The results payload as the results column reads it. */

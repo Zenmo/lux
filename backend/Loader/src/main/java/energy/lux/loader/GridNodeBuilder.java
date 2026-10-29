@@ -8,6 +8,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
+import energy.lux.engine.dataclasses.CapacityMapData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -89,7 +90,12 @@ public class GridNodeBuilder {
                     
                     //GridNode service area
                     GN.p_serviceAreaGisRegionString = GN_data.service_area_polygon();
-                    
+
+                    //Capacity map (region model only): a node from the capaciteitskaart always has a name or an operator
+                    if (GN_data.name() != null || GN_data.operator() != null) {
+                        GN.p_capacityMapData = f_createCapacityMapData(GN_data);
+                    }
+
                     //GridNode profile
                     if(GN_data.profile_data_kWh() != null && GN_data.gridNodeProfileLoaderType() != OL_GridNodeProfileLoaderType.NO_PROFILE){
                         f_addGridNodeProfile(GN, GN_data, energyAssetCreator, dataReader, energyModel);
@@ -98,6 +104,29 @@ public class GridNodeBuilder {
             }
         }
         return gridNodeIDsInScope;
+    }
+
+    /** The capaciteitskaart fields of a region-model node. An invented fallback capacity is not the map's, so it stays null. */
+    protected CapacityMapData f_createCapacityMapData(GridNodeData GN_data) {
+        return CapacityMapData.builder()
+                .name(GN_data.name())
+                .operator(GN_data.operator())
+                .province(GN_data.province())
+                .voltage_kV(GN_data.voltage_kv())
+                .forecastYear(GN_data.forecast_year())
+                .capacityDelivery_kW(GN_data.is_capacity_available() ? GN_data.capacity_kw() : null)
+                .capacityFeedIn_kW(GN_data.capacity_feed_in_kw())
+                .requiredCapacityDelivery_kW(GN_data.required_capacity_delivery_kw())
+                .requiredCapacityFeedIn_kW(GN_data.required_capacity_feed_in_kw())
+                .queueDelivery_kW(GN_data.queue_delivery_kw())
+                .queueFeedIn_kW(GN_data.queue_feed_in_kw())
+                .resolvedYearDelivery(GN_data.resolved_year_delivery())
+                .resolvedYearFeedIn(GN_data.resolved_year_feed_in())
+                .congestionAreaDelivery(GN_data.congestion_area_delivery())
+                .congestionAreaFeedIn(GN_data.congestion_area_feed_in())
+                .colorCodeDelivery(GN_data.color_code_delivery())
+                .colorCodeFeedIn(GN_data.color_code_feed_in())
+                .build();
     }
 
     protected GridOperator findGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {

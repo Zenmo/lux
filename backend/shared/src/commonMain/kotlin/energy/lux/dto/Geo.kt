@@ -47,10 +47,39 @@ data class GeoGridNode(
     val lon: Double,
     val parentId: String?,
     val polygon: List<List<Double>>? = null,
+    /** Region model only, from the national capacity map; null for every other project. */
+    val capacityMap: GeoCapacityMap? = null,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
 }
+
+/**
+ * What the national capacity map (capaciteitskaart) says about a grid node: who runs it, its voltage, the area it
+ * feeds and the capacity there. Capacities in kW, null where none is published. A TenneT station carries the
+ * numbers of its whole congestion area, named in [congestionAreaDelivery] and [congestionAreaFeedIn]. Colour codes
+ * are the map's own: -1 no information, 0 transparent, 1 yellow, 2 orange, 3 red.
+ */
+@JsExport
+@Serializable
+data class GeoCapacityMap(
+    val name: String? = null,
+    val operator: String? = null,
+    val voltage_kV: Double? = null,
+    /** The area the node feeds, as WKT in EPSG:4326 (lon lat), built from the postcode areas linked to it. */
+    val serviceAreaWkt: String? = null,
+    val forecastYear: Int? = null,
+    val capacityDelivery_kW: Double? = null,
+    val capacityFeedIn_kW: Double? = null,
+    val requiredCapacityDelivery_kW: Double? = null,
+    val requiredCapacityFeedIn_kW: Double? = null,
+    val queueDelivery_kW: Double? = null,
+    val queueFeedIn_kW: Double? = null,
+    val congestionAreaDelivery: String? = null,
+    val congestionAreaFeedIn: String? = null,
+    val colorCodeDelivery: Int? = null,
+    val colorCodeFeedIn: Int? = null,
+)
 
 @JsExport
 @Serializable

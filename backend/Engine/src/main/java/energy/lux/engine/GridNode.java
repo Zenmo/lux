@@ -121,6 +121,8 @@ public class GridNode extends Agent {
     public double p_latitude;
     public GIS_Object gisObject;
     public String p_serviceAreaGisRegionString;
+    //Region model only: what the national capacity map says about this node; null for every other project
+    public CapacityMapData p_capacityMapData;
     public String p_description;
     public boolean p_realCapacityAvailable;
     public Color p_uniqueColor;

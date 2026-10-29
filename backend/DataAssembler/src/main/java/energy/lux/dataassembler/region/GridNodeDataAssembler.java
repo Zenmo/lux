@@ -5,27 +5,38 @@ import energy.lux.dataassembler.CsvTarget;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
- * transformers.csv -> gridnodes_{year}.csv, holding only the nodes the selected neighbourhoods actually hang off.
+ * transformers.csv + transformer_capacity.csv -> GridNodes_{project}.csv, holding only the nodes the selected
+ * neighbourhoods actually hang off; grid_projects.csv -> GridProjects_{project}.csv, the grid reinforcements in
+ * the areas of those nodes.
+ *
+ * The three sources are data_Generic's capaciteitskaart tables (make_capaciteitskaart_csv.py):
+ *  - transformers.csv: one row per RNB feeding area or TenneT station, everything that does not change by year,
+ *    service_area_polygon included.
+ *  - transformer_capacity.csv: one row per area and year, only the years the capaciteitskaart publishes. An RNB
+ *    node reads the rows of its own transformer_id. A TenneT station reads offtake from its
+ *    congestiegebied_afname and feed-in from its congestiegebied_opwek: TenneT publishes per congestion area, so
+ *    every station in an area carries that whole area's capacity.
+ *  - grid_projects.csv: grid reinforcements per feeding area or TenneT congestion area.
  *
  * transformers.csv carries no neighbourhood code, so the selection cannot be applied while reading. The
- * neighbourhoods file is read first for the voedingsgebied_id of every selected neighbourhood, then every row of
- * the target year is held long enough to climb primary_parent_id up to the TenneT station that no neighbourhood
- * references directly. A TenneT station publishes no delivery capacity of its own, so it gets
- * FALLBACK_CAPACITY_KW with is_capacity_available false rather than being dropped -- dropping it broke the climb
- * and left every neighbourhood's parent dangling. That
- * narrowing is the whole reason this belongs in a creator: it is one-off work the model would otherwise
- * repeat on every load.
+ * neighbourhoods file is read first for the voedingsgebied_id of every selected neighbourhood, then every row is
+ * held long enough to climb primary_parent_id up to the TenneT station that no neighbourhood references
+ * directly. A node without published delivery capacity, such as most TenneT stations, gets FALLBACK_CAPACITY_KW
+ * with is_capacity_available false rather than being dropped -- dropping it broke the climb and left every
+ * neighbourhood's parent dangling. That narrowing is the whole reason this belongs in a creator: it is one-off
+ * work the model would otherwise repeat on every load.
  *
- * The header is exactly the field names of the loader's GridNodeData, lowercased, except profile_data_kWh:
- * it is an array, and transformers.csv carries no profile.
+ * The GridNodes header is exactly the field names of the loader's GridNodeData, lowercased, except
+ * profile_data_kWh: it is an array, and the capaciteitskaart carries no profile. Nothing reads GridProjects yet.
  */
 public class GridNodeDataAssembler {
 
@@ -40,41 +51,53 @@ public class GridNodeDataAssembler {
 		"resolved_year_delivery", "resolved_year_feed_in",
 		"congestion_area_delivery", "congestion_area_feed_in", "color_code_delivery", "color_code_feed_in");
 
-	//transformers.csv carries no year in its name; the year inside the file is assembleData()'s forecastYear.
+	public static final List<String> PROJECT_COLUMNS = List.of(
+		"gebied_id", "projectnaam", "netbeheerder", "jaar", "kwartaal", "einddatum",
+		"project_fase", "project_type", "beschrijving", "project_url");
+
 	protected final String sourceFileName;
+	protected final String capacityFileName;
+	protected final String projectsFileName;
 	protected final String targetFileFormat;
+	protected final String projectsTargetFileFormat;
 
-	public GridNodeDataAssembler() { this("transformers.csv", "GridNodes_%s.csv"); }
+	public GridNodeDataAssembler() { this("transformers.csv", "transformer_capacity.csv", "grid_projects.csv", "GridNodes_%s.csv", "GridProjects_%s.csv"); }
 
-	public GridNodeDataAssembler(String sourceFileName, String targetFileFormat) { this.sourceFileName = sourceFileName; this.targetFileFormat = targetFileFormat; }
+	public GridNodeDataAssembler(String sourceFileName, String capacityFileName, String projectsFileName, String targetFileFormat, String projectsTargetFileFormat) {
+		this.sourceFileName = sourceFileName;
+		this.capacityFileName = capacityFileName;
+		this.projectsFileName = projectsFileName;
+		this.targetFileFormat = targetFileFormat;
+		this.projectsTargetFileFormat = projectsTargetFileFormat;
+	}
 
 	public Path sourceFile(Path sourceDir) { return sourceDir.resolve(sourceFileName); }
 
 	public Path targetFile(Path targetDir, String projectName) { return targetDir.resolve(String.format(targetFileFormat, projectName)); }
 
 	public void assembleData(Path neighbourhoodsFile, Path sourceDir, Path targetDir, String projectName, Set<String> nbhCodes, int forecastYear) throws IOException {
-		Path transformersFile = sourceFile(sourceDir), targetFile = targetFile(targetDir, projectName);
-		if (!RegionDataAssembler.present(transformersFile) || !RegionDataAssembler.present(neighbourhoodsFile)) return;
+		Path transformersFile = sourceFile(sourceDir), capacityFile = sourceDir.resolve(capacityFileName), targetFile = targetFile(targetDir, projectName);
+		if (!RegionDataAssembler.present(transformersFile) || !RegionDataAssembler.present(capacityFile) || !RegionDataAssembler.present(neighbourhoodsFile)) return;
 		Set<String> referenced = referencedGridnodeIds(neighbourhoodsFile, nbhCodes);
+		Map<String, TreeMap<Integer, Map<String, String>>> capacity = readCapacity(capacityFile);
 
 		Map<String, Map<String, String>> byId = new LinkedHashMap<>();
 		Map<String, String> parentOf = new LinkedHashMap<>();
 		try (CsvSource r = CsvSource.open(transformersFile)) {
 			while (r.next()) {
-				Double year = r.number("jaar");
-				if (year == null || (int) (double) year != forecastYear) continue;
-				String type = mapType(r.raw("type"));
+				String sourceType = r.raw("type");
+				String type = mapType(sourceType);
 				if (type == null) continue;
 
-				//Only a location is truly required: a node without coordinates cannot be placed. Delivery capacity is missing
-				//on every TenneT station, and skipping those was exactly what kept the top of the chain out of the model.
+				//Only a location is truly required: a node without coordinates cannot be placed.
 				Double latitude = r.number("latitude"), longitude = r.number("longitude");
 				if (latitude == null || longitude == null) continue;
-				Double capacityDelivery = r.number("aanwezige_transportcapaciteit_afname");
-				Double queueDelivery = r.number("wachtrij_afname");
 
 				String gridnodeId = r.raw("transformer_id");
-				byId.put(gridnodeId, row(r, gridnodeId, type, year, queueDelivery, latitude, longitude, capacityDelivery));
+				boolean tennet = "TenneT".equals(sourceType);
+				Map<String, String> delivery = capacityIn(capacity, sourceType, tennet ? r.text("congestiegebied_afname") : gridnodeId, forecastYear);
+				Map<String, String> feedIn = capacityIn(capacity, sourceType, tennet ? r.text("congestiegebied_opwek") : gridnodeId, forecastYear);
+				byId.put(gridnodeId, row(r, gridnodeId, type, tennet, latitude, longitude, delivery, feedIn, forecastYear));
 				parentOf.put(gridnodeId, r.raw("primary_parent_id"));
 			}
 		}
@@ -85,11 +108,19 @@ public class GridNodeDataAssembler {
 			while (current != null && !current.isEmpty() && byId.containsKey(current) && kept.add(current)) current = parentOf.get(current);
 		}
 
+		Set<String> areaIds = new LinkedHashSet<>();
 		try (CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
 			w.write(topNode(kept.stream().map(byId::get).toList()));
-			for (String id : kept) w.write(byId.get(id));
-			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " gridnodes (" + referenced.size() + " referenced by the selection, rest is their parent chain and " + TOP_NODE_ID + ")");
+			for (String id : kept) {
+				Map<String, String> node = byId.get(id);
+				w.write(node);
+				areaIds.add(id);
+				if (node.get("congestion_area_delivery") != null) areaIds.add(node.get("congestion_area_delivery"));
+				if (node.get("congestion_area_feed_in") != null) areaIds.add(node.get("congestion_area_feed_in"));
+			}
+			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " gridnodes (" + referenced.size() + " referenced by the selection, rest is their parent chain and " + TOP_NODE_ID + "), capacity of " + forecastYear + " or the latest year before it");
 		}
+		writeProjects(sourceDir.resolve(projectsFileName), targetDir.resolve(String.format(projectsTargetFileFormat, projectName)), areaIds);
 	}
 
 	protected Set<String> referencedGridnodeIds(Path neighbourhoodsFile, Set<String> nbhCodes) throws IOException {
@@ -104,19 +135,75 @@ public class GridNodeDataAssembler {
 		return ids;
 	}
 
+	/** Every row of transformer_capacity.csv, by gebied_type|gebied_id and then by year. */
+	protected Map<String, TreeMap<Integer, Map<String, String>>> readCapacity(Path capacityFile) throws IOException {
+		Map<String, TreeMap<Integer, Map<String, String>>> capacity = new HashMap<>();
+		try (CsvSource r = CsvSource.open(capacityFile)) {
+			while (r.next()) {
+				Double year = r.number("jaar");
+				String areaId = r.text("gebied_id");
+				if (year == null || areaId == null) continue;
+				Map<String, String> values = new HashMap<>();
+				for (String column : CAPACITY_COLUMNS) values.put(column, r.text(column));
+				capacity.computeIfAbsent(r.raw("gebied_type") + "|" + areaId, k -> new TreeMap<>()).put((int) (double) year, values);
+			}
+		}
+		return capacity;
+	}
+
+	/**
+	 * The capacity row of an area for forecastYear, or for the latest year before it. Not every area publishes
+	 * every year -- most RNB areas stop after 2031 and TenneT publishes only the current year -- and a value
+	 * stays what it was last published as until a later year says otherwise. Null when the area has no row up to
+	 * forecastYear at all.
+	 */
+	protected static Map<String, String> capacityIn(Map<String, TreeMap<Integer, Map<String, String>>> capacity, String areaType, String areaId, int forecastYear) {
+		if (areaId == null) return null;
+		TreeMap<Integer, Map<String, String>> years = capacity.get(areaType + "|" + areaId);
+		if (years == null) return null;
+		Map.Entry<Integer, Map<String, String>> entry = years.floorEntry(forecastYear);
+		if (entry == null) return null;
+		Map<String, String> values = new HashMap<>(entry.getValue());
+		values.put("jaar", String.valueOf(entry.getKey()));
+		return values;
+	}
+
+	protected void writeProjects(Path projectsFile, Path targetFile, Set<String> areaIds) throws IOException {
+		if (!RegionDataAssembler.present(projectsFile)) return;
+		try (CsvSource r = CsvSource.open(projectsFile); CsvTarget w = CsvTarget.open(targetFile, PROJECT_COLUMNS)) {
+			while (r.next()) {
+				if (!areaIds.contains(r.text("gebied_id"))) continue;
+				Map<String, String> row = CsvTarget.row();
+				for (String column : PROJECT_COLUMNS) row.put(column, r.text(column));
+				w.write(row);
+			}
+			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " grid reinforcement projects in the areas of those gridnodes");
+		}
+	}
+
 	/** What a node with no published delivery capacity is given, so that it still reaches the model. */
 	protected static final double FALLBACK_CAPACITY_KW = 10000.0;
 
 	/** The top node, as every project has one. Anything without a parent of its own hangs off this. */
 	protected static final String TOP_NODE_ID = "T0";
 
-	private static Map<String, String> row(CsvSource r, String gridnodeId, String type, Double year, Double queueDelivery, Double latitude, Double longitude, Double capacityDelivery) {
+	/** The columns of transformer_capacity.csv a grid node takes over. */
+	protected static final List<String> CAPACITY_COLUMNS = List.of(
+		"aanwezige_transportcapaciteit_afname", "aanwezige_transportcapaciteit_invoeding",
+		"benodigde_transportcapaciteit_afname", "benodigde_transportcapaciteit_invoeding",
+		"voorspelde_capaciteit_afname", "voorspelde_capaciteit_invoeding",
+		"wachtrij_afname", "wachtrij_invoeding", "unieke_verzoeken_afname", "unieke_verzoeken_invoeding",
+		"jaartal_opgelost_afname", "jaartal_opgelost_invoeding", "info");
+
+	private static Map<String, String> row(CsvSource r, String gridnodeId, String type, boolean tennet, Double latitude, Double longitude,
+										   Map<String, String> delivery, Map<String, String> feedIn, int forecastYear) {
+		Double capacityDelivery = number(delivery, "aanwezige_transportcapaciteit_afname");
 		Map<String, String> row = CsvTarget.row();
 		row.put("gridnode_id", gridnodeId);
 		row.put("fid", gridnodeId);
 		row.put("status", "true");
 		row.put("type", type);
-		row.put("description", r.raw("info"));
+		row.put("description", delivery == null ? null : delivery.get("info"));
 		row.put("latitude", CsvSource.format(latitude));
 		row.put("longitude", CsvSource.format(longitude));
 		row.put("parent_node_id", parentOrTopNode(r.raw("primary_parent_id")));
@@ -125,30 +212,37 @@ public class GridNodeDataAssembler {
 		row.put("is_capacity_available", String.valueOf(capacityDelivery != null));
 		row.put("capacity_kw", CsvSource.format(capacityDelivery != null ? capacityDelivery * 1000.0 : FALLBACK_CAPACITY_KW)); //the source data is in MW
 		row.put("subscope", "");
-		row.put("service_area_polygon", r.raw("service_area_polygon"));
+		row.put("service_area_polygon", r.text("service_area_polygon"));
 		row.put("gridnodeprofileloadertype", "");
 		row.put("gridnode_profile_timestep_hr", "");
-		row.put("name", r.raw("naam"));
-		row.put("operator", r.raw("operator"));
-		row.put("province", r.raw("provincie"));
-		row.put("forecast_year", CsvSource.format(year));
+		row.put("name", r.text("naam"));
+		row.put("operator", r.text("operator"));
+		row.put("province", r.text("provincie"));
+		//The year the delivery values are actually from, which is earlier than forecastYear when the area published nothing later.
+		row.put("forecast_year", delivery != null ? delivery.get("jaar") : String.valueOf(forecastYear));
 		row.put("voltage_kv", CsvSource.format(r.number("voltage_kv")));
-		row.put("capacity_feed_in_kw", CsvSource.format(toKw(r.number("aanwezige_transportcapaciteit_invoeding"))));
-		row.put("required_capacity_delivery_kw", CsvSource.format(toKw(r.number("benodigde_transportcapaciteit_afname"))));
-		row.put("required_capacity_feed_in_kw", CsvSource.format(toKw(r.number("benodigde_transportcapaciteit_invoeding"))));
-		row.put("unique_requests_delivery", CsvSource.format(r.number("unieke_verzoeken_afname")));
-		row.put("unique_requests_feed_in", CsvSource.format(r.number("unieke_verzoeken_invoeding")));
-		row.put("queue_delivery_kw", CsvSource.format(toKw(queueDelivery)));
-		row.put("queue_feed_in_kw", CsvSource.format(toKw(r.number("wachtrij_invoeding"))));
-		row.put("forecast_capacity_delivery_kw", CsvSource.format(toKw(r.number("voorspelde_capaciteit_afname"))));
-		row.put("forecast_capacity_feed_in_kw", CsvSource.format(toKw(r.number("voorspelde_capaciteit_invoeding"))));
-		row.put("resolved_year_delivery", CsvSource.format(r.number("jaartal_opgelost_afname")));
-		row.put("resolved_year_feed_in", CsvSource.format(r.number("jaartal_opgelost_invoeding")));
-		row.put("congestion_area_delivery", r.raw("congestiegebied_afname"));
-		row.put("congestion_area_feed_in", r.raw("congestiegebied_opwek"));
+		row.put("capacity_feed_in_kw", CsvSource.format(toKw(number(feedIn, "aanwezige_transportcapaciteit_invoeding"))));
+		row.put("required_capacity_delivery_kw", CsvSource.format(toKw(number(delivery, "benodigde_transportcapaciteit_afname"))));
+		row.put("required_capacity_feed_in_kw", CsvSource.format(toKw(number(feedIn, "benodigde_transportcapaciteit_invoeding"))));
+		row.put("unique_requests_delivery", CsvSource.format(number(delivery, "unieke_verzoeken_afname")));
+		row.put("unique_requests_feed_in", CsvSource.format(number(feedIn, "unieke_verzoeken_invoeding")));
+		row.put("queue_delivery_kw", CsvSource.format(toKw(number(delivery, "wachtrij_afname"))));
+		row.put("queue_feed_in_kw", CsvSource.format(toKw(number(feedIn, "wachtrij_invoeding"))));
+		row.put("forecast_capacity_delivery_kw", CsvSource.format(toKw(number(delivery, "voorspelde_capaciteit_afname"))));
+		row.put("forecast_capacity_feed_in_kw", CsvSource.format(toKw(number(feedIn, "voorspelde_capaciteit_invoeding"))));
+		row.put("resolved_year_delivery", CsvSource.format(number(delivery, "jaartal_opgelost_afname")));
+		row.put("resolved_year_feed_in", CsvSource.format(number(feedIn, "jaartal_opgelost_invoeding")));
+		row.put("congestion_area_delivery", tennet ? r.text("congestiegebied_afname") : null);
+		row.put("congestion_area_feed_in", tennet ? r.text("congestiegebied_opwek") : null);
 		row.put("color_code_delivery", CsvSource.format(r.number("afname_kleurcode")));
 		row.put("color_code_feed_in", CsvSource.format(r.number("opwek_kleurcode")));
 		return row;
+	}
+
+	private static Double number(Map<String, String> values, String column) {
+		String s = values == null ? null : values.get(column);
+		if (s == null) return null;
+		try { return Double.parseDouble(s); } catch (NumberFormatException e) { return null; }
 	}
 
 	/**

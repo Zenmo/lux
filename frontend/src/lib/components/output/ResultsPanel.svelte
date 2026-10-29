@@ -97,6 +97,9 @@
                         type: nodeTypeName(data.scope?.nodeType ?? ""),
                         id: scopeId,
                     })
+                    // Region model: who runs it and at what voltage, from the national capacity map.
+                    + (data.scope?.operator ? ` · ${data.scope.operator}` : "")
+                    + (data.scope?.voltage_kV ? ` · ${data.scope.voltage_kV} kV` : "")
                   : "",
     )
     const ctx = $derived<DimCtx>(ctxOf(data, chartSelection))

@@ -178,7 +178,12 @@
         aria-hidden="true"
     >
         <rect width="56" height="56" class="lyr__ground" />
-        {#if congestion}
+        {#if id === "congestionTennet"}
+            <!-- The TenneT level: fewer, larger areas than the feeding areas of the regional net. -->
+            <path d="M0 0 H56 V22 L0 34 Z" fill="var(--dv-load-over)" />
+            <path d="M0 34 L56 22 V56 H0 Z" fill="var(--dv-load-high)" />
+            <path d="M0 34 L56 22" fill="none" class="lyr__edge" />
+        {:else if congestion}
             <path d="M0 0 H30 L24 26 L0 30 Z" fill="var(--dv-load-low)" />
             <path d="M30 0 H56 V24 L24 26 Z" fill="var(--dv-load-mid)" />
             <path d="M0 30 L24 26 L32 56 H0 Z" fill="var(--dv-load-high)" />

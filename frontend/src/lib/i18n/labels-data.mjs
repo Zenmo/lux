@@ -3422,12 +3422,12 @@ export const LABELS = {
         en: "MV-MV station",
     },
     "map.legend.hvmvStation": {
-        nl: "HS-MS station",
-        en: "HV-MV station",
+        nl: "HS/MS-station (voedingsgebied netbeheerder)",
+        en: "HV/MV substation (grid operator supply area)",
     },
     "map.legend.hvhvStation": {
-        nl: "HS-HS station",
-        en: "HV-HV station",
+        nl: "HS/HS-station (TenneT)",
+        en: "HV/HV station (TenneT)",
     },
     "map.legend.buildingsTitle": {
         nl: "Gebouwen & Aansluitingen",
@@ -3477,6 +3477,18 @@ export const LABELS = {
     "map.legend.congestionOfftake": {
         nl: "(afname)",
         en: "(offtake)",
+    },
+    "map.legend.congestionLevelRegional": {
+        nl: "Vlak = voedingsgebied van één HS/MS-station (regionale netbeheerder).",
+        en: "Area = supply area of one HV/MV substation (regional grid operator).",
+    },
+    "map.legend.congestionLevelTennet": {
+        nl: "Vlak = verzorgingsgebied van één HS/HS-station (TenneT); capaciteit per TenneT-congestiegebied.",
+        en: "Area = service area of one HV/HV station (TenneT); capacity per TenneT congestion area.",
+    },
+    "map.legend.congestionSelected": {
+        nl: "gekozen gebied + zijn station",
+        en: "chosen area + its station",
     },
     "map.legend.ample": {
         nl: "ruim",
@@ -3589,6 +3601,18 @@ export const LABELS = {
     "map.readout.supplyArea": {
         nl: "Voedingsgebied · {rnb}",
         en: "Supply area · {rnb}",
+    },
+    "map.readout.tennetArea": {
+        nl: "Verzorgingsgebied TenneT-station · {rnb}",
+        en: "TenneT station service area · {rnb}",
+    },
+    "map.readout.gridLevel": {
+        nl: "Netvlak: {level}",
+        en: "Grid level: {level}",
+    },
+    "map.readout.tennetCapacityArea": {
+        nl: "Capaciteit geldt voor het hele TenneT-congestiegebied {area}, niet voor dit station alleen.",
+        en: "Capacity applies to the whole TenneT congestion area {area}, not to this station alone.",
     },
     "map.readout.offtakeLabel": {
         nl: "Afname (verbruik): {state}",
@@ -3730,16 +3754,22 @@ export const LABELS = {
         en: "Outages (12 months, PC4)",
     },
     "app.layers.congestion": {
-        nl: "Congestiekaart (voedingsgebieden)",
-        en: "Congestion map (supply areas)",
+        nl: "Congestiekaart regionaal net (voedingsgebieden van HS/MS-stations)",
+        en: "Congestion map regional grid (supply areas of HV/MV substations)",
     },
-    /** `\u00AD` is a SOFT HYPHEN: the layer tile is 74px and this word is wider, and with no Dutch
-     *  hyphenation dictionary for `hyphens: auto` the fallback chops it as "Congestiekaa"/"rt". It marks
-     *  where the compound may split, shows as "Congestie-"/"kaart" only when it must, and is invisible
-     *  otherwise. Nothing else reads this key. */
+    "app.layers.congestionTennet": {
+        nl: "Congestiekaart TenneT (verzorgingsgebieden van HS/HS-stations)",
+        en: "Congestion map TenneT (service areas of HV/HV stations)",
+    },
+    "app.layers.congestionTennetShort": {
+        nl: "Congestie TenneT",
+        en: "Congestion TenneT",
+    },
+    /** The tile under the picture is 74px: two short words, so it breaks between them and never inside
+     *  "Congestiekaart" (no Dutch hyphenation dictionary for `hyphens: auto`). Nothing else reads this key. */
     "app.layers.congestionShort": {
-        nl: "Congestie\u00ADkaart",
-        en: "Congestion map",
+        nl: "Congestie HS/MS",
+        en: "Congestion HV/MV",
     },
     "app.layers.congOfftake": {
         nl: "Afname",

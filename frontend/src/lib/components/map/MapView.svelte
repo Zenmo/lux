@@ -81,6 +81,7 @@
         coloursAssets,
     } from "../../overlays"
     import { t, tf, type LabelKey } from "../../i18n/labels"
+    import { nodeTypeName } from "../../resultsUi"
     import type { GeoConnection, GeoResponse } from "lux-shared"
 
     /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
@@ -98,6 +99,7 @@
         showNet = true,
         showChargers = false,
         showCongestie = false,
+        congLevel = "RNB",
         congMode = "afname",
         showStoringen = false,
         showFeeders = false,
@@ -123,6 +125,8 @@
         showNet?: boolean
         showChargers?: boolean
         showCongestie?: boolean
+        /** Which grid level the congestion map draws: the regional feeding areas or the TenneT station areas. */
+        congLevel?: "RNB" | "TenneT"
         congMode?: "afname" | "opwek"
         showStoringen?: boolean
         showFeeders?: boolean
@@ -357,7 +361,9 @@
     // shape. The legend has a row per type, in the order of this table: from low to high voltage. A project
     // can give its grid nodes a shape of their own from the model; the map then draws that shape instead
     // (see nodeFC).
-    type NodeShape = "triangle" | "diamond"
+    // The HS/HS station is a square of its own: as a larger diamond it could not be told from an HS/MS
+    // station, and in the region model the two stand side by side (TenneT above the regional net).
+    type NodeShape = "triangle" | "diamond" | "square"
     /** [engine type, shape, width in px, label key] */
     type NodeKind = [string, NodeShape, number, LabelKey]
     const NODE_KINDS: NodeKind[] = [
@@ -365,7 +371,7 @@
         ["MVLV", "triangle", 13, "map.legend.mvlvStation"],
         ["MVMV", "diamond", 16, "map.legend.mvmvStation"],
         ["HVMV", "diamond", 20, "map.legend.hvmvStation"],
-        ["HVHV", "diamond", 24, "map.legend.hvhvStation"],
+        ["HVHV", "square", 18, "map.legend.hvhvStation"],
     ]
     const nodeKindOf = (type: string | null | undefined) =>
         NODE_KINDS.find((kind) => kind[0] === type)
@@ -518,12 +524,19 @@
                         [-half, -side / 2],
                         [-half, side / 2],
                     ]
-                  : [
-                        [0, half],
-                        [half, 0],
-                        [0, -half],
-                        [-half, 0],
-                    ]
+                  : shape === "square"
+                    ? [
+                          [-half, half],
+                          [half, half],
+                          [half, -half],
+                          [-half, -half],
+                      ]
+                    : [
+                          [0, half],
+                          [half, 0],
+                          [0, -half],
+                          [-half, 0],
+                      ]
         return corners.map(([east, north]) => [
             lon + east * lonPerPx,
             lat + north * latPerPx,
@@ -535,14 +548,38 @@
         const nodeRanks = overlayPaint?.nodeRanks ?? null
         const zoom = map?.getZoom() ?? 13
         const scale = zoomScaleAt(zoom)
+        // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
+        // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
+        // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
+        const drawn = (geo?.gridNodesArray ?? []).filter(
+            (node) => node.type !== "SUBMV",
+        )
+        const lonPerPx = 360 / (512 * 2 ** zoom)
         return {
             type: "FeatureCollection",
-            // SUBMV nodes don't belong on the map: they sit at the same location as their parent transformer
-            // and aren't something you'd click. Only this source skips them; /geo still delivers them, so the
-            // rest of the interface (congestion colouring, filters, the grid layer) can still use them.
-            features: (geo?.gridNodesArray ?? [])
-                .filter((node) => node.type !== "SUBMV")
-                .map((node) => {
+            features: drawn.map((node) => {
+                    // The region model places a station at the centre of the area it feeds. A TenneT station
+                    // with a single feeding area under it then lands on that area's HS/MS station, and the two
+                    // symbols cover each other. Such an HS/HS station moves up and to the right by about its
+                    // own width, in pixels, so both stay visible and clickable at every zoom.
+                    let { lat, lon } = node
+                    if (node.type === "HVHV" && !node.pointsArray?.length) {
+                        const width = (nodeKindOf("HVHV")?.[2] ?? 18) * scale
+                        const latPerPx = lonPerPx * Math.cos((lat * Math.PI) / 180)
+                        const covers = drawn.some(
+                            (other) =>
+                                other !== node
+                                && other.type !== "HVHV"
+                                && Math.hypot(
+                                    (other.lon - lon) / lonPerPx,
+                                    (other.lat - lat) / latPerPx,
+                                ) < width,
+                        )
+                        if (covers) {
+                            lon += width * lonPerPx
+                            lat += width * latPerPx
+                        }
+                    }
                     const props: Record<string, any> = {
                         id: node.id,
                         type: node.type ?? "",
@@ -563,8 +600,8 @@
                         own.length > 2
                             ? own
                             : nodeSymbolRing(
-                                  node.lat,
-                                  node.lon,
+                                  lat,
+                                  lon,
                                   shape,
                                   width * scale,
                                   zoom,
@@ -811,6 +848,11 @@
         0.12,
     ]
     const NBH_LINE_OPACITY = 0.9
+    const NBH_LINE_WIDTH = 2
+    // Under the congestion map the neighbourhoods step back: no fill, a hairline, so the areas and their
+    // borders are what reads.
+    const NBH_LINE_OPACITY_UNDER_CONGESTION = 0.35
+    const NBH_LINE_WIDTH_UNDER_CONGESTION = 0.5
     // The selection fills of a building, an asset shape and a buurt.
     const SEL_FILL_OPACITY = [
         "interpolate",
@@ -1032,18 +1074,7 @@
                 fadeOutside(1, isDownAsset()),
             )
         }
-        if (map.getLayer("nbh-fill")) {
-            map.setPaintProperty(
-                "nbh-fill",
-                "fill-opacity",
-                fadeOutside(NBH_FILL_OPACITY, isDownAsset()),
-            )
-            map.setPaintProperty(
-                "nbh-line",
-                "line-opacity",
-                fadeOutside(NBH_LINE_OPACITY, isDownAsset()),
-            )
-        }
+        applyNeighbourhoodPaint()
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
                 ? ovlMatch(colors, overlayUnknown())
@@ -1495,9 +1526,29 @@
     // unknown barely visible
     const congOpacity = (mode: string): ExpressionSpecification =>
         expr(["case", ["<", ["get", mode], 0], 0.1, 0.34])
-    // Companion cue: outline width steps with the class, so the choropleth still reads without colour.
+    // Companion cue: outline width steps with the class, so the choropleth still reads without colour. Kept
+    // thin: the region model's areas are built from postcodes and have long, ragged borders, and at the old
+    // 3.4 px the red borders were all one saw.
     const congWidth = (mode: string): ExpressionSpecification =>
-        expr(["match", ["get", mode], 3, 3.4, 2, 2.4, 1, 1.6, 0, 0.8, 0.6])
+        expr(["match", ["get", mode], 3, 1.6, 2, 1.2, 1, 0.9, 0, 0.6, 0.5])
+    // One grid level at a time (`congLevel`): the regional feeding areas ("RNB") or the TenneT station areas
+    // ("TenneT"). A TenneT area holds several feeding areas, so drawing both stacked two sets of borders on top
+    // of each other. A static file has no `niveau`: all of it is the regional level.
+    const congLevelFilter = (): FilterSpecification => [
+        "==",
+        ["coalesce", ["get", "niveau"], "RNB"],
+        congLevel,
+    ]
+    // The area that is chosen: the one clicked, or the one of the chosen station. Its border is drawn in the
+    // selection colour, the same colour the station itself takes, so the two read as one.
+    const congSelectedId = (): string =>
+        String(selected?.congestie?.vg ?? selection?.nodeId ?? "")
+    const congSelFilter = (): FilterSpecification =>
+        expr([
+            "all",
+            congLevelFilter(),
+            ["==", ["to-string", ["get", "vg"]], congSelectedId()],
+        ])
     function addCongestieLayers() {
         if (!congestie || map.getSource("congestie")) {
             return
@@ -1515,6 +1566,7 @@
                 id: "congestie-fill",
                 type: "fill",
                 source: "congestie",
+                filter: congLevelFilter(),
                 layout: { visibility: showCongestie ? "visible" : "none" },
                 paint: {
                     "fill-color": congColor(congMode),
@@ -1528,11 +1580,26 @@
                 id: "congestie-line",
                 type: "line",
                 source: "congestie",
+                filter: congLevelFilter(),
                 layout: { visibility: showCongestie ? "visible" : "none" },
                 paint: {
                     "line-color": congColor(congMode),
                     "line-width": congWidth(congMode),
                     "line-opacity": 0.7,
+                },
+            },
+            before,
+        )
+        map.addLayer(
+            {
+                id: "congestie-sel",
+                type: "line",
+                source: "congestie",
+                filter: congSelFilter(),
+                layout: { visibility: showCongestie ? "visible" : "none" },
+                paint: {
+                    "line-color": selColor(),
+                    "line-width": 4,
                 },
             },
             before,
@@ -1544,15 +1611,41 @@
             if (!props) {
                 return
             }
+            // A station on top of the area wins: its own click handler opens its area.
+            if (transformerTakesClick(e)) {
+                return
+            }
             markNetHit(e)
             selected = { congestie: props }
+            applyCongestieSelection()
+            // An area drawn from the model is its station's: choosing the area chooses the station too, so
+            // the station lights up and the results show it. A static file's areas have no station.
+            if (layerClickAllowed("node") && isGridNodeId(props.vg)) {
+                onselectnode?.(String(props.vg))
+            }
         })
+    }
+    const isGridNodeId = (id: unknown) =>
+        id != null
+        && (geo?.gridNodesArray ?? []).some((node) => node.id === String(id))
+    /** The area of a grid node, as the congestion layer draws it; null when the layer has none for it. */
+    function congestieAreaOf(nodeId: string): Record<string, any> | null {
+        const feature = congestieFC(congestie).features.find(
+            (f: any) => String(f.properties?.vg) === nodeId,
+        )
+        return feature?.properties ?? null
     }
     function refreshCongestie() {
         geojsonSource("congestie")?.setData(congestieFC(congestie))
     }
+    function applyCongestieSelection() {
+        if (map.getLayer("congestie-sel")) {
+            map.setFilter("congestie-sel", congSelFilter())
+            map.setPaintProperty("congestie-sel", "line-color", selColor())
+        }
+    }
     function applyCongestie() {
-        for (const id of ["congestie-fill", "congestie-line"]) {
+        for (const id of ["congestie-fill", "congestie-line", "congestie-sel"]) {
             if (!map.getLayer(id)) {
                 continue
             }
@@ -1561,7 +1654,11 @@
                 "visibility",
                 showCongestie ? "visible" : "none",
             )
+            if (id !== "congestie-sel") {
+                map.setFilter(id, congLevelFilter())
+            }
         }
+        applyCongestieSelection()
         if (map.getLayer("congestie-fill")) {
             map.setPaintProperty(
                 "congestie-fill",
@@ -1584,6 +1681,31 @@
                 congWidth(congMode),
             )
         }
+        applyNeighbourhoodPaint()
+    }
+    /** The neighbourhoods' fill and outline: their usual look, or stepped back under the congestion map. */
+    function applyNeighbourhoodPaint() {
+        if (!map.getLayer("nbh-fill")) {
+            return
+        }
+        const under = showCongestie && !!congestie
+        map.setPaintProperty(
+            "nbh-fill",
+            "fill-opacity",
+            under ? 0 : fadeOutside(NBH_FILL_OPACITY, isDownAsset()),
+        )
+        map.setPaintProperty(
+            "nbh-line",
+            "line-opacity",
+            under
+                ? NBH_LINE_OPACITY_UNDER_CONGESTION
+                : fadeOutside(NBH_LINE_OPACITY, isDownAsset()),
+        )
+        map.setPaintProperty(
+            "nbh-line",
+            "line-width",
+            under ? NBH_LINE_WIDTH_UNDER_CONGESTION : NBH_LINE_WIDTH,
+        )
     }
 
     // Grid outages (Liander iStoringen, PC4, rolling 12 months): choropleth by outage count.
@@ -2844,6 +2966,13 @@
             }
             markNetHit(e)
             onselectnode?.(feature.properties.id)
+            // Under the congestion map a station opens the readout of its own area, which lights up with it.
+            const area = showCongestie
+                ? congestieAreaOf(String(feature.properties.id))
+                : null
+            if (area) {
+                selected = { congestie: area }
+            }
         })
     }
 
@@ -3319,9 +3448,18 @@
     })
     $effect(() => {
         const showCongestieDep = showCongestie,
-            congModeDep = congMode
+            congModeDep = congMode,
+            congLevelDep = congLevel
         if (map && loaded) {
             applyCongestie()
+        }
+    }) // eslint-disable-line no-unused-vars
+    // The chosen area follows the chosen station, and the area readout.
+    $effect(() => {
+        const selectionDep = selection,
+            selectedDep = selected
+        if (map && loaded) {
+            applyCongestieSelection()
         }
     }) // eslint-disable-line no-unused-vars
     $effect(() => {
@@ -3810,6 +3948,17 @@
                         shape: "square",
                         color: "var(--dv-load-over)",
                     },
+                    // The chosen area is outlined in the selection colour, the colour its station takes too.
+                    {
+                        label: t("map.legend.congestionSelected"),
+                        shape: "ring",
+                        color: selColor(),
+                        note: t(
+                            congLevel === "TenneT"
+                                ? "map.legend.congestionLevelTennet"
+                                : "map.legend.congestionLevelRegional",
+                        ),
+                    },
                 ],
             })
         }
@@ -4027,10 +4176,23 @@
                     </button>
                 </div>
                 <span class="text-muted">
-                    {tf("map.readout.supplyArea", {
-                        rnb: congestieProps.rnb || "—",
-                    })}{congestieProps.jaar ? ` · ${congestieProps.jaar}` : ""}
+                    {tf(
+                        congestieProps.niveau === "TenneT"
+                            ? "map.readout.tennetArea"
+                            : "map.readout.supplyArea",
+                        { rnb: congestieProps.rnb || "—" },
+                    )}{congestieProps.jaar ? ` · ${congestieProps.jaar}` : ""}
                 </span>
+                <!-- The grid level, only where the model's own grid node drew the area (map/capacityMap.ts). -->
+                {#if congestieProps.ntype}
+                    <span class="text-muted">
+                        {tf("map.readout.gridLevel", {
+                            level: nodeTypeName(congestieProps.ntype),
+                        })}{congestieProps.kv
+                            ? ` · ${congestieProps.kv} kV`
+                            : ""}
+                    </span>
+                {/if}
                 <span class="flex items-center gap-1.5 text-muted">
                     <span
                         class="lg-dot"
@@ -4077,6 +4239,14 @@
                               : "")
                         : ""}
                 </span>
+                <!-- TenneT publishes per congestion area: every station in it shows that whole area's numbers. -->
+                {#if congestieProps.niveau === "TenneT" && congestieProps.cgeb_af}
+                    <span class="text-faint">
+                        {tf("map.readout.tennetCapacityArea", {
+                            area: congestieProps.cgeb_af,
+                        })}
+                    </span>
+                {/if}
                 <span class="text-faint">{t("map.readout.nbnlSource")}</span>
             {:else if selected.storing}
                 {@const storingProps = selected.storing}

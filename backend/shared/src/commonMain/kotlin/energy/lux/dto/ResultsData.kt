@@ -156,6 +156,8 @@ sealed interface ResultsScope {
      *
      * [carrier] is the carrier of the node's balance: `HEAT` for a heat node, `ELECTRICITY` for every other
      * node. The results column locks its carrier cell to it.
+     *
+     * [operator] and [voltage_kV] come from the national capacity map and are null outside the region model.
      */
     @Serializable
     @SerialName(NODE)
@@ -165,6 +167,8 @@ sealed interface ResultsScope {
         val carrier: String,
         val downstreamGridNodeIds: Array<String>,
         val downstreamGridConnectionIds: Array<String>,
+        val operator: String? = null,
+        val voltage_kV: Double? = null,
     ) : ResultsScope
 
     companion object {

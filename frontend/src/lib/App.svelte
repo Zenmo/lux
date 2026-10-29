@@ -48,6 +48,7 @@
         type ValuesAppliedResponse,
     } from "lux-shared"
     import { client } from "./client.js"
+    import { capacityMapFC } from "./map/capacityMap"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
     import { t, tf, type LabelKey } from "./i18n/labels"
@@ -244,6 +245,8 @@
     // CUSTOM comes from `/asset-data`. The file is deleted, not just unhooked.)
     let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
     let congestie = $state<any>(null) // grid congestion (national capacity map), feeder-area choropleth
+    // A dataset's static file wins; without one, the region model's own grid nodes draw the layer (map/capacityMap.ts).
+    const congestieShown = $derived(congestie ?? capacityMapFC(geo))
     let congMode = $state<"afname" | "opwek">("afname") // offtake | feed-in
     let storingen = $state<any>(null) // grid outages (Liander iStoringen, PC4, rolling 12mo)
     let feeders = $state<any>(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
@@ -252,10 +255,23 @@
     let layerOn = $state<Record<MapLayerId, boolean>>({
         net: true,
         congestion: false,
+        congestionTennet: false,
         chargers: false,
         outages: false,
         feeders: false,
     })
+    // The two congestion levels are one choice: a TenneT area holds several feeding areas, so they never
+    // draw together (mapLayers.ts).
+    const CONGESTION_LEVELS: readonly MapLayerId[] = ["congestion", "congestionTennet"]
+    function toggleMapLayer(id: MapLayerId) {
+        const on = !layerOn[id]
+        if (on && CONGESTION_LEVELS.includes(id)) {
+            for (const other of CONGESTION_LEVELS) {
+                layerOn[other] = false
+            }
+        }
+        layerOn[id] = on
+    }
     let feederLevel = $state<"LV" | "MS" | "HV">("LV") // which level to show
     let catalog = $state<CatalogResponse | null>(null) // slider catalog
     // Which dataset `catalog` was fetched for — `dataset` itself can already have moved on by the time a
@@ -3210,12 +3226,13 @@
         <MapView
             {geo}
             {chargers}
-            {congestie}
+            congestie={congestieShown}
             {storingen}
             {feeders}
             showNet={layerOn.net}
             showChargers={layerOn.chargers}
-            showCongestie={layerOn.congestion}
+            showCongestie={layerOn.congestion || layerOn.congestionTennet}
+            congLevel={layerOn.congestionTennet ? "TenneT" : "RNB"}
             {congMode}
             showStoringen={layerOn.outages}
             showFeeders={layerOn.feeders}
@@ -3262,7 +3279,7 @@
                 {activeOverlayTypes}
                 mapLayers={activeMapLayers}
                 {layerOn}
-                ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
+                ontoggle={toggleMapLayer}
                 bind:congMode
                 {congestionDirection}
                 onselect={selectOverlay}

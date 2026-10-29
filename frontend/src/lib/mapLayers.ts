@@ -13,6 +13,7 @@ import type { LabelKey } from "./i18n/labels"
 export const MAP_LAYER_IDS = [
     "net",
     "congestion",
+    "congestionTennet",
     "chargers",
     "outages",
     "feeders",
@@ -45,10 +46,20 @@ export const MAP_LAYER_REGISTRY: readonly MapLayerDef[] = [
         hasTile: true,
         choice: null,
     },
+    // The congestion map at two grid levels: the regional feeding areas (HS/MS) and the TenneT station areas
+    // (HS/HS). A TenneT area holds several feeding areas, so the two are one choice: switching one on switches
+    // the other off (App). Only the region model has the TenneT level; a project lists it to offer it.
     {
         id: "congestion",
         labelKey: "app.layers.congestion",
         shortLabelKey: "app.layers.congestionShort",
+        hasTile: true,
+        choice: "congestionDirection",
+    },
+    {
+        id: "congestionTennet",
+        labelKey: "app.layers.congestionTennet",
+        shortLabelKey: "app.layers.congestionTennetShort",
         hasTile: true,
         choice: "congestionDirection",
     },

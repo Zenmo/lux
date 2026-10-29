@@ -301,6 +301,28 @@ public class DataReader implements AutoCloseable {
                         .parent_node_id(r.getString("parent_node_id"))
                         .is_capacity_available(r.getBoolean("is_capacity_available"))
                         .capacity_kw(r.getDouble("capacity_kw"))
+                        .service_area_polygon(r.getString("service_area_polygon"))
+                        //Region model only (capaciteitskaart); a project file without these columns reads them as null
+                        .name(r.getString("name"))
+                        .operator(r.getString("operator"))
+                        .province(r.getString("province"))
+                        .forecast_year(r.getIntN("forecast_year"))
+                        .voltage_kv(r.getDoubleN("voltage_kv"))
+                        .capacity_feed_in_kw(r.getDoubleN("capacity_feed_in_kw"))
+                        .required_capacity_delivery_kw(r.getDoubleN("required_capacity_delivery_kw"))
+                        .required_capacity_feed_in_kw(r.getDoubleN("required_capacity_feed_in_kw"))
+                        .unique_requests_delivery(r.getIntN("unique_requests_delivery"))
+                        .unique_requests_feed_in(r.getIntN("unique_requests_feed_in"))
+                        .queue_delivery_kw(r.getDoubleN("queue_delivery_kw"))
+                        .queue_feed_in_kw(r.getDoubleN("queue_feed_in_kw"))
+                        .forecast_capacity_delivery_kw(r.getDoubleN("forecast_capacity_delivery_kw"))
+                        .forecast_capacity_feed_in_kw(r.getDoubleN("forecast_capacity_feed_in_kw"))
+                        .resolved_year_delivery(r.getIntN("resolved_year_delivery"))
+                        .resolved_year_feed_in(r.getIntN("resolved_year_feed_in"))
+                        .congestion_area_delivery(r.getString("congestion_area_delivery"))
+                        .congestion_area_feed_in(r.getString("congestion_area_feed_in"))
+                        .color_code_delivery(r.getIntN("color_code_delivery"))
+                        .color_code_feed_in(r.getIntN("color_code_feed_in"))
                         .build());
             }
         }

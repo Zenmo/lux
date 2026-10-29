@@ -491,6 +491,8 @@ constructor(
                 .filter { it.v_isActive }
                 .mapNotNull { it.p_gridConnectionID }
                 .toTypedArray(),
+            operator = gridNode.p_capacityMapData?.operator(),
+            voltage_kV = gridNode.p_capacityMapData?.voltage_kV(),
         )
         val netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) }
         ResultsDataMapper.toResultsData(
@@ -1066,6 +1068,7 @@ constructor(
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
                         polygon = ring,
+                        capacityMap = capacityMapOf(n),
                     ),
                 )
             }
@@ -1238,6 +1241,28 @@ constructor(
             if (type in ASSET_SHAPES) out.add(obj)
         }
         return out
+    }
+
+    /** The capacity map of a region-model node, with the area it feeds; null for a node of any other project. */
+    private fun capacityMapOf(n: GridNode): GeoCapacityMap? {
+        val c = n.p_capacityMapData ?: return null
+        return GeoCapacityMap(
+            name = c.name(),
+            operator = c.operator(),
+            voltage_kV = c.voltage_kV(),
+            serviceAreaWkt = n.p_serviceAreaGisRegionString?.takeIf { it.isNotBlank() },
+            forecastYear = c.forecastYear(),
+            capacityDelivery_kW = c.capacityDelivery_kW(),
+            capacityFeedIn_kW = c.capacityFeedIn_kW(),
+            requiredCapacityDelivery_kW = c.requiredCapacityDelivery_kW(),
+            requiredCapacityFeedIn_kW = c.requiredCapacityFeedIn_kW(),
+            queueDelivery_kW = c.queueDelivery_kW(),
+            queueFeedIn_kW = c.queueFeedIn_kW(),
+            congestionAreaDelivery = c.congestionAreaDelivery(),
+            congestionAreaFeedIn = c.congestionAreaFeedIn(),
+            colorCodeDelivery = c.colorCodeDelivery(),
+            colorCodeFeedIn = c.colorCodeFeedIn(),
+        )
     }
 
     private fun polygonRing(wkt: String?, type: OL_GISObjectType?): List<List<Double>>? {

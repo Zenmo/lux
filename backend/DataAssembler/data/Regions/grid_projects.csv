@@ -1,0 +1,940 @@
+projectnaam;gebied_id;netbeheerder;jaar;kwartaal;einddatum;project_fase;project_type;beschrijving;tijdschema_beschrijving;start;eind;bron;project_url
+Extra capaciteit op Almelo Mosterdpot;AMLM;Enexis;2029;n.a.;2029;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Almelo Urenco;AMLU;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Aarle Rixtel;ARI;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op knooppunt OS AMSTELVEEN 10-1i;Amstelveen;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS AMSTELVEEN 10-2i;Amstelveen;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op Biesbosch;BBS;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Breda;BD;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Beek;BEEK;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Bargermeer;BGMR;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Blerick;BLER;Enexis;2026;n.a.;2026;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Blerick;BLER;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Blerick;BLER;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Boekend;BOEK;Enexis;2033;n.a.;2033;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Born;BORN;Enexis;2032;n.a.;2032;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Best;BT;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Buggenum;BUGG;Enexis;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Buggenum;BUGG;Enexis;2033;n.a.;2033;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Boxtel;BXT;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op knooppunt OS BIJLMER NOORD 10-1i;Bijlmer Noord 10kV totaal;Liander;2029;3;2029 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BIJLMER NOORD 10-2i;Bijlmer Noord 10kV totaal;Liander;2029;3;2029 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op Californië;CALF;Enexis;2024;n.a.;2024;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Californië;CALF;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Nieuw Transformatorstation - Tholen-Stad;CM00;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Tholen-Stad;CM00;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oosterland;CM00;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oosterland;CM00;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Kortenoord;CM07;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Kortenoord;CM07;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Linschoten;CM09;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Woerden;CM09;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Linschoten;CM09;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Woerden;CM09;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Vleuterweide;CM10;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Vleuterweide;CM10;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oudenrijn;CM10;Stedin;2029;n.a.;2029;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oudenrijn;CM10;Stedin;2030;n.a.;2030;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Bilthoven;CM12;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Bilthoven;CM12;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Bilthoven 2;CM12;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - De Bilt;CM12;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Bilthoven 2;CM12;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - De Bilt;CM12;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - De Bocht;CM13;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - De Bocht;CM13;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Maarssenbroek 2;CM14;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Utrecht Noord;CM14;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Maarssenbroek 2;CM14;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Utrecht Noord;CM14;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Soest 1;CM15;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Soest 1;CM15;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Soest/Baarn;CM15;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Soest/Baarn;CM15;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Baarn 2;CM15;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Baarn 2;CM15;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Zeppelinstraat;CM19/30;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Zeppelinstraat;CM19/30;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Bleiswijk;CM20;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Bleiswijk;CM20;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Leerdam;CM22;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Leerdam;CM22;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformator Plaatsen - Arkel;CM22;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformator Plaatsen - Arkel;CM22;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Gorinchem 2;CM22;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Gorinchem 2;CM22;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Arkel;CM22;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Arkel;CM22;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Nieuwpoort;CM22;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Arkel;CM22;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Gorinchem;CM22;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Nieuwpoort;CM22;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Leerdam;CM22;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Leerdam Oost;CM22;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Vianen 2;CM22;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Vianen;CM22;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Arkel;CM22;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Arkel;CM22;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Gorinchem;CM22;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Leerdam;CM22;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Leerdam Oost;CM22;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Vianen 2;CM22;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Arkel 2;CM22;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Vianen;CM22;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Meerkerk;CM22;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Arkel;CM22;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Arkel 2;CM22;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Meerkerk;CM22;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Sterrenburg;CM29/45;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Sterrenburg;CM29/45;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Stadspolders;CM29/45;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Stadspolders;CM29/45;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Heliotroopring;CM29/64;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Heliotroopring;CM29/64;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Klaaswaal;CM29/64;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oud Beijerland;CM29/64;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Klaaswaal;CM29/64;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oud Beijerland;CM29/64;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Heinenoord;CM29/64;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Klaaswaal;CM29/64;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Klaaswaal;CM29/64;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Sterrenburg;CM29/64;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Heinenoord;CM29/64;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Strijen;CM29/64;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Klaaswaal;CM29/64;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Klaaswaal;CM29/64;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Sterrenburg;CM29/64;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Strijen;CM29/64;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Dordtse Kil;CM29/64;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Dordtse Kil;CM29/64;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Vervangen - Bloemendaal;CM31;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Vervangen - Bloemendaal;CM31;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Reeuwijk;CM31;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Reeuwijk;CM31;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zuidplaspolder;CM32;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zuidplaspolder;CM32;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Aanleggen - Nootdorp 01;CM35/72;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Aanleggen - Nootdorp 01;CM35/72;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Doorn;CM36;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Doorn;CM36;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Doorn 2;CM36;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Doorn 2;CM36;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Driebergen 2;CM37;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Driebergen 2;CM37;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Driebergen;CM37;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Veenendaal 01;CM38;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Veenendaal 01;CM38;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Kromme Rijn;CM39;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Nieuwegein;CM39;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Kromme Rijn;CM39;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Nieuwegein;CM39;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Wijk bij Duurstede 2;CM40;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Wijk bij Duurstede 2;CM40;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Brielle;CM43;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Brielle;CM43;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Rilland;CM44;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Rilland;CM44;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Rilland;CM44;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Rilland;CM44;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Rijnhaven;CM47;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Rijnhaven;CM47;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Krimpen Aan Den IJssel;CM48;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Krimpen Aan Den IJssel;CM48;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Slikkerveer 50;CM48;Stedin;2027;n.a.;2027;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Slikkerveer 50;CM48;Stedin;2027;n.a.;2027;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Nieuw Reijerwaard;CM48;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Nieuw Reijerwaard;CM48;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Langeland;CM48;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Langeland;CM48;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Installatie Uitbreiden, Nieuw transformatorstation - Ridderkerk - Barendrecht;CM48;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Installatie Uitbreiden, Nieuw transformatorstation - Ridderkerk - Barendrecht;CM48;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Ridderkerk 2;CM48;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Capelle Zuid;CM48;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Langeland;CM48;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Ridderkerk 2;CM48;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Capelle Zuid;CM48;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Langeland;CM48;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Den Haag Centrale Hvs-C;CM50;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Den Haag Centrale Hvs-C;CM50;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Den Haag Centrale Hvs-C;CM50;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Den Haag Centrale Hvs-C;CM50;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Escamp;CM53;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Escamp;CM53;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Den Haag - Voorburg;CM55;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Den Haag Oost Hvs-O;CM55;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Den Haag - Voorburg;CM55;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Den Haag Oost Hvs-O;CM55;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Vervangen,Transformatorstation Uitbreiden - Montfoort;CM57;Stedin;2029;n.a.;2029;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Vervangen,Transformatorstation Uitbreiden - Montfoort;CM57;Stedin;2030;n.a.;2030;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Aanleggen - Lopik;CM58;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Aanleggen - Lopik;CM58;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Papendorp;CM59;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Papendorp;CM59;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Vervangen,Transformatorstation Uitbreiden - Utrecht Blauwkapelseweg;CM59;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Vervangen,Transformatorstation Uitbreiden - Utrecht Blauwkapelseweg;CM59;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Utr Merwedekanaal 01 Reus;CM59;Stedin;2029;n.a.;2029;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Utr Merwedekanaal 01 Reus;CM59;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Utrecht Blauwkapelseweg;CM59;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Utrecht Oost;CM59;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Utrecht Blauwkapelseweg;CM59;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Utrecht Oost;CM59;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - De Wetering;CM60;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - De Wetering;CM60;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Utrecht Lage Weide;CM60;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Utrecht Lage Weide;CM60;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Merwedehaven;CM63;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Merwedehaven;CM63;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Driehoek - Sliedrecht;CM63;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Hardinxveld;CM63;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Hardinxveld;CM63;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Kabels Aanleggen - Walburg;CM63;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Driehoek - Sliedrecht;CM63;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Hardinxveld;CM63;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Merwedehaven;CM63;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Hardinxveld;CM63;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Kabels Aanleggen - Walburg;CM63;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Merwedehaven;CM63;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Hendrik-Ido-Ambacht;CM63;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Hendrik-Ido-Ambacht;CM63;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Zwarte Paard;CM66;Stedin;2027;n.a.;2027;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Zwarte Paard;CM66;Stedin;2027;n.a.;2027;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Zwarte Paard;CM66;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Molenlanden;CM66;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Zwarte Paard;CM66;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Molenlanden;CM66;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatoren Vervangen - Terneuzen;CM71;Stedin;2028;n.a.;2028;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatoren Vervangen - Terneuzen;CM71;Stedin;2028;n.a.;2028;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zierikzee;CM73;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Serooskerke-Schouwen;CM73;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Zierikzee;CM73;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zierikzee;CM73;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Serooskerke-Schouwen;CM73;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Zierikzee;CM73;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Merwedeweg;CM74;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Merwedeweg;CM74;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Europoort;CM74;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Europoort;CM74;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Spijkenisse - Halfweg;CM76;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Spijkenisse - Halfweg;CM76;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Geervliet;CM76;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Geervliet;CM76;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Botlek;CM77;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Botlek;CM77;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Botlek 2;CM77;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Botlek;CM77;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Botlek;CM77;Stedin;2035;n.a.;2035;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Botlek 2;CM77;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformator Plaatsen, Aanpassingen Storingsreserve - Kruiningen;CM80;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformator Plaatsen, Aanpassingen Storingsreserve - Kruiningen;CM80;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Kruiningen;CM80;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Kruiningen;CM80;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Hellevoetsluis 2;CM84;Stedin;2029;n.a.;2029;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Hellevoetsluis 2;CM84;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Arkel 150 kV realiseren tijdelijk station;Crayestein;TenneT;2027;n.a.;2027;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Arkel 150 kV realiseren station en 2 circuits;Crayestein;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Crayestein 380 kV plaatsen 4e transformator;Crayestein;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Extra capaciteit op Dinteloord;DTO;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Deventer Bergweide;DVTB;Enexis;2029;n.a.;2029;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Deventer Platvoet;DVTP;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Musselkanaal 380/110 kV realiseren station;Drenthe;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Musselkanaal 110 kV inlussen station;Drenthe;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Zeyerveen 220 kV plaatsen en vervangen transformatoren;Drenthe;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Deelnet Emmen;Drenthe;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Veenoord Boerdijk 110 kV realiseren station;Drenthe;TenneT;2033;4;2033 - Q4;inProgress;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Bargermeer-Meeden 110 kV verzwaren verbinding;Drenthe;TenneT;2034;4;2034 - Q4;inProgress;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Veenoord Boerdijk 380 kV realiseren station;Drenthe;TenneT;2034;4;2034 - Q4;inProgress;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Drents Overijsselse Netversterking 110 kV;Drenthe;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Drents Overijsselse Netversterking 380 en 220 kV;Drenthe;TenneT;2036;4;2036 - Q4;inProgress;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Extra capaciteit op Eemshaven-Midden 20 kV;EHAVM;Enexis;2022;n.a.;2022;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eindhoven Noord;EHVN;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eindhoven Oost;EHVO;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eindhoven Oost;EHVO;Enexis;2099;n.a.;2099;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eindhoven West;EHVW;Enexis;2027;n.a.;2027;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eindhoven West;EHVW;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eindhoven Zuid;EHVZ;Enexis;2030;n.a.;2030;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Emmen Weerdinge;EMW;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Eerde;ERD;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Enschede Marssteden;ESDM;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Enschede Vechtstraat;ESDV;Enexis;2028;n.a.;2028;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Enschede Wesselbrink;ESDW;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Etten Leur;ETN;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Eemshaven Oostpolderweg 380/110 kV realiseren station;Eemshaven Midden;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Deelnet Enschede;Enschede;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Lelystad 380 kV verzwaren 380/150 kV netwerk;Flevopolder, Utrecht en Gelderland;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Oudenrijn 150 kV vervangen station;Flevopolder, Utrecht en Gelderland;TenneT;2030;4;2030 - Q4;scheduled;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Oudenrijn 150 kV vervangen station;Flevopolder, Utrecht en Gelderland;TenneT;2030;4;2030 - Q4;scheduled;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Zevenaar 150 kV inlussen Nijmegen-Langerak;Flevopolder, Utrecht en Gelderland;TenneT;2030;4;2030 - Q4;scheduled;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Lelystad 150 kV verzwaren 380/150 kV netwerk;Flevopolder, Utrecht en Gelderland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Zutphen-Lochem 150 kV verzwaren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2031;4;2031 - Q4;approved;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Amersfoort Noord 150 kV realiseren station;Flevopolder, Utrecht en Gelderland;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Dodewaard-Druten 150 kV realiseren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2034;4;2034 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Druten-Dodewaard-Zaltbommel-Tiel 150 kV verzwaren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2034;4;2034 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Breukelen Kortrijk 150 kV verzwaren 380/150 kV netwerk;Flevopolder, Utrecht en Gelderland;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Breukelen Kortrijk 380 kV verzwaren station;Flevopolder, Utrecht en Gelderland;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Utrecht Noord 150 kV realiseren station;Flevopolder, Utrecht en Gelderland;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Bilthoven 150 kV realiseren station;Flevopolder, Utrecht en Gelderland;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Dodewaard-Ede 150 kV verzwaren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Eerbeek 150 kV vervangen station;Flevopolder, Utrecht en Gelderland;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Ulft 150 kV vervangen station;Flevopolder, Utrecht en Gelderland;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Woudhuis-Eerbeek 150 kV realiseren 3e circuit;Flevopolder, Utrecht en Gelderland;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Dodewaard 150 kV verzwaren 380/150 kV netwerk;Flevopolder, Utrecht en Gelderland;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Dodewaard 380 kV verzwaren netwerk;Flevopolder, Utrecht en Gelderland;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Kromme Rijn 150 kV realiseren station;Flevopolder, Utrecht en Gelderland;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Kromme Rijn-Bilthoven 150 kV realiseren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Nijmegen-Dodewaard 150 kV verzwaren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Doetinchem 380 kV verzwaren 380/150 kV netwerk;Flevopolder, Utrecht en Gelderland;TenneT;2038;4;2038 - Q4;scheduled;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Langerak-Zutphen 150 kV verzwaren verbinding;Flevopolder, Utrecht en Gelderland;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Netversterking Rivierenland 380 kV;Flevopolder, Utrecht en Gelderland;TenneT;2039;4;2039 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2039-12-31;Investeringsplan;n.a.
+Almere 380 kV realiseren station;Flevopolder, Utrecht en Gelderland;TenneT;2041;4;2041 - Q4;approved;n.a.;n.a.;n.a.;2038-01-01 00:00:00;2041-12-31;Investeringsplan;n.a.
+Almere Oost 150 kV realiseren station;Flevopolder, Utrecht en Gelderland;TenneT;2041;4;2041 - Q4;approved;n.a.;n.a.;n.a.;2038-01-01 00:00:00;2041-12-31;Investeringsplan;n.a.
+Zeewolde-Almere 150 kV realiseren 3e en 4e circuit;Flevopolder, Utrecht en Gelderland;TenneT;2041;4;2041 - Q4;approved;n.a.;n.a.;n.a.;2038-01-01 00:00:00;2041-12-31;Investeringsplan;n.a.
+Netversterking Friesland 110 kV;Friesland;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Bolsward 110 kV realiseren station en verbinding;Friesland;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Boksumerdyk 110 kV realiseren station;Friesland;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Oostelijk Friesland verzwaren netwerk;Friesland;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Westring Friesland verzwaring 110 kV-net;Friesland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Extra capaciteit op Gasselte Kraanlanden;GLTK;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Groningen Bloemsingel;GNBS;Enexis;2024;n.a.;2024;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Groningen Hunze;GNHU;Enexis;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Geertruidenberg;GT;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Farmsum Oosterlaan 220/110 kV realiseren station;Groningen 220/20;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Eemshaven Oostpolderweg 380/110 kV realiseren station;Groningen 220/20;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Meeden-2 110 kV realiseren station;Groningen 220/20;TenneT;2039;4;2039 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2039-12-31;Investeringsplan;n.a.
+Musselkanaal 380/110 kV realiseren station;Groningen Oost;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Musselkanaal 110 kV inlussen station;Groningen Oost;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Meeden-Winschoten 110 kV realiseren verbinding;Groningen Oost;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Gasselte Kraanlanden-Veendam 110 kV spoel en coating;Groningen West;TenneT;2030;4;2030 - Q4;approved;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Vierverlaten-Groningen Meerstad realiseren 110 kV verbindingen;Groningen West;TenneT;2033;4;2033 - Q4;inProgress;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Gasselte Kraanlanden-Veendam-Meeden 110 kV verzwaren verbinding;Groningen West;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Vierverlaten 380/110 kV realiseren station;Groningen West;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Extra capaciteit op Haaksbergen;HBG;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Hardenberg;HDB;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Heer;HEER;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Helden;HELD;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Hengelo Bolderhoek;HGLB;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Hengelo Weideweg;HGLW;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Hoogeveen;HGV;Enexis;2022;n.a.;2022;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Hoogeveen;HGV;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Nieuw HS/MS-station stichten Opwek en Afname;HGV;Rendo;n.a.;n.a.;2028-afname 2030-opwek;n.a.;n.a.;Update laatste inzichten;n.a.;n.a.;n.a.;n.a.;n.a.
+Extra capaciteit op Helmond Oost;HMO;Enexis;2032;n.a.;2032;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Helmond Zuid;HMZ;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Haps;HPS;Enexis;2029;n.a.;2029;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Hapert;HPT;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Horst;HRST;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op 's-Hertogenbosch Noord;HTN;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op 's-Hertogenbosch West;HTW;Enexis;2032;n.a.;2032;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Europoort 150 kV verzwaren station;Haven van Rotterdam;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Merwedeweg 150 kV realiseren station;Haven van Rotterdam;TenneT;2027;n.a.;2027;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Merwedeweg 150 kV verbindingen;Haven van Rotterdam;TenneT;2027;n.a.;2027;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Simonshaven 380 kV verzwaren station;Haven van Rotterdam;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Hoeksche Waard 150 kV aansluiten Stedin;Haven van Rotterdam;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Theemsweg 150 kV heraansluiten Tinte en Merseyweg;Haven van Rotterdam;TenneT;2034;4;2034 - Q4;approved;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Europoort 380 kV realiseren station;Haven van Rotterdam;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Netversterking Simonshaven 380 kV;Haven van Rotterdam;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Hengelo 380 kV plaatsen 4e transformator;Hengelo;TenneT;2027;n.a.;2027;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Almelo 380/110 kV realiseren station;Hengelo;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Hengelo 380 kV - Hengelo Oele 110 kV vervangen stations;Hengelo;TenneT;2039;4;2039 - Q4;scheduled;n.a.;n.a.;n.a.;2036-01-01 00:00:00;2039-12-31;Investeringsplan;n.a.
+Extra capaciteit op IJsselmuiden;ISM;Enexis;2029;n.a.;2029;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Kampen;KP;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Kropswolde;KWD;Enexis;2030;n.a.;2030;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Klazienaveen ZWET;KZVZ;Enexis;2029;n.a.;2029;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Limmel;LIMM;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Lutterade;LUTT;Enexis;2027;n.a.;2027;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 10-1i;Lemmer 10kV;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 10-1i;Lemmer 10kV;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 10-1i;Lemmer 10kV;Liander;2033;2;2033 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 10-2i;Lemmer 10kV;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 10-2i;Lemmer 10kV;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Born-Graetheide 150 kV realiseren circuit en vervangen GIS;Limburg;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Lutterade-Born-Maasbracht 150 kV verzwaren verbinding;Limburg;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Boxmeer-Venray 150 kV verzwaren verbinding;Limburg;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Boxmeer 150 kV uitbreiden rail;Limburg;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Boxmeer 380 kV realiseren station;Limburg;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Maasbracht 380 kV vervangen station;Limburg;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Einighausen 380 kV realiseren station;Limburg;TenneT;2034;4;2034 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Buggenum-Kelpen-Nederweert 150 kV verzwaren verbinding;Limburg;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Boekend-Blerick 150 kV verzwaren verbinding;Limburg;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Buggenum-Blerick 150 kV verzwaren verbinding;Limburg;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Extra capaciteit op Marsdijk;MAK;Enexis;2030;n.a.;2030;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Moerdijk;MDK;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Moerdijk;MDK;Enexis;2032;n.a.;2032;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Meppel;MP;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Maasbracht;MSBT;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Musselkanaal-Zandberg;MSKZ;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Maarheeze;MZ;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Amaliahaven 380 kV realiseren station;Maasvlakte;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Extra capaciteit op Nederweert;NEDW;Enexis;2032;n.a.;2032;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Nederweert;NEDW;Enexis;2099;n.a.;2099;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Nijverdal;NVD;Enexis;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Best-Tilburg Noord 150 kV verzwaren verbinding;Noord-Brabant;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Tilburg Noord-Best 150 kV aanpassingen stations;Noord-Brabant;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Geertruidenberg 380 kV plaatsen transformator;Noord-Brabant;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Hapert 150 kV vervangen station;Noord-Brabant;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Tilburg 380 kV realiseren station;Noord-Brabant;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Waalwijk 150 kV plaatsen dwarsregeltransformatoren;Noord-Brabant;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Woensdrecht-Bergen op Zoom 150 kV realiseren kabelvelden;Noord-Brabant;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Woensdrecht-Bergen op Zoom 150 kV verzwaren verbinding;Noord-Brabant;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Halsteren 380 kV realiseren station;Noord-Brabant;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Maarheeze-Eindhoven Oost 150 kV verzwaren verbinding;Noord-Brabant;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Eindhoven Zuid-Hapert 150 kV verzwaren verbinding;Noord-Brabant;TenneT;2034;4;2034 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Oirschot 150 kV realiseren station;Noord-Brabant;TenneT;2034;4;2034 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Tilburg 380 kV plaatsen 4e transformator;Noord-Brabant;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Port of Moerdijk 150 kV realiseren station;Noord-Brabant;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Port of Moerdijk 380 kV realiseren station;Noord-Brabant;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Wijchen 380 kV realiseren station;Noord-Brabant;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Wijchen-Oss 150 kV realiseren verbinding;Noord-Brabant;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Woensdrecht-Halsteren-Dinteloord 150 kV realiseren verbinding;Noord-Brabant;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Beverwijk 380 kV plaatsen 3e transformator;Noord-Holland;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Rozenburg Zuid 150 kV realiseren station;Noord-Holland;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Velsen-Beverwijk-Oterleek 150 kV verzwaren verbinding;Noord-Holland;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Vijfhuizen-Nieuwe Meer-Rozenburg Zuid 150 kV realiseren verbinding;Noord-Holland;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Middenmeer-de Weel 150 kV realiseren verbinding;Noord-Holland;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Vijfhuizen 380 kV plaatsen 4e transformator;Noord-Holland;TenneT;2027;n.a.;2027;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Oostzaan 150 kV realiseren station;Noord-Holland;TenneT;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Oostzaan-Noord Klaprozenweg 150 kV realiseren verbinding;Noord-Holland;TenneT;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Amsterdam Hemweg 150 kV vervangen station;Noord-Holland;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Nieuwe Meer 150 kV uitbreiden station;Noord-Holland;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Oostzaan 380 kV plaatsen transformator;Noord-Holland;TenneT;2030;4;2030 - Q4;scheduled;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Amstelveen 150 kV vervangen station;Noord-Holland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Amsterdam Sloterdijk 150 kV realiseren station;Noord-Holland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Haarlem Hofmanweg 150 kV realiseren station;Noord-Holland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Haarlem Hofmanweg-Waarderpolder 150 kV realiseren verbindingen;Noord-Holland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Amstelveen Zuid 150 kV realiseren station;Noord-Holland;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Amstelveen-Amstelveen Zuid 150 kV realiseren verbinding;Noord-Holland;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Diemen-Zeeburgereiland 150 kV realiseren verbinding;Noord-Holland;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Beverwijk 380 kV plaatsen 4e transformator;Noord-Holland;TenneT;2034;4;2034 - Q4;approved;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+A9-Zuid 380/150 kV realiseren station;Noord-Holland;TenneT;2035;4;2035 - Q4;scheduled;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Diemen-'s Graveland 150 kV realiseren 3e circuit;Noord-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Amsterdam Westpoort 150 kV realiseren station;Noord-Holland;TenneT;2036;4;2036 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Amsterdam Zuidoost 150 kV realiseren station;Noord-Holland;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Amsterdam Zuidoost 380 kV realiseren station;Noord-Holland;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Amsterdam Zuidoost verzwaren 150 kV netwerk;Noord-Holland;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Bijlmer Oost 150 kV realiseren station;Noord-Holland;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Noord-Holland Noord 380 kV realiseren stations en verbinding;Noord-Holland;TenneT;2038;4;2038 - Q4;scheduled;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Beverwijk 380 kV plaatsen 3e transformator;Noord-Holland Noord;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Velsen-Beverwijk-Oterleek 150 kV verzwaren verbinding;Noord-Holland Noord;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Middenmeer-de Weel 150 kV realiseren verbinding;Noord-Holland Noord;TenneT;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Beverwijk 380 kV plaatsen 4e transformator;Noord-Holland Noord;TenneT;2034;4;2034 - Q4;approved;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Noord-Holland Noord 380 kV realiseren stations en verbinding;Noord-Holland Noord;TenneT;2038;4;2038 - Q4;scheduled;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Zevenhuizen en Bleiswijk 150 kV realiseren stations;Noordelijk Zuid-Holland;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Hazerswoude-Rijndijk 150 kV inlussen Zoetermeer-Alphen;Noordelijk Zuid-Holland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Hazerswoude-Rijndijk 150 kV realiseren station;Noordelijk Zuid-Holland;TenneT;2031;4;2031 - Q4;scheduled;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Ridderkerk 150 kV realiseren station;Noordelijk Zuid-Holland;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Krimpen a/d IJssel 380 kV plaatsen 4e transformator;Noordelijk Zuid-Holland;TenneT;2034;4;2034 - Q4;approved;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+'s Gravenhage 150 kV verzwaren station en netwerk;Noordelijk Zuid-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Bleiswijk 380 kV plaatsen 4e transformator;Noordelijk Zuid-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Leiden-Hazerswoude-Rijndijk 150 kV realiseren 3e circuit;Noordelijk Zuid-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Netversterking regio Haaglanden;Noordelijk Zuid-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Wateringen 380 kV plaatsen 4e transformator;Noordelijk Zuid-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Zevenhuizen-Gouda 150 kV realiseren verbinding;Noordelijk Zuid-Holland;TenneT;2035;4;2035 - Q4;approved;n.a.;n.a.;n.a.;2032-01-01 00:00:00;2035-12-31;Investeringsplan;n.a.
+Luttelgeest en Emmeloord 110 kV uitbreiden rails;Noordoostpolder;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Luttelgeest-Emmeloord 110 kV verzwaren verbinding;Noordoostpolder;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Ens 380 kV plaatsen transformator 380/110 kV;Noordoostpolder;TenneT;2033;4;2033 - Q4;scheduled;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Extra capaciteit op Oldenzaal;ODZ;Enexis;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Oldenzaal;ODZ;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Ommen Dante;OMD;Enexis;2018;n.a.;2018;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Ommen Dante;OMD;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Oss;OS;Enexis;2030;n.a.;2030;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op knooppunt OS 'S-GRAVELAND 10-1i;OS 'S-GRAVELAND 10-1i;Liander;2029;3;2029 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS 'S-GRAVELAND 10-1i;OS 'S-GRAVELAND 10-1i;Liander;2029;3;2029 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS AALSMEER BLOEMENVEILING 10-1i;OS AALSMEER BLOEMENVEILING 10-1i;Liander;2034;2;2034 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS AALSMEER BLOEMENVEILING 10-3i;OS AALSMEER BLOEMENVEILING 10-1i;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OTERLEEK 50-1i;OS ALKMAAR 10-1i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OTERLEEK 50-1i;OS ALKMAAR 10-1i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALKMAAR 10-1i;OS ALKMAAR 10-1i;Liander;2035;2;2035 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALKMAAR 10-1i;OS ALKMAAR 10-1i;Liander;2035;2;2035 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALMERE 10-1i;OS ALMERE 10-1i;Liander;2030;3;2030 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN CENTRUM 10-1i;OS ALPHEN CENTRUM 10-1i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN CENTRUM 10-1i;OS ALPHEN CENTRUM 10-1i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN CENTRUM 10-1i;OS ALPHEN CENTRUM 10-1i;Liander;2029;4;2029 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN CENTRUM 10-2i;OS ALPHEN CENTRUM 10-2i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN CENTRUM 10-2i;OS ALPHEN CENTRUM 10-2i;Liander;2029;4;2029 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN CENTRUM 10-2i;OS ALPHEN CENTRUM 10-2i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN WEST 10-1i;OS ALPHEN WEST 10-1i;Liander;2028;1;2028 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ALPHEN WEST 10-1i;OS ALPHEN WEST 10-1i;Liander;2028;1;2028 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ANNA PAULOWNA 10-2i;OS ANNA PAULOWNA 10-2i;Liander;2032;2;2032 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ANNA PAULOWNA 10-2i;OS ANNA PAULOWNA 10-2i;Liander;2032;2;2032 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS APELDOORN 10-2i;OS APELDOORN 10-2i;Liander;2036;4;2036 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ARNHEM 10-1i;OS ARNHEM 10-1i;Liander;2035;1;2035 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BASISWEG 10-1i;OS BASISWEG 10-1i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BASISWEG 10-2i;OS BASISWEG 10-2i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BERGUM CENTRALE 10-2i;OS BERGUM CENTRALE 10-2i;Liander;2028;3;2028 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BERGUM CENTRALE 10-2i;OS BERGUM CENTRALE 10-2i;Liander;2028;3;2028 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BERGUM CENTRALE 10-2i;OS BERGUM CENTRALE 10-2i;Liander;2028;3;2028 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BERGUM CENTRALE 10-2i;OS BERGUM CENTRALE 10-2i;Liander;2028;3;2028 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BEVERWIJK 50-1i;OS BEVERWIJK 50-1i;Liander;2030;2;2030 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BIJLMER NOORD 20-4i;OS BIJLMER NOORD 20-4i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS BORCULO 20-3i;OS BORCULO 20-3i;Liander;2036;1;2036 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS 'S-GRAVELAND 50-2i;OS CRAILO 10-1i;Liander;2030;2;2030 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-1i;OS CULEMBORG 10-1i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-1i;OS CULEMBORG 10-1i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-1i;OS CULEMBORG 10-1i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 50-1i;OS CULEMBORG 10-1i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 50-1i;OS CULEMBORG 10-1i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 50-2i;OS CULEMBORG 10-1i;Liander;2036;2;2036 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 50-2i;OS CULEMBORG 10-1i;Liander;2036;2;2036 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-2i;OS CULEMBORG 10-2i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-2i;OS CULEMBORG 10-2i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-9i;OS CULEMBORG 10-9i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS CULEMBORG 10-9i;OS CULEMBORG 10-9i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DALE 10-1i;OS DALE 10-1i;Liander;2033;3;2033 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DALE 10-1i;OS DALE 10-1i;Liander;2033;3;2033 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DE VAART 10-1i;OS DE VAART 10-1i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DE VAART 10-3i;OS DE VAART 10-3i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DE WEEL 20-1i;OS DE WEEL 20-1i;Liander;2026;4;2026 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ANNA PAULOWNA 50-3i;OS DEN HELDER DE SCHOOTEN 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ANNA PAULOWNA 50-3i;OS DEN HELDER DE SCHOOTEN 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ANNA PAULOWNA 50-3i;OS DEN HELDER DE SCHOOTEN 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ANNA PAULOWNA 50-3i;OS DEN HELDER DE SCHOOTEN 10-2i;Liander;2032;4;2032 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DEN HELDER VOGELWIJK 10-1i;OS DEN HELDER VOGELWIJK 10-1i;Liander;2032;1;2032 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-1i;OS DODEWAARD 10-1i;Liander;2033;3;2033 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-1i;OS DODEWAARD 10-1i;Liander;2033;3;2033 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-1i;OS DODEWAARD 10-1i;Liander;2033;3;2033 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-3i;OS DODEWAARD 10-3i;Liander;2033;3;2033 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-3i;OS DODEWAARD 10-3i;Liander;2033;3;2033 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-3i;OS DODEWAARD 10-3i;Liander;2033;3;2033 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DODEWAARD 10-3i;OS DODEWAARD 10-3i;Liander;2033;3;2033 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOETINCHEM 10-5i;OS DOETINCHEM 150kV TenneT;Liander;2026;3;2026 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOKKUM 10-1i;OS DOKKUM 10-1i;Liander;2031;3;2031 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOKKUM 10-1i;OS DOKKUM 10-1i;Liander;2031;3;2031 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOKKUM 10-1i;OS DOKKUM 10-1i;Liander;2031;3;2031 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOKKUM 10-1i;OS DOKKUM 10-1i;Liander;2031;3;2031 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOKKUM 20kV 20-1i;OS DOKKUM 20kV 20-1i;Liander;2031;3;2031 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DOKKUM 20kV 20-1i;OS DOKKUM 20kV 20-1i;Liander;2031;3;2031 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DRACHTEN 10-1i;OS DRACHTEN 10-1i;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DRACHTEN 10-1i;OS DRACHTEN 10-1i;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DRACHTEN 10-2i;OS DRACHTEN 10-2i;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DRUTEN 10-1i;OS DRUTEN 10-1i;Liander;2027;4;2027 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS DUKENBURG 10-1i;OS DUKENBURG 10-1i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EDAM 10-1i;OS EDAM 10-1i;Liander;2030;1;2030 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EDAM 10-1i;OS EDAM 10-1i;Liander;2030;1;2030 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EDAM 10-1i;OS EDAM 10-1i;Liander;2030;1;2030 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EDAM 10-2i;OS EDAM 10-2i;Liander;2026;2;2026 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EDAM 10-2i;OS EDAM 10-2i;Liander;2026;2;2026 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EDAM 10-2i;OS EDAM 10-2i;Liander;2026;2;2026 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EMMELOORD 10-1i;OS EMMELOORD 10-1i;Liander;2031;2;2031 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EMMELOORD 10-1i;OS EMMELOORD 10-1i;Liander;2031;2;2031 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EMMELOORD 10-1i;OS EMMELOORD 10-1i;Liander;2031;2;2031 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EMMELOORD 10-1i;OS EMMELOORD 10-1i;Liander;2031;2;2031 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EMMELOORD 20-5i;OS EMMELOORD 20-5i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS EMMELOORD 20-5i;OS EMMELOORD 20-5i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ENKHUIZEN 50-1i;OS ENKHUIZEN 10-1i;Liander;2030;4;2030 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ENKHUIZEN 50-1i;OS ENKHUIZEN 10-1i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ENKHUIZEN 10-1i;OS ENKHUIZEN 10-1i;Liander;2034;1;2034 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ENKHUIZEN 10-1i;OS ENKHUIZEN 10-1i;Liander;2034;1;2034 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS FRANKENENG 10-1i;OS FRANKENENG 10-1i;Liander;2029;1;2029 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS GORREDIJK 10-1i;OS GORREDIJK 20-2i;Liander;2027;4;2027 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS GORREDIJK 10-1i;OS GORREDIJK 20-2i;Liander;2027;4;2027 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS GORREDIJK 10-1i;OS GORREDIJK 20-2i;Liander;2027;4;2027 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS GORREDIJK 10-1i;OS GORREDIJK 20-2i;Liander;2027;4;2027 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HAARLEMMERMEER 10-1i;OS HAARLEMMERMEER 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HAARLEMMERMEER 20-2i;OS HAARLEMMERMEER 20-2i;Liander;2026;1;2026 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HARSELAAR 20-3i;OS HARSELAAR 20-3i;Liander;2029;3;2029 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HATTEM 10-1i;OS HATTEM 10-1i;Liander;2028;3;2028 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HATTEM 10-1i;OS HATTEM 10-1i;Liander;2028;3;2028 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HERBAYUM 10-1i;OS HERBAYUM 10-1i;Liander;2032;3;2032 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HERBAYUM 10-1i;OS HERBAYUM 10-1i;Liander;2032;3;2032 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HERBAYUM 10-2i;OS HERBAYUM 10-2i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HERBAYUM 20KV 20-1i;OS HERBAYUM 20KV 20-1i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HILLEGOM 10-1i;OS HILLEGOM 10-1i;Liander;2031;4;2031 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SASSENHEIM 50-2i;OS HILLEGOM 10-1i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HILVERSUM JONKERWEG 10-1i;OS HILVERSUM JONKERWEG 10-1i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HILVERSUM JONKERWEG 50-1i;OS HILVERSUM JONKERWEG 10-1i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HILVERSUM NOORDER BEGRAAFPLAATS 50-1i;OS HILVERSUM RAAFSTRAAT 10-1i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HILVERSUM RAAFSTRAAT 50-1i;OS HILVERSUM RAAFSTRAAT 10-1i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOOFDDORP 10-1i;OS HOOFDDORP 10-1i;Liander;2038;1;2038 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOOFDDORP 10-1i;OS HOOFDDORP 10-1i;Liander;2038;1;2038 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOOFDDORP 10-1i;OS HOOFDDORP 10-1i;Liander;2038;1;2038 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOOFDDORP 10-2i;OS HOOFDDORP 10-2i;Liander;2038;1;2038 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOOFDDORP 10-2i;OS HOOFDDORP 10-2i;Liander;2038;1;2038 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOOFDDORP 10-2i;OS HOOFDDORP 10-2i;Liander;2038;1;2038 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOORN GELDELOZEWEG 10-1i;OS HOORN GELDELOZEWEG 50-1i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOORN GELDELOZEWEG 10-2i;OS HOORN GELDELOZEWEG 50-1i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOORN HOLENWEG 10-1i;OS HOORN HOLENWEG 10-1i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HOORN HOLENWEG 10-2i;OS HOORN HOLENWEG 10-2i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HUIZEN 10-1i;OS HUIZEN 10-1i;Liander;2031;1;2031 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HEILOO 50-1i;OS Heiloo 10-1i + 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS IJPOLDER 10-4i;OS IJPOLDER 10-4i;Liander;2027;1;2027 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS KATTENBERG (D 219) 50-1i;OS KATTENBERG (D 219) 10-1i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS KATWIJK 10-2i;OS KATWIJK 10-2i;Liander;2031;1;2031 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS KATWIJK 10-2i;OS KATWIJK 10-2i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS KROMMENIE 10-1i;OS KROMMENIE 50-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS KROMMENIE 10-2i;OS KROMMENIE 50-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEEUWARDEN 10-1i;OS LEEUWARDEN 10-1i;Liander;2027;4;2027 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEEUWARDEN 10-1i;OS LEEUWARDEN 10-1i;Liander;2027;4;2027 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEEUWARDEN 10-4i;OS LEEUWARDEN 10-4i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDEN NOORD 10-1i;OS LEIDEN NOORD 10-1i;Liander;2035;4;2035 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDEN ZUID WEST 10-2i;OS LEIDEN ZUID WEST 10-1i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDEN ZUID WEST 10-2i;OS LEIDEN ZUID WEST 10-1i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDEN ZUID WEST 10-3i;OS LEIDEN ZUID WEST 10-1i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDEN ZUID WEST 10-1i;OS LEIDEN ZUID WEST 10-1i;Liander;2033;1;2033 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDEN ZUID WEST 10-1i;OS LEIDEN ZUID WEST 10-1i;Liander;2033;1;2033 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDERDORP 10-1i;OS LEIDERDORP 10-1i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEIDERDORP 10-1i;OS LEIDERDORP 10-1i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 20-4i;OS LEMMER 20-4i;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LEMMER 20-4i;OS LEMMER 20-4i;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LOCHEM 10-1i;OS LOCHEM 10-1i;Liander;2028;4;2028 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LOCHEM 10-1i;OS LOCHEM 10-1i;Liander;2028;4;2028 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS LUTTELGEEST 20-1i;OS LUTTELGEEST 20-1i;Liander;2031;2;2031 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL 10-1i;OS MARNEZIJL 20-3i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL 10-1i;OS MARNEZIJL 20-3i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL 10-1i;OS MARNEZIJL 20-3i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL 10-1i;OS MARNEZIJL 20-3i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL SUB 10-1i;OS MARNEZIJL 20-3i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL SUB 10-1i;OS MARNEZIJL 20-3i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MARNEZIJL SUB 10-1i;OS MARNEZIJL 20-3i;Liander;2029;4;2029 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS MEDEMBLIK 10-2i;OS MEDEMBLIK 10-2i;Liander;2027;1;2027 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NIEUW VENNEP 10-1i;OS NIEUW VENNEP 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NIEUW VENNEP 50-1i;OS NIEUW VENNEP 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NIEUWE MEER 10-1i;OS NIEUWE MEER 10-1i;Liander;2027;4;2027 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS HARDERWIJK 50-1i;OS NIJKERK 10-1i;Liander;2030;4;2030 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NIJKERK 50-1i;OS NIJKERK 10-1i;Liander;2030;4;2030 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NIJKERK 10-2i;OS NIJKERK 10-2i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NOORD PAPAVERWEG 10-1i;OS NOORD PAPAVERWEG 10-1i;Liander;2027;2;2027 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NOORDWIJK 10-1i;OS NOORDWIJK 10-1i;Liander;2031;4;2031 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-1i;OS NUNSPEET 10-1i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-1i;OS NUNSPEET 10-1i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-1i;OS NUNSPEET 10-1i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-2i;OS NUNSPEET 10-2i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-2i;OS NUNSPEET 10-2i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-2i;OS NUNSPEET 10-2i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS NUNSPEET 10-2i;OS NUNSPEET 10-2i;Liander;2029;2;2029 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt RS BEMMEL 10-2i;OS OOSTERHOUT 20-1i;Liander;2026;4;2026 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt RS BEMMEL 10-1i;OS OOSTERHOUT 20-1i;Liander;2027;1;2027 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OOSTERHOUT 20-1i;OS OOSTERHOUT 20-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OOSTERHOUT 20-1i;OS OOSTERHOUT 20-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt RS BEMMEL 20-3i;OS OOSTERHOUT 20-1i;Liander;2032;4;2032 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OOSTERWOLDE 10-1i;OS OOSTERWOLDE 10-1i;Liander;2033;4;2033 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OOSTERWOLDE 10-1i;OS OOSTERWOLDE 10-1i;Liander;2033;4;2033 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OOSTERWOLDE 10-2i;OS OOSTERWOLDE 10-1i;Liander;2033;4;2033 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OOSTERWOLDE 10-2i;OS OOSTERWOLDE 10-1i;Liander;2033;4;2033 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OTERLEEK 10-2i;OS OTERLEEK 10-2i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OTERLEEK 10-2i;OS OTERLEEK 10-2i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OTERLEEK 10-4i;OS OTERLEEK 10-4i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OTERLEEK 10-4i;OS OTERLEEK 10-4i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDEHASKE 10-1i;OS OUDEHASKE 10-1i;Liander;2027;3;2027 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDEHASKE 10-1i;OS OUDEHASKE 10-1i;Liander;2027;3;2027 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDEHASKE 10-2i;OS OUDEHASKE 10-2i;Liander;2027;3;2027 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 10-1i;OS OUDORP 10-1i;Liander;2033;2;2033 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 10-1i;OS OUDORP 10-1i;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 50-1i;OS OUDORP 10-1i;Liander;2033;2;2033 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 50-1i;OS OUDORP 10-1i;Liander;2033;2;2033 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 50-1i;OS OUDORP 10-1i;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 50-1i;OS OUDORP 10-1i;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 10-2i;OS OUDORP 10-2i;Liander;2033;2;2033 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OUDORP 10-2i;OS OUDORP 10-2i;Liander;2033;2;2033 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS OVERVEEN 10-2i;OS OVERVEEN 10-2i;Liander;2028;1;2028 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS PRESIKHAAF 10-2i;OS PRESIKHAAF 10-2i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS PURMEREND KWADIJKERKOOGWEG 10-1i;OS PURMEREND KWADIJKERKOOGWEG 50-1i;Liander;2026;2;2026 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS PURMEREND KWADIJKERKOOGWEG 10-2i;OS PURMEREND KWADIJKERKOOGWEG 50-1i;Liander;2026;3;2026 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS PURMEREND SCHAEPMANSTRAAT 10-1i;OS PURMEREND SCHAEPMANSTRAAT 50-1i;Liander;2028;2;2028 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS PURMEREND SCHAEPMANSTRAAT 10-2i;OS PURMEREND SCHAEPMANSTRAAT 50-1i;Liander;2028;2;2028 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS PURMEREND SCHAEPMANSTRAAT 50-1i;OS PURMEREND SCHAEPMANSTRAAT 50-1i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS RHIJNSPOOR 10-1i;OS RHIJNSPOOR 10-1i;Liander;2030;3;2030 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS RIJKSUNIVERSITEIT LEIDEN 10-1i;OS RIJKSUNIVERSITEIT LEIDEN 10-1i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS RIJKSUNIVERSITEIT LEIDEN 10-2i;OS RIJKSUNIVERSITEIT LEIDEN 10-2i;Liander;2030;2;2030 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ROZENBURG 10-3i;OS ROZENBURG 10-2i;Liander;2027;4;2027 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ROZENBURG 10-3i;OS ROZENBURG 10-2i;Liander;2027;4;2027 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS RUIGOORD 10-1i;OS RUIGOORD 10-1i;Liander;2033;1;2033 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SASSENHEIM 10-1i;OS SASSENHEIM 10-1i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SASSENHEIM 10-2i;OS SASSENHEIM 10-2i;Liander;2031;4;2031 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHAGEN 10-1i;OS SCHAGEN 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHAGEN 10-1i;OS SCHAGEN 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHAGEN 10-2i;OS SCHAGEN 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHAGEN 10-2i;OS SCHAGEN 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHALKWIJK 10-1i;OS SCHALKWIJK 10-1i;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHALKWIJK 10-1i;OS SCHALKWIJK 10-1i;Liander;2034;4;2034 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHENKENSCHANS 10-1i;OS SCHENKENSCHANS 10-1i;Liander;2032;1;2032 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHENKENSCHANS 10-1i;OS SCHENKENSCHANS 10-1i;Liander;2032;1;2032 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHENKENSCHANS 10-2i;OS SCHENKENSCHANS 10-2i;Liander;2032;1;2032 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHENKENSCHANS 10-9i;OS SCHENKENSCHANS 10-9i;Liander;2032;1;2032 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHIPLUIDENLAAN 10-1i;OS SCHIPLUIDENLAAN 10-1i;Liander;2032;4;2032 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SLOTERMEER 10-1i;OS SLOTERMEER 10-1i;Liander;2033;4;2033 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SNEEK 10-1i;OS SNEEK 10-1i;Liander;2036;4;2036 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TEERSDIJK 10-1i;OS TEERSDIJK 10-1i;Liander;2030;3;2030 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TEERSDIJK 10-1i;OS TEERSDIJK 10-1i;Liander;2030;3;2030 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TEERSDIJK 10-2i;OS TEERSDIJK 10-2i;Liander;2030;3;2030 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TEERSDIJK 10-2i;OS TEERSDIJK 10-2i;Liander;2030;3;2030 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TEXEL 10-1i;OS TEXEL 10-1i;Liander;2028;1;2028 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-1i;OS TIEL 10-1i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-1i;OS TIEL 10-1i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-1i;OS TIEL 10-1i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-1i;OS TIEL 10-1i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-2i;OS TIEL 10-2i;Liander;2032;3;2032 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-2i;OS TIEL 10-2i;Liander;2032;3;2032 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-2i;OS TIEL 10-2i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS TIEL 10-2i;OS TIEL 10-2i;Liander;2032;3;2032 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS UITGEEST 10-1i;OS UITGEEST 50-1i;Liander;2034;2;2034 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS UITGEEST 10-2i;OS UITGEEST 50-1i;Liander;2034;2;2034 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS UITGEEST 10-4i;OS UITGEEST 50-1i;Liander;2034;2;2034 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS UITGEEST 50-1i;OS UITGEEST 50-1i;Liander;2034;2;2034 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS UITGEEST 50-1i;OS UITGEEST 50-1i;Liander;2034;2;2034 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ULFT 20-3i;OS ULFT 20-3i;Liander;2034;3;2034 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ULFT 20-3i;OS ULFT 20-3i;Liander;2034;3;2034 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ULFT 20-3i;OS ULFT 20-3i;Liander;2034;3;2034 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ULKESLUIS 10-1i;OS ULKESLUIS 10-1i;Liander;2032;4;2032 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ULKESLUIS 10-1i;OS ULKESLUIS 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS VIJFHUIZEN 10-1i;OS VIJFHUIZEN 20-3i;Liander;2030;4;2030 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS VIJFHUIZEN 10-1i;OS VIJFHUIZEN 20-3i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS VIJFHUIZEN 10-2i;OS VIJFHUIZEN 20-3i;Liander;2031;3;2031 - Q3;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS VIJFHUIZEN 20-3i;OS VIJFHUIZEN 20-3i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS VLIEGENBOS 10-1i;OS VLIEGENBOS 10-1i;Liander;2027;2;2027 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS VLIEGENBOS 10-1i;OS VLIEGENBOS 10-1i;Liander;2027;2;2027 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WAGENINGEN 10-1i;OS WAGENINGEN 10-1i;Liander;n.a.;n.a.;-;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WARMENHUIZEN 10-1i;OS WARMENHUIZEN 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WARMENHUIZEN 10-1i;OS WARMENHUIZEN 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WEESP 10-1i;OS WEESP 10-1i;Liander;2031;3;2031 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WEESP 10-2i;OS WEESP 10-2i;Liander;2031;3;2031 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WEESP 10-9i;OS WEESP 10-9i;Liander;2031;3;2031 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTHAVEN 10-1i;OS WESTHAVEN 10-1i;Liander;2027;2;2027 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTHAVEN 10-1i;OS WESTHAVEN 10-1i;Liander;2027;2;2027 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTHAVEN 10-2i;OS WESTHAVEN 10-2i;Liander;2027;2;2027 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTHAVEN 10-2i;OS WESTHAVEN 10-2i;Liander;2027;2;2027 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTWOUD 10-4i;OS WESTWOUD 10-4i;Liander;2031;1;2031 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTWOUD 10-4i;OS WESTWOUD 10-4i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTWOUD 10-4i;OS WESTWOUD 10-4i;Liander;2031;1;2031 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTWOUD 10-4i;OS WESTWOUD 10-4i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTWOUD 10-4i;OS WESTWOUD 10-4i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTWOUD 10-4i;OS WESTWOUD 10-4i;Liander;2031;1;2031 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTZAANSTRAAT 10-1i;OS WESTZAANSTRAAT 10-1i;Liander;2029;4;2029 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WESTZAANSTRAAT 10-1i;OS WESTZAANSTRAAT 10-1i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WINSELINGSEWEG 10-3i;OS WINSELINGSEWEG 10-3i;Liander;2029;3;2029 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WOUDHUIS 10-1i;OS WOUDHUIS 10-1i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS WOUDHUIS 10-2i;OS WOUDHUIS 10-2i;Liander;2032;4;2032 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDAM NOORD 10-1i;OS ZAANDAM NOORD 50-1i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDAM NOORD 10-1i;OS ZAANDAM NOORD 50-1i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDAM NOORD 10-2i;OS ZAANDAM NOORD 50-1i;Liander;2029;2;2029 - Q2;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDAM NOORD 10-2i;OS ZAANDAM NOORD 50-1i;Liander;2029;2;2029 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDAM WEST 10-1i;OS ZAANDAM WEST 10-1i;Liander;2028;4;2028 - Q4;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDAM WEST 10-1i;OS ZAANDAM WEST 10-1i;Liander;2028;4;2028 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZALTBOMMEL 10-1i;OS ZALTBOMMEL 10-1i;Liander;2035;2;2035 - Q2;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZALTBOMMEL 10-1i;OS ZALTBOMMEL 10-1i;Liander;2035;2;2035 - Q2;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZEVENAAR 10-3i;OS ZEVENAAR 10-3i;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZEVENHUIZEN 10-2i;OS ZEVENHUIZEN 10-2i;Liander;2027;3;2027 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZEVENHUIZEN 10-2i;OS ZEVENHUIZEN 10-2i;Liander;2027;3;2027 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZEVENHUIZEN 10-2i;OS ZEVENHUIZEN 10-2i;Liander;2027;3;2027 - Q3;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZEVENHUIZEN 10-2i;OS ZEVENHUIZEN 10-2i;Liander;2027;3;2027 - Q3;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZORGVLIED 10-1i;OS ZORGVLIED 20-4i;Liander;2030;4;2030 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZUIDERVELD 10-1i;OS ZUIDERVELD 10-1i;Liander;2029;1;2029 - Q1;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZUIDERVELD 10-1i;OS ZUIDERVELD 10-1i;Liander;2029;1;2029 - Q1;inProgress;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZUIDERVELD 10-1i;OS ZUIDERVELD 10-1i;Liander;2029;1;2029 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZUILICHEM 20-1i;OS ZUILICHEM 20-1i;Liander;2033;1;2033 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZUTPHEN 10-1i;OS ZUTPHEN 10-1i;Liander;2030;1;2030 - Q1;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS ZAANDIJK 50-1i;OS Zaandijk 10kV totaal;Liander;2029;4;2029 - Q4;scheduled;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op Oosteind;OTD;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Princenhage;PCH;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Roermond;RMND;Enexis;2034;n.a.;2034;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Rijssen;RS;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Roosendaal;RSD;Enexis;2029;n.a.;2029;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Raalte;RT;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Stadskanaal;SKN;Enexis;2020;n.a.;2020;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Stadskanaal;SKN;Enexis;2022;n.a.;2022;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Stadskanaal;SKN;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHIPHOL OOST 10-1i;Schiphol Oost;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHIPHOL OOST 10-2i;Schiphol Oost;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op knooppunt OS SCHIPHOL OOST 50-1i;Schiphol Oost;Liander;2034;4;2034 - Q4;n.a.;n.a.;n.a.;Eerste inschatting;n.a.;n.a.;Laatste Inzichten;n.a.
+Extra capaciteit op Tilburg Noord;TBN;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Tilburg Noord;TBN;Enexis;2030;n.a.;2030;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Tilburg West;TBW;Enexis;2024;n.a.;2024;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Tilburg West;TBW;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Tilburg Zuid;TBZ;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Terwinselen;TERW;Enexis;2032;n.a.;2032;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Transformatorstation Uitbreiden - Ijsseldijk;TH009_10;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Ijsseldijk;TH009_10;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Waaiersluis;TH009_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Waaiersluis;TH009_10;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Haastrecht;TH009_10;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Haastrecht;TH009_10;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 01;TH010_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 01;TH010_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 01;TH010_10;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 01;TH010_10;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Gerbrandyweg;TH029_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Gerbrandyweg;TH029_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden,  Verbindingen Verzwaren - Waalhaven;TH053_23;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden,  Verbindingen Verzwaren - Waalhaven;TH053_23;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oudeland 25;TH056_25;Stedin;2031;n.a.;2031;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oudeland 25;TH056_25;Stedin;2032;n.a.;2032;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Oudeland 25;TH056_25;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden, Verbindingen Verzwaren - Oudeland 25;TH056_25;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Alexiahaven;TH058_23;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Alexiahaven;TH058_23;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Maasvlakte;TH058_23;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Maasvlakte;TH058_23;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Maasvlakte;TH058_23;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Maasvlakte;TH058_23;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Maasvlakte;TH058_23;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Maasvlakte;TH058_23;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Ypenburg;TH064_23;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Ypenburg;TH064_23;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Middelharnis;TH086_13;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Middelharnis;TH086_13;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Anders,Transformatorstation Uitbreiden - Goes De Poel;TH201_10_A;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Anders,Transformatorstation Uitbreiden - Goes De Poel;TH201_10_A;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Goes De Poel;TH201_10_A;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Goes De Poel;TH201_10_A;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Goes De Poel;TH201_10_A;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Goes De Poel;TH201_10_A;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Zuid-Beveland;TH201_10_A;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Zuid-Beveland;TH201_10_A;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Axel;TH203_10_A;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Westdorpe;TH203_10_A;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Axel;TH203_10_A;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Westdorpe;TH203_10_A;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Oostburg;TH210_10;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Oostburg;TH210_10;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oostburg;TH210_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Oostburg;TH210_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Middelburg;TH212_10_AB;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Middelburg;TH212_10_AB;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Middelburg;TH212_10_AB;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Middelburg;TH212_10_AB;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Vlissingen Oost;TH215_10_A;Stedin;2029;n.a.;2029;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Vlissingen Oost;TH215_10_A;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Installatie Plaatsen, Transformator Plaatsen - Borssele;TH215_10_A;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Installatie Plaatsen, Transformator Plaatsen - Borssele;TH215_10_A;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Extra capaciteit op Treebeek;TRBK;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Transformatorstation Uitbreiden - Breukelen;TS040_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Breukelen;TS040_10;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Bunschoten;TS043_10;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Bunschoten;TS043_10;Stedin;2027;n.a.;2027;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Zeist 3;TS044_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Zeist 3;TS044_10;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Leusden 2;TS049_10;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Leusden 2;TS049_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Jutphaas;TS054_10;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Jutphaas;TS054_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Sa Vervangen, Installatie Uitbreiden - Amersfoort 04;TS056_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Sa Vervangen, Installatie Uitbreiden - Amersfoort 04;TS056_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Veenendaal 02;TS059_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Veenendaal 02;TS059_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Amersfoort 02;TS061_10;Stedin;2029;n.a.;2029;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Amersfoort 02;TS061_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Soest 02;TS066_10;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Soest 02;TS066_10;Stedin;2028;n.a.;2028;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Soest De Zoom;TS066_10;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Soest 02;TS066_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Soest De Zoom;TS066_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Soest 02;TS066_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Amersfoort Noord;TS066_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Soest 02;TS066_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Soest 02;TS066_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Amersfoort Noord;TS066_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen,Installatie Verwijderen - Ijsselstein;TS068_10;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen,Installatie Verwijderen - Ijsselstein;TS068_10;Stedin;2028;n.a.;2028;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - IJsselstein 2;TS068_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - IJsselstein 2;TS068_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Baambrugge;TS069_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Baambrugge;TS069_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Zeist;TS073_10;Stedin;2029;n.a.;2029;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Zeist;TS073_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden,  Verbindingen Aanleggen - Doklaan;TT008_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden,  Verbindingen Aanleggen - Doklaan;TT008_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Rotterdam Noord;TT018_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Rotterdam Noord;TT018_10;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Waalhaven;TT022_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Waalhaven;TT022_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Koedood 2;TT022_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Koedood 2;TT022_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Schiebroek;TT025_10;Stedin;2029;n.a.;2029;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Schiebroek;TT025_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - IJsselmonde 2;TT026_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - IJsselmonde 2;TT026_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 03;TT028_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 03;TT028_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Boomgaardshoek;TT033_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Boomgaardshoek;TT033_10;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 07;TT038_10;Stedin;2029;n.a.;2029;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 07;TT038_10;Stedin;2030;n.a.;2030;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Wiltonstraat;TT043_10;Stedin;2032;n.a.;2032;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Wiltonstraat;TT043_10;Stedin;2034;n.a.;2034;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Abdissenbos;TT045_10;Stedin;2029;n.a.;2029;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Abdissenbos;TT045_10;Stedin;2030;n.a.;2030;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Zwaardslootseweg;TT047_10;Stedin;2033;n.a.;2033;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Zwaardslootseweg;TT047_10;Stedin;2035;n.a.;2035;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Edisonstraat;TT049_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Edisonstraat;TT049_10;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Leidschenveen Os-Lsv;TT068_23;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Leidschenveen Os-Lsv;TT068_23;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Bolwerk;TT072_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Bolwerk;TT072_10;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Broekvelden 2;TT073_10;Stedin;2030;n.a.;2030;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Broekvelden 2;TT073_10;Stedin;2031;n.a.;2031;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Kortenoord 2;TT075_10;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Kortenoord 2;TT075_10;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Krimpenerwaard;TT076_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Krimpenerwaard;TT076_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Berkelseweg;TT078_10;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Zoetermeer Berkelseweg;TT078_10;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Papendrecht;TT088_13;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Papendrecht;TT088_13;Stedin;2027;n.a.;2027;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Papendrecht;TT088_13;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Papendrecht;TT088_13;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Alblasserwaard West;TT088_13;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Alblasserwaard West;TT088_13;Stedin;2037;n.a.;2037;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 02;TT110_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatorstation Uitbreiden - Delft 02;TT110_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Delft 02;TT110_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Delft 02;TT110_10;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Bergschenhoek 01;TT114_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Aanleggen - Bergschenhoek 01;TT114_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Pijnacker;TT120_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw Transformatorstation - Pijnacker;TT120_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatoren Vervangen - Cambron;TT220_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Transformatoren Vervangen - Cambron;TT220_10;Stedin;2026;n.a.;2026;inProgress;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Cambron;TT220_10;Stedin;2030;n.a.;2030;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Verbindingen Verzwaren - Cambron;TT220_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Hulst;TT220_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Hulst;TT220_10;Stedin;2035;n.a.;2035;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Willem-Anna Polder;TT228_10;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Willem-Anna Polder;TT228_10;Stedin;2026;n.a.;2026;scheduled;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Goes Evertsenstraat;TT228_10;Stedin;2031;n.a.;2031;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Kapelle;TT228_10;Stedin;2032;n.a.;2032;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Anders - Goes Evertsenstraat;TT228_10;Stedin;2033;n.a.;2033;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Goes Oost;TT228_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Eerste schatting (Van).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Kapelle;TT228_10;Stedin;2034;n.a.;2034;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Nieuw transformatorstation - Goes Oost;TT228_10;Stedin;2036;n.a.;2036;approved;n.a.;n.a.;Tweede schatting (Tot).;n.a.;n.a.;Investeringsplan;n.a.
+Extra capaciteit op Uden;UD;Enexis;2031;n.a.;2031;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Uden;UD;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Venray;VENR;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Vroomshoop;VH;Enexis;2028;n.a.;2028;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Veenoord;VO;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Vierverlaten;VVL10;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Vierverlaten;VVL10;Enexis;2029;n.a.;2029;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Woensdrecht;WDT;Enexis;2028;n.a.;2028;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Weertheide;WRTH;Enexis;2033;n.a.;2033;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Winschoten;WS;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Winsum Ranum;WSMR;Enexis;2027;n.a.;2027;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Waalwijk;WW;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Zwolle Frankhuisweg;ZLF;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Zwolle Weteringkade;ZLW;Enexis;2030;n.a.;2030;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Zwolle Weteringkade;ZLW;Enexis;2031;n.a.;2031;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Zwartsluis;ZS;Enexis;2029;n.a.;2029;scheduled;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Extra capaciteit op Zeijerveen;ZYV;Enexis;2022;n.a.;2022;approved;n.a.;n.a.;n.a.;n.a.;n.a.;Laatste inzichten;n.a.
+Nieuwdorp Liechtensteinweg 380 kV realiseren station;Zeeland;TenneT;2030;4;2030 - Q4;inProgress;n.a.;n.a.;n.a.;2029-01-01 00:00:00;2030-12-31;Investeringsplan;n.a.
+Borssele 380 kV plaatsen 4e transformator;Zeeland;TenneT;2031;4;2031 - Q4;approved;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Halsteren 380 kV realiseren station;Zeeland;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Halsteren en Zierikzee realiseren 150 kV stations;Zeeland;TenneT;2031;4;2031 - Q4;inProgress;n.a.;n.a.;n.a.;2030-01-01 00:00:00;2031-12-31;Investeringsplan;n.a.
+Borssele-Rilland 380 kV verzwaren verbinding;Zeeland;TenneT;2037;4;2037 - Q4;approved;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Terneuzen 380 kV realiseren station;Zeeland;TenneT;2037;4;2037 - Q4;scheduled;n.a.;n.a.;n.a.;2034-01-01 00:00:00;2037-12-31;Investeringsplan;n.a.
+Borssele-Goes de Poel-Terneuzen 150 kV aanpassen verbinding;Zeeland;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Terneuzen-Westdorpe 150 kV verzwaren verbinding;Zeeland;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
+Harculo-Raalte-Nijverdal 110 kV vervangen verbinding;Zwolle Hessenweg;TenneT;2026;n.a.;2026;inProgress;n.a.;n.a.;n.a.;n.a.;n.a.;Investeringsplan;n.a.
+Veenoord Boerdijk 110 kV realiseren station;Zwolle Hessenweg;TenneT;2033;4;2033 - Q4;inProgress;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2033-12-31;Investeringsplan;n.a.
+Veenoord Boerdijk 380 kV realiseren station;Zwolle Hessenweg;TenneT;2034;4;2034 - Q4;inProgress;n.a.;n.a.;n.a.;2031-01-01 00:00:00;2034-12-31;Investeringsplan;n.a.
+Drents Overijsselse Netversterking 110 kV;Zwolle Hessenweg;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Drents Overijsselse Netversterking 380 en 220 kV;Zwolle Hessenweg;TenneT;2036;4;2036 - Q4;inProgress;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Drents Overijsselse Netversterking 110 kV;Zwolle West;TenneT;2036;4;2036 - Q4;scheduled;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Drents Overijsselse Netversterking 380 en 220 kV;Zwolle West;TenneT;2036;4;2036 - Q4;inProgress;n.a.;n.a.;n.a.;2033-01-01 00:00:00;2036-12-31;Investeringsplan;n.a.
+Zwolle Frankhuis-Hessenweg 110 kV realiseren kabelverbinding;Zwolle West;TenneT;2038;4;2038 - Q4;approved;n.a.;n.a.;n.a.;2035-01-01 00:00:00;2038-12-31;Investeringsplan;n.a.
