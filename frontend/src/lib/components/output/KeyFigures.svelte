@@ -84,7 +84,6 @@
                         class="kengetallen__card"
                         data-wide={r.wide || undefined}
                         data-compact={r.compact || undefined}
-                        data-centred={r.centred || undefined}
                     >
                         <span class="kengetallen__head">
                             <span class="kengetallen__label">{r.label}</span>
@@ -203,13 +202,9 @@
     .kengetallen__card[data-wide] {
         grid-column: 1 / -1;
     }
-    .kengetallen__card[data-centred] {
-        align-items: center;
-        text-align: center;
-    }
-    .kengetallen__card[data-centred] .kengetallen__head,
-    .kengetallen__card[data-centred] .kengetallen__value,
-    .kengetallen__card[data-centred] .kengetallen__reference {
+    .kengetallen__card .kengetallen__head,
+    .kengetallen__card .kengetallen__value,
+    .kengetallen__card .kengetallen__reference {
         justify-content: center;
     }
     .kengetallen__card[data-compact] {
@@ -224,6 +219,8 @@
     .kengetallen__card {
         display: flex;
         flex-direction: column;
+        align-items: center;
+        text-align: center;
         min-width: 0;
         background: var(--lux-surface-2);
         border: 1px solid var(--lux-border);
