@@ -1,6 +1,7 @@
 package energy.lux.dataassembler.businesspark;
 
 import energy.lux.dataassembler.SelectedRegions;
+import energy.lux.dataassembler.capacitymap.CapacityMapDataAssembler;
 
 import java.nio.file.Path;
 
@@ -12,6 +13,9 @@ import java.nio.file.Path;
  */
 public class BusinessparkDataAssembler {
 
-	public void assembleData(int year, Path targetDir, String projectName, SelectedRegions selectedRegions) {
+	protected CapacityMapDataAssembler capacityMapAssembler = CapacityMapDataAssembler.builder().build();
+
+	public void assembleData(int year, Path backendTargetDir, Path frontendTargetDir, String projectName, SelectedRegions selectedRegions) {
+		capacityMapAssembler.assembleData(year, frontendTargetDir, projectName, selectedRegions);
 	}
 }
