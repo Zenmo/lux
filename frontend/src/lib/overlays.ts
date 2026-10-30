@@ -45,6 +45,7 @@ export const MAP_OVERLAY_TYPES = [
     "ENERGY_LABEL",
     "PARKING_TYPE",
     "CUSTOM",
+    "SUPPLY_AREAS",
 ] as const
 
 export type MapOverlay = (typeof MAP_OVERLAY_TYPES)[number]
@@ -68,6 +69,7 @@ export interface OverlayDef {
         | "label"
         | "parking"
         | "custom"
+        | "supplyAreas"
     /** Does the engine already serialize the numbers this overlay paints with? */
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
@@ -160,6 +162,15 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         requiresResults: false,
         sourceNoteKey: "map.overlay.custom.note2",
     },
+    {
+        id: "SUPPLY_AREAS",
+        labelKey: "map.overlay.supplyAreas",
+        imageIndex: 8,
+        icon: "supplyAreas",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.supplyAreas.note",
+    },
 ] as const
 
 const byId: ReadonlyMap<MapOverlay, OverlayDef> = new Map(
@@ -216,6 +227,7 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
     "PV_PRODUCTION",
     "GRID_NEIGHBOURS",
     "CONGESTION",
+    "SUPPLY_AREAS",
 ] as const
 
 /**
@@ -509,6 +521,16 @@ export function coloursAssets(overlay: MapOverlay | string): boolean {
         || overlay === "CONGESTION"
     )
 }
+
+export const SUPPLY_AREA_LEVELS = [
+    "LVLV",
+    "MVLV",
+    "MVMV",
+    "HVMV",
+    "HVHV",
+] as const
+
+export type SupplyAreaLevel = (typeof SUPPLY_AREA_LEVELS)[number]
 
 /** Which bucket a value falls in — returns null when there is no value (painted as "onbekend", never bucket 1). */
 export function bucketOf(

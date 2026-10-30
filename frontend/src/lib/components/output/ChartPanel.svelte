@@ -6,7 +6,7 @@
     import * as echarts from "echarts"
     import { onMount, untrack } from "svelte"
     import { themeState } from "../../theme.svelte.js"
-    import { uiZoom } from "../../uiZoom.js"
+    import { uiZoom, unzoomPointerEvents } from "../../uiZoom.js"
     import {
         drawnYExtent,
         fitYUnits,
@@ -543,6 +543,7 @@
     onMount(() => {
         let killed = false
         let tries = 0
+        let stopUnzoom: (() => void) | undefined
         const tryInit = () => {
             if (killed || chart) {
                 return
@@ -557,6 +558,7 @@
                     renderer: "canvas",
                     devicePixelRatio: window.devicePixelRatio * uiZoom(),
                 })
+                stopUnzoom = unzoomPointerEvents(container)
                 show(option())
             } else if (tries++ < 200) {
                 setTimeout(tryInit, 50)
@@ -584,6 +586,7 @@
             window.removeEventListener("pointerup", onUp)
             window.removeEventListener("resize", onResize)
             resizeObserver?.disconnect()
+            stopUnzoom?.()
             chart?.dispose()
             chart = undefined
         }

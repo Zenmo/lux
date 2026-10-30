@@ -23,7 +23,7 @@ public final class CapexMaintenanceChart {
     /**
      * What one asset type costs: to buy, and per year to keep running.
      */
-    private record AssetCosts(double count, double capacity_kW, double lifetime_yr, double investment_eur, double maintenance_eurpyr) {
+    private record AssetCosts(double count, double capacity_kW, double storageCapacity_kWh, double lifetime_yr, double investment_eur, double maintenance_eurpyr) {
     }
 
     /**
@@ -46,12 +46,12 @@ public final class CapexMaintenanceChart {
                 continue;
             }
             if (costs == null) {
-                costs = new AssetCosts(0.0, 0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
+                costs = new AssetCosts(0.0, 0.0, 0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
             }
             OL_EnergyAssetType assetType = engineTypeOf(asset);
             J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
             // An asset type the current situation does not have costs nothing there.
-            assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType))));
+            assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType)), ChartUtil.finiteOrNull(costs.storageCapacity_kWh()), ChartUtil.finiteOrNull(economicData.getAvgAssetStorageDependentCAPEX_eurpkWh(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(assetType))));
         }
         return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.avgc_data.economicAVGC().getVAT_CAPEXAndMaintenance_fr());
     }
@@ -70,11 +70,12 @@ public final class CapexMaintenanceChart {
         J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
         double count = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType);
         double capacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
+        double storageCapacity_kWh = rapidRunData.assetsMetaData.getActiveAssetStorageCapacity_kWh(assetType);
         double lifetime_yr = economicData.getAvgAssetLifeTime_yr(assetType);
         if (count <= 0.0) {
-            return new AssetCosts(count, capacity_kW, lifetime_yr, 0.0, 0.0);
+            return new AssetCosts(count, capacity_kW, storageCapacity_kWh, lifetime_yr, 0.0, 0.0);
         }
-        return new AssetCosts(count, capacity_kW, lifetime_yr, capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType), capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType));
+        return new AssetCosts(count, capacity_kW, storageCapacity_kWh, lifetime_yr, capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentCAPEX_eurpkWh(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType), capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType));
     }
 
     /**
@@ -85,6 +86,8 @@ public final class CapexMaintenanceChart {
             case STORAGE_ELECTRIC -> OL_EnergyAssetType.STORAGE_ELECTRIC;
             case PHOTOVOLTAIC -> OL_EnergyAssetType.PHOTOVOLTAIC;
             case HEAT_PUMP_AIR -> OL_EnergyAssetType.HEAT_PUMP_AIR;
+            case HEAT_PUMP_GROUND -> OL_EnergyAssetType.HEAT_PUMP_GROUND;
+            case HEAT_PUMP_WATER -> OL_EnergyAssetType.HEAT_PUMP_WATER;
             case PHOTOTHERMAL -> OL_EnergyAssetType.PHOTOTHERMAL;
             case WINDMILL -> OL_EnergyAssetType.WINDMILL;
             case ELECTROLYSER -> OL_EnergyAssetType.ELECTROLYSER;
@@ -93,10 +96,21 @@ public final class CapexMaintenanceChart {
             case DIESEL_GENERATOR -> OL_EnergyAssetType.DIESEL_GENERATOR;
             case METHANE_GENERATOR -> OL_EnergyAssetType.METHANE_GENERATOR;
             case GAS_BURNER -> OL_EnergyAssetType.GAS_BURNER;
+            case HYDROGEN_BURNER -> OL_EnergyAssetType.HYDROGEN_BURNER;
+            case HEAT_DELIVERY_SET -> OL_EnergyAssetType.HEAT_DELIVERY_SET;
+            case METHANE_CHP -> OL_EnergyAssetType.METHANE_CHP;
+            case AIR_CONDITIONER -> OL_EnergyAssetType.AIR_CONDITIONER;
+            case STORAGE_GAS -> OL_EnergyAssetType.STORAGE_GAS;
             case ELECTRIC_VEHICLE -> OL_EnergyAssetType.ELECTRIC_VEHICLE;
             case ELECTRIC_VAN -> OL_EnergyAssetType.ELECTRIC_VAN;
             case ELECTRIC_TRUCK -> OL_EnergyAssetType.ELECTRIC_TRUCK;
             case HYDROGEN_TRUCK -> OL_EnergyAssetType.HYDROGEN_TRUCK;
+            case STORAGE_HEAT -> OL_EnergyAssetType.STORAGE_HEAT;
+            case HYDROGEN_VEHICLE -> OL_EnergyAssetType.HYDROGEN_VEHICLE;
+            case HYDROGEN_VAN -> OL_EnergyAssetType.HYDROGEN_VAN;
+            case PETROLEUM_FUEL_VEHICLE -> OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE;
+            case PETROLEUM_FUEL_VAN -> OL_EnergyAssetType.PETROLEUM_FUEL_VAN;
+            case PETROLEUM_FUEL_TRUCK -> OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK;
         };
     }
 }

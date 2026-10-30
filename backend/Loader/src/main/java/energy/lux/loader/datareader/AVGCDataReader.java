@@ -27,13 +27,14 @@ import energy.lux.loader.LoaderProjectSettings;
 public class AVGCDataReader {
 
     protected final String AVGC_DATA_FILE_NAME = "AVGC_data";
+    protected final String AVGC_ECONOMIC_DATA_FILE_NAME = "AVGC_Economic_data";
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public AVGCDataReader() {}
 
     public J_AVGC_data buildAVGCData(LoaderProjectSettings project) {
-        Map<String, String> avgc = readAVGCValues();
+        Map<String, String> avgc = readAVGCValues(AVGC_DATA_FILE_NAME);
         J_AVGC_data.J_AVGC_dataBuilder avgcData = J_AVGC_data.builder();
         avgcData.defaultPVOrientation(getEnum(avgc, OL_PVOrientation.class, "defaultPVOrientation"));
         avgcData.avgUtilityConnectionCapacity_kW(getDouble(avgc, "avgUtilityConnectionCapacity_kW"));
@@ -104,11 +105,12 @@ public class AVGCDataReader {
         avgcData.map_insulationLabel_cooldownPeriod_hr(getMap(avgc, "map_insulationLabel_cooldownPeriod_hr", new TypeReference<Map<OL_GridConnectionInsulationLabel, Double>>() {}));
         avgcData.map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh(getMap(avgc, "map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh", new TypeReference<Map<OL_EnergyCarriers, Double>>() {}));
         avgcData.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh(getMap(avgc, "map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh", new TypeReference<Map<OL_EnergyCarriers, Double>>() {}));
-        avgcData.economicAVGC(buildEconomicAVGC(project, avgc));
+        avgcData.economicAVGC(buildEconomicAVGC(project));
         return avgcData.build();
     }
 
-    protected J_AVGC_Economic_data buildEconomicAVGC(LoaderProjectSettings project, Map<String, String> avgc) {
+    protected J_AVGC_Economic_data buildEconomicAVGC(LoaderProjectSettings project) {
+        Map<String, String> avgc = readAVGCValues(AVGC_ECONOMIC_DATA_FILE_NAME);
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
 
@@ -122,8 +124,10 @@ public class AVGCDataReader {
 
         economicAVGC.setMap_avgAssetBaseCAPEX_eur(getMap(avgc, "map_avgAssetBaseCAPEX_eur", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetSizeDependentCAPEX_eurpkW(getMap(avgc, "map_avgAssetSizeDependentCAPEX_eurpkW", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setMap_avgAssetStorageDependentCAPEX_eurpkWh(getMap(avgc, "map_avgAssetStorageDependentCAPEX_eurpkWh", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetBaseMaintenance_eurpyr(getMap(avgc, "map_avgAssetBaseMaintenance_eurpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetSizeDependentMaintenance_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentMaintenance_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setMap_avgAssetStorageDependentMaintenance_eurpkWhpyr(getMap(avgc, "map_avgAssetStorageDependentMaintenance_eurpkWhpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setMap_avgAssetLifeTime_yr(getMap(avgc, "map_avgAssetLifeTime_yr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
         economicAVGC.setVAT_CAPEXAndMaintenance_fr(getDouble(avgc, "VAT_CAPEXAndMaintenance_fr"));
         economicAVGC.setVAT_connectionCosts_fr(getDouble(avgc, "VAT_connectionCosts_fr"));
@@ -144,8 +148,8 @@ public class AVGCDataReader {
 
     ////AVGC file reading
 
-    protected Map<String, String> readAVGCValues() {
-        Path file = DataReader.GENERIC_DATA_DIR.resolve(AVGC_DATA_FILE_NAME + ".xlsx");
+    protected Map<String, String> readAVGCValues(String fileName) {
+        Path file = DataReader.GENERIC_DATA_DIR.resolve(fileName + ".xlsx");
         Map<String, String> values = new HashMap<>();
         try (RowReader r = RowReader.openIfPresent(file)) {
             while (r.next()) {
@@ -163,7 +167,7 @@ public class AVGCDataReader {
     protected double getDouble(Map<String, String> values, String name) {
         String s = values.get(name);
         if (s == null) {
-            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data or AVGC_Economic_data");
         }
         return Double.parseDouble(s);
     }
@@ -175,7 +179,7 @@ public class AVGCDataReader {
     protected <E extends Enum<E>> E getEnum(Map<String, String> values, Class<E> cls, String name) {
         String s = values.get(name);
         if (s == null) {
-            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data or AVGC_Economic_data");
         }
         return Enum.valueOf(cls, s);
     }
@@ -183,9 +187,9 @@ public class AVGCDataReader {
     protected <T> T getMap(Map<String, String> values, String name, TypeReference<T> type) {
         String s = values.get(name);
         if (s == null) {
-            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data");
+            throw new RuntimeException("Missing AVGC parameter '" + name + "' in AVGC_data or AVGC_Economic_data");
         }
-        try { return JSON.readValue(s, type); } catch (JacksonException e) { throw new RuntimeException("Failed parsing JSON map '" + name + "' in AVGC_data", e); }
+        try { return JSON.readValue(s, type); } catch (JacksonException e) { throw new RuntimeException("Failed parsing JSON map '" + name + "' in AVGC_data or AVGC_Economic_data", e); }
     }
 
     private static final Map<OL_GridOperator, Map<Integer, Class<? extends I_GridOperatorTariffs>>> map_gridOperatorTarrifs = Map.of(

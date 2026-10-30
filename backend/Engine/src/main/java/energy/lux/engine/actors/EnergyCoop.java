@@ -1400,6 +1400,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         EnumSet<OL_AssetFlowCategories> activeAssetFlows_rapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
         Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets_rapidRun = new HashMap<>();
         Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW_rapidRun = new HashMap<>();
+        Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh_rapidRun = new HashMap<>();
         // Need to do this, for if the sliders have changed, otherwise potential errors/missing data
         boolean storeTotalAssetFlows = true;
         for (GridConnection GC : c_memberGridConnections) {
@@ -1414,6 +1415,9 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 GC.v_rapidRunData.assetsMetaData
                     .getActiveAssetsCapacityMap()
                     .forEach((key, value) -> map_activeAssetsCapacity_kW_rapidRun.merge(key, value, Double::sum));
+                GC.v_rapidRunData.assetsMetaData
+                    .getActiveAssetsStorageCapacityMap()
+                    .forEach((key, value) -> map_activeAssetsStorageCapacity_kWh_rapidRun.merge(key, value, Double::sum));
 
                 if (GC.v_rapidRunData.getStoreTotalAssetFlows() == false) {
                     storeTotalAssetFlows = false;
@@ -1435,7 +1439,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         // Initialize the asset maps
         v_rapidRunData.assetsMetaData.setActiveAssetsInfoMaps(
                 map_numberOfActiveAssets_rapidRun,
-                map_activeAssetsCapacity_kW_rapidRun
+                map_activeAssetsCapacity_kW_rapidRun,
+                map_activeAssetsStorageCapacity_kWh_rapidRun
         );
     }
 
@@ -1635,6 +1640,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         EnumSet<OL_AssetFlowCategories> activeAssetFlows_rapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
         Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets_rapidRun = new HashMap<>();
         Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW_rapidRun = new HashMap<>();
+        Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh_rapidRun = new HashMap<>();
         // Need to do this, for if the sliders have changed, otherwise potential errors/missing data
         // ????
         boolean storeTotalAssetFlows = true;
@@ -1652,6 +1658,9 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 GC.v_originalRapidRunData.assetsMetaData
                     .getActiveAssetsCapacityMap()
                     .forEach((key, value) -> map_activeAssetsCapacity_kW_rapidRun.merge(key, value, Double::sum));
+                GC.v_originalRapidRunData.assetsMetaData
+                    .getActiveAssetsStorageCapacityMap()
+                    .forEach((key, value) -> map_activeAssetsStorageCapacity_kWh_rapidRun.merge(key, value, Double::sum));
 
                 if (GC.v_rapidRunData.getStoreTotalAssetFlows() == false) {
                     storeTotalAssetFlows = false;
@@ -1673,7 +1682,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         // Initialize the asset maps
         v_originalRapidRunData.assetsMetaData.setActiveAssetsInfoMaps(
                 map_numberOfActiveAssets_rapidRun,
-                map_activeAssetsCapacity_kW_rapidRun
+                map_activeAssetsCapacity_kW_rapidRun,
+                map_activeAssetsStorageCapacity_kWh_rapidRun
         );
     }
 
