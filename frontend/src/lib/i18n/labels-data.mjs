@@ -3719,16 +3719,12 @@ export const LABELS = {
         en: "LV transformer (distribution substation)",
     },
     "map.legend.congestionTitle": {
-        nl: "Transportschaarste",
-        en: "Transport scarcity",
+        nl: "Capaciteitskaart",
+        en: "Capacity map",
     },
-    "map.legend.congestionFeedin": {
-        nl: "(invoeding)",
-        en: "(feed-in)",
-    },
-    "map.legend.congestionOfftake": {
-        nl: "(afname)",
-        en: "(offtake)",
+    "map.legend.capacityNote": {
+        nl: "({source}, {direction})",
+        en: "({source}, {direction})",
     },
     "map.legend.ample": {
         nl: "ruim",
@@ -3843,11 +3839,11 @@ export const LABELS = {
         en: "Supply area · {rnb}",
     },
     "map.readout.offtakeLabel": {
-        nl: "Afname (verbruik): {state}",
+        nl: "Levering (afname): {state}",
         en: "Offtake (consumption): {state}",
     },
     "map.readout.feedinLabel": {
-        nl: "Opwek (teruglevering): {state}",
+        nl: "Teruglevering (invoeding): {state}",
         en: "Generation (feed-in): {state}",
     },
     "map.readout.capMw": {
@@ -3982,24 +3978,44 @@ export const LABELS = {
         en: "Outages (12 months, PC4)",
     },
     "app.layers.congestion": {
-        nl: "Congestiekaart (voedingsgebieden)",
-        en: "Congestion map (supply areas)",
+        nl: "Capaciteitskaart (voedingsgebieden)",
+        en: "Capacity map (supply areas)",
     },
     /** `\u00AD` is a SOFT HYPHEN: the layer tile is 74px and this word is wider, and with no Dutch
      *  hyphenation dictionary for `hyphens: auto` the fallback chops it as "Congestiekaa"/"rt". It marks
      *  where the compound may split, shows as "Congestie-"/"kaart" only when it must, and is invisible
      *  otherwise. Nothing else reads this key. */
     "app.layers.congestionShort": {
-        nl: "Congestie\u00ADkaart",
-        en: "Congestion map",
+        nl: "Capaciteits\u00ADkaart",
+        en: "Capacity map",
     },
     "app.layers.congOfftake": {
-        nl: "Afname",
-        en: "Offtake",
+        nl: "Levering",
+        en: "Delivery",
     },
     "app.layers.congFeedin": {
-        nl: "Invoeding",
+        nl: "Teruglevering",
         en: "Feed-in",
+    },
+    "app.layers.capDirection": {
+        nl: "Richting",
+        en: "Direction",
+    },
+    "app.layers.capSource": {
+        nl: "Netbeheerder",
+        en: "Grid operator",
+    },
+    "app.layers.capSourceTotal": {
+        nl: "Totaal",
+        en: "Total",
+    },
+    "app.layers.capSourceTennet": {
+        nl: "TenneT",
+        en: "TenneT",
+    },
+    "app.layers.capSourceDso": {
+        nl: "DSO",
+        en: "DSO",
     },
     "app.layers.feeders": {
         nl: "Verzorgingsgebieden (LV/MS/HV)",
