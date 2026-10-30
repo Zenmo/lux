@@ -211,7 +211,7 @@ constructor(
                     } else {
                         null
                     }
-                    val read = LiveDataReader.read(source, timeParameters, request, after, from, energyModel.pp_solarIntensity_fr)
+                    val read = LiveDataReader.read(source, timeParameters, request, after, from)
                     read?.also {
                         // The cursor is the model's latest time, so the next read is strictly after it
                         // even when several points were batched into one event.

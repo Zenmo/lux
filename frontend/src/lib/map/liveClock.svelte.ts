@@ -1,15 +1,8 @@
-// sunClock.svelte.ts — Shared state for the simulation clock, playback controls, and map shadows.
+// liveClock.svelte.ts — Shared state for the simulation clock and playback controls.
 // Driven by the backend's live simulation (`/live/*` and the SSE stream), read by the map and the header.
 //
 // Speed is counted in simulated minutes per real second, from 15 (one time step) up to a day per second; 360
 // (six simulated hours per second, the backend's default) is where it opens.
-//
-// The shadows (the sun lighting on the map) are a separate switch on top of the clock, and they only
-// follow it under three conditions at once: the switch is on, Profielen stands on Periode Live
-// (`liveView`, written by the results column), and the year plays at SHADOW_MAX_SPEED or slower.
-// `shadowHour` is the moment they were last drawn at. Pausing keeps it, so the map holds the last
-// shadow it showed; playing faster than the limit clears it, and so does switching the shadows off.
-// Leaving Live only hides them — come back, and they are as you left them.
 //
 // Hiding the browser tab pauses the live simulation so a background tab does not keep the engine ticking
 // for an animation nobody is looking at. It does not auto-resume.
@@ -31,25 +24,17 @@ import {
     type LiveState,
 } from "lux-shared"
 import { client } from "../client.js"
-import { HOURS_IN_YEAR, HOUR_STEP, SIM_YEAR } from "./solar.js"
+import { HOURS_IN_YEAR, HOUR_STEP, SIM_YEAR } from "./simCalendar.js"
 import { tf } from "../i18n/labels"
 
 export const SIM_TIMEZONE = "Europe/Amsterdam"
-
-/** 21 Jun 2025, 13:00 — day 172, hour 4117, engine step 16468. */
-export const SUN_DEFAULT_HOUR = 171 * 24 + 13
-// Hour 0 is 1 January 00:00 (night in winter). At 21 Jun 13:00 the sun stands 58° up, which puts
-// every ground property at its MapLibre default and the roof lighting at the default daytime values.
-// The light's direction rests at this moment whenever the shadows are not showing (see MapView's `sunNow`).
 
 /** Playback speeds in simulated minutes per real second, slowest first: one time step a second at the least. */
 export const SPEEDS = [15, 30, 60, 180, 240, 360, 1440]
 /** Where the clock opens: 6 simulated hours per real second (matches backend default). */
 export const DEFAULT_SPEED = 360
-/** The fastest speed at which the shadows still show and follow the clock. */
-export const SHADOW_MAX_SPEED = 15
 
-export const sunClock = $state({
+export const liveClock = $state({
     /** 0…8760, always a whole number of `stepH`, in the engine's own hour base. */
     hour: 0,
     /** Current simulated instant from the backend, or null before the first state arrives. */
@@ -61,13 +46,7 @@ export const sunClock = $state({
     speed: DEFAULT_SPEED,
     /** The engine's time step in hours (`timeParameters.timeStep_h`); the clock only stands on it. */
     stepH: HOUR_STEP,
-    /** Written by MapView: a data layer is active, so the light is held neutral (the instrument rule). */
-    neutral: false,
     liveView: false,
-    /** The hour the shadows were last drawn at; null = none drawn. Pausing keeps it. */
-    shadowHour: null as number | null,
-    solarIntensity_fr: null as number | null,
-    shadowSolarIntensity_fr: null as number | null,
 })
 
 let activeDataset = ""
@@ -118,25 +97,24 @@ export function hourOfYearFromInstant(instant: Temporal.Instant): {
 
 /** Update the clock's timestamp and hour from a backend `Temporal.Instant`. */
 export function applyInstant(instant: Temporal.Instant) {
-    sunClock.timeStamp = instant
+    liveClock.timeStamp = instant
     const { hour, year } = hourOfYearFromInstant(instant)
-    sunClock.year = year
+    liveClock.year = year
     setHour(hour)
-    followShadows()
 }
 
 function applyLiveState(state: LiveState) {
     const stepHours = liveStateTimeStep(state).total({ unit: "hours" })
     if (stepHours > 0) {
-        sunClock.stepH = stepHours
+        liveClock.stepH = stepHours
     }
     const speedMinutes = liveStateSimulationTimePerSecond(state).total({
         unit: "minutes",
     })
     if (speedMinutes > 0) {
-        sunClock.speed = closestSpeed(speedMinutes)
+        liveClock.speed = closestSpeed(speedMinutes)
     }
-    sunClock.playing = state.running
+    liveClock.playing = state.running
     applyInstant(liveStateTimeStamp(state))
 }
 
@@ -167,7 +145,6 @@ async function runClockStream(dataset: string, token: number) {
         directions: [Direction.NET_LOAD],
         energyCarriers: [EnergyCarrier.ELECTRICITY],
         splitOrSum: SplitOrSum.SPLIT,
-        solarIntensity: true,
         lookBackDuration: Temporal.Duration.from({ seconds: 0 }),
     })
     try {
@@ -178,11 +155,6 @@ async function runClockStream(dataset: string, token: number) {
         )) {
             if (token !== streamToken || dataset !== activeDataset) {
                 break
-            }
-            const solarIntensity_fr = event.solarIntensityFrArray
-            if (solarIntensity_fr && solarIntensity_fr.length > 0) {
-                sunClock.solarIntensity_fr =
-                    solarIntensity_fr[solarIntensity_fr.length - 1]
             }
             applyInstant(nextTickInstantOfEvent(event))
         }
@@ -195,61 +167,40 @@ async function runClockStream(dataset: string, token: number) {
 
 /** Move the cursor, snapped to the engine's time step. Pausing is the caller's choice, not a side effect. */
 export function setHour(hour: number) {
-    const step = sunClock.stepH
-    sunClock.hour = wrap(Math.round((Number(hour) || 0) / step) * step)
+    const step = liveClock.stepH
+    liveClock.hour = wrap(Math.round((Number(hour) || 0) / step) * step)
 }
 
 /** Jump to an engine step index directly. */
 export function setStep(step: number) {
-    setHour(Math.round(Number(step) || 0) * sunClock.stepH)
+    setHour(Math.round(Number(step) || 0) * liveClock.stepH)
 }
 
 /** The run's time step, from `timeParameters.timeStep_h`. Anything unusable keeps the current one. */
 export function setTimeStep(stepH: number | null | undefined) {
     const next = Number(stepH)
-    if (!(next > 0) || next === sunClock.stepH) {
+    if (!(next > 0) || next === liveClock.stepH) {
         return
     }
-    sunClock.stepH = next
-    setHour(sunClock.hour)
-}
-
-/** Are the shadows on the map right now? MapView lights the map from this and nothing else. */
-export function shadowsVisible() {
-    return sunClock.liveView && sunClock.shadowHour != null
-}
-
-/**
- * Bring `shadowHour` in line with the clock after anything that could change it. Only while the shadows
- * are on and Live is chosen: away from Live they keep the moment they were left at.
- */
-function followShadows() {
-    if (!sunClock.liveView || !sunClock.playing) {
-        return
-    }
-    const follows = sunClock.speed <= SHADOW_MAX_SPEED
-    sunClock.shadowHour = follows ? sunClock.hour : null
-    sunClock.shadowSolarIntensity_fr = follows
-        ? sunClock.solarIntensity_fr
-        : null
+    liveClock.stepH = next
+    setHour(liveClock.hour)
 }
 
 export function setLiveView(on: boolean) {
     const next = !!on
-    if (sunClock.liveView === next) {
+    if (liveClock.liveView === next) {
         return
     }
-    sunClock.liveView = next
-    if (!next && sunClock.playing) {
+    liveClock.liveView = next
+    if (!next && liveClock.playing) {
         pause()
     }
-    followShadows()
 }
 
 function ensureVisibilityHook() {
     if (!visibilityHooked && typeof document !== "undefined") {
         document.addEventListener("visibilitychange", () => {
-            if (document.hidden && sunClock.playing) {
+            if (document.hidden && liveClock.playing) {
                 pause()
             }
         })
@@ -287,8 +238,8 @@ export function setLiveDataset(dataset: string) {
     const token = ++streamToken
     if (!dataset) {
         requestSequence++
-        sunClock.playing = false
-        sunClock.timeStamp = null
+        liveClock.playing = false
+        liveClock.timeStamp = null
         return
     }
     ensureVisibilityHook()
@@ -297,14 +248,13 @@ export function setLiveDataset(dataset: string) {
 }
 
 export function play() {
-    if (sunClock.playing || !activeDataset) {
+    if (liveClock.playing || !activeDataset) {
         return
     }
     ensureVisibilityHook()
     const dataset = activeDataset
     const sequence = ++requestSequence
-    sunClock.playing = true
-    followShadows()
+    liveClock.playing = true
     client.liveClient
         .start(dataset)
         .then((state) => {
@@ -314,20 +264,20 @@ export function play() {
         })
         .catch((error) => {
             if (sequence === requestSequence && dataset === activeDataset) {
-                sunClock.playing = false
+                liveClock.playing = false
                 console.error("[live] start failed", error)
             }
         })
 }
 
-/** Stop the clock. The shadows stay where they were last drawn. */
+/** Stop the clock. */
 export function pause() {
-    if (!sunClock.playing && !activeDataset) {
+    if (!liveClock.playing && !activeDataset) {
         return
     }
     const dataset = activeDataset
     const sequence = ++requestSequence
-    sunClock.playing = false
+    liveClock.playing = false
     if (!dataset) {
         return
     }
@@ -346,7 +296,7 @@ export function pause() {
 }
 
 export function togglePlay() {
-    if (sunClock.playing) {
+    if (liveClock.playing) {
         pause()
     } else {
         play()
@@ -355,11 +305,10 @@ export function togglePlay() {
 
 /** Set the speed to one of SPEEDS; a running clock carries on at the new pace straight away. */
 export function setSpeed(speed: number) {
-    if (!SPEEDS.includes(speed) || speed === sunClock.speed) {
+    if (!SPEEDS.includes(speed) || speed === liveClock.speed) {
         return
     }
-    sunClock.speed = speed
-    followShadows()
+    liveClock.speed = speed
     if (!activeDataset) {
         return
     }
@@ -382,17 +331,17 @@ export function setSpeed(speed: number) {
         })
 }
 
-export const canSlower = () => SPEEDS.indexOf(sunClock.speed) > 0
+export const canSlower = () => SPEEDS.indexOf(liveClock.speed) > 0
 export const canFaster = () =>
-    SPEEDS.indexOf(sunClock.speed) < SPEEDS.length - 1
+    SPEEDS.indexOf(liveClock.speed) < SPEEDS.length - 1
 export function slower() {
     if (canSlower()) {
-        setSpeed(SPEEDS[SPEEDS.indexOf(sunClock.speed) - 1])
+        setSpeed(SPEEDS[SPEEDS.indexOf(liveClock.speed) - 1])
     }
 }
 export function faster() {
     if (canFaster()) {
-        setSpeed(SPEEDS[SPEEDS.indexOf(sunClock.speed) + 1])
+        setSpeed(SPEEDS[SPEEDS.indexOf(liveClock.speed) + 1])
     }
 }
 
@@ -400,23 +349,18 @@ const nlSpeed = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 })
 /** A speed as simulated time per real second, in the largest whole unit: "3,75 min/s", "4 uur/s", "1 dag/s". */
 export function formatSpeed(speed: number) {
     if (speed < 60) {
-        return tf("sun.speed.min", { n: nlSpeed.format(speed) })
+        return tf("live.speed.min", { n: nlSpeed.format(speed) })
     }
     if (speed < 1440) {
-        return tf("sun.speed.hour", { n: nlSpeed.format(speed / 60) })
+        return tf("live.speed.hour", { n: nlSpeed.format(speed / 60) })
     }
-    return tf("sun.speed.day", { n: nlSpeed.format(speed / 1440) })
+    return tf("live.speed.day", { n: nlSpeed.format(speed / 1440) })
 }
 
-/** Jump back to the moment the app opens at. */
-export function resetHour() {
-    setHour(SUN_DEFAULT_HOUR)
-}
-
-// Debug handle alongside window.__zeroMap / __zeroOverlay / __zeroSun.
+// Debug handle alongside window.__zeroMap / __zeroOverlay.
 if (typeof window !== "undefined") {
-    window.__zeroSunClock = {
-        clock: sunClock,
+    window.__zeroLiveClock = {
+        clock: liveClock,
         setHour,
         setStep,
         setTimeStep,
@@ -429,6 +373,5 @@ if (typeof window !== "undefined") {
         slower,
         faster,
         setLiveView,
-        shadowsVisible,
     }
 }

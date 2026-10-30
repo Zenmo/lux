@@ -24,11 +24,11 @@
     import AppHeader from "./components/header/AppHeader.svelte"
     import { resolveChartSelection, withEnergyHubCharts } from "./results"
     import {
-        sunClock,
+        liveClock,
         setTimeStep,
         setLiveDataset,
         play,
-    } from "./map/sunClock.svelte.js"
+    } from "./map/liveClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
         type AssetDataResponse,
@@ -2247,7 +2247,7 @@
     // by then the new widths are laid out and getBoundingClientRect tells the truth.
     $effect(() => {
         void datasets
-        void sunClock.speed
+        void liveClock.speed
         void langState.current
         if (typeof requestAnimationFrame === "undefined") {
             return

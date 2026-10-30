@@ -49,7 +49,7 @@
         servedAssetKeys,
     } from "../../capexAssets"
     import { chartInfoFor } from "../../chartInfo.js"
-    import { setLiveView } from "../../map/sunClock.svelte.js"
+    import { setLiveView } from "../../map/liveClock.svelte.js"
     import { t, tf, type LabelKey } from "../../i18n/labels"
     import type { InfoText } from "../../chartInfo.js"
     import { langState } from "../../i18n/lang.svelte"

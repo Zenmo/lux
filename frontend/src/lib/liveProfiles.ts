@@ -44,7 +44,7 @@ import {
     type YRange,
 } from "./charts.js"
 import { cssVar } from "./format.js"
-import { SIM_TIMEZONE } from "./map/sunClock.svelte.js"
+import { SIM_TIMEZONE } from "./map/liveClock.svelte.js"
 import type { ScopeView } from "./resultsUi.js"
 
 export type LivePage = "consprod" | "imexp"
