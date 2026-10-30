@@ -58,8 +58,82 @@ export function supplyAreaColourSlots(
             MEMBER_REACH_M,
             neighbours,
         )
+        linkContained(rings, neighbours)
     }
     return greedySlots(ranks, neighbours)
+}
+
+interface Bounds {
+    readonly minLat: number
+    readonly maxLat: number
+    readonly minLon: number
+    readonly maxLon: number
+}
+
+function boundsOf(ring: readonly (readonly number[])[]): Bounds {
+    const lats = ring.map(([lat]) => lat)
+    const lons = ring.map(([, lon]) => lon)
+    return {
+        minLat: Math.min(...lats),
+        maxLat: Math.max(...lats),
+        minLon: Math.min(...lons),
+        maxLon: Math.max(...lons),
+    }
+}
+
+function boundsContain(outer: Bounds, inner: Bounds): boolean {
+    return (
+        outer.minLat <= inner.minLat
+        && outer.maxLat >= inner.maxLat
+        && outer.minLon <= inner.minLon
+        && outer.maxLon >= inner.maxLon
+    )
+}
+
+function ringContains(
+    ring: readonly (readonly number[])[],
+    lat: number,
+    lon: number,
+): boolean {
+    let inside = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [latI, lonI] = ring[i]
+        const [latJ, lonJ] = ring[j]
+        if (
+            latI > lat !== latJ > lat
+            && lon < ((lonJ - lonI) * (lat - latI)) / (latJ - latI) + lonI
+        ) {
+            inside = !inside
+        }
+    }
+    return inside
+}
+
+function linkContained(
+    rings: readonly RankedRing[],
+    neighbours: Map<number, Set<number>>,
+): void {
+    const bounds = rings.map((ranked) => boundsOf(ranked.ring))
+    for (let outer = 0; outer < rings.length; outer++) {
+        for (let inner = 0; inner < rings.length; inner++) {
+            const outerRank = rings[outer].rank
+            const innerRank = rings[inner].rank
+            if (outerRank === innerRank) {
+                continue
+            }
+            if (neighbours.get(outerRank)?.has(innerRank)) {
+                continue
+            }
+            if (!boundsContain(bounds[outer], bounds[inner])) {
+                continue
+            }
+            const [lat, lon] = rings[inner].ring[0]
+            if (ringContains(rings[outer].ring, lat, lon)) {
+                neighbours.get(outerRank)?.add(innerRank)
+                neighbours.get(innerRank)?.add(outerRank)
+            }
+        }
+    }
 }
 
 function densify(ring: readonly PlanePoint[]): PlanePoint[] {
