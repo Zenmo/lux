@@ -201,7 +201,7 @@
             selected = null
         }
     }
-    function clickSmallest(e: any): boolean {
+    function clickSmallest(e: any): string | null {
         const layers = [...layerClicks.entries()]
             .filter(
                 ([layer, click]) =>
@@ -209,7 +209,7 @@
             )
             .map(([layer]) => layer)
         if (!layers.length) {
-            return false
+            return null
         }
         let smallest: any = null
         let smallestSize = Infinity
@@ -221,11 +221,11 @@
             }
         }
         if (!smallest) {
-            return false
+            return null
         }
         e.features = [smallest]
         layerClicks.get(smallest.layer.id)?.handle(e)
-        return true
+        return smallest.layer.id
     }
 
     /** The GeoJSON source under `id`, typed so `setData` is available. */
@@ -870,6 +870,16 @@
         0.12,
     ]
     const NBH_LINE_OPACITY = 0.9
+    const NBH_LINE_WIDTH = 2
+    const NBH_LINE_OPACITY_UNDER_CAPACITY = 0.35
+    const NBH_LINE_WIDTH_UNDER_CAPACITY = 0.75
+    function applyNbhLine() {
+        if (!map.getLayer("nbh-line")) {
+            return
+        }
+        map.setPaintProperty("nbh-line", "line-width", showCongestie ? NBH_LINE_WIDTH_UNDER_CAPACITY : NBH_LINE_WIDTH)
+        map.setPaintProperty("nbh-line", "line-opacity", fadeOutside(showCongestie ? NBH_LINE_OPACITY_UNDER_CAPACITY : NBH_LINE_OPACITY, isDownAsset()))
+    }
     const SUPPLY_NBH_FILL_OPACITY = [
         "interpolate",
         ["linear"],
@@ -1128,11 +1138,7 @@
                     isDownAsset(),
                 ),
             )
-            map.setPaintProperty(
-                "nbh-line",
-                "line-opacity",
-                fadeOutside(NBH_LINE_OPACITY, isDownAsset()),
-            )
+            applyNbhLine()
         }
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
@@ -1664,6 +1670,7 @@
         geojsonSource("congestie")?.setData(congestieFC(congestie))
     }
     function applyCongestie() {
+        applyNbhLine()
         for (const id of ["congestie-fill", "congestie-line"]) {
             if (!map.getLayer(id)) {
                 continue
@@ -2289,8 +2296,8 @@
             source: "neighbourhoods",
             paint: {
                 "line-color": dv("--dv-gis-neighbourhood-line"),
-                "line-width": 2,
-                "line-opacity": NBH_LINE_OPACITY,
+                "line-width": showCongestie ? NBH_LINE_WIDTH_UNDER_CAPACITY : NBH_LINE_WIDTH,
+                "line-opacity": showCongestie ? NBH_LINE_OPACITY_UNDER_CAPACITY : NBH_LINE_OPACITY,
             },
         })
         map.on("mouseenter", "nbh-fill", () => showHoverCursor("neighbourhood"))
@@ -2514,8 +2521,12 @@
             if (isNetHit(e)) {
                 return
             }
-            if (clickSmallest(e)) {
+            const clickedLayer = clickSmallest(e)
+            if (clickedLayer) {
                 showCapacityUnder(e)
+                if (clickedLayer === "congestie-fill") {
+                    onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
+                }
                 return
             }
             if (!drawing?.mode) {
