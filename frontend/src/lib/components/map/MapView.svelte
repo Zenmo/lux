@@ -444,8 +444,6 @@
     // 'houses-fill' rather than being added here; their fills are listed so this still names the lowest
     // shape whichever ground layers a project draws.
     const GROUND_ORDER = [
-        "supply-area-fill",
-        "supply-area-line",
         "nbh-fill",
         "nbh-sel-fill",
         "nbh-line",
@@ -868,18 +866,6 @@
         17,
         0.3,
     ]
-    const SUPPLY_AREA_FILL_OPACITY = [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        11,
-        0.3,
-        14,
-        0.22,
-        17,
-        0.15,
-    ]
-    const SUPPLY_AREA_LINE_OPACITY = 0.8
     // The selection fills of a building, an asset shape and a buurt.
     const SEL_FILL_OPACITY = [
         "interpolate",
@@ -1213,7 +1199,6 @@
         }
         applySelectionFills()
         applyParking()
-        applySupplyAreas()
         geojsonSource("neighbourhoods")?.setData(nbhAreasFC(geo))
         geojsonSource("houses")?.setData(buildingsFC(geo))
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
@@ -2288,13 +2273,6 @@
                 return
             }
             markNetHit(e) // the background click below must not clear this selection again
-            const supplyNodeId = supplyNodeWithoutArea(
-                e.features?.[0]?.properties,
-            )
-            if (supplyNodeId) {
-                onselectnode?.(supplyNodeId)
-                return
-            }
             onselect?.(String(id))
         })
     }
@@ -2480,136 +2458,6 @@
 
     const SUPPLY_AREAS_OVERLAY = "SUPPLY_AREAS"
     const supplyAreasOn = () => overlayPaint?.id === SUPPLY_AREAS_OVERLAY
-    const SUPPLY_AREA_LAYERS = ["supply-area-fill", "supply-area-line"]
-    const supplyNodeWithoutArea = (props: any): string | null => {
-        if (!supplyAreasOn()) {
-            return null
-        }
-        const nodeId = overlayPaint.areaByRank?.[Number(props?.ovl)]
-        if (!nodeId) {
-            return null
-        }
-        const node = (geo?.gridNodesArray ?? []).find(
-            (candidate) => String(candidate.id) === nodeId,
-        )
-        return (node?.serviceAreaArray?.length ?? 0) > 2 ? null : nodeId
-    }
-
-    const supplyAreasFC = (geo: GeoResponse | null): LooseFC => {
-        if (!supplyAreasOn()) {
-            return { type: "FeatureCollection", features: [] }
-        }
-        const level = overlayPaint.supplyAreaLevel
-        const ranks = overlayPaint.nodeRanks ?? {}
-        return {
-            type: "FeatureCollection",
-            features: (geo?.gridNodesArray ?? [])
-                .filter(
-                    (node) =>
-                        node.type === level
-                        && (node.serviceAreaArray?.length ?? 0) > 2,
-                )
-                .map((node) => {
-                    const ring = closedRing(node.serviceAreaArray ?? [])
-                    const props: Record<string, any> = {
-                        id: node.id,
-                        clickArea: ringAreaM2(ring),
-                    }
-                    const rank = ranks[String(node.id)]
-                    if (rank) {
-                        props.ovl = rank
-                    }
-                    return {
-                        type: "Feature",
-                        geometry: {
-                            type: "Polygon",
-                            coordinates: [ring],
-                        },
-                        properties: props,
-                    }
-                }),
-        }
-    }
-
-    function addSupplyAreaLayers() {
-        if (!map || map.getSource("supply-areas")) {
-            return
-        }
-        map.addSource("supply-areas", {
-            type: "geojson",
-            data: supplyAreasFC(geo),
-        })
-        map.addLayer({
-            id: "supply-area-fill",
-            type: "fill",
-            source: "supply-areas",
-            layout: { visibility: "none" },
-            paint: {
-                "fill-color": overlayUnknown(),
-                "fill-opacity":
-                    SUPPLY_AREA_FILL_OPACITY as ExpressionSpecification,
-            },
-        })
-        map.addLayer({
-            id: "supply-area-line",
-            type: "line",
-            source: "supply-areas",
-            layout: { visibility: "none" },
-            paint: {
-                "line-color": overlayUnknown(),
-                "line-width": 2,
-                "line-opacity": SUPPLY_AREA_LINE_OPACITY,
-            },
-        })
-        map.on("mouseenter", "supply-area-fill", () => showHoverCursor("node"))
-        map.on("mouseleave", "supply-area-fill", showRestCursor)
-        onLayerClick("supply-area-fill", "node", (e) => {
-            const id = e.features?.[0]?.properties?.id
-            if (!id) {
-                return
-            }
-            if (!layerClickAllowed("node")) {
-                return
-            }
-            markNetHit(e)
-            onselectnode?.(String(id))
-        })
-    }
-
-    function applySupplyAreas() {
-        if (!map || !loaded || !map.getLayer("supply-area-fill")) {
-            return
-        }
-        const on = supplyAreasOn()
-        for (const id of SUPPLY_AREA_LAYERS) {
-            map.setLayoutProperty(id, "visibility", on ? "visible" : "none")
-        }
-        geojsonSource("supply-areas")?.setData(supplyAreasFC(geo))
-        if (!on) {
-            return
-        }
-        map.setPaintProperty(
-            "supply-area-fill",
-            "fill-color",
-            ovlMatch(ovlColors(), overlayUnknown()),
-        )
-        map.setPaintProperty(
-            "supply-area-line",
-            "line-color",
-            ovlMatch(ovlLineColors(), overlayUnknown()),
-        )
-    }
-
-    function refreshSupplyAreas() {
-        if (!map) {
-            return
-        }
-        if (!map.getSource("supply-areas")) {
-            addSupplyAreaLayers()
-            return
-        }
-        geojsonSource("supply-areas")!.setData(supplyAreasFC(geo))
-    }
 
     function wireBackgroundClick() {
         // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
@@ -2765,7 +2613,6 @@
         if (map.getSource("houses")) {
             return
         }
-        addSupplyAreaLayers()
         // Ground shapes first: parking spaces belong UNDER buildings, and style order is draw order. The buurt
         // vlakken go under those again — they are the ground the parking spaces and the panden lie on.
         addNeighbourhoodLayers()
@@ -3043,11 +2890,6 @@
                 return
             }
             markNetHit(e)
-            const supplyNodeId = supplyNodeWithoutArea(feature.properties)
-            if (supplyNodeId) {
-                onselectnode?.(supplyNodeId)
-                return
-            }
             const ids = connIdsOf(feature.properties).map(String)
             const pandid = String(feature.properties?.pandid ?? "")
             if (onbuilding) {
@@ -3088,7 +2930,6 @@
     function refreshData() {
         geojsonSource("houses")?.setData(buildingsFC(geo))
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
-        refreshSupplyAreas()
         refreshNeighbourhoods()
         refreshParking()
     }

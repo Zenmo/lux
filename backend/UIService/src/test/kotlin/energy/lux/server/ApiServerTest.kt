@@ -407,7 +407,7 @@ class ApiServerTest {
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
         assertTrue(
-            body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null,"serviceArea":null}"""),
+            body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null}"""),
             "a position without a shape",
         )
         assertTrue(body.contains("GN-SHOWN"))

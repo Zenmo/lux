@@ -1081,7 +1081,6 @@ constructor(
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
                         polygon = ring,
-                        serviceArea = polygonRing(n.p_serviceAreaGisRegionString, OL_GISObjectType.GN_SERVICE_AREA),
                     ),
                 )
             }

@@ -689,13 +689,6 @@
                 areaByRank[rank] = areaId
             }
             const rings: RankedRing[] = []
-            for (const node of geo?.gridNodesArray ?? []) {
-                const rank = rankByArea.get(String(node.id))
-                const ring = node.serviceAreaArray ?? []
-                if (rank && ring.length > 2) {
-                    rings.push({ rank, ring })
-                }
-            }
             const members: RankedPoint[] = []
             for (const building of geo?.buildingsArray ?? []) {
                 const rank = ranks[String(building.id)]
