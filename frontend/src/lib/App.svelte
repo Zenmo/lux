@@ -64,6 +64,7 @@
         ordinalOf,
         isCategorical,
         type SupplyAreaLevel,
+        SUPPLY_AREA_LEVELS,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
     import { setLuxContext } from "./luxContext"
@@ -386,13 +387,44 @@
     // Map overlays (colour-coded layers)
     let mapOverlay = $state<string>("DEFAULT")
     // Which overlays this project offers, and so which get a button in the picker.
-    const activeOverlayTypes = $derived(
-        resolveBuildingOverlays(resolveOption(buildingOverlays, optionContext)),
+    const presentNodeTypes = $derived(
+        new Set((geo?.gridNodesArray ?? []).map((node) => String(node.type))),
     )
+    const supplyAreaLevels = $derived(
+        SUPPLY_AREA_LEVELS.filter((level) => presentNodeTypes.has(level)),
+    )
+    const overlayHasNodes = (id: MapOverlay) => {
+        if (id === "GRID_NEIGHBOURS") {
+            return presentNodeTypes.has("SUBMV")
+        }
+        if (id === "SUPPLY_AREAS") {
+            return supplyAreaLevels.length > 0
+        }
+        return true
+    }
+    const activeOverlayTypes = $derived.by(() => {
+        const asked = resolveBuildingOverlays(
+            resolveOption(buildingOverlays, optionContext),
+        )
+        if (!geo || !asked) {
+            return asked
+        }
+        return asked.filter(overlayHasNodes)
+    })
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let supplyAreaLevel = $state<SupplyAreaLevel>("MVLV")
+    $effect(() => {
+        if (
+            supplyAreaLevels.length > 0
+            && !supplyAreaLevels.includes(supplyAreaLevel)
+        ) {
+            supplyAreaLevel = supplyAreaLevels.includes("MVLV")
+                ? "MVLV"
+                : supplyAreaLevels[0]
+        }
+    })
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
@@ -2584,6 +2616,7 @@
                 bind:congMode
                 {congestionDirection}
                 {supplyAreaLevel}
+                {supplyAreaLevels}
                 onselect={selectOverlay}
                 ondirection={(d) => (congestionDirection = d)}
                 onsupplylevel={(level) => (supplyAreaLevel = level)}

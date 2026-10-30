@@ -39,6 +39,7 @@
         activeOverlayTypes = null,
         congestionDirection = "afname" as CongestionDirection,
         supplyAreaLevel = "MVLV" as SupplyAreaLevel,
+        supplyAreaLevels = SUPPLY_AREA_LEVELS,
         mapLayers = undefined,
         layerOn,
         ontoggle,
@@ -54,6 +55,7 @@
         activeOverlayTypes?: readonly MapOverlay[] | null
         congestionDirection?: CongestionDirection
         supplyAreaLevel?: SupplyAreaLevel
+        supplyAreaLevels?: readonly SupplyAreaLevel[]
         /** Which layers this project offers, in order. Unset means the default two. */
         mapLayers?: readonly MapLayerId[]
         /** Which layers are switched on, by id. */
@@ -308,7 +310,7 @@
                         aria-label={t("map.overlay.supplyAreas.level")}
                         transition:slide={{ axis: "x", duration: motion }}
                     >
-                        {#each SUPPLY_AREA_LEVELS as level (level)}
+                        {#each supplyAreaLevels as level (level)}
                             <button
                                 type="button"
                                 class="lyr__opt"
