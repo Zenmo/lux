@@ -1592,6 +1592,18 @@ export const LABELS = {
         nl: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
         en: "{count} × {perAsset} + {capacity} kW × {perKW} = {amount}",
     },
+    "info.capex.investment.formulaStorage": {
+        nl: "Investering = aantal assets van dit type × vaste prijs per asset + totaal gecombineerd vermogen in kW × prijs per kW + totale opslagcapaciteit in kWh × prijs per kWh.",
+        en: "Investment = number of assets of this type × fixed price per asset + total combined capacity in kW × price per kW + total storage capacity in kWh × price per kWh.",
+    },
+    "info.capex.maintenance.formulaStorage": {
+        nl: "Onderhoud per jaar = aantal assets van dit type × vaste onderhoudsprijs per asset + totaal gecombineerd vermogen in kW × onderhoudsprijs per kW + totale opslagcapaciteit in kWh × onderhoudsprijs per kWh.",
+        en: "Maintenance per year = number of assets of this type × fixed maintenance price per asset + total combined capacity in kW × maintenance price per kW + total storage capacity in kWh × maintenance price per kWh.",
+    },
+    "info.capex.sumStorage": {
+        nl: "{count} × {perAsset} + {capacity} kW × {perKW} + {storage} kWh × {perKWh} = {amount}",
+        en: "{count} × {perAsset} + {capacity} kW × {perKW} + {storage} kWh × {perKWh} = {amount}",
+    },
     "info.capex.step.total": {
         nl: "Samen: {amount}",
         en: "Together: {amount}",
@@ -2122,6 +2134,58 @@ export const LABELS = {
     "asset.hydrogenTruck": {
         nl: "Waterstof trucks",
         en: "Hydrogen trucks",
+    },
+    "asset.storageHeat": {
+        nl: "Warmtebuffer",
+        en: "Heat buffer",
+    },
+    "asset.hydrogenVehicle": {
+        nl: "Waterstof autos",
+        en: "Hydrogen cars",
+    },
+    "asset.hydrogenVan": {
+        nl: "Waterstof busjes",
+        en: "Hydrogen vans",
+    },
+    "asset.petroleumFuelVehicle": {
+        nl: "Brandstof auto's",
+        en: "Fuel cars",
+    },
+    "asset.petroleumFuelVan": {
+        nl: "Brandstof busjes",
+        en: "Fuel vans",
+    },
+    "asset.petroleumFuelTruck": {
+        nl: "Brandstof trucks",
+        en: "Fuel trucks",
+    },
+    "asset.storageGas": {
+        nl: "Gasopslag",
+        en: "Gas storage",
+    },
+    "asset.hydrogenBurner": {
+        nl: "Waterstofbrander",
+        en: "Hydrogen burner",
+    },
+    "asset.heatDeliverySet": {
+        nl: "Warmte-afleverset",
+        en: "Heat delivery set",
+    },
+    "asset.heatPumpGround": {
+        nl: "Bodemwarmtepomp",
+        en: "Ground source heat pump",
+    },
+    "asset.heatPumpWater": {
+        nl: "Water-water warmtepomp",
+        en: "Water source heat pump",
+    },
+    "asset.methaneChp": {
+        nl: "Gas WKK",
+        en: "Gas CHP",
+    },
+    "asset.airConditioner": {
+        nl: "Airco",
+        en: "Air conditioner",
     },
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
@@ -4008,6 +4072,58 @@ export const LABELS = {
     "capex.asset.hydrogenTruck": {
         nl: "Waterstof Trucks",
         en: "Hydrogen trucks",
+    },
+    "capex.asset.storageHeat": {
+        nl: "Warmtebuffer",
+        en: "Heat buffer",
+    },
+    "capex.asset.hydrogenVehicle": {
+        nl: "Waterstof Auto's",
+        en: "Hydrogen cars",
+    },
+    "capex.asset.hydrogenVan": {
+        nl: "Waterstof busjes",
+        en: "Hydrogen vans",
+    },
+    "capex.asset.petroleumFuelVehicle": {
+        nl: "Brandstof auto's",
+        en: "Fuel cars",
+    },
+    "capex.asset.petroleumFuelVan": {
+        nl: "Brandstof busjes",
+        en: "Fuel vans",
+    },
+    "capex.asset.petroleumFuelTruck": {
+        nl: "Brandstof trucks",
+        en: "Fuel trucks",
+    },
+    "capex.asset.storageGas": {
+        nl: "Gasopslag",
+        en: "Gas storage",
+    },
+    "capex.asset.hydrogenBurner": {
+        nl: "Waterstofbranders",
+        en: "Hydrogen burners",
+    },
+    "capex.asset.heatDeliverySet": {
+        nl: "Warmte-afleversets",
+        en: "Heat delivery sets",
+    },
+    "capex.asset.heatPumpGround": {
+        nl: "Bodemwarmtepompen",
+        en: "Ground source heat pumps",
+    },
+    "capex.asset.heatPumpWater": {
+        nl: "Water-water warmtepompen",
+        en: "Water source heat pumps",
+    },
+    "capex.asset.methaneChp": {
+        nl: "Gas WKK's",
+        en: "Gas CHPs",
+    },
+    "capex.asset.airConditioner": {
+        nl: "Airco's",
+        en: "Air conditioners",
     },
     "capex.dialog.title": {
         nl: "Welke assets moeten meegenomen worden in de totaal berekening?",

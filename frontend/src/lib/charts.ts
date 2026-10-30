@@ -1668,6 +1668,19 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
     ELECTRIC_VAN: "asset.electricVan",
     ELECTRIC_TRUCK: "asset.electricTruck",
     HYDROGEN_TRUCK: "asset.hydrogenTruck",
+    STORAGE_HEAT: "asset.storageHeat",
+    HYDROGEN_VEHICLE: "asset.hydrogenVehicle",
+    HYDROGEN_VAN: "asset.hydrogenVan",
+    PETROLEUM_FUEL_VEHICLE: "asset.petroleumFuelVehicle",
+    PETROLEUM_FUEL_VAN: "asset.petroleumFuelVan",
+    PETROLEUM_FUEL_TRUCK: "asset.petroleumFuelTruck",
+    STORAGE_GAS: "asset.storageGas",
+    HYDROGEN_BURNER: "asset.hydrogenBurner",
+    HEAT_DELIVERY_SET: "asset.heatDeliverySet",
+    HEAT_PUMP_GROUND: "asset.heatPumpGround",
+    HEAT_PUMP_WATER: "asset.heatPumpWater",
+    METHANE_CHP: "asset.methaneChp",
+    AIR_CONDITIONER: "asset.airConditioner",
 }
 /** The asset name in the active language; an unknown asset keeps its raw enum name. */
 export function assetName(asset: string): string {
@@ -1916,7 +1929,7 @@ export const WATERFALL_MAX_YEARS = 50
 
 export function totalCostsWaterfall(assets: readonly CapexMaintenanceAsset[], energy_eurpyr: number, connection_eurpyr: number, horizon_yr: number | null) {
     const lives = assets
-        .filter((asset) => asset.lifetime_yr != null && Number.isFinite(asset.lifetime_yr) && asset.lifetime_yr > 0)
+        .filter((asset) => (asset.count ?? 0) > 0 && asset.lifetime_yr != null && Number.isFinite(asset.lifetime_yr) && asset.lifetime_yr > 0)
         .map((asset) => ({ name: assetName(asset.asset.name), investment_eur: asset.investment_eur, maintenance_eurpyr: asset.maintenancePerYear_eurpyr, years: Math.ceil(asset.lifetime_yr as number) }))
     const longestYear = Math.min(WATERFALL_MAX_YEARS, lives.length > 0 ? Math.max(...lives.map((life) => life.years)) : 20)
     const lastYear = horizon_yr ?? longestYear
@@ -2374,14 +2387,21 @@ export function totalCostsRunName(run: CostRun["name"]): string {
     return t(TOTAL_COSTS_RUN_LABEL[run])
 }
 
+export function longestAssetLifetime_yr(assets: readonly CapexMaintenanceAsset[]): number {
+    const lifetimes = assets.map((asset) => asset.lifetime_yr).filter((lifetime): lifetime is number => lifetime != null && Number.isFinite(lifetime) && lifetime > 0)
+    return lifetimes.length > 0 ? Math.ceil(Math.max(...lifetimes)) : 20
+}
+
 export function totalCostsOverTimeOption(
     runs: readonly TotalCostsOverTime[],
     against: TotalCostsOverTime | undefined,
+    years_yr: number,
 ) {
     const faint = cssVar("--lux-text-faint")
     const whole = (value: number) =>
         value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
-    const lastYear = Math.max(0, ...runs.map((run) => run.cumulativeCosts_eur.length - 1))
+    const cumulative = new Map(runs.map((run) => [run, run.cumulativeCostsOver_eur(years_yr)]))
+    const lastYear = Math.max(0, ...runs.map((run) => (cumulative.get(run)?.length ?? 1) - 1))
     const markColor = cssVar("--dv-cat-4")
     const series = runs.map((run) => {
         const style = totalCostsLineStyle(run)
@@ -2390,7 +2410,7 @@ export function totalCostsOverTimeOption(
         return {
             name: totalCostsRunName(run.run.name),
             type: "line",
-            data: run.cumulativeCosts_eur.map((value, year) => [year, Math.round(value)]),
+            data: (cumulative.get(run) ?? []).map((value, year) => [year, Math.round(value)]),
             showSymbol: false,
             lineStyle: { width: 2, color, type: style.lineType },
             itemStyle: { color },

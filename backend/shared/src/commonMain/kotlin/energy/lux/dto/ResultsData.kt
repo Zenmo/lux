@@ -788,18 +788,31 @@ enum class CapexMaintenanceAssetType {
     STORAGE_ELECTRIC,
     PHOTOVOLTAIC,
     HEAT_PUMP_AIR,
+    HEAT_PUMP_GROUND,
+    HEAT_PUMP_WATER,
     PHOTOTHERMAL,
     WINDMILL,
     ELECTROLYSER,
     HYDROGEN_STORAGE,
+    STORAGE_HEAT,
+    STORAGE_GAS,
     FUEL_CELL,
     DIESEL_GENERATOR,
     METHANE_GENERATOR,
     GAS_BURNER,
+    HYDROGEN_BURNER,
+    HEAT_DELIVERY_SET,
+    METHANE_CHP,
+    AIR_CONDITIONER,
     ELECTRIC_VEHICLE,
     ELECTRIC_VAN,
     ELECTRIC_TRUCK,
+    HYDROGEN_VEHICLE,
+    HYDROGEN_VAN,
     HYDROGEN_TRUCK,
+    PETROLEUM_FUEL_VEHICLE,
+    PETROLEUM_FUEL_VAN,
+    PETROLEUM_FUEL_TRUCK,
 }
 
 /**
@@ -873,6 +886,9 @@ data class CapexMaintenanceAsset(
     val investmentPerKW_eurpkW: Double? = null,
     val maintenancePerAsset_eurpyr: Double? = null,
     val maintenancePerKW_eurpkWpyr: Double? = null,
+    val storageCapacity_kWh: Double? = null,
+    val investmentPerKWh_eurpkWh: Double? = null,
+    val maintenancePerKWh_eurpkWhpyr: Double? = null,
 ) {
     /** The costs of a year with the investment spread over the lifetime. */
     val costsPerYear_eurpyr: Double?
@@ -895,6 +911,8 @@ data class CapexMaintenanceAsset(
         investmentPerKW_eurpkW = investmentPerKW_eurpkW?.let { it * (1 + vat_fr) },
         maintenancePerAsset_eurpyr = maintenancePerAsset_eurpyr?.let { it * (1 + vat_fr) },
         maintenancePerKW_eurpkWpyr = maintenancePerKW_eurpkWpyr?.let { it * (1 + vat_fr) },
+        investmentPerKWh_eurpkWh = investmentPerKWh_eurpkWh?.let { it * (1 + vat_fr) },
+        maintenancePerKWh_eurpkWhpyr = maintenancePerKWh_eurpkWhpyr?.let { it * (1 + vat_fr) },
     )
 }
 
@@ -1125,7 +1143,9 @@ data class TotalCostsOverTime(
         get() = energy_eurpyr + (connection_eurpyr ?: 0.0) + maintenance_eurpyr
 
     val cumulativeCosts_eur: Array<Double>
-        get() = addedUp(costsPerYearOf(YEARS_OF_ALL_ASSETS, investment_eur, costsPerYear_eurpyr))
+        get() = cumulativeCostsOver_eur(YEARS_OF_ALL_ASSETS)
+
+    fun cumulativeCostsOver_eur(years_yr: Double): Array<Double> = addedUp(costsPerYearOf(years_yr, investment_eur, costsPerYear_eurpyr))
 
     fun payback(against: TotalCostsOverTime): CapexMaintenancePayback =
         CapexMaintenancePayback(

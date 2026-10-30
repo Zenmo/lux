@@ -94,11 +94,10 @@ public class CapexMaintenanceChartTest {
             assertTrue(area.assetsMetaData.getActiveAssets().contains(assetType), where);
             double count = area.assetsMetaData.getNumberOfActiveAssets(assetType);
             double capacity_kW = area.assetsMetaData.getActiveAssetCapacity_kW(assetType);
+            double storageCapacity_kWh = area.assetsMetaData.getActiveAssetStorageCapacity_kWh(assetType);
             double lifetime_yr = economicData.getAvgAssetLifeTime_yr(assetType);
-            double investment_eur = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)
-                    + count * economicData.getAvgAssetBaseCAPEX_eur(assetType);
-            double maintenance_eurpyr = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType)
-                    + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType);
+            double investment_eur = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentCAPEX_eurpkWh(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType);
+            double maintenance_eurpyr = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType);
             CapexMaintenanceAmounts amounts = asset.getAmounts();
 
             assertEquals(count, asset.getCount(), 0.0, where);

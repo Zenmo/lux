@@ -31,6 +31,7 @@ public class J_AssetsMetaData {
     public Double windPotential_kW;
     public Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW;
+    public Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh;
 
     /**
      * Default constructor
@@ -84,12 +85,16 @@ public class J_AssetsMetaData {
         }
         map_numberOfActiveAssets = new HashMap<>();
         map_activeAssetsCapacity_kW = new HashMap<>();
+        map_activeAssetsStorageCapacity_kWh = new HashMap<>();
         for (GridConnection GC : gcList) {
             if (GC.v_isActive) {
                 for (J_EA ea : GC.c_energyAssets) {
                     if (ea.getEAType() != null) {
                         double capacityEA_kW = map_activeAssetsCapacity_kW.get(ea.getEAType()) != null
                                 ? map_activeAssetsCapacity_kW.get(ea.getEAType())
+                                : 0;
+                        double storageCapacityEA_kWh = map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()) != null
+                                ? map_activeAssetsStorageCapacity_kWh.get(ea.getEAType())
                                 : 0;
                         double numberOfActiveEA =
                                 map_numberOfActiveAssets.get(ea.getEAType()) != null
@@ -104,37 +109,56 @@ public class J_AssetsMetaData {
                                 capacityEA_kW += ((J_EAProduction) ea).getCapacityHeat_kW();
                                 break;
                             case GAS_BURNER:
+                            case HYDROGEN_BURNER:
                             case HEAT_PUMP_AIR:
+                            case HEAT_PUMP_GROUND:
+                            case HEAT_PUMP_WATER:
+                            case AIR_CONDITIONER:
                             case ELECTROLYSER:
                                 capacityEA_kW += ((J_EAConversion) ea).getInputCapacity_kW();
+                                break;
+                            case METHANE_CHP:
+                                capacityEA_kW += ((J_EAConversionGasCHP) ea).getOutputElectricCapacity_kW();
                                 break;
                             case DIESEL_GENERATOR:
                             case METHANE_GENERATOR:
                             case FUEL_CELL:
+                            case HEAT_DELIVERY_SET:
                                 capacityEA_kW += ((J_EAConversion) ea).getOutputCapacity_kW();
                                 break;
                             case STORAGE_ELECTRIC:
                                 capacityEA_kW += ((J_EAStorageElectric) ea).getCapacityElectric_kW();
+                                storageCapacityEA_kWh += ((J_EAStorageElectric) ea).getStorageCapacity_kWh();
                                 break;
                             case HYDROGEN_STORAGE:
                                 capacityEA_kW += ((J_EAStorage) ea).getChargeCapacity_kW();
+                                storageCapacityEA_kWh += ((J_EAStorage) ea).getStorageCapacity_kWh();
+                                break;
+                            case STORAGE_HEAT:
+                                capacityEA_kW += ((J_EAStorageHeat) ea).getCapacityHeat_kW();
+                                storageCapacityEA_kWh += ((J_EAStorageHeat) ea).getStorageCapacity_kWh();
+                                break;
+                            case STORAGE_GAS:
+                                capacityEA_kW += ((J_EAStorageGas) ea).getCapacityGas_kW();
+                                storageCapacityEA_kWh += ((J_EAStorageGas) ea).getStorageCapacity_kWh();
                                 break;
                             case ELECTRIC_VEHICLE:
                             case ELECTRIC_VAN:
                             case ELECTRIC_TRUCK:
-                            // case PETROLEUM_FUEL_VEHICLE:
-                            // case PETROLEUM_FUEL_VAN:
-                            // case PETROLEUM_FUEL_TRUCK:
-                            // case HYDROGEN_VEHICLE:
-                            // case HYDROGEN_VAN:
+                            case PETROLEUM_FUEL_VEHICLE:
+                            case PETROLEUM_FUEL_VAN:
+                            case PETROLEUM_FUEL_TRUCK:
+                            case HYDROGEN_VEHICLE:
+                            case HYDROGEN_VAN:
                             case HYDROGEN_TRUCK:
                                 numberOfActiveEA += ((I_Vehicle) ea).getVehicleScaling_fr();
                             default:
                         }
                         // traceln("Unsupported EA found for asset capacity rapid run save!");
-                        if (capacityEA_kW > 0) {
+                        if (capacityEA_kW > 0 || storageCapacityEA_kWh > 0) {
                             map_numberOfActiveAssets.put(ea.getEAType(), numberOfActiveEA + 1);
                             map_activeAssetsCapacity_kW.put(ea.getEAType(), capacityEA_kW);
+                            map_activeAssetsStorageCapacity_kWh.put(ea.getEAType(), storageCapacityEA_kWh);
                         } else if (numberOfActiveEA > 0) {
                             map_activeAssetsCapacity_kW.put(ea.getEAType(), 0.0);
                             map_numberOfActiveAssets.put(ea.getEAType(), numberOfActiveEA);
@@ -157,6 +181,10 @@ public class J_AssetsMetaData {
         return map_activeAssetsCapacity_kW.get(assetType) != null ? map_activeAssetsCapacity_kW.get(assetType) : 0;
     }
 
+    public double getActiveAssetStorageCapacity_kWh(OL_EnergyAssetType assetType) {
+        return map_activeAssetsStorageCapacity_kWh != null && map_activeAssetsStorageCapacity_kWh.get(assetType) != null ? map_activeAssetsStorageCapacity_kWh.get(assetType) : 0;
+    }
+
     public Map<OL_EnergyAssetType, Double> getNumberOfActiveAssetsMap() {
         return new HashMap<>(map_numberOfActiveAssets);
     }
@@ -165,9 +193,14 @@ public class J_AssetsMetaData {
         return new HashMap<>(map_activeAssetsCapacity_kW);
     }
 
+    public Map<OL_EnergyAssetType, Double> getActiveAssetsStorageCapacityMap() {
+        return map_activeAssetsStorageCapacity_kWh != null ? new HashMap<>(map_activeAssetsStorageCapacity_kWh) : new HashMap<>();
+    }
+
     public void setActiveAssetsInfoMaps(
             Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets,
-            Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW
+            Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW,
+            Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh
     ) {
         if (this.map_activeAssetsCapacity_kW != null || this.map_numberOfActiveAssets != null) {
             throw new RuntimeException(
@@ -176,6 +209,7 @@ public class J_AssetsMetaData {
         }
         this.map_numberOfActiveAssets = map_numberOfActiveAssets;
         this.map_activeAssetsCapacity_kW = map_activeAssetsCapacity_kW;
+        this.map_activeAssetsStorageCapacity_kWh = map_activeAssetsStorageCapacity_kWh;
     }
 
     @Override
