@@ -44,6 +44,7 @@
     import { sunAtHour } from "../../map/solar.js"
     import { sunLook } from "../../map/sunLight.js"
     import MapLegend from "../../map/MapLegend.svelte"
+    import { geometryAreaM2, ringAreaM2 } from "../../map/clickSize"
     import type {
         LegendGroup,
         MapLegendRow,
@@ -175,6 +176,42 @@
     }
     const isNetHit = (e: { originalEvent: unknown }) =>
         !!(e.originalEvent as { _netHit?: boolean })?._netHit
+
+    type LayerClick = (e: any) => void
+    const layerClicks = new Map<string, { kind: string; handle: LayerClick }>()
+    const onLayerClick = (layer: string, kind: string, handle: LayerClick) => {
+        layerClicks.set(layer, { kind, handle })
+    }
+    const clickSizeOf = (feature: any): number => {
+        const own = feature.properties?.clickArea
+        return typeof own === "number" ? own : geometryAreaM2(feature.geometry)
+    }
+    function clickSmallest(e: any): boolean {
+        const layers = [...layerClicks.entries()]
+            .filter(
+                ([layer, click]) =>
+                    map.getLayer(layer) && layerClickAllowed(click.kind),
+            )
+            .map(([layer]) => layer)
+        if (!layers.length) {
+            return false
+        }
+        let smallest: any = null
+        let smallestSize = Infinity
+        for (const feature of map.queryRenderedFeatures(e.point, { layers })) {
+            const size = clickSizeOf(feature)
+            if (size < smallestSize) {
+                smallest = feature
+                smallestSize = size
+            }
+        }
+        if (!smallest) {
+            return false
+        }
+        e.features = [smallest]
+        layerClicks.get(smallest.layer.id)?.handle(e)
+        return true
+    }
 
     /** The GeoJSON source under `id`, typed so `setData` is available. */
     const geojsonSource = (id: string) =>
@@ -546,6 +583,7 @@
                     const props: Record<string, any> = {
                         id: node.id,
                         type: node.type ?? "",
+                        clickArea: 0,
                     }
                     const rank = nodeRanks?.[String(node.id)]
                     if (rank) {
@@ -653,9 +691,14 @@
         return {
             type: "FeatureCollection",
             features: drawnBuildings(geo).map((building) => {
+                const ring = (building.pointsArray ?? []).map(([lat, lon]) => [
+                    lon,
+                    lat,
+                ])
                 const props: Record<string, any> = {
                     pandid: String(building.id),
                     conn_ids: building.gridConnectionIdsArray.map(String),
+                    clickArea: ringAreaM2(ring),
                 }
                 const rank = ranks?.[String(building.id)]
                 if (rank) {
@@ -673,12 +716,7 @@
                     type: "Feature",
                     geometry: {
                         type: "Polygon",
-                        coordinates: [
-                            (building.pointsArray ?? []).map(([lat, lon]) => [
-                                lon,
-                                lat,
-                            ]),
-                        ],
+                        coordinates: [ring],
                     },
                     properties: props,
                 }
@@ -747,10 +785,14 @@
     // A map-layer class's colour comes from the style guide, not the data. App supplies WHICH ranks exist
     // (a data question — how many loops, how many filled classes); overlayPalette.ts supplies what colours
     // them. App sends the ranks as a plain list, so there's no colour value anywhere that nothing reads.
+    const colourSlotOf = (rank: number): number =>
+        Number(overlayPaint?.colourSlotByRank?.[rank] ?? rank)
     const ovlColors = () => {
         const out: Record<string, string> = {}
         for (const rank of overlayPaint?.rankList ?? []) {
-            out[rank] = dv(overlayToken(overlayPaint.id, Number(rank)))
+            out[rank] = dv(
+                overlayToken(overlayPaint.id, colourSlotOf(Number(rank))),
+            )
         }
         return out
     }
@@ -758,7 +800,9 @@
     const ovlLineColors = () => {
         const out: Record<string, string> = {}
         for (const rank of overlayPaint?.rankList ?? []) {
-            out[rank] = dv(overlayLineToken(overlayPaint.id, Number(rank)))
+            out[rank] = dv(
+                overlayLineToken(overlayPaint.id, colourSlotOf(Number(rank))),
+            )
         }
         return out
     }
@@ -811,6 +855,17 @@
         0.12,
     ]
     const NBH_LINE_OPACITY = 0.9
+    const SUPPLY_NBH_FILL_OPACITY = [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        11,
+        0.5,
+        14,
+        0.42,
+        17,
+        0.3,
+    ]
     // The selection fills of a building, an asset shape and a buurt.
     const SEL_FILL_OPACITY = [
         "interpolate",
@@ -909,7 +964,9 @@
             if (members && !members.has(pandid)) {
                 continue
             }
-            colors[pandid] = dv(overlayToken(overlayPaint.id, Number(rank)))
+            colors[pandid] = dv(
+                overlayToken(overlayPaint.id, colourSlotOf(Number(rank))),
+            )
         }
         for (const pandid of members ?? []) {
             colors[pandid] ??= overlayUnknown()
@@ -1033,10 +1090,28 @@
             )
         }
         if (map.getLayer("nbh-fill")) {
+            const nbhIsColoured = supplyAreasOn()
+            map.setPaintProperty(
+                "nbh-fill",
+                "fill-color",
+                nbhIsColoured
+                    ? ovlMatch(colors, overlayUnknown())
+                    : dv("--dv-gis-neighbourhood"),
+            )
+            map.setPaintProperty(
+                "nbh-line",
+                "line-color",
+                nbhIsColoured
+                    ? ovlMatch(lineColors, overlayUnknown())
+                    : dv("--dv-gis-neighbourhood-line"),
+            )
             map.setPaintProperty(
                 "nbh-fill",
                 "fill-opacity",
-                fadeOutside(NBH_FILL_OPACITY, isDownAsset()),
+                fadeOutside(
+                    nbhIsColoured ? SUPPLY_NBH_FILL_OPACITY : NBH_FILL_OPACITY,
+                    isDownAsset(),
+                ),
             )
             map.setPaintProperty(
                 "nbh-line",
@@ -1124,6 +1199,7 @@
         }
         applySelectionFills()
         applyParking()
+        geojsonSource("neighbourhoods")?.setData(nbhAreasFC(geo))
         geojsonSource("houses")?.setData(buildingsFC(geo))
         geojsonSource("grid-nodes")?.setData(nodeFC(geo))
         geojsonSource("gis-assets")?.setData(gisAreasFC(geo))
@@ -1539,7 +1615,7 @@
         )
         map.on("mouseenter", "congestie-fill", () => showHoverCursor("overlay"))
         map.on("mouseleave", "congestie-fill", showRestCursor)
-        map.on("click", "congestie-fill", (e) => {
+        onLayerClick("congestie-fill", "overlay", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
                 return
@@ -1662,7 +1738,7 @@
         )
         map.on("mouseenter", "storingen-fill", () => showHoverCursor("overlay"))
         map.on("mouseleave", "storingen-fill", showRestCursor)
-        map.on("click", "storingen-fill", (e) => {
+        onLayerClick("storingen-fill", "overlay", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
                 return
@@ -1793,7 +1869,7 @@
         )
         map.on("mouseenter", "feeders-fill", () => showHoverCursor("overlay"))
         map.on("mouseleave", "feeders-fill", showRestCursor)
-        map.on("click", "feeders-fill", (e) => {
+        onLayerClick("feeders-fill", "overlay", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
                 return
@@ -1919,7 +1995,7 @@
         })
         map.on("mouseenter", "chargers", () => showHoverCursor("overlay"))
         map.on("mouseleave", "chargers", showRestCursor)
-        map.on("click", "chargers", (e) => {
+        onLayerClick("chargers", "overlay", (e) => {
             const props = e.features?.[0]?.properties
             if (!props) {
                 return
@@ -1998,17 +2074,21 @@
                 if (rank) {
                     props.ovl = rank
                 }
+                const geometry = {
+                    type: "MultiPolygon",
+                    // A shape from the model wins, at its real size on the map.
+                    coordinates: hasOwnShape(conn)
+                        ? conn.ringsArray
+                              .filter((ring) => ring.length > 2)
+                              .map((ring) => [closedRing(ring)])
+                        : [[chargerSymbolRing(conn, zoom)]],
+                }
+                props.clickArea = hasOwnShape(conn)
+                    ? geometryAreaM2(geometry)
+                    : 0
                 return {
                     type: "Feature",
-                    geometry: {
-                        type: "MultiPolygon",
-                        // A shape from the model wins, at its real size on the map.
-                        coordinates: hasOwnShape(conn)
-                            ? conn.ringsArray
-                                  .filter((ring) => ring.length > 2)
-                                  .map((ring) => [closedRing(ring)])
-                            : [[chargerSymbolRing(conn, zoom)]],
-                    },
+                    geometry,
                     properties: props,
                 }
             }),
@@ -2071,7 +2151,7 @@
         applyOverlayPaint()
         map.on("mouseenter", "gis-asset-fill", () => showHoverCursor("asset"))
         map.on("mouseleave", "gis-asset-fill", showRestCursor)
-        map.on("click", "gis-asset-fill", (e) => {
+        onLayerClick("gis-asset-fill", "asset", (e) => {
             const id = e.features?.[0]?.properties?.id
             if (!id) {
                 return
@@ -2112,19 +2192,31 @@
                 conn.gisType === "NEIGHBOURHOOD"
                 && conn.ringsArray.some((ring) => ring.length > 2),
         )
-    const nbhAreasFC = (geo: GeoResponse | null): LooseFC => ({
-        type: "FeatureCollection",
-        features: nbhAreasOf(geo).map((conn) => ({
-            type: "Feature",
-            geometry: {
-                type: "MultiPolygon",
-                coordinates: conn.ringsArray
-                    .filter((ring) => ring.length > 2)
-                    .map((ring) => [closedRing(ring)]),
-            },
-            properties: { id: conn.id },
-        })),
-    })
+    const nbhAreasFC = (geo: GeoResponse | null): LooseFC => {
+        const ranks = supplyAreasOn() ? (overlayPaint.nbhRanks ?? {}) : null
+        return {
+            type: "FeatureCollection",
+            features: nbhAreasOf(geo).map((conn) => {
+                const props: Record<string, any> = { id: conn.id }
+                const rank = ranks?.[String(conn.id)]
+                if (rank) {
+                    props.ovl = rank
+                }
+                const geometry = {
+                    type: "MultiPolygon",
+                    coordinates: conn.ringsArray
+                        .filter((ring) => ring.length > 2)
+                        .map((ring) => [closedRing(ring)]),
+                }
+                props.clickArea = geometryAreaM2(geometry)
+                return {
+                    type: "Feature",
+                    geometry,
+                    properties: props,
+                }
+            }),
+        }
+    }
 
     function addNeighbourhoodLayers() {
         if (!map || map.getSource("neighbourhoods")) {
@@ -2167,7 +2259,7 @@
         })
         map.on("mouseenter", "nbh-fill", () => showHoverCursor("neighbourhood"))
         map.on("mouseleave", "nbh-fill", showRestCursor)
-        map.on("click", "nbh-fill", (e) => {
+        onLayerClick("nbh-fill", "neighbourhood", (e) => {
             const id = e.features?.[0]?.properties?.id
             if (!id) {
                 return
@@ -2364,6 +2456,9 @@
         geojsonSource("parking")!.setData(parkingFC(geo))
     }
 
+    const SUPPLY_AREAS_OVERLAY = "SUPPLY_AREAS"
+    const supplyAreasOn = () => overlayPaint?.id === SUPPLY_AREAS_OVERLAY
+
     function wireBackgroundClick() {
         // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
         // left is the background click, which clears this map's own read-out. What it does to the
@@ -2374,14 +2469,7 @@
             if (isNetHit(e)) {
                 return
             }
-            const hitLayers = HIT_TEST_LAYERS.filter(
-                ([id, kind]) => map.getLayer(id) && layerClickAllowed(kind),
-            ).map(([id]) => id)
-            if (
-                hitLayers.length
-                && map.queryRenderedFeatures(e.point, { layers: hitLayers })
-                    .length
-            ) {
+            if (clickSmallest(e)) {
                 return
             }
             if (!drawing?.mode) {
@@ -2390,14 +2478,6 @@
             onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
         })
     }
-
-    const HIT_TEST_LAYERS = [
-        ["houses-fill", "building"],
-        ["houses-ext", "building"],
-        ["grid-nodes", "node"],
-        ["gis-asset-fill", "asset"],
-        ["nbh-fill", "neighbourhood"],
-    ]
 
     function fitTo(geo: GeoResponse | null) {
         const points = [
@@ -2828,13 +2908,13 @@
         for (const layerId of ["houses-fill", "houses-ext"]) {
             map.on("mouseenter", layerId, () => showHoverCursor("building"))
             map.on("mouseleave", layerId, showRestCursor)
-            map.on("click", layerId, clickHouse)
+            onLayerClick(layerId, "building", clickHouse)
         }
         // Model transformer node: click opens its per-scope detail panel. Registered after the building
         // handlers so a transformer wins on overlap; _netHit stops the background click from clearing it.
         map.on("mouseenter", "grid-nodes", () => showHoverCursor("node"))
         map.on("mouseleave", "grid-nodes", showRestCursor)
-        map.on("click", "grid-nodes", (e) => {
+        onLayerClick("grid-nodes", "node", (e) => {
             const feature = e.features?.[0]
             if (!feature) {
                 return
@@ -3547,6 +3627,7 @@
     const nodesColoured = $derived(
         overlayOn && Object.keys(overlayPaint?.nodeRanks ?? {}).length > 0,
     )
+    const nbhColoured = $derived(overlayId === SUPPLY_AREAS_OVERLAY)
     // Counted from the same rank table the map paints with, so the legend can't quote a different
     // number than what's on screen. Under a hub, only the members are on screen.
     const overlayCounts = $derived.by(() => {
@@ -3572,6 +3653,16 @@
         // PARKING_TYPE also colours parking spaces, which aren't in `ranks` (that's buildings). The legend
         // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
         // show a 0 while the map still draws it.
+        if (nbhColoured) {
+            for (const [id, rank] of Object.entries(
+                overlayPaint?.nbhRanks ?? {},
+            )) {
+                if (hubGcIdSet && !hubGcIdSet.has(id)) {
+                    continue
+                }
+                counts.set(rank, (counts.get(rank) ?? 0) + 1)
+            }
+        }
         if (overlayId === "PARKING_TYPE") {
             for (const space of geo?.parkingSpacesArray ?? []) {
                 const ordinal = ordinalOf("PARKING_TYPE", space.type)
@@ -3588,7 +3679,8 @@
             + (overlayId === "PARKING_TYPE"
                 ? (geo?.parkingSpacesArray ?? []).length
                 : 0)
-            + (assetsColoured ? legendAssets.length : 0),
+            + (assetsColoured ? legendAssets.length : 0)
+            + (nbhColoured ? legendNeighbourhoodCount : 0),
     )
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
         if (!overlayOn) {
@@ -3608,6 +3700,20 @@
                     label: `${t("map.overlay.loopPrefix")}${rank}`,
                     shape: "square",
                     color: overlayVar(overlayId, rank),
+                    count: counts.get(rank) ?? 0,
+                })
+            }
+        } else if (overlayId === SUPPLY_AREAS_OVERLAY) {
+            const areaByRank: Record<number, string> =
+                overlayPaint?.areaByRank ?? {}
+            const ranks = Object.keys(areaByRank)
+                .map(Number)
+                .sort((a, b) => a - b)
+            for (const rank of ranks) {
+                rows.push({
+                    label: areaByRank[rank],
+                    shape: "square",
+                    color: overlayVar(overlayId, colourSlotOf(rank)),
                     count: counts.get(rank) ?? 0,
                 })
             }
@@ -3712,7 +3818,7 @@
             }
         }
         // A neighbourhood is a see-through area with a clear outline, and the swatch shows it that way.
-        if (legendNeighbourhoodCount) {
+        if (legendNeighbourhoodCount && !nbhColoured) {
             base.push({
                 label: t("map.legend.neighbourhood"),
                 shape: "square",

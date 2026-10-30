@@ -244,8 +244,20 @@ export const LABELS = {
         en: "Grid neighbours",
     },
     "map.overlay.gridNeighbours.note": {
-        nl: "Eén kleur + één nummer per MS-ring (netknoop van type SUBMV): het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend.",
-        en: "One colour + one number per MV ring (a grid node of type SUBMV): the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown.",
+        nl: "Eén kleur + één nummer per MS-ring: het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend.",
+        en: "One colour + one number per MV ring: the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown.",
+    },
+    "map.overlay.supplyAreas": {
+        nl: "Voedingsgebieden",
+        en: "Supply areas",
+    },
+    "map.overlay.supplyAreas.note": {
+        nl: "Eén kleur per netstation van het gekozen type: elk object krijgt de kleur van het station waar het onder valt.",
+        en: "One colour per grid node of the chosen type: every object takes the colour of the node it sits under.",
+    },
+    "map.overlay.supplyAreas.level": {
+        nl: "Type netstation:",
+        en: "Grid node type:",
     },
     /** remake — OL_MapOverlayTypes.CONGESTION */
     "map.overlay.congestion": {
