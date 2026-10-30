@@ -4,13 +4,15 @@ import energy.lux.dataassembler.CsvSource;
 import energy.lux.dataassembler.SelectedRegions;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
+import org.locationtech.jts.geom.util.GeometryFixer;
 import org.locationtech.jts.io.ParseException;
 import org.locationtech.jts.io.WKTReader;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
 import org.locationtech.jts.io.geojson.GeoJsonWriter;
-import org.locationtech.jts.operation.union.UnaryUnionOp;
+import org.locationtech.jts.operation.overlayng.OverlayNGRobust;
 import org.locationtech.jts.simplify.TopologyPreservingSimplifier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -54,6 +56,7 @@ public class CapacityMapDataAssembler {
 	private static final int UNKNOWN_COLOUR = -1;
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 	private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+	private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory();
 
 	private record Postcode(String postcode, String areaId, String areaName, String tennetId, String gridOperator, String municipalityCode, int offtakeColour, int feedinColour) {}
 
@@ -134,7 +137,7 @@ public class CapacityMapDataAssembler {
 			ArrayNode features = collection.putArray("features");
 			for (Map.Entry<Patch, List<Geometry>> entry : patches.entrySet()) {
 				Patch patch = entry.getKey();
-				Geometry outline = TopologyPreservingSimplifier.simplify(UnaryUnionOp.union(entry.getValue()), simplifyTolerance_deg);
+				Geometry outline = TopologyPreservingSimplifier.simplify(union(entry.getValue()), simplifyTolerance_deg);
 				ObjectNode feature = features.addObject();
 				feature.put("type", "Feature");
 				feature.set("properties", propertiesOf(patch, areaNames.get(patch.areaId()), postcodeGridOperators.get(patch.areaId()), areaFigures.get(patch.areaId()), tennetStations.get(patch.tennetId()), tennetFigures));
@@ -192,7 +195,7 @@ public class CapacityMapDataAssembler {
 				}
 				String neighbourhoodCode = CsvSource.normalizeNeighbourhoodCode(r.raw("codering"));
 				String municipalityCode = CsvSource.normalizeMunicipalityCode(r.raw("codering"));
-				Geometry geometry = wktReader.read(wkt);
+				Geometry geometry = GeometryFixer.fix(wktReader.read(wkt));
 				municipalityEnvelopes.computeIfAbsent(municipalityCode, k -> new Envelope()).expandToInclude(geometry.getEnvelopeInternal());
 				if (neighbourhoodCodes.contains(neighbourhoodCode) || municipalityCodes.contains(municipalityCode)) {
 					selected.add(geometry);
@@ -202,7 +205,7 @@ public class CapacityMapDataAssembler {
 		if (selected.isEmpty()) {
 			throw new IOException("None of the selected regions is in " + neighbourhoodFile);
 		}
-		Geometry area = UnaryUnionOp.union(selected);
+		Geometry area = union(selected);
 		System.out.println("[CapacityMapDataAssembler] " + selected.size() + " neighbourhoods selected from " + neighbourhoodFile);
 		return new Selection(PreparedGeometryFactory.prepare(area), area.getEnvelopeInternal(), municipalityEnvelopes);
 	}
@@ -268,6 +271,10 @@ public class CapacityMapDataAssembler {
 		return colour == null ? UNKNOWN_COLOUR : colour.intValue();
 	}
 
+	private static Geometry union(List<Geometry> geometries) {
+		return OverlayNGRobust.union(GEOMETRY_FACTORY.buildGeometry(geometries));
+	}
+
 	private Path download(String fileName) throws IOException, InterruptedException {
 		Path file = Files.createTempFile("capacitymap-", "-" + fileName);
 		HttpResponse<Path> response = HTTP.send(HttpRequest.newBuilder(URI.create(capacityMapDownloadUrl + fileName)).GET().build(), HttpResponse.BodyHandlers.ofFile(file));
@@ -294,7 +301,7 @@ public class CapacityMapDataAssembler {
 				if (postcode == null || feature.path("geometry").isNull() || (keep != null && !keep.contains(postcode))) {
 					continue;
 				}
-				geometries.put(postcode, geoJsonReader.read(feature.path("geometry").toString()));
+				geometries.put(postcode, GeometryFixer.fix(geoJsonReader.read(feature.path("geometry").toString())));
 			}
 			url = null;
 			for (JsonNode link : page.path("links")) {
