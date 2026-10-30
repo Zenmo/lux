@@ -31,6 +31,11 @@
     } from "./map/sunClock.svelte.js"
     import { fmtMWh, fmt1 } from "./format.js"
     import {
+        supplyAreaColourSlots,
+        type RankedPoint,
+        type RankedRing,
+    } from "./map/supplyAreaColours"
+    import {
         type AssetDataResponse,
         type BuildingAssetData,
         type BuildingSummary,
@@ -40,6 +45,7 @@
         type GeoConnection,
         type GeoResponse,
         type GridNodeSummary,
+        type SupplyAreaIds,
     } from "lux-shared"
     import { client } from "./client.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
@@ -57,6 +63,7 @@
         resolveBuildingOverlays,
         ordinalOf,
         isCategorical,
+        type SupplyAreaLevel,
     } from "./overlays"
     import type { MapLayerId } from "./mapLayers"
     import { setLuxContext } from "./luxContext"
@@ -385,6 +392,7 @@
     /** offtake / feed-in / both — the same union MapLayersControl declares. */
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
+    let supplyAreaLevel = $state<SupplyAreaLevel>("MVLV")
     let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
 
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
@@ -627,6 +635,105 @@
                 nodeRanks,
                 assetRanks,
                 ringByRank,
+            }
+        }
+
+        if (id === "SUPPLY_AREAS") {
+            const level = supplyAreaLevel
+            const key = level.toLowerCase() as Lowercase<SupplyAreaLevel>
+            const areaIds = (geo?.gridNodesArray ?? [])
+                .filter((node) => node.type === level)
+                .map((node) => String(node.id))
+                .sort((idA, idB) =>
+                    idA.localeCompare(idB, "en", { numeric: true }),
+                )
+            const rankByArea = new Map<string, number>(
+                areaIds.map((areaId, index) => [areaId, index + 1]),
+            )
+            for (const rank of rankByArea.values()) {
+                ranksInUse.add(rank)
+            }
+            const rankOfArea = (ids: SupplyAreaIds | null | undefined) => {
+                const areaId = ids?.[key]
+                return areaId ? rankByArea.get(areaId) : undefined
+            }
+            for (const building of assetData?.buildingsArray ?? []) {
+                const rank = rankOfArea(building.supplyAreaIds)
+                if (rank) {
+                    ranks[String(building.id)] = rank
+                }
+            }
+            for (const node of assetData?.gridNodesArray ?? []) {
+                const rank = rankOfArea(node.supplyAreaIds)
+                if (rank) {
+                    nodeRanks[String(node.id)] = rank
+                }
+            }
+            const nbhIds = new Set(
+                (geo?.connectionsArray ?? [])
+                    .filter((conn) => conn.gisType === "NEIGHBOURHOOD")
+                    .map((conn) => String(conn.id)),
+            )
+            const nbhRanks: Record<string, number> = {}
+            for (const connection of assetData?.gridConnectionsArray ?? []) {
+                if (!nbhIds.has(String(connection.id))) {
+                    continue
+                }
+                const rank = rankOfArea(connection.supplyAreaIds)
+                if (rank) {
+                    nbhRanks[String(connection.id)] = rank
+                }
+            }
+            const areaByRank: Record<number, string> = {}
+            for (const [areaId, rank] of rankByArea) {
+                areaByRank[rank] = areaId
+            }
+            const rings: RankedRing[] = []
+            for (const node of geo?.gridNodesArray ?? []) {
+                const rank = rankByArea.get(String(node.id))
+                const ring = node.serviceAreaArray ?? []
+                if (rank && ring.length > 2) {
+                    rings.push({ rank, ring })
+                }
+            }
+            const members: RankedPoint[] = []
+            for (const building of geo?.buildingsArray ?? []) {
+                const rank = ranks[String(building.id)]
+                if (rank) {
+                    members.push({ rank, lat: building.lat, lon: building.lon })
+                }
+            }
+            for (const node of geo?.gridNodesArray ?? []) {
+                const rank = nodeRanks[String(node.id)]
+                if (rank) {
+                    members.push({ rank, lat: node.lat, lon: node.lon })
+                }
+            }
+            for (const conn of geo?.connectionsArray ?? []) {
+                const rank = nbhRanks[String(conn.id)]
+                if (!rank) {
+                    continue
+                }
+                for (const ring of conn.ringsArray) {
+                    if (ring.length > 2) {
+                        rings.push({ rank, ring })
+                    }
+                }
+            }
+            const colourSlotByRank = supplyAreaColourSlots(
+                [...rankByArea.values()],
+                rings,
+                members,
+            )
+            return {
+                id,
+                ranks,
+                rankList: [...ranksInUse],
+                nodeRanks,
+                nbhRanks,
+                areaByRank,
+                colourSlotByRank,
+                supplyAreaLevel: level,
             }
         }
 
@@ -2483,8 +2590,10 @@
                 ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
                 bind:congMode
                 {congestionDirection}
+                {supplyAreaLevel}
                 onselect={selectOverlay}
                 ondirection={(d) => (congestionDirection = d)}
+                onsupplylevel={(level) => (supplyAreaLevel = level)}
             />
         {/snippet}
     </MapDrawer>

@@ -11,6 +11,7 @@ import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_ConnectionSizeType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
+import energy.lux.engine.optionlists.OL_GridNodeType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
@@ -36,6 +37,7 @@ import energy.lux.uiservices.maplayers.EnergyLabelLayer
 import energy.lux.uiservices.maplayers.GridNeighboursLayer
 import energy.lux.uiservices.maplayers.ParkingTypeLayer
 import energy.lux.uiservices.maplayers.PvProductionLayer
+import energy.lux.uiservices.maplayers.GNSupplyAreaLayer
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import energy.lux.uiservices.scenarios.TripConfiguration
 import java.util.UUID
@@ -925,6 +927,7 @@ constructor(
                     buildYear = BuildYearLayer.oldestOf(b),
                     parkingSpaceType = ParkingTypeLayer.of(b),
                     gridLoopId = GridNeighboursLayer.loopIdOf(em, b),
+                    supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, b, it) },
                 ),
             )
         }
@@ -935,6 +938,7 @@ constructor(
                     id = gc.p_gridConnectionID,
                     installedPVPower_kW = PvProductionLayer.installedOf(gc),
                     gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
+                    supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, gc, it) },
                 ),
             )
         }
@@ -942,10 +946,20 @@ constructor(
             GridNodeAssetData(
                 id = node.p_gridNodeID,
                 gridLoopId = GridNeighboursLayer.loopIdOf(em, node),
+                supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, node, it) },
             )
         }
         return AssetDataResponse(buildings = buildings, gridConnections = gridConnections, gridNodes = gridNodes)
     }
+
+    private fun supplyAreaIdsOf(nodeIdOf: (OL_GridNodeType) -> String?): SupplyAreaIds =
+        SupplyAreaIds(
+            lvlv = nodeIdOf(OL_GridNodeType.LVLV),
+            mvlv = nodeIdOf(OL_GridNodeType.MVLV),
+            mvmv = nodeIdOf(OL_GridNodeType.MVMV),
+            hvmv = nodeIdOf(OL_GridNodeType.HVMV),
+            hvhv = nodeIdOf(OL_GridNodeType.HVHV),
+        )
 
     private fun buildings3dPayload(): Buildings3dResponse {
         val out = ArrayList<Building3d>()
@@ -1067,6 +1081,7 @@ constructor(
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
                         polygon = ring,
+                        serviceArea = polygonRing(n.p_serviceAreaGisRegionString, OL_GISObjectType.GN_SERVICE_AREA),
                     ),
                 )
             }

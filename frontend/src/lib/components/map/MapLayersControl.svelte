@@ -22,8 +22,10 @@
     import { t } from "../../i18n/labels"
     import {
         loadedOverlays,
+        SUPPLY_AREA_LEVELS,
         type MapOverlay,
         type OverlaySlot,
+        type SupplyAreaLevel,
     } from "../../overlays"
     import { resolveMapLayers, type MapLayerId } from "../../mapLayers"
     import { overlayVar, overlayClassCount } from "../../map/overlayPalette"
@@ -36,12 +38,14 @@
         resultsReady = false,
         activeOverlayTypes = null,
         congestionDirection = "afname" as CongestionDirection,
+        supplyAreaLevel = "MVLV" as SupplyAreaLevel,
         mapLayers = undefined,
         layerOn,
         ontoggle,
         congMode = $bindable("afname"),
         onselect,
         ondirection,
+        onsupplylevel,
     }: {
         overlay?: MapOverlay
         /** does the engine payload carry per-connection results? gates the colourings that need a year run */
@@ -49,6 +53,7 @@
         /** the project's building colourings, parsed; null = no project list */
         activeOverlayTypes?: readonly MapOverlay[] | null
         congestionDirection?: CongestionDirection
+        supplyAreaLevel?: SupplyAreaLevel
         /** Which layers this project offers, in order. Unset means the default two. */
         mapLayers?: readonly MapLayerId[]
         /** Which layers are switched on, by id. */
@@ -57,6 +62,7 @@
         congMode?: "afname" | "opwek"
         onselect?: (id: MapOverlay) => void
         ondirection?: (d: CongestionDirection) => void
+        onsupplylevel?: (level: SupplyAreaLevel) => void
     } = $props()
 
     /** The layers the strip draws, in the project's own order. */
@@ -291,6 +297,27 @@
                                 onclick={() => ondirection?.(d.id)}
                             >
                                 {@render optFace(t(d.key))}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if s.def.id === "SUPPLY_AREAS" && overlay === "SUPPLY_AREAS"}
+                    <div
+                        class="lyr__opts"
+                        role="radiogroup"
+                        aria-label={t("map.overlay.supplyAreas.level")}
+                        transition:slide={{ axis: "x", duration: motion }}
+                    >
+                        {#each SUPPLY_AREA_LEVELS as level (level)}
+                            <button
+                                type="button"
+                                class="lyr__opt"
+                                role="radio"
+                                aria-checked={supplyAreaLevel === level}
+                                data-testid="supply-area-level"
+                                onclick={() => onsupplylevel?.(level)}
+                            >
+                                {@render optFace(level)}
                             </button>
                         {/each}
                     </div>

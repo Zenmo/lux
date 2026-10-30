@@ -45,6 +45,7 @@ data class BuildingAssetData(
     val buildYear: Int?,
     val parkingSpaceType: ParkingSpaceType?,
     val gridLoopId: String?,
+    val supplyAreaIds: SupplyAreaIds? = null,
 )
 
 @JsExport
@@ -53,6 +54,7 @@ data class GridConnectionAssetData(
     val id: String?,
     val installedPVPower_kW: Double,
     val gridLoopId: String?,
+    val supplyAreaIds: SupplyAreaIds? = null,
 )
 
 @JsExport
@@ -60,6 +62,17 @@ data class GridConnectionAssetData(
 data class GridNodeAssetData(
     val id: String?,
     val gridLoopId: String?,
+    val supplyAreaIds: SupplyAreaIds? = null,
+)
+
+@JsExport
+@Serializable
+data class SupplyAreaIds(
+    val lvlv: String? = null,
+    val mvlv: String? = null,
+    val mvmv: String? = null,
+    val hvmv: String? = null,
+    val hvhv: String? = null,
 )
 
 @JsExport

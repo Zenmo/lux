@@ -47,9 +47,12 @@ data class GeoGridNode(
     val lon: Double,
     val parentId: String?,
     val polygon: List<List<Double>>? = null,
+    val serviceArea: List<List<Double>>? = null,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+
+    val serviceAreaArray get() = serviceArea?.map { it.toTypedArray() }?.toTypedArray()
 }
 
 @JsExport
