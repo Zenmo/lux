@@ -2256,6 +2256,11 @@
                 return
             }
             markNetHit(e) // the background click below must not clear this selection again
+            const stationId = supplyStationOf(e.features?.[0]?.properties)
+            if (stationId) {
+                onselectnode?.(stationId)
+                return
+            }
             onselect?.(String(id))
         })
     }
@@ -2441,6 +2446,10 @@
 
     const SUPPLY_AREAS_OVERLAY = "SUPPLY_AREAS"
     const supplyAreasOn = () => overlayPaint?.id === SUPPLY_AREAS_OVERLAY
+    const supplyStationOf = (props: any): string | null =>
+        supplyAreasOn()
+            ? (overlayPaint.areaByRank?.[Number(props?.ovl)] ?? null)
+            : null
 
     function wireBackgroundClick() {
         // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
@@ -2873,6 +2882,11 @@
                 return
             }
             markNetHit(e)
+            const stationId = supplyStationOf(feature.properties)
+            if (stationId) {
+                onselectnode?.(stationId)
+                return
+            }
             const ids = connIdsOf(feature.properties).map(String)
             const pandid = String(feature.properties?.pandid ?? "")
             if (onbuilding) {
