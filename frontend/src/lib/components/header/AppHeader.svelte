@@ -4,7 +4,7 @@
     import LanguageSwitch from "./LanguageSwitch.svelte"
     import ThemeToggle from "./ThemeToggle.svelte"
     import SegmentedControl, {type SegOption,} from "../common/SegmentedControl.svelte"
-    import SunClock from "../../map/SunClock.svelte"
+    import LiveClock from "../../map/LiveClock.svelte"
     import { t } from "../../i18n/labels"
 
     // The map's own controls live on the map now: the building selection top-left (MapFilterButton), and the
@@ -81,7 +81,7 @@
     <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
     <!-- "Speel het jaar": play/pause, the simulated time and date, and the playback speed. Always on the
          bar — it is the year's clock, not a map setting; the shadows on the map are switched separately. -->
-    <SunClock variant="bar" />
+    <LiveClock />
     <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
     <!-- Language and sun/moon are the same size box, so the gap between them matches
          LanguageSwitch's own internal spacing. -->

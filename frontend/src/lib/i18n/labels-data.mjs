@@ -4150,7 +4150,7 @@ export const LABELS = {
         en: "Applies to: {scope}",
     },
 
-    // --- Small components — chart export, tabs, KPI delta, theme, legend, sun clock ----------
+    // --- Small components — chart export, tabs, KPI delta, theme, legend, live clock ----------
     "seg.notBuilt": {
         nl: "nog niet gebouwd",
         en: "not built yet",
@@ -4167,85 +4167,53 @@ export const LABELS = {
         nl: "Niets om uit te leggen: er staat nog geen laag aan.",
         en: "Nothing to explain: no layer is switched on yet.",
     },
-    "sun.high": {
-        nl: "zon {deg}° hoog · {compass}",
-        en: "sun {deg}° high · {compass}",
-    },
-    "sun.below": {
-        nl: "zon {deg}° onder de horizon",
-        en: "sun {deg}° below the horizon",
-    },
-    "sun.pause": {
+    "live.pause": {
         nl: "Pauzeer de live simulatie (loopt nu op {speed})",
         en: "Pause the live simulation (currently running at {speed})",
     },
-    "sun.play": {
+    "live.play": {
         nl: "Start de live simulatie ({speed})",
         en: "Start the live simulation ({speed})",
     },
-    "sun.pauseAria": {
+    "live.pauseAria": {
         nl: "Pauzeer",
         en: "Pause",
     },
-    "sun.playAria": {
+    "live.playAria": {
         nl: "Speel af",
         en: "Play",
     },
-    "sun.slower": {
+    "live.slower": {
         nl: "Langzamer afspelen",
         en: "Play slower",
     },
-    "sun.faster": {
+    "live.faster": {
         nl: "Sneller afspelen",
         en: "Play faster",
     },
-    "sun.speed.title": {
+    "live.speed.title": {
         nl: "Afspeelsnelheid (gesimuleerde tijd per seconde)",
         en: "Playback speed (simulated time per second)",
     },
-    "sun.speed.min": {
+    "live.speed.min": {
         nl: "{n} min/s",
         en: "{n} min/s",
     },
-    "sun.speed.hour": {
+    "live.speed.hour": {
         nl: "{n} uur/s",
         en: "{n} h/s",
     },
-    "sun.speed.day": {
+    "live.speed.day": {
         nl: "{n} dag/s",
         en: "{n} day/s",
     },
-    "sun.moment": {
+    "live.moment": {
         nl: "Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van {steps} (tijdstap {minutes} min, start 1 januari 2025)",
         en: "Simulated moment: day {day} of 2025 · engine step {step} of {steps} (time step {minutes} min, starting 1 January 2025)",
     },
-    "sun.scrubAria": {
+    "live.scrubAria": {
         nl: "Moment in het gesimuleerde jaar",
         en: "Moment in the simulated year",
-    },
-    "sun.neutralTitle": {
-        nl: "Een kaartlaag kleurt de gebouwen naar datawaarde. Zon-kleur en nacht zijn daarom uit; de richting van het licht blijft de klok volgen.",
-        en: "A map layer colours the buildings by data value. Sun colour and night are therefore off; the direction of the light keeps following the clock.",
-    },
-    "sun.neutral": {
-        nl: "laag actief - licht neutraal",
-        en: "layer active - light neutral",
-    },
-    "sun.phase.night": {
-        nl: "nacht",
-        en: "night",
-    },
-    "sun.phase.twilight": {
-        nl: "schemer",
-        en: "twilight",
-    },
-    "sun.phase.golden": {
-        nl: "gouden uur",
-        en: "golden hour",
-    },
-    "sun.phase.day": {
-        nl: "dag",
-        en: "day",
     },
     "heat.tooltipMultiple": {
         nl: "{x} x {scale}",
@@ -4946,10 +4914,6 @@ export const LABELS = {
     "rc.tool.quarterHours": {
         nl: "Kwartierwaarden",
         en: "Quarter-hour values",
-    },
-    "rc.tool.shadows": {
-        nl: "Schaduwen op de kaart — te zien tijdens het afspelen op {speed} of langzamer",
-        en: "Shadows on the map — shown while the year plays at {speed} or slower",
     },
     "rc.prof.dailyAverages": {
         nl: "daggemiddelden",

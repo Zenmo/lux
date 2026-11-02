@@ -200,9 +200,10 @@ constructor(
                     val energyModel = em
                     val timeParameters = energyModel.p_timeParameters
                     val source = liveSource(request.scope)
+                    val latest = LiveDataReader.latest(source, timeParameters)
                     // The look-back is relative to the model that owns the cursor. A scenario replaces
                     // the model, so the cursor no longer belongs to it: start the new model over.
-                    if (energyModel !== lastModel) {
+                    if (energyModel !== lastModel || (latest != null && after?.let { latest < it } == true)) {
                         after = null
                     }
                     val from = if (after == null) {
