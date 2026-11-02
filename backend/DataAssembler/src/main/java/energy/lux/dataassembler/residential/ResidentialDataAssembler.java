@@ -16,6 +16,6 @@ public class ResidentialDataAssembler {
 	protected CapacityMapDataAssembler capacityMapAssembler = CapacityMapDataAssembler.builder().build();
 
 	public void assembleData(int year, Path backendTargetDir, Path frontendTargetDir, String projectName, SelectedRegions selectedRegions) {
-		capacityMapAssembler.assembleData(year, frontendTargetDir, projectName, selectedRegions);
+		capacityMapAssembler.assembleData(frontendTargetDir, projectName, selectedRegions);
 	}
 }

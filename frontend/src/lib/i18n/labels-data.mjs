@@ -315,7 +315,7 @@ export const LABELS = {
     },
     "map.overlay.congestion.afname": {
         nl: "Afname",
-        en: "Offtake",
+        en: "Delivery",
     },
     "map.overlay.congestion.teruglevering": {
         nl: "Teruglevering",

@@ -47,6 +47,7 @@ public class CapacityMapDataAssembler {
 	@lombok.Builder.Default protected int postcode6Year = 2024;
 	@lombok.Builder.Default protected Path neighbourhoodDir = Path.of("backend", "DataAssembler", "data", "Regions");
 	@lombok.Builder.Default protected String neighbourhoodFileFormat = "kerncijfers_buurten_%d_met_geometrie.csv";
+	@lombok.Builder.Default protected int neighbourhoodYear = 2024;
 
 	//Output
 	@lombok.Builder.Default protected String targetFileFormat = "%s.congestie.geojson";
@@ -54,7 +55,7 @@ public class CapacityMapDataAssembler {
 	@lombok.Builder.Default protected int coordinateDecimals = 6;
 
 	private static final int UNKNOWN_COLOUR = -1;
-	private static final List<String> COLOUR_KEYS = List.of("afname", "opwek", "rnb_afname", "rnb_opwek", "tennet_afname", "tennet_opwek", "totaal_afname", "totaal_opwek");
+	private static final List<String> COLOUR_KEYS = List.of("rnb_afname", "rnb_opwek", "tennet_afname", "tennet_opwek", "totaal_afname", "totaal_opwek");
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 	private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
 	private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory();
@@ -73,7 +74,7 @@ public class CapacityMapDataAssembler {
 		return frontendTargetDir.resolve(String.format(targetFileFormat, projectName));
 	}
 
-	public void assembleData(int year, Path frontendTargetDir, String projectName, SelectedRegions selectedRegions) {
+	public void assembleData(Path frontendTargetDir, String projectName, SelectedRegions selectedRegions) {
 		Path targetFile = targetFile(frontendTargetDir, projectName);
 		Set<String> municipalityCodes = municipalityCodesOf(selectedRegions);
 		Set<String> neighbourhoodCodes = neighbourhoodCodesOf(selectedRegions);
@@ -82,7 +83,7 @@ public class CapacityMapDataAssembler {
 			return;
 		}
 		try {
-			Selection selection = readSelection(neighbourhoodDir.resolve(String.format(neighbourhoodFileFormat, year)), municipalityCodes, neighbourhoodCodes);
+			Selection selection = readSelection(neighbourhoodDir.resolve(String.format(neighbourhoodFileFormat, neighbourhoodYear)), municipalityCodes, neighbourhoodCodes);
 			Map<String, Postcode> postcodes = readPostcodes();
 			Map<String, TennetStation> tennetStations = readTennetStations();
 			Map<String, AreaFigures> areaFigures = readAreaFigures("voedingsgebieden.csv", "voedingsgebied_id");
@@ -340,8 +341,6 @@ public class CapacityMapDataAssembler {
 		put(properties, "naam", areaName);
 		put(properties, "rnb", area != null && area.gridOperator() != null ? area.gridOperator() : postcodeGridOperator);
 		put(properties, "jaar", area == null ? null : area.year());
-		properties.put("afname", Math.max(patch.offtakeColour(), tennetOfftakeColour));
-		properties.put("opwek", Math.max(patch.feedinColour(), tennetFeedinColour));
 		properties.put("rnb_afname", patch.offtakeColour());
 		properties.put("rnb_opwek", patch.feedinColour());
 		properties.put("tennet_afname", tennetOfftakeColour);

@@ -63,7 +63,7 @@ public class RegionDataAssembler {
 		} catch (IOException e) {
 			throw new RuntimeException("assembleData() failed writing from " + sourceDir + " to " + backendTargetDir, e);
 		}
-		capacityMapAssembler.assembleData(year, frontendTargetDir, projectName, selectedRegions);
+		capacityMapAssembler.assembleData(frontendTargetDir, projectName, selectedRegions);
 	}
 
 	/**
