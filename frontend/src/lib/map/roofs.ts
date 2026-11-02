@@ -15,7 +15,6 @@
 //
 //   showRoofs(map, dataset, color, footprints) -> Promise<boolean>   // true once the roofs are actually mounted
 //   hideRoofs(map) -> void
-//   setRoofSun(map, sun) -> boolean                      // aim + colour the light; see THE SUN below
 //   setRoofColors(map, spec) -> boolean                  // per-building colour; see THE MAP LAYER IN 3D+ below
 //
 // ── THE MAP LAYER IN 3D+ ───────────────────────────────────────────────────────────────────────────
@@ -34,16 +33,6 @@
 // All of that is gone. `/buildings-3d` delivers the surfaces PER BUILDING, so the link is written at the
 // moment the vertices are written and is correct by definition — no heuristic, no 0.6 % remainder, no
 // second source that has to arrive in time.
-//
-// ── THE SUN ────────────────────────────────────────────────────────────────────────────────────────
-// Sun direction and colour are computed per moment in lib/map/solar.js and shaped into a look in
-// lib/map/sunLight.js; MapView owns the clock and pushes both via setRoofSun(). Because the whole
-// scene lives in the model's own axes, an azimuth measured clockwise from north converts with three
-// lines and no mirroring.
-//
-// NO REPAINT LOOP, ON PURPOSE. render() below never calls triggerRepaint() itself; a moving sun needs
-// new frames, so setRoofSun() asks for exactly one frame per change. Nothing animating means nothing
-// requested, which is what keeps flicker and battery drain away.
 import maplibregl from "maplibre-gl"
 import { client } from "../client.js"
 import type { Buildings3dResponse, GeoBuilding } from "lux-shared"
@@ -57,15 +46,10 @@ let curDataset: string | null = null
 // use after `await ensureThree()` a "possibly null" error (22 of them), and the lazy-load invariant — the
 // module is there once ensureThree() has resolved — is not something a nullable module variable can express.
 let THREE: any = null
-// The mounted layer's two lights, so the sun can be re-aimed on every tick without touching the layer;
-// and the last sun that was set, so 3D+ ALWAYS mounts at the clock's position (switch 3D+ on at 21:00
-// and the roofs come up under an evening sun, not a midday one).
-let curLights: { ambient: any; directional: any } | null = null
-let lastSun: RoofSun | null = null
 // The mounted meshes plus their vertex -> building tables, so a map-layer switch only has to overwrite the
 // colour attributes. Two meshes at most: the shells, and the estimated blocks. `lastColorSpec` remembers
 // the last colour assignment so 3D+ also comes up already coloured for the active map layer after a
-// re-mount, just like the sun above.
+// re-mount.
 /** The three.js objects stay `any`; the data fields are checked. */
 type MeshPart = {
     mesh: any
@@ -81,31 +65,11 @@ let curHeights: Record<string, number> | null = null // { [pandid]: ridgeHeight_
 // succession — switching area while 3D+ is on — can overlap. Only the LAST one may still act: an older
 // call that resolves later stops, and certainly never tears down the newer call's layer.
 let mountSeq = 0
-// Used only if nobody has ever set a sun (MapView does, on every map load): sun in the south at 45°,
-// a position that genuinely occurs at this latitude between March and September.
-const FALLBACK_SUN: RoofSun = {
-    azimuth: 180,
-    elevation: 45,
-    ambientHex: "#ffffff",
-    ambientIntensity: 1.7,
-    sunHex: "#fff6ea",
-    sunIntensity: 1.3,
-}
 
 /** Per-building roof colours: pandid -> CSS colour, plus the colour for everything not in that table. */
 export type RoofColorSpec = {
     colors: Record<string, string> | null
     fallback: string
-}
-
-/** The sun aimed at the 3D+ roofs: two angles from solar.js plus the roof block from sunLight.js. */
-export type RoofSun = {
-    azimuth: number
-    elevation: number
-    ambientHex: string
-    ambientIntensity: number
-    sunHex: string
-    sunIntensity: number
 }
 
 async function ensureThree() {
@@ -261,9 +225,6 @@ export async function showRoofs(
             return false
         } // superseded by a newer mount: don't clean up its layer
         console.error("roofs.js: loading 3D+ roofs failed —", error)
-        // Clean up: onAdd may have been half-done (it creates the lights before the renderer, and the
-        // renderer is exactly what fails if the WebGL context is gone). Leaving the lights in place would
-        // make setRoofSun think there's something to light and keep requesting frames for a missing layer.
         hideRoofs(map)
         return false
     }
@@ -285,7 +246,6 @@ function dropLayer(map: maplibregl.Map | null) {
 export function hideRoofs(map: maplibregl.Map | null) {
     mountSeq++ // cut off an in-flight showRoofs(): it may not mount anything after this
     dropLayer(map)
-    curLights = null // the lights belong to the removed layer; lastSun stays, for the next mount
     curPaints = [] // same: the meshes are gone, but lastColorSpec stays for the next mount
     curAnchor = null
     curHeights = null // no roofs left, so no heights to build a click target from either
@@ -330,7 +290,7 @@ export function setRoofColors(map: maplibregl.Map | null, spec: RoofColorSpec) {
     if (!applyColorSpec(spec)) {
         return false
     }
-    map?.triggerRepaint() // one frame, same as setRoofSun — no loop
+    map?.triggerRepaint() // one frame — no loop
     return true
 }
 
@@ -380,48 +340,6 @@ function applyColorSpec(spec: RoofColorSpec) {
         colorAttr.needsUpdate = true
     }
     return true
-}
-
-/**
- * Aim and colour the 3D+ roofs' sun. `sun` = { azimuth, elevation (degrees), ambientHex,
- * ambientIntensity, sunHex, sunIntensity } — exactly what sunLight.js' `roof` block returns plus the
- * two angles from solar.js. Azimuth is measured FROM NORTH, CLOCKWISE.
- * Returns `false` if 3D+ isn't mounted (2D/3D, or the GLB is missing) — there is nothing to light,
- * which is not an error.
- */
-export function setRoofSun(map: maplibregl.Map | null, sun: RoofSun | null) {
-    if (!sun) {
-        return false
-    }
-    lastSun = sun
-    if (!curLights || !THREE) {
-        return false
-    }
-    applySunToLights(curLights, sun)
-    // ONE frame, no loop. MapLibre redraws every layer (including custom ones) in that one frame, so the
-    // roofs pick up the new light immediately; if nothing changed, nothing gets requested.
-    map?.triggerRepaint()
-    return true
-}
-
-function applySunToLights(
-    { ambient, directional }: { ambient: any; directional: any },
-    sun: RoofSun,
-) {
-    ambient.color.set(sun.ambientHex)
-    ambient.intensity = sun.ambientIntensity
-    directional.color.set(sun.sunHex)
-    directional.intensity = sun.sunIntensity
-    // (east, north, up) = (x, y, z) in this model, so: azimuth from north clockwise, elevation above it.
-    // three.js points a DirectionalLight FROM `position` TOWARD the origin, so this is the direction the
-    // sun STANDS IN — the same meaning the old fixed vector had.
-    const elevationRad = (sun.elevation * Math.PI) / 180
-    const azimuthRad = (sun.azimuth * Math.PI) / 180
-    directional.position.set(
-        Math.cos(elevationRad) * Math.sin(azimuthRad),
-        Math.cos(elevationRad) * Math.cos(azimuthRad),
-        Math.sin(elevationRad),
-    )
 }
 
 // ── FROM /buildings-3d TO A MESH ───────────────────────────────────────────────────────────────────
@@ -853,13 +771,9 @@ function makeLayer(anchorLngLat: number[], group: any): any {
         onAdd(map: any, gl: any) {
             this.camera = new THREE.Camera()
             this.scene = new THREE.Scene()
-            // The two lights are CREATED here but no longer AIMED here: their colour, strength and direction
-            // come from setRoofSun(), and the last sun that was set is applied immediately so 3D+ comes up at
-            // the clock's current position. With no clock yet: FALLBACK_SUN (south, 45°).
             const ambientLight = new THREE.AmbientLight(0xffffff, 1.7)
-            const directionalLight = new THREE.DirectionalLight(0xfff6ea, 1.3)
-            curLights = { ambient: ambientLight, directional: directionalLight }
-            applySunToLights(curLights, lastSun || FALLBACK_SUN)
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.3)
+            directionalLight.position.set(0.171, -0.47, 0.866)
             this.scene.add(ambientLight)
             this.scene.add(directionalLight)
             this.scene.add(group)

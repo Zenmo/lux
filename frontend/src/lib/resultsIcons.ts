@@ -67,8 +67,6 @@ const PATHS: Readonly<Record<string, string>> = {
         + '<rect x="7.8" y="12.6" width="8.4" height="5.4" rx="1.1" fill="currentColor" stroke="none"/>',
     sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>',
     snow: '<g fill="currentColor" stroke="none"><circle cx="8.9" cy="11.1" r="3.4"/><circle cx="12.5" cy="8.7" r="4.3"/><circle cx="16.2" cy="11.4" r="3.1"/><rect x="8.9" y="11.1" width="7.3" height="3.4"/></g><path d="M8.2 17.2 L7 20.4M12.4 17.2 L11.2 20.4M16.6 17.2 L15.4 20.4"/>',
-    "sun-arc":
-        '<path d="M2.4 19.6h19.2"/><path d="M5.6 19.6a6.4 6.4 0 0 1 12.8 0"/><circle cx="12" cy="13.2" r="2.7" fill="currentColor" stroke="none"/>',
     moon: '<path d="M20.2 14.8A8.6 8.6 0 0 1 9.2 3.8a8.6 8.6 0 1 0 11 11Z"/>',
     weekend:
         '<rect x="3.4" y="5.4" width="17.2" height="15.2" rx="2"/><path d="M3.4 10.2h17.2"/><path d="M8 3.4v4"/><path d="M16 3.4v4"/><path d="M13.6 13.2h4.6v4.6h-4.6z"/>',

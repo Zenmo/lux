@@ -8,7 +8,7 @@ import {
 import { SvelteSet } from "svelte/reactivity"
 import { client } from "../client.js"
 import { langState } from "../i18n/lang.svelte.js"
-import { refreshLiveState } from "../map/sunClock.svelte.js"
+import { refreshLiveState } from "../map/liveClock.svelte.js"
 import type { ResolvedChartSelection } from "../results.js"
 import { InputTabState, type InputTabView } from "./inputTabs.svelte.js"
 import { ResultsState, type ResultsViewState } from "./results.svelte.js"

@@ -128,12 +128,9 @@
       ]
     },
     {
-      "reason": "Auke, 27 Jul 2026 morning: the floating sun/simulation panel at the bottom-left of the map was replaced by a stripped play/clock control in the header bar (frontend/src/lib/map/SunClock.svelte, header comment). Three parts of the old panel lost their screen and took these rows with them: the sun-position line ('zon 60 graden hoog, zuid' / 'zon onder de horizon') = `sun.high` and `sun.below`; the year slider = `sun.scrubAria`, its spoken name; and the mouse-over on the neutral-light line = `sun.neutralTitle`. Measured with check-key-parity.mjs after the strip, not assumed: exactly these four fell dead and `sun.neutral` did NOT -- that word moved into the play button's tooltip (SunClock.svelte, playTitle), so the app still says when it is holding the light neutral. The rows are kept rather than deleted because the year slider is a real loss that is written up for a later unit to restore, and the sun-position wording is reviewed Dutch a restored readout should not have to reinvent.",
+      "reason": "Auke, 27 Jul 2026 morning: the floating sun/simulation panel at the bottom-left of the map was replaced by a stripped play/clock control in the header bar (frontend/src/lib/map/LiveClock.svelte, header comment). Three parts of the old panel lost their screen and took these rows with them: the sun-position line ('zon 60 graden hoog, zuid' / 'zon onder de horizon') = `sun.high` and `sun.below`; the year slider = `sun.scrubAria`, its spoken name; and the mouse-over on the neutral-light line = `sun.neutralTitle`. Measured with check-key-parity.mjs after the strip, not assumed: exactly these four fell dead and `sun.neutral` did NOT -- that word moved into the play button's tooltip (LiveClock.svelte, playTitle), so the app still says when it is holding the light neutral. The rows are kept rather than deleted because the year slider is a real loss that is written up for a later unit to restore, and the sun-position wording is reviewed Dutch a restored readout should not have to reinvent.",
       "keys": [
-        "sun.high",
-        "sun.below",
-        "sun.scrubAria",
-        "sun.neutralTitle"
+        "live.scrubAria"
       ]
     },
     {

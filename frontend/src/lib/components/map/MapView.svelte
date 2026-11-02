@@ -26,24 +26,11 @@
     import {
         showRoofs as roofsShow,
         hideRoofs as roofsHide,
-        setRoofSun,
         setRoofColors,
         roofHeights,
     } from "../../map/roofs.js"
-    // The sun: solar.js says WHERE the sun is (NOAA formula, date+hour+place), sunLight.js says what that
-    // should PRODUCE on the three surfaces we can light, sunClock.svelte.js is the clock (one shared state,
-    // same pattern as the theme toggle), and SunClock.svelte is the header's play button. This component is
-    // the only one that ties the three together — see the "sun" block near the end of the script.
-    import SunClock from "../../map/SunClock.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
-    import {
-        sunClock,
-        shadowsVisible,
-        SUN_DEFAULT_HOUR,
-        pause as sunPause,
-    } from "../../map/sunClock.svelte.js"
-    import { sunAtHour } from "../../map/solar.js"
-    import { sunLook } from "../../map/sunLight.js"
+    import { pause as livePause } from "../../map/liveClock.svelte.js"
     import MapLegend from "../../map/MapLegend.svelte"
     import { geometryAreaM2, ringAreaM2 } from "../../map/clickSize"
     import type {
@@ -531,10 +518,6 @@
             map.setPaintProperty("bg", "background-color", spec.bg)
         }
         applyNetColors()
-        // The basemap was just re-created, so its paint properties reset to default: day/night light needs
-        // reapplying (see applySun, point 3) or a basemap swap at night would snap back to full daylight.
-        lastGround = null
-        applySun()
     }
 
     /** The corners of the shape the map gives a grid node or a charging station, as [lon, lat] around its
@@ -3195,172 +3178,18 @@
         // Camera: only the pitch changes (isometric for 3D(+), flat for 2D). Bearing/zoom/center stay put so
         // orientation survives switching between 2D/3D/3D+.
         map.easeTo({ pitch: is3d ? 60 : 0, duration: 900 })
-
-        // The view decides WHICH surfaces need light, so re-apply the sun after every switch: a freshly
-        // mounted roof then comes up already matching the clock (turning on 3D+ at 21:00 shows a low
-        // northwest sun, not midday light).
-        applySun()
     }
 
-    // The sun: one moment, three surfaces.
-    // The clock (the play button in the header) runs through the simulated year 2025; while the shadows show
-    // and follow it, each step computes the sun position for that moment and this area, which drives:
-    //   1. light on the 3D+ roofs (three.js, in roofs.js) — the only surface whose ambient light we also
-    //      own, so the only one that can actually go dark;
-    //   2. MapLibre's own light on the 3D extrusion (`setLight`, anchor 'map' = fixed to the world, not the
-    //      camera; azimuth from north, polar = 90 - elevation). Only set when that extrusion is the
-    //      visible surface — off in 2D, and at opacity 0 under the roofs in 3D+, where re-setting a style
-    //      property every tick would just be wasted work;
-    //   3. the basemap: a raster layer, so day/night is three paint properties (brightness-max / saturation
-    //      / hue-rotate) and nothing needs redrawing.
-    //
-    // The instrument rule: with a map layer active, buildings colour by DATA VALUE (applyOverlay above). A
-    // sun that tints and dims those shapes would make that colour unreliable to read. So as soon as a map
-    // layer is active, the light falls back to neutral — pure white, full ambient strength, and all three
-    // basemap properties back to their MapLibre defaults — and the control states this in words ("layer
-    // active - light neutral"). The direction still follows the clock: white light on a coloured shape
-    // scales brightness, it can't shift hue. The demo keeps running without the instrument lying.
-    //
-    // No repaint loop. Every change asks for exactly one frame (roofs.js: `triggerRepaint()`), and the light
-    // only moves while the shadows follow a playing clock — at 15 simulated minutes a second or slower, so at
-    // most one step a second (sunClock.svelte.js). A stopped clock asks for nothing — the same reason roofs.js
-    // gives for not running a 60fps loop (flicker under the half-transparent panels).
-    //
-    // What the sun is computed for: the centroid of the loaded area's own points (measured: residential
-    // 4.705/52.514, business park 4.637/51.768 — the same coordinates the roof metadata and geo file name).
-    // Over the few kilometres of one area the sun position differs ~0.01°, so the centroid is accurate
-    // enough, and it's a measured number, not an assumption.
-    const sunSite = $derived.by(() => {
-        const points = [
-            ...(geo?.gridNodesArray ?? []),
-            ...(geo?.connectionsArray ?? []),
-        ]
-        if (!points.length) {
-            return { lon: 4.705, lat: 52.514 }
-        } // = the map's initial centre below
-        let lon = 0,
-            lat = 0
-        for (const point of points) {
-            lon += point.lon
-            lat += point.lat
-        }
-        return { lon: lon / points.length, lat: lat / points.length }
-    })
-    // THE SHADOWS DECIDE WHICH MOMENT LIGHTS THE MAP, not the clock. While they show, the light stands at the
-    // moment they were last drawn (`shadowHour`: it follows the clock while the year plays slowly enough and
-    // holds still on pause). While they don't, it rests at the app's opening moment — so a year playing in
-    // the header with the shadows off moves nothing on the map, not even the light's direction.
-    const sunNow = $derived.by(() =>
-        sunAtHour(
-            sunClock.shadowHour ?? SUN_DEFAULT_HOUR,
-            sunSite.lat,
-            sunSite.lon,
-        ),
-    )
-    const sunLookNow = $derived.by(() =>
-        sunLook(sunNow.elevation, { neutral: overlayActive() }),
-    )
-    // The extrusion is the visible surface only in 3D, and in 3D+ only when the roofs failed to mount
-    // (then 3D+ falls back to the extrusion — see setViewDim).
-    const extrusionLit = () =>
-        viewDim === "3d" || (viewDim === "3dplus" && !roofsOn)
-
-    // Only write what changes: at full daylight and full night these numbers hold still, so no style
-    // property moves at all. Around sunrise/sunset they do.
-    let lastGround: any = null
-    let lastMapLight: any = null
-    const same = (a: any, b: any, eps: number) =>
-        a != null && b != null && Math.abs(a - b) < eps
-
-    function applySun() {
+    function applyLight() {
         if (!map || !loaded) {
             return
         }
-        const sun = sunNow
-        const look = sunLookNow
-        // 1. the 3D+ roofs
-        setRoofSun(map, {
-            azimuth: sun.azimuth,
-            elevation: sun.elevation,
-            ...look.roof,
+        map.setLight({
+            anchor: "map",
+            position: [1.15, 160, 30],
+            color: "#ffffff",
+            intensity: 0.5,
         })
-        // 2. MapLibre's light on the extrusion
-        if (extrusionLit()) {
-            const azimuth = Math.round(sun.azimuth * 10) / 10
-            // Polar = 90 - elevation, clamped to the horizon: the library has no sun below the horizon (that
-            // would light the undersides). How dark the night gets is the intensity's job.
-            const polar = Math.min(
-                90,
-                Math.round((90 - sun.elevation) * 10) / 10,
-            )
-            const changed =
-                !lastMapLight
-                || !same(lastMapLight.azimuth, azimuth, 0.15)
-                || !same(lastMapLight.polar, polar, 0.15)
-                || !same(lastMapLight.intensity, look.mapLight.intensity, 0.01)
-                || lastMapLight.color !== look.mapLight.color
-            if (changed) {
-                lastMapLight = {
-                    azimuth,
-                    polar,
-                    intensity: look.mapLight.intensity,
-                    color: look.mapLight.color,
-                }
-                // MapLibre's shadow faces take the light's COMPLEMENTARY colour (one rule in its shader), so a
-                // warm sun gives blue shadow sides, and ambient is fixed at 0.03 — flat blocks can never go
-                // truly dark. That's the library's behaviour, not a choice made here.
-                map.setLight({
-                    anchor: "map",
-                    position: [1.15, azimuth, polar],
-                    color: look.mapLight.color,
-                    intensity: look.mapLight.intensity,
-                })
-            }
-        }
-        // 3. the basemap (raster). With a map layer active these are exactly MapLibre's defaults.
-        if (map.getLayer("base")) {
-            const ground = look.ground
-            const brightness = Math.round(ground.brightnessMax * 100) / 100
-            const saturation = Math.round(ground.saturation * 100) / 100
-            const hue = Math.round(ground.hueRotate * 10) / 10
-            if (
-                !lastGround
-                || !same(lastGround.bri, brightness, 0.005)
-                || !same(lastGround.sat, saturation, 0.005)
-                || !same(lastGround.hue, hue, 0.05)
-            ) {
-                lastGround = { bri: brightness, sat: saturation, hue }
-                map.setPaintProperty(
-                    "base",
-                    "raster-brightness-max",
-                    brightness,
-                )
-                map.setPaintProperty("base", "raster-saturation", saturation)
-                map.setPaintProperty("base", "raster-hue-rotate", hue)
-            }
-        }
-        // Debug handle next to window.__zeroMap / __zeroOverlay: lets the sun position be read without a
-        // screenshot (WebGL screenshots freeze — see applyOverlay).
-        if (typeof window !== "undefined") {
-            window.__zeroSun = {
-                hour: sun.hour,
-                step: sun.step,
-                dayOfYear: sun.dayOfYear,
-                offsetHours: sun.offsetHours,
-                local: `${String(sun.date).padStart(2, "0")}-${String(sun.month + 1).padStart(2, "0")}-2025 ${String(sun.hours).padStart(2, "0")}:${String(sun.minutes).padStart(2, "0")}`,
-                elevation: sun.elevation,
-                azimuth: sun.azimuth,
-                phase: look.phase,
-                neutral: look.neutral,
-                site: sunSite,
-                playing: sunClock.playing,
-                viewDim,
-                roofsOn,
-                roof: look.roof,
-                mapLight: look.mapLight,
-                ground: look.ground,
-            }
-        }
     }
 
     function retokenize() {
@@ -3414,6 +3243,7 @@
             map.resize()
             addLayersOnce() // overlays first...
             applyBase(basemap) // ...then the basemap underneath them
+            applyLight()
             refreshSources()
             if (geo) {
                 refreshData()
@@ -3455,7 +3285,7 @@
         // The clock timer lives in the store so the button can start it without knowing about the map, so it
         // must be stopped here too: once the map is gone there's nothing left to light.
         return () => {
-            sunPause()
+            livePause()
             themeObserver.disconnect()
             resizeObserver.disconnect()
             map?.remove()
@@ -3600,23 +3430,6 @@
             applySelection()
         }
     }) // eslint-disable-line no-unused-vars
-    // The sun: one effect for all three surfaces. It reads the computed position and its look, so it runs
-    // on every clock tick, every slider drag, every view switch, and whenever a map layer toggles.
-    // `sunClock.playing` is included only so the debug handle window.__zeroSun is correct right after a
-    // play/pause click; applySun only writes what actually changes, so this costs nothing when idle.
-    $effect(() => {
-        const sunNowDep = sunNow,
-            sunLookNowDep = sunLookNow,
-            sunPlayingDep = sunClock.playing
-        if (map && loaded) {
-            applySun()
-        }
-    }) // eslint-disable-line no-unused-vars
-    // Only this component knows whether the light should stay neutral (it has overlayPaint), so it writes
-    // that into the shared clock for the control to read.
-    $effect(() => {
-        sunClock.neutral = overlayActive()
-    })
 
     // ── Z3 — WHAT THE LEGEND ABOVE THE MAP SHOWS ──────────────────────────────────────────────────────
     // The original puts a "LEGENDA" box under the map with four rows and their counts:
@@ -4129,10 +3942,6 @@
 
 <!-- The legend: collapsed, above the map, in the same shape as the layers button. -->
 <MapLegend groups={legendGroups} />
-
-<!-- The sun clock's map half: draws nothing, only publishes the sun this map is lit with, for the play
-     button in the header. MapView supplies the position, sunClock.svelte.js is the clock. -->
-<SunClock sun={sunNow} phase={sunLookNow.phase} />
 
 <!-- The zoom buttons, in the map's bottom-right corner. They are drawn here and not by the map library, so
      they grow with the rest of the page on a large screen. -->
