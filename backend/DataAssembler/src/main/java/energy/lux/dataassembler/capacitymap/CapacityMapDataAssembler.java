@@ -2,6 +2,7 @@ package energy.lux.dataassembler.capacitymap;
 
 import energy.lux.dataassembler.CsvSource;
 import energy.lux.dataassembler.SelectedRegions;
+import org.locationtech.jts.coverage.CoverageSimplifier;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -13,7 +14,6 @@ import org.locationtech.jts.io.WKTReader;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
 import org.locationtech.jts.io.geojson.GeoJsonWriter;
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust;
-import org.locationtech.jts.simplify.TopologyPreservingSimplifier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -54,6 +54,7 @@ public class CapacityMapDataAssembler {
 	@lombok.Builder.Default protected int coordinateDecimals = 6;
 
 	private static final int UNKNOWN_COLOUR = -1;
+	private static final List<String> COLOUR_KEYS = List.of("afname", "opwek", "rnb_afname", "rnb_opwek", "tennet_afname", "tennet_opwek", "totaal_afname", "totaal_opwek");
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 	private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
 	private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory();
@@ -135,17 +136,34 @@ public class CapacityMapDataAssembler {
 			ObjectNode collection = JSON.createObjectNode();
 			collection.put("type", "FeatureCollection");
 			ArrayNode features = collection.putArray("features");
-			for (Map.Entry<Patch, List<Geometry>> entry : patches.entrySet()) {
-				Patch patch = entry.getKey();
-				Geometry outline = TopologyPreservingSimplifier.simplify(union(entry.getValue()), simplifyTolerance_deg);
+			List<Patch> patchOrder = new ArrayList<>(patches.keySet());
+			Geometry[] coverage = new Geometry[patchOrder.size()];
+			for (int i = 0; i < coverage.length; i++) {
+				coverage[i] = union(patches.get(patchOrder.get(i)));
+			}
+			Geometry[] simplified = CoverageSimplifier.simplify(coverage, simplifyTolerance_deg);
+			Map<String, List<Geometry>> areaShapes = new TreeMap<>();
+			Map<String, List<ObjectNode>> areaPatchProperties = new HashMap<>();
+			for (int i = 0; i < simplified.length; i++) {
+				Patch patch = patchOrder.get(i);
+				ObjectNode properties = propertiesOf(patch, areaNames.get(patch.areaId()), postcodeGridOperators.get(patch.areaId()), areaFigures.get(patch.areaId()), tennetStations.get(patch.tennetId()), tennetFigures);
+				properties.put("kind", "patch");
 				ObjectNode feature = features.addObject();
 				feature.put("type", "Feature");
-				feature.set("properties", propertiesOf(patch, areaNames.get(patch.areaId()), postcodeGridOperators.get(patch.areaId()), areaFigures.get(patch.areaId()), tennetStations.get(patch.tennetId()), tennetFigures));
-				feature.set("geometry", JSON.readTree(geoJsonWriter.write(outline)));
+				feature.set("properties", properties);
+				feature.set("geometry", JSON.readTree(geoJsonWriter.write(simplified[i])));
+				areaShapes.computeIfAbsent(patch.areaId(), k -> new ArrayList<>()).add(simplified[i]);
+				areaPatchProperties.computeIfAbsent(patch.areaId(), k -> new ArrayList<>()).add(properties);
+			}
+			for (Map.Entry<String, List<Geometry>> entry : areaShapes.entrySet()) {
+				ObjectNode feature = features.addObject();
+				feature.put("type", "Feature");
+				feature.set("properties", areaPropertiesOf(entry.getKey(), areaPatchProperties.get(entry.getKey())));
+				feature.set("geometry", JSON.readTree(geoJsonWriter.write(union(entry.getValue()))));
 			}
 			Files.createDirectories(targetFile.getParent());
 			JSON.writeValue(targetFile.toFile(), collection);
-			System.out.println("[CapacityMapDataAssembler] " + targetFile + ": " + features.size() + " areas, " + Files.size(targetFile) / 1024 + " KB");
+			System.out.println("[CapacityMapDataAssembler] " + targetFile + ": " + patches.size() + " coloured pieces, " + areaShapes.size() + " area outlines, " + Files.size(targetFile) / 1024 + " KB");
 		} catch (IOException | ParseException e) {
 			System.out.println("[CapacityMapDataAssembler] skipped, " + targetFile + " left as it is: " + e.getMessage());
 		} catch (InterruptedException e) {
@@ -337,6 +355,26 @@ public class CapacityMapDataAssembler {
 			put(properties, "tennet_gebied_op", station.feedinArea());
 			putOfftakeFigures(properties, "tennet_", station.offtakeArea() == null ? null : tennetFigures.get(station.offtakeArea()));
 			putFeedinFigures(properties, "tennet_", station.feedinArea() == null ? null : tennetFigures.get(station.feedinArea()));
+		}
+		return properties;
+	}
+
+	private ObjectNode areaPropertiesOf(String areaId, List<ObjectNode> patchProperties) {
+		ObjectNode first = patchProperties.get(0);
+		ObjectNode properties = JSON.createObjectNode();
+		properties.put("kind", "area");
+		properties.put("vg", areaId);
+		for (String key : List.of("naam", "rnb", "jaar")) {
+			if (first.has(key)) {
+				properties.set(key, first.get(key));
+			}
+		}
+		for (String key : COLOUR_KEYS) {
+			int worst = UNKNOWN_COLOUR;
+			for (ObjectNode patch : patchProperties) {
+				worst = Math.max(worst, patch.path(key).asInt(UNKNOWN_COLOUR));
+			}
+			properties.put(key, worst);
 		}
 		return properties;
 	}

@@ -3834,29 +3834,41 @@ export const LABELS = {
         nl: "onbekend",
         en: "unknown",
     },
-    "map.readout.supplyArea": {
-        nl: "Voedingsgebied · {rnb}",
-        en: "Supply area · {rnb}",
+    "map.readout.capKicker": {
+        nl: "Voedingsgebied",
+        en: "Supply area",
     },
-    "map.readout.offtakeLabel": {
-        nl: "Levering (afname): {state}",
-        en: "Offtake (consumption): {state}",
+    "map.readout.capAvailable": {
+        nl: "Aanwezige transportcapaciteit",
+        en: "Available transport capacity",
     },
-    "map.readout.feedinLabel": {
-        nl: "Teruglevering (invoeding): {state}",
-        en: "Generation (feed-in): {state}",
+    "map.readout.capRequired": {
+        nl: "Benodigde transportcapaciteit",
+        en: "Required transport capacity",
     },
-    "map.readout.capMw": {
-        nl: " · {used}/{cap} MW",
-        en: " · {used}/{cap} MW",
+    "map.readout.capRequests": {
+        nl: "Unieke verzoeken in een wachtrij",
+        en: "Unique requests in a queue",
     },
-    "map.readout.queueMw": {
-        nl: ", wachtrij {mw} MW",
-        en: ", queue {mw} MW",
+    "map.readout.capQueue": {
+        nl: "Wachtrij in vermogen",
+        en: "Queue in capacity",
+    },
+    "map.readout.capTennet": {
+        nl: "Capaciteit TenneT",
+        en: "TenneT capacity",
+    },
+    "map.readout.capResolved": {
+        nl: "Verwacht moment dat netuitbreidingen gereed zijn",
+        en: "Expected completion of grid reinforcements",
+    },
+    "map.readout.capTennetKicker": {
+        nl: "TenneT-congestiegebied",
+        en: "TenneT congestion area",
     },
     "map.readout.nbnlSource": {
-        nl: "Bron: NBNL-capaciteitskaart (gemeten).",
-        en: "Source: NBNL capacity map (measured).",
+        nl: "Bron: Capaciteitskaart Netbeheer Nederland",
+        en: "Source: Capaciteitskaart Netbeheer Nederland",
     },
     "map.readout.postcodeArea": {
         nl: "Postcodegebied {pc4}",
