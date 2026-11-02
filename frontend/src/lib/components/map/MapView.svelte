@@ -1607,14 +1607,10 @@
     const congOpacity = (source: CapacitySource, mode: CapacityDirection): ExpressionSpecification =>
         expr(["case", ["<", congValue(source, mode), 0], 0.1, 0.34])
     // Companion cue: outline width steps with the class, so the choropleth still reads without colour.
-    const congWidth = (source: CapacitySource, mode: CapacityDirection, selectedArea: string | null): ExpressionSpecification => {
-        const thin = ["match", congValue(source, mode), 3, 2, 2, 1.4, 1, 1, 0, 0.5, 0.4]
-        if (selectedArea == null) {
-            return expr(thin)
-        }
-        const thick = ["match", congValue(source, mode), 3, 3.4, 2, 2.4, 1, 1.6, 0, 0.8, 0.6]
-        return expr(["case", ["==", ["get", "vg"], selectedArea], thick, thin])
-    }
+    const CAPACITY_LINE_WIDTH = 0.8
+    const CAPACITY_LINE_WIDTH_SELECTED = 1.6
+    const congWidth = (selectedArea: string | null): ExpressionSpecification =>
+        expr(["case", ["==", ["get", "vg"], selectedArea ?? ""], CAPACITY_LINE_WIDTH_SELECTED, CAPACITY_LINE_WIDTH])
     const selectedCapacityArea = (): string | null => selected?.congestie?.vg ?? null
     function addCongestieLayers() {
         if (!congestie || map.getSource("congestie")) {
@@ -1649,7 +1645,7 @@
                 layout: { visibility: showCongestie ? "visible" : "none" },
                 paint: {
                     "line-color": congColor(congSource, congMode),
-                    "line-width": congWidth(congSource, congMode, selectedCapacityArea()),
+                    "line-width": congWidth(selectedCapacityArea()),
                     "line-opacity": 0.7,
                 },
             },
@@ -1700,7 +1696,7 @@
             map.setPaintProperty(
                 "congestie-line",
                 "line-width",
-                congWidth(congSource, congMode, selectedCapacityArea()),
+                congWidth(selectedCapacityArea()),
             )
         }
     }
