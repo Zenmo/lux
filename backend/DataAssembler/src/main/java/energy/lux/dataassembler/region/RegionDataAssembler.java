@@ -2,6 +2,7 @@ package energy.lux.dataassembler.region;
 
 import energy.lux.dataassembler.CsvSource;
 import energy.lux.dataassembler.SelectedRegions;
+import energy.lux.dataassembler.capacitymap.CapacityMapDataAssembler;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -42,6 +43,7 @@ public class RegionDataAssembler {
 	@lombok.Builder.Default protected SolarFarmDataAssembler solarFarmAssembler = new SolarFarmDataAssembler();
 	@lombok.Builder.Default protected WindFarmDataAssembler windFarmAssembler = new WindFarmDataAssembler();
 	@lombok.Builder.Default protected GridNodeDataAssembler gridNodeAssembler = new GridNodeDataAssembler();
+	@lombok.Builder.Default protected CapacityMapDataAssembler capacityMapAssembler = CapacityMapDataAssembler.builder().build();
 
 	/**
 	 * Writes one file per creator into targetDir for exactly the neighbourhoods the project selects. Each file is
@@ -49,18 +51,19 @@ public class RegionDataAssembler {
 	 * result drops straight into a project data folder. The selection is never open: a project that states no
 	 * neighbourhoods gets empty files, not the whole country.
 	 */
-	public void assembleData(int year, Path targetDir, String projectName, SelectedRegions selectedRegions) {
+	public void assembleData(int year, Path backendTargetDir, Path frontendTargetDir, String projectName, SelectedRegions selectedRegions) {
 		Set<String> selection = resolveNeighbourhoodCodes(selectedRegions);
-		System.out.println("[RegionDataAssembler] " + selection.size() + " neighbourhoods from " + sourceDir + " -> " + targetDir);
+		System.out.println("[RegionDataAssembler] " + selection.size() + " neighbourhoods from " + sourceDir + " -> " + backendTargetDir);
 		try {
-			neighbourhoodAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
-			neighbourhoodScenarioAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
-			solarFarmAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
-			windFarmAssembler.assembleData(sourceDir, targetDir, year, projectName, selection);
-			gridNodeAssembler.assembleData(neighbourhoodAssembler.sourceFile(sourceDir, year), sourceDir, targetDir, projectName, selection, gridnodeForecastYear);
+			neighbourhoodAssembler.assembleData(sourceDir, backendTargetDir, year, projectName, selection);
+			neighbourhoodScenarioAssembler.assembleData(sourceDir, backendTargetDir, year, projectName, selection);
+			solarFarmAssembler.assembleData(sourceDir, backendTargetDir, year, projectName, selection);
+			windFarmAssembler.assembleData(sourceDir, backendTargetDir, year, projectName, selection);
+			gridNodeAssembler.assembleData(neighbourhoodAssembler.sourceFile(sourceDir, year), sourceDir, backendTargetDir, projectName, selection, gridnodeForecastYear);
 		} catch (IOException e) {
-			throw new RuntimeException("assembleData() failed writing from " + sourceDir + " to " + targetDir, e);
+			throw new RuntimeException("assembleData() failed writing from " + sourceDir + " to " + backendTargetDir, e);
 		}
+		capacityMapAssembler.assembleData(frontendTargetDir, projectName, selectedRegions);
 	}
 
 	/**

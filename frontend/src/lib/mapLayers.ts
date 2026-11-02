@@ -20,6 +20,10 @@ export const MAP_LAYER_IDS = [
 
 export type MapLayerId = (typeof MAP_LAYER_IDS)[number]
 
+export type CapacitySource = "totaal" | "tennet" | "rnb"
+
+export type CapacityDirection = "afname" | "opwek"
+
 export interface MapLayerDef {
     readonly id: MapLayerId
     /** Tile tooltip and full name. */

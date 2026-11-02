@@ -29,6 +29,7 @@
         setRoofColors,
         roofHeights,
     } from "../../map/roofs.js"
+    import SegmentedControl from "../common/SegmentedControl.svelte"
     import { pause as livePause } from "../../map/liveClock.svelte.js"
     import MapLegend from "../../map/MapLegend.svelte"
     import { geometryAreaM2, ringAreaM2 } from "../../map/clickSize"
@@ -69,6 +70,7 @@
         coloursAssets,
     } from "../../overlays"
     import { t, tf, type LabelKey } from "../../i18n/labels"
+    import type { CapacityDirection, CapacitySource } from "../../mapLayers"
     import type { GeoConnection, GeoResponse } from "lux-shared"
 
     /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
@@ -87,6 +89,7 @@
         showChargers = false,
         showCongestie = false,
         congMode = "afname",
+        congSource = "totaal",
         showStoringen = false,
         showFeeders = false,
         feederLevel = "LV",
@@ -111,7 +114,8 @@
         showNet?: boolean
         showChargers?: boolean
         showCongestie?: boolean
-        congMode?: "afname" | "opwek"
+        congMode?: CapacityDirection
+        congSource?: CapacitySource
         showStoringen?: boolean
         showFeeders?: boolean
         feederLevel?: "LV" | "MS" | "HV"
@@ -173,7 +177,19 @@
         const own = feature.properties?.clickArea
         return typeof own === "number" ? own : geometryAreaM2(feature.geometry)
     }
-    function clickSmallest(e: any): boolean {
+    function showCapacityUnder(e: any): void {
+        const winner = e.features?.[0]?.layer?.id
+        if (!winner || layerClicks.get(winner)?.kind === "overlay" || !map.getLayer("congestie-fill")) {
+            return
+        }
+        const area = map.queryRenderedFeatures(e.point, { layers: ["congestie-fill"] })[0]
+        if (area?.properties) {
+            selected = { congestie: area.properties }
+        } else if (selected?.congestie) {
+            selected = null
+        }
+    }
+    function clickSmallest(e: any): string | null {
         const layers = [...layerClicks.entries()]
             .filter(
                 ([layer, click]) =>
@@ -181,7 +197,7 @@
             )
             .map(([layer]) => layer)
         if (!layers.length) {
-            return false
+            return null
         }
         let smallest: any = null
         let smallestSize = Infinity
@@ -193,11 +209,11 @@
             }
         }
         if (!smallest) {
-            return false
+            return null
         }
         e.features = [smallest]
         layerClicks.get(smallest.layer.id)?.handle(e)
-        return true
+        return smallest.layer.id
     }
 
     /** The GeoJSON source under `id`, typed so `setData` is available. */
@@ -838,6 +854,16 @@
         0.12,
     ]
     const NBH_LINE_OPACITY = 0.9
+    const NBH_LINE_WIDTH = 2
+    const NBH_LINE_OPACITY_UNDER_CAPACITY = 0.35
+    const NBH_LINE_WIDTH_UNDER_CAPACITY = 0.75
+    function applyNbhLine() {
+        if (!map.getLayer("nbh-line")) {
+            return
+        }
+        map.setPaintProperty("nbh-line", "line-width", showCongestie ? NBH_LINE_WIDTH_UNDER_CAPACITY : NBH_LINE_WIDTH)
+        map.setPaintProperty("nbh-line", "line-opacity", fadeOutside(showCongestie ? NBH_LINE_OPACITY_UNDER_CAPACITY : NBH_LINE_OPACITY, isDownAsset()))
+    }
     const SUPPLY_NBH_FILL_OPACITY = [
         "interpolate",
         ["linear"],
@@ -1096,11 +1122,7 @@
                     isDownAsset(),
                 ),
             )
-            map.setPaintProperty(
-                "nbh-line",
-                "line-opacity",
-                fadeOutside(NBH_LINE_OPACITY, isDownAsset()),
-            )
+            applyNbhLine()
         }
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
@@ -1526,6 +1548,11 @@
     // data/engine concern (a sum over building->transformer links), not something the UI invents.
     /** What the read-out dock shows: a transformer, charger, feeder area or outage — shapes differ per kind. */
     let selected = $state<any>(null)
+    let capacityTab = $state<"dso" | "tennet">("dso")
+    $effect(() => {
+        const area = selected?.congestie?.vg ?? null
+        capacityTab = area != null && congSource === "tennet" ? "tennet" : "dso"
+    })
     function clearSelection() {
         selected = null
         clearHighlight()
@@ -1537,10 +1564,55 @@
             ? congestie
             : { type: "FeatureCollection", features: [] }
     // Same four classes as the congestion layer, one definition: dataviz-tokens.css palette 4 (3 = queue/over, 0 = ample).
-    const congColor = (mode: string): ExpressionSpecification =>
+    const congValue = (source: CapacitySource, mode: CapacityDirection) =>
+        source === "totaal"
+            ? ["coalesce", ["get", `totaal_${mode}`], ["get", mode], -1]
+            : ["coalesce", ["get", `${source}_${mode}`], -1]
+    type CapacityBlock = { key: LabelKey; afname: string; opwek: string }
+    function capacityBlocksOf(props: any, prefix: string): CapacityBlock[] {
+        const mw = (value: any) => (value == null ? "—" : `${Math.round(value * 10) / 10} MW`)
+        const whole = (value: any) => (value == null ? "—" : String(Math.round(value)))
+        return [
+            { key: "map.readout.capAvailable", afname: mw(props?.[`${prefix}cap_af`]), opwek: mw(props?.[`${prefix}cap_op`]) },
+            { key: "map.readout.capRequired", afname: mw(props?.[`${prefix}ben_af`]), opwek: mw(props?.[`${prefix}ben_op`]) },
+            { key: "map.readout.capRequests", afname: whole(props?.[`${prefix}verzoeken_af`]), opwek: whole(props?.[`${prefix}verzoeken_op`]) },
+            { key: "map.readout.capQueue", afname: mw(props?.[`${prefix}wacht_af`]), opwek: mw(props?.[`${prefix}wacht_op`]) },
+            { key: "map.readout.capResolved", afname: whole(props?.[`${prefix}opgelost_af`]), opwek: whole(props?.[`${prefix}opgelost_op`]) },
+        ]
+    }
+    function areaTennetProps(vg: string): any {
+        const sizeByTennetArea = new Map<string, number>()
+        const propsByTennetArea = new Map<string, any>()
+        for (const feature of congestieFC(congestie).features) {
+            const props = feature.properties
+            if (props?.vg !== vg || props.kind === "area" || !props.tennet_gebied_af) {
+                continue
+            }
+            sizeByTennetArea.set(props.tennet_gebied_af, (sizeByTennetArea.get(props.tennet_gebied_af) ?? 0) + geometryAreaM2(feature.geometry))
+            propsByTennetArea.set(props.tennet_gebied_af, props)
+        }
+        let largest: string | null = null
+        for (const [tennetArea, size] of sizeByTennetArea) {
+            if (largest == null || size > (sizeByTennetArea.get(largest) ?? 0)) {
+                largest = tennetArea
+            }
+        }
+        return largest == null ? null : propsByTennetArea.get(largest)
+    }
+    function areaTennetState(vg: string, mode: CapacityDirection): number {
+        let worst = -1
+        for (const feature of congestieFC(congestie).features) {
+            const state = feature.properties?.vg === vg ? feature.properties[`tennet_${mode}`] : null
+            if (state != null) {
+                worst = Math.max(worst, state)
+            }
+        }
+        return worst
+    }
+    const congColor = (source: CapacitySource, mode: CapacityDirection): ExpressionSpecification =>
         expr([
             "match",
-            ["get", mode],
+            congValue(source, mode),
             3,
             dv(LOAD_TOKENS.over),
             2,
@@ -1552,11 +1624,23 @@
             dv(LOAD_TOKENS.onbekend),
         ])
     // unknown barely visible
-    const congOpacity = (mode: string): ExpressionSpecification =>
-        expr(["case", ["<", ["get", mode], 0], 0.1, 0.34])
+    const congOpacity = (source: CapacitySource, mode: CapacityDirection): ExpressionSpecification =>
+        expr(["case", ["<", congValue(source, mode), 0], 0.1, 0.34])
     // Companion cue: outline width steps with the class, so the choropleth still reads without colour.
-    const congWidth = (mode: string): ExpressionSpecification =>
-        expr(["match", ["get", mode], 3, 3.4, 2, 2.4, 1, 1.6, 0, 0.8, 0.6])
+    const CAPACITY_LINE_WIDTH = 0.8
+    const CAPACITY_LINE_WIDTH_SELECTED = 3
+    const CAPACITY_SELECTED_COLOUR = "#ffffff"
+    const CAPACITY_SELECTED_WASH_OPACITY = 0.25
+    const isSelectedArea = (selectedArea: string | null) => ["==", ["get", "vg"], selectedArea ?? ""]
+    const congWidth = (selectedArea: string | null): ExpressionSpecification =>
+        expr(["case", isSelectedArea(selectedArea), CAPACITY_LINE_WIDTH_SELECTED, CAPACITY_LINE_WIDTH])
+    const congLineColor = (source: CapacitySource, mode: CapacityDirection, selectedArea: string | null): ExpressionSpecification =>
+        expr(["case", isSelectedArea(selectedArea), CAPACITY_SELECTED_COLOUR, congColor(source, mode)])
+    const congLineOpacity = (selectedArea: string | null): ExpressionSpecification =>
+        expr(["case", isSelectedArea(selectedArea), 1, 0.7])
+    const congWashFilter = (selectedArea: string | null): FilterSpecification =>
+        asFilter(["all", ["!=", ["get", "kind"], "area"], isSelectedArea(selectedArea)])
+    const selectedCapacityArea = (): string | null => selected?.congestie?.vg ?? null
     function addCongestieLayers() {
         if (!congestie || map.getSource("congestie")) {
             return
@@ -1574,10 +1658,27 @@
                 id: "congestie-fill",
                 type: "fill",
                 source: "congestie",
+                filter: ["!=", ["get", "kind"], "area"],
                 layout: { visibility: showCongestie ? "visible" : "none" },
                 paint: {
-                    "fill-color": congColor(congMode),
-                    "fill-opacity": congOpacity(congMode),
+                    "fill-color": congColor(congSource, congMode),
+                    "fill-opacity": congOpacity(congSource, congMode),
+                    "fill-antialias": false,
+                },
+            },
+            before,
+        )
+        map.addLayer(
+            {
+                id: "congestie-wash",
+                type: "fill",
+                source: "congestie",
+                filter: congWashFilter(selectedCapacityArea()),
+                layout: { visibility: showCongestie ? "visible" : "none" },
+                paint: {
+                    "fill-color": CAPACITY_SELECTED_COLOUR,
+                    "fill-opacity": CAPACITY_SELECTED_WASH_OPACITY,
+                    "fill-antialias": false,
                 },
             },
             before,
@@ -1587,11 +1688,12 @@
                 id: "congestie-line",
                 type: "line",
                 source: "congestie",
+                filter: ["!=", ["get", "kind"], "patch"],
                 layout: { visibility: showCongestie ? "visible" : "none" },
                 paint: {
-                    "line-color": congColor(congMode),
-                    "line-width": congWidth(congMode),
-                    "line-opacity": 0.7,
+                    "line-color": congLineColor(congSource, congMode, selectedCapacityArea()),
+                    "line-width": congWidth(selectedCapacityArea()),
+                    "line-opacity": congLineOpacity(selectedCapacityArea()),
                 },
             },
             before,
@@ -1611,7 +1713,8 @@
         geojsonSource("congestie")?.setData(congestieFC(congestie))
     }
     function applyCongestie() {
-        for (const id of ["congestie-fill", "congestie-line"]) {
+        applyNbhLine()
+        for (const id of ["congestie-fill", "congestie-wash", "congestie-line"]) {
             if (!map.getLayer(id)) {
                 continue
             }
@@ -1625,23 +1728,31 @@
             map.setPaintProperty(
                 "congestie-fill",
                 "fill-color",
-                congColor(congMode),
+                congColor(congSource, congMode),
             )
             map.setPaintProperty(
                 "congestie-fill",
                 "fill-opacity",
-                congOpacity(congMode),
+                congOpacity(congSource, congMode),
             )
             map.setPaintProperty(
                 "congestie-line",
                 "line-color",
-                congColor(congMode),
+                congLineColor(congSource, congMode, selectedCapacityArea()),
             )
             map.setPaintProperty(
                 "congestie-line",
                 "line-width",
-                congWidth(congMode),
+                congWidth(selectedCapacityArea()),
             )
+            map.setPaintProperty(
+                "congestie-line",
+                "line-opacity",
+                congLineOpacity(selectedCapacityArea()),
+            )
+        }
+        if (map.getLayer("congestie-wash")) {
+            map.setFilter("congestie-wash", congWashFilter(selectedCapacityArea()))
         }
     }
 
@@ -2236,8 +2347,8 @@
             source: "neighbourhoods",
             paint: {
                 "line-color": dv("--dv-gis-neighbourhood-line"),
-                "line-width": 2,
-                "line-opacity": NBH_LINE_OPACITY,
+                "line-width": showCongestie ? NBH_LINE_WIDTH_UNDER_CAPACITY : NBH_LINE_WIDTH,
+                "line-opacity": showCongestie ? NBH_LINE_OPACITY_UNDER_CAPACITY : NBH_LINE_OPACITY,
             },
         })
         map.on("mouseenter", "nbh-fill", () => showHoverCursor("neighbourhood"))
@@ -2461,7 +2572,12 @@
             if (isNetHit(e)) {
                 return
             }
-            if (clickSmallest(e)) {
+            const clickedLayer = clickSmallest(e)
+            if (clickedLayer) {
+                showCapacityUnder(e)
+                if (clickedLayer === "congestie-fill") {
+                    onbackground?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
+                }
                 return
             }
             if (!drawing?.mode) {
@@ -3243,7 +3359,9 @@
     })
     $effect(() => {
         const showCongestieDep = showCongestie,
-            congModeDep = congMode
+            congModeDep = congMode,
+            congSourceDep = congSource,
+            selectedAreaDep = selectedCapacityArea()
         if (map && loaded) {
             applyCongestie()
         }
@@ -3717,11 +3835,20 @@
         if (showCongestie && congestie) {
             out.push({
                 title: t("map.legend.congestionTitle"),
-                note: t(
-                    congMode === "opwek"
-                        ? "map.legend.congestionFeedin"
-                        : "map.legend.congestionOfftake",
-                ),
+                note: tf("map.legend.capacityNote", {
+                    source: t(
+                        congSource === "tennet"
+                            ? "app.layers.capSourceTennet"
+                            : congSource === "rnb"
+                              ? "app.layers.capSourceDso"
+                              : "app.layers.capSourceTotal",
+                    ),
+                    direction: t(
+                        congMode === "opwek"
+                            ? "app.layers.congFeedin"
+                            : "app.layers.congOfftake",
+                    ),
+                }),
                 rows: [
                     {
                         label: t("map.legend.ample"),
@@ -3908,6 +4035,9 @@
                     </span>{/if}
             {:else if selected.congestie}
                 {@const congestieProps = selected.congestie}
+                {@const afState = areaTennetState(congestieProps.vg, "afname")}
+                {@const opState = areaTennetState(congestieProps.vg, "opwek")}
+                {@const tennetProps = areaTennetProps(congestieProps.vg)}
                 {@const lbl = (state: number) =>
                     t(
                         state >= 3
@@ -3943,8 +4073,12 @@
                               ? 0.6
                               : 0}
                 <div class="flex items-start justify-between gap-2">
-                    <span class="font-heading font-semibold text-text">
-                        {congestieProps.naam || congestieProps.vg}
+                    <span class="flex flex-col">
+                        <span class="text-faint">{t("map.readout.capKicker")}</span>
+                        <span class="font-heading font-semibold text-text">
+                            {congestieProps.naam || congestieProps.vg}
+                        </span>
+                        {#if congestieProps.rnb}<span class="text-muted">{congestieProps.rnb}</span>{/if}
                     </span>
                     <button
                         type="button"
@@ -3955,57 +4089,71 @@
                         ✕
                     </button>
                 </div>
-                <span class="text-muted">
-                    {tf("map.readout.supplyArea", {
-                        rnb: congestieProps.rnb || "—",
-                    })}{congestieProps.jaar ? ` · ${congestieProps.jaar}` : ""}
-                </span>
-                <span class="flex items-center gap-1.5 text-muted">
-                    <span
-                        class="lg-dot"
-                        style="width:9px;height:9px;background:{dot(
-                            congestieProps.afname,
-                        )};box-shadow:0 0 0 {ring(
-                            congestieProps.afname,
-                        )}px var(--lux-text-muted)"
-                    ></span>
-                    {tf("map.readout.offtakeLabel", {
-                        state: lbl(congestieProps.afname),
-                    })}{congestieProps.cap_af != null
-                        ? tf("map.readout.capMw", {
-                              used: Math.round(congestieProps.ben_af),
-                              cap: Math.round(congestieProps.cap_af),
-                          })
-                          + (congestieProps.wacht_af
-                              ? tf("map.readout.queueMw", {
-                                    mw: Math.round(congestieProps.wacht_af),
-                                })
-                              : "")
-                        : ""}
-                </span>
-                <span class="flex items-center gap-1.5 text-muted">
-                    <span
-                        class="lg-dot"
-                        style="width:9px;height:9px;background:{dot(
-                            congestieProps.opwek,
-                        )};box-shadow:0 0 0 {ring(
-                            congestieProps.opwek,
-                        )}px var(--lux-text-muted)"
-                    ></span>
-                    {tf("map.readout.feedinLabel", {
-                        state: lbl(congestieProps.opwek),
-                    })}{congestieProps.cap_op != null
-                        ? tf("map.readout.capMw", {
-                              used: Math.round(congestieProps.ben_op),
-                              cap: Math.round(congestieProps.cap_op),
-                          })
-                          + (congestieProps.wacht_op
-                              ? tf("map.readout.queueMw", {
-                                    mw: Math.round(congestieProps.wacht_op),
-                                })
-                              : "")
-                        : ""}
-                </span>
+                {#snippet capacityRows(blocks: CapacityBlock[])}
+                    {#each blocks as block (block.key)}
+                        <div class="flex flex-col gap-0.5 border-t border-border pt-1.5">
+                            <span class="font-semibold text-text">{t(block.key)}</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <span class="flex flex-col">
+                                    <span class="text-faint">{t("app.layers.congOfftake")}</span>
+                                    <span class="text-muted">{block.afname}</span>
+                                </span>
+                                <span class="flex flex-col">
+                                    <span class="text-faint">{t("app.layers.congFeedin")}</span>
+                                    <span class="text-muted">{block.opwek}</span>
+                                </span>
+                            </div>
+                        </div>
+                    {/each}
+                {/snippet}
+                {#snippet tennetStatus()}
+                    <div class="flex flex-col gap-0.5 border-t border-border pt-1.5">
+                        <span class="font-semibold text-text">{t("map.readout.capTennet")}</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            {#each [{ key: "app.layers.congOfftake", state: afState }, { key: "app.layers.congFeedin", state: opState }] as const as cell (cell.key)}
+                                <span class="flex flex-col">
+                                    <span class="text-faint">{t(cell.key)}</span>
+                                    <span class="flex items-center gap-1.5 text-muted">
+                                        <span
+                                            class="lg-dot"
+                                            style="width:9px;height:9px;background:{dot(
+                                                cell.state,
+                                            )};box-shadow:0 0 0 {ring(
+                                                cell.state,
+                                            )}px var(--lux-text-muted)"
+                                        ></span>
+                                        {lbl(cell.state)}
+                                    </span>
+                                </span>
+                            {/each}
+                        </div>
+                    </div>
+                {/snippet}
+                {#if tennetProps}
+                    <div class="self-start">
+                        <SegmentedControl
+                            options={[
+                                { value: "dso", label: t("app.layers.capSourceDso") },
+                                { value: "tennet", label: t("app.layers.capSourceTennet") },
+                            ]}
+                            value={capacityTab}
+                            onselect={(tab) => (capacityTab = tab)}
+                            ariaLabel={t("app.layers.capSource")}
+                            size="sm"
+                            testid="capacity-readout-tab"
+                        />
+                    </div>
+                {/if}
+                {#if tennetProps && capacityTab === "tennet"}
+                    <div class="flex flex-col">
+                        <span class="text-faint">{t("map.readout.capTennetKicker")}</span>
+                        <span class="font-heading font-semibold text-text">{tennetProps.tennet_gebied_af}</span>
+                    </div>
+                    {@render tennetStatus()}
+                    {@render capacityRows(capacityBlocksOf(tennetProps, "tennet_"))}
+                {:else}
+                    {@render capacityRows(capacityBlocksOf(congestieProps, ""))}
+                {/if}
                 <span class="text-faint">{t("map.readout.nbnlSource")}</span>
             {:else if selected.storing}
                 {@const storingProps = selected.storing}
@@ -4180,6 +4328,8 @@
     /* One number for "hangs under the header" — see --lux-header-offset in lux-tokens.css. */
     .readout-dock {
         top: var(--lux-header-offset);
+        max-height: calc(100% - var(--lux-header-offset) - 4.5rem);
+        overflow-y: auto;
     }
 
     /* THE ZOOM BUTTONS: one upright pill in the brand teal with a white plus and minus, on top of the

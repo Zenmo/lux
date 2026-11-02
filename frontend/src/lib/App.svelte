@@ -66,7 +66,11 @@
         type SupplyAreaLevel,
         SUPPLY_AREA_LEVELS,
     } from "./overlays"
-    import type { MapLayerId } from "./mapLayers"
+    import type {
+        CapacityDirection,
+        CapacitySource,
+        MapLayerId,
+    } from "./mapLayers"
     import { setLuxContext } from "./luxContext"
     import {
         resolveOption,
@@ -241,7 +245,8 @@
     // CUSTOM comes from `/asset-data`. The file is deleted, not just unhooked.)
     let chargers = $state<any>(null) // publieke laadpalen (Open Charge Map), statische laag
     let congestie = $state<any>(null) // grid congestion (national capacity map), feeder-area choropleth
-    let congMode = $state<"afname" | "opwek">("afname") // offtake | feed-in
+    let congMode = $state<CapacityDirection>("afname") // offtake | feed-in
+    let congSource = $state<CapacitySource>("totaal")
     let storingen = $state<any>(null) // grid outages (Liander iStoringen, PC4, rolling 12mo)
     let feeders = $state<any>(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
     // Which map layers are switched on, by id. One record rather than a flag each, so the strip can toggle a
@@ -2567,6 +2572,7 @@
             showChargers={layerOn.chargers}
             showCongestie={layerOn.congestion}
             {congMode}
+            {congSource}
             showStoringen={layerOn.outages}
             showFeeders={layerOn.feeders}
             {feederLevel}
@@ -2614,6 +2620,7 @@
                 {layerOn}
                 ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
                 bind:congMode
+                bind:congSource
                 {congestionDirection}
                 {supplyAreaLevel}
                 {supplyAreaLevels}

@@ -27,7 +27,12 @@
         type OverlaySlot,
         type SupplyAreaLevel,
     } from "../../overlays"
-    import { resolveMapLayers, type MapLayerId } from "../../mapLayers"
+    import {
+        resolveMapLayers,
+        type CapacityDirection,
+        type CapacitySource,
+        type MapLayerId,
+    } from "../../mapLayers"
     import { overlayVar, overlayClassCount } from "../../map/overlayPalette"
     import { BUILDING_TYPE_TOKENS } from "../../map/buildingTypes"
 
@@ -44,6 +49,7 @@
         layerOn,
         ontoggle,
         congMode = $bindable("afname"),
+        congSource = $bindable("totaal"),
         onselect,
         ondirection,
         onsupplylevel,
@@ -61,7 +67,8 @@
         /** Which layers are switched on, by id. */
         layerOn: Record<MapLayerId, boolean>
         ontoggle: (id: MapLayerId) => void
-        congMode?: "afname" | "opwek"
+        congMode?: CapacityDirection
+        congSource?: CapacitySource
         onselect?: (id: MapOverlay) => void
         ondirection?: (d: CongestionDirection) => void
         onsupplylevel?: (level: SupplyAreaLevel) => void
@@ -132,11 +139,22 @@
     }
 
     const CONG_MODES: ReadonlyArray<{
-        id: "afname" | "opwek"
+        id: CapacityDirection
         key: "app.layers.congOfftake" | "app.layers.congFeedin"
     }> = [
         { id: "afname", key: "app.layers.congOfftake" },
         { id: "opwek", key: "app.layers.congFeedin" },
+    ]
+    const CONG_SOURCES: ReadonlyArray<{
+        id: CapacitySource
+        key:
+            | "app.layers.capSourceTotal"
+            | "app.layers.capSourceTennet"
+            | "app.layers.capSourceDso"
+    }> = [
+        { id: "totaal", key: "app.layers.capSourceTotal" },
+        { id: "tennet", key: "app.layers.capSourceTennet" },
+        { id: "rnb", key: "app.layers.capSourceDso" },
     ]
     const DIRECTIONS: ReadonlyArray<{
         id: CongestionDirection
@@ -153,7 +171,7 @@
     // groups are equally high.
     const longestChoice = $derived(
         Math.max(
-            ...[...CONG_MODES, ...DIRECTIONS].map(
+            ...[...CONG_MODES, ...CONG_SOURCES, ...DIRECTIONS].map(
                 (choice) => t(choice.key).length,
             ),
         ),
@@ -357,22 +375,45 @@
                 </button>
                 {#if layer.choice === "congestionDirection" && layerOn[layer.id]}
                     <div
-                        class="lyr__opts"
-                        role="radiogroup"
-                        aria-label={t(layer.labelKey)}
+                        class="lyr__opts lyr__opts--pair"
                         transition:slide={{ axis: "x", duration: motion }}
                     >
-                        {#each CONG_MODES as o (o.id)}
-                            <button
-                                type="button"
-                                class="lyr__opt"
-                                role="radio"
-                                aria-checked={congMode === o.id}
-                                onclick={() => (congMode = o.id)}
-                            >
-                                {@render optFace(t(o.key))}
-                            </button>
-                        {/each}
+                        <div
+                            class="lyr__optgroup"
+                            role="radiogroup"
+                            aria-label={t("app.layers.capSource")}
+                        >
+                            {#each CONG_SOURCES as o (o.id)}
+                                <button
+                                    type="button"
+                                    class="lyr__opt"
+                                    role="radio"
+                                    aria-checked={congSource === o.id}
+                                    data-testid="capacity-source"
+                                    onclick={() => (congSource = o.id)}
+                                >
+                                    {@render optFace(t(o.key))}
+                                </button>
+                            {/each}
+                        </div>
+                        <div
+                            class="lyr__optgroup"
+                            role="radiogroup"
+                            aria-label={t("app.layers.capDirection")}
+                        >
+                            {#each CONG_MODES as o (o.id)}
+                                <button
+                                    type="button"
+                                    class="lyr__opt"
+                                    role="radio"
+                                    aria-checked={congMode === o.id}
+                                    data-testid="capacity-direction"
+                                    onclick={() => (congMode = o.id)}
+                                >
+                                    {@render optFace(t(o.key))}
+                                </button>
+                            {/each}
+                        </div>
                     </div>
                 {/if}
             </div>
@@ -581,6 +622,13 @@
         transform-origin: top left;
         transform: rotate(-90deg)
             translate(var(--lyr-rise), calc((var(--lyr-tile) - 100%) / 2));
+    }
+    .lyr__opts--pair {
+        gap: var(--lux-space-1);
+    }
+    .lyr__optgroup {
+        display: flex;
+        flex-direction: column;
     }
     .lyr__opt {
         display: flex;
