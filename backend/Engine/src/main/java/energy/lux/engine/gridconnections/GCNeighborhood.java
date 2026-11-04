@@ -10,6 +10,7 @@ public class GCNeighborhood extends GridConnection {
 
     //Additional Info
     public String p_municipalityCode;
+    public double surfaceAreaLand_ha;
 
     public int p_nbHouseholds;
     public int p_nbCompaniesTotal;

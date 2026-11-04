@@ -7,6 +7,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
@@ -30,11 +32,15 @@ public class ETMScenarioInput {
     }
 
     private static final String ETM_API_URL = "https://engine.energytransitionmodel.com/api/v3/";
+    private static final String MY_ETM_API_URL = "https://my.energytransitionmodel.com/api/v1/";
+    private static final int CONNECT_TIMEOUT_MS = 5000;
+    private static final int READ_TIMEOUT_MS = 15000;
+    private static final DateTimeFormatter INFO_DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final String[] TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
-    private static final String[] PERIODS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "future"};
-    private static final int NT = TYPES.length, NP = PERIODS.length;
-    private static final int P2005 = 4, FUT = 5;
+    static final String[] TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
+    static final String[] PERIODS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "future"};
+    static final int NT = TYPES.length, NP = PERIODS.length;
+    static final int P2005 = 4, FUT = 5;
     private static final String[] ETM_PERIOD_KEYS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "new_residences"};
     private static final String[] ETM_SHARE_KEYS = {"apartments", "terraced", "semi_detached", "detached"};
     private static final double ETM_DEFAULT_HYBRID_COP_CUTOFF = 2.6;
@@ -50,6 +56,9 @@ public class ETMScenarioInput {
     String scenarioVariant;
     OL_AreaScale areaScale;
     @lombok.Builder.Default int scenarioId = -1;
+    String savedScenarioTitle;
+    String savedScenarioDate;
+    String scenarioUpdatedDate;
 
     //Generation - PV
     double capacity_of_buildings_solar_pv_solar_radiation;
@@ -241,6 +250,12 @@ public class ETMScenarioInput {
     @lombok.Builder.Default Map<String, double[]> gqueryResults = new HashMap<>();
 
     //Factories
+    public static ETMScenarioInput fromSavedScenarioId(int savedScenarioId, String scenarioVariantInput) {
+        JsonNode savedScenario = fetchSavedScenario(savedScenarioId);
+        ETMScenarioInput scenario = fromScenarioId(savedScenario.get("scenario_id").asInt(), scenarioVariantInput);
+        return scenario.toBuilder().savedScenarioTitle(savedScenario.get("title").asString()).savedScenarioDate(infoDate(savedScenario.get("updated_at").asString())).build();
+    }
+
     public static ETMScenarioInput fromScenarioId(int scenarioId, String scenarioVariantInput) {
         ETMScenarioInputBuilder<?, ?> b = builder().scenarioId(scenarioId).scenarioVariant(scenarioVariantInput);
         fetchData(b, scenarioId);
@@ -438,10 +453,32 @@ public class ETMScenarioInput {
     }
 
     //ETM API
+    private static JsonNode fetchSavedScenario(int savedScenarioId) {
+        try {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(MY_ETM_API_URL + "saved_scenarios/" + savedScenarioId).toURL().openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            int responseCode = connection.getResponseCode();
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                throw new IllegalStateException("Saved ETM scenario " + savedScenarioId + " returned response code " + responseCode);
+            }
+            return JSON.readTree(readBody(connection));
+        } catch (IOException e) {
+            throw new IllegalStateException("Saved ETM scenario " + savedScenarioId + " could not be fetched", e);
+        }
+    }
+
+    private static String infoDate(String timestamp) {
+        return OffsetDateTime.parse(timestamp).format(INFO_DATE_FORMAT);
+    }
+
     private static void fetchData(ETMScenarioInputBuilder<?, ?> b, int scenarioId) {
         try {
             HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "?detailed=true").toURL().openConnection();
             connection.setRequestMethod("GET");
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
             int responseCode = connection.getResponseCode();
             if (responseCode != HttpURLConnection.HTTP_OK) {
                 System.out.println("GET request failed, response code: " + responseCode);
@@ -481,6 +518,7 @@ public class ETMScenarioInput {
             b.buildings_number_new(fetchDoubleValue(userValues, "buildings_number_of_buildings_new"));
             b.buildings_number_demolished(fetchDoubleValue(userValues, "buildings_number_of_buildings_demolished"));
             b.flexibility_outdoor_temperature_degC(fetchDoubleValue(userValues, "flexibility_outdoor_temperature"));
+            b.scenarioUpdatedDate(infoDate(jsonResponse.get("updated_at").asString()));
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -493,11 +531,13 @@ public class ETMScenarioInput {
         return 0.0;
     }
 
-    private static Map<String, double[]> fetchGqueryResults(int scenarioId) {
+    public static Map<String, double[]> fetchGqueryResults(int scenarioId) {
         Map<String, double[]> results = new HashMap<>();
         try {
             HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId).toURL().openConnection();
             connection.setRequestMethod("PUT");
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setDoOutput(true);
             ObjectNode body = JSON.createObjectNode();

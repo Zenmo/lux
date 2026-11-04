@@ -21,6 +21,9 @@ public interface I_Scenario {
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel);
 
+    default void initialize(EnergyModel energyModel) {
+    }
+
     //Get the metadata of this scenario as the shared kotlin dto
     default ScenarioMetaData getScenarioMetaDataKotlin(){
         return new ScenarioMetaData(getScenarioUUID().toString(), getScenarioNameDutch(), getScenarioNameEnglish(), getScenarioInfoDutch(), getScenarioInfoEnglish());

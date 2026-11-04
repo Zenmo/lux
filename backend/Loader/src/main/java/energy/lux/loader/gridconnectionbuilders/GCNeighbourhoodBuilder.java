@@ -53,6 +53,7 @@ public class GCNeighbourhoodBuilder {
 			GCNBH.p_nbServices = nbhData.nbOfCompanyLocationsGI() + nbhData.nbOfCompanyLocationsHJ() + nbhData.nbOfCompanyLocationsKL() + nbhData.nbOfCompanyLocationsMN() + nbhData.nbOfCompanyLocationsOQ() + nbhData.nbOfCompanyLocationsRU();
 			GCNBH.p_nbCompaniesTotal = GCNBH.p_nbAgriculture + GCNBH.p_nbIndustry + GCNBH.p_nbServices;
 			GCNBH.p_municipalityCode = nbhData.municipalityCode();
+			GCNBH.surfaceAreaLand_ha = nbhData.surfaceAreaLand_ha();
 			GCNBH.regionScenarioData = nbhData.regionScenarioData();
 
 

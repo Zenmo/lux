@@ -18,6 +18,7 @@ public class ScenarioManagerFactory {
             scenarios.addFirst(scenarioCurrent);
         }
         scenarios.addAll(UserSavedScenarioUtil.getStoredUserSavedScenarios(userScenarioRepository));
+        scenarios.parallelStream().forEach(scenario -> scenario.initialize(em));
         return new ScenarioManager(scenarioCurrent, scenarios, userScenarioRepository);
     }
 }
