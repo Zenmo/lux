@@ -22,7 +22,10 @@ public class J_EVTimelineTest {
     static final int timeSteps = 96;
     static final double currentSOC_kWh = 30;
     static final J_EVTimeline.Vehicle vehicle = new J_EVTimeline.Vehicle(60, 11, 0.2);
-    static final J_EVTimeline.Settings settings = new J_EVTimeline.Settings(0, 1, 1);
+    static final J_EVTimeline.Settings settings = new J_EVTimeline.Settings(0, 1, 1, 1);
+    // An EMS whose setpoint is carried out as soon as the EV is home, but that still decides at the end of the
+    // timestep before.
+    static final J_EVTimeline.Settings steeredOnArrival = new J_EVTimeline.Settings(0, 1, 0, 1);
     static final EVTrip commute = new EVTrip(8.0, 17.5, 100, 30);
 
     @Test
@@ -33,6 +36,16 @@ public class J_EVTimelineTest {
         assertFalse(pluggedIn[32], "the timestep it leaves in");
         assertFalse(pluggedIn[70], "the timestep it comes home in, which has no setpoint for it");
         assertTrue(pluggedIn[71]);
+    }
+
+    @Test
+    void withoutPluggedInDelayTheEVIsPluggedInFromTheTimestepItComesHomeIn() {
+        boolean[] pluggedIn =
+                new J_EVTimeline(0, List.of(commute), vehicle, steeredOnArrival, timeStep_h, timeSteps).getPluggedIn();
+
+        assertFalse(pluggedIn[32], "the timestep it leaves in");
+        assertFalse(pluggedIn[69]);
+        assertTrue(pluggedIn[70], "the timestep it comes home in");
     }
 
     @Test
@@ -103,8 +116,8 @@ public class J_EVTimelineTest {
         assertTrue(day.getDepartureTargets().isEmpty(), "it left before the timeline");
     }
 
-    // Left at 20:00 yesterday, back at exactly midnight. With a delay of one timestep the state of charge was read at
-    // 23:45, before the trip ended, so its energy is still to be taken.
+    // Left at 20:00 yesterday, back at exactly midnight. With a read delay of one timestep the state of charge was read
+    // at 23:45, before the trip ended, so its energy is still to be taken.
     @Test
     void aTripEndingAsTheTimelineStartsIsNotInTheStateOfChargeReadBeforeIt() {
         J_EVTimeline day = tripEndingAtMidnight(settings);
@@ -115,11 +128,21 @@ public class J_EVTimelineTest {
     }
 
     @Test
-    void withoutDelayATripEndingAsTheTimelineStartsIsInTheStateOfChargeAlready() {
-        J_EVTimeline day = tripEndingAtMidnight(new J_EVTimeline.Settings(0, 1, 0));
+    void withoutDelaysATripEndingAsTheTimelineStartsIsInTheStateOfChargeAlready() {
+        J_EVTimeline day = tripEndingAtMidnight(new J_EVTimeline.Settings(0, 1, 0, 0));
 
         assertEquals(30.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
         assertTrue(day.getPluggedIn()[0], "the EMS steers the timestep it comes home in");
+    }
+
+    // The EV is home and steered from midnight on, with the state of charge it comes home with: the one read at 23:45
+    // less the trip's energy.
+    @Test
+    void steeredOnArrivalATripEndingAsTheTimelineStartsIsStillToBeTakenFromTheStateOfChargeRead() {
+        J_EVTimeline day = tripEndingAtMidnight(steeredOnArrival);
+
+        assertEquals(10.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
+        assertTrue(day.getPluggedIn()[0], "the timestep it comes home in");
     }
 
     @Test
@@ -128,7 +151,7 @@ public class J_EVTimelineTest {
                 0,
                 List.of(commute),
                 vehicle,
-                new J_EVTimeline.Settings(45, 1, 1),
+                new J_EVTimeline.Settings(45, 1, 1, 1),
                 timeStep_h,
                 timeSteps
         );
