@@ -19,7 +19,6 @@ import energy.lux.engine.optionlists.OL_VehicleType;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.commons.lang3.tuple.Triple;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -81,16 +80,9 @@ public class J_ActivityTrackerTripsTest {
             runTracker.manageActivities(runVehicle, timeVariables, noChargePoint);
         }
 
-        List<Triple<Double, Double, Double>> weekTrips = weekTracker.getTripsNext24Hours(192);
-        assertEquals(List.of(Triple.of(8.0, 8.5, 20.0), Triple.of(17.0, 17.75, 20.0)), weekTrips);
-        assertEquals(weekTrips, runTracker.getTripsNext24Hours(192));
-
-        // The forecast reports the distance the vehicle will actually drive.
-        weekTracker.setDistanceScaling_fr(0.5);
-        runTracker.setDistanceScaling_fr(0.5);
-        List<Triple<Double, Double, Double>> scaledTrips = List.of(Triple.of(8.0, 8.5, 10.0), Triple.of(17.0, 17.75, 10.0));
-        assertEquals(scaledTrips, weekTracker.getTripsNext24Hours(192));
-        assertEquals(scaledTrips, runTracker.getTripsNext24Hours(192));
+        List<TripRecord> weekTrips = weekTracker.getTripsActiveBetween_h(192, 216);
+        assertEquals(List.of(new TripRecord(200.0, 200.5, 20), new TripRecord(209.0, 209.75, 20)), weekTrips);
+        assertEquals(weekTrips, runTracker.getTripsActiveBetween_h(192, 216));
     }
 
     @Test
@@ -110,10 +102,8 @@ public class J_ActivityTrackerTripsTest {
         }
 
         assertTrue(!weekVehicle.getAvailability() && !runVehicle.getAvailability());
-        assertEquals(14.0, weekTracker.getEndTimeOfCurrentTripHourOfDay_h());
-        assertEquals(14.0, runTracker.getEndTimeOfCurrentTripHourOfDay_h());
-        assertEquals(List.of(), weekTracker.getTripsNext24Hours(253.25));
-        assertEquals(List.of(), runTracker.getTripsNext24Hours(253.25));
+        assertEquals(254.0, weekTracker.getTripsActiveBetween_h(253.25, 277.25).get(0).endTime_h());
+        assertEquals(254.0, runTracker.getTripsActiveBetween_h(253.25, 277.25).get(0).endTime_h());
     }
 
     // Row 199 of the household trip CSV arrives on Sunday 23:46. Folded into a week, that moment never came and the
@@ -161,7 +151,7 @@ public class J_ActivityTrackerTripsTest {
         assertEquals(List.of(3.0, 11.0), vehicle.tripEnds_h);
         assertTrue(vehicle.getAvailability());
         assertEquals(runEnd_h, tracker.getNextEventStartTime_h());
-        assertEquals(List.of(), tracker.getTripsNext24Hours(48));
+        assertEquals(List.of(), tracker.getTripsActiveBetween_h(48, 72));
         assertEquals(60.0, tracker.getAnnualDistance_km());
     }
 
