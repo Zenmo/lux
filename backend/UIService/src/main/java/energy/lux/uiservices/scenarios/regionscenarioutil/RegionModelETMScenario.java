@@ -14,16 +14,16 @@ import java.util.Set;
 
 public abstract class RegionModelETMScenario extends RegionModelScenario {
 
-    private record FetchedScenario(ETMScenarioInput etm, Map<String, GCNBHScenarioSettings> settings) {
+    private record FetchedScenario(ETMScenarioData etm, Map<String, GCNBHScenarioSettings> settings) {
     }
 
-    private List<ETMScenarioInput> etmScenarios = List.of();
+    private List<ETMScenarioData> etmScenarios = List.of();
 
     public abstract List<Integer> getETMKeys();
 
     public String getScenarioInfoDutch() {
         StringBuilder info = new StringBuilder("Scenario uit het Energietransitiemodel.");
-        for (ETMScenarioInput etm : etmScenarios) {
+        for (ETMScenarioData etm : etmScenarios) {
             info.append(" ").append(etm.savedScenarioTitle()).append(" (opgeslagen op ").append(etm.savedScenarioDate()).append(", ETM-scenario bijgewerkt op ").append(etm.scenarioUpdatedDate()).append(").");
         }
         return info.toString();
@@ -31,7 +31,7 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
 
     public String getScenarioInfoEnglish() {
         StringBuilder info = new StringBuilder("Scenario from the Energy Transition Model.");
-        for (ETMScenarioInput etm : etmScenarios) {
+        for (ETMScenarioData etm : etmScenarios) {
             info.append(" ").append(etm.savedScenarioTitle()).append(" (saved on ").append(etm.savedScenarioDate()).append(", ETM scenario updated on ").append(etm.scenarioUpdatedDate()).append(").");
         }
         return info.toString();
@@ -43,11 +43,11 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
             List<FetchedScenario> fetchedScenarios = getETMKeys().parallelStream().map(etmKey -> fetchAndBuild(etmKey, energyModel)).toList();
             Map<String, GCNBHScenarioSettings> regionSettings = new LinkedHashMap<>();
             Map<String, GCNBHScenarioSettings> municipalitySettings = new LinkedHashMap<>();
-            List<ETMScenarioInput> fetchedInputs = new ArrayList<>();
+            List<ETMScenarioData> fetchedInputs = new ArrayList<>();
             Set<String> municipalityCodes = new HashSet<>();
             int nbRegionScenarios = 0;
             for (FetchedScenario fetched : fetchedScenarios) {
-                ETMScenarioInput etm = fetched.etm();
+                ETMScenarioData etm = fetched.etm();
                 fetchedInputs.add(etm);
                 if (etm.areaCode().startsWith("GM")) {
                     if (!municipalityCodes.add(etm.municipalityCode())) {
@@ -74,13 +74,13 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     }
 
     private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel) {
-        ETMScenarioInput etm = fetch(etmKey);
+        ETMScenarioData etm = fetch(etmKey);
         List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.Neighborhoods, nbh -> etm.municipalityCode().equals(nbh.p_municipalityCode)) : energyModel.Neighborhoods;
-        return new FetchedScenario(etm, ETMScenarioBuilder.build(etm, scope));
+        return new FetchedScenario(etm, ETMScenarioSettingsBuilder.build(etm, scope));
     }
 
-    private ETMScenarioInput fetch(int etmKey) {
-        ETMScenarioInput etm = ETMScenarioInput.fromSavedScenarioId(etmKey, getScenarioNameEnglish());
+    private ETMScenarioData fetch(int etmKey) {
+        ETMScenarioData etm = ETMScenarioData.fromSavedScenarioId(etmKey, getScenarioNameEnglish());
         if (etm.areaCode() == null) {
             throw new IllegalStateException("ETM scenario " + etmKey + " could not be fetched for scenario " + getScenarioNameEnglish());
         }

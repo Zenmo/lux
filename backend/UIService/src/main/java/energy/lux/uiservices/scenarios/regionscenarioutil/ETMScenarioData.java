@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
 import tools.jackson.databind.JsonNode;
@@ -20,16 +21,7 @@ import tools.jackson.databind.node.ObjectNode;
 @lombok.experimental.SuperBuilder(toBuilder = true)
 @lombok.Value
 @lombok.experimental.Accessors(fluent = true)
-public class ETMScenarioInput {
-
-    public enum OL_AreaScale {
-        COUNTRY,
-        PROVINCE,
-        REGION,
-        MUNICIPALITY,
-        NEIGHBOURHOOD,
-        UNKNOWN
-    }
+public class ETMScenarioData {
 
     private static final String ETM_API_URL = "https://engine.energytransitionmodel.com/api/v3/";
     private static final String MY_ETM_API_URL = "https://my.energytransitionmodel.com/api/v1/";
@@ -37,14 +29,15 @@ public class ETMScenarioInput {
     private static final int READ_TIMEOUT_MS = 15000;
     private static final DateTimeFormatter INFO_DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    static final String[] TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
-    static final String[] PERIODS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "future"};
+    private static final String[] TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
+    private static final String[] PERIODS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "future"};
     static final int NT = TYPES.length, NP = PERIODS.length;
     static final int P2005 = 4, FUT = 5;
     private static final String[] ETM_PERIOD_KEYS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "new_residences"};
     private static final String[] ETM_SHARE_KEYS = {"apartments", "terraced", "semi_detached", "detached"};
     private static final double ETM_DEFAULT_HYBRID_COP_CUTOFF = 2.6;
     private static final double BUILDINGS_PRESENT_DEMAND_CALIBRATION_FR = 0.541;
+    private static final List<String> PRESENT_DEMAND_NODES = List.of("industry_final_demand_for_chemical_fertilizers_electricity", "industry_final_demand_for_chemical_other_electricity", "industry_final_demand_for_other_food_electricity", "industry_final_demand_for_other_paper_electricity", "industry_final_demand_for_other_non_specified_electricity", "industry_useful_demand_for_chemical_fertilizers_useable_heat", "industry_useful_demand_for_chemical_other_useable_heat", "industry_useful_demand_for_other_food_useable_heat", "industry_useful_demand_for_other_paper_useable_heat", "industry_useful_demand_for_other_non_specified_useable_heat", "households_final_demand_for_space_heating_network_gas", "households_final_demand_for_hot_water_network_gas", "households_final_demand_for_cooking_network_gas", "households_final_demand_for_appliances_electricity", "households_final_demand_for_lighting_electricity", "households_final_demand_for_cooling_electricity", "households_final_demand_for_cooking_electricity");
     private static final String[] GQUERY_KEYS = {"households_final_demand_for_electricity_excluding_space_heating_and_hot_water", "buildings_final_demand_for_electricity_excluding_space_heating", "buildings_useful_demand_for_space_heating"};
 
     //General
@@ -54,7 +47,6 @@ public class ETMScenarioInput {
     String scenarioUrl;
     String municipalityCode;
     String scenarioVariant;
-    OL_AreaScale areaScale;
     @lombok.Builder.Default int scenarioId = -1;
     String savedScenarioTitle;
     String savedScenarioDate;
@@ -224,7 +216,7 @@ public class ETMScenarioInput {
     double agriculture_useful_demand_electricity_percPerYear;
     double agriculture_useful_demand_useable_heat_percPerYear;
 
-    //Housing and buildings stock - API
+    //Housing and buildings stock
     @lombok.Builder.Default double[] households_insulation_pct = new double[NP];
     @lombok.Builder.Default double[] households_demolished = new double[FUT];
     double households_number_of_residences_new;
@@ -234,71 +226,33 @@ public class ETMScenarioInput {
     double buildings_number_new;
     double buildings_number_demolished;
     double flexibility_outdoor_temperature_degC;
-
-    //Housing and buildings stock - xlsx
-    @lombok.Builder.Default double[][] households_insulation_level_kWhpm2 = new double[NT][NP];
-    @lombok.Builder.Default double[][] households_number_future = new double[NT][NP];
-    boolean hasXlsxHousingStock;
-    double buildings_insulation_level_present_kWhpm2;
-    double buildings_insulation_level_future_kWhpm2;
-    double buildings_number_present_future;
-
-    //Housing and buildings stock - both
     double households_number_of_inhabitants_mln;
 
     //ETM results
     @lombok.Builder.Default Map<String, double[]> gqueryResults = new HashMap<>();
+    @lombok.Builder.Default Map<String, Double> presentDemand_MJ = new HashMap<>();
+    JsonNode areaData;
 
     //Factories
-    public static ETMScenarioInput fromSavedScenarioId(int savedScenarioId, String scenarioVariantInput) {
+    public static ETMScenarioData fromSavedScenarioId(int savedScenarioId, String scenarioVariantInput) {
         JsonNode savedScenario = fetchSavedScenario(savedScenarioId);
-        ETMScenarioInput scenario = fromScenarioId(savedScenario.get("scenario_id").asInt(), scenarioVariantInput);
+        ETMScenarioData scenario = fromScenarioId(savedScenario.get("scenario_id").asInt(), scenarioVariantInput);
         return scenario.toBuilder().savedScenarioTitle(savedScenario.get("title").asString()).savedScenarioDate(infoDate(savedScenario.get("updated_at").asString())).build();
     }
 
-    public static ETMScenarioInput fromScenarioId(int scenarioId, String scenarioVariantInput) {
-        ETMScenarioInputBuilder<?, ?> b = builder().scenarioId(scenarioId).scenarioVariant(scenarioVariantInput);
+    public static ETMScenarioData fromScenarioId(int scenarioId, String scenarioVariantInput) {
+        ETMScenarioDataBuilder<?, ?> b = builder().scenarioId(scenarioId).scenarioVariant(scenarioVariantInput);
         fetchData(b, scenarioId);
         b.gqueryResults(fetchGqueryResults(scenarioId));
-        return b.build();
-    }
-
-    public static ETMScenarioInput fromValues(Map<String, Double> values, String scenarioVariantInput, int endYearInput, OL_AreaScale areaScaleInput) {
-        ETMScenarioInputBuilder<?, ?> b = builder().scenarioVariant(scenarioVariantInput).endYear(endYearInput).areaScale(areaScaleInput);
-        readUserValues(b, key -> values.getOrDefault(key, 0.0));
-
-        double[][] insulationLevel = new double[NT][NP];
-        double[][] numberFuture = new double[NT][NP];
-        boolean hasXlsx = false;
-        for (int t = 0; t < NT; t++) {
-            for (int p = 0; p < NP; p++) {
-                String suffix = TYPES[t] + "_" + PERIODS[p];
-                insulationLevel[t][p] = values.getOrDefault("households_insulation_level_" + suffix, 0.0);
-                if (values.containsKey("households_number_of_" + suffix)) {
-                    numberFuture[t][p] = values.get("households_number_of_" + suffix);
-                    hasXlsx = true;
-                }
-            }
+        ETMScenarioData scenario = b.build();
+        if (scenario.areaCode == null) {
+            return scenario;
         }
-        double[] insulationPct = new double[NP];
-        for (int p = 0; p < NP; p++) {
-            insulationPct[p] = values.getOrDefault("households_insulation_" + ETM_PERIOD_KEYS[p], 0.0);
-        }
-
-        b.households_insulation_level_kWhpm2(insulationLevel);
-        b.households_number_future(numberFuture);
-        b.hasXlsxHousingStock(hasXlsx);
-        b.households_insulation_pct(insulationPct);
-        b.households_number_of_inhabitants_mln(values.getOrDefault("households_number_of_inhabitants", 0.0));
-        b.buildings_insulation_level_present_kWhpm2(values.getOrDefault("buildings_insulation_level_buildings_present", 0.0));
-        b.buildings_insulation_level_future_kWhpm2(values.getOrDefault("buildings_insulation_level_buildings_future", 0.0));
-        b.buildings_number_new(values.getOrDefault("buildings_number_of_buildings_future", 0.0));
-        b.buildings_number_present_future(values.getOrDefault("buildings_number_of_buildings_present", 0.0));
-        return b.build();
+        return scenario.toBuilder().areaData(fetchArea(scenario.areaCode)).presentDemand_MJ(fetchPresentDemand(scenarioId)).build();
     }
 
     //ETM user values
-    private static void readUserValues(ETMScenarioInputBuilder<?, ?> b, ToDoubleFunction<String> v) {
+    private static void readUserValues(ETMScenarioDataBuilder<?, ?> b, ToDoubleFunction<String> v) {
         b.capacity_of_buildings_solar_pv_solar_radiation(v.applyAsDouble("capacity_of_buildings_solar_pv_solar_radiation"));
         b.capacity_of_households_solar_pv_solar_radiation(v.applyAsDouble("capacity_of_households_solar_pv_solar_radiation"));
         b.capacity_of_energy_power_solar_pv_solar_radiation(v.applyAsDouble("capacity_of_energy_power_solar_pv_solar_radiation"));
@@ -473,7 +427,7 @@ public class ETMScenarioInput {
         return OffsetDateTime.parse(timestamp).format(INFO_DATE_FORMAT);
     }
 
-    private static void fetchData(ETMScenarioInputBuilder<?, ?> b, int scenarioId) {
+    private static void fetchData(ETMScenarioDataBuilder<?, ?> b, int scenarioId) {
         try {
             HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "?detailed=true").toURL().openConnection();
             connection.setRequestMethod("GET");
@@ -531,7 +485,7 @@ public class ETMScenarioInput {
         return 0.0;
     }
 
-    public static Map<String, double[]> fetchGqueryResults(int scenarioId) {
+    private static Map<String, double[]> fetchGqueryResults(int scenarioId) {
         Map<String, double[]> results = new HashMap<>();
         try {
             HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId).toURL().openConnection();
@@ -549,7 +503,7 @@ public class ETMScenarioInput {
                 os.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                System.out.println("ETMScenarioInput: gqueries voor scenario " + scenarioId + " gaven response code " + connection.getResponseCode() + "; terugval op schuiven.");
+                System.out.println("ETMScenarioData: gqueries voor scenario " + scenarioId + " gaven response code " + connection.getResponseCode() + "; terugval op schuiven.");
                 return results;
             }
             JsonNode gqueries = JSON.readTree(readBody(connection)).get("gqueries");
@@ -561,45 +515,56 @@ public class ETMScenarioInput {
                 results.put(key, new double[] {g.path("present").asDouble(Double.NaN), g.path("future").asDouble(Double.NaN)});
             }
         } catch (Exception e) {
-            System.out.println("ETMScenarioInput: gqueries voor scenario " + scenarioId + " niet opgehaald: " + e.getMessage());
+            System.out.println("ETMScenarioData: gqueries voor scenario " + scenarioId + " niet opgehaald: " + e.getMessage());
         }
         return results;
     }
 
-    private static OL_AreaScale fetchAreaScale(String areaCode) {
+    private static JsonNode fetchArea(String areaCode) {
         try {
             HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "areas/" + areaCode).toURL().openConnection();
             connection.setRequestMethod("GET");
-            if (connection.getResponseCode() == HttpURLConnection.HTTP_OK) {
-                JsonNode areaResponse = JSON.readTree(readBody(connection));
-                String group = areaResponse.has("group") ? areaResponse.get("group").asString() : null;
-                return mapAreaGroupToScale(group);
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                throw new IllegalStateException("ETM area " + areaCode + " returned response code " + connection.getResponseCode());
             }
-            System.out.println("Warning - could not resolve area scale for area_code '" + areaCode + "', GET /api/v3/areas/" + areaCode + " returned response code " + connection.getResponseCode());
-        } catch (Exception e) {
-            System.out.println("Warning - could not resolve area scale for area_code '" + areaCode + "': " + e.getMessage());
+            return JSON.readTree(readBody(connection));
+        } catch (IOException e) {
+            throw new IllegalStateException("ETM area " + areaCode + " could not be fetched", e);
         }
-        return OL_AreaScale.UNKNOWN;
     }
 
-    private static OL_AreaScale mapAreaGroupToScale(String group) {
-        if (group == null) {
-            return OL_AreaScale.UNKNOWN;
-        }
-        switch (group.toLowerCase()) {
-            case "country":
-                return OL_AreaScale.COUNTRY;
-            case "province":
-                return OL_AreaScale.PROVINCE;
-            case "res":
-                return OL_AreaScale.REGION;
-            case "municipality":
-                return OL_AreaScale.MUNICIPALITY;
-            case "neighbourhood":
-                return OL_AreaScale.NEIGHBOURHOOD;
-            default:
-                System.out.println("Warning - unrecognized ETM area group '" + group + "' -- add a case to mapAreaGroupToScale(...) in ETMScenarioInput");
-                return OL_AreaScale.UNKNOWN;
+    private static Map<String, Double> fetchPresentDemand(int scenarioId) {
+        try {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "/nodes/stats").toURL().openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setDoOutput(true);
+            ObjectNode body = JSON.createObjectNode();
+            ObjectNode keys = body.putObject("keys");
+            for (String node : PRESENT_DEMAND_NODES) {
+                keys.putArray(node).add("demand");
+            }
+            try (OutputStream os = connection.getOutputStream()) {
+                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                throw new IllegalStateException("Present demand of ETM scenario " + scenarioId + " returned response code " + connection.getResponseCode());
+            }
+            JsonNode nodes = JSON.readTree(readBody(connection)).get("nodes");
+            Map<String, Double> presentDemand = new HashMap<>();
+            for (String node : PRESENT_DEMAND_NODES) {
+                JsonNode present = nodes.path(node).path("demand").path("present");
+                if (!present.isMissingNode() && !present.isNull()) {
+                    presentDemand.put(node, present.asDouble());
+                }
+            }
+            return presentDemand;
+        } catch (IOException e) {
+            throw new IllegalStateException("Present demand of ETM scenario " + scenarioId + " could not be fetched", e);
         }
     }
 
@@ -615,17 +580,49 @@ public class ETMScenarioInput {
     }
 
     //Derived values
+    public double getPresentDemand_TJ(String node) {
+        Double demand_MJ = presentDemand_MJ.get(node);
+        if (demand_MJ == null) {
+            throw new IllegalStateException("Node " + node + " has no present demand in ETM scenario " + scenarioId);
+        }
+        return demand_MJ / 1e6;
+    }
+
+    public double getAreaTotal(String key) {
+        JsonNode value = areaData.path(key);
+        if (value.isMissingNode() || value.isNull()) {
+            throw new IllegalStateException("ETM area " + areaCode + " has no value for " + key);
+        }
+        return value.asDouble();
+    }
+
+    public double[][] getAreaDwellings() {
+        return areaTypePeriodMatrix("present_number_of_");
+    }
+
+    public double[][] getAreaIntensity() {
+        return areaTypePeriodMatrix("typical_useful_demand_for_space_heating_");
+    }
+
+    private double[][] areaTypePeriodMatrix(String keyPrefix) {
+        double[][] matrix = new double[NT][NP];
+        for (int t = 0; t < NT; t++) {
+            for (int p = 0; p < NP; p++) {
+                matrix[t][p] = areaData.path(keyPrefix + TYPES[t] + "_" + PERIODS[p]).asDouble(0.0);
+            }
+        }
+        return matrix;
+    }
+
     public double getHybridHeatPumpCOPCutoff() {
         return flexibility_heat_pump_space_heating_cop_cutoff_gas > 0 ? flexibility_heat_pump_space_heating_cop_cutoff_gas : ETM_DEFAULT_HYBRID_COP_CUTOFF;
     }
 
-    public double[][] getHouseholdSpaceHeatRelativeChange(double[][] qPresentArea) {
+    public double[][] getHouseholdSpaceHeatRelativeChange() {
         double[][] f = new double[NT][NP];
         for (int t = 0; t < NT; t++) {
             for (int p = 0; p < NP; p++) {
-                double level = households_insulation_level_kWhpm2[t][p];
-                double q0 = qPresentArea == null ? 0 : qPresentArea[t][p];
-                f[t][p] = (level > 0 && q0 > 0) ? level / q0 : 1.0 - households_insulation_pct[p] / 100.0;
+                f[t][p] = 1.0 - households_insulation_pct[p] / 100.0;
             }
         }
         return f;
@@ -639,11 +636,7 @@ public class ETMScenarioInput {
                 nPeriod += nPresentArea[t][p];
             }
             for (int t = 0; t < NT; t++) {
-                if (hasXlsxHousingStock) {
-                    r[t][p] = nPresentArea[t][p] > 0 ? Math.min(1.0, households_number_future[t][p] / nPresentArea[t][p]) : 1.0;
-                } else {
-                    r[t][p] = nPeriod > 0 ? Math.max(0.0, 1.0 - households_demolished[p] / nPeriod) : 1.0;
-                }
+                r[t][p] = nPeriod > 0 ? Math.max(0.0, 1.0 - households_demolished[p] / nPeriod) : 1.0;
             }
         }
         return r;
@@ -670,32 +663,26 @@ public class ETMScenarioInput {
 
     public double[] getNewDwellingsPerExistingDwelling(double[][] nPresentArea) {
         double[] newOfType = new double[NT];
-        if (hasXlsxHousingStock) {
+        double shareSum = 0;
+        for (double s : households_share_of_new_pct) {
+            shareSum += s;
+        }
+        double[] share = new double[NT];
+        if (shareSum > 0) {
             for (int t = 0; t < NT; t++) {
-                newOfType[t] = households_number_future[t][FUT];
+                share[t] = households_share_of_new_pct[t] / shareSum;
             }
         } else {
-            double shareSum = 0;
-            for (double s : households_share_of_new_pct) {
-                shareSum += s;
-            }
-            double[] share = new double[NT];
-            if (shareSum > 0) {
-                for (int t = 0; t < NT; t++) {
-                    share[t] = households_share_of_new_pct[t] / shareSum;
-                }
-            } else {
-                double s = 0;
-                for (int t = 0; t < NT; t++) {
-                    s += nPresentArea[t][P2005];
-                }
-                for (int t = 0; t < NT; t++) {
-                    share[t] = s > 0 ? nPresentArea[t][P2005] / s : 1.0 / NT;
-                }
+            double s = 0;
+            for (int t = 0; t < NT; t++) {
+                s += nPresentArea[t][P2005];
             }
             for (int t = 0; t < NT; t++) {
-                newOfType[t] = households_number_of_residences_new * share[t];
+                share[t] = s > 0 ? nPresentArea[t][P2005] / s : 1.0 / NT;
             }
+        }
+        for (int t = 0; t < NT; t++) {
+            newOfType[t] = households_number_of_residences_new * share[t];
         }
         double[] g = new double[NT];
         for (int t = 0; t < NT; t++) {
@@ -726,17 +713,14 @@ public class ETMScenarioInput {
         if (buildingsPresent <= 0 || qPresent <= 0) {
             return 1.0;
         }
-        double fExisting = buildings_insulation_level_present_kWhpm2 > 0 ? buildings_insulation_level_present_kWhpm2 / qPresent : 1.0 - buildings_insulation_existing_pct / 100.0;
-        double qNew = buildings_insulation_level_future_kWhpm2 > 0 ? buildings_insulation_level_future_kWhpm2 : qFuture * (1.0 - buildings_insulation_new_pct / 100.0);
+        double fExisting = 1.0 - buildings_insulation_existing_pct / 100.0;
+        double qNew = qFuture * (1.0 - buildings_insulation_new_pct / 100.0);
         double existing = getBuildingsRemaining(buildingsPresent) / buildingsPresent * fExisting;
         double newBuildings = (usefulPresent_kWh > 0 && m2PerBuilding > 0) ? buildings_number_new * m2PerBuilding * qNew / usefulPresent_kWh : buildings_number_new / buildingsPresent * qNew / qPresent / BUILDINGS_PRESENT_DEMAND_CALIBRATION_FR;
         return existing + newBuildings;
     }
 
     private double getBuildingsRemaining(double buildingsPresent) {
-        if (buildings_number_present_future > 0) {
-            return Math.min(buildingsPresent, buildings_number_present_future);
-        }
         return Math.max(0.0, buildingsPresent - buildings_number_demolished);
     }
 
