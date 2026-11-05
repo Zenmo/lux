@@ -19,6 +19,7 @@ import java.util.List;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
 import static java.lang.Math.abs;
+import static java.lang.Math.max;
 import static java.lang.Math.min;
 
 public class RegionSolarfarmSlider implements I_InputDefImplementation {
@@ -49,13 +50,13 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
                 "Solar farms",
                 "el_region_production",
                 0,
-                500,
+                1000,
                 1,
                 0,
                 "ha",
                 InputType.SLIDER,
-                (m, gcs) -> additionalSolarfields_ha(m, getActiveNeighborhoods(gcs)),
-                (m, v, gcs) -> setAdditionalSolarfields_ha(
+                (m, gcs) -> totalSolarfields_ha(m, getActiveNeighborhoods(gcs)),
+                (m, v, gcs) -> setTotalSolarfields_ha(
                         m,
                         v,
                         getActiveNeighborhoods(gcs),
@@ -63,6 +64,24 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
                 ),
                 null
         );
+    }
+
+    public static double totalSolarfields_ha(EnergyModel em, List<GCNeighborhood> neighborhoods) {
+        return existingSolarfields_ha(em, neighborhoods) + additionalSolarfields_ha(em, neighborhoods);
+    }
+
+    public static void setTotalSolarfields_ha(EnergyModel em, double sliderValue_ha, List<GCNeighborhood> neighborhoods, LoaderRandom rng) {
+        setAdditionalSolarfields_ha(em, max(0, sliderValue_ha - existingSolarfields_ha(em, neighborhoods)), neighborhoods, rng);
+    }
+
+    public static double existingSolarfields_ha(EnergyModel em, List<GCNeighborhood> neighborhoods) {
+        double existingLargeScalePV_ha = 0;
+        for (GCNeighborhood NBH : neighborhoods) {
+            for (J_EAProduction existingSolarfield : NBH.existingSolarfarms) {
+                existingLargeScalePV_ha += existingSolarfield.getCapacityElectric_kW() / em.avgc_data.avgSolarFieldPower_kWppha();
+            }
+        }
+        return existingLargeScalePV_ha;
     }
 
     public static double additionalSolarfields_ha(EnergyModel em, List<GCNeighborhood> neighborhoods) {

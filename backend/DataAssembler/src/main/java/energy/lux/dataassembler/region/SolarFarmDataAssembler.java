@@ -6,16 +6,17 @@ import energy.lux.dataassembler.CsvTarget;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * SDE_elektra_{year}.csv -> solarfarms_{year}.csv, one row per SDE installation in a selected neighbourhood.
+ * SDE_elektra_{year}.csv -> solarfarms_{year}.csv, one row per SDE field system in a selected neighbourhood.
  *
  * The header is exactly the field names of the loader's SolarfarmData, lowercased, plus the installation's
  * own neighbourhood code as neighbourhoodcode for the same reason as in WindFarmDataAssembler.
  *
- * Only realised solar counts: the SDE file also carries wind, biomass and geothermal, and projects that
+ * Only realised field solar counts: the SDE file also carries rooftop solar, wind, biomass and geothermal, and projects that
  * were awarded but never built.
  */
 public class SolarFarmDataAssembler {
@@ -27,11 +28,13 @@ public class SolarFarmDataAssembler {
 		"capacity_electric_kw", "connection_capacity_kw", "contracted_delivery_capacity_kw", "contracted_feed_in_capacity_kw",
 		"latitude", "longitude", "polygon");
 
+	public static final String SDE_FILE_NAME = "SDE_elektra_2023.csv";
+
 	//Not assembleData()'s year: wind and solar join on buurtcode_2023 whatever year the neighbourhoods come from.
 	protected final String sourceFileName;
 	protected final String targetFileFormat;
 
-	public SolarFarmDataAssembler() { this("SDE_elektra_2023.csv", "Solarfarms_%s.csv"); }
+	public SolarFarmDataAssembler() { this(SDE_FILE_NAME, "Solarfarms_%s.csv"); }
 
 	public SolarFarmDataAssembler(String sourceFileName, String targetFileFormat) { this.sourceFileName = sourceFileName; this.targetFileFormat = targetFileFormat; }
 
@@ -46,7 +49,7 @@ public class SolarFarmDataAssembler {
 			while (r.next()) {
 				String neighbourhoodCode = r.raw("buurtcode_2023");
 				if (!RegionDataAssembler.inSelection(nbhCodes, neighbourhoodCode)) continue;
-				if (!"Gerealiseerd".equals(r.raw("Status")) || !"Zon".equals(r.raw("Categorie"))) continue;
+				if (!isRealisedSolar(r) || !isFieldSystem(r)) continue;
 				Double ratedPower_MW = r.number("V_MW");
 				if (ratedPower_MW == null) continue;
 				String place = r.raw("Plaats");
@@ -76,5 +79,18 @@ public class SolarFarmDataAssembler {
 			}
 			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " installations");
 		}
+	}
+
+	public static boolean isRealisedSolar(CsvSource r) {
+		return "Gerealiseerd".equals(r.raw("Status")) && "Zon".equals(r.raw("Categorie"));
+	}
+
+	public static boolean isFieldSystem(CsvSource r) {
+		String installation = r.raw("Zon_PV");
+		if (installation == null) {
+			return false;
+		}
+		String installationType = installation.toLowerCase(Locale.ROOT);
+		return !installationType.contains("dak") && (installationType.contains("veld") || installationType.contains("water") || installationType.contains("drijvende"));
 	}
 }

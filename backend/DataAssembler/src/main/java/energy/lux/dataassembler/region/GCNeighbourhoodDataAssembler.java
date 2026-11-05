@@ -6,6 +6,7 @@ import energy.lux.dataassembler.CsvTarget;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,6 +35,7 @@ public class GCNeighbourhoodDataAssembler {
 
 	protected final String sourceFileFormat;
 	protected final String targetFileFormat;
+	protected final Map<String, Double> sdeRooftopPV_kW = new HashMap<>();
 
 	public GCNeighbourhoodDataAssembler() { this("kerncijfers_buurten_%d_met_geometrie.csv", "GCNeighbourhoods_%s.csv"); }
 
@@ -72,6 +74,7 @@ public class GCNeighbourhoodDataAssembler {
 	public void assembleData(Path sourceDir, Path targetDir, int year, String projectName, Set<String> nbhCodes) throws IOException {
 		Path sourceFile = sourceFile(sourceDir, year), targetFile = targetFile(targetDir, projectName);
 		if (!RegionDataAssembler.present(sourceFile)) return;
+		readSdeRooftopPV(sourceDir);
 		try (CsvSource r = CsvSource.open(sourceFile); CsvTarget w = CsvTarget.open(targetFile, COLUMNS)) {
 			while (r.next()) {
 				String neighbourhoodCode = r.raw("codering");
@@ -79,6 +82,22 @@ public class GCNeighbourhoodDataAssembler {
 				w.write(row(r, neighbourhoodCode));
 			}
 			System.out.println("[RegionDataAssembler] " + targetFile.getFileName() + ": " + w.rowsWritten() + " neighbourhoods");
+		}
+	}
+
+	protected void readSdeRooftopPV(Path sourceDir) throws IOException {
+		sdeRooftopPV_kW.clear();
+		Path sdeFile = sourceDir.resolve(SolarFarmDataAssembler.SDE_FILE_NAME);
+		if (!RegionDataAssembler.present(sdeFile)) {
+			return;
+		}
+		try (CsvSource r = CsvSource.open(sdeFile)) {
+			while (r.next()) {
+				Double ratedPower_MW = r.number("V_MW");
+				if (ratedPower_MW != null && SolarFarmDataAssembler.isRealisedSolar(r) && !SolarFarmDataAssembler.isFieldSystem(r)) {
+					sdeRooftopPV_kW.merge(CsvSource.normalizeNeighbourhoodCode(r.raw("buurtcode_2023")), ratedPower_MW * 1000.0, Double::sum);
+				}
+			}
 		}
 	}
 
@@ -180,9 +199,10 @@ public class GCNeighbourhoodDataAssembler {
 		return smallScale != null ? smallScale : r.number("solar_woningen_kwp");
 	}
 
-	/** installed_large_scale_kw is not in the neighbourhoods CSV yet, and there is no second source to fall back on. */
+	//installed_large_scale_kw if the source has it, otherwise the SDE rooftop systems
 	protected Double companyPV(CsvSource r) {
-		return r.number("installed_large_scale_kw");
+		Double largeScale = r.number("installed_large_scale_kw");
+		return largeScale != null ? largeScale : sdeRooftopPV_kW.get(CsvSource.normalizeNeighbourhoodCode(r.raw("codering")));
 	}
 
 	/** Empty when the source says nothing; only "true" or "false" when there is a value. */
