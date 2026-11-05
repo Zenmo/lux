@@ -503,7 +503,7 @@ public class ETMScenarioData {
                 os.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                System.out.println("ETMScenarioData: gqueries voor scenario " + scenarioId + " gaven response code " + connection.getResponseCode() + "; terugval op schuiven.");
+                System.out.println("ETMScenarioData: gqueries for scenario " + scenarioId + " returned response code " + connection.getResponseCode() + "; falling back to sliders.");
                 return results;
             }
             JsonNode gqueries = JSON.readTree(readBody(connection)).get("gqueries");
@@ -515,7 +515,7 @@ public class ETMScenarioData {
                 results.put(key, new double[] {g.path("present").asDouble(Double.NaN), g.path("future").asDouble(Double.NaN)});
             }
         } catch (Exception e) {
-            System.out.println("ETMScenarioData: gqueries voor scenario " + scenarioId + " niet opgehaald: " + e.getMessage());
+            System.out.println("ETMScenarioData: gqueries for scenario " + scenarioId + " could not be fetched: " + e.getMessage());
         }
         return results;
     }
