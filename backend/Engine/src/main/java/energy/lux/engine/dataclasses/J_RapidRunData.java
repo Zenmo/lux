@@ -1056,6 +1056,30 @@ public class J_RapidRunData {
         return new Pair(possibleGrowthFactor_fr, requiredBatteryCapacity_kWh);
     }
 
+    public double getTotalConsumption_kWh(OL_EnergyCarriers EC) {
+        if (this.activeConsumptionEnergyCarriers.contains(EC)) {
+            return am_dailyAverageConsumptionAccumulators_kW.get(EC).getIntegral_kWh();
+        } else {
+            return 0;
+        }
+    }
+
+    public double getTotalProduction_kWh(OL_EnergyCarriers EC) {
+        if (this.activeProductionEnergyCarriers.contains(EC)) {
+            return am_dailyAverageProductionAccumulators_kW.get(EC).getIntegral_kWh();
+        } else {
+            return 0;
+        }
+    }
+
+    public double getTotalConsumption_MWh(OL_EnergyCarriers EC) {
+        return getTotalConsumption_kWh(EC) / 1000.0;
+    }
+
+    public double getTotalProduction_MWh(OL_EnergyCarriers EC) {
+        return getTotalProduction_kWh(EC) / 1000.0;
+    }
+
     public double getTotalElectricityConsumed_MWh() {
         return am_dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
@@ -1088,18 +1112,28 @@ public class J_RapidRunData {
         return -this.am_totalBalanceAccumulators_kW.totalIntegralNeg_MWh();
     }
 
-    public double getTotalExport_MWh(OL_EnergyCarriers EC) {
-        if (!this.activeEnergyCarriers.contains(EC)) {
-            throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
+    public double getTotalExport_kWh(OL_EnergyCarriers EC) {
+        if (this.activeEnergyCarriers.contains(EC)) {
+            return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNeg_kWh();
+        } else {
+            return 0;
         }
-        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNeg_MWh();
+    }
+
+    public double getTotalImport_kWh(OL_EnergyCarriers EC) {
+        if (this.activeEnergyCarriers.contains(EC)) {
+            return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPos_kWh();
+        } else {
+            return 0;
+        }
+    }
+
+    public double getTotalExport_MWh(OL_EnergyCarriers EC) {
+        return getTotalExport_kWh(EC) / 1000.0;
     }
 
     public double getTotalImport_MWh(OL_EnergyCarriers EC) {
-        if (!this.activeEnergyCarriers.contains(EC)) {
-            throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
-        }
-        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPos_MWh();
+        return getTotalImport_kWh(EC) / 1000.0;
     }
 
     public double getTotalEnergySelfConsumed_MWh() {
@@ -1116,6 +1150,18 @@ public class J_RapidRunData {
         } else {
             return 0.0;
         }
+    }
+
+    public double getAccumulatedAssetFlow_kWh(OL_AssetFlowCategories AFC) {
+        if (assetsMetaData.activeAssetFlows.contains(AFC)) {
+            return am_assetFlowsAccumulators_kW.get(AFC).getIntegral_kWh();
+        } else {
+            return 0;
+        }
+    }
+
+    public double getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories AFC) {
+        return getAccumulatedAssetFlow_kWh(AFC) / 1000.0;
     }
 
     public double getTotalBatteryCycles() {

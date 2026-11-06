@@ -11,6 +11,7 @@ dependencies {
     // implementation: loader types are used internally (ProjectConfig, Loader in
     // SessionRegistry's dataset build), not handed back to callers.
     implementation(project(":Loader"))
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
 
     // api, not implementation: `InputCatalog.forProject` takes a UserScenarioRepository, so the type is part
     // of this module's public signature and every consumer needs it on their compile classpath.

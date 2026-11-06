@@ -24,6 +24,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionCompanyRooftopPVSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.region.RegionHouseholdBatteriesSlider;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionHouseholdRooftopPVSlider;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionSolarfarmSlider;
 import energy.lux.uiservices.engineinterfaces.flex.RegionEMSRadioButton;
@@ -298,6 +299,9 @@ public class GCNBHScenarioSetter {
         //Calculate capacity electric based on storage capacity and avg ratio
         double capacityElectric_kW = storageCapacity_kWh / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
+
+        //Set households with battery
+        NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(energyModel, NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
 
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {

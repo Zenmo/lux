@@ -104,6 +104,16 @@ export const CHARTS: readonly ChartDef[] = [
         available: true,
         noteKey: "results.chartNote.sankey",
     },
+    {
+        id: "scenarioExport",
+        titleKey: "results.chartTitle.scenarioExport",
+        labelKey: "results.chart.scenarioExport",
+        mode: "energy",
+        chartType: null,
+        source: "RegionScenarioExport",
+        available: true,
+        noteKey: "results.chartNote.scenarioExport",
+    },
     // Only offered in an energy hub: see ENERGY_HUB_CHARTS.
     {
         id: "gto",

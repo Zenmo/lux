@@ -90,6 +90,10 @@ export const LABELS = {
         nl: "Stromen",
         en: "Flows",
     },
+    "results.chart.scenarioExport": {
+        nl: "Scenario export",
+        en: "Scenario export",
+    },
     /** remake — OL_ChartTypes.ENERGY_COSTS */
     "results.chart.energyCosts": {
         nl: "Energiekosten",
@@ -3272,6 +3276,10 @@ export const LABELS = {
         nl: "Energiestromen (Sankey)",
         en: "Energy flows (Sankey)",
     },
+    "results.chartTitle.scenarioExport": {
+        nl: "Scenario export",
+        en: "Scenario export",
+    },
     "results.chartTitle.capexMaintenance": {
         nl: "CAPEX & Onderhoud",
         en: "CAPEX & Maintenance",
@@ -3315,6 +3323,30 @@ export const LABELS = {
     "results.chartNote.sankey": {
         nl: "Sankey van bron naar verbruik per drager: zelfconsumptie, import per drager en export.",
         en: "Sankey from source to consumption per carrier: self-consumption, import per carrier and export.",
+    },
+    "results.chartNote.scenarioExport": {
+        nl: "Schrijft de uitkomsten van het huidige scenario naar het Excel-exportbestand.",
+        en: "Writes the outcomes of the current scenario to the Excel export file.",
+    },
+    "scenarioExport.clear": {
+        nl: "Clear ExportSheet",
+        en: "Clear ExportSheet",
+    },
+    "scenarioExport.nameLabel": {
+        nl: "Wat is de naam van het scenario?",
+        en: "What is the name of the scenario?",
+    },
+    "scenarioExport.export": {
+        nl: "Exporteer",
+        en: "Export",
+    },
+    "scenarioExport.exportFailed": {
+        nl: "Exporteren is mislukt.",
+        en: "The export failed.",
+    },
+    "scenarioExport.clearFailed": {
+        nl: "Leegmaken is mislukt.",
+        en: "Clearing the export failed.",
     },
     "results.chartNote.capexMaintenance": {
         nl: "Investerings- en onderhoudskosten per jaar en over de levensduur, per asset-type of als totaal.",

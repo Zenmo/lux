@@ -34,6 +34,11 @@ function saveUrl(url: string, name: string): void {
     anchor.click()
     anchor.remove()
 }
+export function downloadBlob(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob)
+    saveUrl(url, name)
+    URL.revokeObjectURL(url)
+}
 export function downloadCsv(text: string, name: string): void {
     const BOM = String.fromCharCode(0xfeff)
     const url = URL.createObjectURL(

@@ -45,7 +45,7 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
 
     override fun handle(simulationSession: SimulationSession, request: Request): Response {
         val scopeRequest = try {
-            parseScope(request)
+            parseResultsScope(request)
         } catch (e: IllegalArgumentException) {
             return Response(BAD_REQUEST).body(e.message ?: "bad scope")
         }
@@ -58,29 +58,29 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
         }
         return Response(OK).body(dtoJson.encodeToString(ResultsData.serializer(), body))
     }
-
-    /**
-     * Reads `scope`, `id`, `ids` and `coop` into the sealed request the session takes. Absent `scope` is the
-     * area; within `scope=coop`, `coop` wins over `ids` as the more specific of the two.
-     */
-    private fun parseScope(request: Request): ResultsScopeRequest =
-        when (val kind = request.query("scope") ?: ResultsScope.MODEL) {
-            ResultsScope.MODEL -> ResultsScopeRequest.Model
-            ResultsScope.GC -> ResultsScopeRequest.Connection(
-                request.query("id") ?: throw IllegalArgumentException("scope=gc needs 'id'"),
-            )
-            ResultsScope.COOP -> request.query("coop")?.let { ResultsScopeRequest.NamedCoop(it) } ?: run {
-                val ids = request.query("ids")
-                    ?.split(',')
-                    ?.map(String::trim)
-                    ?.filter(String::isNotEmpty)
-                    ?: throw IllegalArgumentException("scope=coop needs 'ids' or 'coop'")
-                if (ids.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${ids.size}")
-                ResultsScopeRequest.Coop(request.query("id"), ids)
-            }
-            ResultsScope.NODE -> ResultsScopeRequest.Node(
-                request.query("id") ?: throw IllegalArgumentException("scope=node needs 'id'"),
-            )
-            else -> throw IllegalArgumentException("unknown scope: $kind")
-        }
 }
+
+/**
+ * Reads `scope`, `id`, `ids` and `coop` into the sealed request the session takes. Absent `scope` is the
+ * area; within `scope=coop`, `coop` wins over `ids` as the more specific of the two.
+ */
+internal fun parseResultsScope(request: Request): ResultsScopeRequest =
+    when (val kind = request.query("scope") ?: ResultsScope.MODEL) {
+        ResultsScope.MODEL -> ResultsScopeRequest.Model
+        ResultsScope.GC -> ResultsScopeRequest.Connection(
+            request.query("id") ?: throw IllegalArgumentException("scope=gc needs 'id'"),
+        )
+        ResultsScope.COOP -> request.query("coop")?.let { ResultsScopeRequest.NamedCoop(it) } ?: run {
+            val ids = request.query("ids")
+                ?.split(',')
+                ?.map(String::trim)
+                ?.filter(String::isNotEmpty)
+                ?: throw IllegalArgumentException("scope=coop needs 'ids' or 'coop'")
+            if (ids.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${ids.size}")
+            ResultsScopeRequest.Coop(request.query("id"), ids)
+        }
+        ResultsScope.NODE -> ResultsScopeRequest.Node(
+            request.query("id") ?: throw IllegalArgumentException("scope=node needs 'id'"),
+        )
+        else -> throw IllegalArgumentException("unknown scope: $kind")
+    }

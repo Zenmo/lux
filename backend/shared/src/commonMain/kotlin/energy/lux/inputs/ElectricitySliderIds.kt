@@ -32,6 +32,7 @@ object ElectricitySliderIds {
     const val REGION_WIND_MEDIUM_NB = "region_wind_medium_nb"
     const val REGION_WIND_LARGE_NB = "region_wind_large_nb"
     const val REGION_GRID_BATTERIES_MWH = "region_grid_batteries_mwh"
+    const val REGION_HOUSEHOLD_BATTERIES_PCT = "region_household_batteries_pct"
     const val REGION_CURTAILMENT = "region_curtailment"
     const val REGION_EMS = "region_ems"
 }

@@ -20,6 +20,7 @@ import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.uiservices.CustomCoop
+import energy.lux.uiservices.charts.RegionScenarioExport
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
@@ -70,6 +71,7 @@ constructor(
      * the loop ticks without pause.
      */
     private val lock = ReentrantLock(true)
+    private var regionScenarioExport: RegionScenarioExport? = null
 
     private val liveSimulationHolder = lazy { LiveSimulation(createLiveModel(), lock) }
 
@@ -152,6 +154,32 @@ constructor(
             ValuesResult.Recomputed(getResultsData())
         }
     }
+
+    open fun createScenarioExport(name: String, scope: ResultsScopeRequest): ByteArray = lock.withLock {
+        val (rapidRunData, gridConnections) = when (scope) {
+            is ResultsScopeRequest.Model -> em.rapidRunData to em.f_getActiveGridConnections().toList()
+            is ResultsScopeRequest.Connection -> {
+                val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == scope.id }
+                    ?: throw IllegalArgumentException("unknown gridConnection: ${scope.id}")
+                gridConnection.rapidRunData to listOf(gridConnection)
+            }
+            is ResultsScopeRequest.NamedCoop -> {
+                val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
+                    ?: throw IllegalArgumentException("unknown coop: ${scope.coopId}")
+                coop.v_rapidRunData to coop.f_getMemberGridConnectionsCollectionPointer().toList()
+            }
+            is ResultsScopeRequest.Coop, is ResultsScopeRequest.Node -> throw IllegalArgumentException("a scenario export needs the whole area, one connection or a held coop")
+        }
+        requireNotNull(rapidRunData) { "a scenario export needs a finished rapid run" }
+        scenarioExport().f_createExport(name, em, rapidRunData, gridConnections)
+    }
+
+    open fun clearScenarioExport(): Unit = lock.withLock {
+        scenarioExport().f_clearScenarioExport()
+    }
+
+    private fun scenarioExport(): RegionScenarioExport =
+        regionScenarioExport ?: RegionScenarioExport().also { regionScenarioExport = it }
 
     open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = lock.withLock {
         val name = request.name.trim()

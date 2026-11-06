@@ -339,6 +339,10 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
         return types;
     }
 
+    public double getHybridHeatpumpCOPThreshold() {
+        return this.thresholdCOP_hybridHeatpump;
+    }
+
     public void setHybridHeatpumpCOPThreshold(double COPThreshold) {
         this.thresholdCOP_hybridHeatpump = COPThreshold;
     }
