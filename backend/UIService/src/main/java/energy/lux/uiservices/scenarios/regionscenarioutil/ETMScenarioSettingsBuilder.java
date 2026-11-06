@@ -3,6 +3,7 @@ package energy.lux.uiservices.scenarios.regionscenarioutil;
 import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.Utilities.traceln;
 
+import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.gridconnections.GCNeighborhood;
@@ -23,15 +24,15 @@ public final class ETMScenarioSettingsBuilder {
 	private ETMScenarioSettingsBuilder() {
 	}
 
-	public static Map<String, GCNBHScenarioSettings> build(ETMScenarioData etm, Collection<GCNeighborhood> neighborhoods) {
+	public static Map<String, GCNBHScenarioSettings> build(ETMScenarioData etm, Collection<GCNeighborhood> neighborhoods, J_AVGC_data avgc_data) {
 		Map<String, GCNBHScenarioSettings> settings = new LinkedHashMap<>();
 		for (GCNeighborhood nbh : neighborhoods) {
-			settings.put(nbh.p_gridConnectionID, build(nbh, neighborhoods, etm));
+			settings.put(nbh.p_gridConnectionID, build(nbh, neighborhoods, etm, avgc_data));
 		}
 		return settings;
 	}
 
-	public static GCNBHScenarioSettings build(GCNeighborhood nbh, Collection<GCNeighborhood> scope, ETMScenarioData etm) {
+	public static GCNBHScenarioSettings build(GCNeighborhood nbh, Collection<GCNeighborhood> scope, ETMScenarioData etm, J_AVGC_data avgc_data) {
 		double scenarioPeriod = etm.endYear() - etm.startYear();
 
 		//Generation
@@ -223,8 +224,7 @@ public final class ETMScenarioSettingsBuilder {
 		} else if (etm.transport_car_using_electricity_custom_profile_charging_share() > 0) {
 			chargingAttitude = OL_ChargingAttitude.BALANCE_LOCAL;
 		}
-		double avgBatteryCapacityHousehold_kWh = 15;
-		double totalHouseholdBatteryCapacity_kWh = nbh.p_nbHouseholds * dwellingFactor * avgBatteryCapacityHousehold_kWh * etm.households_flexibility_p2p_electricity_market_penetration() / 100;
+		double totalHouseholdBatteryCapacity_kWh = nbh.p_nbHouseholds * dwellingFactor * avgc_data.averageHouseholdBatteryStorageCapacity_kWh() * etm.households_flexibility_p2p_electricity_market_penetration() / 100;
 		//COP threshold of ETM is too low -> Hardcoded override for now
 		//double hybridHeatPumpCOPThreshold = etm.getHybridHeatPumpCOPCutoff();
 		double hybridHeatPumpCOPThreshold = 2.74;

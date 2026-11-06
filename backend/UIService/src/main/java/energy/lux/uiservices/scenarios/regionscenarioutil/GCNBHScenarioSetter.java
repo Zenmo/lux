@@ -4,6 +4,7 @@ import static com.anylogic.engine.UtilitiesCollection.findAll;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static com.anylogic.engine.Utilities.traceln;
 
+import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.energyassets.J_EA;
 import energy.lux.engine.energyassets.J_EAConsumption;
@@ -32,7 +33,7 @@ import java.util.Map;
 
 public class GCNBHScenarioSetter {
 
-    public static void setGCNBHScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
+    public static void setGCNBHScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
         //Remove additional solar fields
         List<J_EAProduction> additionalSolarFields = findAll(NBH.c_productionAssets, x -> x.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC && x.getName().equals(RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME) && !NBH.existingSolarfarms.contains(x));
         for (J_EAProduction additionalSolarField : additionalSolarFields) {
@@ -63,10 +64,10 @@ public class GCNBHScenarioSetter {
         f_setRooftopSolarScenario(NBH, scenarioSettings);
 
         //Large scale production
-        f_setLargeScaleProductionScenario(NBH, scenarioSettings);
+        f_setLargeScaleProductionScenario(NBH, scenarioSettings, energyModel);
 
         //Flex
-        f_setFlexScenario(NBH, scenarioSettings);
+        f_setFlexScenario(NBH, scenarioSettings, energyModel);
 
         //GC capacity
         f_setGridCapacity(NBH, scenarioSettings);
@@ -265,24 +266,24 @@ public class GCNBHScenarioSetter {
         PV_EA_companies.setCapacityElectric_kW(scenarioSettings.rooftopPV_companies_kW(), NBH);
     }
 
-    private static void f_setLargeScaleProductionScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
+    private static void f_setLargeScaleProductionScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
         //Create additional solar field if required by scenario
         if (scenarioSettings.solarOnLandPower_kW() > 0) {
-            J_EAProduction additionalSolarField = new J_EAProduction(NBH, OL_EnergyAssetType.PHOTOVOLTAIC, RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, scenarioSettings.solarOnLandPower_kW(), NBH.energyModel.p_timeParameters, NBH.energyModel.pp_PVProduction35DegSouth_fr);
+            J_EAProduction additionalSolarField = new J_EAProduction(NBH, OL_EnergyAssetType.PHOTOVOLTAIC, RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, scenarioSettings.solarOnLandPower_kW(), energyModel.p_timeParameters, energyModel.pp_PVProduction35DegSouth_fr);
         }
 
         //Create additional windmill with power required by scenario
         if (scenarioSettings.windPower_kW() > 0) {
-            J_EAProduction windturbine = new J_EAProduction(NBH, OL_EnergyAssetType.WINDMILL, "Windmill onshore", OL_EnergyCarriers.ELECTRICITY, scenarioSettings.windPower_kW(), NBH.energyModel.p_timeParameters, NBH.energyModel.pp_windProduction_fr);
+            J_EAProduction windturbine = new J_EAProduction(NBH, OL_EnergyAssetType.WINDMILL, "Windmill onshore", OL_EnergyCarriers.ELECTRICITY, scenarioSettings.windPower_kW(), energyModel.p_timeParameters, energyModel.pp_windProduction_fr);
         }
     }
 
-    private static void f_setFlexScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
-        RegionEMSRadioButton.f_setDefaultEMS(NBH.energyModel, NBH);
+    private static void f_setFlexScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
+        RegionEMSRadioButton.f_setDefaultEMS(energyModel, NBH);
 
         //Curtailment
         if (scenarioSettings.curtailment()) {
-            NBH.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(NBH, NBH.energyModel.p_timeParameters));
+            NBH.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(NBH, energyModel.p_timeParameters));
         } else {
             NBH.f_removeExternalAssetManagement(I_CurtailManagement.class);
         }
@@ -291,25 +292,26 @@ public class GCNBHScenarioSetter {
         J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
 
         //Set storage capacity
-        GridBattery.setStorageCapacity_kWh(scenarioSettings.gridBatteryCapacity_kWh() + scenarioSettings.totalHouseholdBatteryCapacity_kWh(), NBH);
+        double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + scenarioSettings.totalHouseholdBatteryCapacity_kWh();
+        GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
 
         //Calculate capacity electric based on storage capacity and avg ratio
-        double capacityElectric_kW = scenarioSettings.gridBatteryCapacity_kWh() / NBH.energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
+        double capacityElectric_kW = storageCapacity_kWh / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
 
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {
             case OFF:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementOff(NBH, NBH.energyModel.p_timeParameters));
+                NBH.f_setExternalAssetManagement(new J_BatteryManagementOff(NBH, energyModel.p_timeParameters));
                 break;
             case PEAK_SHAVING:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementPeakShaving(NBH, NBH.energyModel.p_timeParameters));
+                NBH.f_setExternalAssetManagement(new J_BatteryManagementPeakShaving(NBH, energyModel.p_timeParameters));
                 break;
             case PRICE:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementPrice(NBH, NBH.energyModel.p_timeParameters));
+                NBH.f_setExternalAssetManagement(new J_BatteryManagementPrice(NBH, energyModel.p_timeParameters));
                 break;
             case LOCAL_BALANCING:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementLocalBalancing(NBH, NBH.energyModel.p_timeParameters));
+                NBH.f_setExternalAssetManagement(new J_BatteryManagementLocalBalancing(NBH, energyModel.p_timeParameters));
                 break;
             default:
                 throw new RuntimeException("Not yet able to choose battery algorithm: " + scenarioSettings.gridBatteryOperationMode());
@@ -329,7 +331,7 @@ public class GCNBHScenarioSetter {
         //}
 
         if (scenarioSettings.hasLocalBalanceEMS()) {
-            RegionEMSRadioButton.f_setLocalBalanceEMS(NBH.energyModel, NBH);
+            RegionEMSRadioButton.f_setLocalBalanceEMS(energyModel, NBH);
         }
     }
 

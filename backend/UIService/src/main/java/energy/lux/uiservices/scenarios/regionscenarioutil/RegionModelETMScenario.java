@@ -76,7 +76,7 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel) {
         ETMScenarioData etm = fetch(etmKey);
         List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.Neighborhoods, nbh -> etm.municipalityCode().equals(nbh.p_municipalityCode)) : energyModel.Neighborhoods;
-        return new FetchedScenario(etm, ETMScenarioSettingsBuilder.build(etm, scope));
+        return new FetchedScenario(etm, ETMScenarioSettingsBuilder.build(etm, scope, energyModel.avgc_data));
     }
 
     private ETMScenarioData fetch(int etmKey) {

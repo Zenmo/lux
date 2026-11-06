@@ -32,7 +32,7 @@ public abstract class RegionModelScenario implements I_Scenario {
                 traceln("Warning - scenario " + getScenarioNameEnglish() + " has no settings for neighborhood " + nbh.p_gridConnectionID);
                 continue;
             }
-            GCNBHScenarioSetter.setGCNBHScenario(nbh, settings);
+            GCNBHScenarioSetter.setGCNBHScenario(nbh, settings, energyModel);
         }
         return energyModel;
     }
