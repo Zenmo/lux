@@ -440,6 +440,7 @@ public class ETMScenarioData {
             }
 
             JsonNode jsonResponse = JSON.readTree(readBody(connection));
+            JsonNode inputs = fetchInputs(scenarioId);
             String areaCode = jsonResponse.get("area_code").asString();
             b.startYear(jsonResponse.get("start_year").asInt());
             b.endYear(jsonResponse.get("end_year").asInt());
@@ -447,42 +448,55 @@ public class ETMScenarioData {
             b.scenarioUrl(jsonResponse.get("url").asString());
             b.municipalityCode(areaCode.substring(0, 6));
 
-            JsonNode userValues = jsonResponse.get("user_values");
-            readUserValues(b, key -> fetchDoubleValue(userValues, key));
+            readUserValues(b, key -> inputValue(inputs, key));
 
             double[] insulationPct = new double[NP];
             for (int p = 0; p < NP; p++) {
-                insulationPct[p] = fetchDoubleValue(userValues, "households_insulation_" + ETM_PERIOD_KEYS[p]);
+                insulationPct[p] = inputValue(inputs, "households_insulation_" + ETM_PERIOD_KEYS[p]);
             }
             double[] demolished = new double[FUT];
             for (int p = 0; p < FUT; p++) {
-                demolished[p] = fetchDoubleValue(userValues, "households_demolished_" + ETM_PERIOD_KEYS[p]);
+                demolished[p] = inputValue(inputs, "households_demolished_" + ETM_PERIOD_KEYS[p]);
             }
             double[] shareOfNewPct = new double[NT];
             for (int t = 0; t < NT; t++) {
-                shareOfNewPct[t] = fetchDoubleValue(userValues, "households_share_of_" + ETM_SHARE_KEYS[t]);
+                shareOfNewPct[t] = inputValue(inputs, "households_share_of_" + ETM_SHARE_KEYS[t]);
             }
             b.households_insulation_pct(insulationPct);
             b.households_demolished(demolished);
             b.households_share_of_new_pct(shareOfNewPct);
-            b.households_number_of_residences_new(fetchDoubleValue(userValues, "households_number_of_residences_new"));
-            b.households_number_of_inhabitants_mln(fetchDoubleValue(userValues, "households_number_of_inhabitants"));
-            b.buildings_insulation_existing_pct(fetchDoubleValue(userValues, "buildings_insulation_existing_buildings"));
-            b.buildings_insulation_new_pct(fetchDoubleValue(userValues, "buildings_insulation_new_buildings"));
-            b.buildings_number_new(fetchDoubleValue(userValues, "buildings_number_of_buildings_new"));
-            b.buildings_number_demolished(fetchDoubleValue(userValues, "buildings_number_of_buildings_demolished"));
-            b.flexibility_outdoor_temperature_degC(fetchDoubleValue(userValues, "flexibility_outdoor_temperature"));
+            b.households_number_of_residences_new(inputValue(inputs, "households_number_of_residences_new"));
+            b.households_number_of_inhabitants_mln(inputValue(inputs, "households_number_of_inhabitants"));
+            b.buildings_insulation_existing_pct(inputValue(inputs, "buildings_insulation_existing_buildings"));
+            b.buildings_insulation_new_pct(inputValue(inputs, "buildings_insulation_new_buildings"));
+            b.buildings_number_new(inputValue(inputs, "buildings_number_of_buildings_new"));
+            b.buildings_number_demolished(inputValue(inputs, "buildings_number_of_buildings_demolished"));
+            b.flexibility_outdoor_temperature_degC(inputValue(inputs, "flexibility_outdoor_temperature"));
             b.scenarioUpdatedDate(infoDate(jsonResponse.get("updated_at").asString()));
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    private static double fetchDoubleValue(JsonNode jsonObject, String key) {
-        if (jsonObject.has(key)) {
-            return jsonObject.get(key).asDouble();
+    private static JsonNode fetchInputs(int scenarioId) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "/inputs").toURL().openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(READ_TIMEOUT_MS);
+        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+            throw new IllegalStateException("Inputs of ETM scenario " + scenarioId + " returned response code " + connection.getResponseCode());
         }
-        return 0.0;
+        return JSON.readTree(readBody(connection));
+    }
+
+    private static double inputValue(JsonNode inputs, String key) {
+        JsonNode input = inputs.path(key);
+        JsonNode value = input.has("user") ? input.get("user") : input.path("default");
+        if (value.isMissingNode() || value.isNull()) {
+            System.out.println("ETMScenarioData: ETM has no input " + key + ", using 0");
+            return 0.0;
+        }
+        return value.asDouble();
     }
 
     private static Map<String, double[]> fetchGqueryResults(int scenarioId) {
