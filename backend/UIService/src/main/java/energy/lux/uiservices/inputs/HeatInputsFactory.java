@@ -44,6 +44,7 @@ public class HeatInputsFactory {
     protected List<InputDef> createHouseholdInputObjects(EnergyModel em, LoaderRandom aircoRng) {
         List<InputDef> inputObjects = new ArrayList<>();
         inputObjects.addAll(createHouseholdHeatingTypeSliders());
+        inputObjects.addAll(createHouseholdHeatNetworkCheckboxes());
         inputObjects.add(new HouseholdAircoSlider(aircoRng).getInputDefWithDescriptions());
         // PT only exists where the project actually parameterises photothermal panels. The effect sizes the heat
         // buffer as ... / p_avgPTPower_kWpm2 (HouseholdPTSlider.setPTSystemHouses), so at 0 it divides 0 by 0, writes
@@ -61,10 +62,15 @@ public class HeatInputsFactory {
         sliders.add(new HouseholdGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new HouseholdHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new HouseholdHybridHeatPumpSlider().getInputDefWithDescriptions());
-        // TODO: Check if these sliders work? Wasn't this a button before in AnyLogic?
-        //        sliders.add(new HouseholdLTDistrictHeatingSlider().getInputDefWithDescriptions());
-        //        sliders.add(new HouseholdHTDistrictHeatingSlider().getInputDefWithDescriptions());
         return sliders;
+    }
+
+    // Each box puts all homes on one heat network at once, so these are on/off boxes rather than sliders.
+    protected List<InputDef> createHouseholdHeatNetworkCheckboxes() {
+        List<InputDef> checkboxes = new ArrayList<>();
+        checkboxes.add(new HouseholdHTDistrictHeatingCheckbox().getInputDefWithDescriptions());
+        checkboxes.add(new HouseholdLTDistrictHeatingCheckbox().getInputDefWithDescriptions());
+        return checkboxes;
     }
 
     protected List<InputDef> createCompanyInputObjects() {

@@ -2,6 +2,7 @@ package energy.lux.uiservices.engineinterfaces.heat.households.heatingtype;
 
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.heat.HeatNetworkUtil;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -39,10 +40,9 @@ public class HouseholdHybridHeatPumpSlider implements I_InputDefImplementation {
                         getActiveHouses(gcs),
                         OL_GridConnectionHeatingType.HYBRID_HEATPUMP
                 ),
-                (m, v, gcs) -> HeatingSystemsUtil.setHeatingClamped(
+                (m, v, gcs) -> HeatNetworkUtil.setHouseholdHeatingType_pct(
                         m,
                         getActiveHouses(gcs),
-                        m.orderedCollections.orderedHeatingHouses,
                         OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
                         v
                 ),

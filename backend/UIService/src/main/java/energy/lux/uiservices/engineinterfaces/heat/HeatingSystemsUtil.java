@@ -395,7 +395,7 @@ public class HeatingSystemsUtil {
      * adaptation. Introducing this HEAT GridNode touches execution order (R2) — verify against the warmte-golden
      * once it exists; the nacht-gate is balans &lt; 1e-6 + de 3 BP/WW-ankers, niet bit-parity.
      */
-    private static GridNode createNewHeatGrid(EnergyModel em) {
+    static GridNode createNewHeatGrid(EnergyModel em) {
         GridNode GN_heat = em.add_pop_gridNodes();
         GN_heat.p_gridNodeID = "Heatgrid";
         GN_heat.p_capacity_kW = 1000000;
@@ -414,7 +414,7 @@ public class HeatingSystemsUtil {
         return GN_heat;
     }
 
-    private static double calculatePeakHeatDemand_kW(GridConnection gc) {
+    static double calculatePeakHeatDemand_kW(GridConnection gc) {
         double peakHeatDemand_kW = 0.0;
         for (J_EAProfile j_ea : gc.c_profileAssets) {
             if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT) {
