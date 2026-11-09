@@ -16,6 +16,7 @@ import java.util.Collections
 import java.util.EnumSet
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
@@ -137,10 +138,10 @@ class LiveDataStreamTest {
     fun aGroupReadsItsSwitchedOffConnectionsToo() {
         val energyModel = preparedLiveModel()
         val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
-        // Like an energy hub: a company that runs, and the hub's own battery, switched off while its slider stands
-        // at zero. Added after the session is made, because making it stores the model as it is then.
+        // Like an energy hub: a company that runs, and the hub's own battery, which ran for a moment and was then
+        // switched off. Added after the session is made, because making it stores the model as it is then.
         energyModel.c_gridConnections.add(connection("A", 10.0, 12.0, 8.0, 9.0))
-        energyModel.c_pausedGridConnections.add(connection("S", 0.0).apply { v_isActive = false })
+        energyModel.c_pausedGridConnections.add(connection("S", 3.0).apply { v_isActive = false })
 
         val total = firstEvent(session, groupRequest)
         val perConnection = firstEvent(
@@ -148,13 +149,30 @@ class LiveDataStreamTest {
             groupRequest.copy(carrierSeries = groupRequest.carrierSeries!!.copy(perGridConnection = true)),
         )
 
-        assertEquals(listOf(10.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
+        // What the battery did while it ran still counts for the group.
+        assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
         // Every connection of the group is listed, as on the weeks of the year results.
         assertEquals(
             listOf("A", "S"),
             perConnection.timeSeries.map { (it.meta as TimeSeriesMeta.GridConnectionMeta).gridConnectionId },
         )
-        assertEquals(listOf(0.0, 0.0, 0.0, 0.0), perConnection.timeSeries[1].values_kW)
+        assertEquals(listOf(3.0, 0.0, 0.0, 0.0), perConnection.timeSeries[1].values_kW)
+    }
+
+    @Test
+    fun aSwitchedOffConnectionDoesNotStickOutBeforeTheOthers() {
+        val energyModel = preparedLiveModel()
+        val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
+        // The running company has already let go of its oldest point; the switched-off battery stopped moving on
+        // and still holds it.
+        energyModel.c_gridConnections.add(connection("A", 10.0, 12.0, 8.0, 9.0, fromRunHour = 0.25))
+        energyModel.c_pausedGridConnections.add(connection("S", 5.0, 3.0).apply { v_isActive = false })
+
+        val total = firstEvent(session, groupRequest)
+
+        // The week starts where the running company's starts, not with a point that holds the battery alone.
+        assertEquals(janFirst + 15.minutes, total.timeStamp)
+        assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
     }
 
     @Test
@@ -197,9 +215,9 @@ class LiveDataStreamTest {
 
     /**
      * A connection with live data the way the engine starts every connection's: electricity on both sides. One
-     * point per quarter hour, with [demand_kW] used and nothing produced.
+     * point per quarter hour from [fromRunHour] on, with [demand_kW] used and nothing produced.
      */
-    private fun connection(id: String, vararg demand_kW: Double): GCUtility =
+    private fun connection(id: String, vararg demand_kW: Double, fromRunHour: Double = 0.0): GCUtility =
         GCUtility().apply {
             p_gridConnectionID = id
             v_liveData = J_LiveData().also {
@@ -211,7 +229,7 @@ class LiveDataStreamTest {
                 it.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
                 it.dsm_liveSupply_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
             }
-            demand_kW.forEachIndexed { i, kW -> addPoint(this, i * 0.25, kW) }
+            demand_kW.forEachIndexed { i, kW -> addPoint(this, fromRunHour + i * 0.25, kW) }
         }
 
     private fun addPoint(gridConnection: GridConnection, runHour: Double, demand_kW: Double) {

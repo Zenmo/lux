@@ -179,13 +179,21 @@ internal object LiveDataReader {
     private fun <E : Enum<E>> J_DataSetMap<E>.dataSetOf(key: E): DataSet? =
         if (keySet().contains(key)) get(key) else null
 
-    /** The values of several datasets added up at every time any of them has. */
+    /**
+     * The values of several datasets added up at every time any of them has. The sum keeps no more points than the
+     * longest of them: a connection that was switched off stops moving on but keeps its older points, and those
+     * must not stick out before the first point of the connections that still run.
+     */
     private fun summed(dataSets: List<DataSet>): DataSet {
         val sumByRunHour = TreeMap<Double, Double>()
         for (dataSet in dataSets) {
             for (i in 0 until dataSet.size()) {
                 sumByRunHour.merge(dataSet.getX(i), dataSet.getY(i), Double::plus)
             }
+        }
+        val longest = dataSets.maxOfOrNull { it.size() } ?: 0
+        while (sumByRunHour.size > longest) {
+            sumByRunHour.pollFirstEntry()
         }
         val sum = DataSet(maxOf(1, sumByRunHour.size))
         sumByRunHour.forEach { (runHour, value) -> sum.add(runHour, value) }
