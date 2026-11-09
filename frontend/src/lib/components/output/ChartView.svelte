@@ -2169,13 +2169,8 @@
                                         type="checkbox"
                                         bind:checked={splitByGc}
                                     />
-                                    <span class="rc-split__txt">
-                                        <span class="rc-split__lbl">
-                                            {t("rc.prof.split.toggle")}
-                                        </span>
-                                        <span class="rc-split__hint">
-                                            {t("rc.prof.split.hint")}
-                                        </span>
+                                    <span class="rc-split__lbl">
+                                        {t("rc.prof.split.toggle")}
                                     </span>
                                 </label>
                             {/if}
@@ -2290,13 +2285,8 @@
                                         type="checkbox"
                                         bind:checked={splitByGc}
                                     />
-                                    <span class="rc-split__txt">
-                                        <span class="rc-split__lbl">
-                                            {t("rc.prof.split.toggle")}
-                                        </span>
-                                        <span class="rc-split__hint">
-                                            {t("rc.prof.split.hint")}
-                                        </span>
+                                    <span class="rc-split__lbl">
+                                        {t("rc.prof.split.toggle")}
                                     </span>
                                 </label>
                                 {#if splitOn && profMembers.length > 10}
@@ -3059,30 +3049,20 @@
      chart bodies, so it reads as a control ON the two charts and not as a row of the panel chrome above it. */
     .rc-split {
         display: flex;
-        align-items: flex-start;
+        align-items: center;
         gap: 8px;
         padding: 2px 0 8px;
         cursor: pointer;
     }
     .rc-split input {
-        margin: 2px 0 0;
+        margin: 0;
         accent-color: var(--lux-accent-fill);
         flex: none;
         cursor: pointer;
     }
-    .rc-split__txt {
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        min-width: 0;
-    }
     .rc-split__lbl {
         font-size: var(--lux-text-xs);
         color: var(--lux-text);
-    }
-    .rc-split__hint {
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
     }
     .rc-split__note {
         margin: -4px 0 8px;
