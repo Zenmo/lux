@@ -11,6 +11,8 @@ export const demoHeatTab: InputTab = {
                 standardControl("household_gas_burner_pct"),
                 standardControl("household_heat_pump_pct"),
                 standardControl("household_hybrid_heatpump_pct"),
+                standardControl("household_ht_district_heating"),
+                standardControl("household_lt_district_heating"),
                 standardControl("household_airco_pct"),
                 standardControl("household_insulation_pct"),
             ],
