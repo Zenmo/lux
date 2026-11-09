@@ -36,7 +36,7 @@
         CustomGcSettings,
         ScenarioMetaData,
     } from "lux-shared"
-    import type { InputTab } from "../../render-options"
+    import type { ControlEntry, InputTab } from "../../render-options"
     import type { CustomGcKind } from "../../customGc.svelte"
     import StandardControl from "./StandardControl.svelte"
     import {
@@ -340,60 +340,51 @@
         busy,
     }))
 
-    // The number of controls (sliders) to put on a page inside a tab.
-    // This only kicks in if the default control collection is overridden in the project.
-    const OVERRIDE_PAGE_SIZE = 5
+    // Keep the controls available to draw: a project's own always, a built-in one only if the open catalog
+    // serves its slider. Log each one dropped, so a stale id is visible.
+    function availableControls(
+        controls: readonly ControlEntry[],
+        tabId: string,
+    ): ControlEntry[] {
+        return controls.filter((control) => {
+            const id = control.props?.sliderId
+            if (typeof id !== "string" || sliderDefs[id]) {
+                return true
+            }
+            console.error(
+                `inputTabs: slider "${id}" on the ${tabId} tab is not in the current catalog`,
+            )
+            return false
+        })
+    }
 
-    // Replaces the OPEN tab's grouped/paged catalog sliders with the project's own entries, chunked into
-    // pages of OVERRIDE_PAGE_SIZE (same label on every chunk — the pager's own "i/n" is what tells them
-    // apart), still followed by the custom-GC settings page when one applies (same as defaultPages below)
-    // so a self-drawn asset's settings stay reachable under an override. Falls back to null — and so to
-    // defaultPages — when the project left this tab alone, or when every id on it fails to resolve rather
-    // than rendering a permanently blank tab.
+    // The project's own pages for the open tab, or null to keep the catalog's. Skip a page left empty by
+    // missing sliders, and keep the catalog's pages when nothing is left, so the tab is never blank.
     //
-    // The add/remove-asset buttons go on the LAST chunk, but only on the tab that holds them without an
-    // override: the backend puts `el_collective` last on the electricity tab (CatalogMapper), so either
-    // way the buttons follow every slider there. An override of another tab draws no asset buttons,
-    // exactly as that tab has none today.
+    // The add/remove-asset buttons go on the last page of the tab whose catalog holds them. The backend
+    // puts that group last on the electricity tab (CatalogMapper), so the buttons follow every slider in
+    // both layouts.
     const overridePages = $derived.by(() => {
         const tab = current && inputTabs?.find((t) => t.id === current.id)
         if (!tab) {
             return null
         }
 
-        // A project's own entries pass straight through; a built-in one is checked against the open
-        // catalog here, so a stale id is reported once rather than rendering an empty control.
-        const entries = tab.content.filter((entry) => {
-            const id = entry.props?.sliderId
-            if (typeof id !== "string") {
-                return true
-            }
-            if (!sliderDefs[id]) {
-                console.error(
-                    `inputTabs: slider "${id}" on the ${tab.id} tab is not in the current catalog`,
-                )
-                return false
-            }
-            return true
-        })
-
-        if (entries.length === 0) {
+        const pages = tab.pages
+            .map((projectPage, i) => ({
+                id: `inputTabs:${tab.id}:${i}`,
+                label: labelText(projectPage.label ?? tab.label),
+                content: availableControls(projectPage.controls, tab.id),
+                localAssets: false,
+            }))
+            .filter((projectPage) => projectPage.content.length > 0)
+        if (pages.length === 0) {
             return null
         }
 
-        const holdsLocalAssets = (current?.groupsArray ?? []).some(
-            (group) => group.id === LOCAL_ASSETS_GROUP,
-        )
-        const pages = []
-        for (let i = 0; i < entries.length; i += OVERRIDE_PAGE_SIZE) {
-            const isLastPage = i + OVERRIDE_PAGE_SIZE >= entries.length
-            pages.push({
-                id: `inputTabs:${tab.id}:${pages.length}`,
-                label: labelText(tab.label),
-                content: entries.slice(i, i + OVERRIDE_PAGE_SIZE),
-                localAssets: isLastPage && holdsLocalAssets,
-            })
-        }
+        pages[pages.length - 1].localAssets = (
+            current?.groupsArray ?? []
+        ).some((group) => group.id === LOCAL_ASSETS_GROUP)
         return customGcPage ? [...pages, customGcPage] : pages
     })
 

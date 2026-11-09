@@ -3,6 +3,7 @@ export { control, standardControl } from "./render-options"
 export type {
     LuxRenderOptions,
     InputTab,
+    InputPage,
     ControlEntry,
     ControlEntryExtras,
     ProjectLogo,
