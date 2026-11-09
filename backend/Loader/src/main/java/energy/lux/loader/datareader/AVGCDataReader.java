@@ -54,6 +54,7 @@ public class AVGCDataReader {
         avgcData.avgRatioHouseBatteryStorageCapacity_v_PVPower(getDouble(avgc, "avgRatioHouseBatteryStorageCapacity_v_PVPower"));
         avgcData.averageHouseholdBatteryStorageCapacity_kWh(getDouble(avgc, "averageHouseholdBatteryStorageCapacity_kWh"));
         avgcData.avgPTPanelSize_m2(getDouble(avgc, "avgPTPanelSize_m2"));
+        avgcData.avgPTPower_kWpm2(getDouble(avgc, "avgPTPower_kWpm2"));
         avgcData.v1gProbability(getDouble(avgc, "v1gProbability"));
         avgcData.v2gProbability(getDouble(avgc, "v2gProbability"));
         avgcData.defaultNrOfSocketsPerCharger(getInt(avgc, "defaultNrOfSocketsPerCharger"));
@@ -68,12 +69,15 @@ public class AVGCDataReader {
         avgcData.avgEVStorageTruck_kWh(getDouble(avgc, "avgEVStorageTruck_kWh"));
         avgcData.avgEVEnergyConsumptionTruck_kWhpkm(getDouble(avgc, "avgEVEnergyConsumptionTruck_kWhpkm"));
         avgcData.avgGasolineConsumptionCar_kWhpkm(getDouble(avgc, "avgGasolineConsumptionCar_kWhpkm"));
+        avgcData.avgDieselConsumptionCar_kWhpkm(getDouble(avgc, "avgDieselConsumptionCar_kWhpkm"));
         avgcData.avgDieselConsumptionVan_kWhpkm(getDouble(avgc, "avgDieselConsumptionVan_kWhpkm"));
         avgcData.avgDieselConsumptionTruck_kWhpkm(getDouble(avgc, "avgDieselConsumptionTruck_kWhpkm"));
         avgcData.avgHydrogenConsumptionCar_kWhpkm(getDouble(avgc, "avgHydrogenConsumptionCar_kWhpkm"));
         avgcData.avgHydrogenConsumptionVan_kWhpkm(getDouble(avgc, "avgHydrogenConsumptionVan_kWhpkm"));
         avgcData.avgHydrogenConsumptionTruck_kWhpkm(getDouble(avgc, "avgHydrogenConsumptionTruck_kWhpkm"));
+        avgcData.avgAnnualTravelDistancePrivateCar_km(getDouble(avgc, "avgAnnualTravelDistancePrivateCar_km"));
         avgcData.avgAnnualTravelDistanceVan_km(getDouble(avgc, "avgAnnualTravelDistanceVan_km"));
+        avgcData.avgAnnualTravelDistanceTruck_km(getDouble(avgc, "avgAnnualTravelDistanceTruck_km"));
         avgcData.minAnnualTravelDistanceSurveyVehicle_km(getDouble(avgc, "minAnnualTravelDistanceSurveyVehicle_km"));
         avgcData.gas_kWhpm3(getDouble(avgc, "gas_kWhpm3"));
         avgcData.avgHouseHeatingMethod(getEnum(avgc, OL_GridConnectionHeatingType.class, "avgHouseHeatingMethod"));
@@ -91,6 +95,8 @@ public class AVGCDataReader {
         avgcData.avgEfficiencyGasBurner_fr(getDouble(avgc, "avgEfficiencyGasBurner_fr"));
         avgcData.avgOutputTemperatureGasBurner_degC(getDouble(avgc, "avgOutputTemperatureGasBurner_degC"));
         avgcData.minGasBurnerOutputCapacity_kW(getDouble(avgc, "minGasBurnerOutputCapacity_kW"));
+        avgcData.avgEfficiencyHydrogenBurner_fr(getDouble(avgc, "avgEfficiencyHydrogenBurner_fr"));
+        avgcData.avgOutputTemperatureHydrogenBurner_degC(getDouble(avgc, "avgOutputTemperatureHydrogenBurner_degC"));
         avgcData.avgLowTempHeatGridHPCOP(getDouble(avgc, "avgLowTempHeatGridHPCOP"));
         avgcData.avgEfficiencyHeatpump_fr(getDouble(avgc, "avgEfficiencyHeatpump_fr"));
         avgcData.avgOutputTemperatureElectricHeatpump_degC(getDouble(avgc, "avgOutputTemperatureElectricHeatpump_degC"));
@@ -102,6 +108,11 @@ public class AVGCDataReader {
         avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(getDouble(avgc, "minDistrictHeatingDeliverySetOutputCapacity_kW"));
         avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC(getDouble(avgc, "avgOutputTemperatureDistrictHeatingDeliverySet_degC"));
         avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr(getDouble(avgc, "avgEfficiencyDistrictHeatingDeliverySet_fr"));
+        avgcData.avgMinHeatBufferTemperature_degC(getDouble(avgc, "avgMinHeatBufferTemperature_degC"));
+        avgcData.avgMaxHeatBufferTemperature_degC(getDouble(avgc, "avgMaxHeatBufferTemperature_degC"));
+        avgcData.avgHeatBufferWaterVolumePerPTSurface_m3pm2(getDouble(avgc, "avgHeatBufferWaterVolumePerPTSurface_m3pm2"));
+        avgcData.waterHeatCapacity_JpkgK(getDouble(avgc, "waterHeatCapacity_JpkgK"));
+        avgcData.waterDensity_kgpm3(getDouble(avgc, "waterDensity_kgpm3"));
         avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2(getMap(avgc, "map_insulationLabel_lossfactorPerFloorSurface_WpKm2", new TypeReference<Map<OL_GridConnectionInsulationLabel, Double>>() {}));
         avgcData.map_insulationLabel_cooldownPeriod_hr(getMap(avgc, "map_insulationLabel_cooldownPeriod_hr", new TypeReference<Map<OL_GridConnectionInsulationLabel, Double>>() {}));
         avgcData.map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh(getMap(avgc, "map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh", new TypeReference<Map<OL_EnergyCarriers, Double>>() {}));
