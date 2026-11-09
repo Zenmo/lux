@@ -423,6 +423,19 @@
             && (data.scope?.memberIds?.length ?? 0) > 1,
     )
     const liveSplit = $derived(liveCanSplit && splitByGc)
+    /**
+     * Whether the switch is drawn. It stands above the graphs rather than among them, so it asks here what the
+     * graph area asks on its way down: a chart that can be drawn for this selection, and on live, points to split.
+     */
+    const splitShown = $derived(
+        chartDef?.available === true
+            && scopeGap == null
+            && (liveProfile
+                ? liveCanSplit
+                  && data.scope?.kind !== "node"
+                  && liveRows.count > 0
+                : canSplitGc),
+    )
     // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
     // the next multi-GC selection would then open split without them asking for it.
     $effect(() => {
@@ -2066,6 +2079,23 @@
         {/if}
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
+        <!-- THE SWITCH PER CONNECTION, ABOVE THE GRAPHS. It acts on every graph below it, so it stands over all of
+           them and outside their frame. Inside the frame the body would open with it, and the reading tools would
+           lose the title line of the first graph. -->
+        {#if splitShown}
+            <label class="rc-split" data-testid="prof-split-toggle">
+                <input type="checkbox" bind:checked={splitByGc} />
+                <span class="rc-split__lbl">
+                    {t("rc.prof.split.toggle")}
+                </span>
+            </label>
+            {#if splitOn && profMembers.length > 10}
+                <p class="rc-split__note">
+                    {t("rc.prof.split.repeatNote")}
+                </p>
+            {/if}
+        {/if}
+
         <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
            They act on the graphs, so they belong against the graphs and not off the right of the chart
            title — but a band of their own was a band of mostly nothing. The heading of the top panel is a
@@ -2073,10 +2103,10 @@
            second `kW` on that picture) left exactly the gap they needed. So the tools are lifted out of the
            flow into that gap: `.rc-canvas` below is the frame they are pinned to.
 
-           Only when the body OPENS with a panel is there a title line to sit on. Behind an empty state or
-           the per-connection split switch there is none, and the CSS says so in one `:has()` rather than
-           this file guessing at what each chart renders first — get it wrong there and a lone ⓘ button
-           lands on top of an empty-state heading. -->
+           Only when the body OPENS with a panel is there a title line to sit on. Behind an empty state there
+           is none, and the CSS says so in one `:has()` rather than this file guessing at what each chart
+           renders first — get it wrong there and a lone ⓘ button lands on top of an empty-state heading. The
+           switch per connection stands above this frame for the same reason. -->
         <div
             class="rc-canvas"
             style:--rc-tools-w={hasTools ? `${toolsWidth}px` : null}
@@ -2160,20 +2190,6 @@
                                 </p>
                             </div>
                         {:else}
-                            {#if liveCanSplit && data.scope?.kind !== "node"}
-                                <label
-                                    class="rc-split"
-                                    data-testid="prof-split-toggle"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        bind:checked={splitByGc}
-                                    />
-                                    <span class="rc-split__lbl">
-                                        {t("rc.prof.split.toggle")}
-                                    </span>
-                                </label>
-                            {/if}
                             {#if liveNetOnly}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
@@ -2273,28 +2289,6 @@
                         </div>
                     {:else}
                         {#if profPage === "consprod"}
-                            <!-- The split switch sits between the chart's own title and the first panel heading, so it reads
-                 as belonging to BOTH week charts below it rather than to either one. Only drawn when the
-                 selection has members to split (canSplitGc). -->
-                            {#if canSplitGc}
-                                <label
-                                    class="rc-split"
-                                    data-testid="prof-split-toggle"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        bind:checked={splitByGc}
-                                    />
-                                    <span class="rc-split__lbl">
-                                        {t("rc.prof.split.toggle")}
-                                    </span>
-                                </label>
-                                {#if splitOn && profMembers.length > 10}
-                                    <p class="rc-split__note">
-                                        {t("rc.prof.split.repeatNote")}
-                                    </p>
-                                {/if}
-                            {/if}
                             <!-- The year-resolution note stood here, between the reading tools and the first picture, and is
                  off the screen on request. What it said is not gone from the app: `yearZoomable` still
                  governs whether zoom is offered at all, so a run the engine kept no
@@ -2996,9 +2990,9 @@
         min-width: 0;
     }
     /* ONE CONDITION, ASKED OF THE DOM ITSELF: does the body open with a panel? Only then is there a title line
-     for the tools to ride on, and only then are they lifted out of the flow onto it. Behind an empty state or
-     the split switch the `:has()` does not match, the tools keep their own row above, and nothing lands on
-     top of a heading that was never meant to share its line. */
+     for the tools to ride on, and only then are they lifted out of the flow onto it. Behind an empty state the
+     `:has()` does not match, the tools keep their own row above, and nothing lands on top of a heading that was
+     never meant to share its line. The switch per connection stands above this frame for that reason. */
     .rc-canvas:has(> .rc-body > .rc-panelblock:first-child) > .rc-tools {
         position: absolute;
         top: 0;
@@ -3045,8 +3039,8 @@
      gone with it. */
 
     /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
-    /* The per-connection split switch. Sits above the first panel heading, indented to the same left edge as the
-     chart bodies, so it reads as a control ON the two charts and not as a row of the panel chrome above it. */
+    /* The switch per connection: one line above the graphs and outside their frame, so it reads as a control on
+     all of them and leaves the title line of the first graph to the reading tools. */
     .rc-split {
         display: flex;
         align-items: center;
