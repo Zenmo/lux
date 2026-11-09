@@ -103,8 +103,16 @@ export interface InputTab {
     readonly icon?: TypeIconId | Component<{ size: number }>
     /** Colour of the tab's button and its card. */
     readonly accentColor?: ThemedColor
-    /** The controls the tab offers, in order, built-in and project-own alike. See [ControlEntry]. */
-    readonly content: readonly ControlEntry[]
+    /** The pages the pager steps through, in order. */
+    readonly pages: readonly InputPage[]
+}
+
+/** One step of a tab's pager: a card of controls with a title. */
+export interface InputPage {
+    /** Left out, the page carries the tab's label. */
+    readonly label?: ProjectLabel
+    /** Built-in and project-own controls alike, in the order they are drawn. See [ControlEntry]. */
+    readonly controls: readonly ControlEntry[]
 }
 
 /**

@@ -15,54 +15,89 @@
     import DemoLogo from "./DemoLogo.svelte"
     import PvAmbitionControl from "./PvAmbitionControl.svelte"
 
-    // The demo's own electricity tab: the catalog's household, company and collective sliders in one list.
+    // Lay out the electricity tab by hand, one titled page per topic.
     //
-    // One control is the demo's own. Built-in and custom sit in the same list, so the ambition buttons can
-    // open the tab above the two PV sliders they set.
+    // Put the demo's own ambition buttons on the rooftop page, above the two PV sliders they set.
     const electricityTab: InputTab = {
         id: "electricity",
         label: { nl: "Demo Elektriciteit", en: "Demo Electricity" },
-        content: [
-            control(
-                PvAmbitionControl,
-                {},
-                { sectionLabel: { nl: "SNELKEUZE", en: "QUICK PICK" } },
-            ),
-            standardControl(ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT),
-            standardControl(ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT),
-            standardControl(ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT),
-            standardControl(
-                ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
-            ),
-            standardControl(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT),
-            standardControl(ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT),
-            standardControl(ElectricitySliderIds.LARGE_SCALE_PV_HA),
-            standardControl(ElectricitySliderIds.LARGE_SCALE_WIND_MW),
-            standardControl(ElectricitySliderIds.GRID_BATTERIES_MWH),
-            standardControl(ElectricitySliderIds.GRID_CURTAILMENT),
-            standardControl(ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT),
-            standardControl(ElectricitySliderIds.COMPANY_CURTAILMENT),
+        pages: [
+            {
+                label: { nl: "Zon op dak", en: "Rooftop solar" },
+                controls: [
+                    control(
+                        PvAmbitionControl,
+                        {},
+                        { sectionLabel: { nl: "SNELKEUZE", en: "QUICK PICK" } },
+                    ),
+                    standardControl(
+                        ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
+                    ),
+                    standardControl(
+                        ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT,
+                    ),
+                ],
+            },
+            {
+                label: { nl: "Woningen", en: "Homes" },
+                controls: [
+                    standardControl(
+                        ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
+                    ),
+                    standardControl(
+                        ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
+                    ),
+                    standardControl(ElectricitySliderIds.HOUSEHOLD_CURTAILMENT),
+                    standardControl(
+                        ElectricitySliderIds.HOUSEHOLD_DEMAND_INCREASE_PCT,
+                    ),
+                ],
+            },
+            {
+                label: { nl: "Grootschalig", en: "Large scale" },
+                controls: [
+                    standardControl(ElectricitySliderIds.LARGE_SCALE_PV_HA),
+                    standardControl(ElectricitySliderIds.LARGE_SCALE_WIND_MW),
+                    standardControl(ElectricitySliderIds.GRID_BATTERIES_MWH),
+                    standardControl(ElectricitySliderIds.GRID_CURTAILMENT),
+                ],
+            },
+            {
+                label: { nl: "Bedrijven", en: "Companies" },
+                controls: [
+                    standardControl(
+                        ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT,
+                    ),
+                    standardControl(ElectricitySliderIds.COMPANY_CURTAILMENT),
+                ],
+            },
         ],
     }
 
     const heatTab: InputTab = {
         id: "warmte",
         label: { nl: "Demo Warmte", en: "Demo Heat" },
-        content: [
-            standardControl("household_gas_burner_pct", {
-                sectionLabel: { nl: "Woningen", en: "Homes" },
-            }),
-            standardControl("household_heat_pump_pct"),
-            standardControl("household_hybrid_heatpump_pct"),
-            standardControl("household_airco_pct"),
-            standardControl("household_insulation_pct"),
-            standardControl("company_gas_burner_pct", {
-                sectionLabel: { nl: "Bedrijven", en: "Companies" },
-            }),
-            standardControl("company_heat_pump_pct"),
-            standardControl("company_hybrid_heatpump_pct"),
-            standardControl("company_district_heating_pct"),
-            standardControl("company_heat_demand_reduction_pct"),
+        pages: [
+            {
+                label: { nl: "Woningen", en: "Homes" },
+                controls: [
+                    standardControl("household_gas_burner_pct"),
+                    standardControl("household_heat_pump_pct"),
+                    standardControl("household_hybrid_heatpump_pct"),
+                    standardControl("household_airco_pct"),
+                    standardControl("household_insulation_pct"),
+                ],
+            },
+            {
+                label: { nl: "Bedrijven", en: "Companies" },
+                controls: [
+                    standardControl("company_gas_burner_pct"),
+                    standardControl("company_heat_pump_pct"),
+                    standardControl("company_hybrid_heatpump_pct"),
+                    standardControl("company_district_heating_pct"),
+                    standardControl("company_heat_demand_reduction_pct"),
+                ],
+            },
         ],
     }
 
