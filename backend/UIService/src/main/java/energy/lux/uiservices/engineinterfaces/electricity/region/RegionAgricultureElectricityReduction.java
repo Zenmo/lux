@@ -31,7 +31,7 @@ public class RegionAgricultureElectricityReduction implements I_InputDefImplemen
                 labelDutch,
                 labelEnglish,
                 "el_region_savings",
-                0,
+                -50,
                 50,
                 1,
                 0,

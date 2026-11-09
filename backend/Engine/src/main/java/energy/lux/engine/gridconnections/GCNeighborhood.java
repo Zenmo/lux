@@ -10,6 +10,7 @@ public class GCNeighborhood extends GridConnection {
 
     //Additional Info
     public String p_municipalityCode;
+    public double surfaceAreaLand_ha;
 
     public int p_nbHouseholds;
     public int p_nbCompaniesTotal;
@@ -24,6 +25,7 @@ public class GCNeighborhood extends GridConnection {
     public List<J_EAProduction> existingSolarfarms = new ArrayList<>();
     public List<J_EAProduction> existingWindfarms = new ArrayList<>();
     public int v_nbCurrentHouseholdsWithBattery;
+    public double householdsWithBattery_pct;
 
     //Potentials
     public double rooftopPVPotentialHouseholds_kW;

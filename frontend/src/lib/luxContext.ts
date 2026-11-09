@@ -43,6 +43,16 @@ export function setLuxContext(readContext: () => LuxContext): void {
     setContext(LUX_CONTEXT_KEY, readContext)
 }
 
+export function getLuxContextReader(): () => LuxContext {
+    const readContext = getContext<() => LuxContext>(LUX_CONTEXT_KEY)
+    if (!readContext) {
+        throw new Error(
+            "No LUX context. A component that reads it has to be rendered inside App.",
+        )
+    }
+    return readContext
+}
+
 export function getLuxContext(): LuxContext {
     const readContext = getContext<() => LuxContext>(LUX_CONTEXT_KEY)
     if (!readContext) {

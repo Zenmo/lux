@@ -81,6 +81,7 @@ public class ElectricityInputsFactory {
         inputObjects.add(new RegionWindFarmMediumSlider(regionRng).getInputDefWithDescriptions());
         inputObjects.add(new RegionWindFarmLargeSlider(regionRng).getInputDefWithDescriptions());
         inputObjects.add(new RegionGridBatteriesSlider().getInputDefWithDescriptions());
+        inputObjects.add(new RegionHouseholdBatteriesSlider().getInputDefWithDescriptions());
         inputObjects.add(new RegionCurtailmentCheckBox().getInputDefWithDescriptions());
         inputObjects.add(new RegionEMSRadioButton().getInputDefWithDescriptions());
         return inputObjects;

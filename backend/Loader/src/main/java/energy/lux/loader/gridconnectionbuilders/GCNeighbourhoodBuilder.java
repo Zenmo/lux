@@ -53,6 +53,7 @@ public class GCNeighbourhoodBuilder {
 			GCNBH.p_nbServices = nbhData.nbOfCompanyLocationsGI() + nbhData.nbOfCompanyLocationsHJ() + nbhData.nbOfCompanyLocationsKL() + nbhData.nbOfCompanyLocationsMN() + nbhData.nbOfCompanyLocationsOQ() + nbhData.nbOfCompanyLocationsRU();
 			GCNBH.p_nbCompaniesTotal = GCNBH.p_nbAgriculture + GCNBH.p_nbIndustry + GCNBH.p_nbServices;
 			GCNBH.p_municipalityCode = nbhData.municipalityCode();
+			GCNBH.surfaceAreaLand_ha = nbhData.surfaceAreaLand_ha();
 			GCNBH.regionScenarioData = nbhData.regionScenarioData();
 
 
@@ -490,7 +491,7 @@ public class GCNeighbourhoodBuilder {
 	protected void createSolarfarms(GCNeighborhood GCNBH, List<SolarfarmData> solarfarms, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		for (SolarfarmData solarfarmData : solarfarms) {
 			OL_PVOrientation pvOrientation = solarfarmData.orientation() != null ? solarfarmData.orientation() : avgcData.defaultPVOrientation();
-			GCNBH.existingSolarfarms.add(energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", solarfarmData.capacity_electric_kw(), pvOrientation, energyModel));
+			GCNBH.existingSolarfarms.add(energyAssetCreator.f_addPVProductionAsset(GCNBH, "PV park", solarfarmData.capacity_electric_kw(), pvOrientation, energyModel));
 		}
 	}
 

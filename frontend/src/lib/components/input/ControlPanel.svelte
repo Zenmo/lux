@@ -269,7 +269,7 @@
             "controls.section.heatSupply",
         [HeatSliderIds.REGION_COMPANY_GAS_BURNER_PCT]:
             "controls.section.heatSupply",
-        [HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT]:
+        [HeatSliderIds.REGION_INDUSTRY_GAS_BURNER_PCT]:
             "controls.section.heatSupply",
         [HeatSliderIds.REGION_AGRICULTURE_GAS_BURNER_PCT]:
             "controls.section.heatSupply",
@@ -668,6 +668,8 @@
     // does not see on the spread result. Typing it properly is its own change, not a rename.
     const localized = (control: any) => ({
         ...control,
+        optionsArray: control.optionsArray,
+        disabledOptionsArray: control.disabledOptionsArray,
         label:
             langState.current === "en"
                 ? control.labelEnglish

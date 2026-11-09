@@ -31,6 +31,8 @@ public class GCNeighbourhoodScenarioDataAssembler {
 	private static final int[] EV_PROJECTION_YEARS = {2025, 2030, 2040, 2050};
 	private static final String[] VEHICLE_TYPES = {"CAR", "VAN", "TRUCK"};
 	private static final String[] FUEL_TYPES = {"nbofelectric", "nbofhydrogen", "nbofgasoline", "nbofdiesel", "nbofhybrid"};
+	private static final String[] DWELLING_TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
+	private static final String[] CONSTRUCTION_PERIODS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "future"};
 
 	//Field name -> source column, for everything this CSV can actually answer.
 	private static final String[][] SOURCED = {
@@ -104,6 +106,12 @@ public class GCNeighbourhoodScenarioDataAssembler {
 		for (String[] m : SOURCED) c.add(m[0]);
 		for (String[] m : SOURCED_TEXT) c.add(m[0]);
 		c.addAll(List.of(UNSOURCED));
+		for (String type : DWELLING_TYPES) {
+			for (String period : CONSTRUCTION_PERIODS) {
+				c.add("dwellings_" + type + "_" + period);
+				c.add("floorarea_m2_" + type + "_" + period);
+			}
+		}
 		return List.copyOf(c);
 	}
 
@@ -143,6 +151,12 @@ public class GCNeighbourhoodScenarioDataAssembler {
 		for (String[] m : SOURCED) row.put(m[0], CsvSource.format(r.number(m[1])));
 		for (String[] m : SOURCED_TEXT) row.put(m[0], r.raw(m[1]));
 		for (String column : UNSOURCED) row.put(column, "");
+		for (String type : DWELLING_TYPES) {
+			for (String period : CONSTRUCTION_PERIODS) {
+				row.put("dwellings_" + type + "_" + period, CsvSource.format(r.number("woningen_" + type + "_" + period)));
+				row.put("floorarea_m2_" + type + "_" + period, CsvSource.format(r.number("m2_" + type + "_" + period)));
+			}
+		}
 		return row;
 	}
 

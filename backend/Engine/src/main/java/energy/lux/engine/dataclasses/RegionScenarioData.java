@@ -82,4 +82,8 @@ public class RegionScenarioData {
 	Double RESPVPlanned_kW;
 	Double RESWindPlanned_kW;
 
+	//Housing stock per dwelling type and construction period
+	double[][] dwellingsPerTypeAndPeriod;
+	double[][] floorArea_m2PerTypeAndPeriod;
+
 }

@@ -252,6 +252,7 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     aansluitingen: "totals",
     netbelasting: "grid",
     sankey: "flows",
+    scenarioExport: "download",
     capexMaintenance: "capex",
     connectionCosts: "connection",
     energyCosts: "energycost",

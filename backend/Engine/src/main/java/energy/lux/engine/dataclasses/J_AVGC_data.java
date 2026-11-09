@@ -31,6 +31,7 @@ public class J_AVGC_data {
     double ratioEVHousePersonalCars;
     double ratioHouseInstalledPV;
     double avgRatioHouseBatteryStorageCapacity_v_PVPower;
+    double averageHouseholdBatteryStorageCapacity_kWh;
     double avgSpaceHeatingTotalGasConsumptionShare_fr;
     double avgDHWTotalGasConsumptionShare_fr;
     double avgCookingTotalGasConsumptionShare_fr;

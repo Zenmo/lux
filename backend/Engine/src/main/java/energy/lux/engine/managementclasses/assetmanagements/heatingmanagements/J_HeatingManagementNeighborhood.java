@@ -66,15 +66,14 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
                     OL_GridConnectionHeatingType.GAS_BURNER,
                     OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
                     OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
-                    OL_GridConnectionHeatingType.DISTRICTHEAT),
+                    OL_GridConnectionHeatingType.DISTRICTHEAT,
+                    OL_GridConnectionHeatingType.HYDROGENBURNER),
             OL_Sectors.AGRICULTURE, List.of(
                     OL_GridConnectionHeatingType.GAS_BURNER,
                     OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
                     OL_GridConnectionHeatingType.HYBRID_HEATPUMP,
                     OL_GridConnectionHeatingType.DISTRICTHEAT)
     );
-
-    public double amountOfHydrogenUseForHeating_industry_fr = 0;
 
     //Specific Rapid run KPI's
     double totalHouseholdElectricityForHeatingConsumption_kWh = 0;
@@ -332,11 +331,11 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
     }
 
     public List<OL_GridConnectionHeatingType> getHeatAssetTypes(OL_Sectors sector) {
-        List<OL_GridConnectionHeatingType> types = new ArrayList<>(SPACE_HEATING_TYPES.get(sector));
-        if (sector == OL_Sectors.INDUSTRY) {
-            types.add(OL_GridConnectionHeatingType.HYDROGENBURNER);
-        }
-        return types;
+        return new ArrayList<>(SPACE_HEATING_TYPES.get(sector));
+    }
+
+    public double getHybridHeatpumpCOPThreshold() {
+        return this.thresholdCOP_hybridHeatpump;
     }
 
     public void setHybridHeatpumpCOPThreshold(double COPThreshold) {
@@ -370,27 +369,15 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
         asset.setProfileScaling_fr(value);
     }
 
-    private List<OL_GridConnectionHeatingType> getSpaceHeatingTypes(OL_Sectors sector) {
-        List<OL_GridConnectionHeatingType> types = SPACE_HEATING_TYPES.get(sector);
-        if (types == null) {
-            throw new IllegalStateException("Unknown sector: " + sector);
-        }
-        return types;
-    }
-
     //The demand pool over which the space-heating technologies are split.
-    //Industry reserves its hydrogen off total demand first, the other sectors reserve nothing.
     private double getSpaceHeatingPool(OL_Sectors sector) {
-        double demand = 1 - getHeatSavings_fr(sector);
-        return sector == OL_Sectors.INDUSTRY
-                ? demand - getProfileScaling_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER)
-                : demand;
+        return 1 - getHeatSavings_fr(sector);
     }
 
     //Current space-heating shares of a sector, expressed as percentages of its pool.
     private Map<OL_GridConnectionHeatingType, Double> captureHeatingMethodPct(OL_Sectors sector) {
         Map<OL_GridConnectionHeatingType, Double> pctMap = new HashMap<>();
-        for (OL_GridConnectionHeatingType type : getSpaceHeatingTypes(sector)) {
+        for (OL_GridConnectionHeatingType type : getHeatAssetTypes(sector)) {
             pctMap.put(type, getHeatingMethodShare_fr(sector, type) * 100);
         }
         return pctMap;
@@ -408,7 +395,6 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
         return savings;
     }
 
-    /** Share of the sector's space-heating pool — independent of savings, and of industry's hydrogen share. */
     public double getHeatingMethodShare_fr(OL_Sectors sector, OL_GridConnectionHeatingType type) {
         double spaceHeatingPool = getSpaceHeatingPool(sector);
         return spaceHeatingPool > 0 ? getProfileScaling_fr(sector, type) / spaceHeatingPool : 0;
@@ -416,7 +402,7 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
 
     public void setHeatingMethodPct(OL_Sectors sector, Map<OL_GridConnectionHeatingType, Double> pctMap) {
         double spaceHeatingPool = getSpaceHeatingPool(sector);
-        for (OL_GridConnectionHeatingType type : getSpaceHeatingTypes(sector)) {
+        for (OL_GridConnectionHeatingType type : getHeatAssetTypes(sector)) {
             Double pct = pctMap.get(type);
             if (pct == null) {
                 throw new IllegalArgumentException("Missing percentage for sector " + sector + ", type " + type);
@@ -433,40 +419,11 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
         // Capture the shares of the OLD pool before anything moves
         Map<OL_GridConnectionHeatingType, Double> pctMap = captureHeatingMethodPct(sector);
 
-        // Industry only: keep hydrogen at the same fraction of total demand.
-        if (sector == OL_Sectors.INDUSTRY) {
-            double h2FractionOfDemand = getAmountOfHydrogenUseForHeating_industry_fr();
-            setProfileScaling_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER,
-                    h2FractionOfDemand * (1 - newSavings_fr));
-        }
-
         heatSavings_fr.put(sector, newSavings_fr);
 
         setHeatingMethodPct(sector, pctMap);
     }
 
-
-    // ---------------------------------------------------------
-    // Industry hydrogen — share of TOTAL demand, not of the space-heating pool
-    // ---------------------------------------------------------
-    public double getAmountOfHydrogenUseForHeating_industry_fr() {
-        double demand = 1 - getHeatSavings_fr(OL_Sectors.INDUSTRY);
-        return demand > 0
-                ? getProfileScaling_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER) / demand
-                : 0;
-    }
-
-    public void setH2HeatingFr_industry(double fractionOfDemand) {
-        if (fractionOfDemand >= 1) {
-            throw new RuntimeException("Can not replace all gas in industry with hydrogen! The model does not support this.");
-        }
-        Map<OL_GridConnectionHeatingType, Double> pctMap = captureHeatingMethodPct(OL_Sectors.INDUSTRY);
-
-        setProfileScaling_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER,
-                (1 - getHeatSavings_fr(OL_Sectors.INDUSTRY)) * fractionOfDemand);
-
-        setHeatingMethodPct(OL_Sectors.INDUSTRY, pctMap);
-    }
 
     //Get/add profiles
     public void addHeatDemandProfile(OL_Sectors sector, OL_GridConnectionHeatingType heatingType, I_ProfileAsset profile) {

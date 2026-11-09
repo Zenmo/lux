@@ -108,6 +108,7 @@ public class HeatInputsFactory {
         sliders.add(new RegionIndustryHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new RegionIndustryHybridHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new RegionIndustryHTDistrictHeatSlider().getInputDefWithDescriptions());
+        sliders.add(new RegionIndustryHydrogenSlider().getInputDefWithDescriptions());
         // agriculture
         sliders.add(new RegionAgricultureGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new RegionAgricultureHeatPumpSlider().getInputDefWithDescriptions());

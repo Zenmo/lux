@@ -29,6 +29,8 @@ public class GCNeighbourhoodScenarioDataReader {
 
 	private static final String[] EV_PROJECTION_SCENARIOS = {"LOW", "MIDDLE", "HIGH"};
 	private static final int[] EV_PROJECTION_YEARS = {2025, 2030, 2040, 2050};
+	private static final String[] DWELLING_TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
+	private static final String[] CONSTRUCTION_PERIODS = {"before_1945", "1945_1964", "1965_1984", "1985_2004", "2005_present", "future"};
 
 	/** nbhcode -> its scenario data. Absent from the map when the file has no row for that buurt. */
 	public Map<String, RegionScenarioData> read(Path dataDir, LoaderProjectSettings project) throws IOException {
@@ -108,7 +110,25 @@ public class GCNeighbourhoodScenarioDataReader {
 				.total_households_WEQ(r.getDoubleN("total_households_weq"))
 				.RESPVPlanned_kW(r.getDoubleN("respvplanned_kw"))
 				.RESWindPlanned_kW(r.getDoubleN("reswindplanned_kw"))
+
+				.dwellingsPerTypeAndPeriod(typePeriodMatrix(r, "dwellings_"))
+				.floorArea_m2PerTypeAndPeriod(typePeriodMatrix(r, "floorarea_m2_"))
 				.build();
+	}
+
+	protected static double[][] typePeriodMatrix(RowReader r, String columnPrefix) {
+		double[][] matrix = new double[DWELLING_TYPES.length][CONSTRUCTION_PERIODS.length];
+		boolean hasValue = false;
+		for (int t = 0; t < DWELLING_TYPES.length; t++) {
+			for (int p = 0; p < CONSTRUCTION_PERIODS.length; p++) {
+				Double value = r.getDoubleN(columnPrefix + DWELLING_TYPES[t] + "_" + CONSTRUCTION_PERIODS[p]);
+				if (value != null) {
+					matrix[t][p] = value;
+					hasValue = true;
+				}
+			}
+		}
+		return hasValue ? matrix : null;
 	}
 
 	protected Map<String, Map<Integer, Map<OL_VehicleType, VehicleFleetData>>> fleetProjection(RowReader r) {

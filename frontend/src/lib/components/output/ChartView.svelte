@@ -41,6 +41,7 @@
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import CapexConfigModal from "../input/CapexConfigModal.svelte"
     import ProfileExportDialog from "./ProfileExportDialog.svelte"
+    import ScenarioExportPanel from "./ScenarioExportPanel.svelte"
     import NetloadHeatmap from "../map/NetloadHeatmap.svelte"
     import { heatScalesOf, type HeatScaleId } from "../../netloadHeatmap.js"
     import {
@@ -2531,6 +2532,8 @@
                         {hiddenSeries}
                         ontoggle={toggleSeries}
                     />
+                {:else if sel.chart === "scenarioExport"}
+                    <ScenarioExportPanel />
                 {:else if sel.chart === "gto"}
                     {#if groupContract}
                         <div class="rc-panelblock">
