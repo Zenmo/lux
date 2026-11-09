@@ -5109,11 +5109,6 @@ export const LABELS = {
         nl: "Toon onderscheid tussen aansluitingen",
         en: "Show the connections separately",
     },
-    "rc.prof.split.hint": {
-        nl: "Stapelt dezelfde grafiek per aansluiting in plaats van als één totaal.",
-        en: "Stacks the same chart per connection instead of as one total.",
-    },
-
     "rc.prof.split.tooltipTotal": {
         nl: "totaal over {n} aansluitingen",
         en: "total over {n} connections",
