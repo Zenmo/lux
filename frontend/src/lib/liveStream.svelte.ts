@@ -38,9 +38,14 @@ const REDRAWS_PER_SECOND = 24
 /** How fast the right edge closes in on the newest point: most of the way in this many seconds. */
 const GLIDE_S = 0.25
 
-/** What the panels draw: the stretch of time on screen and a steady y-axis per picture. */
+/**
+ * What the panels draw: the stretch of time on screen and a steady y-axis per picture. Consumption and
+ * production have one y-axis together and one each; the chart shows the one the reader chose.
+ */
 export interface LiveView {
     frame: LiveFrame
+    /** One y-axis for both stacks, so their heights can be compared. */
+    stacks: YRange | null
     consumption: YRange | null
     production: YRange | null
     net: YRange | null
@@ -51,6 +56,7 @@ const noView = (): LiveView => ({
         min: Temporal.Instant.fromEpochMilliseconds(0),
         max: Temporal.Instant.fromEpochMilliseconds(0),
     },
+    stacks: null,
     consumption: null,
     production: null,
     net: null,
@@ -124,6 +130,7 @@ export class LiveStream {
         this.#window = window
         this.view = {
             ...this.view,
+            stacks: null,
             consumption: null,
             production: null,
             net: null,
@@ -192,14 +199,15 @@ export class LiveStream {
         const frame = liveFrameOf(next, this.#window)
         const consumption = extentIn(points, frame, "consumption")
         const production = extentIn(points, frame, "production")
-        const stacks = steadyRange(this.view.consumption, {
-            min: Math.min(consumption.min, production.min),
-            max: Math.max(consumption.max, production.max),
-        })
+        // Both kinds of y-axis are kept steady as the picture moves, so the reader can switch at any moment.
         this.view = {
             frame,
-            consumption: stacks,
-            production: stacks,
+            stacks: steadyRange(this.view.stacks, {
+                min: Math.min(consumption.min, production.min),
+                max: Math.max(consumption.max, production.max),
+            }),
+            consumption: steadyRange(this.view.consumption, consumption),
+            production: steadyRange(this.view.production, production),
             net: steadyRange(this.view.net, extentIn(points, frame, "net")),
         }
         return next.equals(newest)

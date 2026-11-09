@@ -1440,18 +1440,33 @@
 
     // One y-axis for consumption and production, or each its own. By default both panels get 0..the same
     // maximum, so the smaller half is visibly smaller. The button turns that off, and each panel then scales
-    // to its own maximum, which reads the SHAPE of each half most sharply.
+    // to its own maximum, which reads the SHAPE of each half most sharply. Live works the same way: its stream
+    // keeps both kinds of y-axis as the picture moves, and the panels take the one chosen here.
     let yLock = $state(true)
-    /** Only lockable when both graphs have something to line up. An empty graph always follows the other. */
+    /**
+     * Only lockable when both graphs have something to line up. An empty graph always follows the other. On live,
+     * that is when the stream has brought bands for both sides; its net line has no pair.
+     */
     const canLockY = $derived(
-        profPair != null
-            && !liveProfile
-            && drawsSeries(profPair.dem)
-            && drawsSeries(profPair.sol),
+        liveProfile
+            ? !liveNetOnly
+                  && liveRows.consumption.length > 0
+                  && liveRows.production.length > 0
+            : profPair != null
+                  && drawsSeries(profPair.dem)
+                  && drawsSeries(profPair.sol),
     )
-    // When the pair goes away (chart switched), it comes back aligned again.
+    /**
+     * The live pair is waiting for its stream. The stream starts over for another selection, page or carrier,
+     * for the switch per connection and on a return to the tab, and has nothing to draw until its first points.
+     */
+    const livePairLoading = $derived(
+        liveProfile && !liveNetOnly && liveRows.count === 0,
+    )
+    // When the pair goes away (chart switched), it comes back aligned again. A live pair that is only waiting for
+    // its stream has not gone away, so the reader's choice stays.
     $effect(() => {
-        if (!canLockY && !yLock) {
+        if (!canLockY && !yLock && !livePairLoading) {
             yLock = true
         }
     })
@@ -2209,7 +2224,9 @@
                                                 live.points,
                                                 "consumption",
                                                 live.view.frame,
-                                                live.view.consumption,
+                                                yLock
+                                                    ? live.view.stacks
+                                                    : live.view.consumption,
                                             )
                                         }}
                                         height={chartH("dem")}
@@ -2233,7 +2250,9 @@
                                                 live.points,
                                                 "production",
                                                 live.view.frame,
-                                                live.view.production,
+                                                yLock
+                                                    ? live.view.stacks
+                                                    : live.view.production,
                                             )
                                         }}
                                         height={chartH("sol")}
