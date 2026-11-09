@@ -1,0 +1,58 @@
+package energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.industry;
+
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.engine.optionlists.OL_Sectors;
+import energy.lux.inputs.HeatSliderIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.RegionHeatingTypeUtil;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
+
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
+
+public class RegionIndustryHydrogenSlider implements I_InputDefImplementation {
+    @Override
+    public String getDutchDescription() {
+        return null;
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return null;
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        String id = HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT;
+        String labelDutch = "Waterstofketel";
+        String labelEnglish = "Hydrogen burner";
+        String group = "wm_region_industry";
+        OL_Sectors sector = OL_Sectors.INDUSTRY;
+        OL_GridConnectionHeatingType heatingType = OL_GridConnectionHeatingType.HYDROGENBURNER;
+        return new InputDef(
+                id,
+                labelDutch,
+                labelEnglish,
+                group,
+                0,
+                100,
+                1,
+                0,
+                "%",
+                InputType.SLIDER,
+                (m, gcs) -> RegionHeatingTypeUtil.heatingType_pct(
+                        sector,
+                        heatingType,
+                        getActiveNeighborhoods(gcs)
+                ),
+                (m, v, gcs) -> RegionHeatingTypeUtil.setHeatingType_pct(
+                        m,
+                        sector,
+                        heatingType,
+                        v,
+                        getActiveNeighborhoods(gcs)
+                ),
+                null
+        );
+    }
+}

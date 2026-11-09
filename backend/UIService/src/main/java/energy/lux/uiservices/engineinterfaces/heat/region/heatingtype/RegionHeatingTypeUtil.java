@@ -14,12 +14,14 @@ import static java.lang.Math.max;
 
 public class RegionHeatingTypeUtil {
     private static final List<OL_GridConnectionHeatingType> HEATING_TYPES_BUILDINGS = List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT, OL_GridConnectionHeatingType.LT_DISTRICTHEAT);
-    private static final List<OL_GridConnectionHeatingType> HEATING_TYPES_INDUSTRY_AGRICULTURE = List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT);
+    private static final List<OL_GridConnectionHeatingType> HEATING_TYPES_INDUSTRY = List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT, OL_GridConnectionHeatingType.HYDROGENBURNER);
+    private static final List<OL_GridConnectionHeatingType> HEATING_TYPES_AGRICULTURE = List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT);
 
     public static List<OL_GridConnectionHeatingType> heatingTypes(OL_Sectors sector) {
         return switch (sector) {
             case HOUSEHOLDS, SERVICES -> HEATING_TYPES_BUILDINGS;
-            case INDUSTRY, AGRICULTURE -> HEATING_TYPES_INDUSTRY_AGRICULTURE;
+            case INDUSTRY -> HEATING_TYPES_INDUSTRY;
+            case AGRICULTURE -> HEATING_TYPES_AGRICULTURE;
             default -> throw new IllegalArgumentException("No heating type sliders for sector: " + sector);
         };
     }

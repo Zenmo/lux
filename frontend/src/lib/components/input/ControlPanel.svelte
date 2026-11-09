@@ -269,7 +269,7 @@
             "controls.section.heatSupply",
         [HeatSliderIds.REGION_COMPANY_GAS_BURNER_PCT]:
             "controls.section.heatSupply",
-        [HeatSliderIds.REGION_INDUSTRY_HYDROGEN_PCT]:
+        [HeatSliderIds.REGION_INDUSTRY_GAS_BURNER_PCT]:
             "controls.section.heatSupply",
         [HeatSliderIds.REGION_AGRICULTURE_GAS_BURNER_PCT]:
             "controls.section.heatSupply",

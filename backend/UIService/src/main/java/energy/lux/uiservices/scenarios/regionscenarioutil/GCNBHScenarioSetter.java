@@ -54,9 +54,6 @@ public class GCNBHScenarioSetter {
         //Heating
         f_setHeatingScenario(NBH, scenarioSettings);
 
-        //H2 demand industry
-        f_setH2DemandIndustryScenario(NBH, scenarioSettings);
-
         //Vehicles
         f_setVehiclesCompaniesScenario(NBH, scenarioSettings);
         f_setVehiclesHouseholdsScenario(NBH, scenarioSettings);
@@ -76,13 +73,10 @@ public class GCNBHScenarioSetter {
 
     private static void f_setSavingsScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
         if (NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
-            heatingManagement.setHeatSavings_fr(OL_Sectors.SERVICES, scenarioSettings.heatSavings_services_fr());
-            heatingManagement.setHeatSavings_fr(OL_Sectors.INDUSTRY, scenarioSettings.heatSavings_industry_fr());
+            heatingManagement.setHeatSavings_fr(OL_Sectors.SERVICES, combinedHeatSavings_fr(scenarioSettings.heatSavings_services_fr(), scenarioSettings.heatDemandGrowth_services_fr()));
+            heatingManagement.setHeatSavings_fr(OL_Sectors.INDUSTRY, combinedHeatSavings_fr(scenarioSettings.heatSavings_industry_fr(), scenarioSettings.heatDemandGrowth_industry_fr()));
             heatingManagement.setHeatSavings_fr(OL_Sectors.AGRICULTURE, scenarioSettings.heatSavings_agriculture_fr());
-            heatingManagement.setHeatSavings_fr(OL_Sectors.HOUSEHOLDS, scenarioSettings.heatSavings_households_fr());
-            //heatingManagement.setHeatDemandGrowth_fr(OL_Sectors.HOUSEHOLDS, scenarioSettings.heatDemandGrowth_households_fr());
-            //heatingManagement.setHeatDemandGrowth_fr(OL_Sectors.SERVICES, scenarioSettings.heatDemandGrowth_services_fr());
-            //heatingManagement.setHeatDemandGrowth_fr(OL_Sectors.INDUSTRY, scenarioSettings.heatDemandGrowth_industry_fr());
+            heatingManagement.setHeatSavings_fr(OL_Sectors.HOUSEHOLDS, combinedHeatSavings_fr(scenarioSettings.heatSavings_households_fr(), scenarioSettings.heatDemandGrowth_households_fr()));
             heatingManagement.setHybridHeatpumpCOPThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
         }
 
@@ -125,6 +119,10 @@ public class GCNBHScenarioSetter {
         all_Cars.forEach(car -> car.getTripTracker().setDistanceScaling_fr(1 - scenarioSettings.mobilitySavings_households_fr()));
     }
 
+    private static double combinedHeatSavings_fr(double heatSavings_fr, double heatDemandGrowth_fr) {
+        return 1 - heatDemandGrowth_fr * (1 - heatSavings_fr);
+    }
+
     private static void f_setHeatingScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
         if (NBH.f_getHeatingManagement() != null) {
             J_HeatingManagementNeighborhood heatingManagement = (J_HeatingManagementNeighborhood) NBH.f_getHeatingManagement();
@@ -151,6 +149,7 @@ public class GCNBHScenarioSetter {
             pctMap_industry.put(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, scenarioSettings.electricHeatPump_industry_fr() * 100.0);
             pctMap_industry.put(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, scenarioSettings.hybridHeatPump_industry_fr() * 100.0);
             pctMap_industry.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_industry_fr() * 100.0);
+            pctMap_industry.put(OL_GridConnectionHeatingType.HYDROGENBURNER, scenarioSettings.hydrogenConsumptionFractionOfHeatConsumption_industry_fr() * 100.0);
 
             heatingManagement.setHeatingMethodPct(OL_Sectors.INDUSTRY, pctMap_industry);
 
@@ -162,12 +161,6 @@ public class GCNBHScenarioSetter {
             pctMap_services.put(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, scenarioSettings.lowTempHeatgrid_services_fr() * 100.0);
 
             heatingManagement.setHeatingMethodPct(OL_Sectors.SERVICES, pctMap_services);
-        }
-    }
-
-    private static void f_setH2DemandIndustryScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
-        if (NBH.f_getHeatingManagement() != null) {
-            ((J_HeatingManagementNeighborhood) NBH.f_getHeatingManagement()).setH2HeatingFr_industry(scenarioSettings.hydrogenConsumptionFractionOfHeatConsumption_industry_fr());
         }
     }
 

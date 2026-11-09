@@ -30,7 +30,7 @@ public class RegionAgricultureHeatReductionSlider implements I_InputDefImplement
                 "Warmtevraag",
                 "Heat demand",
                 group,
-                0,
+                -50,
                 50,
                 1,
                 0,

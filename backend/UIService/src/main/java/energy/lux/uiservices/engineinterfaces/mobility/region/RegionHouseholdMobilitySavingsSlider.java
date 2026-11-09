@@ -29,7 +29,7 @@ public class RegionHouseholdMobilitySavingsSlider implements I_InputDefImplement
                 labelDutch,
                 labelEnglish,
                 "mob_region_households",
-                0,
+                -50,
                 50,
                 1,
                 0,

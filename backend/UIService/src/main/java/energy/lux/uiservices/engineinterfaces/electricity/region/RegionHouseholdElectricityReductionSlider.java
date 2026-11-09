@@ -31,7 +31,7 @@ public class RegionHouseholdElectricityReductionSlider implements I_InputDefImpl
                 labelDutch,
                 labelEnglish,
                 "el_region_savings",
-                0,
+                -50,
                 50,
                 1,
                 0,

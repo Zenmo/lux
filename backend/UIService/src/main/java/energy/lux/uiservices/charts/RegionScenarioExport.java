@@ -426,7 +426,7 @@ public class RegionScenarioExport {
                         agriculture.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.AGRICULTURE, heatingType) * NBH.p_nbAgriculture, Double::sum);
                     }
                 }
-                totalIndustry_HydrogenUsedForHeating += heatingManagement.getAmountOfHydrogenUseForHeating_industry_fr() * NBH.p_nbIndustry;
+                totalIndustry_HydrogenUsedForHeating += heatingManagement.getHeatingMethodShare_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER) * NBH.p_nbIndustry;
                 totalHouses += NBH.p_nbHouseholds;
                 totalServices += NBH.p_nbServices;
                 totalIndustries += NBH.p_nbIndustry;
