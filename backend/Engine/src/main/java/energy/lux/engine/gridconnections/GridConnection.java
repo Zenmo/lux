@@ -1472,7 +1472,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
 
         List<I_ProfileAsset> heatProfiles = new ArrayList<>(findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT
                 && profile.getEAType() != OL_EnergyAssetType.PHOTOTHERMAL));
-        // Default controlled flexprofiles are played unshifted, so they are as fixed as the default profiles.        if (f_getExternalAssetManagement(I_FlexProfileManagement.class) instanceof J_FlexProfileManagementDefault) {
+        // Default controlled flexprofiles are played unshifted, so they are as fixed as the default profiles.
+        if (f_getExternalAssetManagement(I_FlexProfileManagement.class) instanceof J_FlexProfileManagementDefault) {
             heatProfiles.addAll(findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
         }
         // -> Need to subtract photo thermal from hot water demand and throw away the remaining pt (?),
