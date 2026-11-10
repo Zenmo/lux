@@ -3,7 +3,6 @@ import { HeatSliderIds, standardControl } from "lux-frontend"
 
 export const demoHeatTab: InputTab = {
     id: "warmte",
-    label: { nl: "Demo Warmte", en: "Demo Heat" },
     pages: [
         {
             label: { nl: "Woningen", en: "Homes" },

@@ -1,5 +1,5 @@
 export { default as App } from "./App.svelte"
-export { control, standardControl } from "./render-options"
+export { presetTab, control, standardControl } from "./render-options"
 export type {
     LuxRenderOptions,
     InputTab,
