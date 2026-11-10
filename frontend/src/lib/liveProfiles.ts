@@ -81,9 +81,9 @@ export const stepsBetween = (
 // ---- what the stream is asked for ---------------------------------------------------------------------------
 
 /**
- * The stream of the selection on screen. A group that stands in the model (an energy hub, a map filter) streams
- * its own live data, which starts with the past week of its connections. A group made only to read its results
- * (a building's connections) is streamed as its connections added up.
+ * The stream of the selection on screen. A group that stands in the model (an energy hub, a map filter, a selected
+ * building) streams its own live data, which starts with the past week of its connections. Connections without a
+ * group of their own (the two of a contract, say) are streamed through a coop the server makes for each read.
  */
 export function liveScopeOf(
     scope: ScopeView | null | undefined,

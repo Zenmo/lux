@@ -152,7 +152,10 @@ sealed interface ResultsScope {
         val id: String?,
         val memberIds: Array<String>,
         val energyHub: Boolean = false,
-        /** The group stands in the model under [id] (an energy hub, a map filter), with its own live data. */
+        /**
+         * The group stands in the model under [id] (an energy hub, a map filter, a selected building), with its own
+         * live data.
+         */
         val held: Boolean = false,
     ) : ResultsScope
 

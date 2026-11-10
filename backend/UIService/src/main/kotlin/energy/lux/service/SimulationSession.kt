@@ -396,11 +396,12 @@ constructor(
     }
 
     /**
-     * A building total over several connections.
+     * The totals of connections this session holds no coop for: the two of a contract, or a building whose own
+     * coop could not be made, for instance because an energy hub holds the model's one coop.
      *
      * Ad-hoc: the coop is built, read and removed inside one [lock] block. Nothing is recomputed, the
      * aggregate only sums accumulators its members already have, and the model is left byte-identical. A
-     * selection the user commits goes through [namedCoopResults] instead.
+     * selection that stands (a committed filter, a selected building) goes through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData = lock.withLock {
         val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
@@ -421,8 +422,8 @@ constructor(
     }
 
     /**
-     * The same totals for a coop this session holds — an energy hub or a committed map filter — named by
-     * its id. Nothing is built and nothing is removed: the selection stands, so its coop stands, and
+     * The same totals for a coop this session holds — an energy hub, a committed map filter or a selected
+     * building — named by its id. Nothing is built and nothing is removed: the selection stands, so its coop stands, and
      * `f_updateActiveAssetsMetaData` has been keeping it current.
      *
      * @throws IllegalArgumentException when this session holds no coop by that id — a selection the
@@ -831,8 +832,9 @@ constructor(
     }
 
     /**
-     * Commit a selection: the previous filter coop comes off and a new one goes on, because a filter whose
-     * selection changed is a different set of connections, not an edited one.
+     * Commit a selection — a map filter's, or the connections of a selected building — so it stands as a coop:
+     * the previous coop comes off and a new one goes on, because a selection that changed is a different set of
+     * connections, not an edited one.
      *
      * The membership check is deliberately not shared with
      * [energy.lux.uiservices.inputs.EnergyHubInputs.configure] — the two refuse for the same reasons today,
