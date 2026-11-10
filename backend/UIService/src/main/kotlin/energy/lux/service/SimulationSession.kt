@@ -466,7 +466,8 @@ constructor(
             kpis = builder.rapidRunResultsKpis(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, members) },
+            // Connection by connection, only those that are switched on: the others take no part in the year.
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, coop.f_getAllActiveChildMemberGridConnections()) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
             netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
