@@ -5,7 +5,7 @@
 // ChartPanel consumes a builder's return via `build: () => option` and calls setOption again on re-render, so
 // switching a chart's mode just re-runs the builder.
 import { cssVar } from "./format.js"
-import { t, tf } from "./i18n/labels.js"
+import { labelText, t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
     CapexMaintenance,
@@ -2846,6 +2846,11 @@ function gcColor(index: number): string {
     return cssVar(`--dv-gc-${(index % GC_SLOTS) + 1}`)
 }
 
+/** A member's name in the language on screen. The server sends it in both. */
+export function memberLabel(member: ProfilesMember): string {
+    return labelText({ nl: member.label, en: member.labelEnglish })
+}
+
 /**
  * Consumption or production of a group over a window, stacked per connection. No band edge: a hairline
  * between jagged quarter-hour bands becomes a bright zigzag that out-shouts the fills. Past ten members the
@@ -2878,7 +2883,7 @@ export function profileMembersOption(
                 const byName = new Map(
                     members.map((member) => [
                         seriesName.member(member.id),
-                        member.label,
+                        memberLabel(member),
                     ]),
                 )
                 const rows = params

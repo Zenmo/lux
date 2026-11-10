@@ -12,6 +12,7 @@
     import { tick, untrack } from "svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import { t, tf } from "../../i18n/labels"
+    import { memberLabel } from "../../charts"
     import {
         defaultSelection,
         downloadProfileWorkbook,
@@ -78,7 +79,7 @@
             )?.members ?? []
         ).map((member) => ({
             id: member.id,
-            label: member.label,
+            label: memberLabel(member),
         })),
     )
     const perMemberRow = $derived<ExportRow | null>(

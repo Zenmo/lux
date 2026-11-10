@@ -59,6 +59,7 @@
         windowBalanceOption,
         profileStackOption,
         profileMembersOption,
+        memberLabel,
         profileSeriesLabel,
         profileSeriesColorVar,
         sankeyOption,
@@ -1202,7 +1203,7 @@
                     // so a row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the
                     // swatch once the ten hues wrap. BOTH panels draw the same members, so both carry the rows.
                     const rows: LegRow[] = profMembers.map((m, i) => ({
-                        label: m.label,
+                        label: memberLabel(m),
                         colorVar: `--dv-gc-${(i % 10) + 1}`,
                         lap: Math.floor(i / 10),
                         toggle: seriesName.member(m.id),

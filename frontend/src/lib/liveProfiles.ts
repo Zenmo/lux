@@ -44,6 +44,7 @@ import {
     type YRange,
 } from "./charts.js"
 import { cssVar } from "./format.js"
+import { labelText } from "./i18n/labels.js"
 import { SIM_TIMEZONE } from "./map/liveClock.svelte.js"
 import type { ScopeView } from "./resultsUi.js"
 
@@ -238,7 +239,7 @@ function bandOf(
             : known.size
         return {
             key: `member:${meta.gridConnectionId}:${meta.direction.name}`,
-            label: meta.name,
+            label: labelText({ nl: meta.name, en: meta.nameEnglish }),
             colorVar: `--dv-gc-${(slot % 10) + 1}`,
             side: sideOf(meta.direction),
         }
