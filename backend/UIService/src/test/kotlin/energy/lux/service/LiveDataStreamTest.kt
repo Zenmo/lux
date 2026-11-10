@@ -212,6 +212,38 @@ class LiveDataStreamTest {
         }
     }
 
+    /** Electricity used by connections the session holds no group for, such as the two of a contract. */
+    private fun connectionsRequest(vararg gridConnectionIds: String) = LiveDataRequest(
+        scope = LiveDataScope.GridConnectionsScope(gridConnectionIds.toList()),
+        carrierSeries = LiveDataRequest.CarrierSeries(
+            directions = setOf(Direction.CONSUMPTION),
+            energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
+        ),
+    )
+
+    @Test
+    fun connectionsWithoutAGroupStreamTheirPastWeekAddedUpAndLeaveTheModelAsItWas() {
+        val model = preparedLiveModel()
+        val session = FakeLiveSession(energyModel = model).also(sessions::add)
+        val bakery = connection(model, "bakery")
+        val garage = connection(model, "garage")
+        listOf(10.0, 12.0, 8.0, 9.0).zip(listOf(3.0, 0.0, 0.0, 0.0)).forEachIndexed { step, (bakery_kW, garage_kW) ->
+            moveClockTo(model, step)
+            log(model, bakery.v_liveData, bakery_kW)
+            log(model, garage.v_liveData, garage_kW)
+        }
+        val coops = model.pop_energyCoops.toList()
+        val actors = model.c_actors.size
+
+        val total = firstEvent(session, connectionsRequest("bakery", "garage"))
+
+        assertEquals(janFirst, total.timeStamp)
+        assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
+        // Read through a coop made for the read, which the model does not keep.
+        assertEquals(coops, model.pop_energyCoops)
+        assertEquals(actors, model.c_actors.size)
+    }
+
     private fun firstEvent(session: SimulationSession, request: LiveDataRequest): LiveDataEvent =
         runBlocking { withTimeout(5.seconds) { session.liveData(request).first() } }
 

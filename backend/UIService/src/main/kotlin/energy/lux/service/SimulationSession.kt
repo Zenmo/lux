@@ -255,8 +255,8 @@ constructor(
     }
 
     /**
-     * What a live-data scope reads in this session's model. A building total has no group in the model, so its
-     * connections are added up here; a held group reads its own live data.
+     * What a live-data scope reads in this session's model. A group the model holds reads its own live data. For
+     * connections it holds no group for, the engine makes a coop for each read, so the coop adds them up here too.
      */
     private fun liveSource(scope: LiveDataScope): LiveSource =
         when (scope) {
@@ -269,8 +269,10 @@ constructor(
             }
             is LiveDataScope.GridConnectionsScope -> {
                 val members = scope.gridConnectionIds.distinct().map { liveGridConnection(it) }
-                require(members.size >= 2) { "a building total needs at least 2 grid connections, got ${members.size}" }
-                LiveSource.OwnLiveData(LiveDataReader.sumOf(members.map { it.v_liveData }), liveMembers(members))
+                require(members.size >= 2) { "a group needs at least 2 grid connections, got ${members.size}" }
+                // Made again on every tick: the model does not hold it, so nothing else keeps it current.
+                val coop = em.f_createReadOnlyEnergyCoop(ArrayList(members), em.p_timeParameters)
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridNodeScope -> {
                 val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == scope.gridNodeId }

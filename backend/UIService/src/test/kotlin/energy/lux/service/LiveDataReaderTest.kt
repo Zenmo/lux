@@ -232,25 +232,6 @@ class LiveDataReaderTest {
     }
 
     @Test
-    fun aBuildingTotalAddsUpItsConnections() {
-        val sum = LiveDataReader.sumOf(listOf(filledModel().v_liveData, filledModel().v_liveData))
-
-        val event = LiveDataReader.read(
-            sum, timeParameters,
-            LiveDataRequest(
-                scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
-                carrierSeries = carrierSeries(directions = setOf(Direction.CONSUMPTION, Direction.NET_LOAD)),
-                assetFlowSeries = assetFlowSeries(categories = setOf(AssetFlowCategory.pvProductionElectric_kW)),
-            ),
-            after = null, from = everything,
-        )!!
-
-        assertEquals(listOf(20.0, 24.0, 16.0, 18.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.CONSUMPTION))
-        assertEquals(listOf(12.0, 16.0, 4.0, 14.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.NET_LOAD))
-        assertEquals(listOf(6.0, 8.0, 0.0, 2.0), valuesOfCategory(event, AssetFlowCategory.pvProductionElectric_kW))
-    }
-
-    @Test
     fun eachConnectionOfAGroupGetsItsOwnElectricity() {
         val bakery = filledModel().v_liveData
         val garage = filledModel().v_liveData
@@ -260,8 +241,9 @@ class LiveDataReaderTest {
         garage.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, garageDemand)
         val members = listOf(LiveMember("A", "Bakkerij", bakery), LiveMember("B", "Garage", garage))
 
+        // The group's own live data only gives the moments; each connection's values come from its own.
         val event = LiveDataReader.read(
-            LiveDataReader.sumOf(listOf(bakery, garage)), timeParameters,
+            filledModel().v_liveData, timeParameters,
             LiveDataRequest(
                 scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
                 carrierSeries = LiveDataRequest.CarrierSeries(setOf(Direction.CONSUMPTION, Direction.NET_LOAD), setOf(EnergyCarrier.ELECTRICITY), perGridConnection = true),

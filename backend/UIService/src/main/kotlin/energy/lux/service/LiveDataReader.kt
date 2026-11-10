@@ -9,14 +9,11 @@ import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveTimeSeries
 import energy.lux.dto.SplitOrSum
 import energy.lux.dto.TimeSeriesMeta
-import energy.lux.engine.dataclasses.J_AssetsMetaData
 import energy.lux.engine.dataclasses.J_LiveData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_DataSetMap
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
-import java.util.EnumSet
-import java.util.TreeMap
 import kotlin.time.Instant
 import kotlin.time.toKotlinDuration
 import kotlin.time.toKotlinInstant
@@ -143,53 +140,6 @@ internal object LiveDataReader {
             timeStep = timeParameters.timeStep.toKotlinDuration(),
             timeSeries = timeSeries,
         )
-    }
-
-    /**
-     * Several connections' live data added up per point, for a selection that has no group of its own in the
-     * model. A carrier or a category counts when any of them has it.
-     */
-    fun sumOf(liveDatas: List<J_LiveData>): J_LiveData {
-        val sum = J_LiveData()
-        sum.activeEnergyCarriers = EnumSet.noneOf(OL_EnergyCarriers::class.java)
-        sum.activeConsumptionEnergyCarriers = EnumSet.noneOf(OL_EnergyCarriers::class.java)
-        sum.activeProductionEnergyCarriers = EnumSet.noneOf(OL_EnergyCarriers::class.java)
-        sum.assetsMetaData = J_AssetsMetaData()
-        for (liveData in liveDatas) {
-            sum.activeEnergyCarriers.addAll(liveData.activeEnergyCarriers)
-            sum.activeConsumptionEnergyCarriers.addAll(liveData.activeConsumptionEnergyCarriers)
-            sum.activeProductionEnergyCarriers.addAll(liveData.activeProductionEnergyCarriers)
-            sum.assetsMetaData.activeAssetFlows.addAll(liveData.assetsMetaData.activeAssetFlows)
-        }
-        sum.data_totalDemand_kW = summed(liveDatas.map { it.data_totalDemand_kW })
-        sum.data_liveElectricityBalance_kW = summed(liveDatas.map { it.data_liveElectricityBalance_kW })
-        for (carrier in sum.activeEnergyCarriers) {
-            sum.dsm_liveDemand_kW.put(carrier, summed(liveDatas.mapNotNull { it.dsm_liveDemand_kW.dataSetOf(carrier) }))
-            sum.dsm_liveSupply_kW.put(carrier, summed(liveDatas.mapNotNull { it.dsm_liveSupply_kW.dataSetOf(carrier) }))
-        }
-        for (category in sum.assetsMetaData.activeAssetFlows) {
-            sum.dsm_liveAssetFlows_kW.put(
-                category,
-                summed(liveDatas.mapNotNull { it.dsm_liveAssetFlows_kW.dataSetOf(category) }),
-            )
-        }
-        return sum
-    }
-
-    private fun <E : Enum<E>> J_DataSetMap<E>.dataSetOf(key: E): DataSet? =
-        if (keySet().contains(key)) get(key) else null
-
-    /** The values of several datasets added up at every time any of them has. */
-    private fun summed(dataSets: List<DataSet>): DataSet {
-        val sumByRunHour = TreeMap<Double, Double>()
-        for (dataSet in dataSets) {
-            for (i in 0 until dataSet.size()) {
-                sumByRunHour.merge(dataSet.getX(i), dataSet.getY(i), Double::plus)
-            }
-        }
-        val sum = DataSet(maxOf(1, sumByRunHour.size))
-        sumByRunHour.forEach { (runHour, value) -> sum.add(runHour, value) }
-        return sum
     }
 
     // Time comparisons run through `instantOfRunHour` per point; that is a ZonedDateTime
