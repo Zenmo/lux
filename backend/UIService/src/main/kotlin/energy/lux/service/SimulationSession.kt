@@ -30,7 +30,6 @@ import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindf
 import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
-import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.maplayers.BuildYearLayer
 import energy.lux.uiservices.maplayers.BuildingTypeLayer
@@ -439,7 +438,7 @@ constructor(
         val scope = ResultsScope.CoopScope(
             id = coopId,
             memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
-            energyHub = isEnergyHubCoop(coop),
+            energyHub = CustomCoop.isEnergyHub(coop),
             held = true,
         )
         resultsOfCoop(scope, coop, members)
@@ -788,7 +787,7 @@ constructor(
         // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
         // way of looking at the model, so it keeps every page.
         val coop = customCoop()
-        val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && isEnergyHubCoop(coop)
+        val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && CustomCoop.isEnergyHub(coop)
         CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, isEnergyHub)
     }
 
@@ -830,23 +829,6 @@ constructor(
         em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
         em.c_actors.remove(coop)
     }
-
-    /**
-     * Is the custom coop an energy hub's, rather than a committed map filter's?
-     *
-     * A hub takes the loader's `EnergyHub *` solar, wind and battery connections into its coop. A filter
-     * holds only what the user selected, so it never has them. That is the difference, and it is read off
-     * the coop rather than remembered.
-     *
-     * It matters because only a hub shortens the slider rail. A filter is a way of looking at the model, so
-     * it keeps every page.
-     */
-    private fun isEnergyHubCoop(coop: EnergyCoop): Boolean =
-        coop.f_getMemberGridConnectionsCollectionPointer().any {
-            it.p_gridConnectionID == GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID
-                || it.p_gridConnectionID == GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID
-                || it.p_gridConnectionID == GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID
-        }
 
     /**
      * Commit a selection: the previous filter coop comes off and a new one goes on, because a filter whose
@@ -923,7 +905,7 @@ constructor(
 
     private fun energyHubState(): EnergyHubState {
         val coop = customCoop() ?: return EnergyHubState()
-        if (!isEnergyHubCoop(coop)) {
+        if (!CustomCoop.isEnergyHub(coop)) {
             return EnergyHubState()   // the custom coop belongs to a map filter, not to a hub
         }
         return EnergyHubState(coopId = coop.p_uid)
