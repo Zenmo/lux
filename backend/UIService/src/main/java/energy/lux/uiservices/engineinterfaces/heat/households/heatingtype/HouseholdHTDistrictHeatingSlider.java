@@ -1,7 +1,6 @@
 package energy.lux.uiservices.engineinterfaces.heat.households.heatingtype;
 
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
@@ -24,7 +23,7 @@ public class HouseholdHTDistrictHeatingSlider implements I_InputDefImplementatio
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING,
+                "household_ht_district_heating",
                 "Woningen op warmtenet (HT)",
                 "Homes on heat network (HT)",
                 "wm_households",

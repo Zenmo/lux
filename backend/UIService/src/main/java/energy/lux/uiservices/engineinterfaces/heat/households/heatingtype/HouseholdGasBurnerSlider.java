@@ -1,7 +1,6 @@
 package energy.lux.uiservices.engineinterfaces.heat.households.heatingtype;
 
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
@@ -26,7 +25,7 @@ public class HouseholdGasBurnerSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT,
+                "household_gas_burner_pct",
                 "Woningen met gasketel",
                 "Homes with gas boiler",
                 "wm_households",

@@ -4,7 +4,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.energyassets.J_EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCPublicCharger;
-import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -34,7 +33,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                MobilitySliderIds.HOUSEHOLD_PUBLIC_CHARGERS_PCT,
+                "household_public_chargers_pct",
                 "Actieve laadpalen in gebied",
                 "Active charging points in area",
                 "mob_households2",

@@ -3,7 +3,6 @@ package energy.lux.uiservices.engineinterfaces.mobility.households;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.energyassets.J_EAEV;
 import energy.lux.engine.gridconnections.GCHouse;
-import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -28,7 +27,7 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                MobilitySliderIds.HOUSEHOLD_V2G_PRIVATE_ACTIVE,
+                "household_v2g_private_active",
                 "Activeer V2G",
                 "Activate V2G",
                 "mob_households1",

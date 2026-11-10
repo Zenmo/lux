@@ -2,7 +2,6 @@ package energy.lux.uiservices.engineinterfaces.mobility.companies;
 
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
-import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -31,7 +30,7 @@ public class CompanyPetroleumVanSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                MobilitySliderIds.COMPANY_VANS_PETROLEUM_PCT,
+                "company_vans_petroleum_pct",
                 "Busjes - Fossiele brandstof",
                 "Vans - Fossil fuel",
                 "mob_companies2",

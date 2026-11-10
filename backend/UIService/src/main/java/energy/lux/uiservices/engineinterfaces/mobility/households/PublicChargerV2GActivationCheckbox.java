@@ -1,7 +1,6 @@
 package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.gridconnections.GCPublicCharger;
-import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -27,7 +26,7 @@ public class PublicChargerV2GActivationCheckbox implements I_InputDefImplementat
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                MobilitySliderIds.HOUSEHOLD_V2G_CHARGERS_ACTIVE,
+                "household_v2g_chargers_active",
                 "Activeer V2G",
                 "Activate V2G",
                 "mob_households2",
