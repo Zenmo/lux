@@ -265,10 +265,10 @@ constructor(
             is LiveDataScope.CoopScope -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
                     ?: throw LiveScopeNotFoundException("unknown coop: ${scope.coopId}")
-                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllChildMemberGridConnections()))
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridConnectionsScope -> {
-                val members = scope.gridConnectionIds.distinct().map { liveGroupMember(it) }
+                val members = scope.gridConnectionIds.distinct().map { liveGridConnection(it) }
                 require(members.size >= 2) { "a building total needs at least 2 grid connections, got ${members.size}" }
                 LiveSource.OwnLiveData(LiveDataReader.sumOf(members.map { it.v_liveData }), liveMembers(members))
             }
@@ -281,16 +281,6 @@ constructor(
 
     private fun liveGridConnection(gridConnectionId: String): GridConnection =
         em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
-            ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
-
-    /**
-     * A connection of a group, also one that is switched off. An energy hub keeps its own solar, wind and battery
-     * connections in its group, switched off while their sliders stand at zero. A switched-off connection adds no
-     * new points, so it adds nothing to the group while it is off.
-     */
-    private fun liveGroupMember(gridConnectionId: String): GridConnection =
-        em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
-            ?: em.c_pausedGridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
 
     /** The connections of a group, each named by its display name, with its id added when two share a name. */
@@ -448,6 +438,7 @@ constructor(
             id = coopId,
             memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
             energyHub = isEnergyHubCoop(coop),
+            held = true,
         )
         resultsOfCoop(scope, coop, members)
     }

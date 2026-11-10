@@ -81,9 +81,9 @@ export const stepsBetween = (
 // ---- what the stream is asked for ---------------------------------------------------------------------------
 
 /**
- * The stream of the selection on screen. A group is streamed as its connections added up, whatever made it
- * (a building, an energy hub, a map filter): the results do not say which, and the sum has a full week of
- * history at once, also for a group made a minute ago.
+ * The stream of the selection on screen. A group that stands in the model (an energy hub, a map filter) streams
+ * its own live data, which starts with the past week of its connections. A group made only to read its results
+ * (a building's connections) is streamed as its connections added up.
  */
 export function liveScopeOf(
     scope: ScopeView | null | undefined,
@@ -98,6 +98,9 @@ export function liveScopeOf(
         case "node":
             return scope?.id ? new LiveDataScope.GridNodeScope(scope.id) : null
         case "coop":
+            if (scope?.held && scope.id) {
+                return new LiveDataScope.CoopScope(scope.id)
+            }
             return (scope?.memberIds?.length ?? 0) >= 2
                 ? createGridConnectionsLiveScope([...(scope?.memberIds ?? [])])
                 : null

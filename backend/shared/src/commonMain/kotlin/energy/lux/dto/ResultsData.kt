@@ -142,10 +142,19 @@ sealed interface ResultsScope {
     @SerialName(GC)
     data class ConnectionScope(val id: String, val name: String? = null, val largeConnection: Boolean? = null) : ResultsScope
 
-    /** A building total: the building (pand) id it was built over, and the connections the engine aggregated. */
+    /**
+     * A group of connections and the connections in it. For a building total, [id] is the building (pand) id it was
+     * built over.
+     */
     @Serializable
     @SerialName(COOP)
-    data class CoopScope(val id: String?, val memberIds: Array<String>, val energyHub: Boolean = false) : ResultsScope
+    data class CoopScope(
+        val id: String?,
+        val memberIds: Array<String>,
+        val energyHub: Boolean = false,
+        /** The group stands in the model under [id] (an energy hub, a map filter), with its own live data. */
+        val held: Boolean = false,
+    ) : ResultsScope
 
     /**
      * One transformer/station.

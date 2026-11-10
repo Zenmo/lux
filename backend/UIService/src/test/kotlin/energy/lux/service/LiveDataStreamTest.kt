@@ -1,6 +1,5 @@
 package energy.lux.service
 
-import com.anylogic.engine.analysis.DataSet
 import energy.lux.dto.Direction
 import energy.lux.dto.EnergyCarrier
 import energy.lux.dto.LiveDataEvent
@@ -8,15 +7,19 @@ import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.SplitOrSum
 import energy.lux.dto.LiveDataScope
 import energy.lux.dto.TimeSeriesMeta
+import energy.lux.engine.EnergyModel
+import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_LiveData
+import energy.lux.engine.dataclasses.J_TimeVariables
+import energy.lux.engine.datastructures.J_FlowsMap
+import energy.lux.engine.datastructures.J_ValueMap
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
+import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import java.util.Collections
-import java.util.EnumSet
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
@@ -125,119 +128,131 @@ class LiveDataStreamTest {
         }
     }
 
-    /** A group as the results name it: a connection that runs, and one that is switched off. */
-    private val groupRequest = LiveDataRequest(
-        scope = LiveDataScope.GridConnectionsScope(listOf("A", "S")),
+    /** Electricity used by a group the session holds, as one total or connection by connection. */
+    private fun coopRequest(coopId: String, perConnection: Boolean = false) = LiveDataRequest(
+        scope = LiveDataScope.CoopScope(coopId),
         carrierSeries = LiveDataRequest.CarrierSeries(
             directions = setOf(Direction.CONSUMPTION),
             energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
+            perGridConnection = perConnection,
         ),
     )
 
     @Test
-    fun aGroupReadsItsSwitchedOffConnectionsToo() {
-        val energyModel = preparedLiveModel()
-        val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
-        // Like an energy hub: a company that runs, and the hub's own battery, which ran for a moment and was then
-        // switched off. Added after the session is made, because making it stores the model as it is then.
-        energyModel.c_gridConnections.add(connection("A", 10.0, 12.0, 8.0, 9.0))
-        energyModel.c_pausedGridConnections.add(connection("S", 3.0).apply { v_isActive = false })
+    fun aGroupMadeAMomentAgoStreamsItsConnectionsPastWeekAtOnce() {
+        val model = preparedLiveModel()
+        val session = FakeLiveSession(energyModel = model).also(sessions::add)
+        // Made after the session, because making it stores the model as it is then.
+        val bakery = connection(model, "bakery")
+        val garage = connection(model, "garage")
+        listOf(10.0, 12.0, 8.0, 9.0).zip(listOf(3.0, 0.0, 0.0, 0.0)).forEachIndexed { step, (bakery_kW, garage_kW) ->
+            moveClockTo(model, step)
+            log(model, bakery.v_liveData, bakery_kW)
+            log(model, garage.v_liveData, garage_kW)
+        }
 
-        val total = firstEvent(session, groupRequest)
-        val perConnection = firstEvent(
-            session,
-            groupRequest.copy(carrierSeries = groupRequest.carrierSeries!!.copy(perGridConnection = true)),
-        )
+        val coop = group(model, bakery, garage)
+        val total = firstEvent(session, coopRequest(coop.p_uid))
 
-        // What the battery did while it ran still counts for the group.
+        // The whole past week at once, read from the group's own live data.
+        assertEquals(janFirst, total.timeStamp)
         assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
-        // Every connection of the group is listed, as on the weeks of the year results.
-        assertEquals(
-            listOf("A", "S"),
-            perConnection.timeSeries.map { (it.meta as TimeSeriesMeta.GridConnectionMeta).gridConnectionId },
-        )
-        assertEquals(listOf(3.0, 0.0, 0.0, 0.0), perConnection.timeSeries[1].values_kW)
     }
 
     @Test
-    fun aSwitchedOffConnectionDoesNotStickOutBeforeTheOthers() {
-        val energyModel = preparedLiveModel()
-        val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
-        // The running company has already let go of its oldest point; the switched-off battery stopped moving on
-        // and still holds it.
-        energyModel.c_gridConnections.add(connection("A", 10.0, 12.0, 8.0, 9.0, fromRunHour = 0.25))
-        energyModel.c_pausedGridConnections.add(connection("S", 5.0, 3.0).apply { v_isActive = false })
+    fun connectionByConnectionAGroupListsOnlyItsSwitchedOnConnections() {
+        val model = preparedLiveModel()
+        val session = FakeLiveSession(energyModel = model).also(sessions::add)
+        val bakery = connection(model, "bakery")
+        // Like an energy hub's own battery while its slider stands at zero: in the group, but switched off.
+        val battery = connection(model, "battery")
+        switchOff(model, battery)
+        log(model, bakery.v_liveData, 10.0)
 
-        val total = firstEvent(session, groupRequest)
+        val coop = group(model, bakery, battery)
+        val perConnection = firstEvent(session, coopRequest(coop.p_uid, perConnection = true))
 
-        // The week starts where the running company's starts, not with a point that holds the battery alone.
-        assertEquals(janFirst + 15.minutes, total.timeStamp)
-        assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
+        assertEquals(
+            listOf("bakery"),
+            perConnection.timeSeries.map { (it.meta as TimeSeriesMeta.GridConnectionMeta).gridConnectionId },
+        )
     }
 
     @Test
     fun aGroupKeepsStreamingWhenOneOfItsConnectionsIsSwitchedOff() {
-        val energyModel = preparedLiveModel()
-        val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
-        val running = connection("A", 10.0, 12.0)
-        val battery = connection("S", 0.0)
-        energyModel.c_gridConnections.addAll(listOf(running, battery))
+        val model = preparedLiveModel()
+        val session = FakeLiveSession(energyModel = model).also(sessions::add)
+        val bakery = connection(model, "bakery")
+        val battery = connection(model, "battery")
+        log(model, bakery.v_liveData, 10.0)
+        log(model, battery.v_liveData, 2.0)
+        val coop = group(model, bakery, battery)
         val events = Collections.synchronizedList(ArrayList<LiveDataEvent>())
-        val collecting = background.launch { session.liveData(groupRequest).collect { events.add(it) } }
+        val collecting = background.launch { session.liveData(coopRequest(coop.p_uid)).collect { events.add(it) } }
         awaitUntil { events.size == 1 }
 
-        // The slider goes back to zero: the connection is switched off. The stream looks the group up again on
-        // the next tick.
-        energyModel.c_gridConnections.remove(battery)
-        energyModel.c_pausedGridConnections.add(battery)
-        battery.v_isActive = false
-        addPoint(running, 0.5, 14.0)
+        // The battery's slider goes back to zero, and the group writes down its next moment without it.
+        switchOff(model, battery)
+        moveClockTo(model, 1)
+        log(model, coop.v_liveData, 11.0)
         session.liveSimulation.tickOnce()
 
         awaitUntil { events.size == 2 }
-        assertEquals(listOf(14.0), events[1].timeSeries.single().values_kW)
+        assertEquals(listOf(12.0), events[0].timeSeries.single().values_kW)
+        assertEquals(listOf(11.0), events[1].timeSeries.single().values_kW)
         runBlocking { collecting.cancelAndJoin() }
     }
 
     @Test
-    fun aGroupWithAnUnknownConnectionIsNotFound() {
-        val energyModel = preparedLiveModel()
-        val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
-        energyModel.c_gridConnections.add(connection("A", 10.0))
+    fun anUnknownGroupIsNotFound() {
+        val session = FakeLiveSession(energyModel = preparedLiveModel()).also(sessions::add)
 
         assertThrows(LiveScopeNotFoundException::class.java) {
-            session.liveData(groupRequest.copy(scope = LiveDataScope.GridConnectionsScope(listOf("A", "nope"))))
+            session.liveData(coopRequest("nope"))
         }
     }
 
     private fun firstEvent(session: SimulationSession, request: LiveDataRequest): LiveDataEvent =
         runBlocking { withTimeout(5.seconds) { session.liveData(request).first() } }
 
-    /**
-     * A connection with live data the way the engine starts every connection's: electricity on both sides. One
-     * point per quarter hour from [fromRunHour] on, with [demand_kW] used and nothing produced.
-     */
-    private fun connection(id: String, vararg demand_kW: Double, fromRunHour: Double = 0.0): GCUtility =
+    /** A connection made the way the engine makes one, at the model's current moment, with its week filled up to now. */
+    private fun connection(model: EnergyModel, id: String): GCUtility =
         GCUtility().apply {
+            energyModel = model
             p_gridConnectionID = id
-            v_liveData = J_LiveData().also {
-                it.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
-                it.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
-                it.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
-                it.assetsMetaData = v_liveAssetsMetaData
-                it.connectionMetaData = v_liveConnectionMetaData
-                it.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
-                it.dsm_liveSupply_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
-            }
-            demand_kW.forEachIndexed { i, kW -> addPoint(this, fromRunHour + i * 0.25, kW) }
+            onCreate()
+            v_liveData.createNewLiveDataSets(model.p_timeParameters, model.p_timeVariables)
         }
 
-    private fun addPoint(gridConnection: GridConnection, runHour: Double, demand_kW: Double) {
-        val liveData = gridConnection.v_liveData
-        liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY).add(runHour, demand_kW)
-        liveData.dsm_liveSupply_kW.get(OL_EnergyCarriers.ELECTRICITY).add(runHour, 0.0)
-        liveData.data_totalDemand_kW.add(runHour, demand_kW)
-        liveData.data_liveElectricityBalance_kW.add(runHour, demand_kW)
+    /** A group of [members] made the way the session makes one for an energy hub or a map filter. */
+    private fun group(model: EnergyModel, vararg members: GridConnection): EnergyCoop =
+        model.f_addEnergyCoop(arrayListOf(*members), model.p_timeParameters, "group")
+
+    private fun moveClockTo(model: EnergyModel, step: Int) {
+        model.p_timeVariables = J_TimeVariables(step, model.p_timeParameters)
+    }
+
+    /** What [liveData] writes down at the model's current moment: [demand_kW] of electricity used. */
+    private fun log(model: EnergyModel, liveData: J_LiveData, demand_kW: Double) {
+        val demand = J_FlowsMap().addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW)
+        liveData.addTimeStep(
+            model.p_timeVariables.anyLogicTime_h,
+            demand,
+            demand,
+            J_FlowsMap(),
+            J_ValueMap(OL_AssetFlowCategories::class.java),
+            0.0,
+            demand_kW,
+            0.0,
+            0.0,
+            0.0,
+        )
+    }
+
+    private fun switchOff(model: EnergyModel, gridConnection: GridConnection) {
+        gridConnection.v_isActive = false
+        model.c_gridConnections.remove(gridConnection)
+        model.c_pausedGridConnections.add(gridConnection)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {
