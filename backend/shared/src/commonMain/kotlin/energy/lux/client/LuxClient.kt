@@ -512,8 +512,9 @@ abstract class LuxClient<T : AssetDataResult>(
     suspend fun configureFilterCoop(dataset: String, memberIds: Array<String>): FilterCoopState =
         postFilterCoop(dataset, FilterCoopRequest(action = "configure", ids = memberIds.toList()))
 
-    suspend fun clearFilterCoop(dataset: String): FilterCoopState =
-        postFilterCoop(dataset, FilterCoopRequest(action = "clear"))
+    /** With [coopId], only that coop is removed, and only if it still stands. */
+    suspend fun clearFilterCoop(dataset: String, coopId: String? = null): FilterCoopState =
+        postFilterCoop(dataset, FilterCoopRequest(action = "clear", coopId = coopId))
 
     private suspend fun postFilterCoop(dataset: String, body: FilterCoopRequest): FilterCoopState {
         val response = http.request("$baseUrl/filter-coop") {

@@ -876,9 +876,15 @@ constructor(
      * Selection dropped: the coop goes with it, so held coops cannot pile up — every one left standing is
      * one each later `f_updateActiveAssetsMetaData` keeps refreshing. A coop is a scope, not a container,
      * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
+     *
+     * With [coopId], only that coop goes, and only while it still stands: a clear that arrives after something
+     * else took the model's one coop (an energy hub, another selection) leaves that one alone.
      */
-    open fun clearFilterCoop(): Unit = lock.withLock {
-        removeCustomCoop()
+    @JvmOverloads
+    open fun clearFilterCoop(coopId: String? = null): Unit = lock.withLock {
+        if (coopId == null || customCoop()?.p_uid == coopId) {
+            removeCustomCoop()
+        }
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */

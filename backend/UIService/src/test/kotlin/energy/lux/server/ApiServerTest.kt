@@ -155,6 +155,18 @@ class ApiServerTest {
         assertEquals(OK, response.status)
     }
 
+    /** A clear can name the coop it is meant for, and is just as quiet when that coop does not stand. */
+    @Test
+    fun clearingANamedFilterCoopThatIsNotThereIsFine() {
+        val handler = createHandler(testSessionService(EnergyModel()))
+
+        val response = handler(
+            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear","coopId":"gone"}""")
+        )
+
+        assertEquals(OK, response.status)
+    }
+
     /**
      * The node scope, and the fields only it puts on the wire: the node's type, its carrier and what lies
      * below it. The results column locks its carrier cell to the carrier, and the map lights up what lies
