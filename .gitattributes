@@ -4,3 +4,4 @@
 # rewrite files under other sessions' feet.
 *.sh text eol=lf
 .githooks/* text eol=lf
+gradlew text eol=lf

@@ -122,6 +122,7 @@ tasks.register<JavaExec>("runCatalogServer") {
     workingDir = repoRoot
     group = "application"
     mainClass.set("energy.lux.LUX_Demo_Model.RunCatalogServer")
+    maxHeapSize = "6g"
     classpath = sourceSets["main"].runtimeClasspath
     standardInput = System.`in`
 }
