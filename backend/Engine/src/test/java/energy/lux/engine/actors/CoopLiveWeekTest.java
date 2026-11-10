@@ -1,6 +1,7 @@
 package energy.lux.engine.actors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.anylogic.engine.analysis.DataSet;
 import energy.lux.engine.EnergyModel;
@@ -22,6 +23,10 @@ import org.junit.jupiter.api.Test;
  * per moment. So its own live data can be shown at once, also for a group made a minute ago.
  */
 class CoopLiveWeekTest {
+    /** The five moments, and the bakery plus the garage at each of them. */
+    private static final List<Double> FIVE_MOMENTS = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
+    private static final List<Double> BAKERY_PLUS_GARAGE = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
+
     private final J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
     private final EnergyModel energyModel = new EnergyModel();
     private GridConnection bakery;
@@ -64,14 +69,12 @@ class CoopLiveWeekTest {
         coop.f_addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
 
         // The bakery plus the garage at every moment, each moment once. The switched-off battery does not count.
-        List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
-        List<Double> sums = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
         List<Double> nothing = List.of(0.0, 0.0, 0.0, 0.0, 0.0);
-        assertPoints(times, sums, coop.v_liveData.data_totalDemand_kW);
-        assertPoints(times, nothing, coop.v_liveData.data_totalSupply_kW);
-        assertPoints(times, sums, coop.v_liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY));
-        assertPoints(times, sums, coop.v_liveData.data_liveElectricityBalance_kW);
-        assertPoints(times, nothing, coop.v_liveData.data_batterySOC_fr);
+        assertPoints(FIVE_MOMENTS, BAKERY_PLUS_GARAGE, coop.v_liveData.data_totalDemand_kW);
+        assertPoints(FIVE_MOMENTS, nothing, coop.v_liveData.data_totalSupply_kW);
+        assertPoints(FIVE_MOMENTS, BAKERY_PLUS_GARAGE, coop.v_liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        assertPoints(FIVE_MOMENTS, BAKERY_PLUS_GARAGE, coop.v_liveData.data_liveElectricityBalance_kW);
+        assertPoints(FIVE_MOMENTS, nothing, coop.v_liveData.data_batterySOC_fr);
     }
 
     @Test
@@ -80,6 +83,26 @@ class CoopLiveWeekTest {
         coop.f_addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
 
         assertEquals(List.of(bakery, garage), coop.f_getAllActiveChildMemberGridConnections());
+    }
+
+    @Test
+    void aCoopMadeToReadOnceHasTheSameWeekAndLeavesTheModelAsItWas() {
+        List<EnergyCoop> coops = new ArrayList<>(energyModel.pop_energyCoops);
+        int actors = energyModel.c_actors.size();
+
+        EnergyCoop coop = energyModel.f_createReadOnlyEnergyCoop(
+                new ArrayList<>(List.of(bakery, battery, garage)), timeParameters);
+
+        // The week a group in the model starts with: the switched-on connections, added up per moment.
+        assertPoints(FIVE_MOMENTS, BAKERY_PLUS_GARAGE, coop.v_liveData.data_totalDemand_kW);
+        assertPoints(FIVE_MOMENTS, BAKERY_PLUS_GARAGE, coop.v_liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        assertEquals(List.of(bakery, garage), coop.f_getAllActiveChildMemberGridConnections());
+        // But the model holds no new group, and no connection belongs to one.
+        assertEquals(coops, energyModel.pop_energyCoops);
+        assertEquals(actors, energyModel.c_actors.size());
+        for (GridConnection connection : List.of(bakery, battery, garage)) {
+            assertTrue(connection.c_parentCoops.isEmpty(), connection.p_gridConnectionID);
+        }
     }
 
     private void moveClockTo(int step) {
