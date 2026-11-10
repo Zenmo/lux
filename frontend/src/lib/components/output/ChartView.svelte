@@ -2111,11 +2111,6 @@
                     {t("rc.prof.split.toggle")}
                 </span>
             </label>
-            {#if splitOn && profMembers.length > 10}
-                <p class="rc-split__note">
-                    {t("rc.prof.split.repeatNote")}
-                </p>
-            {/if}
         {/if}
 
         <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
@@ -3079,11 +3074,6 @@
     .rc-split__lbl {
         font-size: var(--lux-text-xs);
         color: var(--lux-text);
-    }
-    .rc-split__note {
-        margin: -4px 0 8px;
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
     }
     /* Used directly by the totals bars' own inline legend below (ChartLegend.svelte owns the per-chart
      legend styling — .rc-legend, the --btn/--off modifiers, the mark variants).

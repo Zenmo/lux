@@ -5125,10 +5125,6 @@ export const LABELS = {
         nl: "Kwartierwaarden over het hele jaar. Versleep de tijdbalk om in te zoomen; hoe smaller de selectie, hoe fijner de grafiek tekent.",
         en: "Quarter-hour values across the whole year. Drag the time bar to zoom in; the narrower the selection, the finer the chart draws.",
     },
-    "rc.prof.split.repeatNote": {
-        nl: "Meer dan tien aansluitingen: de kleuren herhalen zich. De legenda houdt ze uit elkaar met de naam en een arcering op de herhaalde vlakjes.",
-        en: "More than ten connections: the colours repeat. The legend keeps them apart by name and by a hatch on the repeated swatches.",
-    },
     "rc.legend.show": {
         nl: "Tonen in de grafiek",
         en: "Show in the chart",
