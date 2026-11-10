@@ -50,6 +50,19 @@
     const data = $derived<ResultsView>(results.scopedResults!)
     const ctx = $derived(results.barContext!)
     const panelBusy = $derived(busy || results.resultsPending)
+    /**
+     * The connections that take part in the run, read off the area's own list of connections. Null while that
+     * list is empty: an empty list says nothing about which connections are switched on.
+     */
+    const activeIds = $derived<ReadonlySet<string> | null>(
+        results.resultsReady
+            ? new Set(
+                  [...results.gcRows.values()]
+                      .filter((row) => row.active)
+                      .map((row) => row.id),
+              )
+            : null,
+    )
 
     // ---- the scope this column is describing ---------------------------------------------------------------
     const scopeKind = $derived<string>(data.scope?.kind ?? "model")
@@ -180,6 +193,7 @@
             {scenarioName}
             {dataset}
             {reflow}
+            {activeIds}
             fit="dock"
             outerEl={rootEl}
             onlegend={(rows) => (legendRows = rows)}

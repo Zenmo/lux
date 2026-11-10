@@ -49,7 +49,7 @@
      *   - variant             — visual only:
      *       'boxed'  (default) — house-corner card, teal-fill active. Every non-header call site.
      *       'light'            — header's 2D/3D, Kaart/Foto: active segment is white instead of teal-filled.
-     *       'ghost'            — header's dataset icons: no track, each option is its own icon button.
+     *       'ghost'            — header's dataset picker: no track, each option is its own button.
      */
 
     import type { Snippet } from "svelte"
@@ -288,6 +288,7 @@
                 class="seg__btn"
                 class:is-active={on}
                 class:seg__btn--off={opt.disabled}
+                class:seg__btn--icon={opt.hideLabel}
                 onclick={() => pick(opt)}
             >
                 {#if opt.disabled}<span class="seg__glyph" aria-hidden="true">
@@ -471,7 +472,8 @@
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
     }
 
-    /* 'ghost' — header's dataset icons: no track, each option is its own icon button. */
+    /* 'ghost' — header's dataset picker: no track, each option is its own button. A button that shows its name
+     is as wide as the name; one with only an icon is a square. */
     .seg--ghost {
         padding: 0;
         gap: var(--lux-space-1);
@@ -480,10 +482,14 @@
         border-radius: 0;
     }
     .seg--ghost .seg__btn {
-        width: 32px;
+        min-width: 32px;
         height: 32px;
-        padding: 0;
+        padding: 0 10px;
         border-radius: var(--lux-radius-sm);
+    }
+    .seg--ghost .seg__btn--icon {
+        width: 32px;
+        padding: 0;
     }
     .seg--ghost .seg__btn:hover:not(.is-active):not(:disabled) {
         background: var(--lux-surface-2);

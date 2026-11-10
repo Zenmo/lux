@@ -165,6 +165,7 @@
         fit = "dock",
         outerEl = undefined,
         reflow = 0,
+        activeIds = null,
         onlegend = undefined,
     }: {
         data: ResultsView
@@ -183,6 +184,12 @@
         outerEl?: HTMLElement | undefined
         /** Bumped by the parent when something ABOVE this card changed height, so the fit runs again. */
         reflow?: number
+        /**
+         * The connections that take part in the run. A connection that is switched off is not in it, such as an
+         * energy hub's own solar field while its slider is at zero. Null when unknown: then every connection of a
+         * group counts.
+         */
+        activeIds?: ReadonlySet<string> | null
         /** The legend rows of the picture on screen, handed up for the bar's search index. */
         onlegend?:
             | ((
@@ -401,13 +408,26 @@
     // own parts of the group's electricity, which the server cuts out of the same window, so the stack and the
     // total always describe the same stretch of the year.
     let splitByGc = $state(false)
+    /** The most connections the switch is offered for. With more, the bands get too thin to read. */
+    const SPLIT_MAX_CONNECTIONS = 6
+    /**
+     * How many connections of the group count toward that limit: the ones that take part in the run. An energy
+     * hub's own solar field, wind farm and battery count once their slider is raised.
+     */
+    const splitCount = $derived(
+        (data.scope?.memberIds ?? []).filter((id) => activeIds?.has(id) ?? true)
+            .length,
+    )
+    const splitFits = $derived(splitCount <= SPLIT_MAX_CONNECTIONS)
     /**
      * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate with
-     * extra words. NOT on the year panels: those already stack by device, and stacking a stack has no reading.
-     * Electricity only: the members' parts are their electricity.
+     * extra words. More than the limit above and it is not offered either. NOT on the year panels: those already
+     * stack by device, and stacking a stack has no reading. Electricity only: the members' parts are their
+     * electricity.
      */
     const canSplitGc = $derived(
         (profWindow?.members.length ?? 0) > 1
+            && splitFits
             && sel.carrier === "ELECTRICITY"
             && !profStackGap
             && !profYearPanels
@@ -416,11 +436,13 @@
     )
     const profMembers = $derived(profWindow?.members ?? [])
     const splitOn = $derived(canSplitGc && splitByGc)
-    // Live streams a group's connections apart on request, on both pages, for electricity only.
+    // Live streams a group's connections apart on request, on both pages, for electricity only, under the same
+    // limit.
     const liveCanSplit = $derived(
         liveProfile
             && (sel.carrier ?? "ELECTRICITY") === "ELECTRICITY"
-            && (data.scope?.memberIds?.length ?? 0) > 1,
+            && (data.scope?.memberIds?.length ?? 0) > 1
+            && splitFits,
     )
     const liveSplit = $derived(liveCanSplit && splitByGc)
     /**
@@ -2089,11 +2111,6 @@
                     {t("rc.prof.split.toggle")}
                 </span>
             </label>
-            {#if splitOn && profMembers.length > 10}
-                <p class="rc-split__note">
-                    {t("rc.prof.split.repeatNote")}
-                </p>
-            {/if}
         {/if}
 
         <!-- THE READING TOOLS, ON THE FIRST GRAPH'S OWN TITLE LINE.
@@ -3057,11 +3074,6 @@
     .rc-split__lbl {
         font-size: var(--lux-text-xs);
         color: var(--lux-text);
-    }
-    .rc-split__note {
-        margin: -4px 0 8px;
-        font-size: var(--lux-text-xs);
-        color: var(--lux-text-faint);
     }
     /* Used directly by the totals bars' own inline legend below (ChartLegend.svelte owns the per-chart
      legend styling — .rc-legend, the --btn/--off modifiers, the mark variants).
