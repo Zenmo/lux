@@ -57,13 +57,16 @@
          remaining space, however many logos on the right (LUX on the left is fixed either way). They are
          marked `spacer` because the fit measurement must count their gap but never their width. -->
     <div data-headbar="spacer" aria-hidden="true"></div>
-    <SegmentedControl
-        options={datasets}
-        bind:value={dataset}
-        ariaLabel={t("app.aria.dataset")}
-        variant="ghost"
-    />
-    <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
+    <!-- The model picker, only when there is more than one model to pick from. -->
+    {#if datasets.length > 1}
+        <SegmentedControl
+            options={datasets}
+            bind:value={dataset}
+            ariaLabel={t("app.aria.dataset")}
+            variant="ghost"
+        />
+        <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
+    {/if}
 
     <SegmentedControl
         options={dims}
