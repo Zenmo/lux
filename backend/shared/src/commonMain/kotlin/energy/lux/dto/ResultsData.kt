@@ -369,7 +369,10 @@ sealed interface ProfilesSeries {
 @Serializable
 data class ProfilesMember(
     val id: String = "",
+    /** Its name in Dutch. */
     val label: String = "",
+    /** Its name in English. Most names are the same in both languages. */
+    val labelEnglish: String = "",
     val consumption_kW: Array<Double> = emptyArray(),
     val production_kW: Array<Double> = emptyArray(),
 )

@@ -15,6 +15,7 @@ import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.J_DataSetMap
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
+import energy.lux.uiservices.charts.GroupMembers
 import java.util.EnumSet
 import java.util.TreeMap
 import kotlin.time.Instant
@@ -31,8 +32,8 @@ internal sealed interface LiveSource {
     class GridNodeLoad(val load_kW: DataSet, val carrier: EnergyCarrier) : LiveSource
 }
 
-/** One connection of a group, with the name the stream gives it. */
-internal class LiveMember(val gridConnectionId: String, val name: String, val liveData: J_LiveData)
+/** One connection of a group, with the name the stream gives it in Dutch and in English. */
+internal class LiveMember(val gridConnectionId: String, val name: GroupMembers.Name, val liveData: J_LiveData)
 
 /**
  * Builds [LiveDataEvent]s from one `J_LiveData`.
@@ -245,7 +246,9 @@ internal object LiveDataReader {
         if (carrierRequest.perGridConnection) {
             members.flatMap { member ->
                 carrierSeriesOf(member.liveData, carrierRequest, runHours, dataSetCache, timeParameters) { direction, carriers ->
-                    TimeSeriesMeta.GridConnectionMeta(member.gridConnectionId, member.name, direction, carriers)
+                    TimeSeriesMeta.GridConnectionMeta(
+                        member.gridConnectionId, member.name.dutch, member.name.english, direction, carriers,
+                    )
                 }
             }
         } else {

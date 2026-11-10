@@ -78,12 +78,13 @@ sealed interface TimeSeriesMeta {
         val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
     }
 
-    /** One connection of a group: its own flow of [energyCarriers] in [direction]. */
+    /** One connection of a group: its own flow of [energyCarriers] in [direction], under its name in Dutch and in English. */
     @Serializable
     @SerialName("gridConnection")
     data class GridConnectionMeta(
         val gridConnectionId: String,
         val name: String,
+        val nameEnglish: String,
         val direction: Direction,
         val energyCarriers: List<EnergyCarrier>,
     ) : TimeSeriesMeta {

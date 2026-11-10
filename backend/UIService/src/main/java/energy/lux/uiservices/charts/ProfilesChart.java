@@ -21,9 +21,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.utils.LUXMath;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The numbers of the profile charts: what is used and what is produced over time, per device or per carrier,
@@ -46,7 +44,8 @@ public final class ProfilesChart {
     }
 
     /**
-     * The profiles of the area, a connection or a group. [members] is empty unless this is a group.
+     * The profiles of the area, a connection or a group. [members] is empty unless this is a group; then each
+     * window also gives the part of every member the group lists one by one.
      */
     public static Profiles of(J_RapidRunData data, J_TimeParameters timeParameters, List<GridConnection> members) {
         ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
@@ -59,7 +58,7 @@ public final class ProfilesChart {
         double day_h = Math.min(HOURS_PER_DAY, balance.getDuration());
         List<ProfilesWindow> windows = new ArrayList<>();
         windows.add(yearWindow(data));
-        Map<String, String> labels = memberLabels(members);
+        List<GroupMembers.Member> listed = GroupMembers.listed(members);
         if (data.getStoreTotalAssetFlows()) {
             double highestOfftake_h = data.getHighestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
             double highestFeedin_h = data.getLowestBalanceTime_h(OL_EnergyCarriers.ELECTRICITY);
@@ -70,8 +69,7 @@ public final class ProfilesChart {
                             week_h,
                             data,
                             timeStep_h,
-                            members,
-                            labels
+                            listed
                     )
             );
             windows.add(
@@ -81,8 +79,7 @@ public final class ProfilesChart {
                             week_h,
                             data,
                             timeStep_h,
-                            members,
-                            labels
+                            listed
                     )
             );
             windows.add(
@@ -92,8 +89,7 @@ public final class ProfilesChart {
                             day_h,
                             data,
                             timeStep_h,
-                            members,
-                            labels
+                            listed
                     )
             );
             windows.add(
@@ -103,12 +99,11 @@ public final class ProfilesChart {
                             day_h,
                             data,
                             timeStep_h,
-                            members,
-                            labels
+                            listed
                     )
             );
         } else {
-            windows.addAll(fixedWeeks(data, timeParameters, members, labels));
+            windows.addAll(fixedWeeks(data, timeParameters, listed));
         }
         return new Profiles(windows.toArray(new ProfilesWindow[0]), carrierBalances(data, timeParameters));
     }
@@ -331,8 +326,7 @@ public final class ProfilesChart {
             double hours,
             J_RapidRunData data,
             double timeStep_h,
-            List<GridConnection> members,
-            Map<String, String> labels
+            List<GroupMembers.Member> listed
     ) {
         Cut cut = Cut.of(start_h, hours, timeStep_h);
         WindowSource source = new WindowSource() {
@@ -359,10 +353,10 @@ public final class ProfilesChart {
             }
         };
         List<ProfilesMember> memberParts = new ArrayList<>();
-        for (GridConnection member : members) {
-            J_RapidRunData memberData = member.getRapidRunData();
+        for (GroupMembers.Member member : listed) {
+            J_RapidRunData memberData = member.gridConnection().getRapidRunData();
             memberParts.add(
-                    memberPart(member, labels, cut.steps(), memberData == null ? null : category -> {
+                    memberPart(member, cut.steps(), memberData == null ? null : category -> {
                         ZeroAccumulator accumulator = memberData.am_assetFlowsAccumulators_kW.get(category);
                         return accumulator == null || !accumulator.hasTimeSeries
                         ? null
@@ -403,8 +397,7 @@ public final class ProfilesChart {
     private static List<ProfilesWindow> fixedWeeks(
             J_RapidRunData data,
             J_TimeParameters timeParameters,
-            List<GridConnection> members,
-            Map<String, String> labels
+            List<GroupMembers.Member> listed
     ) {
         double timeStep_h = timeParameters.getTimeStep_h();
         int stepsPerDay = (int) Math.round(HOURS_PER_DAY / timeStep_h);
@@ -423,8 +416,7 @@ public final class ProfilesChart {
                         true,
                         data,
                         timeStep_h,
-                        members,
-                        labels
+                        listed
                 ),
                 fixedWeek(
                         ProfilesPeriod.WINTER_WEEK,
@@ -434,8 +426,7 @@ public final class ProfilesChart {
                         false,
                         data,
                         timeStep_h,
-                        members,
-                        labels
+                        listed
                 ),
                 fixedWeek(
                         ProfilesPeriod.SUMMER_DAY,
@@ -445,8 +436,7 @@ public final class ProfilesChart {
                         true,
                         data,
                         timeStep_h,
-                        members,
-                        labels
+                        listed
                 ),
                 fixedWeek(
                         ProfilesPeriod.WINTER_DAY,
@@ -456,8 +446,7 @@ public final class ProfilesChart {
                         false,
                         data,
                         timeStep_h,
-                        members,
-                        labels
+                        listed
                 )
         );
     }
@@ -474,8 +463,7 @@ public final class ProfilesChart {
             boolean summer,
             J_RapidRunData data,
             double timeStep_h,
-            List<GridConnection> members,
-            Map<String, String> labels
+            List<GroupMembers.Member> listed
     ) {
         Cut cut = Cut.of(offset_h, hours, timeStep_h);
         WindowSource source = new WindowSource() {
@@ -512,10 +500,10 @@ public final class ProfilesChart {
             }
         };
         List<ProfilesMember> memberParts = new ArrayList<>();
-        for (GridConnection member : members) {
-            J_RapidRunData memberData = member.getRapidRunData();
+        for (GroupMembers.Member member : listed) {
+            J_RapidRunData memberData = member.gridConnection().getRapidRunData();
             memberParts.add(
-                    memberPart(member, labels, cut.steps(), memberData == null ? null : category -> {
+                    memberPart(member, cut.steps(), memberData == null ? null : category -> {
                         double[] week_kW = series((summer
                         ? memberData.am_assetFlowsSummerWeek_kW
                         : memberData.am_assetFlowsWinterWeek_kW)
@@ -674,11 +662,11 @@ public final class ProfilesChart {
 
     // ---- members of a group -----------------------------------------------------------------------------------
     /**
-     * One member's electricity used and produced over the window, the sum of its own devices.
+     * One member's electricity used and produced over the window, the sum of its own devices, under its name in
+     * both languages.
      */
     private static ProfilesMember memberPart(
-            GridConnection member,
-            Map<String, String> labels,
+            GroupMembers.Member member,
             int steps,
             java.util.function.Function<OL_AssetFlowCategories, double[]> deviceSeries,
             J_RapidRunData memberData
@@ -703,30 +691,12 @@ public final class ProfilesChart {
             }
         }
         return new ProfilesMember(
-                member.p_gridConnectionID,
-                labels.get(member.p_gridConnectionID),
+                member.gridConnection().p_gridConnectionID,
+                member.name().dutch(),
+                member.name().english(),
                 rounded(consumption_kW),
                 rounded(production_kW)
         );
-    }
-
-    /**
-     * What each member is called. Two members with the same name get their id after it.
-     */
-    private static Map<String, String> memberLabels(List<GridConnection> members) {
-        Map<String, Integer> count = new HashMap<>();
-        for (GridConnection member : members) {
-            count.merge(member.getDisplayName(), 1, Integer::sum);
-        }
-        Map<String, String> labels = new HashMap<>();
-        for (GridConnection member : members) {
-            String name = member.getDisplayName();
-            labels.put(
-                    member.p_gridConnectionID,
-                    count.get(name) > 1 ? name + " (" + member.p_gridConnectionID + ")" : name
-            );
-        }
-        return labels;
     }
 
     // ---- the year balance per carrier, for the export ------------------------------------------------------------

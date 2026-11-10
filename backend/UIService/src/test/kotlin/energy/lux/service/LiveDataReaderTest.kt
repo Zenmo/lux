@@ -12,6 +12,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
+import energy.lux.uiservices.charts.GroupMembers
 import kotlin.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -258,7 +259,11 @@ class LiveDataReaderTest {
         val garageDemand = DataSet(672)
         listOf(11.0, 13.0, 9.0, 10.0).forEachIndexed { i, v -> garageDemand.add(i * 0.25, v) }
         garage.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, garageDemand)
-        val members = listOf(LiveMember("A", "Bakkerij", bakery), LiveMember("B", "Garage", garage))
+        // The bakery's English name differs, so the test sees which name goes where.
+        val members = listOf(
+            LiveMember("A", GroupMembers.Name("Bakkerij", "Bakery"), bakery),
+            LiveMember("B", GroupMembers.Name("Garage", "Garage"), garage),
+        )
 
         val event = LiveDataReader.read(
             LiveDataReader.sumOf(listOf(bakery, garage)), timeParameters,
@@ -272,6 +277,7 @@ class LiveDataReaderTest {
         val metas = event.timeSeries.map { it.meta as TimeSeriesMeta.GridConnectionMeta }
         assertEquals(listOf("A", "A", "B", "B"), metas.map { it.gridConnectionId })
         assertEquals(listOf("Bakkerij", "Bakkerij", "Garage", "Garage"), metas.map { it.name })
+        assertEquals(listOf("Bakery", "Bakery", "Garage", "Garage"), metas.map { it.nameEnglish })
         assertEquals(listOf(10.0, 12.0, 8.0, 9.0), valuesOfConnection(event, "A", Direction.CONSUMPTION))
         assertEquals(listOf(11.0, 13.0, 9.0, 10.0), valuesOfConnection(event, "B", Direction.CONSUMPTION))
         assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOfConnection(event, "B", Direction.NET_LOAD))

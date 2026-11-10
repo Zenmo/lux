@@ -12,6 +12,7 @@ import energy.lux.engine.dataclasses.J_LiveData
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_EnergyCarriers
+import energy.lux.uiservices.inputs.GridConnectionFilters
 import java.util.Collections
 import java.util.EnumSet
 import kotlin.time.Duration.Companion.seconds
@@ -134,8 +135,12 @@ class LiveDataStreamTest {
         ),
     )
 
+    /** The same group, each connection on its own. */
+    private val perConnectionRequest =
+        groupRequest.copy(carrierSeries = groupRequest.carrierSeries!!.copy(perGridConnection = true))
+
     @Test
-    fun aGroupReadsItsSwitchedOffConnectionsToo() {
+    fun aGroupCountsItsSwitchedOffConnectionsButDoesNotListThem() {
         val energyModel = preparedLiveModel()
         val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
         // Like an energy hub: a company that runs, and the hub's own battery, which ran for a moment and was then
@@ -144,19 +149,35 @@ class LiveDataStreamTest {
         energyModel.c_pausedGridConnections.add(connection("S", 3.0).apply { v_isActive = false })
 
         val total = firstEvent(session, groupRequest)
-        val perConnection = firstEvent(
-            session,
-            groupRequest.copy(carrierSeries = groupRequest.carrierSeries!!.copy(perGridConnection = true)),
-        )
+        val perConnection = firstEvent(session, perConnectionRequest)
 
         // What the battery did while it ran still counts for the group.
         assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
-        // Every connection of the group is listed, as on the weeks of the year results.
+        // One by one, only the connection that runs is listed, as on the weeks of the year results.
         assertEquals(
-            listOf("A", "S"),
+            listOf("A"),
             perConnection.timeSeries.map { (it.meta as TimeSeriesMeta.GridConnectionMeta).gridConnectionId },
         )
-        assertEquals(listOf(3.0, 0.0, 0.0, 0.0), perConnection.timeSeries[1].values_kW)
+    }
+
+    @Test
+    fun theHubsOwnConnectionStreamsUnderItsOwnName() {
+        val energyModel = preparedLiveModel()
+        val session = FakeLiveSession(energyModel = energyModel).also(sessions::add)
+        // The hub's battery once its slider stands above zero: switched on, and running like the company.
+        val battery = GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID
+        energyModel.c_gridConnections.add(connection("A", 10.0))
+        energyModel.c_gridConnections.add(connection(battery, 3.0))
+
+        val perConnection = firstEvent(
+            session,
+            perConnectionRequest.copy(scope = LiveDataScope.GridConnectionsScope(listOf("A", battery))),
+        )
+
+        val metas = perConnection.timeSeries.map { it.meta as TimeSeriesMeta.GridConnectionMeta }
+        assertEquals(listOf("A", battery), metas.map { it.gridConnectionId })
+        assertEquals(listOf("A", "Batterij (energiehub)"), metas.map { it.name })
+        assertEquals(listOf("A", "Battery (energy hub)"), metas.map { it.nameEnglish })
     }
 
     @Test

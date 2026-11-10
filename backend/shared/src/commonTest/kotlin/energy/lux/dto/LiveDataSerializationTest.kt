@@ -47,7 +47,9 @@ class LiveDataSerializationTest {
                 LiveTimeSeries(listOf(3.0), TimeSeriesMeta.AssetFlowMeta(listOf(AssetFlowCategory.pvProductionElectric_kW))),
                 LiveTimeSeries(
                     listOf(4.0),
-                    TimeSeriesMeta.GridConnectionMeta("A", "Bakkerij", Direction.CONSUMPTION, listOf(EnergyCarrier.ELECTRICITY)),
+                    TimeSeriesMeta.GridConnectionMeta(
+                        "A", "Batterij (energiehub)", "Battery (energy hub)", Direction.CONSUMPTION, listOf(EnergyCarrier.ELECTRICITY),
+                    ),
                 ),
             ),
         )

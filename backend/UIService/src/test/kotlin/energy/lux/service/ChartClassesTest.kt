@@ -7,14 +7,19 @@ import energy.lux.dto.TotalsItem
 import energy.lux.dto.TotalsPart
 import energy.lux.dto.TotalsPeriod
 import energy.lux.dto.TotalsSplit
+import energy.lux.engine.dataclasses.J_Address
 import energy.lux.engine.dataclasses.J_AssetsMetaData
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.gridconnections.GCEnergyProduction
+import energy.lux.engine.gridconnections.GCGridBattery
+import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.uiservices.charts.NetLoadHeatmapChart
 import energy.lux.uiservices.charts.ProfilesChart
 import energy.lux.uiservices.charts.TotalsChart
+import energy.lux.uiservices.inputs.GridConnectionFilters
 import java.util.EnumSet
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -169,5 +174,34 @@ class ChartClassesTest {
     fun heatUseIsItsOwnStackOnlyWhenTheRunHasIt() {
         val profiles = ProfilesChart.of(run(), timeParameters, emptyList())
         assertTrue(profiles.windows.all { window -> window.stacks.none { it.carrier == CarrierSelection.HEAT } })
+    }
+
+    @Test
+    fun anEnergyHubListsItsOwnConnectionsUnderTheirNamesOnlyWhileTheyAreSwitchedOn() {
+        val company = GCUtility().apply {
+            p_gridConnectionID = "addressuid.1"
+            p_address = J_Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
+            v_rapidRunData = run()
+        }
+        val solarPark = GCEnergyProduction().apply {
+            p_gridConnectionID = GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID
+            v_rapidRunData = run()
+        }
+        // Its slider stands at zero, so it took no part in the run. What it holds is left over from an earlier one.
+        val battery = GCGridBattery().apply {
+            p_gridConnectionID = GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID
+            v_isActive = false
+            v_rapidRunData = run()
+        }
+
+        val profiles = ProfilesChart.of(run(), timeParameters, listOf(company, solarPark, battery))
+
+        val windows = profiles.windows.filter { it.period != ProfilesPeriod.YEAR }
+        assertEquals(4, windows.size)
+        for (window in windows) {
+            assertEquals(listOf("addressuid.1", GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID), window.members.map { it.id })
+            assertEquals(listOf("Rijksstraatweg 52", "Zonnepark (energiehub)"), window.members.map { it.label })
+            assertEquals(listOf("Rijksstraatweg 52", "Solar park (energy hub)"), window.members.map { it.labelEnglish })
+        }
     }
 }

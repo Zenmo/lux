@@ -20,6 +20,7 @@ import energy.lux.mapper.CompanyMapper
 import energy.lux.mapper.CustomGcMapper
 import energy.lux.mapper.ResultsBuilder
 import energy.lux.uiservices.CustomCoop
+import energy.lux.uiservices.charts.GroupMembers
 import energy.lux.uiservices.charts.RegionScenarioExport
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
@@ -293,14 +294,14 @@ constructor(
             ?: em.c_pausedGridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
             ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
 
-    /** The connections of a group, each named by its display name, with its id added when two share a name. */
-    private fun liveMembers(gridConnections: List<GridConnection>): List<LiveMember> {
-        val nameCount = gridConnections.groupingBy { it.displayName }.eachCount()
-        return gridConnections.map {
-            val name = if ((nameCount[it.displayName] ?: 0) > 1) "${it.displayName} (${it.p_gridConnectionID})" else it.displayName
-            LiveMember(it.p_gridConnectionID, name, it.v_liveData)
+    /**
+     * The connections of a group the stream gives one by one: the same ones, under the same names, as the year
+     * results list. A switched-off connection is left out; what it did while it ran still counts for the group.
+     */
+    private fun liveMembers(gridConnections: List<GridConnection>): List<LiveMember> =
+        GroupMembers.listed(gridConnections).map {
+            LiveMember(it.gridConnection.p_gridConnectionID, it.name, it.gridConnection.v_liveData)
         }
-    }
 
     /** A transformer streams electricity or heat; the live data knows no other node. */
     private fun liveCarrierOf(gridNode: GridNode): EnergyCarrier =
