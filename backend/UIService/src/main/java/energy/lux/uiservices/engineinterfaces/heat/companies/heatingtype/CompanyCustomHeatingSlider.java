@@ -1,6 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.heat.companies.heatingtype;
 
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
@@ -31,7 +32,7 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "company_custom_heating_pct",
+                HeatSliderIds.COMPANY_CUSTOM_HEATING_PCT,
                 "Bedrijven met overige warmte (Custom)",
                 "Companies with other heating (Custom)",
                 "wm_companies",

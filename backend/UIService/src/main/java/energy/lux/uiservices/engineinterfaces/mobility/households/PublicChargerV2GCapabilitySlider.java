@@ -2,6 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCPublicCharger;
+import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -24,7 +25,7 @@ public class PublicChargerV2GCapabilitySlider implements I_InputDefImplementatio
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_chargers_v2g_pct",
+                MobilitySliderIds.HOUSEHOLD_CHARGERS_V2G_PCT,
                 "Laadpalen met V2G",
                 "Charging points with V2G",
                 "mob_households2",

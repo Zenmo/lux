@@ -1,6 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.heat.households.heatingtype;
 
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
@@ -25,7 +26,7 @@ public class HouseholdHybridHeatPumpSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_hybrid_heatpump_pct",
+                HeatSliderIds.HOUSEHOLD_HYBRID_HEATPUMP_PCT,
                 "Woningen met hybride warmtepomp",
                 "Homes with hybrid heat pump",
                 "wm_households",
