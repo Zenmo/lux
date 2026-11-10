@@ -1114,10 +1114,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         c_pausedGridConnections.forEach(GC -> GC.f_initialize(p_timeParameters, p_timeVariables));
 
         pop_connectionOwners.forEach(CO -> CO.f_initialize());
-        pop_energyCoops.forEach(EC -> EC.f_initialize(
-                // Not yet robust when there is no supplier initialized!
-                p_timeParameters
-        ));
         // Initializing Live Data Class
         v_liveAssetsMetaData.updateActiveAssetData(c_gridConnections);
         for (GridConnection GC : c_gridConnections) {
@@ -1127,6 +1123,12 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         // Loop over populations to check v_ispaused
         f_initializePause();
+
+        //Needs to happen after f_initializePause!
+        pop_energyCoops.forEach(EC -> EC.f_initialize(
+                // Not yet robust when there is no supplier initialized!
+                p_timeParameters
+        ));
 
         for (GridNode GN : c_gridNodeExecutionList) {
             GN.f_initializeGridnode();
