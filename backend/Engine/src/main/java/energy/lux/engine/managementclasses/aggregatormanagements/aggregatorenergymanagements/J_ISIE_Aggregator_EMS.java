@@ -94,6 +94,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     // A departure counts as below its target, and an EV as below its floor, when it misses it by more than this.
     private final double STATE_OF_CHARGE_TOLERANCE_KWH = 0.001;
 
+    // The least power an EV of scaling 1 can charge and discharge at, for every EV and charger alike. Zero by default,
+    // which schedules as before these existed. The batteries of houses have no minimum.
+    private double EV_MINIMUM_CHARGE_POWER_KW = 0.0;
+    private double EV_MINIMUM_DISCHARGE_POWER_KW = 0.0;
+    private boolean evBelowMinimumDischargePowerWarnedAbout = false;
+
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
     private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the (24 hour) battery profile. Supports only one battery per GC.
@@ -182,6 +188,23 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     public void setImportTaxes(double VAT_fr, double energyTax_eurpMWh) {
         this.VAT_FR = VAT_fr;
         this.ENERGY_TAX_EURPMWH = energyTax_eurpMWh;
+    }
+
+    /**
+     * The plan of an EV then holds per timestep either no power or at least the minimum of that direction. A charger
+     * has a minimum current, so charging on one phase and discharging on three give different minimum powers. Near a
+     * full battery J_EAEV still charges less than planned.
+     */
+    public void setEVMinimumPowers(double minimumChargePower_kW, double minimumDischargePower_kW) {
+        if (minimumChargePower_kW < 0 || minimumDischargePower_kW < 0) {
+            throw new IllegalArgumentException(String.format(
+                    "EV minimum powers cannot be negative, got %s kW charging and %s kW discharging",
+                    minimumChargePower_kW,
+                    minimumDischargePower_kW
+            ));
+        }
+        this.EV_MINIMUM_CHARGE_POWER_KW = minimumChargePower_kW;
+        this.EV_MINIMUM_DISCHARGE_POWER_KW = minimumDischargePower_kW;
     }
 
     /**
@@ -355,6 +378,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     ) {
         // Assumes one EV per GC
         J_EAEV ev = gc.c_electricVehicles.get(0);
+        this.assertEVReachesMinimumChargePower(gc, ev);
         J_EVTimeline timeline = this.createEVTimeline(timeAtStartForecast_h, ev, this.createEVSettings(ev));
         double[] requiredSOC_kWh = this.getChargingRequirement(gc, ev)
                 .getRequiredSOC_kWh(timeAtStartForecast_h, this.TIMESTEPS_IN_FORECAST);
@@ -373,8 +397,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         energyPosition = obligation.getLeft();
         double[] obligationProfile_kW = obligation.getRight();
 
-        if (!isV2GActive(gc, ev)) {
-            this.evProfilesMap.put(gc.p_gridConnectionID, obligationProfile_kW);
+        if (!isV2GActive(gc, ev) || !this.canDischargeAtMinimumPower(gc, ev)) {
+            this.storeEVPlan(gc, ev, obligationProfile_kW);
             return energyPosition;
         }
         return this.scheduleV2GOpportunities(
@@ -401,6 +425,70 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 && gc.f_getChargePoint() != null
                 && gc.f_getChargePoint().getV2GCapable()
                 && ev.getV2GCapable();
+    }
+
+    // An EV that cannot reach the minimum could never charge, and its departures would silently be missed.
+    private void assertEVReachesMinimumChargePower(GridConnection gc, J_EAEV ev) {
+        if (ev.getVehicleChargingCapacity_kW() < this.getMinimumChargePower_kW(ev)) {
+            throw new IllegalStateException(String.format(
+                    "The EV of grid connection %s charges at most %s kW, below the minimum charging power of %s kW",
+                    gc.p_gridConnectionID,
+                    ev.getVehicleChargingCapacity_kW(),
+                    this.getMinimumChargePower_kW(ev)
+            ));
+        }
+    }
+
+    // An EV that cannot reach the minimum still charges normally, so it only loses V2G. Warned once for all EVs.
+    private boolean canDischargeAtMinimumPower(GridConnection gc, J_EAEV ev) {
+        if (ev.getVehicleChargingCapacity_kW() >= this.getMinimumDischargePower_kW(ev)) {
+            return true;
+        }
+        if (!this.evBelowMinimumDischargePowerWarnedAbout) {
+            this.evBelowMinimumDischargePowerWarnedAbout = true;
+            traceln(
+                    "Warning! V2G is off for EVs below the minimum discharging power, such as the one of grid connection %s: at most %s kW, minimum %s kW",
+                    gc.p_gridConnectionID,
+                    ev.getVehicleChargingCapacity_kW(),
+                    this.getMinimumDischargePower_kW(ev)
+            );
+        }
+        return false;
+    }
+
+    // Scaled, because the maximum power of an EV is too: a scaled EV stands for that many EVs at their minimum.
+    private double getMinimumChargePower_kW(J_EAEV ev) {
+        return this.EV_MINIMUM_CHARGE_POWER_KW * ev.getVehicleScaling_fr();
+    }
+
+    private double getMinimumDischargePower_kW(J_EAEV ev) {
+        return this.EV_MINIMUM_DISCHARGE_POWER_KW * ev.getVehicleScaling_fr();
+    }
+
+    private void storeEVPlan(GridConnection gc, J_EAEV ev, double[] evProfile_kW) {
+        this.assertPlanAvoidsForbiddenPowers(gc, ev, evProfile_kW);
+        this.evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
+    }
+
+    // The schedulers should never plan these. A charger would not carry them out, so the results would be wrong unseen.
+    private void assertPlanAvoidsForbiddenPowers(GridConnection gc, J_EAEV ev, double[] evProfile_kW) {
+        J_PowerRange powerRange = new J_PowerRange(
+                ev.getVehicleChargingCapacity_kW() / this.POWERSTEPS_NR,
+                this.getMinimumChargePower_kW(ev),
+                this.getMinimumDischargePower_kW(ev)
+        );
+        for (int i = 0; i < evProfile_kW.length; i++) {
+            if (!powerRange.allows(evProfile_kW[i])) {
+                throw new IllegalStateException(String.format(
+                        "The plan of the EV of grid connection %s has %s kW in timestep %d, with minimums of %s kW charging and %s kW discharging",
+                        gc.p_gridConnectionID,
+                        evProfile_kW[i],
+                        i,
+                        powerRange.minimumChargePower_kW(),
+                        powerRange.minimumDischargePower_kW()
+                ));
+            }
+        }
     }
 
     /**
@@ -430,8 +518,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         for (J_EVTimeline.Stay stay : timeline.getStays()) {
             int requiredTimeStep = Math.max(0, stay.lastChargingTimeStep());
             boolean[] allowedOperatingTimes = allowedDuring(pluggedIn, stay);
-            double stateOfChargeAfterEarlierStays_kWh =
-                    this.addCharging(stateOfChargeWithoutCharging_kWh, obligationProfile_kW)[requiredTimeStep];
+            double stateOfChargeAfterEarlierStays_kWh = addCharging(
+                    stateOfChargeWithoutCharging_kWh,
+                    obligationProfile_kW,
+                    ev.getStorageCapacity_kWh(),
+                    timeStep_h
+            )[requiredTimeStep];
             double maxWork_kWh = countTrue(allowedOperatingTimes) * maxPower_kW * timeStep_h;
             double work_kWh = min(max(0, requiredSOC_kWh[requiredTimeStep] - stateOfChargeAfterEarlierStays_kWh), maxWork_kWh);
             if (work_kWh == 0) {
@@ -445,6 +537,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     this.FORECAST_TIME_H,
                     allowedOperatingTimes
             );
+            stayEV.setMinimumPower(this.getMinimumChargePower_kW(ev));
             J_VirtualMarket market =
                     this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
             totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
@@ -479,8 +572,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             EnergyPosition energyPosition,
             double[] gridConnectionLoad_kW
     ) {
-        double[] stateOfChargeAfterObligation_kWh =
-                this.addCharging(stateOfChargeWithoutCharging_kWh, obligationProfile_kW);
+        double[] stateOfChargeAfterObligation_kWh = addCharging(
+                stateOfChargeWithoutCharging_kWh,
+                obligationProfile_kW,
+                ev.getStorageCapacity_kWh(),
+                this.timeParameters.getTimeStep_h()
+        );
         J_VirtualBattery virtualEV = this.createVirtualEV(
                 timeline,
                 requiredSOC_kWh,
@@ -509,7 +606,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         addProfile(totalLoad_kW, opportunityProfile_kW);
         addProfile(gridConnectionLoad_kW, opportunityProfile_kW);
 
-        this.evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
+        this.storeEVPlan(gc, ev, evProfile_kW);
         this.v2gFloorsMap.put(gc.p_gridConnectionID, virtualEV.minimumSOC_kWh.clone());
         this.addDepartureChecks(gc, timeAtStartForecast_h, timeline, virtualEV.SOC_kWh);
 
@@ -573,12 +670,22 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         );
     }
 
-    // Lossless, as in J_EAEV: what is charged in a timestep is in the battery at its end and from then on.
-    private double[] addCharging(double[] stateOfCharge_kWh, double[] chargingProfile_kW) {
+    /**
+     * Lossless, as in J_EAEV: what is charged in a timestep is in the battery at its end and from then on. Also as in
+     * J_EAEV, what does not fit in the battery is not charged. A plan can ask for that because the last bit of work
+     * opens a timestep at the minimum power; counting it would have later stays and V2G use energy that never arrived.
+     */
+    static double[] addCharging(
+            double[] stateOfCharge_kWh,
+            double[] chargingProfile_kW,
+            double storageCapacity_kWh,
+            double timeStep_h
+    ) {
         double[] stateOfChargeWithCharging_kWh = stateOfCharge_kWh.clone();
         double charged_kWh = 0;
         for (int i = 0; i < stateOfChargeWithCharging_kWh.length; i++) {
-            charged_kWh += chargingProfile_kW[i] * this.timeParameters.getTimeStep_h();
+            charged_kWh += chargingProfile_kW[i] * timeStep_h;
+            charged_kWh -= max(0, stateOfCharge_kWh[i] + charged_kWh - storageCapacity_kWh);
             stateOfChargeWithCharging_kWh[i] += charged_kWh;
         }
         return stateOfChargeWithCharging_kWh;
@@ -610,6 +717,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 this.FORECAST_TIME_H,
                 pluggedIn
         );
+        virtualEV.setMinimumPowers(this.getMinimumChargePower_kW(ev), this.getMinimumDischargePower_kW(ev));
         virtualEV.SOC_kWh = stateOfChargeAfterObligation_kWh.clone();
         virtualEV.profile_kW = obligationProfile_kW.clone();
         double[] ceiling_kWh = new double[this.TIMESTEPS_IN_FORECAST];

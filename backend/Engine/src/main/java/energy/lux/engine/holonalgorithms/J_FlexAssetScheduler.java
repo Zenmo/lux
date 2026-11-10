@@ -13,6 +13,7 @@ public class J_FlexAssetScheduler {
      * is never handed out.
      */
     private static final double slotConsideredFullMargin_kW = 0.001;
+    private static final int noTimeStep = -1;
 
     /**
      * Schedules the work of a flex asset on top of the load before it, in small blocks of energy at the cheapest
@@ -61,34 +62,99 @@ public class J_FlexAssetScheduler {
             double[] localMarginalPriceCurve_eurpMWh
     ) {
         int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
-        int i = 0;
-
-        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] >= asset.maxPower_kW - slotConsideredFullMargin_kW
-                || !asset.allowedOperatingTimes[cheapestTimeIdxsSorted[i]]) {
-            i++;
-            // Bound on the number of slots, not on the last index: stopping a slot early made
-            // the most expensive usable slot unreachable, losing up to one timestep of charging.
-            if (i == cheapestTimeIdxsSorted.length) {
-                // Every slot this asset may use is full. Leaving a rounding remainder is normal,
-                // because of the margin by which a slot already counts as full. Work beyond that
-                // really does not fit and is worth failing over.
-                double roundingRemainder_kWh = slotConsideredFullMargin_kW * timeStep_h * loadProfile_kW.length;
-                if (workRemaining_kWh > roundingRemainder_kWh) {
-                    throw new RuntimeException(
-                            "Warning: No more scheduling opportunities available! Work remaining: " + workRemaining_kWh
-                    );
-                }
+        int timeStep = findCheapestTimeStepForWork(asset, cheapestTimeIdxsSorted, workRemaining_kWh, timeStep_h);
+        double addedPower_kW;
+        if (timeStep != noTimeStep) {
+            addedPower_kW = calculateAddedPower_kW(asset, timeStep, workRemaining_kWh, timeStep_h);
+        } else {
+            // Leaving a rounding remainder is normal, because of the margin by which a slot already
+            // counts as full.
+            double roundingRemainder_kWh = slotConsideredFullMargin_kW * timeStep_h * loadProfile_kW.length;
+            if (workRemaining_kWh <= roundingRemainder_kWh) {
                 return 0;
             }
+            timeStep = findCheapestEmptyTimeStep(asset, cheapestTimeIdxsSorted);
+            // Work beyond that really does not fit and is worth failing over.
+            if (timeStep == noTimeStep) {
+                throw new RuntimeException(
+                        "Warning: No more scheduling opportunities available! Work remaining: " + workRemaining_kWh
+                );
+            }
+            addedPower_kW = asset.powerRange.minimumChargePower_kW();
         }
 
-        double addedPower_kW = Math.min(asset.minPower_kW, workRemaining_kWh / timeStep_h);
-
-        loadProfile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
-        asset.profile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
+        loadProfile_kW[timeStep] += addedPower_kW;
+        asset.profile_kW[timeStep] += addedPower_kW;
         workRemaining_kWh -= addedPower_kW * timeStep_h;
 
         return workRemaining_kWh;
+    }
+
+    /**
+     * The cheapest timestep that can take the next move. A move that the remaining work would cut to below the
+     * minimum power does not fit, so the last bit of work goes to a timestep that is running already.
+     */
+    private static int findCheapestTimeStepForWork(
+            J_VirtualFlexAsset asset,
+            int[] cheapestTimeIdxsSorted,
+            double workRemaining_kWh,
+            double timeStep_h
+    ) {
+        for (int timeStep : cheapestTimeIdxsSorted) {
+            if (isUsable(asset, timeStep) && landsOnAllowedPower(asset, timeStep, workRemaining_kWh, timeStep_h)) {
+                return timeStep;
+            }
+        }
+        return noTimeStep;
+    }
+
+    private static boolean isUsable(J_VirtualFlexAsset asset, int timeStep) {
+        return asset.profile_kW[timeStep] < asset.maxPower_kW - slotConsideredFullMargin_kW
+                && asset.allowedOperatingTimes[timeStep];
+    }
+
+    private static boolean landsOnAllowedPower(
+            J_VirtualFlexAsset asset,
+            int timeStep,
+            double workRemaining_kWh,
+            double timeStep_h
+    ) {
+        double addedPower_kW = calculateAddedPower_kW(asset, timeStep, workRemaining_kWh, timeStep_h);
+        return asset.powerRange.allows(asset.profile_kW[timeStep] + addedPower_kW);
+    }
+
+    private static double calculateAddedPower_kW(
+            J_VirtualFlexAsset asset,
+            int timeStep,
+            double workRemaining_kWh,
+            double timeStep_h
+    ) {
+        return Math.min(limitToMaximumPower_kW(asset, timeStep), workRemaining_kWh / timeStep_h);
+    }
+
+    /**
+     * Without a minimum power every slot holds a whole number of steps, so a move ends on the maximum and no limit
+     * is needed; applying one anyway would change schedules by rounding. A minimum power takes the slots off that
+     * grid, and then the last move has to be shortened.
+     */
+    private static double limitToMaximumPower_kW(J_VirtualFlexAsset asset, int timeStep) {
+        double move_kW = asset.powerRange.moveUp_kW(asset.profile_kW[timeStep]);
+        double roomUnderMaximum_kW = asset.maxPower_kW - asset.profile_kW[timeStep];
+        return roomUnderMaximum_kW < move_kW - slotConsideredFullMargin_kW ? roomUnderMaximum_kW : move_kW;
+    }
+
+    /**
+     * Where the last bit of work goes when no running timestep can take it. It opens at the minimum power, so the
+     * asset does a bit more than the work asked. A work that is a lower bound, as the requirement of an EV is, stays
+     * met, and the battery of an EV caps the power itself when it is almost full.
+     */
+    private static int findCheapestEmptyTimeStep(J_VirtualFlexAsset asset, int[] cheapestTimeIdxsSorted) {
+        for (int timeStep : cheapestTimeIdxsSorted) {
+            if (isUsable(asset, timeStep) && asset.profile_kW[timeStep] == 0) {
+                return timeStep;
+            }
+        }
+        return noTimeStep;
     }
 
     private static int[] argsort(final double[] a) {

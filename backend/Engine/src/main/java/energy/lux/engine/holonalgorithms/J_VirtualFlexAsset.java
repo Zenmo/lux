@@ -10,7 +10,8 @@ public class J_VirtualFlexAsset {
     public int length;
     public double maxPower_kW;
     public double power_steps_nr;
-    public double minPower_kW;
+    public double powerStep_kW;
+    public J_PowerRange powerRange;
     public boolean[] allowedOperatingTimes;
     public double[] profile_kW;
     public double[] yearProfile_kW;
@@ -25,7 +26,8 @@ public class J_VirtualFlexAsset {
         this.length = (int) Math.round(length_h / timeStep_h);
         this.maxPower_kW = maxPower_kW;
         this.power_steps_nr = powerSteps_nr;
-        this.minPower_kW = maxPower_kW / powerSteps_nr;
+        this.powerStep_kW = maxPower_kW / powerSteps_nr;
+        this.powerRange = new J_PowerRange(this.powerStep_kW, 0, 0);
         if (allowedOperatingTimes == null) {
             this.allowedOperatingTimes = new boolean[this.length];
             Arrays.fill(this.allowedOperatingTimes, true);
@@ -34,6 +36,13 @@ public class J_VirtualFlexAsset {
         }
         this.profile_kW = new double[this.length];
         this.yearProfile_kW = new double[(int) Math.round(365 * 24 / timeStep_h)];
+    }
+
+    /**
+     * The least power a timestep may run at, for an asset that cannot run slower. None by default.
+     */
+    public void setMinimumPower(double minimumPower_kW) {
+        this.powerRange = new J_PowerRange(this.powerStep_kW, minimumPower_kW, 0);
     }
 
     @Override

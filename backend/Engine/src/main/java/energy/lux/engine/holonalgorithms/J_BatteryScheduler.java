@@ -9,6 +9,7 @@ import java.util.stream.IntStream;
  */
 public class J_BatteryScheduler {
     private static final double stateOfChargeMargin_kWh = 0.001;
+    private static final double energyBalanceMargin_kWh = 1e-9;
 
     protected static class ChargingStep {
         public Integer chargeTimeStep_n;
@@ -76,6 +77,7 @@ public class J_BatteryScheduler {
         double addedBESChargePower_kW = 0;
         double addedBESDischargePower_kW = 0;
         int indexScheduleBefore = loadWithBES_kW.length;
+        double energyAddedBySeparateSteps_kWh = 0;
 
         while (i < 5000) {
             double[] localMarginalPriceCurveUpwards_eurpMWh;
@@ -103,6 +105,7 @@ public class J_BatteryScheduler {
                         availableToCharge
                 );
                 addedBESChargePower_kW = chargeStep.addedPower_kW;
+                energyAddedBySeparateSteps_kWh += chargeStep.addedPower_kW * battery.etaCharge_fr * timeStep_h;
 
                 // A timestep that charged may not discharge in the next iterations, and the other way around.
                 if (chargeStep.chargeTimeStep_n != null) {
@@ -111,14 +114,17 @@ public class J_BatteryScheduler {
                     chargeStep.chargeTimeStep_n = cheapestTimeIdxsUpwardsSorted[0];
                 }
 
-                ChargingStep dischargeStep = ScheduleDischargingIteration(
-                        loadWithBES_kW,
-                        battery,
-                        cheapestTimeIdxsDownwardsSorted,
-                        timeStep_h,
-                        availableToDischarge
-                );
+                ChargingStep dischargeStep = mustDischargeWait(battery, energyAddedBySeparateSteps_kWh)
+                        ? new ChargingStep(null, 0)
+                        : ScheduleDischargingIteration(
+                                loadWithBES_kW,
+                                battery,
+                                cheapestTimeIdxsDownwardsSorted,
+                                timeStep_h,
+                                availableToDischarge
+                        );
                 addedBESDischargePower_kW = dischargeStep.addedPower_kW;
+                energyAddedBySeparateSteps_kWh -= dischargeStep.addedPower_kW / battery.etaDischarge_fr * timeStep_h;
                 if (dischargeStep.chargeTimeStep_n != null) {
                     availableToCharge[dischargeStep.chargeTimeStep_n] = false;
                 } else {
@@ -327,6 +333,17 @@ public class J_BatteryScheduler {
                 chargeStep.addedPower_kW * battery.etaCharge_fr,
                 dischargeStep.addedPower_kW / battery.etaDischarge_fr
         );
+        // The pair moves equal energy, but a minimum power makes its two moves differ a lot in size. Shrinking the
+        // larger one can end in a forbidden band, so then the smaller one grows instead.
+        if (!pairLandsOnAllowedPowers(battery, chargeStep, dischargeStep, internalChargePower_kW)) {
+            internalChargePower_kW = Math.max(
+                    chargeStep.addedPower_kW * battery.etaCharge_fr,
+                    dischargeStep.addedPower_kW / battery.etaDischarge_fr
+            );
+            if (!canPairGrow(battery, chargeStep, dischargeStep, internalChargePower_kW, timeStep_h)) {
+                return new ChargingDischaringStep(null, null, 0.0, 0.0);
+            }
+        }
 
         double addedChargePower_kW = internalChargePower_kW / battery.etaCharge_fr;
         double addedDischargePower_kW = internalChargePower_kW * battery.etaDischarge_fr;
@@ -435,7 +452,8 @@ public class J_BatteryScheduler {
         // The Python original rounds to six decimals here; the condition is used as is.
         while (battery.profile_kW[cheapestTimeIdxsSorted[i_charge]] >= battery.maxChargePower_kW
                 || roomToCharge_kWh <= 0
-                || !availableToCharge[cheapestTimeIdxsSorted[i_charge]]) {
+                || !availableToCharge[cheapestTimeIdxsSorted[i_charge]]
+                || !chargeLandsOnAllowedPower(battery, cheapestTimeIdxsSorted[i_charge], roomToCharge_kWh, timeStep_h)) {
             if (i_charge == loadProfile_kW.length - 1) {
                 return new ChargingStep(null, 0);
             }
@@ -448,10 +466,8 @@ public class J_BatteryScheduler {
                 }
             }
         }
-        double addedPower_kW = Math.min(
-                Math.min(battery.powerStep_kW, roomToCharge_kWh / timeStep_h / battery.etaCharge_fr),
-                battery.maxChargePower_kW - battery.profile_kW[cheapestTimeIdxsSorted[i_charge]]
-        );
+        double addedPower_kW =
+                calculateAddedChargePower_kW(battery, cheapestTimeIdxsSorted[i_charge], roomToCharge_kWh, timeStep_h);
         return new ChargingStep(cheapestTimeIdxsSorted[i_charge], addedPower_kW);
     }
 
@@ -477,7 +493,13 @@ public class J_BatteryScheduler {
         // The Python original rounds to six decimals here; the condition is used as is.
         while (battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]] <= -battery.maxDischargePower_kW
                 || roomToDischarge_kWh <= 0
-                || !availableToDischarge[cheapestTimeIdxsSorted[i_discharge]]) {
+                || !availableToDischarge[cheapestTimeIdxsSorted[i_discharge]]
+                || !dischargeLandsOnAllowedPower(
+                        battery,
+                        cheapestTimeIdxsSorted[i_discharge],
+                        roomToDischarge_kWh,
+                        timeStep_h
+                )) {
             if (i_discharge == 0) {
                 return new ChargingStep(null, 0);
             }
@@ -490,11 +512,133 @@ public class J_BatteryScheduler {
                 }
             }
         }
-        double addedPower_kW = Math.min(
-                Math.min(battery.powerStep_kW, roomToDischarge_kWh / timeStep_h * battery.etaDischarge_fr),
-                battery.maxDischargePower_kW + battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]]
+        double addedPower_kW = calculateAddedDischargePower_kW(
+                battery,
+                cheapestTimeIdxsSorted[i_discharge],
+                roomToDischarge_kWh,
+                timeStep_h
         );
         return new ChargingStep(cheapestTimeIdxsSorted[i_discharge], addedPower_kW);
+    }
+
+    private static double calculateAddedChargePower_kW(
+            J_VirtualBattery battery,
+            int timeStep,
+            double roomToCharge_kWh,
+            double timeStep_h
+    ) {
+        double power_kW = battery.profile_kW[timeStep];
+        return Math.min(
+                Math.min(battery.powerRange.moveUp_kW(power_kW), roomToCharge_kWh / timeStep_h / battery.etaCharge_fr),
+                battery.maxChargePower_kW - power_kW
+        );
+    }
+
+    private static double calculateAddedDischargePower_kW(
+            J_VirtualBattery battery,
+            int timeStep,
+            double roomToDischarge_kWh,
+            double timeStep_h
+    ) {
+        double power_kW = battery.profile_kW[timeStep];
+        return Math.min(
+                Math.min(
+                        battery.powerRange.moveDown_kW(power_kW),
+                        roomToDischarge_kWh / timeStep_h * battery.etaDischarge_fr
+                ),
+                battery.maxDischargePower_kW + power_kW
+        );
+    }
+
+    /**
+     * A move that the room in the battery cuts short can end in a forbidden band. That timestep is passed over, as a
+     * full one is, for the next best one.
+     */
+    private static boolean chargeLandsOnAllowedPower(
+            J_VirtualBattery battery,
+            int timeStep,
+            double roomToCharge_kWh,
+            double timeStep_h
+    ) {
+        double addedPower_kW = calculateAddedChargePower_kW(battery, timeStep, roomToCharge_kWh, timeStep_h);
+        return battery.powerRange.allows(battery.profile_kW[timeStep] + addedPower_kW);
+    }
+
+    private static boolean dischargeLandsOnAllowedPower(
+            J_VirtualBattery battery,
+            int timeStep,
+            double roomToDischarge_kWh,
+            double timeStep_h
+    ) {
+        double addedPower_kW = calculateAddedDischargePower_kW(battery, timeStep, roomToDischarge_kWh, timeStep_h);
+        return battery.powerRange.allows(battery.profile_kW[timeStep] - addedPower_kW);
+    }
+
+    /**
+     * With a minimum power a discharge moves far more energy than a charge: 4.1 kW against 0.55 kW, once a timestep
+     * is charging. Taking one of each per iteration would empty the battery to its floor, so in the separate steps
+     * the discharge waits until the charges have made up for it. Charging is not held back in the same way: a day of
+     * low prices may still end fuller.
+     */
+    private static boolean mustDischargeWait(J_VirtualBattery battery, double energyAddedBySeparateSteps_kWh) {
+        return battery.powerRange.hasMinimumPower() && energyAddedBySeparateSteps_kWh < -energyBalanceMargin_kWh;
+    }
+
+    private static boolean pairLandsOnAllowedPowers(
+            J_VirtualBattery battery,
+            ChargingStep chargeStep,
+            ChargingStep dischargeStep,
+            double internalChargePower_kW
+    ) {
+        double powerAfterCharge_kW =
+                battery.profile_kW[chargeStep.chargeTimeStep_n] + internalChargePower_kW / battery.etaCharge_fr;
+        double powerAfterDischarge_kW =
+                battery.profile_kW[dischargeStep.chargeTimeStep_n] - internalChargePower_kW * battery.etaDischarge_fr;
+        return battery.powerRange.allows(powerAfterCharge_kW) && battery.powerRange.allows(powerAfterDischarge_kW);
+    }
+
+    private static boolean canPairGrow(
+            J_VirtualBattery battery,
+            ChargingStep chargeStep,
+            ChargingStep dischargeStep,
+            double internalChargePower_kW,
+            double timeStep_h
+    ) {
+        double powerAfterCharge_kW =
+                battery.profile_kW[chargeStep.chargeTimeStep_n] + internalChargePower_kW / battery.etaCharge_fr;
+        double powerAfterDischarge_kW =
+                battery.profile_kW[dischargeStep.chargeTimeStep_n] - internalChargePower_kW * battery.etaDischarge_fr;
+        return powerAfterCharge_kW <= battery.maxChargePower_kW
+                && powerAfterDischarge_kW >= -battery.maxDischargePower_kW
+                && pairLandsOnAllowedPowers(battery, chargeStep, dischargeStep, internalChargePower_kW)
+                && pairStaysWithinBounds(
+                        battery,
+                        chargeStep.chargeTimeStep_n,
+                        dischargeStep.chargeTimeStep_n,
+                        internalChargePower_kW * timeStep_h
+                );
+    }
+
+    /**
+     * A pair moves the same energy both ways, so it only changes the state of charge between its two timesteps. The
+     * room the two moves were found with does not cover a pair that has grown.
+     */
+    private static boolean pairStaysWithinBounds(
+            J_VirtualBattery battery,
+            int chargeTimeStep,
+            int dischargeTimeStep,
+            double energy_kWh
+    ) {
+        int endTimeStep = Math.max(chargeTimeStep, dischargeTimeStep);
+        for (int i = Math.min(chargeTimeStep, dischargeTimeStep); i < endTimeStep; i++) {
+            if (chargeTimeStep < dischargeTimeStep && battery.SOC_kWh[i] + energy_kWh > battery.maximumSOC_kWh[i]) {
+                return false;
+            }
+            if (dischargeTimeStep < chargeTimeStep && battery.SOC_kWh[i] - energy_kWh < battery.minimumSOC_kWh[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

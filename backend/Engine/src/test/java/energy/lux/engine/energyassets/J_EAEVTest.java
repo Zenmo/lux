@@ -81,6 +81,17 @@ public class J_EAEVTest {
         assertThrows(IllegalStateException.class, () -> ev.getEVTripsStartingBetween(0, 24));
     }
 
+    // The aggregator plans whole timesteps at 1.4 kW or more and relies on this for the last bit before full.
+    @Test
+    void aSetpointThatWouldOverfillTheBatteryIsCapped() {
+        double almostFull_fr = 59.9 / 60;
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, almostFull_fr, timeParameters, 0.2, 1, OL_VehicleType.CAR, null);
+
+        ev.operate(1.4 / 11, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(60.0, ev.getCurrentSOC_kWh(), 1e-9);
+    }
+
     private static J_EAEV createEV(J_ActivityTrackerTrips tracker) {
         return new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
     }

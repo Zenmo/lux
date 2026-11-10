@@ -17,6 +17,7 @@ public class J_VirtualBattery {
     public double maxChargePower_kW;
     public double maxDischargePower_kW;
     public double powerStep_kW;
+    public J_PowerRange powerRange;
     public double storageCapacity_kWh;
     public double initialSOC_fr;
     public double initialSOC_kWh;
@@ -76,6 +77,7 @@ public class J_VirtualBattery {
         this.maxChargePower_kW = maxChargePower_kW;
         this.maxDischargePower_kW = maxDischargePower_kW;
         this.powerStep_kW = powerStep_kW;
+        this.powerRange = new J_PowerRange(powerStep_kW, 0, 0);
         this.storageCapacity_kWh = storageCapacity_kWh;
         this.initialSOC_fr = initialSOC_fr;
         this.initialSOC_kWh = initialSOC_fr * storageCapacity_kWh;
@@ -107,6 +109,13 @@ public class J_VirtualBattery {
         }
         this.minimumSOC_kWh = minimumSOC_kWh;
         this.maximumSOC_kWh = maximumSOC_kWh;
+    }
+
+    /**
+     * The least power a timestep may run at per direction, for a battery that cannot run slower. None by default.
+     */
+    public void setMinimumPowers(double minimumChargePower_kW, double minimumDischargePower_kW) {
+        this.powerRange = new J_PowerRange(this.powerStep_kW, minimumChargePower_kW, minimumDischargePower_kW);
     }
 
     @Override
