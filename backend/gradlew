@@ -246,3 +246,5 @@ eval "set -- $(
     )" '"$@"'
 
 exec "$JAVACMD" "$@"
+
+# this line is here to touch this file so Git converts the line endings from CRLF to LF
