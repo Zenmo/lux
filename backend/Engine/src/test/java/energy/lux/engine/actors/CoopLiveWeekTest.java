@@ -82,8 +82,23 @@ class CoopLiveWeekTest {
         assertEquals(List.of(bakery, garage), coop.f_getAllActiveChildMemberGridConnections());
     }
 
+    @Test
+    void aGroupMadeRightAfterAYearRunEndsItsWeekAtTheSameMoment() {
+        // A year run leaves the time variables at the next step; the step counter stays where it was.
+        energyModel.p_timeVariables = new J_TimeVariables(energyModel.v_timeStepsElapsed, timeParameters);
+
+        EnergyCoop coop = energyModel.f_addEnergyCoop(
+                new ArrayList<>(List.of(bakery, battery, garage)), timeParameters, "group");
+
+        List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
+        List<Double> sums = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
+        assertPoints(times, sums, coop.v_liveData.data_totalDemand_kW);
+    }
+
+    /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private void moveClockTo(int step) {
         energyModel.p_timeVariables = new J_TimeVariables(step, timeParameters);
+        energyModel.v_timeStepsElapsed = step + 1;
     }
 
     /** A connection made at the current moment, the way the engine makes one, with its week filled up to now. */

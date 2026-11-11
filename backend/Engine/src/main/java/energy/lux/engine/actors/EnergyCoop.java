@@ -245,10 +245,11 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
 
         final int timeStepsInWeek = roundToInt(24 * 7 / energyModel.p_timeParameters.getTimeStep_h());
-        // Up to and including the moment the connections wrote last.
-        final int liveWeekSize = min(energyModel.p_timeVariables.getTimeStepsElapsed() + 1, timeStepsInWeek);
+        // Counted with the step counter, which says how many steps have written a point. Between steps the time
+        // variables describe the step that just ran, but after a year run the next one.
+        final int liveWeekSize = min(energyModel.v_timeStepsElapsed, timeStepsInWeek);
 
-        final double startTime_h = energyModel.p_timeVariables.getAnyLogicTime_h() - (liveWeekSize - 1) * energyModel.p_timeParameters.getTimeStep_h();
+        final double startTime_h = energyModel.v_timeStepsElapsed * energyModel.p_timeParameters.getTimeStep_h() - liveWeekSize * energyModel.p_timeParameters.getTimeStep_h();
 
         for (int i = 0; i < liveWeekSize; i++) {
             // Variables for each timestep

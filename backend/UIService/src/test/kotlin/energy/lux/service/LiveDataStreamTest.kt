@@ -167,6 +167,7 @@ class LiveDataStreamTest {
         // Like an energy hub's own battery while its slider stands at zero: in the group, but switched off.
         val battery = connection(model, "battery")
         switchOff(model, battery)
+        moveClockTo(model, 0)
         log(model, bakery.v_liveData, 10.0)
 
         val coop = group(model, bakery, battery)
@@ -184,6 +185,7 @@ class LiveDataStreamTest {
         val session = FakeLiveSession(energyModel = model).also(sessions::add)
         val bakery = connection(model, "bakery")
         val battery = connection(model, "battery")
+        moveClockTo(model, 0)
         log(model, bakery.v_liveData, 10.0)
         log(model, battery.v_liveData, 2.0)
         val coop = group(model, bakery, battery)
@@ -251,6 +253,7 @@ class LiveDataStreamTest {
         val session = FakeLiveSession(energyModel = model).also(sessions::add)
         val bakery = connection(model, "bakery")
         val garage = connection(model, "garage")
+        moveClockTo(model, 0)
         log(model, bakery.v_liveData, 10.0)
         log(model, garage.v_liveData, 3.0)
         val coops = model.pop_energyCoops.toList()
@@ -289,8 +292,10 @@ class LiveDataStreamTest {
     private fun group(model: EnergyModel, vararg members: GridConnection): EnergyCoop =
         model.f_addEnergyCoop(arrayListOf(*members), model.p_timeParameters, "group")
 
+    /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private fun moveClockTo(model: EnergyModel, step: Int) {
         model.p_timeVariables = J_TimeVariables(step, model.p_timeParameters)
+        model.v_timeStepsElapsed = step + 1
     }
 
     /** What [liveData] writes down at the model's current moment: [demand_kW] of electricity used. */
