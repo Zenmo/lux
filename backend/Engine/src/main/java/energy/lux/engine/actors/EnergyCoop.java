@@ -233,54 +233,82 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return new ArrayList(f_getAllChildCustomerGridConnections_recursion(new HashSet<GridConnection>()));
     }
 
-    /**
-     * Fills this group's live week with what its switched-on connections did, added up per moment, so a group made
-     * while the simulation runs can show its past week at once. The connections' points are added up at their own
-     * times: connections made at different moments do not hold the same moment at the same position.
-     */
     public void f_collectGridConnectionLiveData() {
-        // When connections join later, the week is filled again from the start instead of added to.
+        // A coop that gets more members is filled again, instead of holding its week twice.
         v_liveData.resetLiveDatasets();
-        List<GridConnection> gcList = f_getAllActiveChildMemberGridConnections();
+        List<GridConnection> gcList = findAll(f_getAllChildMemberGridConnections(), gc -> gc.v_isActive);
 
-        for (OL_EnergyCarriers EC_consumption : v_liveData.activeConsumptionEnergyCarriers) {
-            f_addUpPerMoment(v_liveData.dsm_liveDemand_kW.get(EC_consumption), gcList, true, gc ->
-                    gc.v_liveData.activeConsumptionEnergyCarriers.contains(EC_consumption)
-                    ? gc.v_liveData.dsm_liveDemand_kW.get(EC_consumption)
-                    : null
-            );
+        if (gcList.isEmpty()) {
+            f_getTotalInstalledCapacityOfAssets_live();
+            f_recalculateSOCDataSet_live();
+            return;
         }
-        for (OL_EnergyCarriers EC_production : v_liveData.activeProductionEnergyCarriers) {
-            f_addUpPerMoment(v_liveData.dsm_liveSupply_kW.get(EC_production), gcList, true, gc ->
-                    gc.v_liveData.activeProductionEnergyCarriers.contains(EC_production)
-                    ? gc.v_liveData.dsm_liveSupply_kW.get(EC_production)
-                    : null
-            );
+
+        final int timeStepsInWeek = roundToInt(24 * 7 / energyModel.p_timeParameters.getTimeStep_h());
+        // Up to and including the moment the connections wrote last.
+        final int liveWeekSize = min(energyModel.p_timeVariables.getTimeStepsElapsed() + 1, timeStepsInWeek);
+
+        final double startTime_h = energyModel.p_timeVariables.getAnyLogicTime_h() - (liveWeekSize - 1) * energyModel.p_timeParameters.getTimeStep_h();
+
+        for (int i = 0; i < liveWeekSize; i++) {
+            // Variables for each timestep
+            J_FlowsMap fm_demand_kW = new J_FlowsMap();
+            J_FlowsMap fm_supply_kW = new J_FlowsMap();
+            J_ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+
+            double electricityDemandCapacityLiveWeek_kW = 0;
+            double electricitySupplyCapacityLiveWeek_kW = 0;
+            double netLoadLiveWeek_kW = 0;
+            double batteryStoredEnergyLiveWeek_MWh = 0;
+            double totalDemandLiveWeek_kW = 0;
+            double totalSupplyLiveWeek_kW = 0;
+            // For each timestep sum across all active child GridConnections
+            for (GridConnection gc : gcList) {
+                for (OL_EnergyCarriers EC_consumption : gc.v_liveData.activeConsumptionEnergyCarriers) {
+                    fm_demand_kW.addFlow(EC_consumption, f_getLiveWeekValue(gc.v_liveData.dsm_liveDemand_kW.get(EC_consumption), i, liveWeekSize));
+                }
+                for (OL_EnergyCarriers EC_production : gc.v_liveData.activeProductionEnergyCarriers) {
+                    fm_supply_kW.addFlow(EC_production, f_getLiveWeekValue(gc.v_liveData.dsm_liveSupply_kW.get(EC_production), i, liveWeekSize));
+                }
+                for (OL_AssetFlowCategories AC : gc.v_liveAssetsMetaData.activeAssetFlows) {
+                    fm_currentAssetFlows_kW.addFlow(AC, f_getLiveWeekValue(gc.v_liveData.dsm_liveAssetFlows_kW.get(AC), i, liveWeekSize));
+                }
+
+                electricityDemandCapacityLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_gridCapacityDemand_kW, i, liveWeekSize);
+                electricitySupplyCapacityLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_gridCapacitySupply_kW, i, liveWeekSize);
+                netLoadLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_liveElectricityBalance_kW, i, liveWeekSize);
+                batteryStoredEnergyLiveWeek_MWh += f_getLiveWeekValue(gc.v_liveData.data_batteryStoredEnergyLiveWeek_MWh, i, liveWeekSize);
+                totalDemandLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_totalDemand_kW, i, liveWeekSize);
+                totalSupplyLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_totalSupply_kW, i, liveWeekSize);
+            }
+            // Write aggregated timestep results into the EnergyCooperative's own live datasets
+            double timeAxisValue = startTime_h + i * energyModel.p_timeParameters.getTimeStep_h();
+
+            for (OL_EnergyCarriers EC_consumption : v_liveData.activeConsumptionEnergyCarriers) {
+                v_liveData.dsm_liveDemand_kW
+                    .get(EC_consumption)
+                    .add(timeAxisValue, roundToDecimal(fm_demand_kW.get(EC_consumption), 3));
+            }
+            for (OL_EnergyCarriers EC_production : v_liveData.activeProductionEnergyCarriers) {
+                v_liveData.dsm_liveSupply_kW.get(EC_production).add(
+                        timeAxisValue,
+                        roundToDecimal(fm_supply_kW.get(EC_production), 3)
+                );
+            }
+            for (OL_AssetFlowCategories AC : fm_currentAssetFlows_kW.keySet()) {
+                v_liveData.dsm_liveAssetFlows_kW.get(AC).add(
+                        timeAxisValue,
+                        roundToDecimal(fm_currentAssetFlows_kW.get(AC), 3)
+                );
+            }
+
+            v_liveData.data_gridCapacityDemand_kW.add(timeAxisValue, electricityDemandCapacityLiveWeek_kW);
+            v_liveData.data_gridCapacitySupply_kW.add(timeAxisValue, electricitySupplyCapacityLiveWeek_kW);
+            v_liveData.data_liveElectricityBalance_kW.add(timeAxisValue, netLoadLiveWeek_kW);
+            v_liveData.data_batteryStoredEnergyLiveWeek_MWh.add(timeAxisValue, batteryStoredEnergyLiveWeek_MWh);
+            v_liveData.data_totalDemand_kW.add(timeAxisValue, totalDemandLiveWeek_kW);
+            v_liveData.data_totalSupply_kW.add(timeAxisValue, totalSupplyLiveWeek_kW);
         }
-        for (OL_AssetFlowCategories AC : v_liveData.dsm_liveAssetFlows_kW.keySet()) {
-            f_addUpPerMoment(v_liveData.dsm_liveAssetFlows_kW.get(AC), gcList, true, gc ->
-                    gc.v_liveAssetsMetaData.activeAssetFlows.contains(AC)
-                    ? gc.v_liveData.dsm_liveAssetFlows_kW.get(AC)
-                    : null
-            );
-        }
-        f_addUpPerMoment(v_liveData.data_totalDemand_kW, gcList, false, gc -> gc.v_liveData.data_totalDemand_kW);
-        f_addUpPerMoment(v_liveData.data_totalSupply_kW, gcList, false, gc -> gc.v_liveData.data_totalSupply_kW);
-        f_addUpPerMoment(
-                v_liveData.data_liveElectricityBalance_kW, gcList, false, gc -> gc.v_liveData.data_liveElectricityBalance_kW
-        );
-        f_addUpPerMoment(
-                v_liveData.data_gridCapacityDemand_kW, gcList, false, gc -> gc.v_liveData.data_gridCapacityDemand_kW
-        );
-        f_addUpPerMoment(
-                v_liveData.data_gridCapacitySupply_kW, gcList, false, gc -> gc.v_liveData.data_gridCapacitySupply_kW
-        );
-        f_addUpPerMoment(
-                v_liveData.data_batteryStoredEnergyLiveWeek_MWh,
-                gcList,
-                false,
-                gc -> gc.v_liveData.data_batteryStoredEnergyLiveWeek_MWh
-        );
 
         f_getTotalInstalledCapacityOfAssets_live();
         // Depends on fully populated datasets above — must stay at the end
@@ -288,28 +316,12 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     }
 
     /**
-     * Writes one live series of the connections into [target], added up: a point for every moment one of them holds,
-     * in time order. A connection without that series is left out. Flows are rounded to three decimals, as every time
-     * step rounds them.
+     * A connection's value at moment i of the last liveWeekSize moments, counted back from its newest point: a
+     * connection switched on later holds fewer points than one that ran from the start. 0 before its first point.
      */
-    private static void f_addUpPerMoment(
-            DataSet target,
-            List<GridConnection> gcList,
-            boolean rounded,
-            java.util.function.Function<GridConnection, DataSet> series
-    ) {
-        TreeMap<Double, Double> sumPerMoment = new TreeMap<>();
-        for (GridConnection gc : gcList) {
-            DataSet dataSet = series.apply(gc);
-            if (dataSet != null) {
-                for (int i = 0; i < dataSet.size(); i++) {
-                    sumPerMoment.merge(dataSet.getX(i), dataSet.getY(i), Double::sum);
-                }
-            }
-        }
-        for (Map.Entry<Double, Double> point : sumPerMoment.entrySet()) {
-            target.add(point.getKey(), rounded ? roundToDecimal(point.getValue(), 3) : point.getValue());
-        }
+    private static double f_getLiveWeekValue(DataSet dataSet, int i, int liveWeekSize) {
+        int index = dataSet.size() - liveWeekSize + i;
+        return index >= 0 ? dataSet.getY(index) : 0;
     }
 
     public void f_startAfterDeserialisation(J_TimeParameters timeParameters) {
