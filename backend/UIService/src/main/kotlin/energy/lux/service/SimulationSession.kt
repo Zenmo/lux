@@ -217,7 +217,9 @@ constructor(
      * @throws LiveScopeNotFoundException for a connection, group or transformer this model does not have
      */
     open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
-        lock.withLock { liveSource(request.scope) }
+        // Connections without a coop of their own get one for this stream; the check below already makes it.
+        val connectionsCoop = ConnectionsCoop()
+        lock.withLock { liveSource(request.scope, connectionsCoop) }
         return flow {
             // Null until the first emission: with no cursor, the initial bound still applies.
             var after: Instant? = null
@@ -226,7 +228,7 @@ constructor(
                 val event = lock.withLock {
                     val energyModel = em
                     val timeParameters = energyModel.p_timeParameters
-                    val source = liveSource(request.scope)
+                    val source = liveSource(request.scope, connectionsCoop)
                     val latest = LiveDataReader.latest(source, timeParameters)
                     // The look-back is relative to the model that owns the cursor. A scenario replaces
                     // the model, so the cursor no longer belongs to it: start the new model over.
@@ -254,10 +256,10 @@ constructor(
     }
 
     /**
-     * What a live-data scope reads in this session's model. A group the model holds reads its own live data. For
-     * connections it holds no group for, the engine makes a coop for each read, so the coop adds them up here too.
+     * What a live-data scope reads in this session's model. A group the model holds reads its own live data.
+     * Connections it holds no group for are read through [connectionsCoop], so a coop adds them up here too.
      */
-    private fun liveSource(scope: LiveDataScope): LiveSource =
+    private fun liveSource(scope: LiveDataScope, connectionsCoop: ConnectionsCoop): LiveSource =
         when (scope) {
             is LiveDataScope.Model -> LiveSource.OwnLiveData(em.v_liveData)
             is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).v_liveData)
@@ -269,8 +271,7 @@ constructor(
             is LiveDataScope.GridConnectionsScope -> {
                 val members = scope.gridConnectionIds.distinct().map { liveGridConnection(it) }
                 require(members.size >= 2) { "a group needs at least 2 grid connections, got ${members.size}" }
-                // Made again on every tick: the model does not hold it, so nothing else keeps it current.
-                val coop = em.f_createReadOnlyEnergyCoop(ArrayList(members), em.p_timeParameters)
+                val coop = connectionsCoop.of(members)
                 LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridNodeScope -> {
@@ -279,6 +280,32 @@ constructor(
                 LiveSource.GridNodeLoad(gridNode.data_liveLoad_kW, liveCarrierOf(gridNode))
             }
         }
+
+    /**
+     * The coop a live stream reads for connections this session holds no coop for: the two of a contract, or a
+     * building clicked while an energy hub holds the model's one coop. It is made like any other coop and taken off
+     * the model straight away, as the year results of such connections are, so the coop that stands keeps its place.
+     * The model then no longer keeps it current, so every later read collects its connections' week again.
+     */
+    private inner class ConnectionsCoop {
+        private var coop: EnergyCoop? = null
+
+        fun of(members: List<GridConnection>): EnergyCoop {
+            val kept = coop
+            if (kept != null && kept.energyModel === em) {
+                // Also picks up a carrier or asset flow that one of the connections gained since.
+                kept.f_initialize(em.p_timeParameters)
+                kept.f_collectGridConnectionLiveData()
+                return kept
+            }
+            // First read, or a scenario replaced the model.
+            val made = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID)
+            em.f_removeEnergyCoop(made, em.p_timeParameters, em.p_timeVariables)
+            em.c_actors.remove(made)
+            coop = made
+            return made
+        }
+    }
 
     private fun liveGridConnection(gridConnectionId: String): GridConnection =
         em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }

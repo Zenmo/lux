@@ -1328,23 +1328,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return energyCoop;
     }
 
-    /**
-     * A coop over these connections for reading them once, which the model does not hold. Its live data is their past
-     * week, added up the way a coop's is when it is made. It is not added to the model, so nothing in the model
-     * changes and nothing keeps it current: make a new one to read again. It has no year results.
-     */
-    public EnergyCoop f_createReadOnlyEnergyCoop(List<GridConnection> gcList, J_TimeParameters timeParameters) {
-        EnergyCoop energyCoop = new EnergyCoop(UUID.randomUUID().toString());
-        energyCoop.energyModel = this;
-        energyCoop.onCreate();
-        // Every actor signs up with the model when it is made; this coop is not one of the model's.
-        c_actors.remove(energyCoop);
-        energyCoop.c_memberGridConnections.addAll(gcList);
-        energyCoop.f_initialize(timeParameters);
-        energyCoop.f_collectGridConnectionLiveData();
-        return energyCoop;
-    }
-
     public void f_removeEnergyCoop(
             EnergyCoop energyCoop,
             J_TimeParameters timeParameters,

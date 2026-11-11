@@ -37,7 +37,7 @@ sealed interface LiveDataScope {
 
     /**
      * Several connections the model holds no group for, such as the two of a contract. The server reads them through
-     * a coop it makes for each read, so they are added up the way a group's are.
+     * a coop it makes for the stream and keeps off the model, so they are added up the way a group's are.
      */
     @Serializable
     @SerialName(GCS)
