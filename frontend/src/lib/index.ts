@@ -33,5 +33,11 @@ export type { LuxContext, LuxScope } from "./luxContext"
 export type { ResultsView, ScopeView } from "./resultsUi"
 
 // Kotlin/JS exports the `object` as a singleton behind `getInstance()` — flattened here.
-import { ElectricitySliderIds as _ElectricitySliderIds } from "lux-shared"
+import {
+    ElectricitySliderIds as _ElectricitySliderIds,
+    HeatSliderIds as _HeatSliderIds,
+    MobilitySliderIds as _MobilitySliderIds,
+} from "lux-shared"
 export const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
+export const HeatSliderIds = _HeatSliderIds.getInstance()
+export const MobilitySliderIds = _MobilitySliderIds.getInstance()

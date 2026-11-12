@@ -3,6 +3,7 @@ package energy.lux.uiservices.engineinterfaces.heat.households;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAConversionAirConditioner;
 import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.inputs.HeatSliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
@@ -34,7 +35,7 @@ public class HouseholdAircoSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_airco_pct",
+                HeatSliderIds.HOUSEHOLD_AIRCO_PCT,
                 "Woningen met airco",
                 "Homes with air conditioning",
                 "wm_households",

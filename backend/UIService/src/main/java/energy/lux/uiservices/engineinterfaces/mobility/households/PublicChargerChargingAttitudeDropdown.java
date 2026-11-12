@@ -2,6 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
+import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -25,7 +26,7 @@ public class PublicChargerChargingAttitudeDropdown implements I_InputDefImplemen
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_public_charging_strategy",
+                MobilitySliderIds.HOUSEHOLD_PUBLIC_CHARGING_STRATEGY,
                 "Laad strategie",
                 "Charging strategy",
                 "mob_households2",

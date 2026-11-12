@@ -3,6 +3,7 @@ package energy.lux.uiservices.engineinterfaces.heat.households;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
+import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -27,7 +28,7 @@ public class InsulationSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_insulation_pct",
+                HeatSliderIds.HOUSEHOLD_INSULATION_PCT,
                 "Woningen met extra isolatie",
                 "Homes with extra insulation",
                 "wm_households",
