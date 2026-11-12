@@ -34,9 +34,17 @@ export interface LuxRenderOptions {
      */
     datasetIcons?: Record<string, DatasetIcon>
     /**
-     * The tabs of controls this project shows in place of the catalog's own. A tab's `id` is the id of
-     * the catalog tab it replaces: `electricity`, `warmte` or `mobility`. If the catalog has no tab with
-     * that id, that tab is skipped.
+     * The slider tabs to show, in this order. Left out, the app shows its usual Electricity, Heat and
+     * Transport tabs.
+     *
+     * Each tab in the list is one of:
+     * - a preset tab with your own pages: `{ id: "electricity", pages: [...] }`
+     * - a preset tab as it is: `presetTab("mobility")`
+     * - a new tab of your own: `{ id: "warmtenet", label: {...}, pages: [...] }`
+     *
+     * A preset tab you don't list is hidden. The E-hub button is always shown last.
+     *
+     * Hiding `electricity` also hides the buttons to add a solar park, wind farm or battery.
      */
     inputTabs?: Provider<readonly InputTab[]>
 }
@@ -91,20 +99,27 @@ export interface ProjectLogo {
 }
 
 /**
- * One tab of controls a project shows in place of the catalog's own.
+ * One slider tab.
  *
- * [id] names the catalog tab this stands in for. [icon] and [accentColor] give the tab a look of its
- * own; left out, it keeps the look of the catalog tab it replaces.
+ * Use the id of a preset tab (`electricity`, `warmte`, `mobility`) to change that tab, or a new id to add
+ * one. Without [icon] and [accentColor], a preset tab keeps its look and a new tab gets a neutral one.
  */
 export interface InputTab {
     readonly id: string
-    readonly label: ProjectLabel
+    /** The name on the tab's button, and the title of a page without its own. Left out, a preset tab keeps
+     *  its normal name and a new tab shows its id. */
+    readonly label?: ProjectLabel
     /** Glyph on the tab's button: one of the library's looks, or a component of the project's own. */
     readonly icon?: TypeIconId | Component<{ size: number }>
     /** Colour of the tab's button and its card. */
     readonly accentColor?: ThemedColor
-    /** The pages the pager steps through, in order. */
-    readonly pages: readonly InputPage[]
+    /** The pages the pager steps through, in order. Left out, a preset tab keeps its normal pages. */
+    readonly pages?: readonly InputPage[]
+}
+
+/** Keep a preset tab with its own pages, name and look. A preset tab missing from `inputTabs` is hidden. */
+export function presetTab(id: string): InputTab {
+    return { id }
 }
 
 /** One step of a tab's pager: a card of controls with a title. */

@@ -3077,8 +3077,8 @@
                 {#if topState.inputTabs.catalog}
                     <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
              same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
-             project's override of the AREA's Electricity page and names ids by hand, so it does not apply
-             to a hub whose document may not serve them. -->
+             project's row of tabs for the AREA and names slider ids by hand, so it does not apply to a
+             hub whose document may not serve them. -->
                     <ControlPanel
                         catalog={topState.inputTabs.catalog}
                         scenarioUUID={topState.scenario.scenarioUUID}
