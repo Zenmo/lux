@@ -115,7 +115,7 @@
 
 <style>
     /* One row of equal columns, whatever the count: `minmax(0, 1fr)` is what lets a long word ellipsis
-     instead of pushing the row wider than its panel. The row sits in a shared grey groove — one unit,
+     instead of pushing the row wider than its panel. The row sits in a shared groove — one unit,
      not four separate boxed buttons — so the groove carries the padding and gap, not each button. */
     .types {
         display: grid;

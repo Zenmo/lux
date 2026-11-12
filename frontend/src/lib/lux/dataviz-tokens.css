@@ -362,10 +362,9 @@
         0.85
     ); /* dark ring that keeps station dots readable on a light basemap */
 
-    /* NOT here, on purpose: the four raster-basemap background colours in MapView.svelte
-     (#0a0d12 dark, #dfe4ea light, #e8e5dd PDOK grijs, #c2c6b6 luchtfoto). They are matched to
-     third-party tile imagery, not to the LUX palette; tokenising them would make the map flash the
-     wrong colour under PDOK and aerial. Audit section 2.4: leave them literal, with a comment. */
+    /* NOT here, on purpose: the three raster-basemap background colours in MapView.svelte
+     (#070a0f dark, #f2efe9 light, #1a1f1c luchtfoto). They are matched to third-party tile imagery,
+     not to the LUX palette; tokenising them would make the map flash the wrong colour under the tiles. Audit section 2.4: leave them literal, with a comment. */
 }
 
 /* ============================================================

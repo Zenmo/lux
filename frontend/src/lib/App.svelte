@@ -151,11 +151,8 @@
         { value: "3dplus", label: "3D" },
     ]
     // 'kaart' resolves to the theme's dark/light basemap (see resolvedBasemap); the aerial photo is a fixed
-    // choice alongside it. PDOK grey ('grijs') is a valid, fully working basemap (tile source in MapView,
-    // attribution in the label table) that simply has no button in the picker — reachable only by setting
-    // the `lux-basemap` localStorage key directly. BASEMAP_VALUES is what the app accepts; `basemaps` below
-    // is only what the picker shows, which is why the two lists differ on purpose.
-    const BASEMAP_VALUES = ["kaart", "grijs", "luchtfoto"]
+    // choice alongside it.
+    const BASEMAP_VALUES = ["kaart", "luchtfoto"]
     const basemaps = $derived([
         { value: "kaart", label: t("app.basemap.map") },
         { value: "luchtfoto", label: t("app.basemap.aerial") },
@@ -207,12 +204,12 @@
             loading = false
         })
     let viewDim = $state<"2d" | "3dplus">("2d") // '3d' still exists in MapView but has no button — see `dims`
-    /** What the picker holds: 'kaart' follows the theme, the other three are fixed. `grijs` is only
-     *  reachable through the `lux-basemap` localStorage key. */
-    type BasemapChoice = "kaart" | "grijs" | "luchtfoto"
+    /** What the picker holds: 'kaart' follows the theme, the aerial photo is fixed. */
+    type BasemapChoice = "kaart" | "luchtfoto"
     /** What the map accepts — 'kaart' resolved to the theme's own dark/light. */
-    type ResolvedBasemap = "dark" | "light" | "grijs" | "luchtfoto"
-    // Basemap: remembered across reloads, otherwise the theme default (dark/light).
+    type ResolvedBasemap = "dark" | "light" | "luchtfoto"
+    // Basemap: remembered across reloads, otherwise the theme default (dark/light). A saved value the picker
+    // no longer offers falls back to it too.
     function initBasemap(): BasemapChoice {
         try {
             const saved = localStorage.getItem("lux-basemap")
@@ -225,8 +222,7 @@
         return "kaart"
     }
     let basemap: BasemapChoice = $state(initBasemap())
-    // What the map actually gets: 'kaart' resolves to dark/light by theme; PDOK grey and the aerial photo
-    // are fixed choices (grey reachable only via the `lux-basemap` localStorage key — see BASEMAP_VALUES).
+    // What the map actually gets: 'kaart' resolves to dark/light by theme; the aerial photo is fixed.
     const resolvedBasemap = $derived<ResolvedBasemap>(
         basemap === "kaart"
             ? themeState.current === "light"

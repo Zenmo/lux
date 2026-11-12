@@ -181,9 +181,10 @@
 /* ---------- Paneel & secties ---------- */
 .lux-panel {
     background: var(--lux-surface);
-    border: 1px solid var(--lux-border);
+    border: 1px solid var(--lux-border-overlay);
+    background-clip: padding-box;
     border-radius: var(--lux-radius-lg);
-    box-shadow: var(--lux-shadow-1);
+    box-shadow: var(--lux-elevation-overlay);
 }
 .lux-panel-head {
     display: flex;
