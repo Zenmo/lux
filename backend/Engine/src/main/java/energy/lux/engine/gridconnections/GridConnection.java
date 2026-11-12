@@ -1085,6 +1085,12 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
     }
 
+    public List<I_ProfileAsset> getAllProfileAssets() {
+        List<I_ProfileAsset> allProfileAssets = new ArrayList<>(c_profileAssets);
+        allProfileAssets.addAll(c_flexProfileAssets);
+        return allProfileAssets;
+    }
+
     void f_connectToJ_EAFlex(J_EAFlex j_ea, J_TimeParameters timeParameters) {
         c_flexAssets.add(j_ea);
 
@@ -1463,9 +1469,18 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                     electricityProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h)
             );
         }
+        if (f_getExternalAssetManagement(I_FlexProfileManagement.class) instanceof J_FlexProfileManagementDefault) {
+            for (J_EAFlexProfile electricityFlexProfile : findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)) {
+                nettoBalance_kW = LUXMath.addArrays(nettoBalance_kW, electricityFlexProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h));
+            }
+        }
 
-        List<J_EAProfile> heatProfiles = findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT
-                && profile.getEAType() != OL_EnergyAssetType.PHOTOTHERMAL);
+        List<I_ProfileAsset> heatProfiles = new ArrayList<>(findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT
+                && profile.getEAType() != OL_EnergyAssetType.PHOTOTHERMAL));
+        // Default controlled flexprofiles are played unshifted, so they are as fixed as the default profiles.
+        if (f_getExternalAssetManagement(I_FlexProfileManagement.class) instanceof J_FlexProfileManagementDefault) {
+            heatProfiles.addAll(findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
+        }
         // -> Need to subtract photo thermal from hot water demand and throw away the remaining pt (?),
         // and what about a (hot water) buffer ?
         // -> May need a seperate 'hotwater' electricity consumption forecaster, that keeps buffer and
@@ -1479,7 +1494,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 && !f_getHeatingTypeIsGhost()) {
             double[] heatPower_kW = new double[numberOfTimeSteps];
             // Calculate heat profile
-            for (J_EAProfile heatProfile : heatProfiles) {
+            for (I_ProfileAsset heatProfile : heatProfiles) {
                 heatPower_kW = LUXMath.addArrays(
                         heatPower_kW,
                         heatProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h)
