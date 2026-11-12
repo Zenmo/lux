@@ -1,8 +1,8 @@
 package energy.lux.uiservices.engineinterfaces.heat;
 
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.energyassets.I_ProfileAsset;
 import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.energyassets.J_EAProfile;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.List;
@@ -15,7 +15,7 @@ public class HeatReductionIncreaseUtil {
             if (!gc.v_isActive) {
                 continue;
             }
-            for (J_EAProfile p : gc.c_profileAssets) {
+            for (I_ProfileAsset p : gc.getAllProfileAssets()) {
                 if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
                     double base = p.getBaseConsumption_kWh();
                     totalBase_kWh += base;
@@ -34,7 +34,7 @@ public class HeatReductionIncreaseUtil {
     ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
-            for (J_EAProfile j_ea : gc.c_profileAssets) {
+            for (I_ProfileAsset j_ea : gc.getAllProfileAssets()) {
                 if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(j_ea instanceof J_EAProduction)) {
                     j_ea.setProfileScaling_fr(scalingFactor);
                 }
@@ -43,7 +43,7 @@ public class HeatReductionIncreaseUtil {
     }
 
     public static boolean hasHeatDemand(GridConnection gc) {
-        for (J_EAProfile p : gc.c_profileAssets) {
+        for (I_ProfileAsset p : gc.getAllProfileAssets()) {
             if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
                 return true;
             }
