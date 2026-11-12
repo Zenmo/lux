@@ -34,7 +34,7 @@ public class J_EnergyManagementDefault implements I_EnergyManagement {
             I_BatteryManagement.class,
             I_BackupGeneratorManagement.class,
             I_CurtailManagement.class,
-            J_FlexProfileManagementDefault.class
+            I_FlexProfileManagement.class
     ));
     Map<Class<? extends I_AssetManagement>, I_AssetManagement> activeExternalAssetManagements = new HashMap();
     boolean isChecked = false;

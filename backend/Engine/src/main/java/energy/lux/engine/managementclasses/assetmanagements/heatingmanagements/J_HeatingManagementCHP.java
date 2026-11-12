@@ -74,7 +74,7 @@ public class J_HeatingManagementCHP implements I_HeatingManagement {
                     this.getClass() + " does not make sense to use this heating management with heatbuffer."
             );
         }
-        J_EAProfile heatProfile = findFirst(gc.c_profileAssets, x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT
+        I_ProfileAsset heatProfile = findFirst(gc.getAllProfileAssets(), x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT
                 && x.getEAType() != OL_EnergyAssetType.HOT_WATER_CONSUMPTION);
         if (heatProfile == null) {
             throw new RuntimeException(this.getClass() + " requires a heat demand profile/consumption asset.");
