@@ -1085,7 +1085,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
     }
 
-    public List<I_ProfileAsset> f_getAllProfileAssets() {
+    public List<I_ProfileAsset> getAllProfileAssets() {
         List<I_ProfileAsset> allProfileAssets = new ArrayList<>(c_profileAssets);
         allProfileAssets.addAll(c_flexProfileAssets);
         return allProfileAssets;
@@ -1468,6 +1468,11 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                     nettoBalance_kW,
                     electricityProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h)
             );
+        }
+        if (f_getExternalAssetManagement(I_FlexProfileManagement.class) instanceof J_FlexProfileManagementDefault) {
+            for (J_EAFlexProfile electricityFlexProfile : findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)) {
+                nettoBalance_kW = LUXMath.addArrays(nettoBalance_kW, electricityFlexProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h));
+            }
         }
 
         List<I_ProfileAsset> heatProfiles = new ArrayList<>(findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT

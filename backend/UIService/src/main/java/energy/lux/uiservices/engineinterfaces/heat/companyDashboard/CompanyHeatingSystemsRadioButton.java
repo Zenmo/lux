@@ -132,7 +132,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         double heatDemand_kW = 0.0;
 
         // Find all heat demand consumption assets
-        List<I_ProfileAsset> heatDemandAssets = findAll(gc.f_getAllProfileAssets(), j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
+        List<I_ProfileAsset> heatDemandAssets = findAll(gc.getAllProfileAssets(), j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
 
         if (heatDemandAssets.isEmpty()) {
             Utilities.traceln("No heating demand asset found for gc:" + gc.p_gridConnectionID);

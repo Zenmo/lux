@@ -14,7 +14,7 @@ public class ElectricityReductionIncreaseUtil {
             if (!gc.v_isActive) {
                 continue;
             }
-            for (I_ProfileAsset p : gc.f_getAllProfileAssets()) {
+            for (I_ProfileAsset p : gc.getAllProfileAssets()) {
                 if (p.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
                     double base = p.getBaseConsumption_kWh();
                     totalBase_kWh += base;
@@ -35,7 +35,7 @@ public class ElectricityReductionIncreaseUtil {
 
         for (GridConnection gc : gcList) {
             // Set Profile Assets
-            for (I_ProfileAsset j_ea : gc.f_getAllProfileAssets()) {
+            for (I_ProfileAsset j_ea : gc.getAllProfileAssets()) {
                 if (j_ea.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW) {
                     j_ea.setProfileScaling_fr(scalingFactor);
                 }

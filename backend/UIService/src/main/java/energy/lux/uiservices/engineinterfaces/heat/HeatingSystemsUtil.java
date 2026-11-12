@@ -416,7 +416,7 @@ public class HeatingSystemsUtil {
 
     private static double calculatePeakHeatDemand_kW(GridConnection gc) {
         double peakHeatDemand_kW = 0.0;
-        for (I_ProfileAsset j_ea : gc.f_getAllProfileAssets()) {
+        for (I_ProfileAsset j_ea : gc.getAllProfileAssets()) {
             if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT) {
                 peakHeatDemand_kW += j_ea.getPeakConsumptionPower_kW();
             }

@@ -15,7 +15,7 @@ public class HeatReductionIncreaseUtil {
             if (!gc.v_isActive) {
                 continue;
             }
-            for (I_ProfileAsset p : gc.f_getAllProfileAssets()) {
+            for (I_ProfileAsset p : gc.getAllProfileAssets()) {
                 if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
                     double base = p.getBaseConsumption_kWh();
                     totalBase_kWh += base;
@@ -34,7 +34,7 @@ public class HeatReductionIncreaseUtil {
     ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
-            for (I_ProfileAsset j_ea : gc.f_getAllProfileAssets()) {
+            for (I_ProfileAsset j_ea : gc.getAllProfileAssets()) {
                 if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(j_ea instanceof J_EAProduction)) {
                     j_ea.setProfileScaling_fr(scalingFactor);
                 }
@@ -43,7 +43,7 @@ public class HeatReductionIncreaseUtil {
     }
 
     public static boolean hasHeatDemand(GridConnection gc) {
-        for (I_ProfileAsset p : gc.f_getAllProfileAssets()) {
+        for (I_ProfileAsset p : gc.getAllProfileAssets()) {
             if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
                 return true;
             }
