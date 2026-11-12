@@ -293,6 +293,25 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         return this.currentChargingSessionData.getLeaveTime_h();
     }
 
+    public boolean hasLoadedSession() {
+        return this.currentChargingSessionData != null;
+    }
+
+    public double getSessionStartTime_h() {
+        return this.currentChargingSessionData.getStartTime_h();
+    }
+
+    public List<J_ChargingSessionData> getUpcomingSessions(double untilTime_h) {
+        List<J_ChargingSessionData> out = new ArrayList<>();
+        for (int i = this.nextSessionIndex; i < this.chargingSessionDataList.size(); i++) {
+            J_ChargingSessionData s = this.chargingSessionDataList.get(i);
+            if (s.getSocketNb() != this.socketNb) continue;
+            if (s.getStartTime_h() > untilTime_h) break;
+            out.add(s);
+        }
+        return out;
+    }
+
     // Availability (If chargingsession is currently active)
     public boolean getAvailability(double t_h) {
         return this.currentChargingSessionData != null ? this.currentChargingSessionData.getAvailability(t_h) : false;
