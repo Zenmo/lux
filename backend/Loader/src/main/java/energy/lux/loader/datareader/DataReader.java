@@ -10,6 +10,7 @@ import com.anylogic.engine.TextFile;
 
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
 import energy.lux.engine.optionlists.OL_ElectrolyserOperationMode;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
@@ -18,6 +19,7 @@ import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.User;
+import energy.lux.loader.datarecords.BackupGeneratorData;
 import energy.lux.loader.datarecords.BatteryData;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.CableData;
@@ -80,6 +82,7 @@ public class DataReader implements AutoCloseable {
     public final List<WindfarmData> c_windfarm_data = new ArrayList<>();
     public final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
     public final List<BatteryData> c_battery_data = new ArrayList<>();
+    public final List<BackupGeneratorData> c_backupGenerators = new ArrayList<>();
     public final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
     public final List<CableData> c_cable_data = new ArrayList<>();
     public final List<CustomProfileData> c_customProfiles_data = new ArrayList<>();
@@ -87,6 +90,7 @@ public class DataReader implements AutoCloseable {
     public final List<ParkingSpaceData> c_parkingSpace_data = new ArrayList<>();
 
     protected final String PROFILES_DATA_SHEET_NAME_PREFIX = "profiles_";
+    protected final String BACKUP_GENERATORS_DATA_FILE_NAME_PREFIX = "BackupGenerators_";
     protected final String BATTERIES_DATA_FILE_NAME_PREFIX = "Batteries_";
     protected final String BUILDINGS_DATA_FILE_NAME_PREFIX = "Buildings_";
     protected final String BUILDINGS3D_DATA_FILE_NAME_PREFIX = "Buildings3D_";
@@ -157,6 +161,7 @@ public class DataReader implements AutoCloseable {
             readGCNeighbourhoodData(dataDir, project);       // must follow solar and wind: it claims the farms that belong to a buurt out of their lists
             readElectrolyserData(dataDir, project);
             readBatteryData(dataDir, project);
+            readBackupGeneratorData(dataDir, project);
             readChargingstationData(dataDir, project);
             readCableData(dataDir, project);
             readParcelData(dataDir, project);
@@ -545,6 +550,34 @@ public class DataReader implements AutoCloseable {
         }
     }
 
+    protected void readBackupGeneratorData(Path dataDir, LoaderProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, BACKUP_GENERATORS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_backupGenerators.add(BackupGeneratorData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .streetname(r.getString("streetname"))
+                        .house_number(r.getIntN("house_number"))
+                        .house_letter(r.getString("house_letter"))
+                        .house_addition(r.getString("house_addition"))
+                        .postalcode(r.getString("postalcode"))
+                        .city(r.getString("city"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .energycarrier(r.getEnum(OL_EnergyCarriers.class, "energycarrier"))
+                        .efficiency(r.getDouble("efficiency"))
+                        .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
+                        .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
+                        .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
     protected void readChargingstationData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
@@ -720,6 +753,7 @@ public class DataReader implements AutoCloseable {
         c_solarfarm_data.removeIf(d        -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_windfarm_data.removeIf(d         -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_battery_data.removeIf(d          -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_backupGenerators.removeIf(d      -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_chargingstation_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_parkingSpace_data.removeIf(d     -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_parcel_data.removeIf(d           -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));

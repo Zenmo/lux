@@ -7,6 +7,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.loader.gridconnectionbuilders.BackupGeneratorGCBuilder;
 import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
 import energy.lux.loader.gridconnectionbuilders.CustomGCBuilder;
@@ -91,6 +92,8 @@ public class Loader {
     @lombok.Builder.Default
     private final BatteryBuilder batteryBuilder = new BatteryBuilder();
     @lombok.Builder.Default
+    private final BackupGeneratorGCBuilder backupGeneratorGCBuilder = new BackupGeneratorGCBuilder();
+    @lombok.Builder.Default
     private final ParkingSpaceBuilder parkingSpaceBuilder = new ParkingSpaceBuilder();    
     @lombok.Builder.Default
     private final ZormCompanyBuilder zormCompanyBuilder = new ZormCompanyBuilder();
@@ -144,8 +147,9 @@ public class Loader {
         windFarmBuilder.f_createWindFarms(SubScope.f_getWindfarmsInSubScope(db.c_windfarm_data, GNIDsInScope, project), energyAssetCreator, gisBuilder, energyModel);
         chargingStationBuilder.f_createChargingStations(SubScope.f_getChargingstationsInSubScope(db.c_chargingstation_data, GNIDsInScope, project), db.c_chargerProfiles_data,
                                                         energyModel, energyAssetCreator, gisBuilder, random, avgc_data);
-        electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data, GNIDsInScope, project), energyModel);
+        electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data, GNIDsInScope, project), gisBuilder, energyModel);
         batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder);
+        backupGeneratorGCBuilder.f_createBackupGenerators(SubScope.f_getBackupGeneratorsInSubScope(db.c_backupGenerators, GNIDsInScope, project), gisBuilder, energyModel);
         parkingSpaceBuilder.f_createParkingSpaces(SubScope.f_getParkingSpacesInSubScope(db.c_parkingSpace_data, GNIDsInScope, project), gisBuilder, energyModel);
 
         //Create companies (Also influence the 'remaining totals'). -> Order matters: Always first zorm, then generic.
