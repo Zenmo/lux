@@ -4,8 +4,9 @@ import energy.lux.dto.AssetDataResult
 import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.CatalogResponse
 import energy.lux.dto.CompanyRequest
-import energy.lux.dto.FilterCoopRequest
-import energy.lux.dto.FilterCoopState
+import energy.lux.dto.CoopList
+import energy.lux.dto.CustomCoopRequest
+import energy.lux.dto.CustomCoopState
 import energy.lux.dto.FilterMatchesResponse
 import energy.lux.dto.CompanyResponse
 import energy.lux.dto.CompanyUpdateResponse
@@ -92,8 +93,7 @@ abstract class LuxClient<T : AssetDataResult>(
      * Apply slider values and/or a scenario, recompute the year, and return the fresh results.
      * See [energy.lux.endpoints.ValuesEndpoint].
      *
-     * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work — see
-     * [fetchCoopResultsData] for why. Both may be empty; a scenario UUID alone is a scenario change.
+     * `controlIds`/`values` are parallel arrays (not a `Map`) so plain JS arrays work. Both may be empty; a scenario UUID alone is a scenario change.
      * Callers that already hold a [ValuesRequest] use [postValuesRequest] instead.
      */
     suspend fun postValues(
@@ -195,29 +195,6 @@ abstract class LuxClient<T : AssetDataResult>(
             parameter("scope", "gc")
             parameter("id", gridConnectionId)
         }
-
-    /**
-     * The same payload for A BUILDING TOTAL over several connections. The engine aggregates them into a
-     * temporary coop, reads it and removes it again, so nothing is recomputed and the model is left as found.
-     *
-     * [memberIds] is an `Array`, not a `List`: Kotlin/JS exports `List` as a `KtList`, which a plain JS array
-     * does not implement — passing one from the frontend throws `i1 is not a function` at the first
-     * `joinToString`. `Array<String>` is a plain JS array on that side and a normal array on this one. The
-     * JVM round-trip test cannot catch that difference, since `listOf(...)` is natural there.
-     *
-     * @param buildingId the BAG pand id, for the column's heading — the aggregate itself is keyed by members
-     * @param memberIds  at least two connection ids
-     */
-    suspend fun fetchCoopResultsData(
-        dataset: String,
-        buildingId: String?,
-        memberIds: Array<String>,
-    ): ResultsData = fetchResultsData {
-        parameter("dataset", dataset)
-        parameter("scope", "coop")
-        parameter("id", buildingId)
-        parameter("ids", memberIds.joinToString(","))
-    }
 
     suspend fun fetchHeldCoopResultsData(dataset: String, coopId: String): ResultsData =
         fetchResultsData {
@@ -363,7 +340,7 @@ abstract class LuxClient<T : AssetDataResult>(
     /**
      * The trip configurator's write for ONE connection, without running the rapid run: a week grid for
      * [tripVehicleType], or with `tripReset = true` every vehicle back on its original trip tracker.
-     * The grid is an array of arrays rather than a `List` so plain JS arrays work — see [fetchCoopResultsData].
+     * The grid is an array of arrays rather than a `List` so plain JS arrays work.
      */
     suspend fun applyCompanyTripConfig(
         dataset: String,
@@ -509,21 +486,27 @@ abstract class LuxClient<T : AssetDataResult>(
         return response.decodeOrThrow(EnergyHubState.serializer())
     }
 
-    suspend fun configureFilterCoop(dataset: String, memberIds: Array<String>): FilterCoopState =
-        postFilterCoop(dataset, FilterCoopRequest(action = "configure", ids = memberIds.toList()))
+    suspend fun configureCustomCoop(dataset: String, memberIds: Array<String>): CustomCoopState =
+        postCustomCoop(dataset, CustomCoopRequest(action = "configure", ids = memberIds.toList()))
 
-    /** With [coopId], only that coop is removed, and only if it still stands. */
-    suspend fun clearFilterCoop(dataset: String, coopId: String? = null): FilterCoopState =
-        postFilterCoop(dataset, FilterCoopRequest(action = "clear", coopId = coopId))
+    suspend fun removeCustomCoop(dataset: String): CustomCoopState =
+        postCustomCoop(dataset, CustomCoopRequest(action = "remove"))
 
-    private suspend fun postFilterCoop(dataset: String, body: FilterCoopRequest): FilterCoopState {
-        val response = http.request("$baseUrl/filter-coop") {
+    suspend fun fetchCoops(dataset: String): CoopList {
+        val response = http.request("$baseUrl/coops") {
+            parameter("dataset", dataset)
+        }
+        return response.decodeOrThrow(CoopList.serializer())
+    }
+
+    private suspend fun postCustomCoop(dataset: String, body: CustomCoopRequest): CustomCoopState {
+        val response = http.request("$baseUrl/custom-coop") {
             method = HttpMethod.Post
             parameter("dataset", dataset)
             contentType(ContentType.Application.Json)
             setBody(body.toJsonString())
         }
-        return response.decodeOrThrow(FilterCoopState.serializer())
+        return response.decodeOrThrow(CustomCoopState.serializer())
     }
 
     /** See [energy.lux.endpoints.Buildings3dEndpoint]. Only call this when the 3D view is actually on. */

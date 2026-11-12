@@ -233,7 +233,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return new ArrayList(f_getAllChildCustomerGridConnections_recursion(new HashSet<GridConnection>()));
     }
 
-    public void f_collectGridConnectionLiveData() {
+    private void f_collectGridConnectionLiveData() {
         // A coop that gets more members is filled again, instead of holding its week twice.
         v_liveData.resetLiveDatasets();
         List<GridConnection> gcList = findAll(f_getAllChildMemberGridConnections(), gc -> gc.v_isActive);

@@ -7,8 +7,7 @@ const MODEL_SCOPE: LuxScope = { kind: "model" }
 
 /**
  * Whether the server holds a coop for a building's connections, the way it holds one for a committed filter: asked
- * for and not answered yet (`ask` tells this ask apart from any later one), held (by its id), or none (the building
- * is read without one).
+ * for and not answered yet (`ask` tells this ask apart from any later one), held (by its id), or none.
  */
 export type BuildingCoop =
     | { readonly state: "asked"; readonly ask: number }
@@ -62,12 +61,14 @@ export type ActiveSelection =
       }
     | {
           readonly kind: "coop"
-          readonly source: "selection" | "contract" | "hub"
-          /** The column's heading, sent along with an ad-hoc read so the result carries it as its scope id. */
+          readonly source: "selection" | "contract" | "hub" | "project"
           readonly label: string
           readonly coopId: string | null
           readonly gridConnectionIds: readonly string[]
+          readonly ask?: number
       }
+
+type CoopSelection = Extract<ActiveSelection, { kind: "coop" }>
 
 type ConnectionSelection = Extract<ActiveSelection, { view: unknown }>
 
@@ -120,7 +121,12 @@ export type ScopeView = Readonly<
         | "selectBuilding"
         | "settleBuildingCoop"
         | "forgetBuildingCoop"
+        | "contractPair"
+        | "settleContractCoop"
+        | "customCoopScope"
+        | "selectCoop"
         | "clearMapSelection"
+        | "selectWholeArea"
         | "clearSelectedGc"
         | "selectFilterCoop"
         | "selectHubCoop"
@@ -227,17 +233,20 @@ export class ScopeState {
 
     /** A building total whose own coop is on its way: its results wait for it, so the building is read once. */
     scopeSettling = $derived<boolean>(
-        this.#selection.kind === "building" && this.#selection.coop.state === "asked",
+        (this.#selection.kind === "building" && this.#selection.coop.state === "asked")
+            || (this.#selection.kind === "coop" && this.#selection.ask !== undefined),
     )
 
-    /** The heading id an ad-hoc coop read sends: the building's pand id, or the coop selection's label. */
-    scopeLabel = $derived.by((): string | null => {
-        const current = this.#selection
-        if (current.kind === "building") {
-            return current.pandid
-        }
-        return current.kind === "coop" ? current.label : null
-    })
+    contractPair = $derived<CoopSelection | null>(
+        this.#selection.kind === "coop" && this.#selection.source === "contract"
+            ? this.#selection
+            : null,
+    )
+
+    customCoopScope = $derived<boolean>(
+        this.luxScope.kind === "coop"
+            && !(this.#selection.kind === "coop" && this.#selection.source === "project"),
+    )
 
     constructor(dependencies: ScopeStateDependencies) {
         this.#dependencies = dependencies
@@ -384,8 +393,8 @@ export class ScopeState {
     }
 
     /**
-     * The server's answer to a building's ask: its coop's id, or null when it holds none for it, and the building is
-     * then read without one. Only that ask is answered; a building selected since, or asked again, is left alone.
+     * The server's answer to a building's ask: its coop's id, or null when it holds none for it. Only that ask is
+     * answered; a building selected since, or asked again, is left alone.
      */
     settleBuildingCoop = (ask: number, coopId: string | null): void => {
         const current = this.#selection
@@ -398,7 +407,6 @@ export class ScopeState {
         }
     }
 
-    /** The server no longer holds the selected building's coop, or will not make it: the building is read without one. */
     forgetBuildingCoop = (): void => {
         const current = this.#selection
         if (isBuilding(current) && current.coop.state !== "none") {
@@ -406,17 +414,17 @@ export class ScopeState {
         }
     }
 
-    /**
-     * A coop that could not be read, because the server no longer holds it (another tab may have taken its place):
-     * the building or filter it belonged to is read without it from now on.
-     */
     forgetCoop = (coopId: string): void => {
         const current = this.#selection
         if (isBuilding(current) && current.coop.state === "held" && current.coop.coopId === coopId) {
             this.#selection = { ...current, coop: NO_COOP }
-        } else if (current.kind === "coop" && current.source === "selection" && current.coopId === coopId) {
+        } else if (current.kind === "coop" && current.source !== "hub" && current.coopId === coopId) {
             this.#selection = { ...current, coopId: null }
         }
+    }
+
+    selectWholeArea = (): void => {
+        this.#selection = { kind: "model" }
     }
 
     /** Clear the map selection. During a hub session the result scope stays put; only the highlight goes. */
@@ -462,8 +470,23 @@ export class ScopeState {
             : { kind: "model" }
     }
 
+    selectCoop = (coopId: string): void => {
+        this.#selection = {
+            kind: "coop",
+            source: "project",
+            label: coopId,
+            coopId,
+            gridConnectionIds: [],
+        }
+    }
+
     viewContractPair = (receivingId: string, sendingId: string): void => {
         if (!receivingId || !sendingId || receivingId === sendingId) {
+            return
+        }
+        const gridConnectionIds = [receivingId, sendingId]
+        const current = this.contractPair
+        if (current && sameConnections(current.gridConnectionIds, gridConnectionIds) && (current.coopId !== null || current.ask !== undefined)) {
             return
         }
         this.#selection = {
@@ -471,7 +494,22 @@ export class ScopeState {
             source: "contract",
             label: `${sendingId} → ${receivingId}`,
             coopId: null,
-            gridConnectionIds: [receivingId, sendingId],
+            gridConnectionIds,
+            ask: ++this.#asks,
+        }
+    }
+
+    settleContractCoop = (ask: number, coopId: string | null): void => {
+        const current = this.contractPair
+        if (!current || current.ask !== ask) {
+            return
+        }
+        this.#selection = {
+            kind: "coop",
+            source: "contract",
+            label: current.label,
+            coopId,
+            gridConnectionIds: current.gridConnectionIds,
         }
     }
 

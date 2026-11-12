@@ -26,18 +26,18 @@ class SelectionCoopTest {
     }
 
     @Test
-    fun aClearThatNamesAnotherCoopLeavesTheStandingOneAlone() {
+    fun aNewCustomCoopTakesThePlaceOfTheOldOneAndRemoveTakesItOff() {
         val model = preparedLiveModel()
         val session = FakeLiveSession(energyModel = model).also(sessions::add)
         connection(model, "bakery")
         connection(model, "garage")
-        val coopId = session.configureFilterCoop(listOf("bakery", "garage"))
+        connection(model, "shop")
+        session.configureCustomCoop(listOf("bakery", "garage"))
 
-        // A clear that comes late, for a coop that something else has replaced in the meantime.
-        session.clearFilterCoop("an earlier coop")
+        val coopId = session.configureCustomCoop(listOf("garage", "shop"))
         assertEquals(listOf(coopId), selectionCoopIds(model))
 
-        session.clearFilterCoop(coopId)
+        session.removeCustomCoop()
         assertEquals(emptyList<String>(), selectionCoopIds(model))
     }
 
