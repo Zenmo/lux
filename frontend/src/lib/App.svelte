@@ -47,7 +47,7 @@
         type GridNodeSummary,
         type SupplyAreaIds,
     } from "lux-shared"
-    import { client } from "./client.js"
+    import { client, resolveAssetUrl } from "./client.js"
     import { CustomCoop } from "./customCoop.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
@@ -129,7 +129,10 @@
         mapLayers = undefined,
         inputTabs = undefined,
         datasetIcons = {},
-    }: LuxRenderOptions = $props()
+        onEndSession = undefined,
+    }: LuxRenderOptions & {
+        onEndSession?: () => void | Promise<void>
+    } = $props()
 
     initTheme()
     initLang()
@@ -2228,7 +2231,7 @@
         storingen = null
         feeders = null
         // Public EV chargers (Open Charge Map): static layer.
-        fetch(`data/${datasetId}.chargers.geojson`, { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.chargers.geojson`), { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2237,7 +2240,7 @@
             })
             .catch(() => {})
         // Grid congestion (national capacity map): feeder-area choropleth, static layer.
-        fetch(`data/${datasetId}.congestie.geojson`, { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.congestie.geojson`), { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2246,7 +2249,7 @@
             })
             .catch(() => {})
         // Grid outages (Liander iStoringen, PC4, rolling 12mo): static layer.
-        fetch(`data/${datasetId}.storingen.geojson`, { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.storingen.geojson`), { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2255,7 +2258,7 @@
             })
             .catch(() => {})
         // Feeder areas (bottom-up from the building→transformer linkage): static layer, refreshable.
-        fetch(`data/${datasetId}.feeders.geojson`, { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.feeders.geojson`), { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2654,6 +2657,7 @@
     bind:viewDim
     bind:basemap
     blocked={customGcModeActive}
+    onendsession={onEndSession}
 />
 
 <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
