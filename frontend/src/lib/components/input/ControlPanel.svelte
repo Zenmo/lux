@@ -37,6 +37,11 @@
         ScenarioMetaData,
     } from "lux-shared"
     import type { ControlEntry, InputTab } from "../../render-options"
+    import {
+        isControlServed,
+        visibleTabRow,
+        type VisibleTab,
+    } from "../../inputTabRow"
     import type { CustomGcKind } from "../../customGc.svelte"
     import StandardControl from "./StandardControl.svelte"
     import {
@@ -55,7 +60,7 @@
         scenarioUUID = null,
         /** Model-derived bounds from the last standings, by slider id. */
         sliderRanges = {},
-        /** The project's own tabs, each naming the catalog tab it stands in for; see `overridePages`. */
+        /** The project's row of tabs, in place of the preset row when not empty; see `visibleTabs`. */
         inputTabs = undefined,
         sliderValues = {},
         oninput,
@@ -138,8 +143,26 @@
         oncustomgccommit?: (id: string, value: number) => void
     } = $props()
 
-    /** The catalog's own tabs and scenarios as native arrays. */
-    const tabs = $derived(catalog.tabsArray)
+    /** The preset tabs the server serves, as a native array. */
+    const presetTabs = $derived(catalog.tabsArray)
+
+    // Index every slider of every preset tab, hidden tabs included, so any tab can draw any of them.
+    const sliderDefinitionsById = $derived.by(() => {
+        const definitionsById: Record<string, CatalogSlider> = {}
+        for (const tab of presetTabs) {
+            for (const group of tab.groupsArray) {
+                for (const slider of group.slidersArray) {
+                    definitionsById[slider.id] = slider
+                }
+            }
+        }
+        return definitionsById
+    })
+
+    // Draw the project's list as the whole row when it gives one, and hide the preset tabs it leaves out.
+    const visibleTabs = $derived(
+        visibleTabRow(presetTabs, inputTabs, sliderDefinitionsById),
+    )
     const scenarioMetas = $derived(catalog.scenariosArray)
 
     const drawingKind = $derived(
@@ -159,18 +182,18 @@
     })
 
     // svelte-ignore state_referenced_locally -- the $effect below keeps it valid
-    let activeTab = $state(catalog.tabsArray[0]?.id ?? "")
+    let activeTab = $state(visibleTabs[0]?.id ?? "")
     // Keep the active tab valid across dataset/scenario reloads (tabs can differ per project).
     $effect(() => {
-        if (!tabs.some((t) => t.id === activeTab)) {
-            activeTab = tabs[0]?.id ?? ""
+        if (!visibleTabs.some((tab) => tab.id === activeTab)) {
+            activeTab = visibleTabs[0]?.id ?? ""
         }
     })
     /** The E-hub is not one of the catalog's tabs (it serves no sliders), so its selection rides on `ehubOpen`
       and `activeTab` keeps remembering which SLIDER type to return to when the hub is left. */
     const ehubSelected = $derived(!!onehub && ehubOpen)
     const current = $derived(
-        tabs.find((tab) => tab.id === activeTab) ?? tabs[0],
+        visibleTabs.find((tab) => tab.id === activeTab) ?? visibleTabs[0],
     )
 
     // --- The four TYPE buttons -------------------------------------------------------------------------------
@@ -183,29 +206,34 @@
     }
     const typeLabel = (tab: CatalogTab) =>
         TYPE_LABEL_KEY[tab.id] ? t(TYPE_LABEL_KEY[tab.id]) : tab.label
-    /** Which icon and colour the tab with this id wears.
+    /** Which icon and colour a tab wears.
      *
      * `type` is the name of one of the library's icons. A catalog tab id — 'electricity', 'warmte',
-     * 'mobility' — is already such a name, so a tab the project left alone falls back to its own id.
-     * `icon` is a component the project passed instead of naming a library icon.
+     * 'mobility' — is already such a name, so a preset tab falls back to its own id. A tab of the
+     * project's own falls back to the neutral 'connection' look. `icon` is a component the project
+     * passed instead of naming a library icon.
      */
-    const tabLook = (id: string) => {
-        const projectTab = inputTabs?.find((tab) => tab.id === id)
+    const tabLook = ({ id, presetTab, projectTab }: VisibleTab) => {
         const icon = projectTab?.icon
+        const fallbackType = presetTab ? id : "connection"
         return {
-            type: typeof icon === "string" ? icon : id,
+            type: typeof icon === "string" ? icon : fallbackType,
             icon: typeof icon === "function" ? icon : undefined,
             accentColor: projectTab?.accentColor,
         }
     }
-    // What TypeTabs draws: the catalog's own tabs, then the E-hub, whose id is not a catalog tab at all.
-    // A tab's id is its look here — 'electricity' | 'warmte' | 'mobility' — so `type` and `id` coincide
-    // for every tab a project has not given a look of its own.
+    const buttonLabel = ({ id, presetTab, projectTab }: VisibleTab) => {
+        if (projectTab?.label) {
+            return labelText(projectTab.label)
+        }
+        return presetTab ? typeLabel(presetTab) : id
+    }
+    // What TypeTabs draws: the visible tabs, then the E-hub, whose id is not a preset tab at all.
     const typeTabs = $derived([
-        ...tabs.map((tab) => ({
+        ...visibleTabs.map((tab) => ({
             id: tab.id,
-            label: typeLabel(tab),
-            ...tabLook(tab.id),
+            label: buttonLabel(tab),
+            ...tabLook(tab),
         })),
         {
             id: "ehub",
@@ -306,19 +334,6 @@
             : null,
     )
 
-    // Flat id -> slider def map, built once from the catalog.
-    const sliderDefs = $derived.by(() => {
-        const out: Record<string, CatalogSlider> = {}
-        for (const tab of tabs) {
-            for (const g of tab.groupsArray) {
-                for (const s of g.slidersArray) {
-                    out[s.id] = s
-                }
-            }
-        }
-        return out
-    })
-
     /** The bounds a slider actually offers: the model-derived range when the engine reported one. */
     const minOf = (control: ControlDefinition) =>
         sliderRanges[control.id]?.[0] ?? control.min
@@ -328,7 +343,7 @@
     // What every control on a page reads, see lib/controlContext.ts. A function rather than an object, so a
     // control sees the current values instead of a copy taken when the rail was built.
     setControlContext(() => ({
-        definitions: sliderDefs,
+        definitions: sliderDefinitionsById,
         values: sliderValues,
         boundsFor: (control: ControlDefinition) =>
             [minOf(control), maxOf(control)] as const,
@@ -347,33 +362,35 @@
         tabId: string,
     ): ControlEntry[] {
         return controls.filter((control) => {
-            const id = control.props?.sliderId
-            if (typeof id !== "string" || sliderDefs[id]) {
+            if (isControlServed(control, sliderDefinitionsById)) {
                 return true
             }
             console.error(
-                `inputTabs: slider "${id}" on the ${tabId} tab is not in the current catalog`,
+                `inputTabs: slider "${control.props?.sliderId}" on the ${tabId} tab is not in the current catalog`,
             )
             return false
         })
     }
 
     // The project's own pages for the open tab, or null to keep the catalog's. Skip a page left empty by
-    // missing sliders, and keep the catalog's pages when nothing is left, so the tab is never blank.
+    // missing sliders, and keep the preset pages when nothing is left, so a preset tab is never blank.
+    // A tab of the project's own has no preset pages to fall back to, so it then draws no card.
     //
     // The add/remove-asset buttons go on the last page of the tab whose catalog holds them. The backend
     // puts that group last on the electricity tab (CatalogMapper), so the buttons follow every slider in
     // both layouts.
     const overridePages = $derived.by(() => {
-        const tab = current && inputTabs?.find((t) => t.id === current.id)
-        if (!tab) {
+        const tab = current?.projectTab
+        if (!tab?.pages) {
             return null
         }
 
         const pages = tab.pages
             .map((projectPage, i) => ({
                 id: `inputTabs:${tab.id}:${i}`,
-                label: labelText(projectPage.label ?? tab.label),
+                label: projectPage.label
+                    ? labelText(projectPage.label)
+                    : buttonLabel(current),
                 content: availableControls(projectPage.controls, tab.id),
                 localAssets: false,
             }))
@@ -383,7 +400,7 @@
         }
 
         pages[pages.length - 1].localAssets = (
-            current?.groupsArray ?? []
+            current?.presetTab?.groupsArray ?? []
         ).some((group) => group.id === LOCAL_ASSETS_GROUP)
         return customGcPage ? [...pages, customGcPage] : pages
     })
@@ -401,12 +418,14 @@
     // The normal, catalog-driven pages for the active tab: one per group, plus the custom-GC settings page
     // when one applies. This is what every tab uses, unless `overridePages` above replaces it.
     const defaultPages = $derived.by(() => {
-        const pages: any[] = (current?.groupsArray ?? []).map((g) => ({
-            id: g.id,
-            label: g.label,
-            content: g.slidersArray.map(controlEntryFor),
-            localAssets: g.id === LOCAL_ASSETS_GROUP,
-        }))
+        const pages: any[] = (current?.presetTab?.groupsArray ?? []).map(
+            (g) => ({
+                id: g.id,
+                label: g.label,
+                content: g.slidersArray.map(controlEntryFor),
+                localAssets: g.id === LOCAL_ASSETS_GROUP,
+            }),
+        )
         return customGcPage ? [...pages, customGcPage] : pages
     })
 
@@ -451,7 +470,7 @@
         if (!id) {
             return
         }
-        if (!tabs.some((tab) => tab.id === ELECTRICITY_TAB_ID)) {
+        if (!visibleTabs.some((tab) => tab.id === ELECTRICITY_TAB_ID)) {
             return
         }
         if (ehubSelected) {
@@ -912,7 +931,7 @@
         <TypeCard
             id="subj-panel"
             labelledBy={`subj-tab-${activeTab}`}
-            {...tabLook(current.id)}
+            {...tabLook(current)}
             page={page.id}
             title={page.label}
             tight

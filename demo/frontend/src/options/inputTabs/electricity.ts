@@ -2,12 +2,17 @@ import type { InputTab } from "lux-frontend"
 import { control, ElectricitySliderIds, standardControl } from "lux-frontend"
 import PvAmbitionControl from "../../components/PvAmbitionControl.svelte"
 
-// Lay out the electricity tab by hand, one titled page per topic.
-//
-// Put the demo's own ambition buttons on the rooftop page, above the two PV sliders they set.
+/**
+ * Lay out the electricity tab by hand, one titled page per topic. Add a `label` to rename its button:
+ *
+ * ```ts
+ * label: { nl: "Stroom", en: "Power" },
+ * ```
+ *
+ * Put the demo's own ambition buttons on the rooftop page, above the two PV sliders they set.
+ */
 export const demoElectricityTab: InputTab = {
     id: "electricity",
-    label: { nl: "Demo Elektriciteit", en: "Demo Electricity" },
     pages: [
         {
             label: { nl: "Zon op dak", en: "Rooftop solar" },

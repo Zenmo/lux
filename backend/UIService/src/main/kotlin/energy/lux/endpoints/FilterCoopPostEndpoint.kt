@@ -13,11 +13,13 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.routing.bind
 
 /**
- * A committed map filter's two actions (`POST /filter-coop?dataset=...`).
+ * The two actions of a selection that stands as a coop: a committed map filter, or a selected building
+ * (`POST /filter-coop?dataset=...`).
  *
  * `{action:"configure", ids:[...]}` makes the current selection STAND: the engine gets an
  * [energy.lux.engine.actors.EnergyCoop] over it and answers with the id that names it.
- * `{action:"clear"}` drops it again.
+ * `{action:"clear"}` drops it again; `{action:"clear", coopId:"..."}` drops it only if it is that coop, so a late
+ * clear cannot take down a coop made after it, such as an energy hub's.
  *
  * A route of its own, rather than ids on the results read, because the selection outlives the read: the
  * results column refreshes after every recompute, and rebuilding the same aggregate from the same 200-odd
@@ -45,7 +47,7 @@ class FilterCoopPostEndpoint : SessionSpecificEndpoint {
                     memberIds = body.ids.distinct(),
                 )
                 "clear" -> {
-                    simulationSession.clearFilterCoop()
+                    simulationSession.clearFilterCoop(body.coopId)
                     FilterCoopState()
                 }
                 else -> throw IllegalArgumentException("unknown action: ${body.action} (use configure|clear)")

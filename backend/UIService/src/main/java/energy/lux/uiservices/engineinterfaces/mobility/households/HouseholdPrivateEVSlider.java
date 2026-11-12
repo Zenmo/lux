@@ -11,6 +11,7 @@ import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
@@ -42,7 +43,7 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_private_ev_pct",
+                MobilitySliderIds.HOUSEHOLD_PRIVATE_EV_PCT,
                 "Aandeel Elektrisch",
                 "Share electric",
                 "mob_households1",

@@ -36,7 +36,8 @@ sealed interface LiveDataScope {
     data class GridNodeScope(val gridNodeId: String) : LiveDataScope
 
     /**
-     * Several connections added up, such as the connections of one building, without a group in the model.
+     * Several connections the model holds no group for, such as the two of a contract. The server reads them through
+     * a coop it makes for the stream and keeps off the model, so they are added up the way a group's are.
      */
     @Serializable
     @SerialName(GCS)
