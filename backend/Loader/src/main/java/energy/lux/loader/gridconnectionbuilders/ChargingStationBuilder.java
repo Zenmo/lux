@@ -59,7 +59,9 @@ public class ChargingStationBuilder {
             // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
             boolean V1GCapable = true;
             boolean V2GCapable = true;
-            chargingStation.f_setChargePoint(new J_ChargePoint(V1GCapable, V2GCapable, maxPowerPerSocket_kW));
+            J_ChargePoint chargePoint = new J_ChargePoint(V1GCapable, V2GCapable, maxPowerPerSocket_kW);
+            chargePoint.setNbSockets((int) Math.ceil(numberOfSockets));
+            chargingStation.f_setChargePoint(chargePoint);
             chargingStation.f_setChargingManagement(new J_ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
 
             if (dataChargingStation.uses_charging_sessions()) {

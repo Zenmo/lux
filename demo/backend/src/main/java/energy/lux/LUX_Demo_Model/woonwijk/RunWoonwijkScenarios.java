@@ -104,7 +104,7 @@ public final class RunWoonwijkScenarios {
         System.out.println();
         System.out.println("PUBLIC-CHARGERS STATUS: FAITHFUL (ported 2026-07-14).");
         System.out.println("  loader.InterfaceStartup builds the ordered-charger list + charger->vehicle mapping at load");
-        System.out.println("  (Zero_Interface UI-startup equivalent); PublicChargerSlider.setPublicChargers_pct is the verbatim MRU");
+        System.out.println("  (Zero_Interface UI-startup equivalent); PublicChargerSlider.setNrOfPublicChargers is the MRU");
         System.out.println("  toggle incl. mapped-petrol-car remove/re-register. Charger load = 4 default EVs per charger");
         System.out.println("  (USES_CHARGING_SESSIONS bug-compat FALSE for WW; CHARGERPROFILES stays unfaithful-to-load).");
         System.out.println();

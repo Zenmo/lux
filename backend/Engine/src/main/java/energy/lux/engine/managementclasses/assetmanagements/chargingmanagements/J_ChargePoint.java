@@ -132,6 +132,14 @@ public class J_ChargePoint implements I_ChargePointRegistration {
         return this.V2GCapable;
     }
 
+    public void setNbSockets(int nbSockets) {
+        this.nbSockets = nbSockets;
+    }
+
+    public int getNbSockets() {
+        return this.nbSockets;
+    }
+
     public int getCurrentNumberOfChargeRequests() {
         return this.currentActiveChargingRequests.size();
     }

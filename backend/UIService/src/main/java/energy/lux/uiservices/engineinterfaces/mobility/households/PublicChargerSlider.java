@@ -4,6 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.energyassets.J_EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCPublicCharger;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargePoint;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
@@ -22,51 +23,83 @@ public class PublicChargerSlider implements I_InputDefImplementation {
     @Override
     public String getDutchDescription() {
         return "Met deze schuif kun je instellen hoeveel publieke laadpalen er in het model zitten. "
-                + "Door meer publieke laadpalen toe te voegen verdwijnen er auto's die op fossiele brandstoffen rijden.";
+                + "Door meer publieke laadpalen toe te voegen verdwijnen er auto's die op fossiele brandstoffen rijden. "
+                + "Laadpleinen tellen mee als hun aantal laadpalen en bepalen de minimumwaarde van de schuif.";
     }
 
     @Override
     public String getEnglishDescription() {
         return "With this slider you can set how many public charging points are in the model. "
-                + "Adding more public charging points removes cars that run on fossil fuels.";
+                + "Adding more public charging points removes cars that run on fossil fuels. "
+                + "Charging hubs count as their number of charging points and set the minimum value of the slider.";
     }
 
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                MobilitySliderIds.HOUSEHOLD_PUBLIC_CHARGERS_PCT,
+                MobilitySliderIds.HOUSEHOLD_NR_OF_PUBLIC_CHARGERS,
                 "Actieve laadpalen in gebied",
                 "Active charging points in area",
                 "mob_households2",
                 0,
-                100,
+                0,
                 1,
                 0,
-                "%",
+                "laadpalen",
                 InputType.SLIDER,
-                (m, gcs) -> publicChargerActive_pct(getPublicChargers(gcs)),
-                (m, v, gcs) -> setPublicChargers_pct(
+                (m, gcs) -> nrOfActivePublicChargers(m, getPublicChargers(gcs)),
+                (m, v, gcs) -> setNrOfPublicChargers(
                         m,
                         v,
                         getPublicChargers(gcs),
                         m.orderedCollections.orderedPublicChargers
                 ),
-                null
+                (m, gcs) -> nrOfPublicChargersRange(m, getPublicChargers(gcs))
         );
     }
 
-    // Reader
-    /**
-     * f_updateMobilitySliders_households: {@code 100 * nbActive / nbChargers}. The denominator is ALL chargers,
-     * active and paused — this slider is the one that decides which of them are active.
-     */
-    public static double publicChargerActive_pct(List<GCPublicCharger> chargers) {
-        int nb = chargers.size();
-        if (nb == 0) {
-            return 0;
+    public static boolean isChargingCentre(EnergyModel em, GCPublicCharger charger) {
+        J_ChargePoint chargePoint = charger.f_getChargePoint();
+        return chargePoint != null && chargePoint.getNbSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
+    }
+
+    public static int nrOfChargersAtStation(EnergyModel em, GCPublicCharger charger) {
+        if (!isChargingCentre(em, charger)) {
+            return 1;
         }
-        long active = chargers.stream().filter(c -> c.v_isActive).count();
-        return 100.0 * active / nb;
+        return (int) Math.ceil((double) charger.f_getChargePoint().getNbSockets() / em.avgc_data.defaultNrOfSocketsPerCharger());
+    }
+
+    public static int nrOfActiveChargingCentreChargers(EnergyModel em, List<GCPublicCharger> chargers) {
+        int nr = 0;
+        for (GCPublicCharger c : chargers) {
+            if (c.v_isActive && isChargingCentre(em, c)) {
+                nr += nrOfChargersAtStation(em, c);
+            }
+        }
+        return nr;
+    }
+
+    public static List<GCPublicCharger> sliderChargers(EnergyModel em, List<GCPublicCharger> chargers) {
+        List<GCPublicCharger> out = new ArrayList<>();
+        for (GCPublicCharger c : chargers) {
+            if (!isChargingCentre(em, c)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    // Reader
+    public static double nrOfActivePublicChargers(EnergyModel em, List<GCPublicCharger> chargers) {
+        long activeSliderChargers = sliderChargers(em, chargers).stream().filter(c -> c.v_isActive).count();
+        return nrOfActiveChargingCentreChargers(em, chargers) + activeSliderChargers;
+    }
+
+    // Range Reader
+    public static double[] nrOfPublicChargersRange(EnergyModel em, List<GCPublicCharger> chargers) {
+        int min = nrOfActiveChargingCentreChargers(em, chargers);
+        return new double[] {min, min + sliderChargers(em, chargers).size()};
     }
 
     /**
@@ -86,29 +119,20 @@ public class PublicChargerSlider implements I_InputDefImplementation {
 
     // Effect
     /**
-     * f_setPublicChargingStations (tabMobility/Functions.java:1532-1600) — VERBATIM. The ordered charger list is
-     * MRU (a toggled charger moves to index 0); deactivating a charger re-registers its mapped petrol cars (they
-     * park without a charger again), activating removes them (they "become" the charger's default EVs — the 4
-     * default EVs per charger already exist from the loader, also on inactive chargers). The charger default-EV
-     * LOAD follows {@code v_isActive} through the normal pause mechanism. 0 RNG draws.
-     *
-     * <p>DROPPED (display-only): the V1G/V2G ShapeSlider.setValue tail (:1573-1590 — pure UI slider positions)
-     * and the f_setScenarioToCustom/f_resetSettings UI bookkeeping (:1593-1598). Both RuntimeExceptions kept.
-     *
      * @param orderedPublicChargers the caller's MRU order, mutated in place (toggled charger moves to index 0).
      */
-    public static void setPublicChargers_pct(
+    public static void setNrOfPublicChargers(
             EnergyModel em,
-            double publicChargers_pct,
+            double nrOfPublicChargers,
             List<GCPublicCharger> gcListChargers,
             List<GCPublicCharger> orderedPublicChargers
     ) {
-        int totalNbChargers = gcListChargers.size();
-        int currentNbChargers = (int) gcListChargers.stream().filter(x -> x.v_isActive).count();
-        int nbChargersGoal = roundToInt(publicChargers_pct / 100 * totalNbChargers);
+        List<GCPublicCharger> sliderChargers = sliderChargers(em, gcListChargers);
+        int currentNbChargers = (int) sliderChargers.stream().filter(x -> x.v_isActive).count();
+        int nbChargersGoal = Math.max(0, Math.min(sliderChargers.size(), roundToInt(nrOfPublicChargers) - nrOfActiveChargingCentreChargers(em, gcListChargers)));
 
         while (currentNbChargers > nbChargersGoal) {
-            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> x.v_isActive);
+            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> x.v_isActive && !isChargingCentre(em, x));
             if (gc != null) {
                 gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);
                 orderedPublicChargers.remove(gc);
@@ -123,7 +147,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
             }
         }
         while (currentNbChargers < nbChargersGoal) {
-            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> !x.v_isActive);
+            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> !x.v_isActive && !isChargingCentre(em, x));
             if (gc != null) {
                 gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
                 orderedPublicChargers.remove(gc);
