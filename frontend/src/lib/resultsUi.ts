@@ -27,6 +27,11 @@ export type ScopeView = ResultsData["scope"] & {
     readonly nodeType?: string | null
     readonly carrier?: string | null
     readonly energyHub?: boolean
+    /**
+     * COOP scope: the group stands in the model under its id (an energy hub, a map filter, a selected building), with
+     * its own live data.
+     */
+    readonly held?: boolean
     /** NODE scope: the stations at every level under it, and the switched-on connections they feed. */
     readonly downstreamGridNodeIds?: readonly string[]
     readonly downstreamGridConnectionIds?: readonly string[]

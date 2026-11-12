@@ -206,6 +206,12 @@
     const scopeKind = $derived<string>(data.scope?.kind ?? "model")
     const isAreaScope = $derived(scopeKind === "model")
     const scopeId = $derived<string>(data.scope?.id ?? "")
+    /** The total-cost heading names a connection or a transformer by its id; a group's id is its coop's, which tells a reader nothing. */
+    function totalCostsLabel(): string {
+        return scopeKind === "coop" || !scopeId
+            ? t("common.totalCosts")
+            : `${t("common.totalCosts")} ${scopeId}`
+    }
     /** Charts this scope cannot answer. They say what to select instead of drawing a chart. */
     const scopeDead = $derived<ReadonlySet<string>>(
         chartsNotApplicable(data.scope?.notApplicable ?? []),
@@ -2778,7 +2784,7 @@
                                 <ChartPanel
                                     build={() => totalCostsWaterfallOption(totalWaterfall, waterfallStep)}
                                     height={chartH("totalWaterfall")}
-                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                    label={totalCostsLabel()}
                                 />
                             </div>
                         {:else if !compareShown}
@@ -2787,7 +2793,7 @@
                                     build={() => totalCostsOption(totalShown)}
                                     height={chartH("totalCosts")}
                                     hidden={hiddenSeries}
-                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                    label={totalCostsLabel()}
                                 />
                                 <ChartLegend
                                     rows={legendGroups.totalCosts ?? []}
@@ -2802,7 +2808,7 @@
                                     height={chartH("totalCostsOverTime")}
                                     hidden={hiddenSeries}
                                     {focusSeries}
-                                    label={`${t("common.totalCosts")} ${scopeId}`}
+                                    label={totalCostsLabel()}
                                 />
                                 <ChartLegend
                                     rows={legendGroups.totalCosts ?? []}

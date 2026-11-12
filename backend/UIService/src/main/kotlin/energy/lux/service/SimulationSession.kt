@@ -30,7 +30,6 @@ import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindf
 import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
-import energy.lux.uiservices.inputs.GridConnectionFilters
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.maplayers.BuildYearLayer
 import energy.lux.uiservices.maplayers.BuildingTypeLayer
@@ -218,7 +217,9 @@ constructor(
      * @throws LiveScopeNotFoundException for a connection, group or transformer this model does not have
      */
     open fun liveData(request: LiveDataRequest): Flow<LiveDataEvent> {
-        lock.withLock { liveSource(request.scope) }
+        // Connections without a coop of their own get one for this stream; the check below already makes it.
+        val connectionsCoop = ConnectionsCoop()
+        lock.withLock { liveSource(request.scope, connectionsCoop) }
         return flow {
             // Null until the first emission: with no cursor, the initial bound still applies.
             var after: Instant? = null
@@ -227,7 +228,7 @@ constructor(
                 val event = lock.withLock {
                     val energyModel = em
                     val timeParameters = energyModel.p_timeParameters
-                    val source = liveSource(request.scope)
+                    val source = liveSource(request.scope, connectionsCoop)
                     val latest = LiveDataReader.latest(source, timeParameters)
                     // The look-back is relative to the model that owns the cursor. A scenario replaces
                     // the model, so the cursor no longer belongs to it: start the new model over.
@@ -255,22 +256,23 @@ constructor(
     }
 
     /**
-     * What a live-data scope reads in this session's model. A building total has no group in the model, so its
-     * connections are added up here; a held group reads its own live data.
+     * What a live-data scope reads in this session's model. A group the model holds reads its own live data.
+     * Connections it holds no group for are read through [connectionsCoop], so a coop adds them up here too.
      */
-    private fun liveSource(scope: LiveDataScope): LiveSource =
+    private fun liveSource(scope: LiveDataScope, connectionsCoop: ConnectionsCoop): LiveSource =
         when (scope) {
             is LiveDataScope.Model -> LiveSource.OwnLiveData(em.v_liveData)
             is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).v_liveData)
             is LiveDataScope.CoopScope -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
                     ?: throw LiveScopeNotFoundException("unknown coop: ${scope.coopId}")
-                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllChildMemberGridConnections()))
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridConnectionsScope -> {
                 val members = scope.gridConnectionIds.distinct().map { liveGridConnection(it) }
-                require(members.size >= 2) { "a building total needs at least 2 grid connections, got ${members.size}" }
-                LiveSource.OwnLiveData(LiveDataReader.sumOf(members.map { it.v_liveData }), liveMembers(members))
+                require(members.size >= 2) { "a group needs at least 2 grid connections, got ${members.size}" }
+                val coop = connectionsCoop.of(members)
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridNodeScope -> {
                 val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == scope.gridNodeId }
@@ -278,6 +280,32 @@ constructor(
                 LiveSource.GridNodeLoad(gridNode.data_liveLoad_kW, liveCarrierOf(gridNode))
             }
         }
+
+    /**
+     * The coop a live stream reads for connections this session holds no coop for: the two of a contract, or a
+     * building clicked while an energy hub holds the model's one coop. It is made like any other coop and taken off
+     * the model straight away, as the year results of such connections are, so the coop that stands keeps its place.
+     * The model then no longer keeps it current, so every later read collects its connections' week again.
+     */
+    private inner class ConnectionsCoop {
+        private var coop: EnergyCoop? = null
+
+        fun of(members: List<GridConnection>): EnergyCoop {
+            val kept = coop
+            if (kept != null && kept.energyModel === em) {
+                // Also picks up a carrier or asset flow that one of the connections gained since.
+                kept.f_initialize(em.p_timeParameters)
+                kept.f_collectGridConnectionLiveData()
+                return kept
+            }
+            // First read, or a scenario replaced the model.
+            val made = em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID)
+            em.f_removeEnergyCoop(made, em.p_timeParameters, em.p_timeVariables)
+            em.c_actors.remove(made)
+            coop = made
+            return made
+        }
+    }
 
     private fun liveGridConnection(gridConnectionId: String): GridConnection =
         em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
@@ -395,11 +423,12 @@ constructor(
     }
 
     /**
-     * A building total over several connections.
+     * The totals of connections this session holds no coop for: the two of a contract, or a building whose own
+     * coop could not be made, for instance because an energy hub holds the model's one coop.
      *
      * Ad-hoc: the coop is built, read and removed inside one [lock] block. Nothing is recomputed, the
      * aggregate only sums accumulators its members already have, and the model is left byte-identical. A
-     * selection the user commits goes through [namedCoopResults] instead.
+     * selection that stands (a committed filter, a selected building) goes through [namedCoopResults] instead.
      */
     private fun coopResults(buildingId: String?, memberIds: List<String>): ResultsData = lock.withLock {
         val byId = em.c_gridConnections.associateBy { it.p_gridConnectionID }
@@ -420,8 +449,8 @@ constructor(
     }
 
     /**
-     * The same totals for a coop this session holds — an energy hub or a committed map filter — named by
-     * its id. Nothing is built and nothing is removed: the selection stands, so its coop stands, and
+     * The same totals for a coop this session holds — an energy hub, a committed map filter or a selected
+     * building — named by its id. Nothing is built and nothing is removed: the selection stands, so its coop stands, and
      * `f_updateActiveAssetsMetaData` has been keeping it current.
      *
      * @throws IllegalArgumentException when this session holds no coop by that id — a selection the
@@ -437,7 +466,8 @@ constructor(
         val scope = ResultsScope.CoopScope(
             id = coopId,
             memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
-            energyHub = isEnergyHubCoop(coop),
+            energyHub = CustomCoop.isEnergyHub(coop),
+            held = true,
         )
         resultsOfCoop(scope, coop, members)
     }
@@ -465,7 +495,8 @@ constructor(
             kpis = builder.rapidRunResultsKpis(rapidRunData),
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
-            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, members) },
+            // Connection by connection, only those that are switched on: the others take no part in the year.
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, coop.f_getAllActiveChildMemberGridConnections()) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
             netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
@@ -784,7 +815,7 @@ constructor(
         // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
         // way of looking at the model, so it keeps every page.
         val coop = customCoop()
-        val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && isEnergyHubCoop(coop)
+        val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && CustomCoop.isEnergyHub(coop)
         CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, isEnergyHub)
     }
 
@@ -828,25 +859,9 @@ constructor(
     }
 
     /**
-     * Is the custom coop an energy hub's, rather than a committed map filter's?
-     *
-     * A hub takes the loader's `EnergyHub *` solar, wind and battery connections into its coop. A filter
-     * holds only what the user selected, so it never has them. That is the difference, and it is read off
-     * the coop rather than remembered.
-     *
-     * It matters because only a hub shortens the slider rail. A filter is a way of looking at the model, so
-     * it keeps every page.
-     */
-    private fun isEnergyHubCoop(coop: EnergyCoop): Boolean =
-        coop.f_getMemberGridConnectionsCollectionPointer().any {
-            it.p_gridConnectionID == GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID
-                || it.p_gridConnectionID == GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID
-                || it.p_gridConnectionID == GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID
-        }
-
-    /**
-     * Commit a selection: the previous filter coop comes off and a new one goes on, because a filter whose
-     * selection changed is a different set of connections, not an edited one.
+     * Commit a selection — a map filter's, or the connections of a selected building — so it stands as a coop:
+     * the previous coop comes off and a new one goes on, because a selection that changed is a different set of
+     * connections, not an edited one.
      *
      * The membership check is deliberately not shared with
      * [energy.lux.uiservices.inputs.EnergyHubInputs.configure] — the two refuse for the same reasons today,
@@ -872,9 +887,15 @@ constructor(
      * Selection dropped: the coop goes with it, so held coops cannot pile up — every one left standing is
      * one each later `f_updateActiveAssetsMetaData` keeps refreshing. A coop is a scope, not a container,
      * so unbinding its members leaves their assets alone. Quiet when there is nothing to remove.
+     *
+     * With [coopId], only that coop goes, and only while it still stands: a clear that arrives after something
+     * else took the model's one coop (an energy hub, another selection) leaves that one alone.
      */
-    open fun clearFilterCoop(): Unit = lock.withLock {
-        removeCustomCoop()
+    @JvmOverloads
+    open fun clearFilterCoop(coopId: String? = null): Unit = lock.withLock {
+        if (coopId == null || customCoop()?.p_uid == coopId) {
+            removeCustomCoop()
+        }
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
@@ -913,7 +934,7 @@ constructor(
 
     private fun energyHubState(): EnergyHubState {
         val coop = customCoop() ?: return EnergyHubState()
-        if (!isEnergyHubCoop(coop)) {
+        if (!CustomCoop.isEnergyHub(coop)) {
             return EnergyHubState()   // the custom coop belongs to a map filter, not to a hub
         }
         return EnergyHubState(coopId = coop.p_uid)

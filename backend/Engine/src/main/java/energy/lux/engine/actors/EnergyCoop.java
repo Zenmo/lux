@@ -224,11 +224,18 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return new ArrayList(f_getAllChildMemberGridConnections_recursion(new LinkedHashSet<GridConnection>()));
     }
 
+    /** The connections of this group, and of the groups inside it, that are switched on. */
+    public ArrayList<GridConnection> f_getAllActiveChildMemberGridConnections() {
+        return findAll(f_getAllChildMemberGridConnections(), gc -> gc.v_isActive);
+    }
+
     public ArrayList<GridConnection> f_getAllChildCustomerGridConnections() {
         return new ArrayList(f_getAllChildCustomerGridConnections_recursion(new HashSet<GridConnection>()));
     }
 
     public void f_collectGridConnectionLiveData() {
+        // A coop that gets more members is filled again, instead of holding its week twice.
+        v_liveData.resetLiveDatasets();
         List<GridConnection> gcList = findAll(f_getAllChildMemberGridConnections(), gc -> gc.v_isActive);
 
         if (gcList.isEmpty()) {
@@ -238,9 +245,11 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
 
         final int timeStepsInWeek = roundToInt(24 * 7 / energyModel.p_timeParameters.getTimeStep_h());
-        final int liveWeekSize = min(energyModel.p_timeVariables.getTimeStepsElapsed(), timeStepsInWeek);
+        // Counted with the step counter, which says how many steps have written a point. Between steps the time
+        // variables describe the step that just ran, but after a year run the next one.
+        final int liveWeekSize = min(energyModel.v_timeStepsElapsed, timeStepsInWeek);
 
-        final double startTime_h = energyModel.p_timeVariables.getAnyLogicTime_h() - liveWeekSize * energyModel.p_timeParameters.getTimeStep_h();
+        final double startTime_h = energyModel.v_timeStepsElapsed * energyModel.p_timeParameters.getTimeStep_h() - liveWeekSize * energyModel.p_timeParameters.getTimeStep_h();
 
         for (int i = 0; i < liveWeekSize; i++) {
             // Variables for each timestep
@@ -252,22 +261,26 @@ public class EnergyCoop extends Actor implements I_EnergyData {
             double electricitySupplyCapacityLiveWeek_kW = 0;
             double netLoadLiveWeek_kW = 0;
             double batteryStoredEnergyLiveWeek_MWh = 0;
+            double totalDemandLiveWeek_kW = 0;
+            double totalSupplyLiveWeek_kW = 0;
             // For each timestep sum across all active child GridConnections
             for (GridConnection gc : gcList) {
                 for (OL_EnergyCarriers EC_consumption : gc.v_liveData.activeConsumptionEnergyCarriers) {
-                    fm_demand_kW.addFlow(EC_consumption, gc.v_liveData.dsm_liveDemand_kW.get(EC_consumption).getY(i));
+                    fm_demand_kW.addFlow(EC_consumption, f_getLiveWeekValue(gc.v_liveData.dsm_liveDemand_kW.get(EC_consumption), i, liveWeekSize));
                 }
                 for (OL_EnergyCarriers EC_production : gc.v_liveData.activeProductionEnergyCarriers) {
-                    fm_supply_kW.addFlow(EC_production, gc.v_liveData.dsm_liveSupply_kW.get(EC_production).getY(i));
+                    fm_supply_kW.addFlow(EC_production, f_getLiveWeekValue(gc.v_liveData.dsm_liveSupply_kW.get(EC_production), i, liveWeekSize));
                 }
                 for (OL_AssetFlowCategories AC : gc.v_liveAssetsMetaData.activeAssetFlows) {
-                    fm_currentAssetFlows_kW.addFlow(AC, gc.v_liveData.dsm_liveAssetFlows_kW.get(AC).getY(i));
+                    fm_currentAssetFlows_kW.addFlow(AC, f_getLiveWeekValue(gc.v_liveData.dsm_liveAssetFlows_kW.get(AC), i, liveWeekSize));
                 }
 
-                electricityDemandCapacityLiveWeek_kW += gc.v_liveData.data_gridCapacityDemand_kW.getY(i);
-                electricitySupplyCapacityLiveWeek_kW += gc.v_liveData.data_gridCapacitySupply_kW.getY(i);
-                netLoadLiveWeek_kW += gc.v_liveData.data_liveElectricityBalance_kW.getY(i);
-                batteryStoredEnergyLiveWeek_MWh += gc.v_liveData.data_batteryStoredEnergyLiveWeek_MWh.getY(i);
+                electricityDemandCapacityLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_gridCapacityDemand_kW, i, liveWeekSize);
+                electricitySupplyCapacityLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_gridCapacitySupply_kW, i, liveWeekSize);
+                netLoadLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_liveElectricityBalance_kW, i, liveWeekSize);
+                batteryStoredEnergyLiveWeek_MWh += f_getLiveWeekValue(gc.v_liveData.data_batteryStoredEnergyLiveWeek_MWh, i, liveWeekSize);
+                totalDemandLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_totalDemand_kW, i, liveWeekSize);
+                totalSupplyLiveWeek_kW += f_getLiveWeekValue(gc.v_liveData.data_totalSupply_kW, i, liveWeekSize);
             }
             // Write aggregated timestep results into the EnergyCooperative's own live datasets
             double timeAxisValue = startTime_h + i * energyModel.p_timeParameters.getTimeStep_h();
@@ -294,11 +307,22 @@ public class EnergyCoop extends Actor implements I_EnergyData {
             v_liveData.data_gridCapacitySupply_kW.add(timeAxisValue, electricitySupplyCapacityLiveWeek_kW);
             v_liveData.data_liveElectricityBalance_kW.add(timeAxisValue, netLoadLiveWeek_kW);
             v_liveData.data_batteryStoredEnergyLiveWeek_MWh.add(timeAxisValue, batteryStoredEnergyLiveWeek_MWh);
+            v_liveData.data_totalDemand_kW.add(timeAxisValue, totalDemandLiveWeek_kW);
+            v_liveData.data_totalSupply_kW.add(timeAxisValue, totalSupplyLiveWeek_kW);
         }
 
         f_getTotalInstalledCapacityOfAssets_live();
         // Depends on fully populated datasets above — must stay at the end
         f_recalculateSOCDataSet_live();
+    }
+
+    /**
+     * A connection's value at moment i of the last liveWeekSize moments, counted back from its newest point: a
+     * connection switched on later holds fewer points than one that ran from the start. 0 before its first point.
+     */
+    private static double f_getLiveWeekValue(DataSet dataSet, int i, int liveWeekSize) {
+        int index = dataSet.size() - liveWeekSize + i;
+        return index >= 0 ? dataSet.getY(index) : 0;
     }
 
     public void f_startAfterDeserialisation(J_TimeParameters timeParameters) {

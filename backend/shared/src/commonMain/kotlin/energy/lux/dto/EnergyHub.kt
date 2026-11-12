@@ -28,6 +28,11 @@ data class EnergyHubRequest(
 data class FilterCoopRequest(
     val action: String = "configure",
     val ids: List<String> = emptyList(),
+    /**
+     * For a clear: the coop it is meant for. The coop that stands is removed only when it is this one; without an id,
+     * whatever stands is removed.
+     */
+    val coopId: String? = null,
 ) {
     /** JS interop */
     val idsArray get() = ids.toTypedArray()

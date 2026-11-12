@@ -111,8 +111,16 @@ public class SerializedScenario implements I_Scenario {
     }
 
     private static void f_carryCustomCoopOver(EnergyModel previousModel, EnergyModel deserialized) {
+        EnergyCoop savedCoop = f_findCustomCoop(deserialized);
+        // A scenario is saved with the coop of whatever was selected at the time, a filter or a building. The
+        // interface does not bring that selection back with the scenario, so its coop goes. A hub's stays, as before.
+        if (savedCoop != null && !CustomCoop.isEnergyHub(savedCoop)) {
+            deserialized.f_removeEnergyCoop(savedCoop, deserialized.p_timeParameters, deserialized.p_timeVariables);
+            deserialized.c_actors.remove(savedCoop);
+            savedCoop = null;
+        }
         EnergyCoop previousCoop = f_findCustomCoop(previousModel);
-        if (previousCoop == null || f_findCustomCoop(deserialized) != null) {
+        if (previousCoop == null || savedCoop != null) {
             return;
         }
         Map<String, GridConnection> deserializedByUid = new HashMap<>();
