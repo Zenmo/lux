@@ -1494,6 +1494,80 @@
         })
     })
 
+    // A building with several connections holds a coop of its own on the server while it is selected, as a
+    // committed filter does, so its year results and live chart are that coop's. It is the same one coop the server
+    // holds for a filter or a hub, so a building asks for it only while neither has it; otherwise it is read without.
+    //
+    // What the server holds for a building, and for which ask; `coopId` stays null while the answer is on its way.
+    // A plain variable, like the filter's: the effect below reads and writes it on every selection change.
+    let buildingCoop: { ask: number; coopId: string | null } | null = null
+
+    /** Ask the server for a building's coop, and give the building its id once it answers. */
+    async function commitBuildingCoop(ask: number, ids: string[]) {
+        buildingCoop = { ask, coopId: null }
+        const datasetId = dataset
+        try {
+            const committed = await client.configureFilterCoop(datasetId, ids)
+            const coopId = committed?.coopId ?? null
+            if (buildingCoop?.ask !== ask) {
+                // Dropped or overtaken on its way: its coop goes again, unless something else already took its place.
+                // After a dataset switch there is nothing to clear: that session is no longer this screen's.
+                if (coopId && datasetId === dataset) {
+                    client.clearFilterCoop(datasetId, coopId).catch(() => {})
+                }
+                return
+            }
+            buildingCoop = { ask, coopId }
+            topState.scope.settleBuildingCoop(ask, coopId)
+        } catch (err) {
+            if (buildingCoop?.ask !== ask) {
+                return
+            }
+            console.error("[building-coop] commit failed", err)
+            buildingCoop = null
+            topState.scope.settleBuildingCoop(ask, null)
+        }
+    }
+
+    /**
+     * The building is no longer selected: its coop goes, if it is still the one the server holds. One still on its
+     * way goes when its answer comes.
+     */
+    function dropBuildingCoop() {
+        const held = buildingCoop
+        if (!held) {
+            return
+        }
+        buildingCoop = null
+        if (held.coopId) {
+            client.clearFilterCoop(dataset, held.coopId).catch((err) => {
+                console.error("[building-coop] clear failed", err)
+            })
+        }
+    }
+
+    // Follows the highlighted building, so deselecting it and a hub session that freezes it both let the coop go.
+    $effect(() => {
+        const selected = topState.scope.buildingSelection
+        const building = selected && selected.knownIds.length > 1 ? selected : null
+        untrack(() => {
+            if (!building) {
+                topState.scope.forgetBuildingCoop()
+                dropBuildingCoop()
+                return
+            }
+            const coop = building.coop
+            if (coop.state !== "asked" || buildingCoop?.ask === coop.ask) {
+                return
+            }
+            if (ehubState.phase === "IDLE" && !filterOpen) {
+                commitBuildingCoop(coop.ask, [...building.knownIds])
+            } else {
+                topState.scope.settleBuildingCoop(coop.ask, null)
+            }
+        })
+    })
+
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
     async function refreshCapacitySharing(seedControls = false) {
         try {
@@ -2143,6 +2217,9 @@
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
         loading = true
         topState.setError(null)
+        // A building's coop belongs to the session of the dataset that goes away, like the filter's below: forgotten
+        // rather than cleared, so no clear reaches the new dataset.
+        buildingCoop = null
         topState.scope.resetForDataset()
         // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
         // loop ids and manual picks from the previous project would match nothing and the next filter would
@@ -3000,8 +3077,8 @@
                 {#if topState.inputTabs.catalog}
                     <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
              same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
-             project's override of the AREA's Electricity page and names ids by hand, so it does not apply
-             to a hub whose document may not serve them. -->
+             project's row of tabs for the AREA and names slider ids by hand, so it does not apply to a
+             hub whose document may not serve them. -->
                     <ControlPanel
                         catalog={topState.inputTabs.catalog}
                         scenarioUUID={topState.scenario.scenarioUUID}

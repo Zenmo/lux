@@ -2,6 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.companies;
 
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
+import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -29,7 +30,7 @@ public class CompanySmartChargingCheckbox implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "company_spread_charging",
+                MobilitySliderIds.COMPANY_SPREAD_CHARGING,
                 "Slim laden bedrijfs-EVs",
                 "Smart charging company EVs",
                 "mob_companies1",

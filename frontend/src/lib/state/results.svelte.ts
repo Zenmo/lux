@@ -27,6 +27,10 @@ export interface ResultsStateDependencies {
     getScope: () => LuxScope
     /** The heading id an ad-hoc coop read sends, so the result carries it as its scope id. */
     getScopeLabel: () => string | null
+    /** True while the scope waits for its own coop on the server: the results wait too, so the group is read once. */
+    isScopeSettling: () => boolean
+    /** A coop the server no longer holds: the group it belonged to is read without it from now on. */
+    onCoopLost: (coopId: string) => void
     getChartSelection: () => ResolvedChartSelection
 }
 
@@ -232,6 +236,11 @@ export class ResultsState {
             this.#resultsPending = false
             return
         }
+        if (this.#dependencies.isScopeSettling()) {
+            // The previous results stay until the group's own coop is there to read.
+            this.#resultsPending = true
+            return
+        }
         const datasetId = untrack(() => this.#dependencies.getDatasetId())
         let cancelled = false
         this.#resultsPending = true
@@ -242,9 +251,16 @@ export class ResultsState {
                 }
             })
             .catch((error) => {
-                if (!cancelled) {
-                    console.error("[results-data] read failed", error)
+                if (cancelled) {
+                    return
                 }
+                if (scope.kind === "coop" && scope.coopId && scope.gridConnectionIds.length >= 2) {
+                    // The group's own coop is gone: its connections are read without it instead.
+                    console.warn("[results-data] the group's coop could not be read; reading its connections", error)
+                    this.#dependencies.onCoopLost(scope.coopId)
+                    return
+                }
+                console.error("[results-data] read failed", error)
             })
             .finally(() => {
                 if (!cancelled) {

@@ -2,6 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.companies;
 
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -30,7 +31,7 @@ public class CompanyElectricCarSlider implements I_InputDefImplementation {
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "company_cars_electric_pct",
+                MobilitySliderIds.COMPANY_CARS_ELECTRIC_PCT,
                 "Auto's - Elektrisch",
                 "Cars - Electric",
                 "mob_companies2",

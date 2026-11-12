@@ -19,7 +19,8 @@ public class J_ChargingManagementExternalSetpoint implements I_ChargingManagemen
     private J_TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.CUSTOM;
     private boolean V2GActive = false;
-    private Map<I_ChargingRequest, Double> map_chargingSetpoints_kW = new HashMap<>();
+    // Transient (not saved): set again every timestep, and a map with object keys cannot be read back from JSON
+    private transient Map<I_ChargingRequest, Double> map_chargingSetpoints_kW = new HashMap<>();
 
     /**
      * Default constructor

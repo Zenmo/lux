@@ -6,6 +6,7 @@ import energy.lux.engine.energyassets.J_EA;
 import energy.lux.engine.energyassets.J_EAEV;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -31,7 +32,7 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
     @Override
     public InputDef getInputDef() {
         return new InputDef(
-                "household_evs_v2g_pct",
+                MobilitySliderIds.HOUSEHOLD_EVS_V2G_PCT,
                 "EVs die V2G ondersteunen",
                 "EVs that support V2G",
                 "mob_households1",

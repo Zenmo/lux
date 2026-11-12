@@ -1,28 +1,29 @@
 import type { InputTab } from "lux-frontend"
-import { standardControl } from "lux-frontend"
+import { HeatSliderIds, standardControl } from "lux-frontend"
 
 export const demoHeatTab: InputTab = {
     id: "warmte",
-    label: { nl: "Demo Warmte", en: "Demo Heat" },
     pages: [
         {
             label: { nl: "Woningen", en: "Homes" },
             controls: [
-                standardControl("household_gas_burner_pct"),
-                standardControl("household_heat_pump_pct"),
-                standardControl("household_hybrid_heatpump_pct"),
-                standardControl("household_airco_pct"),
-                standardControl("household_insulation_pct"),
+                standardControl(HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT),
+                standardControl(HeatSliderIds.HOUSEHOLD_HEAT_PUMP_PCT),
+                standardControl(HeatSliderIds.HOUSEHOLD_HYBRID_HEATPUMP_PCT),
+                standardControl(HeatSliderIds.HOUSEHOLD_AIRCO_PCT),
+                standardControl(HeatSliderIds.HOUSEHOLD_INSULATION_PCT),
             ],
         },
         {
             label: { nl: "Bedrijven", en: "Companies" },
             controls: [
-                standardControl("company_gas_burner_pct"),
-                standardControl("company_heat_pump_pct"),
-                standardControl("company_hybrid_heatpump_pct"),
-                standardControl("company_district_heating_pct"),
-                standardControl("company_heat_demand_reduction_pct"),
+                standardControl(HeatSliderIds.COMPANY_GAS_BURNER_PCT),
+                standardControl(HeatSliderIds.COMPANY_HEAT_PUMP_PCT),
+                standardControl(HeatSliderIds.COMPANY_HYBRID_HEATPUMP_PCT),
+                standardControl(HeatSliderIds.COMPANY_DISTRICT_HEATING_PCT),
+                standardControl(
+                    HeatSliderIds.COMPANY_HEAT_DEMAND_REDUCTION_PCT,
+                ),
             ],
         },
     ],
