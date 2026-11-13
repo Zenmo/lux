@@ -5,7 +5,8 @@
 # and everything before "COPY . ." depends only on build definitions and lock files, so a source-only
 # change reuses the toolchain, the Gradle caches and node_modules.
 
-FROM eclipse-temurin:26 AS builder
+# Base container to use for production build and local compose setup
+FROM eclipse-temurin:26 AS base
 
 # Install NodeJS
 RUN apt-get update && apt-get install -y --no-install-recommends curl && \
@@ -14,6 +15,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+FROM base AS builder
 
 # Gradle build definitions: wrapper, settings, version catalog, buildSrc, build-logic (settings plugins
 # the settings files apply), the Kotlin/JS yarn lock and every subproject's build script. When you add a

@@ -26,3 +26,4 @@ captures/
 local.properties
 start-lux.bat
 start-lux.ps1
+/compose

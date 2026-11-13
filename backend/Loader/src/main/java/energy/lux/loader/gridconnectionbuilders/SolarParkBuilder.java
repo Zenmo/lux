@@ -113,11 +113,6 @@ public class SolarParkBuilder {
                 //Add to collections
                 area.c_containedGridConnections.add(solarpark);
                 solarpark.c_connectedGISObjects.add(area);
-                
-                //Style building (to be removed)
-                area.p_defaultFillColor = null; //v_solarParkColor;
-                area.p_defaultLineColor = null; //v_solarParkLineColor ;
-                area.p_defaultLineWidth = 1.0; //v_energyAssetLineWidth;
             }
         }
     }

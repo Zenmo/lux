@@ -97,11 +97,6 @@ public class WindFarmBuilder {
                 //Add to collections
                 area.c_containedGridConnections.add(windfarm);
                 windfarm.c_connectedGISObjects.add(area);
-
-                //Style building
-                area.p_defaultFillColor = null; //v_windFarmColor;
-                area.p_defaultLineColor = null; //v_windFarmLineColor;
-                area.p_defaultLineWidth = 1.0;  //v_energyAssetLineWidth;
             }
         }
     }

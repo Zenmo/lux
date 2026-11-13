@@ -109,11 +109,6 @@ public class BatteryBuilder {
                 //Add to collections
                 gridbattery.c_connectedGISObjects.add(gisObject);
                 gisObject.c_containedGridConnections.add(gridbattery);
-                    
-                //Style GIS object (to be removed)
-                gisObject.p_defaultFillColor = null;
-                gisObject.p_defaultLineColor = null;
-                gisObject.p_defaultLineWidth = 1.0;
             }
         }
     }

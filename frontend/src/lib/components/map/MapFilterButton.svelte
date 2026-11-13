@@ -1,11 +1,11 @@
 <script lang="ts">
     // THE BUILDING SELECTION, as a button of its own on the map: top-left, right beside the scenario rail, with
     // the filter panel it opens hanging directly below it. What it opens is a way of picking buildings ON the
-    // map, so it sits on the map. A square with a white border, carrying only the funnel; the words are in
-    // its tooltip and name.
+    // map, so it sits on the map. A square in the panels' own style (the head teal, their hairline, shadow and
+    // corners), carrying only the funnel; the words are in its tooltip and name.
     //
-    // Open is never colour alone: `aria-pressed`, the inverted fill with the accent ring, and — once something
-    // is picked — the count badge on the corner.
+    // Open is never colour alone: `aria-pressed`, the inverted fill, and — once something is picked — the count
+    // badge on the corner.
     import { t } from "../../i18n/labels"
 
     let {
@@ -67,11 +67,11 @@
         width: var(--lux-map-control);
         height: var(--lux-map-control);
         padding: 0;
-        border: 2px solid #ffffff;
         border-radius: var(--lux-radius-md);
-        background: var(--lux-brand-teal);
-        box-shadow: var(--lux-shadow-2);
-        color: #ffffff;
+        background: var(--lux-tabrow-bg);
+        background-clip: padding-box;
+        box-shadow: var(--lux-elevation-overlay);
+        color: var(--lux-tabrow-fg);
         cursor: pointer;
         transition:
             background var(--lux-transition),
@@ -84,7 +84,7 @@
         }
     }
     .mfb:hover:not(:disabled) {
-        background: var(--lux-accent-fill-hover);
+        background-color: var(--lux-accent-fill-hover);
         box-shadow: var(--lux-shadow-3);
         transform: translateY(-1px);
     }
@@ -92,15 +92,10 @@
         outline: 2px solid var(--lux-focus);
         outline-offset: 2px;
     }
-    /* Open: the fill inverts to the surface and the frame takes an accent ring, so the state reads in
-     greyscale too. */
+    /* Open: the fill inverts to the surface, so the state reads in greyscale too. */
     .mfb[aria-pressed="true"] {
-        background: var(--lux-surface);
+        background-color: var(--lux-surface);
         color: var(--lux-accent-strong);
-        border-color: var(--lux-accent-fill);
-        box-shadow:
-            0 0 0 2px var(--lux-accent-fill),
-            var(--lux-shadow-2);
     }
     .mfb__count {
         position: absolute;

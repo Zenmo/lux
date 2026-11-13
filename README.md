@@ -21,6 +21,13 @@ Project structure
     - [UIService](./backend/UIService): API server which exposes functionality via HTTP
     - [shared](./backend/shared): Kotlin dataclasses to share between the Java backend and JavaScript frontend.
 
+Run containerized
+---
+
+Requires Podman. Run `start.bat`. 
+
+For more instructions see [compose/README.md](./compose/README.md).
+
 Run locally
 ---
 
@@ -95,9 +102,3 @@ npm run dev
 ```
 
 Navigate to [http://localhost:5175/](http://localhost:5175/)
-
-Run containerized
----
-
-There is no container setup yet: `start-lux.bat` above is the supported way to run everything at
-once, and a Docker/compose image is the remaining follow-up on issue #6.

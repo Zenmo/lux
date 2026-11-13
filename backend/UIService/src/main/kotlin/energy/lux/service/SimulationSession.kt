@@ -54,9 +54,7 @@ import kotlinx.coroutines.flow.flow
  * All calls of the API for a specific [EnergyModel] should go through this class
  * or a subclass of [SimulationSession].
  */
-open class SimulationSession
-@JvmOverloads
-constructor(
+open class SimulationSession(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
@@ -1277,6 +1275,10 @@ constructor(
             OL_GISObjectType.SOLARFARM,
             OL_GISObjectType.WINDFARM,
             OL_GISObjectType.BATTERY,
+            OL_GISObjectType.ELECTROLYSER,
+            OL_GISObjectType.DIESEL_GEN,
+            OL_GISObjectType.METHANE_GEN,
+            OL_GISObjectType.FUEL_CELL,
             OL_GISObjectType.NEIGHBOURHOOD,
         )
 

@@ -1,0 +1,149 @@
+# `name: lux` and the fixed container_names make Podman Desktop show one group called "lux",
+# with one row per container and its state (running / healthy / unhealthy / exited).
+name: luxdemo
+
+services:
+    # The production-like service: the image from deploy/Containerfile, where the Kotlin backend
+    # serves the compiled UI. Nothing has to be installed on the host; the first build takes several
+    # minutes, later builds reuse the cached layers.
+    demo-prod:
+        build:
+            context: ..
+            dockerfile: deploy/Containerfile
+            args:
+                VITE_CARTO_KEY: ${VITE_CARTO_KEY:-}
+        ports:
+            - "${LUX_PORT:-8080}:80"
+        # Optional credentials
+        env_file:
+            -   path: demo/secrets.env
+                required: false
+        environment:
+            JAVA_OPTS: "-Xmx6g"
+        restart: unless-stopped
+        # The JRE image has no curl, so probe with bash's /dev/tcp. "healthy" means /datasets answers 200;
+        # the engine needs about a minute to load the demo data first, hence the long start_period.
+        healthcheck:
+            test:
+                - CMD
+                - bash
+                - -c
+                - >-
+                    exec 3<>/dev/tcp/127.0.0.1/80 &&
+                    printf 'GET /datasets HTTP/1.0\r\n\r\n' >&3 &&
+                    head -n 1 <&3 | grep -q ' 200 '
+            interval: 10s
+            timeout: 1s
+            retries: 12
+            start_period: 60s
+
+    # One-shot service:
+    # build the Kotlin/JS `lux-shared` library the UI imports
+    # and install the npm dependencies.
+    shared-dev:
+        image: lux-dev
+        build:
+            context: ..
+            dockerfile: deploy/Containerfile
+            target: base
+            args:
+                VITE_CARTO_KEY: ${VITE_CARTO_KEY:-}
+        working_dir: /app
+        command:
+            - bash
+            - -c
+            - >-
+                sh backend/gradlew --project-dir backend --console=plain :shared:jsBrowserProductionLibraryDistribution &&
+                npm install --include=dev
+        volumes: &dev-volumes
+            - ..:/app
+            - gradle-backend-cache:/app/backend/.gradle
+            - gradle-demo-cache:/app/demo/backend/.gradle
+            - gradle-buildsrc-cache:/app/backend/buildSrc/.gradle
+            - lux-gradle-home:/root/.gradle
+            - lux-node-modules:/app/node_modules
+            - lux-frontend-node-modules:/app/frontend/node_modules
+            - lux-demo-frontend-node-modules:/app/demo/frontend/node_modules
+            - lux-shared-build:/app/backend/shared/build
+        restart: "no"
+
+    engine-dev:
+        image: lux-dev
+        pull_policy: never
+        working_dir: /app
+        command: sh demo/backend/gradlew --project-dir demo/backend --console=plain :runCatalogServer
+        env_file:
+            -   path: demo/secrets.env
+                required: false
+        ports:
+            - "${LUX_BACKEND_PORT}:8080"
+        volumes: *dev-volumes
+        depends_on:
+            shared-dev:
+                condition: service_completed_successfully
+        restart: unless-stopped
+        # "healthy" = the engine answers; "unhealthy" after the start_period = it did not compile or crashed:
+        # look at the logs for the [LUX-DEV] ENGINE COMPILE FAILED banner.
+        healthcheck:
+            test:
+                - CMD
+                - bash
+                - -c
+                - >-
+                    exec 3<>/dev/tcp/127.0.0.1/8080 &&
+                    printf 'GET /datasets HTTP/1.0\r\n\r\n' >&3 &&
+                    head -n 1 <&3 | grep -q ' 200 '
+            interval: 10s
+            timeout: 1s
+            retries: 12
+            start_period: 600s
+
+    ui-dev:
+        image: lux-dev
+        pull_policy: never
+        working_dir: /app
+        command:
+            - npm
+            - run
+            - dev
+            - --workspace
+            - demo/frontend
+            - --
+            - --host
+            - 0.0.0.0
+            - --port
+            - ${LUX_FRONTEND_PORT}
+            - --strictPort
+        environment:
+            # Resolved by the browser, not by the container, so it is the published engine port on the host.
+            VITE_ENGINE_API: http://localhost:${LUX_BACKEND_PORT}
+            # File events do not cross a Windows bind mount: poll instead.
+            CHOKIDAR_USEPOLLING: "true"
+        ports:
+            - "${LUX_FRONTEND_PORT}:${LUX_FRONTEND_PORT}"
+        volumes: *dev-volumes
+        depends_on:
+            shared-dev:
+                condition: service_completed_successfully
+        restart: unless-stopped
+        # A UI compile error does not stop Vite: it shows the error overlay in the browser and logs it here.
+        healthcheck:
+            test:
+                - CMD
+                - bash
+                - -c
+                - exec 3<>/dev/tcp/127.0.0.1/${LUX_FRONTEND_PORT}
+            interval: 10s
+            timeout: 1s
+            retries: 6
+            start_period: 60s
+
+volumes:
+    gradle-backend-cache:
+    gradle-demo-cache:
+    gradle-buildsrc-cache:
+    lux-gradle-home:
+    lux-node-modules:
+    lux-frontend-node-modules:
+    lux-demo-frontend-node-modules:
+    lux-shared-build:
