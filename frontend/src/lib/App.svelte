@@ -1401,6 +1401,7 @@
     let filterCoopId: string | null = null
     let filterCoopIds: string[] = []
     let filterAsks = 0
+    let filterGcId: string | null = null
     const customCoop = new CustomCoop(() => dataset)
 
     /**
@@ -1457,11 +1458,17 @@
         const label = filterSummary
         untrack(() => {
             if (ids.length > 1) {
+                filterGcId = null
                 commitFilterCoop([...ids], label)
             } else if (ids.length === 1) {
+                filterGcId = ids[0]
                 topState.scope.selectKnownConnection(ids[0])
                 dropFilterCoop()
             } else {
+                if (filterGcId !== null && topState.scope.selectedGcId === filterGcId) {
+                    topState.scope.selectWholeArea()
+                }
+                filterGcId = null
                 topState.scope.clearScopeIfKind("selection")
                 dropFilterCoop()
             }

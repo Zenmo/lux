@@ -244,7 +244,7 @@ export class ScopeState {
     )
 
     customCoopScope = $derived<boolean>(
-        this.luxScope.kind === "coop"
+        (this.luxScope.kind === "coop" || (isBuilding(this.#selection) && this.#selection.coop.state !== "none"))
             && !(this.#selection.kind === "coop" && this.#selection.source === "project"),
     )
 
