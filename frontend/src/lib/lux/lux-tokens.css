@@ -212,7 +212,20 @@
     --lux-tabbar-fg: #ffffff; /* inactive tab label + icon */
     --lux-tabbar-active-bg: #ffffff; /* the active tab reads as a card cut out of the band */
     --lux-tabbar-active-fg: #1d1d1b;
-    --lux-tabrow-bg: #efefef; /* the light band the Profielen/Totalen/... pills sit on */
+    /* The band under the panels' heads: tab rows, the scenario header, the scope band, the chart title, the
+       drawer's closed tab. The LUX brand teal of the logo, with white text: much darker than the light map,
+       so the heads stand off it by lightness rather than by a tint close to the map's own.
+       All text on it is full white, 4.86:1. The text on the band has its own names, since it is white here
+       and the theme's ink in dark. The option rows of the results menu alternate with the light raised
+       surface: a dark shade there would bury the options. */
+    --lux-tabrow-bg: var(--lux-brand-teal);
+    --lux-tabrow-fg: #ffffff;
+    --lux-tabrow-fg-muted: #ffffff;
+    --lux-tabrow-fg-faint: #ffffff;
+    --lux-tabrow-accent: #ffffff;
+    --lux-tabrow-row-bg: var(--lux-surface-2);
+    /* The focus ring on the band: the theme's teal ring would vanish on it. */
+    --lux-tabrow-focus: #ffffff;
     /* The sub-pills use exactly the same four values as the tab bar (measured identical), so they get
      no second set of names — one spelling per value. */
 
@@ -383,6 +396,12 @@
     --lux-overlay: #2c2c29; /* popovers, menu's */
     --lux-border: #3a3a36;
     --lux-border-strong: #55554f;
+    /* Edge of a panel floating over the map. A shadow barely shows on a dark ground, so dark keeps a real
+     border, one step past border-strong: 2.83:1 on --lux-surface (border-strong is 2.25:1). */
+    --lux-border-overlay: #64645d;
+    /* Lift of a panel over the map: a tight contact shadow plus a wider soft one. */
+    --lux-elevation-overlay:
+        0 1px 3px rgba(0, 0, 0, 0.6), 0 4px 12px 3px rgba(0, 0, 0, 0.35);
 
     --lux-text: #f4f3f0;
     --lux-text-muted: #b9b7b0;
@@ -474,9 +493,16 @@
          The pill row DOES flip. On #efefef the caption (--lux-text-muted) measured 1.75:1 in dark —
          unreadable, the worst defect this unit found. On this deep petrol: muted 6.71:1, faint 4.66:1,
          --lux-text 12.14:1; the band reads against the panel surface (1.25:1, above the theme's own
-         1.11:1 bg->surface step) and against the SegmentedControl boxes on it (1.13:1 + their border). --- */
+         1.11:1 bg->surface step) and against the SegmentedControl boxes on it (1.13:1 + their border).
+         It is the dark twin of the light theme's head band, with the same consumers. --- */
     --lux-tabbar-active-bg: #f4f3f0;
     --lux-tabrow-bg: #0b3436;
+    --lux-tabrow-fg: var(--lux-text);
+    --lux-tabrow-fg-muted: var(--lux-text-muted);
+    --lux-tabrow-fg-faint: var(--lux-text-faint);
+    --lux-tabrow-accent: var(--lux-accent);
+    --lux-tabrow-row-bg: var(--lux-tabrow-bg);
+    --lux-tabrow-focus: var(--lux-focus);
 
     /* --- The four TYPE cards. INHERITED: the four accent fills (--lux-type-electricity / -heat /
          -transport / -ehub) and --lux-type-ink — a pale fill with black ink is a bright chip whose
@@ -654,6 +680,10 @@
     --lux-overlay: #ffffff;
     --lux-border: #cfe1e0;
     --lux-border-strong: #a5c4c3;
+    /* On the light ground the shadow carries the panel's edge; the border is only a faint hairline. */
+    --lux-border-overlay: rgba(60, 64, 67, 0.12);
+    --lux-elevation-overlay:
+        0 1px 2px rgba(60, 64, 67, 0.3), 0 2px 6px 2px rgba(60, 64, 67, 0.15);
 
     --lux-text: #1d1d1b;
     --lux-text-muted: #4e5a59;
@@ -672,11 +702,6 @@
     --lux-accent-border: rgba(0, 126, 132, 0.35);
     --lux-on-accent: #ffffff; /* zie dark-blok: één plek beslist wit-op-accent (4.86:1) */
 
-    /* Building types of the DEFAULT map layer, in the same order as in dark, so on the light raster #dfe4ea
-     the blue shades darken; amber again sits halfway between house and generic company in lightness. At
-     0.62 fill opacity: 1.24 / 2.24 / 3.95:1 for the blue shades and 1.61:1 for amber; the closest blue
-     pair is 1.76:1, and all four stay at least 81.7 apart for a deuteranope or a protanope. The outline
-     of the buildings is the middle shade. */
     --lux-map-building-house: #92c7eb;
     --lux-map-building-generic-company: #2574a8;
     --lux-map-building-detailed-company: #052c47;

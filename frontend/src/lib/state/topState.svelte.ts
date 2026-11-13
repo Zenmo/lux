@@ -74,7 +74,6 @@ export class TopState {
         this.#results = new ResultsState({
             getDatasetId: () => this.#callbacks.getDataset(),
             getScope: () => this.#scope.luxScope,
-            getScopeLabel: () => this.#scope.scopeLabel,
             isScopeSettling: () => this.#scope.scopeSettling,
             onCoopLost: (coopId) => this.#scope.forgetCoop(coopId),
             getChartSelection: () => this.#callbacks.getChartSelection(),

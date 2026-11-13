@@ -13,9 +13,8 @@
     //               '3d' has had no button since 21 Aug — App only offers 2D and 3dplus. The branch stays
     //               because `3dplus` uses the same extrusion: no longer as a fallback (WP1 left that empty)
     //               but as the CLICK TARGET under the roofs — see `houses-ext` in addLayersOnce
-    //   basemap   = 'dark' | 'light' | 'grijs' | 'luchtfoto'   (dark/light follow the app theme; 'grijs' is
-    //               the PDOK BRT map — working, just without a button in the map bar since 21 Aug)
-    import { onMount } from "svelte"
+    //   basemap   = 'dark' | 'light' | 'luchtfoto'   (dark/light follow the app theme)
+    import { onMount, untrack } from "svelte"
     import maplibregl from "maplibre-gl"
     import type {
         ExpressionSpecification,
@@ -120,7 +119,7 @@
         showFeeders?: boolean
         feederLevel?: "LV" | "MS" | "HV"
         viewDim?: "2d" | "3d" | "3dplus"
-        basemap?: "dark" | "light" | "grijs" | "luchtfoto"
+        basemap?: "dark" | "light" | "luchtfoto"
         dataset?: string
         onselect?: ((id: string) => void) | null
         onselectnode?: ((id: string) => void) | null
@@ -282,14 +281,13 @@
         return expr as unknown as ExpressionSpecification
     }
 
-    // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); grijs = PDOK BRT background map;
-    // luchtfoto = PDOK ortho25.
-    // The four `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party
-    // tile imagery, not the LUX palette; a token would flash the wrong colour under grijs/luchtfoto while
-    // their tiles load.
-    // `grijs` has no button in the map bar, but is still a valid `basemap` value (accepted from the
-    // `lux-basemap` localStorage key) — this table is the implementation, the bar is just the storefront.
-    // `pale` marks the maps with a light background: a thin line needs a deeper colour there (CABLE_KINDS).
+    // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); luchtfoto = PDOK ortho25.
+    // The `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party tile
+    // imagery, not the LUX palette; a token would flash the wrong colour under luchtfoto while its tiles load.
+    // Brightness (raster-brightness-max), saturation and contrast tune each raster so the panels on top keep
+    // a clear step against the ground in both themes. Dim a map with brightness alone: opacity stays 1 so the
+    // two never stack. `pale` marks the maps with a light background: a thin line needs a deeper colour there
+    // (CABLE_KINDS).
     const CARTO_KEY = import.meta.env?.VITE_CARTO_KEY
     const cartoTiles = (style: string) =>
         ["a", "b"].map(
@@ -300,24 +298,21 @@
         dark: {
             tiles: cartoTiles("dark_nolabels"),
             attr: "© OpenStreetMap © CARTO",
-            bg: "#0a0d12",
-            dim: 0.85,
+            bg: "#070a0f",
+            brightness: 0.64,
+            saturation: 0,
+            contrast: -0.08,
             pale: false,
         },
+        // CARTO Voyager without labels, mostly drained of colour: pale ground, white streets, faint water and parks.
+        // A touch less white than a plain light map, so the white panels stand off it.
         light: {
-            tiles: cartoTiles("light_nolabels"),
+            tiles: cartoTiles("rastertiles/voyager_nolabels"),
             attr: "© OpenStreetMap © CARTO",
-            bg: "#dfe4ea",
-            dim: 1,
-            pale: true,
-        },
-        grijs: {
-            tiles: [
-                "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",
-            ],
-            attr: t("map.attr.pdokGrey"),
-            bg: "#e8e5dd",
-            dim: 1,
+            bg: "#f2efe9",
+            brightness: 0.98,
+            saturation: -0.75,
+            contrast: 0,
             pale: true,
         },
         luchtfoto: {
@@ -325,8 +320,10 @@
                 "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_ortho25/EPSG:3857/{z}/{x}/{y}.jpeg",
             ],
             attr: t("map.attr.pdokAerial"),
-            bg: "#c2c6b6",
-            dim: 1,
+            bg: "#1a1f1c",
+            brightness: 0.77,
+            saturation: -0.18,
+            contrast: 0,
             pale: false,
         },
     }
@@ -510,7 +507,13 @@
                 id: "base",
                 type: "raster",
                 source: "base",
-                paint: { "raster-opacity": spec.dim },
+                // Born with its final paint: setting it afterwards would animate from the defaults (a
+                // bright flash on every switch, MapLibre's 300 ms paint transition).
+                paint: {
+                    "raster-brightness-max": spec.brightness,
+                    "raster-saturation": spec.saturation,
+                    "raster-contrast": spec.contrast,
+                },
             },
             firstOverlayId(),
         )
@@ -518,6 +521,9 @@
             map.setPaintProperty("bg", "background-color", spec.bg)
         }
         applyNetColors()
+        // The building fill follows the map's ground. Untracked, so the basemap effect does not also rerun on
+        // every state the overlay paint reads: rerunning it rebuilds the raster.
+        untrack(applyOverlayPaint)
     }
 
     /** The corners of the shape the map gives a grid node or a charging station, as [lon, lat] around its
@@ -814,18 +820,31 @@
         expr.push(dv(OTHER_BUILDING_TOKEN))
         return expr as ExpressionSpecification
     }
-    // DEFAULT's building fill opacity per zoom level. The legend's building-type swatches take the same
+    // DEFAULT's building fill opacity per zoom level. A pale map gets a stronger fill: any thinner and the
+    // pale ground washes through, so the blues turn grey. The dark map and the aerial photo get the thinner
+    // one. The legend's building-type swatches take the same
     // opacity, so a swatch shows the shade the map paints over the basemap rather than the bare token.
-    const BUILDING_FILL_OPACITY_STOPS = [
-        [13, 0.45],
-        [16, 0.62],
-        [19, 0.7],
-    ]
-    const BUILDING_FILL_OPACITY = [
+    const BUILDING_FILL_OPACITY_STOPS = {
+        darkGround: [
+            [13, 0.45],
+            [16, 0.62],
+            [19, 0.7],
+        ],
+        paleGround: [
+            [13, 0.6],
+            [16, 0.8],
+            [19, 0.85],
+        ],
+    }
+    const buildingFillOpacityStops = () =>
+        BUILDING_FILL_OPACITY_STOPS[
+            base(basemap).pale ? "paleGround" : "darkGround"
+        ]
+    const buildingFillOpacity = () => [
         "interpolate",
         ["linear"],
         ["zoom"],
-        ...BUILDING_FILL_OPACITY_STOPS.flat(),
+        ...buildingFillOpacityStops().flat(),
     ]
     // The flat grades the other DEFAULT layers paint with. Named so a grade never lives in two
     // places: the layer definitions below and applyOverlayPaint paint from the same row.
@@ -896,7 +915,7 @@
     const DOWNSTREAM_NODE_OPACITY = 0.75
     const FADED_SHARE = 0.2
     function buildingFillOpacityAt(zoom: number) {
-        const stops = BUILDING_FILL_OPACITY_STOPS
+        const stops = buildingFillOpacityStops()
         if (zoom <= stops[0][0]) {
             return stops[0][1]
         }
@@ -1038,7 +1057,7 @@
                               19,
                               0.68,
                           ]
-                        : BUILDING_FILL_OPACITY,
+                        : buildingFillOpacity(),
                     isDownPand(),
                 ),
             )
@@ -2740,7 +2759,7 @@
             paint: {
                 "fill-color": buildingTypeColor(),
                 "fill-opacity":
-                    BUILDING_FILL_OPACITY as unknown as ExpressionSpecification,
+                    buildingFillOpacity() as unknown as ExpressionSpecification,
             },
         })
         // Hatch layer above the fill: the pattern (not colour) also carries the class — colourblind rule.
@@ -3578,7 +3597,9 @@
     const overlayCounts = $derived.by(() => {
         const counts = new Map()
         const pandIds = hub ? new Set(hubPandIds()) : null
-        for (const [pandid, rank] of Object.entries(overlayPaint?.ranks ?? {})) {
+        for (const [pandid, rank] of Object.entries(
+            overlayPaint?.ranks ?? {},
+        )) {
             if (pandIds && !pandIds.has(pandid)) {
                 continue
             }

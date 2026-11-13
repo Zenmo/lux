@@ -89,11 +89,6 @@ public class ChargingStationBuilder {
             //Add to collections
             gisObject.c_containedGridConnections.add(chargingStation);
             chargingStation.c_connectedGISObjects.add(gisObject);
-            
-            //Style GIS object (to be removed)
-            gisObject.p_defaultFillColor = null;
-            gisObject.p_defaultLineColor = null;
-            gisObject.p_defaultLineWidth = 1.0;
         }
     }
 

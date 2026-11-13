@@ -3634,10 +3634,6 @@ export const LABELS = {
     },
 
     // --- Map — legend groups, layer names and the click read-out -----------------------------
-    "map.attr.pdokGrey": {
-        nl: "© PDOK / Kadaster — BRT achtergrondkaart",
-        en: "© PDOK / Kadaster — BRT background map",
-    },
     "map.attr.pdokAerial": {
         nl: "© PDOK / Beeldmateriaal Nederland — luchtfoto 25 cm",
         en: "© PDOK / Beeldmateriaal Nederland — aerial photo 25 cm",

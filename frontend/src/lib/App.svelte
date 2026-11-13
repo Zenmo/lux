@@ -48,6 +48,7 @@
         type SupplyAreaIds,
     } from "lux-shared"
     import { client } from "./client.js"
+    import { CustomCoop } from "./customCoop.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
     import { themeState } from "./theme.svelte.js"
@@ -71,7 +72,7 @@
         CapacitySource,
         MapLayerId,
     } from "./mapLayers"
-    import { setLuxContext } from "./luxContext"
+    import { setCoopSelector, setLuxContext } from "./luxContext"
     import {
         resolveOption,
         type LuxRenderOptions,
@@ -151,11 +152,8 @@
         { value: "3dplus", label: "3D" },
     ]
     // 'kaart' resolves to the theme's dark/light basemap (see resolvedBasemap); the aerial photo is a fixed
-    // choice alongside it. PDOK grey ('grijs') is a valid, fully working basemap (tile source in MapView,
-    // attribution in the label table) that simply has no button in the picker — reachable only by setting
-    // the `lux-basemap` localStorage key directly. BASEMAP_VALUES is what the app accepts; `basemaps` below
-    // is only what the picker shows, which is why the two lists differ on purpose.
-    const BASEMAP_VALUES = ["kaart", "grijs", "luchtfoto"]
+    // choice alongside it.
+    const BASEMAP_VALUES = ["kaart", "luchtfoto"]
     const basemaps = $derived([
         { value: "kaart", label: t("app.basemap.map") },
         { value: "luchtfoto", label: t("app.basemap.aerial") },
@@ -207,12 +205,12 @@
             loading = false
         })
     let viewDim = $state<"2d" | "3dplus">("2d") // '3d' still exists in MapView but has no button — see `dims`
-    /** What the picker holds: 'kaart' follows the theme, the other three are fixed. `grijs` is only
-     *  reachable through the `lux-basemap` localStorage key. */
-    type BasemapChoice = "kaart" | "grijs" | "luchtfoto"
+    /** What the picker holds: 'kaart' follows the theme, the aerial photo is fixed. */
+    type BasemapChoice = "kaart" | "luchtfoto"
     /** What the map accepts — 'kaart' resolved to the theme's own dark/light. */
-    type ResolvedBasemap = "dark" | "light" | "grijs" | "luchtfoto"
-    // Basemap: remembered across reloads, otherwise the theme default (dark/light).
+    type ResolvedBasemap = "dark" | "light" | "luchtfoto"
+    // Basemap: remembered across reloads, otherwise the theme default (dark/light). A saved value the picker
+    // no longer offers falls back to it too.
     function initBasemap(): BasemapChoice {
         try {
             const saved = localStorage.getItem("lux-basemap")
@@ -225,8 +223,7 @@
         return "kaart"
     }
     let basemap: BasemapChoice = $state(initBasemap())
-    // What the map actually gets: 'kaart' resolves to dark/light by theme; PDOK grey and the aerial photo
-    // are fixed choices (grey reachable only via the `lux-basemap` localStorage key — see BASEMAP_VALUES).
+    // What the map actually gets: 'kaart' resolves to dark/light by theme; the aerial photo is fixed.
     const resolvedBasemap = $derived<ResolvedBasemap>(
         basemap === "kaart"
             ? themeState.current === "light"
@@ -274,6 +271,7 @@
 
     // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
     // it reads.
+    setCoopSelector(topState.scope.selectCoop)
     setLuxContext(() => ({
         dataset,
         scope: topState.scope.luxScope,
@@ -1386,33 +1384,13 @@
     registerMapClickHandler("FILTER", onFilterMapClick)
     registerMapClickHandler("EHUBSELECTION", onFilterMapClick)
 
-    /** Which mode the map is in when the filter panel is NOT the thing driving it. */
-    function mapModeWithoutFilter() {
-        if (ehubState.phase === "SELECTING") {
-            return "EHUBSELECTION"
-        }
-        if (ehubState.phase === "ACTIVE") {
-            return "EHUB"
-        }
-        return "DEFAULT"
-    }
-
-    // Opening shows the panel and switches to FILTER mode; closing clears filters and hands the map back
-    // to whatever owns it — DEFAULT normally, but the hub's own mode when a hub is up, so that opening
-    // and closing the filter does not throw a configured hub away.
-    //
-    // A CONFIGURED HUB KEEPS ITS SCOPE. `clearMapSelection` would drop `scopeSel`, and the hub IS `scopeSel`
-    // — looking something up on the map while a hub stands must not silently swap the results column back
-    // to the whole area (#155). The `$effect` below leaves it alone for the same reason.
     function toggleFilterPanel() {
         filterOpen = !filterOpen
         if (filterOpen) {
-            if (ehubState.phase !== "ACTIVE") {
-                clearMapSelection()
-            }
+            clearMapSelection()
             setUiMode("FILTER")
         } else {
-            setUiMode(mapModeWithoutFilter())
+            setUiMode("DEFAULT")
             clearAllFilters()
         }
     }
@@ -1422,49 +1400,49 @@
     // whether anything changed, which as reactive state would re-trigger that same effect.
     let filterCoopId: string | null = null
     let filterCoopIds: string[] = []
+    let filterAsks = 0
+    let filterGcId: string | null = null
+    const customCoop = new CustomCoop(() => dataset)
 
     /**
      * Make the selection stand on the server and point the results column at it.
      *
      * A coop that STANDS is one the engine keeps current across recomputes, so the column refreshes by
-     * naming one id instead of resending the membership. A failed commit is not fatal: the ad-hoc read
-     * takes the same membership and needs no server state, so the column still draws.
+     * naming one id instead of resending the membership.
      */
-    async function commitFilterCoop(ids: string[], label: string) {
+    function commitFilterCoop(ids: string[], label: string) {
         if (sameIds(filterCoopIds, ids)) {
             // Same members, new label (a threshold moved without changing who is in): only the heading changes.
             topState.scope.selectFilterCoop(label, ids, filterCoopId)
             return
         }
         filterCoopIds = [...ids]
-        try {
-            const committed = await client.configureFilterCoop(dataset, ids)
-            // A newer selection may have overtaken this one while the request was in flight; that one owns
-            // the column now, and its own commit will set the scope.
-            if (!sameIds(filterCoopIds, ids)) {
-                return
-            }
-            filterCoopId = committed?.coopId ?? null
-            topState.scope.selectFilterCoop(label, ids, filterCoopId)
-        } catch (err) {
-            console.error("[filter-coop] commit failed", err)
-            filterCoopId = null
-            topState.scope.selectFilterCoop(label, ids, null)
-        }
+        filterCoopId = null
+        const ask = ++filterAsks
+        customCoop.configureCustomCoop(ids).then(
+            (coopId) => {
+                if (ask !== filterAsks) {
+                    return
+                }
+                filterCoopId = coopId
+                topState.scope.selectFilterCoop(label, ids, coopId)
+            },
+            (err) => {
+                if (ask !== filterAsks) {
+                    return
+                }
+                console.error("[filter-coop] commit failed", err)
+                topState.setError(errText(err))
+            },
+        )
     }
 
     /** Selection dropped: the coop goes with it, so a session does not accumulate held coops. */
-    async function dropFilterCoop() {
-        if (filterCoopId === null && filterCoopIds.length === 0) {
-            return
-        }
+    function dropFilterCoop() {
         filterCoopId = null
         filterCoopIds = []
-        try {
-            await client.clearFilterCoop(dataset)
-        } catch (err) {
-            console.error("[filter-coop] clear failed", err)
-        }
+        filterAsks++
+        topState.scope.clearScopeIfKind("selection")
     }
 
     // >1 connection selected => an energy co-op over the selection that the server HOLDS (the engine's real
@@ -1472,22 +1450,25 @@
     //
     // A filter scopes the RESULTS only. The rail keeps reading the whole area, because a filter is a way of
     // looking at the model rather than of editing part of it — unlike a hub, which narrows both.
-    //
-    // Skipped while a hub is not IDLE. ACTIVE: the results column belongs to the hub (#155). SELECTING: the
-    // filter is the member picker, and the results stay frozen until finalize, not updated per pick.
     $effect(() => {
-        if (!filterOpen || ehubState.phase !== "IDLE") {
+        if (!filterOpen) {
             return
         }
         const ids = selectionIds
         const label = filterSummary
         untrack(() => {
             if (ids.length > 1) {
+                filterGcId = null
                 commitFilterCoop([...ids], label)
             } else if (ids.length === 1) {
+                filterGcId = ids[0]
                 topState.scope.selectKnownConnection(ids[0])
                 dropFilterCoop()
             } else {
+                if (filterGcId !== null && topState.scope.selectedGcId === filterGcId) {
+                    topState.scope.selectWholeArea()
+                }
+                filterGcId = null
                 topState.scope.clearScopeIfKind("selection")
                 dropFilterCoop()
             }
@@ -1496,55 +1477,8 @@
 
     // A building with several connections holds a coop of its own on the server while it is selected, as a
     // committed filter does, so its year results and live chart are that coop's. It is the same one coop the server
-    // holds for a filter or a hub, so a building asks for it only while neither has it; otherwise it is read without.
-    //
-    // What the server holds for a building, and for which ask; `coopId` stays null while the answer is on its way.
-    // A plain variable, like the filter's: the effect below reads and writes it on every selection change.
-    let buildingCoop: { ask: number; coopId: string | null } | null = null
-
-    /** Ask the server for a building's coop, and give the building its id once it answers. */
-    async function commitBuildingCoop(ask: number, ids: string[]) {
-        buildingCoop = { ask, coopId: null }
-        const datasetId = dataset
-        try {
-            const committed = await client.configureFilterCoop(datasetId, ids)
-            const coopId = committed?.coopId ?? null
-            if (buildingCoop?.ask !== ask) {
-                // Dropped or overtaken on its way: its coop goes again, unless something else already took its place.
-                // After a dataset switch there is nothing to clear: that session is no longer this screen's.
-                if (coopId && datasetId === dataset) {
-                    client.clearFilterCoop(datasetId, coopId).catch(() => {})
-                }
-                return
-            }
-            buildingCoop = { ask, coopId }
-            topState.scope.settleBuildingCoop(ask, coopId)
-        } catch (err) {
-            if (buildingCoop?.ask !== ask) {
-                return
-            }
-            console.error("[building-coop] commit failed", err)
-            buildingCoop = null
-            topState.scope.settleBuildingCoop(ask, null)
-        }
-    }
-
-    /**
-     * The building is no longer selected: its coop goes, if it is still the one the server holds. One still on its
-     * way goes when its answer comes.
-     */
-    function dropBuildingCoop() {
-        const held = buildingCoop
-        if (!held) {
-            return
-        }
-        buildingCoop = null
-        if (held.coopId) {
-            client.clearFilterCoop(dataset, held.coopId).catch((err) => {
-                console.error("[building-coop] clear failed", err)
-            })
-        }
-    }
+    // holds for a filter or a hub, so a building asks for it only while neither has it.
+    let buildingAsk: number | null = null
 
     // Follows the highlighted building, so deselecting it and a hub session that freezes it both let the coop go.
     $effect(() => {
@@ -1553,19 +1487,65 @@
         untrack(() => {
             if (!building) {
                 topState.scope.forgetBuildingCoop()
-                dropBuildingCoop()
+                buildingAsk = null
                 return
             }
             const coop = building.coop
-            if (coop.state !== "asked" || buildingCoop?.ask === coop.ask) {
+            if (coop.state !== "asked" || buildingAsk === coop.ask) {
                 return
             }
+            const ask = coop.ask
+            buildingAsk = ask
             if (ehubState.phase === "IDLE" && !filterOpen) {
-                commitBuildingCoop(coop.ask, [...building.knownIds])
+                customCoop.configureCustomCoop(building.knownIds).then(
+                    (coopId) => topState.scope.settleBuildingCoop(ask, coopId),
+                    (err) => {
+                        if (buildingAsk !== ask) {
+                            return
+                        }
+                        console.error("[building-coop] commit failed", err)
+                        topState.scope.settleBuildingCoop(ask, null)
+                        topState.setError(errText(err))
+                    },
+                )
             } else {
-                topState.scope.settleBuildingCoop(coop.ask, null)
+                topState.scope.settleBuildingCoop(ask, null)
             }
         })
+    })
+
+    let contractAsk: number | null = null
+
+    $effect(() => {
+        const pair = topState.scope.contractPair
+        untrack(() => {
+            if (!pair) {
+                contractAsk = null
+                return
+            }
+            const ask = pair.ask
+            if (ask === undefined || contractAsk === ask) {
+                return
+            }
+            contractAsk = ask
+            customCoop.configureCustomCoop(pair.gridConnectionIds).then(
+                (coopId) => topState.scope.settleContractCoop(ask, coopId),
+                (err) => {
+                    if (contractAsk !== ask) {
+                        return
+                    }
+                    console.error("[contract-coop] commit failed", err)
+                    topState.scope.settleContractCoop(ask, null)
+                    topState.setError(errText(err))
+                },
+            )
+        })
+    })
+
+    $effect(() => {
+        if (!topState.scope.customCoopScope && ehubState.phase !== "ACTIVE") {
+            untrack(() => customCoop.removeCustomCoop())
+        }
     })
 
     /** Fetches the capacity-sharing controls (with their source ranges) and the contracts already in place. */
@@ -1617,10 +1597,8 @@
         ehubState.phase = "SELECTING"
         ehubState.error = null
         clearAllFilters()
-        if (!filterOpen) {
-            filterOpen = true
-            clearMapSelection()
-        }
+        filterOpen = true
+        topState.scope.selectWholeArea()
         setUiMode("EHUBSELECTION") // after opening: toggleFilterPanel would have said FILTER
     }
     /**
@@ -1643,7 +1621,7 @@
         // refused.
         let hub = null
         try {
-            hub = await client.configureEnergyHub(dataset, members)
+            hub = await customCoop.configureEnergyHub(members)
         } catch (err) {
             ehubState.error = {
                 key: "ehub.error.request",
@@ -1653,13 +1631,10 @@
         }
         ehubState.members = members
         ehubState.phase = "ACTIVE"
+        dropFilterCoop()
         // The filter panel closes but its state is kept for as long as the hub stands, so reconfiguring the
         // hub reopens on the filters that built it. They are cleared when the hub is closed, in
         // `exitEnergyHub`.
-        //
-        // Clearing them here would also take the hub's coop down. There is one custom coop at a time, and
-        // clearing the filters posts a clear that removes whichever one the model carries -- which, by this
-        // point, is the hub's.
         filterOpen = false
         setUiMode("EHUB")
         topState.scope.selectHubCoop(hub?.coopId ?? null)
@@ -1687,13 +1662,13 @@
         ehubState.members = []
         ehubState.tab = "HUB"
         // Back to the area: the same rail, asked about every connection again.
-        client.clearEnergyHub(dataset).catch(() => {})
+        customCoop.removeCustomCoop()
         topState.readCatalogForScope(null).catch(() => {})
         resetCapacitySharingSettings()
         filterOpen = false
         clearAllFilters()
         setUiMode("DEFAULT")
-        topState.scope.clearScopeIfKind("hub")
+        topState.scope.selectWholeArea()
     }
 
     // Opens the capacity-sharing modal, pre-filling the receiving connection from an already-selected
@@ -2217,9 +2192,8 @@
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
         loading = true
         topState.setError(null)
-        // A building's coop belongs to the session of the dataset that goes away, like the filter's below: forgotten
-        // rather than cleared, so no clear reaches the new dataset.
-        buildingCoop = null
+        buildingAsk = null
+        contractAsk = null
         topState.scope.resetForDataset()
         // A dataset switch is a full model reload, so every filter collection resets with it — otherwise
         // loop ids and manual picks from the previous project would match nothing and the next filter would
@@ -2241,7 +2215,7 @@
         ehubState.tab = "HUB"
         // The server keeps one session per dataset, so a hub can outlive this page. The screen has none, so the
         // session may not either: a hub the interface cannot see is one whose sliders it cannot take back.
-        client.clearEnergyHub(datasetId).catch(() => {})
+        customCoop.removeCustomCoopOf(datasetId)
         ehubState.recievingGC = null
         ehubState.sendingGC = null
         ehubState.contracts = []
@@ -2298,10 +2272,9 @@
                 return
             }
             topState.applyDatasetCatalog(catalogData, datasetId)
-            // ...and its filter coop, which belongs to the session that just went away. Forgotten rather
-            // than cleared: there is no coop left on the new model to clear.
             filterCoopId = null
             filterCoopIds = []
+            filterAsks++
             topState.applyDatasetResults(initialResults)
             // Grid topology for the map — optional, non-blocking (a geo failure must not break the app).
             client

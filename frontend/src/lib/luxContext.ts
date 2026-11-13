@@ -53,6 +53,19 @@ export function getLuxContextReader(): () => LuxContext {
     return readContext
 }
 
+let coopSelector: ((coopId: string) => void) | null = null
+
+export function setCoopSelector(select: (coopId: string) => void): void {
+    coopSelector = select
+}
+
+export function selectCoop(coopId: string): void {
+    if (!coopSelector) {
+        throw new Error("No LUX app. selectCoop works once App is rendered.")
+    }
+    coopSelector(coopId)
+}
+
 export function getLuxContext(): LuxContext {
     const readContext = getContext<() => LuxContext>(LUX_CONTEXT_KEY)
     if (!readContext) {

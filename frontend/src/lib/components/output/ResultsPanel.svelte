@@ -221,7 +221,7 @@
         margin-bottom: var(--lux-space-3);
     }
     .rc :global(.rc-result) {
-        border-top: 1px solid var(--lux-border);
+        border-top: 1px solid var(--lux-border-overlay);
         /* corner-audit: exempt — the same plain rounded corners as the menu card. */
         border-radius: 14px;
     }
@@ -237,7 +237,8 @@
         min-height: 36px;
         padding: 8px 12px;
         background: var(--lux-cta-bg);
-        border: 1px solid var(--lux-border);
+        border: 1px solid var(--lux-border-overlay);
+        background-clip: padding-box;
         border-top: 0;
         color: var(--lux-brand-black);
         font-family: var(--lux-font-heading);
@@ -249,13 +250,13 @@
         display: inline-flex;
     }
     /* The scope band reads as a statement about the column, not a call to action, so it drops the CTA fill and
-     sits on the panel's own surface. The way into the portal is the only interactive thing in it. It is the
-     top strip of the chart card. */
+     sits on the head band, the same tone as the tab row above it. The way into the portal is the only
+     interactive thing in it. It is the top strip of the chart card. */
     .rc-band--scope {
-        background: var(--lux-surface-2);
-        color: var(--lux-text);
+        background-color: var(--lux-tabrow-bg);
+        color: var(--lux-tabrow-fg);
         gap: var(--lux-space-2);
-        border-top: 1px solid var(--lux-border);
+        border-top: 1px solid var(--lux-border-overlay);
         /* corner-audit: exempt — the same plain rounded corners as the menu card. */
         border-radius: 14px 14px 0 0;
     }
@@ -270,17 +271,17 @@
         padding: 2px 4px;
         margin: -2px -4px;
         border-radius: var(--lux-radius-sm);
-        color: var(--lux-accent);
+        color: var(--lux-tabrow-accent);
         font: inherit;
         text-decoration: underline;
         text-underline-offset: 2px;
         cursor: pointer;
     }
     .rc-scope__portal:hover {
-        color: var(--lux-accent-strong);
+        color: var(--lux-tabrow-fg);
     }
     .rc-scope__portal:focus-visible {
-        outline: 2px solid var(--lux-focus);
+        outline: 2px solid var(--lux-tabrow-focus);
         outline-offset: 2px;
     }
 </style>

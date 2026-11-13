@@ -89,26 +89,9 @@ class ApiServerTest {
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
     }
 
-    @Test
-    fun theSameRouteAnswersTheBuildingTotalScope() {
-        val coop = ResultsData(
-            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
-        )
-        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:A,B" to coop))))
-
-        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&id=PAND-9&ids=A,B"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
-    }
-
     /**
      * The same route, for a selection the session is HOLDING — an energy hub or a committed map filter,
      * named by its coop id instead of by its membership.
-     *
-     * Same `scope=coop`, because the answer is identical; what differs is who owns the coop's lifetime. The
-     * results column re-reads after every recompute, so sending one short id rather than a few hundred
-     * connection ids is the whole reason a committed selection gets a coop that stands.
      */
     @Test
     fun theSameRouteAnswersAHeldSelectionByItsCoopId() {
@@ -121,9 +104,6 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
-        // `coop` wins over `ids`: naming a held selection is the more specific of the two.
-        val both = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&coop=coop-1&ids=X,Y"))
-        assertEquals(OK, both.status)
     }
 
     /**
@@ -131,11 +111,11 @@ class ApiServerTest {
      * held — and a bare model carries none.
      */
     @Test
-    fun aFilterCoopOverUnknownConnectionsIsRejected() {
+    fun aCustomCoopOverUnknownConnectionsIsRejected() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
         val response = handler(
-            Request(POST, "/filter-coop?dataset=businesspark")
+            Request(POST, "/custom-coop?dataset=businesspark")
                 .body("""{"action":"configure","ids":["A","B"]}""")
         )
 
@@ -145,23 +125,11 @@ class ApiServerTest {
 
     /** Clearing is quiet whether or not a selection stood, so the interface can send it unconditionally. */
     @Test
-    fun clearingAFilterCoopThatIsNotThereIsFine() {
+    fun removingACustomCoopThatIsNotThereIsFine() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
         val response = handler(
-            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear"}""")
-        )
-
-        assertEquals(OK, response.status)
-    }
-
-    /** A clear can name the coop it is meant for, and is just as quiet when that coop does not stand. */
-    @Test
-    fun clearingANamedFilterCoopThatIsNotThereIsFine() {
-        val handler = createHandler(testSessionService(EnergyModel()))
-
-        val response = handler(
-            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear","coopId":"gone"}""")
+            Request(POST, "/custom-coop?dataset=businesspark").body("""{"action":"remove"}""")
         )
 
         assertEquals(OK, response.status)

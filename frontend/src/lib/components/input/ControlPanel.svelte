@@ -1231,10 +1231,20 @@
      the first/last row's square corners to the card's own rounded ones. */
     .z1-scenario {
         overflow: hidden;
+        /* Teal under the head's rounded corners, so the card's white can't show through their soft edge. */
+        background-image: linear-gradient(
+            var(--lux-tabrow-bg) 14px,
+            transparent 14px
+        );
     }
     .z1-scenario-head {
         padding: var(--lux-space-3) var(--lux-space-4);
+        /* The head band (--lux-tabrow-bg) over the card's white list. */
+        background: var(--lux-tabrow-bg);
         border-bottom: 1px solid var(--lux-border);
+    }
+    .z1-scenario-head .z1-heading {
+        color: var(--lux-tabrow-fg-faint);
     }
 
     .z1-save {
