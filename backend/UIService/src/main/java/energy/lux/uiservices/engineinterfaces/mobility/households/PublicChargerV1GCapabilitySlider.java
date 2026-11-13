@@ -67,7 +67,7 @@ public class PublicChargerV1GCapabilitySlider implements I_InputDefImplementatio
      * f_setV1GChargerCapabilities (tabMobility/Functions.java:1602) — VERBATIM. Sets V1G-capable on
      * {@code goal_pct} of the ACTIVE chargers through the caller-owned MRU list {@code orderedV1GChargers}
      * (toggle + move to index 0), the same shape as
-     * {@link PublicChargerSlider#setPublicChargers_pct}. Deterministic, no RNG.
+     * {@link PublicChargerSlider#setNrOfPublicChargers}. Deterministic, no RNG.
      *
      * <p>{@code chargers} is the WHOLE charger pool; the active subset is taken here rather than at the call
      * site, so the percentage always counts over the chargers that are active at the moment of the POST.

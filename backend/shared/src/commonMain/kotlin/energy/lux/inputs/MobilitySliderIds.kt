@@ -9,7 +9,7 @@ object MobilitySliderIds {
     const val HOUSEHOLD_PRIVATE_CHARGING_STRATEGY = "household_private_charging_strategy"
     const val HOUSEHOLD_EVS_V2G_PCT = "household_evs_v2g_pct"
     const val HOUSEHOLD_V2G_PRIVATE_ACTIVE = "household_v2g_private_active"
-    const val HOUSEHOLD_PUBLIC_CHARGERS_PCT = "household_public_chargers_pct"
+    const val HOUSEHOLD_NR_OF_PUBLIC_CHARGERS = "household_nr_of_public_chargers"
     const val HOUSEHOLD_PUBLIC_CHARGING_STRATEGY = "household_public_charging_strategy"
     const val HOUSEHOLD_CHARGERS_V1G_PCT = "household_chargers_v1g_pct"
     const val HOUSEHOLD_CHARGERS_V2G_PCT = "household_chargers_v2g_pct"
