@@ -214,68 +214,6 @@ class LiveDataStreamTest {
         }
     }
 
-    /** Electricity used by connections the session holds no group for, such as the two of a contract. */
-    private fun connectionsRequest(vararg gridConnectionIds: String) = LiveDataRequest(
-        scope = LiveDataScope.GridConnectionsScope(gridConnectionIds.toList()),
-        carrierSeries = LiveDataRequest.CarrierSeries(
-            directions = setOf(Direction.CONSUMPTION),
-            energyCarriers = setOf(EnergyCarrier.ELECTRICITY),
-        ),
-    )
-
-    @Test
-    fun connectionsWithoutAGroupStreamTheirPastWeekAddedUpAndLeaveTheModelAsItWas() {
-        val model = preparedLiveModel()
-        val session = FakeLiveSession(energyModel = model).also(sessions::add)
-        val bakery = connection(model, "bakery")
-        val garage = connection(model, "garage")
-        listOf(10.0, 12.0, 8.0, 9.0).zip(listOf(3.0, 0.0, 0.0, 0.0)).forEachIndexed { step, (bakery_kW, garage_kW) ->
-            moveClockTo(model, step)
-            log(model, bakery.v_liveData, bakery_kW)
-            log(model, garage.v_liveData, garage_kW)
-        }
-        val coops = model.pop_energyCoops.toList()
-        val actors = model.c_actors.size
-
-        val total = firstEvent(session, connectionsRequest("bakery", "garage"))
-
-        assertEquals(janFirst, total.timeStamp)
-        assertEquals(listOf(13.0, 12.0, 8.0, 9.0), total.timeSeries.single().values_kW)
-        // Read through a coop made like any other and taken off the model again, so the model is as it was.
-        assertEquals(coops, model.pop_energyCoops)
-        assertEquals(actors, model.c_actors.size)
-        assertEquals(emptyList<EnergyCoop>(), bakery.c_parentCoops + garage.c_parentCoops)
-    }
-
-    @Test
-    fun connectionsWithoutAGroupKeepStreamingTheirNewMomentsAddedUp() {
-        val model = preparedLiveModel()
-        val session = FakeLiveSession(energyModel = model).also(sessions::add)
-        val bakery = connection(model, "bakery")
-        val garage = connection(model, "garage")
-        moveClockTo(model, 0)
-        log(model, bakery.v_liveData, 10.0)
-        log(model, garage.v_liveData, 3.0)
-        val coops = model.pop_energyCoops.toList()
-        val events = Collections.synchronizedList(ArrayList<LiveDataEvent>())
-        val collecting = background.launch {
-            session.liveData(connectionsRequest("bakery", "garage")).collect { events.add(it) }
-        }
-        awaitUntil { events.size == 1 }
-
-        // The connections write down their next moment; the model holds no coop that adds them up.
-        moveClockTo(model, 1)
-        log(model, bakery.v_liveData, 12.0)
-        log(model, garage.v_liveData, 2.0)
-        session.liveSimulation.tickOnce()
-
-        awaitUntil { events.size == 2 }
-        assertEquals(listOf(13.0), events[0].timeSeries.single().values_kW)
-        assertEquals(listOf(14.0), events[1].timeSeries.single().values_kW)
-        assertEquals(coops, model.pop_energyCoops)
-        runBlocking { collecting.cancelAndJoin() }
-    }
-
     private fun firstEvent(session: SimulationSession, request: LiveDataRequest): LiveDataEvent =
         runBlocking { withTimeout(5.seconds) { session.liveData(request).first() } }
 

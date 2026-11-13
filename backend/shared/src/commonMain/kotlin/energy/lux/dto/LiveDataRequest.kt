@@ -27,7 +27,7 @@ data class LiveDataRequest(
                 "At least one of LiveDataRequest::carrierSeries or LiveDataRequest::assetFlowSeries is required"
             )
         }
-        if (carrierSeries?.perGridConnection == true && scope !is LiveDataScope.CoopScope && scope !is LiveDataScope.GridConnectionsScope) {
+        if (carrierSeries?.perGridConnection == true && scope !is LiveDataScope.CoopScope) {
             throw IllegalArgumentException("CarrierSeries::perGridConnection needs a group scope, not $scope")
         }
     }

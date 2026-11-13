@@ -264,7 +264,12 @@ public class ProfilesTotalsResultsTest {
     }
 
     private static ResultsData group() {
-        return session.getResultsData(new ResultsScopeRequest.Coop(null, GROUP));
+        String coopId = session.configureCustomCoop(GROUP);
+        try {
+            return session.getResultsData(new ResultsScopeRequest.Coop(coopId));
+        } finally {
+            session.removeCustomCoop();
+        }
     }
 
     private static GridConnection gridConnection(String id) {

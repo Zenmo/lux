@@ -24,11 +24,6 @@ external interface LiveDataRequestOptions {
     val lookBackDuration: TemporalDuration?
 }
 
-/** Several connections added up, such as the connections of one building. */
-@JsExport
-fun createGridConnectionsLiveScope(gridConnectionIds: Array<String>): LiveDataScope =
-    LiveDataScope.GridConnectionsScope(gridConnectionIds.toList())
-
 /**
  * Build a [LiveDataRequest] from plain JavaScript options.
  */

@@ -28,7 +28,7 @@ export { getControlContext } from "./controlContext"
 export type { ControlContext, LocalizedControl } from "./controlContext"
 
 // What is on screen, for a project's own chart or control to read.
-export { getLuxContext } from "./luxContext"
+export { getLuxContext, selectCoop } from "./luxContext"
 export type { LuxContext, LuxScope } from "./luxContext"
 export type { ResultsView, ScopeView } from "./resultsUi"
 

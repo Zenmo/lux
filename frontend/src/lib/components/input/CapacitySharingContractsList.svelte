@@ -9,10 +9,12 @@
     let {
         contracts,
         flows,
+        viewPairDisabled = false,
         onviewpair,
     }: {
         contracts: readonly CapacitySharingContract[]
         flows: readonly (CapacitySharingFlowPair | undefined)[]
+        viewPairDisabled?: boolean
         onviewpair?: (receivingId: string, sendingId: string) => void
     } = $props()
 
@@ -112,6 +114,7 @@
                             type="button"
                             class="eh__btn eh__btn--wide"
                             data-testid="ehub-view-pair"
+                            disabled={viewPairDisabled}
                             onclick={() =>
                                 onviewpair?.(c.receivingId, c.sendingId)}
                         >
@@ -198,6 +201,10 @@
     .eh__btn:hover:not(:disabled) {
         border-color: var(--lux-accent-border);
         color: var(--lux-accent-strong);
+    }
+    .eh__btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
     }
     .eh__btn--wide {
         width: 100%;

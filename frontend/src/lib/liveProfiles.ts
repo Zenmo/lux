@@ -14,7 +14,6 @@ import {
     EnergyCarrier,
     LiveDataScope,
     TimeSeriesMeta,
-    createGridConnectionsLiveScope,
     createLiveDataRequest,
     liveEventTimeStamp,
     liveEventTimeStep,
@@ -82,8 +81,7 @@ export const stepsBetween = (
 
 /**
  * The stream of the selection on screen. A group that stands in the model (an energy hub, a map filter, a selected
- * building) streams its own live data, which starts with the past week of its connections. Connections without a
- * group of their own (the two of a contract, say) are streamed through a coop the server makes for the stream.
+ * building) streams its own live data, which starts with the past week of its connections.
  */
 export function liveScopeOf(
     scope: ScopeView | null | undefined,
@@ -98,11 +96,8 @@ export function liveScopeOf(
         case "node":
             return scope?.id ? new LiveDataScope.GridNodeScope(scope.id) : null
         case "coop":
-            if (scope?.held && scope.id) {
-                return new LiveDataScope.CoopScope(scope.id)
-            }
-            return (scope?.memberIds?.length ?? 0) >= 2
-                ? createGridConnectionsLiveScope([...(scope?.memberIds ?? [])])
+            return scope?.id
+                ? new LiveDataScope.CoopScope(scope.id)
                 : null
         default:
             return null
@@ -114,8 +109,7 @@ const ELECTRIC_DEVICES = AssetFlowCategory.values().filter(
 )
 
 const isGroup = (scope: LiveDataScope): boolean =>
-    scope instanceof LiveDataScope.GridConnectionsScope
-    || scope instanceof LiveDataScope.CoopScope
+    scope instanceof LiveDataScope.CoopScope
 
 /**
  * The series one picture needs. A transformer only has its load, on both pages. Import/Export is electricity

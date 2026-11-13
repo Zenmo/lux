@@ -20,7 +20,6 @@ import org.http4k.routing.bind
  * ```
  * /results-data                                  the whole area (the default)
  * /results-data?scope=gc&id=SF1                  one grid connection
- * /results-data?scope=coop&id=<pand>&ids=A,B,C   a building total over several connections
  * /results-data?scope=coop&coop=<uid>            a selection the session HOLDS — a hub, a map filter
  * /results-data?scope=node&id=SF-TR1             one transformer/station
  * ```
@@ -29,10 +28,6 @@ import org.http4k.routing.bind
  * four. What differs is which rapid-run object the engine reads and which blocks that scope can produce —
  * and the payload says both, in its `scope` block. A grid node has no rapid-run object at all, which is why
  * it is the scope with the shortest answer and the longest `notApplicable`.
- *
- * The two coop forms differ only in who owns the coop's lifetime: `ids` builds one for the duration of the
- * read, `coop` names one the session already holds for a committed selection. Same `scope=coop`, because
- * the answer is identical.
  *
  * One endpoint per chart would also have been wrong for the same reason as before: the column re-reads after
  * every recompute, and its selector has to know which blocks carry data before the user picks anything.
@@ -60,25 +55,15 @@ class ResultsDataEndpoint : SessionSpecificEndpoint {
     }
 }
 
-/**
- * Reads `scope`, `id`, `ids` and `coop` into the sealed request the session takes. Absent `scope` is the
- * area; within `scope=coop`, `coop` wins over `ids` as the more specific of the two.
- */
 internal fun parseResultsScope(request: Request): ResultsScopeRequest =
     when (val kind = request.query("scope") ?: ResultsScope.MODEL) {
         ResultsScope.MODEL -> ResultsScopeRequest.Model
         ResultsScope.GC -> ResultsScopeRequest.Connection(
             request.query("id") ?: throw IllegalArgumentException("scope=gc needs 'id'"),
         )
-        ResultsScope.COOP -> request.query("coop")?.let { ResultsScopeRequest.NamedCoop(it) } ?: run {
-            val ids = request.query("ids")
-                ?.split(',')
-                ?.map(String::trim)
-                ?.filter(String::isNotEmpty)
-                ?: throw IllegalArgumentException("scope=coop needs 'ids' or 'coop'")
-            if (ids.size < 2) throw IllegalArgumentException("scope=coop needs at least 2 ids, got ${ids.size}")
-            ResultsScopeRequest.Coop(request.query("id"), ids)
-        }
+        ResultsScope.COOP -> ResultsScopeRequest.Coop(
+            request.query("coop") ?: throw IllegalArgumentException("scope=coop needs 'coop'"),
+        )
         ResultsScope.NODE -> ResultsScopeRequest.Node(
             request.query("id") ?: throw IllegalArgumentException("scope=node needs 'id'"),
         )

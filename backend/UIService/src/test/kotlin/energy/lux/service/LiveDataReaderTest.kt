@@ -245,7 +245,7 @@ class LiveDataReaderTest {
         val event = LiveDataReader.read(
             filledModel().v_liveData, timeParameters,
             LiveDataRequest(
-                scope = LiveDataScope.GridConnectionsScope(listOf("A", "B")),
+                scope = LiveDataScope.CoopScope("AB"),
                 carrierSeries = LiveDataRequest.CarrierSeries(setOf(Direction.CONSUMPTION, Direction.NET_LOAD), setOf(EnergyCarrier.ELECTRICITY), perGridConnection = true),
             ),
             after = null, from = everything, members = members,

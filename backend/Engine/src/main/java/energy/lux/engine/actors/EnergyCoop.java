@@ -233,13 +233,12 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return new ArrayList(f_getAllChildCustomerGridConnections_recursion(new HashSet<GridConnection>()));
     }
 
-    public void f_collectGridConnectionLiveData() {
+    private void f_collectGridConnectionLiveData() {
         // A coop that gets more members is filled again, instead of holding its week twice.
         v_liveData.resetLiveDatasets();
         List<GridConnection> gcList = findAll(f_getAllChildMemberGridConnections(), gc -> gc.v_isActive);
 
         if (gcList.isEmpty()) {
-            f_getTotalInstalledCapacityOfAssets_live();
             f_recalculateSOCDataSet_live();
             return;
         }
@@ -311,7 +310,6 @@ public class EnergyCoop extends Actor implements I_EnergyData {
             v_liveData.data_totalSupply_kW.add(timeAxisValue, totalSupplyLiveWeek_kW);
         }
 
-        f_getTotalInstalledCapacityOfAssets_live();
         // Depends on fully populated datasets above — must stay at the end
         f_recalculateSOCDataSet_live();
     }
@@ -991,6 +989,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 cumulativeContractedFeedinCapacityKnown,
                 false
         );
+        // Installed PV, wind and battery totals of the active members, like the capacities above
+        f_getTotalInstalledCapacityOfAssets_live();
 
         acc_totalOwnElectricityProduction_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
         acc_totalCustomerDelivery_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
@@ -1041,7 +1041,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         );
     }
 
-    void f_collectGridConnectionRapidRunData() {
+    private void f_collectGridConnectionRapidRunData() {
         // Make collective profiles, electricity per timestep, other energy carriers per day!
         for (GridConnection gc : c_memberGridConnections) {
             if (gc.v_isActive) {
@@ -1474,7 +1474,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
     }
 
-    void f_collectGridConnectionOriginalRapidRunData() {
+    private void f_collectGridConnectionOriginalRapidRunData() {
         // Make collective profiles, electricity per timestep, other energy carriers per day!
         for (GridConnection gc : c_memberGridConnections) {
             if (gc.v_isActive) {
