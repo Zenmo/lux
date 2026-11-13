@@ -9,6 +9,7 @@ import energy.lux.loader.datarecords.BackupGeneratorData;
 import energy.lux.loader.datarecords.BatteryData;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.ChargingstationData;
+import energy.lux.loader.datarecords.DistrictHeatingStationData;
 import energy.lux.loader.datarecords.ElectrolyserData;
 import energy.lux.loader.datarecords.ParkingSpaceData;
 import energy.lux.loader.datarecords.SolarfarmData;
@@ -35,6 +36,10 @@ public final class SubScope {
 
     public static List<BackupGeneratorData> f_getBackupGeneratorsInSubScope(List<BackupGeneratorData> all, Set<String> GNIDsInScope, LoaderProjectSettings settings) {
         return f_filterOnGridNodesInSubScope(all, GNIDsInScope, settings, BackupGeneratorData::gridnode_id);
+    }
+
+    public static List<DistrictHeatingStationData> f_getDistrictHeatingStationsInSubScope(List<DistrictHeatingStationData> all, Set<String> GNIDsInScope, LoaderProjectSettings settings) {
+        return f_filterOnGridNodesInSubScope(all, GNIDsInScope, settings, data -> data.gridnode_id() != null ? data.gridnode_id() : data.heatnode_id());
     }
 
     public static List<BatteryData> f_getBatteriesInSubScope(List<BatteryData> all, Set<String> GNIDsInScope, LoaderProjectSettings settings) {

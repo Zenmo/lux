@@ -12,7 +12,9 @@ import energy.lux.engine.optionlists.OL_BatteryOperationMode;
 import energy.lux.engine.optionlists.OL_ElectrolyserOperationMode;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ParkingSpaceType;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
@@ -28,6 +30,8 @@ import energy.lux.loader.datarecords.ChargingstationData;
 import energy.lux.loader.datarecords.CustomProfileData;
 import energy.lux.loader.datarecords.DHWProfileData;
 import energy.lux.loader.datarecords.DefaultProfilesData;
+import energy.lux.loader.datarecords.DistrictHeatingNodeData;
+import energy.lux.loader.datarecords.DistrictHeatingStationData;
 import energy.lux.loader.datarecords.ElectrolyserData;
 import energy.lux.loader.datarecords.GCNeighbourhoodData;
 import energy.lux.loader.datarecords.GridNodeData;
@@ -68,6 +72,7 @@ public class DataReader implements AutoCloseable {
     public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
     public final List<GCNeighbourhoodData> c_GCNeighbourhood_data = new ArrayList<>();
     public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
+    public final List<DistrictHeatingNodeData> c_districtHeatingNode_data = new ArrayList<>();
     public final List<BuildingData> c_companyBuilding_data = new ArrayList<>();
     public final List<BuildingData> c_houseBuilding_data = new ArrayList<>();
     public final List<BuildingData> c_remainingBuilding_data = new ArrayList<>();
@@ -83,6 +88,7 @@ public class DataReader implements AutoCloseable {
     public final List<ElectrolyserData> c_electrolyser_data = new ArrayList<>();
     public final List<BatteryData> c_battery_data = new ArrayList<>();
     public final List<BackupGeneratorData> c_backupGenerators = new ArrayList<>();
+    public final List<DistrictHeatingStationData> c_districtHeatingStation_data = new ArrayList<>();
     public final List<ChargingstationData> c_chargingstation_data = new ArrayList<>();
     public final List<CableData> c_cable_data = new ArrayList<>();
     public final List<CustomProfileData> c_customProfiles_data = new ArrayList<>();
@@ -97,6 +103,8 @@ public class DataReader implements AutoCloseable {
     protected final String ROOFSURFACES_DATA_FILE_NAME_PREFIX = "RoofSurfaces_";
     protected final String CABLES_DATA_FILE_NAME_PREFIX = "Cables_";
     protected final String CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX = "Chargingstations_";
+    protected final String DISTRICTHEATINGNODES_DATA_FILE_NAME_PREFIX = "DistrictHeatingNodes_";
+    protected final String DISTRICTHEATINGSTATIONS_DATA_FILE_NAME_PREFIX = "DistrictHeatingStations_";
     protected final String ELECTROLYSERS_DATA_FILE_NAME_PREFIX = "Electrolysers_";
     protected final String GRIDNODES_DATA_FILE_NAME_PREFIX = "GridNodes_";
 
@@ -153,6 +161,7 @@ public class DataReader implements AutoCloseable {
             //readDHWProfileData(dataDir, project); // Turned off for now: Adds 10 sec to start up for all models.
             readPBLData(dataDir, project);
             readGridNodeData(dataDir, project);
+            readDistrictHeatingNodeData(dataDir, project);
             readBuilding3DData(dataDir, project);            // must precede readBuildingData
             readRoofSurfaceData(dataDir, project);           // must precede readBuildingData
             readBuildingData(dataDir, project);
@@ -162,6 +171,7 @@ public class DataReader implements AutoCloseable {
             readElectrolyserData(dataDir, project);
             readBatteryData(dataDir, project);
             readBackupGeneratorData(dataDir, project);
+            readDistrictHeatingStationData(dataDir, project);
             readChargingstationData(dataDir, project);
             readCableData(dataDir, project);
             readParcelData(dataDir, project);
@@ -311,6 +321,30 @@ public class DataReader implements AutoCloseable {
         }
     }
 
+    protected void readDistrictHeatingNodeData(Path dataDir, LoaderProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, DISTRICTHEATINGNODES_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                if (!r.getBoolean("status")) {
+                    continue;
+                }
+                c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .fid(r.getString("fid"))
+                        .status(r.getBoolean("status"))
+                        .type(r.getEnum(OL_HeatNodeType.class, "type"))
+                        .description(r.getString("description"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .parent_node_id(r.getString("parent_node_id"))
+                        .is_capacity_available(r.getBoolean("is_capacity_available"))
+                        .capacity_kw(r.getDouble("capacity_kw"))
+                        .subscope(r.getString("subscope"))
+                        .service_area_polygon(r.getString("service_area_polygon"))
+                        .build());
+            }
+        }
+    }
+
     /**
      * 3D building shells, keyed on building_id, from an OPTIONAL Buildings3D_&lt;project&gt; file.
      * In its own file since Excel caps a cell at 32,767 characters and this geometry outgrows that.
@@ -397,6 +431,7 @@ public class DataReader implements AutoCloseable {
                 .annotation(r.getString("annotation"))
                 .extra_info(r.getString("extra_info"))
                 .gridnode_id(r.getString("gridnode_id"))
+                .heatnode_id(r.getString("heatnode_id"))
                 .latitude(r.getDoubleN("latitude"))
                 .longitude(r.getDoubleN("longitude"))
                 .polygon(r.getString("polygon"))
@@ -578,6 +613,33 @@ public class DataReader implements AutoCloseable {
         }
     }
 
+    protected void readDistrictHeatingStationData(Path dataDir, LoaderProjectSettings project) throws IOException {
+        try (RowReader r = openRowFile(dataDir, DISTRICTHEATINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
+            while (r.next()) {
+                c_districtHeatingStation_data.add(DistrictHeatingStationData.builder()
+                        .gc_id(r.getString("gc_id"))
+                        .gc_name(r.getString("gc_name"))
+                        .owner_id(r.getString("owner_id"))
+                        .gridnode_id(r.getString("gridnode_id"))
+                        .heatnode_id(r.getString("heatnode_id"))
+                        .heating_type(r.getEnum(OL_GridConnectionHeatingType.class, "heating_type"))
+                        .initially_active(r.getBoolean("initially_active"))
+                        .capacity_electricity_kw(r.getDoubleN("capacity_electricity_kw"))
+                        .connection_capacity_electricity_kw(r.getDoubleN("connection_capacity_electricity_kw"))
+                        .contracted_delivery_capacity_electricity_kw(r.getDoubleN("contracted_delivery_capacity_electricity_kw"))
+                        .contracted_feed_in_capacity_electricity_kw(r.getDoubleN("contracted_feed_in_capacity_electricity_kw"))
+                        .capacity_heat_kw(r.getDoubleN("capacity_heat_kw"))
+                        .connection_capacity_heat_kw(r.getDoubleN("connection_capacity_heat_kw"))
+                        .contracted_delivery_capacity_heat_kw(r.getDoubleN("contracted_delivery_capacity_heat_kw"))
+                        .contracted_feed_in_capacity_heat_kw(r.getDoubleN("contracted_feed_in_capacity_heat_kw"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
+                        .polygon(r.getString("polygon"))
+                        .build());
+            }
+        }
+    }
+
     protected void readChargingstationData(Path dataDir, LoaderProjectSettings project) throws IOException {
         try (RowReader r = openRowFile(dataDir, CHARGINGSTATIONS_DATA_FILE_NAME_PREFIX + project.project_name())) {
             while (r.next()) {
@@ -747,6 +809,8 @@ public class DataReader implements AutoCloseable {
     protected void f_removeObjectsNotInActiveNBH(User user) {
         c_gridNode_data.removeIf(d ->
                 !d.gridnode_id().equals("T0") && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_districtHeatingNode_data.removeIf(d ->
+                d.type() != OL_HeatNodeType.STATION && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_companyBuilding_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_houseBuilding_data.removeIf(d    -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_remainingBuilding_data.removeIf(d -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
@@ -754,6 +818,7 @@ public class DataReader implements AutoCloseable {
         c_windfarm_data.removeIf(d         -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_battery_data.removeIf(d          -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_backupGenerators.removeIf(d      -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+        c_districtHeatingStation_data.removeIf(d -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_chargingstation_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_parkingSpace_data.removeIf(d     -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_parcel_data.removeIf(d           -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));

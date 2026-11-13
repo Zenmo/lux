@@ -485,11 +485,13 @@ public class EnergyAssetCreator {
                 new J_EAConversionHeatDeliverySet(parentGC, heatOutputCapacityDeliverySet_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC);
 
                 //Add GC to heat grid
-                GridNode heatgrid = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                if(heatgrid == null){
-                    heatgrid = f_createDefaultHeatGridNode(energyModel);
+                if (parentGC.p_parentNodeHeatID == null) {
+                    GridNode heatgrid = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+                    if(heatgrid == null){
+                        heatgrid = f_createDefaultHeatGridNode(energyModel);
+                    }
+                    parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
                 }
-                parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;	
                 break;
 		
             case CUSTOM:

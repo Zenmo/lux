@@ -60,6 +60,7 @@ public class GenericCompanyBuilder {
                 remainingTotals.adjustTotalNumberOfAnonymousCompanies(companyGC, 1);
                 remainingTotals.adjustTotalFloorSurfaceAnonymousCompanies_m2(companyGC, genericCompany.address_floor_surface_m2());
                 companyGC.p_parentNodeElectricID = genericCompany.gridnode_id();
+                companyGC.p_parentNodeHeatID = genericCompany.heatnode_id();
                 ConnectionOwner COC = energyModel.add_pop_connectionOwners();
                 COC.energyModel = energyModel;
                 COC.onCreate();

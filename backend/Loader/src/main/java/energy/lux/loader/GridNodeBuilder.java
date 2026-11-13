@@ -15,6 +15,7 @@ import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.datarecords.BuildingData;
+import energy.lux.loader.datarecords.DistrictHeatingNodeData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
@@ -97,6 +98,52 @@ public class GridNodeBuilder {
                 }
             }
         }
+
+        for (DistrictHeatingNodeData DHN_data : dataReader.c_districtHeatingNode_data) {
+            if (f_isDistrictHeatingNodeInSubScope(DHN_data, projectSettings)) {
+                if (DHN_data.status()) {
+                    GridNode GN = energyModel.add_pop_gridNodes();
+                    GN.energyModel = energyModel;
+                    GN.onCreate();
+                    GN.p_gridNodeID = DHN_data.gridnode_id();
+                    gridNodeIDsInScope.add(GN.p_gridNodeID);
+
+                    // Check whether capacity is known or estimated
+                    GN.p_capacity_kW = DHN_data.capacity_kw();
+                    GN.p_originalCapacity_kW = GN.p_capacity_kW;
+                    GN.p_realCapacityAvailable = DHN_data.is_capacity_available();
+
+                    // Basic GN information
+                    GN.p_description = DHN_data.description();
+
+                    // Connect
+                    GN.p_parentNodeID = DHN_data.parent_node_id();
+                    GN.p_ownerGridOperator = Grid_Operator;
+
+                    // Define node type
+                    if (DHN_data.type() == null) {
+                        throw new RuntimeException("There is a DistrictHeatingNode in your input file with an incorrect node type");
+                    }
+                    GN.p_heatNodeType = DHN_data.type();
+                    GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
+
+                    // Define GN location
+                    GN.p_latitude = DHN_data.latitude();
+                    GN.p_longitude = DHN_data.longitude();
+                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
+
+                    // Create gis object: it holds the position, and a shape only when the project gives one
+                    GN.gisObject = gisBuilder.f_createGISObject(DHN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                    GN.gisObject.containedGridNodes.add(GN);
+
+                    // Grid operator nodes
+                    Grid_Operator.c_heatGridNodes.add(GN);
+
+                    // GridNode service area
+                    GN.p_serviceAreaGisRegionString = DHN_data.service_area_polygon();
+                }
+            }
+        }
         return gridNodeIDsInScope;
     }
 
@@ -113,6 +160,13 @@ public class GridNodeBuilder {
                 projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
     }
 
+    public static boolean f_isDistrictHeatingNodeInSubScope(DistrictHeatingNodeData DHNdata, LoaderProjectSettings projectSettings) {
+        return  projectSettings.subscopesToSimulate() == null ||
+                projectSettings.subscopesToSimulate().isEmpty() ||
+                DHNdata.subscope() == null ||
+                projectSettings.subscopesToSimulate().indexOf(DHNdata.subscope()) > -1;
+    }
+
     /**
      * The shape a project gives a grid node on the map. By default there is none, and the map draws the grid
      * node itself around its position. A project that wants its own shapes passes its own grid node builder
@@ -124,7 +178,22 @@ public class GridNodeBuilder {
 
     protected String f_createGridNodePolygonString(GridNode GN){
         double[] GNPolygonTokens;
-        switch( GN.p_nodeType ) {
+        if (GN.p_heatNodeType != null) {
+            switch (GN.p_heatNodeType) {
+                case DISTRIBUTION:
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
+                    break;
+                case TRANSPORT:
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 500.0);
+                    break;
+                case STATION:
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 1000.0);
+                    break;
+                default:
+                    throw new RuntimeException("Unnsupported heat GRIDNODE found for creating a polygon.");
+            }
+        } else {
+            switch( GN.p_nodeType ) {
                 case LVLV:
                     GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 150.0);
                     break;
@@ -144,7 +213,8 @@ public class GridNodeBuilder {
                     GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 1600.0);
                     break;
                 default:
-                throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");
+                    throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");
+            }
         }
 
         String GNPolygonString = "POLYGON ((";
