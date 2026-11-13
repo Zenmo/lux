@@ -349,6 +349,14 @@
     --dv-gis-windfarm-line: #3a4250; /* was #10141a: puur zwart was harder dan de andere drie lijnen */
     --dv-gis-battery: #ee9d99; /* netbatterij — rood, nog een kwart naar wit (was #e97c77) */
     --dv-gis-battery-line: #7d221e;
+    --dv-gis-electrolyser: #8fd6b4;
+    --dv-gis-electrolyser-line: #1e6b4a;
+    --dv-gis-diesel-gen: #1a1a1a;
+    --dv-gis-diesel-gen-line: #6b7280;
+    --dv-gis-methane-gen: #8b5a2b;
+    --dv-gis-methane-gen-line: #4a2e12;
+    --dv-gis-fuel-cell: #9fd8f5;
+    --dv-gis-fuel-cell-line: #1f6f99;
     /* De buurt (GCNeighborhood) hoort niet bij de vier hierboven: dat zijn losse objecten OP de kaart, dit is
      een vlak waar alle panden IN liggen. Daarom het blauw van de panden in de standaardweergave, maar als
      grondvlak onder alles, met een duidelijke lijn: de vulling staat op lage dekking zodat de panden

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 
+import energy.lux.loader.datarecords.BackupGeneratorData;
 import energy.lux.loader.datarecords.BatteryData;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.ChargingstationData;
@@ -30,6 +31,10 @@ public final class SubScope {
 
     public static List<ElectrolyserData> f_getElectrolysersInSubScope(List<ElectrolyserData> all, Set<String> GNIDsInScope, LoaderProjectSettings settings) {
         return f_filterOnGridNodesInSubScope(all, GNIDsInScope, settings, ElectrolyserData::gridnode_id);
+    }
+
+    public static List<BackupGeneratorData> f_getBackupGeneratorsInSubScope(List<BackupGeneratorData> all, Set<String> GNIDsInScope, LoaderProjectSettings settings) {
+        return f_filterOnGridNodesInSubScope(all, GNIDsInScope, settings, BackupGeneratorData::gridnode_id);
     }
 
     public static List<BatteryData> f_getBatteriesInSubScope(List<BatteryData> all, Set<String> GNIDsInScope, LoaderProjectSettings settings) {

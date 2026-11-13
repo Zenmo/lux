@@ -9,6 +9,7 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.ConnectionOwner;
 import energy.lux.engine.dataclasses.J_Address;
 import energy.lux.engine.energyassets.J_EAConversionElectrolyser;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCEnergyConversion;
 import energy.lux.engine.managementclasses.assetmanagements.electrolysermanagements.I_ElectrolyserManagement;
 import energy.lux.engine.managementclasses.assetmanagements.electrolysermanagements.J_ElectrolyserManagementPowerSurplus;
@@ -16,6 +17,8 @@ import energy.lux.engine.managementclasses.assetmanagements.electrolysermanageme
 import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementElectrolyser;
 import energy.lux.engine.optionlists.OL_ElectrolyserState;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.ElectrolyserData;
 
 public class ElectrolyserBuilder {
@@ -24,8 +27,8 @@ public class ElectrolyserBuilder {
     }
 
     /** f_createElectrolysers (Functions.java:465). Electrolyser1 is initially_active=false (paused at init);
-     *  NO dedupe by gc_id (only owner is deduped). GIS stripped. */
-    public void f_createElectrolysers(List<ElectrolyserData> c_electrolyser_data, EnergyModel energyModel) {
+     *  NO dedupe by gc_id (only owner is deduped). */
+    public void f_createElectrolysers(List<ElectrolyserData> c_electrolyser_data, GISBuilder gisBuilder, EnergyModel energyModel) {
         List<String> existing_actors = new ArrayList<>();
         for (ElectrolyserData dataElectrolyser : c_electrolyser_data) {
             GCEnergyConversion H2Electrolyser = energyModel.add_EnergyConversionSites();
@@ -88,7 +91,13 @@ public class ElectrolyserBuilder {
                 owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataElectrolyser.owner_id()));
             }
             H2Electrolyser.p_owner = owner;
-            // GIS object (polygon/styling) stripped.
+
+            if (dataElectrolyser.polygon() != null) {
+                GIS_Object area = gisBuilder.f_createGISObject(dataElectrolyser.gc_name(), dataElectrolyser.latitude(), dataElectrolyser.longitude(), dataElectrolyser.polygon(), OL_GISObjectType.ELECTROLYSER, energyModel);
+
+                area.c_containedGridConnections.add(H2Electrolyser);
+                H2Electrolyser.c_connectedGISObjects.add(area);
+            }
         }
     }
 }

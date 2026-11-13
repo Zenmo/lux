@@ -1355,6 +1355,10 @@ open class SimulationSession(
             OL_GISObjectType.SOLARFARM,
             OL_GISObjectType.WINDFARM,
             OL_GISObjectType.BATTERY,
+            OL_GISObjectType.ELECTROLYSER,
+            OL_GISObjectType.DIESEL_GEN,
+            OL_GISObjectType.METHANE_GEN,
+            OL_GISObjectType.FUEL_CELL,
             OL_GISObjectType.NEIGHBOURHOOD,
         )
 
