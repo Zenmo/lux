@@ -20,7 +20,7 @@ import java.util.*;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ChargePoint implements I_ChargePointRegistration {
     private boolean hasSocketRestrictions;
-    private int nbSockets;
+    private Integer nbSockets;
     private double maxChargeCapacityPerSocket_kW;
     private List<Double> socketCapacitiesList_kW;
     private boolean V1GCapable;
@@ -46,9 +46,10 @@ public class J_ChargePoint implements I_ChargePointRegistration {
     /**
      * With equal restrictions on sockets
      */
-    public J_ChargePoint(boolean V1GCapable, boolean V2GCapable, double maxChargeCapacityPerSocket_kW) {
+    public J_ChargePoint(boolean V1GCapable, boolean V2GCapable, int nbSockets, double maxChargeCapacityPerSocket_kW) {
         this.V1GCapable = V1GCapable;
         this.V2GCapable = V2GCapable;
+        this.nbSockets = nbSockets;
         this.addSocketRestrictions(maxChargeCapacityPerSocket_kW);
     }
 
@@ -58,6 +59,7 @@ public class J_ChargePoint implements I_ChargePointRegistration {
     public J_ChargePoint(boolean V1GCapable, boolean V2GCapable, List<Double> socketCapacitiesList_kW) {
         this.V1GCapable = V1GCapable;
         this.V2GCapable = V2GCapable;
+        this.nbSockets = socketCapacitiesList_kW.size();
         this.addSocketRestrictions(socketCapacitiesList_kW);
     }
 
@@ -132,11 +134,7 @@ public class J_ChargePoint implements I_ChargePointRegistration {
         return this.V2GCapable;
     }
 
-    public void setNbSockets(int nbSockets) {
-        this.nbSockets = nbSockets;
-    }
-
-    public int getNbSockets() {
+    public Integer getNbSockets() {
         return this.nbSockets;
     }
 

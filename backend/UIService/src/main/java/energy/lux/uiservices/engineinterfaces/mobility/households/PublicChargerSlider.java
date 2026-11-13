@@ -60,7 +60,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
 
     public static boolean isChargingCentre(EnergyModel em, GCPublicCharger charger) {
         J_ChargePoint chargePoint = charger.f_getChargePoint();
-        return chargePoint != null && chargePoint.getNbSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
+        return chargePoint != null && chargePoint.getNbSockets() != null && chargePoint.getNbSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
     }
 
     public static int nrOfChargersAtStation(EnergyModel em, GCPublicCharger charger) {
