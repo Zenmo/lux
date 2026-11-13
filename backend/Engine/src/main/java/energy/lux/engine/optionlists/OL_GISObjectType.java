@@ -24,5 +24,6 @@ public enum OL_GISObjectType {
     COOP,
     PARKING,
     METHANE_GEN,
-    FUEL_CELL
+    FUEL_CELL,
+    DISTRICTHEATING
 }

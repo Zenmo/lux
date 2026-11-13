@@ -87,6 +87,9 @@ const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
     // No dataset has an HVHV node today; the label exists so a future one doesn't show a bare code.
     HVHV: "scope.nodeType.HVHV",
     HT: "scope.nodeType.HT",
+    DISTRIBUTION: "scope.nodeType.DISTRIBUTION",
+    TRANSPORT: "scope.nodeType.TRANSPORT",
+    STATION: "scope.nodeType.STATION",
 }
 export function nodeTypeName(code: string): string {
     return t(NODE_TYPE_KEY[code] ?? "scope.nodeType.fallback")

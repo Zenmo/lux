@@ -14,8 +14,8 @@ public class DistrictHeatingNodeData {
 		boolean status;
 		OL_HeatNodeType type;
 		String description;
-		double latitude;
-		double longitude;
+		Double latitude;
+		Double longitude;
 		String parent_node_id;
 		boolean is_capacity_available;
 		double capacity_kw;

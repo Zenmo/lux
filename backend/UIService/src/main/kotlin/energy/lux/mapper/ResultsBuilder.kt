@@ -377,7 +377,7 @@ class ResultsBuilder {
         return GridNodeSummary(
             id = gridNode.p_gridNodeID ?: "",
             parentId = gridNode.p_parentNodeID,
-            type = gridNode.p_nodeType?.toString(),
+            type = (gridNode.p_nodeType ?: gridNode.p_heatNodeType)?.toString(),
             carrier = gridNode.p_energyCarrier?.toString(),
             capacity_kW = finiteOrNull(gridNode.p_capacity_kW),
             import_MWh = finiteOrNull(gridNode.v_totalImport_MWh),

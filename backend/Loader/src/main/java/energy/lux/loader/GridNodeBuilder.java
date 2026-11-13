@@ -77,13 +77,17 @@ public class GridNodeBuilder {
                     }
                     
                     //Define GN location
-                    GN.p_latitude = GN_data.latitude();
-                    GN.p_longitude = GN_data.longitude();
-                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
-                    
-                    //Create gis object: it holds the position, and a shape only when the project gives one
-                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-                    GN.gisObject.containedGridNodes.add(GN);
+                    if (GN_data.latitude() != null && GN_data.longitude() != null) {
+                        GN.p_latitude = GN_data.latitude();
+                        GN.p_longitude = GN_data.longitude();
+                        GN.setLatLon(GN.p_latitude, GN.p_longitude);
+                        
+                        //Create gis object: it holds the position, and a shape only when the project gives one
+                        GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                        GN.gisObject.containedGridNodes.add(GN);
+                    } else if (GN_data.parent_node_id() != null && !GN_data.parent_node_id().isEmpty()) {
+                        throw new RuntimeException("GridNode " + GN_data.gridnode_id() + " is missing a latitude or longitude.");
+                    }
 
                     //Grid operator nodes
                     Grid_Operator.c_electricityGridNodes.add(GN);
@@ -128,13 +132,17 @@ public class GridNodeBuilder {
                     GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
 
                     // Define GN location
-                    GN.p_latitude = DHN_data.latitude();
-                    GN.p_longitude = DHN_data.longitude();
-                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
+                    if (DHN_data.latitude() != null && DHN_data.longitude() != null) {
+                        GN.p_latitude = DHN_data.latitude();
+                        GN.p_longitude = DHN_data.longitude();
+                        GN.setLatLon(GN.p_latitude, GN.p_longitude);
 
-                    // Create gis object: it holds the position, and a shape only when the project gives one
-                    GN.gisObject = gisBuilder.f_createGISObject(DHN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-                    GN.gisObject.containedGridNodes.add(GN);
+                        // Create gis object: it holds the position, and a shape only when the project gives one
+                        GN.gisObject = gisBuilder.f_createGISObject(DHN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                        GN.gisObject.containedGridNodes.add(GN);
+                    } else if (DHN_data.parent_node_id() != null && !DHN_data.parent_node_id().isEmpty()) {
+                        throw new RuntimeException("DistrictHeatingNode " + DHN_data.gridnode_id() + " is missing a latitude or longitude.");
+                    }
 
                     // Grid operator nodes
                     Grid_Operator.c_heatGridNodes.add(GN);
@@ -181,13 +189,13 @@ public class GridNodeBuilder {
         if (GN.p_heatNodeType != null) {
             switch (GN.p_heatNodeType) {
                 case DISTRIBUTION:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
                     break;
                 case TRANSPORT:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 500.0);
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 500.0);
                     break;
                 case STATION:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 1000.0);
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 1000.0);
                     break;
                 default:
                     throw new RuntimeException("Unnsupported heat GRIDNODE found for creating a polygon.");

@@ -543,7 +543,7 @@ open class SimulationSession(
         val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
         val scope = ResultsScope.NodeScope(
             id = gridNodeId,
-            nodeType = gridNode.p_nodeType?.toString(),
+            nodeType = (gridNode.p_nodeType ?: gridNode.p_heatNodeType)?.toString(),
             carrier = carrier.toString(),
             downstreamGridNodeIds = gridNode.f_getLowerLVLConnectedGridNodes()
                 .mapNotNull { it.p_gridNodeID }
@@ -1124,7 +1124,7 @@ open class SimulationSession(
                 nodes.add(
                     GeoGridNode(
                         id = n.p_gridNodeID,
-                        type = n.p_nodeType?.toString(),
+                        type = (n.p_nodeType ?: n.p_heatNodeType)?.toString(),
                         lat = obj.p_latitude,
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
@@ -1143,7 +1143,7 @@ open class SimulationSession(
                     scope = gc.getScope()?.toString(),
                     lat = gc.p_latitude,
                     lon = gc.p_longitude,
-                    parentId = gc.p_parentNodeElectricID,
+                    parentId = gc.p_parentNodeElectricID ?: gc.p_parentNodeHeatID,
                     regionId = regionOfGc[gc.p_gridConnectionID],
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
@@ -1359,6 +1359,7 @@ open class SimulationSession(
             OL_GISObjectType.DIESEL_GEN,
             OL_GISObjectType.METHANE_GEN,
             OL_GISObjectType.FUEL_CELL,
+            OL_GISObjectType.DISTRICTHEATING,
             OL_GISObjectType.NEIGHBOURHOOD,
         )
 

@@ -90,7 +90,7 @@ public class DistrictHeatingStationBuilder {
             }
 
             if (dataStation.polygon() != null) {
-                GIS_Object area = gisBuilder.f_createGISObject(dataStation.gc_name(), dataStation.latitude(), dataStation.longitude(), dataStation.polygon(), OL_GISObjectType.GN_SERVICE_AREA, energyModel);
+                GIS_Object area = gisBuilder.f_createGISObject(dataStation.gc_name(), dataStation.latitude(), dataStation.longitude(), dataStation.polygon(), OL_GISObjectType.DISTRICTHEATING, energyModel);
 
                 area.c_containedGridConnections.add(districtHeatingGC);
                 districtHeatingGC.c_connectedGISObjects.add(area);

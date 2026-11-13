@@ -357,6 +357,10 @@
     --dv-gis-methane-gen-line: #4a2e12;
     --dv-gis-fuel-cell: #9fd8f5;
     --dv-gis-fuel-cell-line: #1f6f99;
+    --dv-gis-district-heating: #f4a261;
+    --dv-gis-district-heating-line: #9c4215;
+    --dv-node-heat: #e06c38;
+    --dv-node-heat-station: #f59e0b;
     /* De buurt (GCNeighborhood) hoort niet bij de vier hierboven: dat zijn losse objecten OP de kaart, dit is
      een vlak waar alle panden IN liggen. Daarom het blauw van de panden in de standaardweergave, maar als
      grondvlak onder alles, met een duidelijke lijn: de vulling staat op lage dekking zodat de panden

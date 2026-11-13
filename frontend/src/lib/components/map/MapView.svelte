@@ -394,7 +394,7 @@
     // shape. The legend has a row per type, in the order of this table: from low to high voltage. A project
     // can give its grid nodes a shape of their own from the model; the map then draws that shape instead
     // (see nodeFC).
-    type NodeShape = "triangle" | "diamond"
+    type NodeShape = "triangle" | "diamond" | "dot"
     /** [engine type, shape, width in px, label key] */
     type NodeKind = [string, NodeShape, number, LabelKey]
     const NODE_KINDS: NodeKind[] = [
@@ -403,6 +403,9 @@
         ["MVMV", "diamond", 16, "map.legend.mvmvStation"],
         ["HVMV", "diamond", 20, "map.legend.hvmvStation"],
         ["HVHV", "diamond", 24, "map.legend.hvhvStation"],
+        ["DISTRIBUTION", "dot", 12, "map.legend.distributionHeatStation"],
+        ["TRANSPORT", "dot", 16, "map.legend.transportHeatStation"],
+        ["STATION", "dot", 20, "map.legend.heatStation"],
     ]
     const nodeKindOf = (type: string | null | undefined) =>
         NODE_KINDS.find((kind) => kind[0] === type)
@@ -422,11 +425,18 @@
     const NODE_LINE_WIDTH = 2
     const NODE_LINE_WIDTH_SEL = 3.5
     // The high-voltage stations have a lighter colour than the other grid nodes, on the map and in the legend.
+    // Heat grid nodes use warm orange and amber shades so they stand apart from electricity nodes in both shape and colour.
     const HV_NODE_TYPES = ["HVMV", "HVHV"]
+    const HEAT_NODE_TYPES = ["DISTRIBUTION", "TRANSPORT"]
+    const HEAT_STATION_TYPES = ["STATION"]
     const nodeColorToken = (type: string) =>
         HV_NODE_TYPES.includes(type)
             ? "--lux-accent-strong"
-            : "--lux-accent-fill"
+            : HEAT_STATION_TYPES.includes(type)
+              ? "--dv-node-heat-station"
+              : HEAT_NODE_TYPES.includes(type)
+                ? "--dv-node-heat"
+                : "--lux-accent-fill"
     // Model transformer nodes (engine /geo): type colour, unless a map layer colours them (applyOverlay).
     const gnTypeColor = (): ExpressionSpecification =>
         [
@@ -434,6 +444,10 @@
             ["get", "type"],
             HV_NODE_TYPES,
             tok("--lux-accent-strong", "#6cc5c9"),
+            HEAT_STATION_TYPES,
+            dv("--dv-node-heat-station"),
+            HEAT_NODE_TYPES,
+            dv("--dv-node-heat"),
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
 
@@ -560,12 +574,17 @@
                         [-half, -side / 2],
                         [-half, side / 2],
                     ]
-                  : [
-                        [0, half],
-                        [half, 0],
-                        [0, -half],
-                        [-half, 0],
-                    ]
+                  : shape === "dot"
+                    ? Array.from({ length: 24 }, (_, i) => {
+                          const angle = (2 * Math.PI * i) / 24
+                          return [half * Math.cos(angle), half * Math.sin(angle)]
+                      })
+                    : [
+                          [0, half],
+                          [half, 0],
+                          [0, -half],
+                          [-half, 0],
+                      ]
         return corners.map(([east, north]) => [
             lon + east * lonPerPx,
             lat + north * latPerPx,
@@ -2607,18 +2626,55 @@
     }
 
     function fitTo(geo: GeoResponse | null) {
-        const points = [
-            ...(geo?.gridNodesArray ?? []),
-            ...(geo?.connectionsArray ?? []),
-        ]
-        if (!points.length) {
+        const bounds = new maplibregl.LngLatBounds()
+        for (const building of drawnBuildings(geo)) {
+            for (const [lat, lon] of building.pointsArray ?? []) {
+                bounds.extend([lon, lat])
+            }
+        }
+        for (const conn of assetConnectionsOf(geo)) {
+            if (hasOwnShape(conn)) {
+                for (const ring of conn.ringsArray) {
+                    for (const [lat, lon] of ring) {
+                        bounds.extend([lon, lat])
+                    }
+                }
+            } else {
+                bounds.extend([conn.lon, conn.lat])
+            }
+        }
+        for (const conn of nbhAreasOf(geo)) {
+            for (const ring of conn.ringsArray) {
+                for (const [lat, lon] of ring) {
+                    bounds.extend([lon, lat])
+                }
+            }
+        }
+        for (const node of geo?.gridNodesArray ?? []) {
+            if (node.type === "SUBMV" || !node.parentId) {
+                continue
+            }
+            if ((node.pointsArray?.length ?? 0) > 2) {
+                for (const [lat, lon] of node.pointsArray!) {
+                    bounds.extend([lon, lat])
+                }
+            } else {
+                bounds.extend([node.lon, node.lat])
+            }
+        }
+        if (bounds.isEmpty()) {
             return false
         }
-        const bounds = new maplibregl.LngLatBounds()
-        for (const point of points) {
-            bounds.extend([point.lon, point.lat])
-        }
-        map.fitBounds(bounds, { padding: 80, duration: 0, maxZoom: 17 })
+        map.fitBounds(bounds, {
+            padding: {
+                top: pxOf("--lux-header-offset") + RAIL_GUTTER,
+                left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
+                right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
+                bottom: 80,
+            },
+            duration: 0,
+            maxZoom: 17,
+        })
         return true
     }
     /** The area the camera has already been set to. See `fitIfNewArea`. */
