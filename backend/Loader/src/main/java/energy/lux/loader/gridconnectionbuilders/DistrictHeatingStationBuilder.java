@@ -11,10 +11,12 @@ import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.energyassets.J_EAConversionGasBurner;
 import energy.lux.engine.energyassets.J_EAConversionHeatPump;
 import energy.lux.engine.energyassets.J_EAConversionHydrogenBurner;
+import energy.lux.engine.energyassets.J_EAStorageHeat;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.loader.GISBuilder;
@@ -103,13 +105,16 @@ public class DistrictHeatingStationBuilder {
         if (heatingType == null) {
             throw new RuntimeException("District heating station " + dataStation.gc_id() + " has no heating_type.");
         }
+        f_validateDistrictHeatingStorageConfig(dataStation);
         switch (heatingType) {
             case GAS_BURNER:
+                f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double gasBurnerCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
                 new J_EAConversionGasBurner(districtHeatingGC, gasBurnerCapacity_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureGasBurner_degC());
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
             case ELECTRIC_HEATPUMP:
+                f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double heatPumpElectricCapacity_kW = dataStation.capacity_electricity_kw() != null && dataStation.capacity_electricity_kw() > 0
                         ? dataStation.capacity_electricity_kw()
                         : (dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0);
@@ -118,6 +123,7 @@ public class DistrictHeatingStationBuilder {
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
             case HYDROGENBURNER:
+                f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double hydrogenBurnerCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
                 new J_EAConversionHydrogenBurner(districtHeatingGC, hydrogenBurnerCapacity_kW, avgcData.avgEfficiencyHydrogenBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHydrogenBurner_degC());
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
@@ -127,5 +133,79 @@ public class DistrictHeatingStationBuilder {
             default:
                 throw new RuntimeException("District heating station " + dataStation.gc_id() + " has unsupported heating_type " + heatingType + ".");
         }
+    }
+
+    protected void f_validateDistrictHeatingStorageConfig(DistrictHeatingStationData dataStation) {
+        Double power_kW = dataStation.storage_power_kw();
+        Double capacity_kWh = dataStation.storage_capacity_kwh();
+        if ((power_kW != null && (!Double.isFinite(power_kW) || power_kW < 0))
+                || (capacity_kWh != null && (!Double.isFinite(capacity_kWh) || capacity_kWh < 0))) {
+            throw new RuntimeException(
+                    "District heating station " + dataStation.gc_id()
+                    + " has invalid storage_power_kw (" + power_kW + ") or storage_capacity_kwh (" + capacity_kWh + ")."
+            );
+        }
+        boolean hasPower = power_kW != null && power_kW > 0;
+        boolean hasCapacity = capacity_kWh != null && capacity_kWh > 0;
+        if (hasPower != hasCapacity) {
+            throw new RuntimeException(
+                    "District heating station " + dataStation.gc_id()
+                    + " must specify both storage_power_kw and storage_capacity_kwh (> 0) or leave both empty/zero."
+            );
+        }
+    }
+
+    private boolean f_hasHeatStorage(DistrictHeatingStationData dataStation) {
+        return dataStation.storage_power_kw() != null && dataStation.storage_power_kw() > 0;
+    }
+
+    private void f_rejectUnsupportedHeatStorage(DistrictHeatingStationData dataStation, OL_GridConnectionHeatingType heatingType) {
+        if (f_hasHeatStorage(dataStation)) {
+            throw new RuntimeException(
+                    "District heating station " + dataStation.gc_id()
+                    + " specifies heat storage, which is not supported for heating_type " + heatingType + "."
+            );
+        }
+    }
+
+    /**
+     * Attaches a {@link J_EAStorageHeat} thermal buffer to {@code districtHeatingGC} when both
+     * {@code storage_power_kw} and {@code storage_capacity_kwh} are positive, initialized at the
+     * 50% temperature midpoint. Intended for {@code CUSTOM} builders that attach a storage-aware management.
+     */
+    protected J_EAStorageHeat f_addDistrictHeatingHeatStorage(
+            GCDistrictHeating districtHeatingGC,
+            DistrictHeatingStationData dataStation,
+            J_AVGC_data avgcData,
+            EnergyModel energyModel
+    ) {
+        f_validateDistrictHeatingStorageConfig(dataStation);
+        if (!f_hasHeatStorage(dataStation)) {
+            return null;
+        }
+        double minTemp_degC = avgcData.avgMinHeatBufferTemperature_degC();
+        double maxTemp_degC = avgcData.avgMaxHeatBufferTemperature_degC();
+        double deltaT_degC = maxTemp_degC - minTemp_degC;
+        if (deltaT_degC <= 0) {
+            throw new RuntimeException(
+                    "Invalid AVGC heat buffer temperature range for station " + dataStation.gc_id()
+                    + ": min=" + minTemp_degC + ", max=" + maxTemp_degC
+            );
+        }
+        double initialTemp_degC = 0.5 * (minTemp_degC + maxTemp_degC);
+        double heatCapacity_JpK = dataStation.storage_capacity_kwh() * 3.6e6 / deltaT_degC;
+        return new J_EAStorageHeat(
+                districtHeatingGC,
+                OL_EnergyAssetType.STORAGE_HEAT,
+                dataStation.storage_power_kw(),
+                0.0,
+                energyModel.p_timeParameters,
+                initialTemp_degC,
+                minTemp_degC,
+                maxTemp_degC,
+                minTemp_degC,
+                heatCapacity_JpK,
+                OL_AmbientTempType.FIXED
+        );
     }
 }

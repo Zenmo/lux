@@ -169,6 +169,7 @@ public class J_EAStorageHeat extends J_EAStorage {
         ambientEnergyAbsorbed_kWh = 0.0;
         temperatureStored_degC = temperature_degC;
         temperature_degC = initialTemperature_degC;
+        stateOfCharge_fr = computeStateOfCharge_fr(temperature_degC);
         heatCharged_kWh = 0;
         heatDischarged_kWh = 0;
         clear();
@@ -180,6 +181,7 @@ public class J_EAStorageHeat extends J_EAStorage {
         energyUsed_kWh = energyUsedStored_kWh;
         ambientEnergyAbsorbed_kWh = ambientEnergyAbsorbedStored_kWh;
         temperature_degC = temperatureStored_degC;
+        stateOfCharge_fr = computeStateOfCharge_fr(temperature_degC);
     }
 
     @Override
@@ -283,10 +285,16 @@ public class J_EAStorageHeat extends J_EAStorage {
         return temperature_degC;
     }
 
+    private double computeStateOfCharge_fr(double temp_degC) {
+        return maxTemperature_degC > minTemperature_degC
+                ? (temp_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC)
+                : 0.0;
+    }
+
     @Override
     protected void updateStateOfCharge(double deltaEnergy_kWh) {
         double tempDelta_degC = deltaEnergy_kWh / (heatCapacity_JpK / 3.6E6);
         this.temperature_degC += tempDelta_degC;
-        stateOfCharge_fr = (temperature_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC);
+        stateOfCharge_fr = computeStateOfCharge_fr(this.temperature_degC);
     }
 }

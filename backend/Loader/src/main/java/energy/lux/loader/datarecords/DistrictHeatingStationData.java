@@ -24,6 +24,8 @@ public class DistrictHeatingStationData {
 		Double connection_capacity_heat_kw;
 		Double contracted_delivery_capacity_heat_kw;
 		Double contracted_feed_in_capacity_heat_kw;
+		Double storage_power_kw;
+		Double storage_capacity_kwh;
 		double latitude;
 		double longitude;
 		String polygon;
