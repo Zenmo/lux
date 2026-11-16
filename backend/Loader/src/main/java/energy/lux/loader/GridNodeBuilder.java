@@ -36,8 +36,13 @@ public class GridNodeBuilder {
     public Set<String> f_createGridNodes(DataReader dataReader, LoaderProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel) {
         Set<String> gridNodeIDsInScope = new HashSet<>();
         // Grid operator (for now only one in the area)
-        GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p->p.p_actorID.equals(projectSettings.grid_operator().toString())) ;
+        GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p -> p.p_actorID.equals(projectSettings.grid_operator().toString()));
+        f_createElectricityGridNodes(dataReader, projectSettings, energyAssetCreator, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
+        f_createHeatGridNodes(dataReader, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
+        return gridNodeIDsInScope;
+    }
 
+    protected void f_createElectricityGridNodes(DataReader dataReader, LoaderProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
         for (GridNodeData GN_data : dataReader.c_gridNode_data) {
             //    if no scope selected, or if node has 'all scopes' in input file or if the node specific scope is selected (exists in the arrayList)       
             if(f_isGridNodeInSubScope(GN_data, projectSettings)){ 
@@ -102,57 +107,53 @@ public class GridNodeBuilder {
                 }
             }
         }
+    }
 
+    protected void f_createHeatGridNodes(DataReader dataReader, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
         for (DistrictHeatingNodeData DHN_data : dataReader.c_districtHeatingNode_data) {
-            if (f_isDistrictHeatingNodeInSubScope(DHN_data, projectSettings)) {
-                if (DHN_data.status()) {
-                    GridNode GN = energyModel.add_pop_gridNodes();
-                    GN.energyModel = energyModel;
-                    GN.onCreate();
-                    GN.p_gridNodeID = DHN_data.gridnode_id();
-                    gridNodeIDsInScope.add(GN.p_gridNodeID);
+            if (DHN_data.status()) {
+                GridNode GN = energyModel.add_pop_gridNodes();
+                GN.energyModel = energyModel;
+                GN.onCreate();
+                GN.p_gridNodeID = DHN_data.gridnode_id();
+                gridNodeIDsInScope.add(GN.p_gridNodeID);
 
-                    // Check whether capacity is known or estimated
-                    GN.p_capacity_kW = DHN_data.capacity_kw();
-                    GN.p_originalCapacity_kW = GN.p_capacity_kW;
-                    GN.p_realCapacityAvailable = DHN_data.is_capacity_available();
+                // Check whether capacity is known or estimated
+                GN.p_capacity_kW = DHN_data.capacity_kw();
+                GN.p_originalCapacity_kW = GN.p_capacity_kW;
+                GN.p_realCapacityAvailable = false;
 
-                    // Basic GN information
-                    GN.p_description = DHN_data.description();
+                // Basic GN information
+                GN.p_description = DHN_data.description();
 
-                    // Connect
-                    GN.p_parentNodeID = DHN_data.parent_node_id();
-                    GN.p_ownerGridOperator = Grid_Operator;
+                // Connect
+                GN.p_parentNodeID = DHN_data.parent_node_id();
+                GN.p_ownerGridOperator = Grid_Operator;
 
-                    // Define node type
-                    if (DHN_data.type() == null) {
-                        throw new RuntimeException("There is a DistrictHeatingNode in your input file with an incorrect node type");
-                    }
-                    GN.p_heatNodeType = DHN_data.type();
-                    GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
-
-                    // Define GN location
-                    if (DHN_data.latitude() != null && DHN_data.longitude() != null) {
-                        GN.p_latitude = DHN_data.latitude();
-                        GN.p_longitude = DHN_data.longitude();
-                        GN.setLatLon(GN.p_latitude, GN.p_longitude);
-
-                        // Create gis object: it holds the position, and a shape only when the project gives one
-                        GN.gisObject = gisBuilder.f_createGISObject(DHN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-                        GN.gisObject.containedGridNodes.add(GN);
-                    } else if (DHN_data.parent_node_id() != null && !DHN_data.parent_node_id().isEmpty()) {
-                        throw new RuntimeException("DistrictHeatingNode " + DHN_data.gridnode_id() + " is missing a latitude or longitude.");
-                    }
-
-                    // Grid operator nodes
-                    Grid_Operator.c_heatGridNodes.add(GN);
-
-                    // GridNode service area
-                    GN.p_serviceAreaGisRegionString = DHN_data.service_area_polygon();
+                // Define node type
+                if (DHN_data.type() == null) {
+                    throw new RuntimeException("There is a DistrictHeatingNode in your input file with an incorrect node type");
                 }
+                GN.p_heatNodeType = DHN_data.type();
+                GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
+
+                // Define GN location
+                if (DHN_data.latitude() != null && DHN_data.longitude() != null) {
+                    GN.p_latitude = DHN_data.latitude();
+                    GN.p_longitude = DHN_data.longitude();
+                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
+
+                    // Create gis object: it holds the position, and a shape only when the project gives one
+                    GN.gisObject = gisBuilder.f_createGISObject(DHN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+                    GN.gisObject.containedGridNodes.add(GN);
+                } else if (DHN_data.parent_node_id() != null && !DHN_data.parent_node_id().isEmpty()) {
+                    throw new RuntimeException("DistrictHeatingNode " + DHN_data.gridnode_id() + " is missing a latitude or longitude.");
+                }
+
+                // Grid operator nodes
+                Grid_Operator.c_heatGridNodes.add(GN);
             }
         }
-        return gridNodeIDsInScope;
     }
 
     protected GridOperator findGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {
@@ -166,13 +167,6 @@ public class GridNodeBuilder {
                 projectSettings.subscopesToSimulate().isEmpty() || 
                 GNdata.subscope() == null || 
                 projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
-    }
-
-    public static boolean f_isDistrictHeatingNodeInSubScope(DistrictHeatingNodeData DHNdata, LoaderProjectSettings projectSettings) {
-        return  projectSettings.subscopesToSimulate() == null ||
-                projectSettings.subscopesToSimulate().isEmpty() ||
-                DHNdata.subscope() == null ||
-                projectSettings.subscopesToSimulate().indexOf(DHNdata.subscope()) > -1;
     }
 
     /**
@@ -194,7 +188,7 @@ public class GridNodeBuilder {
                 case TRANSPORT:
                     GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 500.0);
                     break;
-                case STATION:
+                case ROOT:
                     GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 1000.0);
                     break;
                 default:

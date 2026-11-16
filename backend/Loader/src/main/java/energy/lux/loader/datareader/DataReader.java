@@ -336,10 +336,7 @@ public class DataReader implements AutoCloseable {
                         .latitude(r.getDoubleN("latitude"))
                         .longitude(r.getDoubleN("longitude"))
                         .parent_node_id(r.getString("parent_node_id"))
-                        .is_capacity_available(r.getBoolean("is_capacity_available"))
                         .capacity_kw(r.getDouble("capacity_kw"))
-                        .subscope(r.getString("subscope"))
-                        .service_area_polygon(r.getString("service_area_polygon"))
                         .build());
             }
         }
@@ -629,9 +626,6 @@ public class DataReader implements AutoCloseable {
                         .contracted_delivery_capacity_electricity_kw(r.getDoubleN("contracted_delivery_capacity_electricity_kw"))
                         .contracted_feed_in_capacity_electricity_kw(r.getDoubleN("contracted_feed_in_capacity_electricity_kw"))
                         .capacity_heat_kw(r.getDoubleN("capacity_heat_kw"))
-                        .connection_capacity_heat_kw(r.getDoubleN("connection_capacity_heat_kw"))
-                        .contracted_delivery_capacity_heat_kw(r.getDoubleN("contracted_delivery_capacity_heat_kw"))
-                        .contracted_feed_in_capacity_heat_kw(r.getDoubleN("contracted_feed_in_capacity_heat_kw"))
                         .storage_power_kw(r.getDoubleN("storage_power_kw"))
                         .storage_capacity_kwh(r.getDoubleN("storage_capacity_kwh"))
                         .latitude(r.getDouble("latitude"))
@@ -813,7 +807,7 @@ public class DataReader implements AutoCloseable {
                 !d.gridnode_id().equals("T0") && d.parent_node_id() != null && !d.parent_node_id().isEmpty()
                 && d.latitude() != null && d.longitude() != null && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_districtHeatingNode_data.removeIf(d ->
-                d.type() != OL_HeatNodeType.STATION && d.parent_node_id() != null && !d.parent_node_id().isEmpty()
+                d.type() != OL_HeatNodeType.ROOT && d.parent_node_id() != null && !d.parent_node_id().isEmpty()
                 && d.latitude() != null && d.longitude() != null && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_companyBuilding_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_houseBuilding_data.removeIf(d    -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));

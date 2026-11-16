@@ -69,6 +69,12 @@ public class J_EAStorageHeat extends J_EAStorage {
         this.maxTemperature_degC = maxTemperature_degC;
         this.setTemperature_degC = setTemperature_degC;
 
+        if (maxTemperature_degC <= minTemperature_degC) {
+            throw new IllegalArgumentException(
+                    "Heatbuffer maxTemperature_degC (" + maxTemperature_degC
+                    + ") must be greater than minTemperature_degC (" + minTemperature_degC + ")."
+            );
+        }
         if (this.initialTemperature_degC > this.maxTemperature_degC
                 || this.initialTemperature_degC < this.minTemperature_degC) {
             new RuntimeException(
@@ -286,9 +292,7 @@ public class J_EAStorageHeat extends J_EAStorage {
     }
 
     private double computeStateOfCharge_fr(double temp_degC) {
-        return maxTemperature_degC > minTemperature_degC
-                ? (temp_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC)
-                : 0.0;
+        return (temp_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC);
     }
 
     @Override

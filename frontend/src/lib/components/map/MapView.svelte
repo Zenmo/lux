@@ -405,7 +405,7 @@
         ["HVHV", "diamond", 24, "map.legend.hvhvStation"],
         ["DISTRIBUTION", "dot", 12, "map.legend.distributionHeatStation"],
         ["TRANSPORT", "dot", 16, "map.legend.transportHeatStation"],
-        ["STATION", "dot", 20, "map.legend.heatStation"],
+        ["ROOT", "dot", 20, "map.legend.heatStation"],
     ]
     const nodeKindOf = (type: string | null | undefined) =>
         NODE_KINDS.find((kind) => kind[0] === type)
@@ -428,7 +428,7 @@
     // Heat grid nodes use warm orange and amber shades so they stand apart from electricity nodes in both shape and colour.
     const HV_NODE_TYPES = ["HVMV", "HVHV"]
     const HEAT_NODE_TYPES = ["DISTRIBUTION", "TRANSPORT"]
-    const HEAT_STATION_TYPES = ["STATION"]
+    const HEAT_STATION_TYPES = ["ROOT"]
     const nodeColorToken = (type: string) =>
         HV_NODE_TYPES.includes(type)
             ? "--lux-accent-strong"

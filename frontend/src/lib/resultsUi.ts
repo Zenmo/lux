@@ -89,7 +89,7 @@ const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
     HT: "scope.nodeType.HT",
     DISTRIBUTION: "scope.nodeType.DISTRIBUTION",
     TRANSPORT: "scope.nodeType.TRANSPORT",
-    STATION: "scope.nodeType.STATION",
+    ROOT: "scope.nodeType.ROOT",
 }
 export function nodeTypeName(code: string): string {
     return t(NODE_TYPE_KEY[code] ?? "scope.nodeType.fallback")

@@ -3414,9 +3414,9 @@ export const LABELS = {
         nl: "Warmtetransportknooppunt",
         en: "Heat transport node",
     },
-    "scope.nodeType.STATION": {
-        nl: "Warmtebronstation",
-        en: "District heating station node",
+    "scope.nodeType.ROOT": {
+        nl: "Warmtenet-hoofdknooppunt",
+        en: "District heating root node",
     },
     "scope.nodeType.fallback": {
         nl: "Trafo/station",

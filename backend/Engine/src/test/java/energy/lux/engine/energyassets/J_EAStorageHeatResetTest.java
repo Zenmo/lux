@@ -1,6 +1,7 @@
 package energy.lux.engine.energyassets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import energy.lux.engine.I_AssetOwner;
 import energy.lux.engine.dataclasses.J_TimeParameters;
@@ -67,6 +68,26 @@ public class J_EAStorageHeatResetTest {
 
         storage.operate(-1.0, timeVariables);
         assertEquals(900.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+    }
+
+    @Test
+    void constructorRejectsInvalidTemperatureRange() {
+        J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        for (double maxTemp_degC : new double[]{40.0, 35.0}) {
+            assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeat(
+                    new StubOwner(),
+                    OL_EnergyAssetType.STORAGE_HEAT,
+                    400.0,
+                    0.0,
+                    timeParameters,
+                    40.0,
+                    40.0,
+                    maxTemp_degC,
+                    40.0,
+                    3.6e6,
+                    OL_AmbientTempType.FIXED
+            ));
+        }
     }
 
     private static final class StubOwner implements I_AssetOwner {
