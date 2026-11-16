@@ -10,6 +10,7 @@ import com.anylogic.engine.analysis.*;
 import energy.lux.engine.I_AssetOwner;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.DoubleCompare;
 
 /**
  * J_EAStorageHeat
@@ -150,6 +151,7 @@ public class J_EAStorageHeat extends J_EAStorage {
             // to check the request with the energy currently in storage
             .getTimeStep_h();
         updateStateOfCharge(deltaEnergy_kWh);
+        this.keepRoundingWithinTheBand();
 
         if (this.temperature_degC > this.maxTemperature_degC) {
             traceln("Warning!! Heat storage temperature too high! Strorage asset: %s", this);
@@ -286,7 +288,26 @@ public class J_EAStorageHeat extends J_EAStorage {
     @Override
     protected void updateStateOfCharge(double deltaEnergy_kWh) {
         double tempDelta_degC = deltaEnergy_kWh / (heatCapacity_JpK / 3.6E6);
-        this.temperature_degC += tempDelta_degC;
-        stateOfCharge_fr = (temperature_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC);
+        this.moveToTemperature(this.temperature_degC + tempDelta_degC);
+    }
+
+    /**
+     * A store asked for exactly all it holds, or all it has room for, goes from temperature to kWh and back, and can end
+     * a rounding error past its band: 14.999999999999998 °C for a hot water buffer emptied to 15 °C. It is at the edge
+     * of its band, so that is where it is put, and only a real overshoot warns.
+     */
+    private void keepRoundingWithinTheBand() {
+        if (this.temperature_degC < this.minTemperature_degC
+                && DoubleCompare.equals(this.temperature_degC, this.minTemperature_degC)) {
+            this.moveToTemperature(this.minTemperature_degC);
+        } else if (this.temperature_degC > this.maxTemperature_degC
+                && DoubleCompare.equals(this.temperature_degC, this.maxTemperature_degC)) {
+            this.moveToTemperature(this.maxTemperature_degC);
+        }
+    }
+
+    private void moveToTemperature(double temperature_degC) {
+        this.temperature_degC = temperature_degC;
+        this.stateOfCharge_fr = (temperature_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC);
     }
 }

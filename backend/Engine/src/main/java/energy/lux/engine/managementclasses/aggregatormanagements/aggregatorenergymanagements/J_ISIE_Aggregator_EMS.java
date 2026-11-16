@@ -1049,7 +1049,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                         ),
                         J_EVTimeline.Vehicle.of(ev),
                         this.createEVSettings(ev),
-                        this.timeParameters
+                        this.timeParameters,
+                        ev.getInitialStateOfCharge_kWh()
                 )
         );
     }

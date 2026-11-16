@@ -432,6 +432,11 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         return this.stateOfCharge_fr * this.getStorageCapacity_kWh();
     }
 
+    // What every run starts from, see storeStatesAndReset.
+    public double getInitialStateOfCharge_kWh() {
+        return this.initialstateOfCharge_fr * this.getStorageCapacity_kWh();
+    }
+
     public double getVehicleChargingCapacity_kW() {
         return this.capacityElectric_kW * this.vehicleScaling;
     }

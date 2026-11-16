@@ -28,6 +28,9 @@ public class J_EAProfile extends J_EAFixed implements I_ProfileAsset {
     // This factor can be used to change the magnitude of the profile in this asset, for
     // example when an energy-saving slider is operated.
     protected double signScaler_r = 1.0;
+    // Consumption that could not be supplied in the timestep it was due, added to the next timestep.
+    protected double deferredConsumption_kWh = 0;
+    protected double deferredConsumptionStored_kWh = 0;
 
     /**
      * Default constructor
@@ -71,7 +74,8 @@ public class J_EAProfile extends J_EAFixed implements I_ProfileAsset {
 
     public J_FlowPacket f_updateAllFlows(J_TimeVariables timeVariables) {
         double profileValue = profilePointer.getCurrentValue();
-        double currentPower_kW = profileValue * this.profileUnitScaler_r * this.profileScaling_fr * this.signScaler_r;
+        double currentPower_kW = profileValue * this.profileUnitScaler_r * this.profileScaling_fr * this.signScaler_r
+                + this.takeDeferredConsumption_kW();
 
         this.energyUse_kW = currentPower_kW;
         this.energyUsed_kWh += this.energyUse_kW * this.timeParameters.getTimeStep_h();
@@ -96,6 +100,60 @@ public class J_EAProfile extends J_EAFixed implements I_ProfileAsset {
     @Override
     public void operate(J_TimeVariables timeVariables) {
         throw new RuntimeException("J_EAProfile method operate() is not used!");
+    }
+
+    private double takeDeferredConsumption_kW() {
+        double deferred_kW = this.deferredConsumption_kWh / this.timeParameters.getTimeStep_h();
+        this.deferredConsumption_kWh = 0;
+        return deferred_kW;
+    }
+
+    /**
+     * Moves part of what this profile consumed in the timestep that just ran to the next timestep, for a demand that
+     * waits instead of going unmet: hot water that the heating cannot make as fast as it is drawn fills the bath a
+     * little later. Over the run the profile consumes the same energy. The owner takes the returned flows out of this
+     * timestep with GridConnection.f_removeFlows. The forecast does not know about it.
+     */
+    public J_FlowPacket deferConsumption(double deferral_kW) {
+        this.assertConsumes();
+        double lastConsumption_kW = max(0, this.lastFlowsMap.get(this.energyCarrier));
+        double deferred_kW = max(0, min(lastConsumption_kW, deferral_kW));
+        this.energyUsed_kWh -= deferred_kW * this.timeParameters.getTimeStep_h();
+        this.deferredConsumption_kWh += deferred_kW * this.timeParameters.getTimeStep_h();
+        this.lastFlowsMap.put(this.energyCarrier, this.lastFlowsMap.get(this.energyCarrier) - deferred_kW);
+        this.lastEnergyUse_kW -= deferred_kW;
+
+        J_FlowsMap deferredFlows_kW = new J_FlowsMap();
+        deferredFlows_kW.put(this.energyCarrier, deferred_kW);
+        J_ValueMap<OL_AssetFlowCategories> deferredAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+        if (this.assetFlowCategory != null) {
+            deferredAssetFlows_kW.put(this.assetFlowCategory, deferred_kW);
+        }
+        return new J_FlowPacket(deferredFlows_kW, deferred_kW, deferredAssetFlows_kW);
+    }
+
+    private void assertConsumes() {
+        if (this.signScaler_r < 0) {
+            throw new IllegalStateException("A production profile has no consumption to defer: " + this);
+        }
+    }
+
+    public double getDeferredConsumption_kWh() {
+        return this.deferredConsumption_kWh;
+    }
+
+    // A rapid run starts without the deferral of the simulation and leaves it in place.
+    @Override
+    public void storeStatesAndReset() {
+        super.storeStatesAndReset();
+        this.deferredConsumptionStored_kWh = this.deferredConsumption_kWh;
+        this.deferredConsumption_kWh = 0;
+    }
+
+    @Override
+    public void restoreStates() {
+        super.restoreStates();
+        this.deferredConsumption_kWh = this.deferredConsumptionStored_kWh;
     }
 
     public J_FlowPacket curtailElectricityConsumption(double curtailmentSetpoint_kW) {

@@ -9,7 +9,9 @@ import java.util.List;
  * power whenever it is plugged in still meets every later departure target. This represents a minimal target for
  * charging and V2G algorithms should discharge no further than it.
  * It depends only on the trips, the vehicle and the settings, it can be worked out once per EV per RapidRun.
- * It is worked out backwards from the end of the run, where nothing is required.
+ * It is worked out backwards from the end of the run, where the EV has to be back at the state of charge it started
+ * the run with. The run stands for a year that repeats, so an EV that ends emptier than it started has driven on
+ * energy it never charged.
  */
 public class J_EVChargingRequirement {
     private final J_TimeParameters timeParameters;
@@ -19,7 +21,8 @@ public class J_EVChargingRequirement {
             List<EVTrip> trips,
             J_EVTimeline.Vehicle vehicle,
             J_EVTimeline.Settings settings,
-            J_TimeParameters timeParameters
+            J_TimeParameters timeParameters,
+            double requiredAtEndOfRun_kWh
     ) {
         this.timeParameters = timeParameters;
         double timeStep_h = timeParameters.getTimeStep_h();
@@ -34,7 +37,7 @@ public class J_EVChargingRequirement {
                 timeStep_h,
                 timeStepsInRun
         );
-        this.requiredSOC_kWh = workOutBackwards(run, vehicle, timeStep_h);
+        this.requiredSOC_kWh = workOutBackwards(run, vehicle, timeStep_h, requiredAtEndOfRun_kWh);
     }
 
     /**
@@ -63,7 +66,12 @@ public class J_EVChargingRequirement {
      * there, and at least the target of a departure it belongs to. All of it is energy in the battery, so what a
      * timestep can charge counts after the charging losses.
      */
-    private static double[] workOutBackwards(J_EVTimeline run, J_EVTimeline.Vehicle vehicle, double timeStep_h) {
+    private static double[] workOutBackwards(
+            J_EVTimeline run,
+            J_EVTimeline.Vehicle vehicle,
+            double timeStep_h,
+            double requiredAtEndOfRun_kWh
+    ) {
         boolean[] chargeable = run.getChargeable();
         double[] tripEnergy_kWh = run.getTripEnergy_kWh();
         double[] departureTarget_kWh = run.getDepartureTarget_kWh();
@@ -72,7 +80,7 @@ public class J_EVChargingRequirement {
             return required_kWh;
         }
         int last = required_kWh.length - 1;
-        required_kWh[last] = limitToBattery(departureTarget_kWh[last], vehicle);
+        required_kWh[last] = limitToBattery(Math.max(departureTarget_kWh[last], requiredAtEndOfRun_kWh), vehicle);
         double chargeablePerTimeStep_kWh = vehicle.maxPower_kW() * vehicle.chargingEfficiency_r() * timeStep_h;
         for (int i = last - 1; i >= 0; i--) {
             double chargeable_kWh = chargeable[i + 1] ? chargeablePerTimeStep_kWh : 0;

@@ -183,6 +183,50 @@ public class J_HeatingManagementISIETest {
     }
 
     /**
+     * 50 kW of hot water in one timestep: the full 9 kWh buffer gives its 30 kW and the heat pump its 9 kW, so 11 kW
+     * waits for the next timestep, where the 1.5 kWh left in the buffer and 5 kW of the heat pump make it.
+     */
+    @Test
+    void hotWaterTheBufferAndHeatPumpCannotMakeIsDrawnInTheNextTimestep() {
+        J_HeatingManagementISIE management = this.createHeatPumpHouse(drawOnlyInTheFirstTimestep(50), 0);
+        J_EAProfile hotWaterDemand = management.getHotWaterDemand();
+
+        this.runTimeStep(management, 0);
+        assertEquals(9, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(11 * timeStep_h, hotWaterDemand.getDeferredConsumption_kWh(), 1e-9);
+
+        this.runTimeStep(management, 1);
+        assertEquals(11, hotWaterDemand.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-9);
+        assertEquals(5, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(0, hotWaterDemand.getDeferredConsumption_kWh());
+        assertEquals(50 * timeStep_h, hotWaterDemand.getEnergyUsed_kWh(), 1e-9);
+    }
+
+    @Test
+    void hotWaterAboveTheGasBurnerOfAHybridIsDrawnInTheNextTimestep() {
+        J_HeatingManagementISIE management = this.createHybridHouse(drawOnlyInTheFirstTimestep(60), 0);
+
+        this.runTimeStep(management, 0);
+        assertEquals(50, -management.getGasBurner().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+
+        this.runTimeStep(management, 1);
+        assertEquals(10, -management.getGasBurner().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(60 * timeStep_h, management.getHotWaterDemand().getEnergyUsed_kWh(), 1e-9);
+    }
+
+    @Test
+    void aRapidRunStartsWithoutTheDeferredHotWaterOfTheSimulation() {
+        J_HeatingManagementISIE management = this.createHeatPumpHouse(drawOnlyInTheFirstTimestep(50), 0);
+        J_EAProfile hotWaterDemand = management.getHotWaterDemand();
+        this.runTimeStep(management, 0);
+
+        hotWaterDemand.storeStatesAndReset();
+        assertEquals(0, hotWaterDemand.getDeferredConsumption_kWh());
+        hotWaterDemand.restoreStates();
+        assertEquals(11 * timeStep_h, hotWaterDemand.getDeferredConsumption_kWh(), 1e-9);
+    }
+
+    /**
      * J_HeatPumpScheduler plans with the same model the house runs, so a plan that preheats the RC heat battery in the
      * cheap first hour is followed without a single change.
      */
@@ -252,6 +296,10 @@ public class J_HeatingManagementISIETest {
     }
 
     private J_HeatingManagementISIE createHeatPumpHouse(double hotWaterDraw_kW, double spaceHeatingDraw_kW) {
+        return this.createHeatPumpHouse(filled(timeStepsInYear(), hotWaterDraw_kW), spaceHeatingDraw_kW);
+    }
+
+    private J_HeatingManagementISIE createHeatPumpHouse(double[] hotWaterDraws_kW, double spaceHeatingDraw_kW) {
         return new J_HeatingManagementISIE(
                 this.house,
                 this.timeParameters,
@@ -261,12 +309,16 @@ public class J_HeatingManagementISIETest {
                 this.createWaterBuffer(9),
                 this.createWaterBuffer(4),
                 this.createHeatBattery(),
-                this.createDemand(hotWaterDraw_kW, OL_AssetFlowCategories.hotWaterConsumption_kW),
+                this.createDemand(hotWaterDraws_kW, OL_AssetFlowCategories.hotWaterConsumption_kW),
                 this.createDemand(spaceHeatingDraw_kW, OL_AssetFlowCategories.spaceHeating_kW)
         );
     }
 
     private J_HeatingManagementISIE createHybridHouse(double hotWaterDraw_kW, double spaceHeatingDraw_kW) {
+        return this.createHybridHouse(filled(timeStepsInYear(), hotWaterDraw_kW), spaceHeatingDraw_kW);
+    }
+
+    private J_HeatingManagementISIE createHybridHouse(double[] hotWaterDraws_kW, double spaceHeatingDraw_kW) {
         return new J_HeatingManagementISIE(
                 this.house,
                 this.timeParameters,
@@ -276,7 +328,7 @@ public class J_HeatingManagementISIETest {
                 null,
                 this.createWaterBuffer(4),
                 this.createHeatBattery(),
-                this.createDemand(hotWaterDraw_kW, OL_AssetFlowCategories.hotWaterConsumption_kW),
+                this.createDemand(hotWaterDraws_kW, OL_AssetFlowCategories.hotWaterConsumption_kW),
                 this.createDemand(spaceHeatingDraw_kW, OL_AssetFlowCategories.spaceHeating_kW)
         );
     }
@@ -334,8 +386,10 @@ public class J_HeatingManagementISIETest {
     }
 
     private J_EAProfile createDemand(double draw_kW, OL_AssetFlowCategories assetFlowCategory) {
-        double[] values = new double[(int) (8760 / timeStep_h)];
-        Arrays.fill(values, draw_kW);
+        return this.createDemand(filled(timeStepsInYear(), draw_kW), assetFlowCategory);
+    }
+
+    private J_EAProfile createDemand(double[] values, OL_AssetFlowCategories assetFlowCategory) {
         J_ProfilePointer profile = new J_ProfilePointer("draw", values, timeStep_h, 0, OL_ProfileUnits.KW);
         return new J_EAProfile(this.owner, OL_EnergyCarriers.HEAT, profile, assetFlowCategory, this.timeParameters);
     }
@@ -352,6 +406,16 @@ public class J_HeatingManagementISIETest {
         }
         management.manageHeating(this.timeVariables);
         assertEquals(0, this.house.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT), 1e-6, "heat unbalance");
+    }
+
+    private static int timeStepsInYear() {
+        return (int) (8760 / timeStep_h);
+    }
+
+    private static double[] drawOnlyInTheFirstTimestep(double draw_kW) {
+        double[] draws_kW = new double[timeStepsInYear()];
+        draws_kW[0] = draw_kW;
+        return draws_kW;
     }
 
     private static double[] filled(int length, double value) {

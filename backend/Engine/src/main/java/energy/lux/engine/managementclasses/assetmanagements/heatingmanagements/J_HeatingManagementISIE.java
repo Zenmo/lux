@@ -3,6 +3,7 @@ package energy.lux.engine.managementclasses.assetmanagements.heatingmanagements;
 import static com.anylogic.engine.Utilities.traceln;
 
 import com.fasterxml.jackson.annotation.*;
+import energy.lux.engine.dataclasses.J_FlowPacket;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
@@ -31,6 +32,9 @@ import lombok.Setter;
  * battery first, so the RC heat battery only holds heat when the buffer is full, and only runs below its setpoint once
  * the buffer is empty. J_HeatPumpScheduler plans with that same order.
  * <p>
+ * Hot water that the hot water buffer and the heat pump, or the gas burner of a hybrid, cannot make in its timestep is
+ * drawn in the next one.
+ * <p>
  * Content is counted from empty: a water buffer from its minimum temperature, the RC heat battery from its setpoint.
  */
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
@@ -38,8 +42,7 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
     // A setpoint counts as changed when the house moves it by more than this much heat over a timestep, so rounding
     // between the plan and the stores does not count.
     private static final double setpointChangeTolerance_kWh = 0.001;
-    // The hot water heat and the heat pump maximum are worked out along different paths, so they can differ by
-    // rounding when the hot water takes all the heat pump makes.
+    // Hot water deferred by less than this is rounding between the stores and the heat pump, not worth a warning.
     private static final double hotWaterShortTolerance_kW = 1e-6;
 
     private boolean isInitialized = false;
@@ -83,7 +86,7 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
     private boolean lastTimeStepPlanned = false;
     @Getter
     private int setpointsChangedInLastTimeStep = 0;
-    private boolean hotWaterShortWarnedAbout = false;
+    private boolean hotWaterDeferralWarnedAbout = false;
 
     // Since the start of the simulation, or of the rapid run while one runs.
     @Getter
@@ -298,6 +301,7 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
      * @return the heat into the space heating chain
      */
     private double heatHybrid(double spaceHeatingHeat_kW, double hotWaterDraw_kW, J_TimeVariables timeVariables) {
+        hotWaterDraw_kW -= this.deferHotWater_kW(hotWaterDraw_kW - this.gasBurner.getOutputCapacity_kW());
         double heatPumpCapacity_kW = this.heatPump.getOutputCapacity_kW();
         double heatPumpHeat_kW = this.heatPumpMayRun(this.heatPump.getCOP())
                 ? Math.min(spaceHeatingHeat_kW, heatPumpCapacity_kW)
@@ -324,11 +328,7 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
     }
 
     private double getGasBurnerRoomForSpaceHeating_kW(double hotWaterDraw_kW) {
-        double gasBurnerCapacity_kW = this.gasBurner.getOutputCapacity_kW();
-        if (hotWaterDraw_kW > gasBurnerCapacity_kW + hotWaterShortTolerance_kW) {
-            this.warnOnceAboutHotWaterShort(hotWaterDraw_kW, gasBurnerCapacity_kW);
-        }
-        return Math.max(0, gasBurnerCapacity_kW - hotWaterDraw_kW);
+        return Math.max(0, this.gasBurner.getOutputCapacity_kW() - hotWaterDraw_kW);
     }
 
     /**
@@ -345,15 +345,13 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
     ) {
         double timeStep_h = this.timeParameters.getTimeStep_h();
         double maxHeat_kW = this.heatPump.getOutputCapacity_kW();
-        if (hotWaterHeat_kW > maxHeat_kW + hotWaterShortTolerance_kW) {
-            this.warnOnceAboutHotWaterShort(hotWaterHeat_kW, maxHeat_kW);
-        }
         hotWaterHeat_kW = Math.min(hotWaterHeat_kW, maxHeat_kW);
         spaceHeatingHeat_kW = Math.min(spaceHeatingHeat_kW, maxHeat_kW - hotWaterHeat_kW);
         if (heatConverterMakes_kW(this.heatPump, hotWaterHeat_kW + spaceHeatingHeat_kW) == 0) {
             hotWaterHeat_kW = 0;
             spaceHeatingHeat_kW = 0;
         }
+        hotWaterDraw_kW -= this.deferHotWater_kW(this.getHotWaterTheBufferCannotGive_kW(hotWaterHeat_kW, hotWaterDraw_kW, timeStep_h));
         this.operateHeatPump(hotWaterHeat_kW + spaceHeatingHeat_kW, timeVariables);
         this.gridConnection.f_updateFlexAssetFlows(
                 this.hotWaterBuffer,
@@ -364,16 +362,43 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
         return spaceHeatingHeat_kW;
     }
 
-    // J_EAStorageHeat and J_EAFlex clamp what does not fit, so the hot water that is not made is missing from the heat
-    // balance and GridConnection traces it as a heat unbalance.
-    private void warnOnceAboutHotWaterShort(double hotWaterHeat_kW, double maxHeat_kW) {
-        if (!this.hotWaterShortWarnedAbout) {
-            this.hotWaterShortWarnedAbout = true;
+    /**
+     * On top of the heat, the buffer can give what it holds above empty, at most its capacityHeat_kW. J_EAStorageHeat
+     * and J_EAFlex would clamp a larger draw, which would leave the heat of the grid connection unbalanced.
+     */
+    private double getHotWaterTheBufferCannotGive_kW(double hotWaterHeat_kW, double hotWaterDraw_kW, double timeStep_h) {
+        double bufferCanGive_kW = Math.min(
+                this.getHotWaterContent_kWh() / timeStep_h - getLoss_kW(this.hotWaterBuffer),
+                this.hotWaterBuffer.getCapacityHeat_kW()
+        );
+        return Math.max(0, hotWaterDraw_kW - hotWaterHeat_kW - bufferCanGive_kW);
+    }
+
+    /**
+     * Hot water that cannot be made now is drawn in the next timestep instead, as a bath fills more slowly. A buffer
+     * cannot run below empty to make it, because a tank that runs out delivers lukewarm water and refills with cold
+     * water: nothing would ever pay the heat back. A few hot water profiles draw more in one timestep than a full buffer
+     * and the heat pump together can make.
+     *
+     * @return the draw taken out of this timestep
+     */
+    private double deferHotWater_kW(double undelivered_kW) {
+        if (undelivered_kW <= 0) {
+            return 0;
+        }
+        this.warnOnceAboutDeferredHotWater(undelivered_kW);
+        J_FlowPacket deferred = this.hotWaterDemand.deferConsumption(undelivered_kW);
+        this.gridConnection.f_removeFlows(deferred, this.hotWaterDemand);
+        return deferred.energyUse_kW;
+    }
+
+    private void warnOnceAboutDeferredHotWater(double undelivered_kW) {
+        if (!this.hotWaterDeferralWarnedAbout && undelivered_kW > hotWaterShortTolerance_kW) {
+            this.hotWaterDeferralWarnedAbout = true;
             traceln(
-                    "Warning! The heating of grid connection %s makes at most %s kW for hot water, which needs %s kW: the rest is not delivered and shows as a heat unbalance",
+                    "Warning! The heating of grid connection %s cannot make %s kW of the hot water in time, so it is drawn in the next timestep",
                     this.gridConnection.p_gridConnectionID,
-                    maxHeat_kW,
-                    hotWaterHeat_kW
+                    undelivered_kW
             );
         }
     }

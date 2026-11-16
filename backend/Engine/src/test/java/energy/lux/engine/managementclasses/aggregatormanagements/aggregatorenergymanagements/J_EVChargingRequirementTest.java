@@ -39,7 +39,7 @@ public class J_EVChargingRequirementTest {
     void chargingLossesMakeEarlierTimestepsRequireMore() {
         J_EVTimeline.Vehicle lossyVehicle = new J_EVTimeline.Vehicle(60, 11, 0.2, 0.9);
 
-        double[] required_kWh = new J_EVChargingRequirement(List.of(commute), lossyVehicle, settings, runOfHours(24))
+        double[] required_kWh = new J_EVChargingRequirement(List.of(commute), lossyVehicle, settings, runOfHours(24), 0)
                 .getRequiredSOC_kWh(0, timeSteps);
 
         assertEquals(30.0, required_kWh[30]);
@@ -50,6 +50,17 @@ public class J_EVChargingRequirementTest {
     @Test
     void nothingIsRequiredAfterTheLastDepartureOfTheRun() {
         assertEquals(0.0, oneDayOf(List.of(commute))[95]);
+    }
+
+    // The run stands for a year that repeats, so the EV has to end it where it started.
+    @Test
+    void theRunEndsAtWhatTheEVStartedWith() {
+        double[] required_kWh = new J_EVChargingRequirement(List.of(commute), vehicle, settings, runOfHours(24), 45)
+                .getRequiredSOC_kWh(0, timeSteps);
+
+        assertEquals(45.0, required_kWh[95]);
+        assertEquals(45.0 - 2.75, required_kWh[94]);
+        assertEquals(30.0, required_kWh[31], "the evening can charge it all");
     }
 
     // 08:00-09:00 for 10 kWh, then 09:30-17:00 for 40 kWh. The half hour in between is one timestep at home,
@@ -95,11 +106,11 @@ public class J_EVChargingRequirementTest {
     }
 
     static double[] oneDayOf(List<EVTrip> trips) {
-        return new J_EVChargingRequirement(trips, vehicle, settings, runOfHours(24)).getRequiredSOC_kWh(0, timeSteps);
+        return new J_EVChargingRequirement(trips, vehicle, settings, runOfHours(24), 0).getRequiredSOC_kWh(0, timeSteps);
     }
 
     private static J_EVChargingRequirement twoDaysOf(List<EVTrip> trips) {
-        return new J_EVChargingRequirement(trips, vehicle, settings, runOfHours(48));
+        return new J_EVChargingRequirement(trips, vehicle, settings, runOfHours(48), 0);
     }
 
     private static J_TimeParameters runOfHours(double runEnd_h) {
