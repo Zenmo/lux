@@ -141,10 +141,13 @@ public class SankeyChartTest {
                 chartOf(companies.get(0).getRapidRunData()),
                 session.getResultsData(new ResultsScopeRequest.Connection(companies.get(0).p_gridConnectionID))
         );
-        ResultsData ofGroup = session.getResultsData(new ResultsScopeRequest.Coop(
-                null,
-                companies.stream().map(company -> company.p_gridConnectionID).toList()
-        ));
+        String coopId = session.configureCustomCoop(companies.stream().map(company -> company.p_gridConnectionID).toList());
+        ResultsData ofGroup;
+        try {
+            ofGroup = session.getResultsData(new ResultsScopeRequest.Coop(coopId));
+        } finally {
+            session.removeCustomCoop();
+        }
         EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(companies), energyModel.p_timeParameters, "test group");
         try {
             assertCarries(chartOf(group.v_rapidRunData), ofGroup);

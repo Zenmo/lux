@@ -25,14 +25,9 @@ data class EnergyHubRequest(
 
 @JsExport
 @Serializable
-data class FilterCoopRequest(
+data class CustomCoopRequest(
     val action: String = "configure",
     val ids: List<String> = emptyList(),
-    /**
-     * For a clear: the coop it is meant for. The coop that stands is removed only when it is this one; without an id,
-     * whatever stands is removed.
-     */
-    val coopId: String? = null,
 ) {
     /** JS interop */
     val idsArray get() = ids.toTypedArray()
@@ -42,12 +37,8 @@ data class FilterCoopRequest(
 
 @JsExport
 @Serializable
-data class FilterCoopState(
+data class CustomCoopState(
     val coopId: String? = null,
-    val memberIds: List<String> = emptyList(),
 ) {
-    /** JS interop */
-    val memberIdsArray get() = memberIds.toTypedArray()
-
     fun toJsonString(): String = dtoJson.encodeToString(serializer(), this)
 }

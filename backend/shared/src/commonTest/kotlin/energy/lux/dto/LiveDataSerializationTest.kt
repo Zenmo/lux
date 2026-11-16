@@ -15,10 +15,6 @@ class LiveDataSerializationTest {
         assertEquals("""{"kind":"gc","gridConnectionId":"SF1"}""", dtoJson.encodeToString(LiveDataScope.serializer(), LiveDataScope.GridConnectionScope("SF1")))
         assertEquals("""{"kind":"coop","coopId":"hub-1"}""", dtoJson.encodeToString(LiveDataScope.serializer(), LiveDataScope.CoopScope("hub-1")))
         assertEquals("""{"kind":"node","gridNodeId":"SF-TR1"}""", dtoJson.encodeToString(LiveDataScope.serializer(), LiveDataScope.GridNodeScope("SF-TR1")))
-        assertEquals(
-            """{"kind":"gcs","gridConnectionIds":["A","B"]}""",
-            dtoJson.encodeToString(LiveDataScope.serializer(), LiveDataScope.GridConnectionsScope(listOf("A", "B"))),
-        )
     }
 
     @Test
@@ -28,7 +24,6 @@ class LiveDataSerializationTest {
             LiveDataScope.GridConnectionScope("SF1"),
             LiveDataScope.CoopScope("hub-1"),
             LiveDataScope.GridNodeScope("SF-TR1"),
-            LiveDataScope.GridConnectionsScope(listOf("A", "B")),
         )
         for (scope in scopes) {
             val decoded = dtoJson.decodeFromString(LiveDataScope.serializer(), dtoJson.encodeToString(LiveDataScope.serializer(), scope))

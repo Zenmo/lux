@@ -602,6 +602,7 @@ public class DataReader implements AutoCloseable {
                         .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
                         .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
                         .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .contracted_feedin_capacity_kw(r.getDoubleN("contracted_feedin_capacity_kw"))
                         .latitude(r.getDouble("latitude"))
                         .longitude(r.getDouble("longitude"))
                         .polygon(r.getString("polygon"))

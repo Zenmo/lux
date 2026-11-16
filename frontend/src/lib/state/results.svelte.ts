@@ -25,11 +25,8 @@ export function hasNoYearNumbers(row: GridConnectionSummary): boolean {
 export interface ResultsStateDependencies {
     getDatasetId: () => string
     getScope: () => LuxScope
-    /** The heading id an ad-hoc coop read sends, so the result carries it as its scope id. */
-    getScopeLabel: () => string | null
     /** True while the scope waits for its own coop on the server: the results wait too, so the group is read once. */
     isScopeSettling: () => boolean
-    /** A coop the server no longer holds: the group it belonged to is read without it from now on. */
     onCoopLost: (coopId: string) => void
     getChartSelection: () => ResolvedChartSelection
 }
@@ -197,7 +194,6 @@ export class ResultsState {
     #fetchScopedResultsData(
         datasetId: string,
         scope: LuxScope,
-        label: string | null,
     ): Promise<ResultsData> {
         switch (scope.kind) {
             case "gc":
@@ -206,15 +202,13 @@ export class ResultsState {
                     scope.gridConnectionId,
                 )
             case "coop":
-                if (scope.coopId) {
-                    return client.fetchHeldCoopResultsData(
-                        datasetId,
-                        scope.coopId,
-                    )
+                if (!scope.coopId) {
+                    return Promise.reject(new Error("no coop is held for this selection"))
                 }
-                return client.fetchCoopResultsData(datasetId, label, [
-                    ...scope.gridConnectionIds,
-                ])
+                return client.fetchHeldCoopResultsData(
+                    datasetId,
+                    scope.coopId,
+                )
             case "node":
                 return client.fetchNodeResultsData(datasetId, scope.gridNodeId)
             case "model":
@@ -225,7 +219,6 @@ export class ResultsState {
     #syncScopedResults(): (() => void) | void {
         const payload = this.#areaData
         const scope = this.#dependencies.getScope()
-        const label = this.#dependencies.getScopeLabel()
         if (!payload) {
             this.#scopedResults = null
             this.#resultsPending = false
@@ -241,10 +234,15 @@ export class ResultsState {
             this.#resultsPending = true
             return
         }
+        if (scope.kind === "coop" && !scope.coopId) {
+            this.#scopedResults = null
+            this.#resultsPending = false
+            return
+        }
         const datasetId = untrack(() => this.#dependencies.getDatasetId())
         let cancelled = false
         this.#resultsPending = true
-        this.#fetchScopedResultsData(datasetId, scope, label)
+        this.#fetchScopedResultsData(datasetId, scope)
             .then((result) => {
                 if (!cancelled) {
                     this.#scopedResults = result
@@ -254,9 +252,8 @@ export class ResultsState {
                 if (cancelled) {
                     return
                 }
-                if (scope.kind === "coop" && scope.coopId && scope.gridConnectionIds.length >= 2) {
-                    // The group's own coop is gone: its connections are read without it instead.
-                    console.warn("[results-data] the group's coop could not be read; reading its connections", error)
+                if (scope.kind === "coop" && scope.coopId) {
+                    console.error("[results-data] the group's coop could not be read", error)
                     this.#dependencies.onCoopLost(scope.coopId)
                     return
                 }

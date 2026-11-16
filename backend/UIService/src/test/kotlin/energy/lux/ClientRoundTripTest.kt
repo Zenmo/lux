@@ -298,7 +298,7 @@ class ClientRoundTripTest {
             ),
             yearBalance_kW = arrayOf(12.0, -3.0),
         )
-        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:A,B" to coop, "node:SF-TR1" to node))
+        val session = FixtureSession(area, mapOf("gc:GC-1" to gc, "coop:coop-1" to coop, "node:SF-TR1" to node))
         val server = createServer(testSessionService(session.em, session = session), 0).start()
         val client = DefaultLuxClient("http://127.0.0.1:${server.port()}")
         try {
@@ -314,7 +314,7 @@ class ClientRoundTripTest {
             assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
-            val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }
+            val readCoop = await { client.fetchHeldCoopResultsData("businesspark", "coop-1") }
             assertEquals(listOf("A", "B"), assertInstanceOf(ResultsScope.CoopScope::class.java, readCoop.scope).memberIds.toList())
             assertEquals(540.0, readCoop.groupContract?.delivery?.scenario?.groupContractCapacity_kW)
             assertEquals(620.0, readCoop.groupContract?.delivery?.currentSituation?.groupContractCapacity_kW)
