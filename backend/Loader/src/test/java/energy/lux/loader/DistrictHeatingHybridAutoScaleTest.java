@@ -98,9 +98,8 @@ public class DistrictHeatingHybridAutoScaleTest {
         dr.c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
                 .gridnode_id("H0")
                 .status(true)
-                .type(OL_HeatNodeType.STATION)
+                .type(OL_HeatNodeType.ROOT)
                 .capacity_kw(100000.0)
-                .is_capacity_available(true)
                 .build());
         dr.c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
                 .gridnode_id("H1")
@@ -110,7 +109,6 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .latitude(52.264)
                 .longitude(6.133)
                 .capacity_kw(100000.0)
-                .is_capacity_available(true)
                 .build());
         dr.c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
                 .gridnode_id("H2")
@@ -120,7 +118,6 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .latitude(52.265)
                 .longitude(6.134)
                 .capacity_kw(100000.0)
-                .is_capacity_available(true)
                 .build());
 
         // Default project settings leave both heat-loss factors at 0.0.

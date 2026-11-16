@@ -63,7 +63,7 @@ public class DistrictHeatingHybridTest {
         em.p_timeParameters = TIME_PARAMS;
         em.b_isInitialized = true;
 
-        GridNode h0 = heatNode(em, "H0", OL_HeatNodeType.STATION, null, 0.0, 0.0);
+        GridNode h0 = heatNode(em, "H0", OL_HeatNodeType.ROOT, null, 0.0, 0.0);
         GridNode h1 = heatNode(em, "H1", OL_HeatNodeType.TRANSPORT, h0, 52.264, 6.133);
         h1.p_heatLossFactorTransport_kWpm = 0.03;
 
@@ -115,7 +115,7 @@ public class DistrictHeatingHybridTest {
         em.p_timeVariables = tv;
         em.b_isInitialized = true;
 
-        GridNode h0 = heatNode(em, "H0", OL_HeatNodeType.STATION, null, 0.0, 0.0);
+        GridNode h0 = heatNode(em, "H0", OL_HeatNodeType.ROOT, null, 0.0, 0.0);
         GridNode h1 = heatNode(em, "H1", OL_HeatNodeType.TRANSPORT, h0, 52.264, 6.133);
         GridNode h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, h1, 52.265, 6.134);
 

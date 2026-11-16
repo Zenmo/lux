@@ -1,7 +1,7 @@
 package energy.lux.engine.optionlists;
 
 public enum OL_HeatNodeType {
-    STATION,
+    ROOT,
     TRANSPORT,
     DISTRIBUTION
 }

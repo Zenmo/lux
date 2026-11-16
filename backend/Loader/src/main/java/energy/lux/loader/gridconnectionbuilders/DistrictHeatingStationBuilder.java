@@ -53,20 +53,20 @@ public class DistrictHeatingStationBuilder {
 
                 districtHeatingGC.p_gridConnectionID = dataStation.gc_id();
 
-                double physicalCapacity_kW = dataStation.connection_capacity_heat_kw() != null
-                        ? dataStation.connection_capacity_heat_kw()
-                        : (dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0);
-                double contractedFeedinCapacity_kW = dataStation.contracted_feed_in_capacity_heat_kw() != null
-                        ? dataStation.contracted_feed_in_capacity_heat_kw()
+                double physicalCapacity_kW = dataStation.connection_capacity_electricity_kw() != null
+                        ? dataStation.connection_capacity_electricity_kw()
+                        : (dataStation.capacity_electricity_kw() != null ? dataStation.capacity_electricity_kw() : 0);
+                double contractedDeliveryCapacity_kW = dataStation.contracted_delivery_capacity_electricity_kw() != null
+                        ? dataStation.contracted_delivery_capacity_electricity_kw()
                         : physicalCapacity_kW;
-                double contractedDeliveryCapacity_kW = dataStation.contracted_delivery_capacity_heat_kw() != null
-                        ? dataStation.contracted_delivery_capacity_heat_kw()
-                        : 0;
+                double contractedFeedinCapacity_kW = dataStation.contracted_feed_in_capacity_electricity_kw() != null
+                        ? dataStation.contracted_feed_in_capacity_electricity_kw()
+                        : physicalCapacity_kW;
                 districtHeatingGC.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
 
-                boolean physicalCapacityKnown = dataStation.connection_capacity_heat_kw() != null && dataStation.connection_capacity_heat_kw() > 0;
-                boolean contractedFeedinCapacityKnown = dataStation.contracted_feed_in_capacity_heat_kw() != null;
-                boolean contractedDeliveryCapacityKnown = dataStation.contracted_delivery_capacity_heat_kw() != null;
+                boolean physicalCapacityKnown = dataStation.connection_capacity_electricity_kw() != null && dataStation.connection_capacity_electricity_kw() > 0;
+                boolean contractedDeliveryCapacityKnown = dataStation.contracted_delivery_capacity_electricity_kw() != null;
+                boolean contractedFeedinCapacityKnown = dataStation.contracted_feed_in_capacity_electricity_kw() != null;
                 districtHeatingGC.v_liveConnectionMetaData.setCapacitiesKnown(contractedDeliveryCapacityKnown, contractedFeedinCapacityKnown, physicalCapacityKnown);
 
                 districtHeatingGC.p_ownerID = dataStation.owner_id();
@@ -320,11 +320,17 @@ public class DistrictHeatingStationBuilder {
         return dataStation.storage_power_kw() != null && dataStation.storage_power_kw() > 0;
     }
 
+    /**
+     * Standard district heating managements ({@link J_HeatingManagementDistrictHeating}) do not support
+     * heat storage buffers yet. Projects that implement a custom buffer-aware management should override
+     * the {@code CUSTOM} branch and opt in by calling {@link #f_addDistrictHeatingHeatStorage}.
+     */
     private void f_rejectUnsupportedHeatStorage(DistrictHeatingStationData dataStation, OL_GridConnectionHeatingType heatingType) {
         if (f_hasHeatStorage(dataStation)) {
             throw new RuntimeException(
                     "District heating station " + dataStation.gc_id()
-                    + " specifies heat storage, which is not supported for heating_type " + heatingType + "."
+                    + " specifies heat storage, which is not supported for standard heating_type " + heatingType
+                    + " yet. Use CUSTOM and call f_addDistrictHeatingHeatStorage(...) with a storage-aware management."
             );
         }
     }

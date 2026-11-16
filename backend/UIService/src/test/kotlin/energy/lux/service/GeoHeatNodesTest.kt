@@ -80,7 +80,7 @@ class GeoHeatNodesTest {
     @Test
     fun geoPayloadGatesTransportAndDistributionHeatNodes() {
         val em = EnergyModel()
-        heatNode(em, "H0", OL_HeatNodeType.STATION, 52.263, 6.132)
+        heatNode(em, "H0", OL_HeatNodeType.ROOT, 52.263, 6.132)
         heatNode(em, "H1", OL_HeatNodeType.TRANSPORT, 52.264, 6.133)
         val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
         heatNode(em, "H3", OL_HeatNodeType.DISTRIBUTION, 52.266, 6.135)
