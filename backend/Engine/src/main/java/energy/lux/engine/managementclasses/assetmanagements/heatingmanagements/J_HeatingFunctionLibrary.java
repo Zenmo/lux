@@ -7,10 +7,13 @@ import static java.lang.Math.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
+import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
+import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import java.util.*;
 
 /**
@@ -123,5 +126,46 @@ public abstract class J_HeatingFunctionLibrary {
             }
         }
         return remainingHotWater_kW;
+    }
+
+    /**
+     * Calculates the total heat balance demand and losses across the heat grid connected to the given district heating connection.
+     */
+    public static double calculateCurrentHeatBalanceOnHeatGrid_kW(GridConnection gc) {
+        if (gc.p_parentNodeHeat == null) {
+            return 0.0;
+        }
+        List<GridConnection> allLowerLVLConsumerGridConnections = findAll(
+                gc.p_parentNodeHeat.f_getAllLowerLVLConnectedGridConnections(),
+                lowerLVLGC -> !(lowerLVLGC instanceof GCDistrictHeating)
+        );
+        // Heat consumption
+        double currentHeatrequest_kW = sum(
+                allLowerLVLConsumerGridConnections,
+                lowerLVLGC -> lowerLVLGC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT)
+        );
+        // Heat distribution to consumer losses
+        currentHeatrequest_kW += sum(
+                allLowerLVLConsumerGridConnections,
+                lowerLVLGC -> lowerLVLGC.p_parentNodeHeat.p_heatLossFactorDistribution_kW
+        );
+        // Heat transport to heatnodes losses
+        List<GridNode> transportNodes = findAll(
+                gc.p_parentNodeHeat.f_getLowerLVLConnectedGridNodes(),
+                lowerLVLGN -> lowerLVLGN.p_heatNodeType == OL_HeatNodeType.TRANSPORT
+        );
+        for (GridNode transportNode : transportNodes) {
+            for (GridNode childHeatNode : transportNode.f_getConnectedGridNodes()) {
+                if (!childHeatNode.f_getConnectedGridConnections().isEmpty()
+                        || (!childHeatNode.f_getConnectedGridNodes().isEmpty()
+                            && !childHeatNode.f_getAllLowerLVLConnectedGridConnections().isEmpty())) {
+                    currentHeatrequest_kW += transportNode.f_calculateHeatNodeTransportLoss_kW(
+                            childHeatNode.p_latitude,
+                            childHeatNode.p_longitude
+                    );
+                }
+            }
+        }
+        return currentHeatrequest_kW;
     }
 }

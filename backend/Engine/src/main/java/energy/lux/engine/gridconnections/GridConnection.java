@@ -208,10 +208,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             myParentNodeElectric.f_connectToChild(this);
         }
 
-        GridNode myParentNodeHeat = findFirst(energyModel.pop_gridNodes, p -> p.p_gridNodeID.equals(p_parentNodeHeatID));
-        if (myParentNodeHeat != null) {
-            p_parentNodeHeat = myParentNodeHeat;
-            myParentNodeHeat.f_connectToChild(this);
+        if (this instanceof GCDistrictHeating
+                || f_getCurrentHeatingType() == OL_GridConnectionHeatingType.DISTRICTHEAT
+                || f_getCurrentHeatingType() == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+            f_connectToHeatGridNode();
         }
 
         if (p_owner == null) {
@@ -431,6 +431,9 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
 
         f_setOperatingSwitches();
+        if (v_liveAssetsMetaData.initialHeatingType == OL_GridConnectionHeatingType.NONE) {
+            v_liveAssetsMetaData.initialHeatingType = f_getCurrentHeatingType();
+        }
         // Initializing Live Data Class
         v_liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(this)));
         v_liveData.createNewLiveDataSets(timeParameters, timeVariables);
@@ -772,9 +775,35 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
     }
 
+    public void f_connectToHeatGridNode() {
+        GridNode myParentNodeHeat = p_parentNodeHeatID != null
+                ? findFirst(energyModel.pop_gridNodes, p -> p.p_gridNodeID.equals(p_parentNodeHeatID))
+                : null;
+        if (myParentNodeHeat == null) {
+            myParentNodeHeat = findFirst(energyModel.pop_gridNodes, p -> p.p_energyCarrier == OL_EnergyCarriers.HEAT);
+        }
+        if (myParentNodeHeat != null) {
+            p_parentNodeHeatID = myParentNodeHeat.p_gridNodeID;
+            p_parentNodeHeat = myParentNodeHeat;
+            if (!myParentNodeHeat.c_connectedGridConnections.contains(this)) {
+                myParentNodeHeat.f_connectToChild(this);
+            }
+        }
+    }
+
+    public void f_disconnectFromHeatGridNode() {
+        if (p_parentNodeHeat != null) {
+            p_parentNodeHeat.c_connectedGridConnections.remove(this);
+            p_parentNodeHeat = null;
+        }
+    }
+
     public void f_removeAllHeatingAssets() {
         while (c_heatingAssets.size() > 0) {
             c_heatingAssets.get(0).removeEnergyAsset();
+        }
+        if (!(this instanceof GCDistrictHeating)) {
+            f_disconnectFromHeatGridNode();
         }
     }
 

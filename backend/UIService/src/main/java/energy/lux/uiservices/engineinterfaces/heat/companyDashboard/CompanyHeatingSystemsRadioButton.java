@@ -111,9 +111,8 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
             return;
         }
 
-        // Remove from heat grid if it was connected to one.
-        gc.p_parentNodeHeat = null;
-        gc.p_parentNodeHeatID = null;
+        // Remove from heat grid if it was connected to one while preserving designated heat node ID.
+        gc.f_disconnectFromHeatGridNode();
 
         // Remove existing heating asset(s)
         gc.f_removeAllHeatingAssets();
@@ -199,9 +198,9 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
                 new J_EAConversionHeatDeliverySet(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
 
-                // Add gc to heat grid if it exists, else create new one
-                gc.p_parentNodeHeat = findFirst(em.f_getRootGridNodes(), node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                if (gc.p_parentNodeHeat == null) {
+                // Add gc to designated or existing heat grid, else create a new fallback one
+                if (gc.p_parentNodeHeatID == null
+                        && findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT) == null) {
                     GridNode GN_heat = em.add_pop_gridNodes();
                     GN_heat.p_gridNodeID = "Heatgrid";
 
@@ -222,12 +221,12 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                     GN_heat.setLatLon(GN_heat.p_latitude, GN_heat.p_longitude);
 
                     // Connect
-                    gc.p_parentNodeHeat = GN_heat;
+                    gc.p_parentNodeHeatID = GN_heat.p_gridNodeID;
 
                     // Show warning that heat grid is not a simple solution TODO: show this message to the user
                     Utilities.traceln("LET OP: Er is nu een 'warmtenet' gecreeerd. Maar er is geen warmtebron aanwezig in het model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn als warmte import.");
                 }
-                gc.p_parentNodeHeatID = gc.p_parentNodeHeat.p_gridNodeID;
+                gc.f_connectToHeatGridNode();
                 break;
 
             case GAS_CHP:

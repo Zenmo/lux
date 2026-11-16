@@ -12,6 +12,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.datarecords.BuildingData;
@@ -130,6 +131,17 @@ public class GridNodeBuilder {
                     }
                     GN.p_heatNodeType = DHN_data.type();
                     GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
+                    if (GN.p_heatNodeType == OL_HeatNodeType.DISTRIBUTION) {
+                        GN.p_heatLossFactorDistribution_kW =
+                                projectSettings != null && projectSettings.heat_loss_factor_distribution_kw() != null
+                                        ? projectSettings.heat_loss_factor_distribution_kw()
+                                        : 0.0;
+                    } else if (GN.p_heatNodeType == OL_HeatNodeType.TRANSPORT) {
+                        GN.p_heatLossFactorTransport_kWpm =
+                                projectSettings != null && projectSettings.heat_loss_factor_transport_kwpm() != null
+                                        ? projectSettings.heat_loss_factor_transport_kwpm()
+                                        : 0.0;
+                    }
 
                     // Define GN location
                     if (DHN_data.latitude() != null && DHN_data.longitude() != null) {

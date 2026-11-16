@@ -51,6 +51,7 @@ object CatalogMapper {
         // Heat tab (appears as soon as one of its groups is filled).
         GroupDef("wm_households", "warmte", "Warmte", "Woningen"),
         GroupDef("wm_companies", "warmte", "Warmte", "Bedrijven"),
+        GroupDef("wm_district_heating", "warmte", "Warmte", "Warmtenet"),
         GroupDef("wm_region_households", "warmte", "Warmte", "Huishoudens"),
         GroupDef("wm_region_companies", "warmte", "Warmte", "Bedrijven en instanties"),
         GroupDef("wm_region_industry", "warmte", "Warmte", "Industrie"),

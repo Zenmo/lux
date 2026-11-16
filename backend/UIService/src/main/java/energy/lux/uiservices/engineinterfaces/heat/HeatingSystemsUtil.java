@@ -236,9 +236,11 @@ public class HeatingSystemsUtil {
                 } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.DISTRICTHEAT) {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc));
                     HTHeatGridGCs.remove(changingGC);
+                    newHeatingType = initialRestoreHeatingType(changingGC);
                 } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
                     LTHeatGridGCs.remove(changingGC);
+                    newHeatingType = initialRestoreHeatingType(changingGC);
                 }
                 changingGC.f_removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, newHeatingType, calculatePeakHeatDemand_kW(changingGC));
@@ -375,13 +377,15 @@ public class HeatingSystemsUtil {
                             outputTemperature_degC
                     );
                     // Add GC to heat grid (search ALL pop_gridNodes — tabHeating variant, not the root-only company variant).
-                    GridNode heatgrid =
-                            findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                    if (heatgrid == null) {
-                        heatgrid = createNewHeatGrid(em);
+                    if (parentGC.p_parentNodeHeatID == null) {
+                        GridNode heatgrid =
+                                findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+                        if (heatgrid == null) {
+                            heatgrid = createNewHeatGrid(em);
+                        }
+                        parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
                     }
-                    parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
-                    parentGC.p_parentNodeHeat = heatgrid;
+                    parentGC.f_connectToHeatGridNode();
                     break;
                 }
         }
@@ -426,5 +430,18 @@ public class HeatingSystemsUtil {
             peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
         }
         return peakHeatDemand_kW;
+    }
+
+    private static OL_GridConnectionHeatingType initialRestoreHeatingType(GridConnection gc) {
+        if (gc != null && gc.v_liveAssetsMetaData != null) {
+            OL_GridConnectionHeatingType initialType = gc.v_liveAssetsMetaData.initialHeatingType;
+            if (initialType == OL_GridConnectionHeatingType.GAS_BURNER
+                    || initialType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP
+                    || initialType == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
+                    || initialType == OL_GridConnectionHeatingType.GAS_CHP) {
+                return initialType;
+            }
+        }
+        return OL_GridConnectionHeatingType.GAS_BURNER;
     }
 }

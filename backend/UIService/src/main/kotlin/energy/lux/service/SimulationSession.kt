@@ -12,6 +12,7 @@ import energy.lux.engine.optionlists.OL_ConnectionSizeType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.optionlists.OL_GridNodeType
+import energy.lux.engine.optionlists.OL_HeatNodeType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
@@ -1115,12 +1116,21 @@ open class SimulationSession(
         val regions = regionObjects(regionOfGc)
         // A grid node is on the map through its GIS object: the place is the object's, and so is the shape
         // when a project gave it one. Without a shape the map draws the grid node itself.
+        val districtHeatingActive = em.DistrictHeatingSystems.any { it.v_isActive }
         val nodes = ArrayList<GeoGridNode>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
             if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
             for (n: GridNode in obj.containedGridNodes) {
+                if (n.p_heatNodeType == OL_HeatNodeType.DISTRIBUTION
+                    && (!districtHeatingActive || n.c_connectedGridConnections.isEmpty())
+                ) {
+                    continue
+                }
+                if (n.p_heatNodeType == OL_HeatNodeType.TRANSPORT && !districtHeatingActive) {
+                    continue
+                }
                 nodes.add(
                     GeoGridNode(
                         id = n.p_gridNodeID,

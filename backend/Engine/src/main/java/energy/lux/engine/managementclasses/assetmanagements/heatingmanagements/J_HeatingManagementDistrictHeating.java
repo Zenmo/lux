@@ -58,7 +58,7 @@ public class J_HeatingManagementDistrictHeating implements I_HeatingManagement {
             this.initializeAssets();
         }
 
-        double currentHeatrequest_kW = calculateCurrentHeatBalanceOnHeatGrid_kW(timeVariables);
+        double currentHeatrequest_kW = J_HeatingFunctionLibrary.calculateCurrentHeatBalanceOnHeatGrid_kW(gc);
         if (currentHeatrequest_kW > heatingAsset.getOutputCapacity_kW()) {
             throw new RuntimeException("Heating asset in " + this.getClass() + " does not have sufficient capacity.");
         }
@@ -132,26 +132,5 @@ public class J_HeatingManagementDistrictHeating implements I_HeatingManagement {
     public void storeStatesAndReset() {
         this.storedPreviousHeatFeedin_kW = this.previousHeatFeedin_kW;
         this.previousHeatFeedin_kW = 0;
-    }
-
-    private double calculateCurrentHeatBalanceOnHeatGrid_kW(J_TimeVariables timeVariables) {
-        List<GridConnection> allLowerLVLConsumerGridConnections = findAll(gc.p_parentNodeHeat.f_getAllLowerLVLConnectedGridConnections(), lowerLVLGC -> !(lowerLVLGC instanceof GCDistrictHeating));
-        // Heat consumption
-        double currentHeatrequest_kW = sum(allLowerLVLConsumerGridConnections, lowerLVLGC -> lowerLVLGC.fm_currentBalanceFlows_kW.get(
-                OL_EnergyCarriers.HEAT
-        ));
-        // Heat distribution to consumer losses
-        currentHeatrequest_kW += sum(allLowerLVLConsumerGridConnections, lowerLVLGC -> lowerLVLGC.p_parentNodeHeat.p_heatLossFactorDistribution_kW);
-        // Heat transport to heatnodes losses
-        List<GridNode> transportNodes = findAll(gc.p_parentNodeHeat.f_getLowerLVLConnectedGridNodes(), lowerLVLGN -> lowerLVLGN.p_heatNodeType == OL_HeatNodeType.TRANSPORT);
-        for (GridNode transportNode : transportNodes) {
-            for (GridNode childHeatNode : transportNode.f_getConnectedGridNodes()) {
-                currentHeatrequest_kW += transportNode.f_calculateHeatNodeTransportLoss_kW(
-                        childHeatNode.p_latitude,
-                        childHeatNode.p_longitude
-                );
-            }
-        }
-        return currentHeatrequest_kW;
     }
 }
