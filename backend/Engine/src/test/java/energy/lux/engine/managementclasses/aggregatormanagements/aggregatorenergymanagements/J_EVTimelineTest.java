@@ -21,7 +21,7 @@ public class J_EVTimelineTest {
     static final double timeStep_h = 0.25;
     static final int timeSteps = 96;
     static final double currentSOC_kWh = 30;
-    static final J_EVTimeline.Vehicle vehicle = new J_EVTimeline.Vehicle(60, 11, 0.2);
+    static final J_EVTimeline.Vehicle vehicle = new J_EVTimeline.Vehicle(60, 11, 0.2, 1.0);
     static final J_EVTimeline.Settings settings = new J_EVTimeline.Settings(0, 1, 1, 1);
     // An EMS whose setpoint is carried out as soon as the EV is home, but that still decides at the end of the
     // timestep before.

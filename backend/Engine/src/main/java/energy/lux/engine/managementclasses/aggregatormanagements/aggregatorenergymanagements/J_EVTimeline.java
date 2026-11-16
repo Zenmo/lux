@@ -34,13 +34,23 @@ public class J_EVTimeline {
             int pluggedInDelayTimeSteps,
             int stateOfChargeReadDelayTimeSteps
     ) {}
-    public record Vehicle(double storageCapacity_kWh, double maxPower_kW, double energyConsumption_kWhpkm) {
+    /**
+     * @param maxPower_kW          grid side, as the meter sees it
+     * @param chargingEfficiency_r the share of maxPower_kW that ends up in the battery
+     */
+    public record Vehicle(
+            double storageCapacity_kWh,
+            double maxPower_kW,
+            double energyConsumption_kWhpkm,
+            double chargingEfficiency_r
+    ) {
         // The charging capacity is the vehicle's, the charge point is ignored.
         public static Vehicle of(J_EAEV ev) {
             return new Vehicle(
                     ev.getStorageCapacity_kWh(),
                     ev.getVehicleChargingCapacity_kW(),
-                    ev.getEnergyConsumption_kWhpkm()
+                    ev.getEnergyConsumption_kWhpkm(),
+                    ev.getChargingEfficiency_r()
             );
         }
     }

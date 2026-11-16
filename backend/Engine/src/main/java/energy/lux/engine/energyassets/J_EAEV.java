@@ -45,6 +45,10 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     private double energyChargedOutsideModelAreaStored_kWh;
     private double charged_kWh = 0;
     private double discharged_kWh = 0;
+    // Of the charge point and the vehicle together, per direction, between the grid and the battery. Lossless unless
+    // set, so that projects without an efficiency give the same results as before.
+    private double etaCharge_r = 1.0;
+    private double etaDischarge_r = 1.0;
 
     /**
      * Empty constructor for serialization
@@ -129,30 +133,23 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         registerEnergyAsset(timeParameters);
     }
 
+    /**
+     * The setpoint, the flows and charged_kWh / discharged_kWh are what the meter sees; only the state of charge is
+     * on the battery side of the losses. The losses are booked as energy use, as J_EAStorageElectric does.
+     */
     @Override
     public void operate(double ratioOfChargeCapacity_r, J_TimeVariables timeVariables) {
         if (!available) {
             throw new RuntimeException("Trying to charge EV that is not available for charging!");
         }
-        // capped between -1 and 1. (does already happen in
-        double // capped between -1 and 1. (does already happen in
-        chargeSetpoint_kW = ratioOfChargeCapacity_r * this.capacityElectric_kW * vehicleScaling;
-        // f_updateAllFlows()!)
-        double boundedSOC_fr = min(1, max(0, stateOfCharge_fr));
-        double chargePower_kW = max(
-                min(
-                        chargeSetpoint_kW,
-                        (1 - boundedSOC_fr) * storageCapacity_kWh * vehicleScaling / this.timeParameters.getTimeStep_h()
-                ),
-                -boundedSOC_fr * storageCapacity_kWh * vehicleScaling / this.timeParameters
-                    // Limit charge power to stay within SoC 0-100
-                    .getTimeStep_h()
-        );
-        // traceln("state of charge: " + stateOfCharge_fr * storageCapacity_kWh + ", charged: " +
-        // discharge_kW / 4+ " kWh, charging power kW: " + discharge_kW);
+        // ratioOfChargeCapacity_r is already capped between -1 and 1 in f_updateAllFlows().
+        double chargeSetpoint_kW = ratioOfChargeCapacity_r * this.capacityElectric_kW * vehicleScaling;
+        double batteryPower_kW = limitToRoomInBattery(getBatteryPower_kW(chargeSetpoint_kW));
+        double chargePower_kW = getGridPower_kW(batteryPower_kW);
         double electricityProduction_kW = max(-chargePower_kW, 0);
         double electricityConsumption_kW = max(chargePower_kW, 0);
-        updateStateOfCharge(chargePower_kW);
+        updateStateOfCharge(batteryPower_kW);
+        bookLosses(chargePower_kW - batteryPower_kW);
 
         updateChargingHistory(electricityProduction_kW, electricityConsumption_kW);
 
@@ -172,9 +169,78 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         }
     }
 
-    public void updateStateOfCharge(double power_kW) {
+    // The power that changes the energy in the battery: less than the grid power when charging, more when discharging.
+    private double getBatteryPower_kW(double gridPower_kW) {
+        if (gridPower_kW > 0) {
+            return gridPower_kW * etaCharge_r;
+        }
+        return gridPower_kW / etaDischarge_r;
+    }
+
+    private double getGridPower_kW(double batteryPower_kW) {
+        if (batteryPower_kW > 0) {
+            return batteryPower_kW / etaCharge_r;
+        }
+        return batteryPower_kW * etaDischarge_r;
+    }
+
+    // Keeps the state of charge between 0 and 1. Written as before the losses, so that lossless EVs give the same
+    // results to the last bit.
+    private double limitToRoomInBattery(double batteryPower_kW) {
+        double boundedSOC_fr = min(1, max(0, stateOfCharge_fr));
+        return max(
+                min(
+                        batteryPower_kW,
+                        (1 - boundedSOC_fr) * storageCapacity_kWh * vehicleScaling / this.timeParameters.getTimeStep_h()
+                ),
+                -boundedSOC_fr * storageCapacity_kWh * vehicleScaling / this.timeParameters.getTimeStep_h()
+        );
+    }
+
+    /**
+     * Adds to energyUse_kW rather than overwriting it, unlike J_EAStorageElectric: endTrip has already put the energy
+     * of a trip in it, and it is only emitted and cleared in f_updateAllFlows.
+     */
+    private void bookLosses(double losses_kW) {
+        energyUse_kW += losses_kW;
+        energyUsed_kWh += losses_kW * this.timeParameters.getTimeStep_h();
+    }
+
+    /**
+     * The efficiency of charging and of discharging separately, each between the grid and the battery; their product
+     * is the round trip efficiency. A charge point states one value that holds for each direction, so it is not the
+     * square root of a round trip efficiency, as J_EAStorageElectric.setBatteryEfficiency_r takes it.
+     */
+    public void setChargingEfficiencies(double etaCharge_r, double etaDischarge_r) {
+        assertIsEfficiency(etaCharge_r, "charging");
+        assertIsEfficiency(etaDischarge_r, "discharging");
+        this.etaCharge_r = etaCharge_r;
+        this.etaDischarge_r = etaDischarge_r;
+    }
+
+    private void assertIsEfficiency(double efficiency_r, String direction) {
+        if (!(efficiency_r > 0 && efficiency_r <= 1)) {
+            throw new IllegalArgumentException(String.format(
+                    "The %s efficiency of an EV must be above 0 and at most 1, got %s",
+                    direction,
+                    efficiency_r
+            ));
+        }
+    }
+
+    @Override
+    public double getChargingEfficiency_r() {
+        return this.etaCharge_r;
+    }
+
+    public double getDischargingEfficiency_r() {
+        return this.etaDischarge_r;
+    }
+
+    // batteryPower_kW is the change in the battery, after the losses.
+    public void updateStateOfCharge(double batteryPower_kW) {
         if (vehicleScaling > 0) {
-            stateOfCharge_fr += (power_kW * this.timeParameters.getTimeStep_h()) / (storageCapacity_kWh * vehicleScaling);
+            stateOfCharge_fr += (batteryPower_kW * this.timeParameters.getTimeStep_h()) / (storageCapacity_kWh * vehicleScaling);
         } else {
             stateOfCharge_fr = 0;
         }
@@ -260,7 +326,8 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     /**
      * The energy this EV needs in its battery when it leaves for the trip: the trip itself, what the following trip
      * needs beyond what the time in between can charge at full power, and a buffer of 10 kWh, at most the whole
-     * battery. The buffer is fixed, not scaled with the vehicle.
+     * battery. The buffer is fixed, not scaled with the vehicle. The need is energy in the battery, so full power
+     * counts after the charging losses.
      *
      * @param trip               a trip on the timeline of a trip tracker, with its distance as given
      * @param followingTrip      the trip after it on that timeline, if there is one
@@ -284,7 +351,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         double additionalChargingNeededForNextTrip_kWh = max(
                 0,
                 followingTripDistance_km * getEnergyConsumption_kWhpkm()
-                - (followingTripStartTime_h - endTime_h) * getVehicleChargingCapacity_kW()
+                - (followingTripStartTime_h - endTime_h) * getMaxBatteryChargePower_kW()
         );
 
         energyNeed_kWh += additionalChargingNeededForNextTrip_kWh;
@@ -301,7 +368,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     public void traceIfTripIsNotFeasible(double tripDistance_km, double timeUntilDeparture_h) {
         double tripEnergy_kWh = getEnergyConsumption_kWhpkm() * tripDistance_km;
         if (timeUntilDeparture_h > 0
-                && (tripEnergy_kWh - getCurrentSOC_kWh()) > timeUntilDeparture_h * getVehicleChargingCapacity_kW()) {
+                && (tripEnergy_kWh - getCurrentSOC_kWh()) > timeUntilDeparture_h * getMaxBatteryChargePower_kW()) {
             traceln(
                     "TripTracker reports: charging need for next trip is not feasible! Time till next trip: %s hours, chargeNeed_kWh: %s",
                     roundToDecimal(timeUntilDeparture_h, 2),
@@ -383,9 +450,14 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
 
     public double getChargingTimeToFull_MIN() {
         double chargingTime_min = ceil(
-                60 * ((storageCapacity_kWh * vehicleScaling) - (storageCapacity_kWh * vehicleScaling) * stateOfCharge_fr) / (capacityElectric_kW * vehicleScaling)
+                60 * ((storageCapacity_kWh * vehicleScaling) - (storageCapacity_kWh * vehicleScaling) * stateOfCharge_fr) / getMaxBatteryChargePower_kW()
         );
         return chargingTime_min;
+    }
+
+    // What full power adds to the battery, after the charging losses.
+    private double getMaxBatteryChargePower_kW() {
+        return getVehicleChargingCapacity_kW() * etaCharge_r;
     }
 
     public double getTotalDischargeAmount_kWh() {

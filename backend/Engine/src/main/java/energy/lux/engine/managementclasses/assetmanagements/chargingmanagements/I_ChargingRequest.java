@@ -42,6 +42,11 @@ public interface I_ChargingRequest {
 
     public double getVehicleScaling_fr();
 
+    // The share of the grid energy that ends up in the battery. A charging session has no losses.
+    public default double getChargingEfficiency_r() {
+        return 1.0;
+    }
+
     // Sends the power into the EV/ChargingSession to update the SOC, ChargeDeadline etc...
     public J_FlowPacket f_updateAllFlows(double powerFraction_fr, J_TimeVariables timeVariables);
 }

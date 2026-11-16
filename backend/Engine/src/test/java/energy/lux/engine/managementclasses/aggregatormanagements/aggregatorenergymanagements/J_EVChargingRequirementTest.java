@@ -33,6 +33,20 @@ public class J_EVChargingRequirementTest {
         assertEquals(0.0, required_kWh[0], "the night can charge it all");
     }
 
+    // At 90% a timestep at full power puts 2.475 kWh in the battery instead of 2.75 kWh, so the timesteps before
+    // the departure have to hold more.
+    @Test
+    void chargingLossesMakeEarlierTimestepsRequireMore() {
+        J_EVTimeline.Vehicle lossyVehicle = new J_EVTimeline.Vehicle(60, 11, 0.2, 0.9);
+
+        double[] required_kWh = new J_EVChargingRequirement(List.of(commute), lossyVehicle, settings, runOfHours(24))
+                .getRequiredSOC_kWh(0, timeSteps);
+
+        assertEquals(30.0, required_kWh[30]);
+        assertEquals(30.0 - 2.475, required_kWh[29], 1e-9);
+        assertEquals(30.0 - 2 * 2.475, required_kWh[28], 1e-9);
+    }
+
     @Test
     void nothingIsRequiredAfterTheLastDepartureOfTheRun() {
         assertEquals(0.0, oneDayOf(List.of(commute))[95]);

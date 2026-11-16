@@ -92,6 +92,92 @@ public class J_EAEVTest {
         assertEquals(60.0, ev.getCurrentSOC_kWh(), 1e-9);
     }
 
+    // 10 kW for a quarter hour takes 2.5 kWh from the grid, of which 95% ends up in the battery.
+    @Test
+    void chargingLosesEnergyOnTheWayIntoTheBattery() {
+        J_EAEV ev = createEVWithEfficiency(0.5, 0.95);
+
+        ev.operate(10.0 / 11, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(30 + 2.375, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(2.5, ev.getTotalChargeAmount_kWh(), 1e-9);
+        assertEquals(0.125, ev.getEnergyUsed_kWh(), 1e-9);
+    }
+
+    // Delivering 2.5 kWh to the grid takes more than that from the battery.
+    @Test
+    void dischargingLosesEnergyOnTheWayOutOfTheBattery() {
+        J_EAEV ev = createEVWithEfficiency(0.5, 0.95);
+        ev.setV2GActive(true);
+
+        ev.operate(-10.0 / 11, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(30 - 2.5 / 0.95, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(2.5, ev.getTotalDischargeAmount_kWh(), 1e-9);
+        assertEquals(2.5 / 0.95 - 2.5, ev.getEnergyUsed_kWh(), 1e-9);
+    }
+
+    // Only 0.1 kWh fits in the battery, which takes 0.1 / 0.95 kWh from the grid.
+    @Test
+    void aFullBatteryLimitsChargingOnTheBatterySide() {
+        J_EAEV ev = createEVWithEfficiency(59.9 / 60, 0.95);
+
+        ev.operate(1, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(60.0, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(0.1 / 0.95, ev.getTotalChargeAmount_kWh(), 1e-9);
+        assertEquals(0.1 / 0.95 - 0.1, ev.getEnergyUsed_kWh(), 1e-9);
+    }
+
+    // The last 0.1 kWh in the battery delivers 0.095 kWh to the grid.
+    @Test
+    void anEmptyBatteryLimitsDischargingOnTheBatterySide() {
+        J_EAEV ev = createEVWithEfficiency(0.1 / 60, 0.95);
+        ev.setV2GActive(true);
+
+        ev.operate(-1, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(0.0, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(0.095, ev.getTotalDischargeAmount_kWh(), 1e-9);
+        assertEquals(0.005, ev.getEnergyUsed_kWh(), 1e-9);
+    }
+
+    @Test
+    void withoutLossesTheBatteryGetsWhatTheGridGives() {
+        J_EAEV ev = createEV(null);
+
+        ev.operate(10.0 / 11, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(1.0, ev.getChargingEfficiency_r());
+        assertEquals(1.0, ev.getDischargingEfficiency_r());
+        assertEquals(32.5, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(2.5, ev.getTotalChargeAmount_kWh(), 1e-9);
+        assertEquals(0.0, ev.getEnergyUsed_kWh());
+    }
+
+    @Test
+    void anEfficiencyOutsideZeroToOneIsRefused() {
+        J_EAEV ev = createEV(null);
+
+        assertThrows(IllegalArgumentException.class, () -> ev.setChargingEfficiencies(0, 0.95));
+        assertThrows(IllegalArgumentException.class, () -> ev.setChargingEfficiencies(0.95, 1.01));
+    }
+
+    // Full power puts only 9.9 kWh an hour in the battery, so the hour before the 100 km trip lacks 10.1 kWh.
+    @Test
+    void theEnergyNeedAtDepartureCountsTheChargingLosses() {
+        J_EAEV ev = createEV(new J_ActivityTrackerTrips(timeParameters, trips));
+        ev.setChargingEfficiencies(0.9, 0.9);
+
+        assertEquals(6 + 10.1 + 10, ev.getEVTripsStartingBetween(0, 12).get(0).energyNeedAtDeparture_kWh(), 1e-9);
+    }
+
+    private static J_EAEV createEVWithEfficiency(double stateOfCharge_fr, double efficiency_r) {
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, stateOfCharge_fr, timeParameters, 0.2, 1, OL_VehicleType.CAR, null);
+        ev.setChargingEfficiencies(efficiency_r, efficiency_r);
+        return ev;
+    }
+
     private static J_EAEV createEV(J_ActivityTrackerTrips tracker) {
         return new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
     }

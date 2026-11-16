@@ -27,7 +27,9 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingFunctionLibrary;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementPIcontrol;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementISIE;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementPIcontrolHybridHeatpump;
+import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.utils.DoubleCompare;
@@ -87,7 +89,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private final int EV_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS = 1;
 
     // V2G, for the EVs whose charging management has it active. Placeholders until the project settles them.
-    private final double V2G_MINIMUM_SOC_FR = 0.2;
+    // The floor is a setting, one value for every EV, see setV2GMinimumStateOfCharge_fr.
+    private double V2G_MINIMUM_SOC_FR = 0.2;
     private final double NATIONAL_V2G_POWER_GW = 10.0;
     // Wear of the EV battery: a spread below this is not worth a cycle.
     private final double V2G_PRICE_SPREAD_THRESHOLD_EURPMWH = 50.0;
@@ -100,10 +103,23 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private double EV_MINIMUM_DISCHARGE_POWER_KW = 0.0;
     private boolean evBelowMinimumDischargePowerWarnedAbout = false;
 
+    // Below this COP a hybrid heats with its gas burner, so the plan gives its heat pump no room there. Probably high;
+    // still to be tuned.
+    private double HYBRID_HEATPUMP_COP_SWITCH_R = 3.0;
+    // Plan unmet heat below this is rounding and not reported.
+    private final double UNMET_HEAT_TOLERANCE_KWH = 0.001;
+    // The heat chains end the day holding the next day's draws until this hour, its first cheap slot. The next day's
+    // prices are not known when its plan is made, so this stands in for them: in the 2050 day-ahead prices of ISIE the
+    // night price falls from midnight to its lowest around 04:00 (77 against 94 EUR/MWh at 00:00, averaged over the year).
+    private final double END_OF_DAY_FLOOR_COVERS_UNTIL_H = 4.0;
+
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
     private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the (24 hour) battery profile. Supports only one battery per GC.
     private Map<String, double[]> batteryProfilesMap = new HashMap<String, double[]>();
+    // GridConnection ID to the (24 hour) heat its heat pump puts into each chain, for houses on J_HeatingManagementISIE.
+    private Map<String, double[]> hotWaterHeatProfilesMap = new HashMap<String, double[]>();
+    private Map<String, double[]> spaceHeatingHeatProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the floor the plan keeps its V2G EV above.
     private Map<String, double[]> v2gFloorsMap = new HashMap<String, double[]>();
     // GridConnection ID to what its EV requires over the whole run.
@@ -127,6 +143,16 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private int lastRapidRunTimeStepsCheckedAgainstFloor = 0;
     @Getter
     private int lastRapidRunTimeStepsBelowFloor = 0;
+    // Since the start of the simulation, or of the rapid run while one runs.
+    private double plannedUnmetHeat_kWh = 0;
+    private int heatingTimeStepsChecked = 0;
+    private int heatingTimeStepsWithChangedSetpoints = 0;
+    @Getter
+    private double lastRapidRunPlannedUnmetHeat_kWh = 0;
+    @Getter
+    private int lastRapidRunHeatingTimeStepsChecked = 0;
+    @Getter
+    private int lastRapidRunHeatingTimeStepsWithChangedSetpoints = 0;
 
     private static final long SCHEDULE_SEED = 20260916L;
     private Random scheduleRandom = new Random(SCHEDULE_SEED);
@@ -135,6 +161,11 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private Random scheduleRandomStored;
     private Map<String, double[]> evProfilesMapStored;
     private Map<String, double[]> batteryProfilesMapStored;
+    private Map<String, double[]> hotWaterHeatProfilesMapStored;
+    private Map<String, double[]> spaceHeatingHeatProfilesMapStored;
+    private double plannedUnmetHeatStored_kWh;
+    private int heatingTimeStepsCheckedStored;
+    private int heatingTimeStepsWithChangedSetpointsStored;
     private Map<String, double[]> v2gFloorsMapStored;
     private Map<String, Deque<DepartureCheck>> departureChecksMapStored;
     private int departuresCheckedStored;
@@ -181,6 +212,16 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      */
     private record DepartureCheck(int departureTimeStep, double requiredSOC_kWh) {}
 
+    /**
+     * The summed maximum power of each kind of flex asset the aggregator plans. The coop's fleet of a kind stands for
+     * the national fleet of that kind: the market feedback of one asset is its share of the fleet, so the whole fleet
+     * at full power moves the price as much as the national fleet would. Without this every asset moved the price as
+     * the whole national fleet, and the 224 heat pumps of ISIE raised the price the EVs saw to ten times the day-ahead.
+     */
+    private record FleetPowers(double heatPumps_kW, double evs_kW, double v2gEVs_kW, double batteries_kW) {}
+
+    private FleetPowers fleetPowers;
+
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
     }
@@ -208,6 +249,37 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     }
 
     /**
+     * V2G never discharges an EV below this share of its battery. The share the owner keeps for an unplanned trip;
+     * the ISIE ESDL states it per charge point, and the loader sets it here when all charge points agree.
+     */
+    public void setV2GMinimumStateOfCharge_fr(double minimumStateOfCharge_fr) {
+        if (minimumStateOfCharge_fr < 0 || minimumStateOfCharge_fr >= 1) {
+            throw new IllegalArgumentException(
+                    "The V2G minimum state of charge must be at least 0 and below 1, got " + minimumStateOfCharge_fr
+            );
+        }
+        this.V2G_MINIMUM_SOC_FR = minimumStateOfCharge_fr;
+    }
+
+    public double getV2GMinimumStateOfCharge_fr() {
+        return this.V2G_MINIMUM_SOC_FR;
+    }
+
+    /**
+     * Also handed to every J_HeatingManagementISIE, so a house without a plan heats with the same switch.
+     */
+    public void setHybridHeatPumpCOPSwitch(double COPSwitch_r) {
+        if (!(COPSwitch_r > 0)) {
+            throw new IllegalArgumentException("The COP switch of hybrid heat pumps must be above 0, got " + COPSwitch_r);
+        }
+        this.HYBRID_HEATPUMP_COP_SWITCH_R = COPSwitch_r;
+    }
+
+    public double getHybridHeatPumpCOPSwitch_r() {
+        return this.HYBRID_HEATPUMP_COP_SWITCH_R;
+    }
+
+    /**
      * Makes the schedule at the start of the simulation and every day one timestep before midnight, and executes it.
      * Before the first schedule the assets have no defined behaviour; the external setpoint asset managements operate
      * them in that first timestep (with powerFraction 0 by default).
@@ -215,6 +287,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
         this.checkDepartures(timeVariables);
         this.checkFloors(timeVariables);
+        this.checkHeatingSetpoints();
 
         double timeAtStartForecast_h;
         if (timeVariables.getT_h() == 0.0) {
@@ -249,6 +322,35 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 if (gc.f_getBatteryManagement() instanceof J_BatteryManagementExternalSetpoint batteryManagement) {
                     double[] batteryProfile_kW = batteryProfilesMap.get(gc.p_gridConnectionID);
                     batteryManagement.setChargeSetpoint_kW(batteryProfile_kW[timeStepOfToday]);
+                }
+            }
+
+            // Heat pumps
+            if (gc.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement) {
+                heatingManagement.setHybridCOPSwitch_r(this.HYBRID_HEATPUMP_COP_SWITCH_R);
+                double[] spaceHeatingHeat_kW = this.spaceHeatingHeatProfilesMap.get(gc.p_gridConnectionID);
+                if (heatingManagement.isPlannedByAggregator() && spaceHeatingHeat_kW != null) {
+                    double[] hotWaterHeat_kW = this.hotWaterHeatProfilesMap.get(gc.p_gridConnectionID);
+                    heatingManagement.setHeatSetpoints_kW(
+                            hotWaterHeat_kW[timeStepOfToday],
+                            spaceHeatingHeat_kW[timeStepOfToday]
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * Counts every timestep a house that followed a plan had to change a setpoint to keep a chain from running below
+     * empty or overflowing. The plan and the house use the same model, so a change means the house drifted from it.
+     */
+    private void checkHeatingSetpoints() {
+        for (GridConnection gridConnection : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement
+                    && heatingManagement.isLastTimeStepPlanned()) {
+                this.heatingTimeStepsChecked++;
+                if (heatingManagement.getSetpointsChangedInLastTimeStep() > 0) {
+                    this.heatingTimeStepsWithChangedSetpoints++;
                 }
             }
         }
@@ -334,6 +436,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     private void createFlexAssetSchedules(double timeAtStartForecast_h) {
         double[] dailyPriceCurve_eurpMWh = this.getDailyPriceCurve(timeAtStartForecast_h);
+        this.fleetPowers = this.measureFleetPowers();
 
         // Start with the load of the fixed assets and of the gridconnections the aggregator does not manage
         Map<String, double[]> gridConnectionLoads_kW = new HashMap<>();
@@ -349,8 +452,256 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
         EnergyPosition energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, gridConnectionLoads_kW);
 
+        // Heat pumps first: their windows are the shortest, a few hours of buffer, and their demand cannot move to
+        // another day.
+        energyPosition = this.createHeatPumpSchedules(timeAtStartForecast_h, gcList, energyPosition);
         energyPosition = this.createEVSchedules(timeAtStartForecast_h, gcList, energyPosition);
         energyPosition = this.createBatterySchedules(timeAtStartForecast_h, gcList, energyPosition);
+    }
+
+    private EnergyPosition createHeatPumpSchedules(
+            double timeAtStartForecast_h,
+            List<GridConnection> gcList,
+            EnergyPosition energyPosition
+    ) {
+        for (GridConnection gridConnection : gcList) {
+            if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement
+                    && heatingManagement.isPlannedByAggregator()) {
+                energyPosition = this.createGridConnectionHeatPumpSchedule(
+                        timeAtStartForecast_h,
+                        gridConnection,
+                        heatingManagement,
+                        energyPosition
+                );
+            }
+        }
+        return energyPosition;
+    }
+
+    private EnergyPosition createGridConnectionHeatPumpSchedule(
+            double timeAtStartForecast_h,
+            GridConnection gridConnection,
+            J_HeatingManagementISIE heatingManagement,
+            EnergyPosition energyPosition
+    ) {
+        J_VirtualHeatPump virtualHeatPump = this.createVirtualHeatPump(timeAtStartForecast_h, heatingManagement);
+        double[] totalLoad_kW = energyPosition.load_kW();
+        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
+                * this.NATIONAL_HEATPUMP_POWER_GW
+                / this.fleetPowers.heatPumps_kW();
+        double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gridConnection);
+        J_VirtualMarket market = this.createMarket(
+                energyPosition.marketPriceCurve_eurpMWh(),
+                marketFeedback_eurpMWhpkW,
+                gridConnectionLoad_kW
+        );
+
+        double[] heatPumpProfile_kW = J_HeatPumpScheduler.scheduleWrapper(
+                totalLoad_kW,
+                virtualHeatPump,
+                market,
+                this.timeParameters.getTimeStep_h()
+        );
+        addProfile(totalLoad_kW, heatPumpProfile_kW);
+        addProfile(gridConnectionLoad_kW, heatPumpProfile_kW);
+        this.storeHeatPumpPlan(gridConnection, heatingManagement, virtualHeatPump);
+        this.countUnmetHeat(gridConnection, virtualHeatPump, timeAtStartForecast_h);
+
+        double[] dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(heatPumpProfile_kW);
+        return new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
+    }
+
+    /**
+     * The heat pump of a house with its chains: the hot water chain first, when the house has a hot water buffer,
+     * then the space heating chain. The hot water of a hybrid never enters the plan: its gas burner heats it in the
+     * timestep it is drawn.
+     */
+    private J_VirtualHeatPump createVirtualHeatPump(
+            double timeAtStartForecast_h,
+            J_HeatingManagementISIE heatingManagement
+    ) {
+        heatingManagement.setHybridCOPSwitch_r(this.HYBRID_HEATPUMP_COP_SWITCH_R);
+        J_EAConversionHeatPump heatPump = heatingManagement.getHeatPump();
+        // Today and the next day, for the end of day floor.
+        double[] COP_r = this.forecastCOP_r(timeAtStartForecast_h, heatPump, 2 * this.TIMESTEPS_IN_FORECAST);
+        double[] maxHeat_kW = new double[COP_r.length];
+        for (int i = 0; i < COP_r.length; i++) {
+            maxHeat_kW[i] = heatingManagement.heatPumpMayRun(COP_r[i]) ? heatPump.getInputCapacity_kW() * COP_r[i] : 0;
+        }
+        double[] nextDayMaxHeat_kW = Arrays.copyOfRange(maxHeat_kW, this.TIMESTEPS_IN_FORECAST, maxHeat_kW.length);
+
+        List<J_VirtualHeatChain> chains = new ArrayList<>();
+        if (heatingManagement.getHotWaterBuffer() != null) {
+            chains.add(this.createHotWaterChain(timeAtStartForecast_h, heatingManagement, nextDayMaxHeat_kW));
+        }
+        chains.add(this.createSpaceHeatingChain(timeAtStartForecast_h, heatingManagement, nextDayMaxHeat_kW));
+        return new J_VirtualHeatPump(
+                Arrays.copyOf(maxHeat_kW, this.TIMESTEPS_IN_FORECAST),
+                Arrays.copyOf(COP_r, this.TIMESTEPS_IN_FORECAST),
+                heatPump.getInputCapacity_kW() / this.POWERSTEPS_NR,
+                chains
+        );
+    }
+
+    /**
+     * The COP J_EAConversionHeatPump will have, from the forecast ambient temperature. A heat pump on another source
+     * keeps the COP it has now.
+     */
+    private double[] forecastCOP_r(double timeAtStartForecast_h, J_EAConversionHeatPump heatPump, int timeSteps) {
+        double[] COP_r = new double[timeSteps];
+        J_ProfilePointer ambientTemperatures = this.energyCoop.energyModel.pp_ambientTemperature_degC;
+        if (heatPump.getAmbientTempType() != OL_AmbientTempType.AMBIENT_AIR
+                && heatPump.getAmbientTempType() != OL_AmbientTempType.FIXED
+                && this.assetsOutsideTheForecastWarnedAbout.add("a heat pump on " + heatPump.getAmbientTempType())) {
+            traceln(
+                    "Warning! The ISIE aggregator plans a heat pump on %s with the COP it has now",
+                    heatPump.getAmbientTempType()
+            );
+        }
+        for (int i = 0; i < timeSteps; i++) {
+            double time_h = timeAtStartForecast_h + i * this.timeParameters.getTimeStep_h();
+            COP_r[i] = heatPump.getAmbientTempType() == OL_AmbientTempType.AMBIENT_AIR
+                    ? heatPump.calculateCOP(heatPump.getOutputTemperature_degC(), ambientTemperatures.getValue(time_h))
+                    : heatPump.getCOP();
+        }
+        return COP_r;
+    }
+
+    private J_VirtualHeatChain createHotWaterChain(
+            double timeAtStartForecast_h,
+            J_HeatingManagementISIE heatingManagement,
+            double[] nextDayMaxHeat_kW
+    ) {
+        J_EAStorageHeat buffer = heatingManagement.getHotWaterBuffer();
+        double storageCapacity_kWh = buffer.getStorageCapacity_kWh();
+        J_VirtualHeatChain chain = new J_VirtualHeatChain(
+                storageCapacity_kWh,
+                storageCapacity_kWh,
+                Double.POSITIVE_INFINITY,
+                heatingManagement.getHotWaterContent_kWh(),
+                this.forecastDraw_kW(heatingManagement.getHotWaterDemand(), timeAtStartForecast_h)
+        );
+        chain.setMaxNetCharge_kW(buffer.getCapacityHeat_kW());
+        chain.setEndOfDayFloor_kWh(this.getEndOfDayFloor_kWh(
+                heatingManagement.getHotWaterDemand(),
+                timeAtStartForecast_h,
+                nextDayMaxHeat_kW,
+                storageCapacity_kWh
+        ));
+        return chain;
+    }
+
+    /**
+     * A hybrid's gas burner covers what the plan cannot place and what its heat pump cannot make the next day, so its
+     * end of day floor holds only the draws until the next day's first cheap slot. A floor the plan cannot place is
+     * dropped, not left to the gas burner.
+     */
+    private J_VirtualHeatChain createSpaceHeatingChain(
+            double timeAtStartForecast_h,
+            J_HeatingManagementISIE heatingManagement,
+            double[] nextDayMaxHeat_kW
+    ) {
+        double bufferCapacity_kWh = heatingManagement.getSpaceHeatingBuffer().getStorageCapacity_kWh();
+        double storageCapacity_kWh = bufferCapacity_kWh + heatingManagement.getHeatBatteryCapacity_kWh();
+        J_VirtualHeatChain chain = new J_VirtualHeatChain(
+                storageCapacity_kWh,
+                bufferCapacity_kWh,
+                heatingManagement.getHeatBatteryTimeConstant_h(),
+                heatingManagement.getSpaceHeatingBufferContent_kWh() + heatingManagement.getHeatBatteryContent_kWh(),
+                this.forecastDraw_kW(heatingManagement.getSpaceHeatingDemand(), timeAtStartForecast_h)
+        );
+        chain.setMaxNetCharge_kW(min(
+                heatingManagement.getSpaceHeatingBuffer().getCapacityHeat_kW(),
+                heatingManagement.getHeatBattery().getCapacityHeat_kW()
+        ));
+        double[] floorMaxHeat_kW = nextDayMaxHeat_kW;
+        if (heatingManagement.isHybrid()) {
+            chain.setBackupCoversShortfall(true);
+            floorMaxHeat_kW = new double[nextDayMaxHeat_kW.length];
+            Arrays.fill(floorMaxHeat_kW, Double.POSITIVE_INFINITY);
+        }
+        chain.setEndOfDayFloor_kWh(this.getEndOfDayFloor_kWh(
+                heatingManagement.getSpaceHeatingDemand(),
+                timeAtStartForecast_h,
+                floorMaxHeat_kW,
+                storageCapacity_kWh
+        ));
+        return chain;
+    }
+
+    /**
+     * Counted against the whole heat pump, as if the other chain did not need it; a floor above the capacity of the
+     * chain is the most the chain can hold. Until END_OF_DAY_FLOOR_COVERS_UNTIL_H both chains hold their own draws, so
+     * there the heat pump is not shared.
+     */
+    private double getEndOfDayFloor_kWh(
+            J_EAProfile demand,
+            double timeAtStartForecast_h,
+            double[] nextDayMaxHeat_kW,
+            double storageCapacity_kWh
+    ) {
+        double[] nextDayDraw_kW = this.forecastDraw_kW(demand, timeAtStartForecast_h + this.FORECAST_TIME_H);
+        double floor_kWh = J_HeatPumpScheduler.calculateEndOfDayFloor_kWh(
+                nextDayDraw_kW,
+                nextDayMaxHeat_kW,
+                roundToInt(this.END_OF_DAY_FLOOR_COVERS_UNTIL_H / this.timeParameters.getTimeStep_h()),
+                this.timeParameters.getTimeStep_h()
+        );
+        return min(floor_kWh, storageCapacity_kWh);
+    }
+
+    private double[] forecastDraw_kW(J_EAProfile demand, double timeAtStartForecast_h) {
+        if (demand == null) {
+            return new double[this.TIMESTEPS_IN_FORECAST];
+        }
+        return demand.getForecast_kW(timeAtStartForecast_h, timeAtStartForecast_h + this.FORECAST_TIME_H);
+    }
+
+    private void storeHeatPumpPlan(
+            GridConnection gridConnection,
+            J_HeatingManagementISIE heatingManagement,
+            J_VirtualHeatPump virtualHeatPump
+    ) {
+        int spaceHeatingChainIndex = virtualHeatPump.chains.size() - 1;
+        double[] hotWaterHeat_kW = heatingManagement.getHotWaterBuffer() == null
+                ? new double[this.TIMESTEPS_IN_FORECAST]
+                : virtualHeatPump.plannedHeat_kW[0];
+        this.hotWaterHeatProfilesMap.put(gridConnection.p_gridConnectionID, hotWaterHeat_kW);
+        this.spaceHeatingHeatProfilesMap.put(
+                gridConnection.p_gridConnectionID,
+                getSpaceHeatingSetpoints_kW(virtualHeatPump, spaceHeatingChainIndex)
+        );
+    }
+
+    /**
+     * The setpoint is all heat into the chain: the heat pump's share and, for a hybrid, what the plan leaves to the gas
+     * burner. Without the gas burner's share the safety rule of the house would raise the setpoint every timestep the
+     * plan relies on it.
+     */
+    private static double[] getSpaceHeatingSetpoints_kW(J_VirtualHeatPump virtualHeatPump, int spaceHeatingChainIndex) {
+        double[] setpoints_kW = virtualHeatPump.plannedHeat_kW[spaceHeatingChainIndex].clone();
+        addProfile(setpoints_kW, virtualHeatPump.chains.get(spaceHeatingChainIndex).backupHeat_kW);
+        return setpoints_kW;
+    }
+
+    /**
+     * Heat a full heat pump house lacks in its plan, as the departures below target are counted for EVs. A hybrid
+     * has none: its gas burner covers it.
+     */
+    private void countUnmetHeat(GridConnection gridConnection, J_VirtualHeatPump virtualHeatPump, double timeAtStartForecast_h) {
+        double unmetHeat_kWh = 0;
+        for (J_VirtualHeatChain chain : virtualHeatPump.chains) {
+            unmetHeat_kWh += chain.unmetHeat_kWh;
+        }
+        if (unmetHeat_kWh > this.UNMET_HEAT_TOLERANCE_KWH) {
+            this.plannedUnmetHeat_kWh += unmetHeat_kWh;
+            traceln(
+                    "The heat pump of grid connection %s cannot cover %s kWh of heat in the plan from hour %s",
+                    gridConnection.p_gridConnectionID,
+                    roundToDecimal(unmetHeat_kWh, 2),
+                    timeAtStartForecast_h
+            );
+        }
     }
 
     private EnergyPosition createEVSchedules(
@@ -441,7 +792,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     // An EV that cannot reach the minimum still charges normally, so it only loses V2G. Warned once for all EVs.
     private boolean canDischargeAtMinimumPower(GridConnection gc, J_EAEV ev) {
-        if (ev.getVehicleChargingCapacity_kW() >= this.getMinimumDischargePower_kW(ev)) {
+        if (this.reachesMinimumDischargePower(ev)) {
             return true;
         }
         if (!this.evBelowMinimumDischargePowerWarnedAbout) {
@@ -454,6 +805,57 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             );
         }
         return false;
+    }
+
+    private boolean reachesMinimumDischargePower(J_EAEV ev) {
+        return ev.getVehicleChargingCapacity_kW() >= this.getMinimumDischargePower_kW(ev);
+    }
+
+    private FleetPowers measureFleetPowers() {
+        double heatPumps_kW = 0;
+        double evs_kW = 0;
+        double v2gEVs_kW = 0;
+        double batteries_kW = 0;
+        for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            heatPumps_kW += plannedHeatPumpPower_kW(gc);
+            evs_kW += plannedEVPower_kW(gc);
+            v2gEVs_kW += this.plannedV2GPower_kW(gc);
+            batteries_kW += plannedBatteryPower_kW(gc);
+        }
+        return new FleetPowers(heatPumps_kW, evs_kW, v2gEVs_kW, batteries_kW);
+    }
+
+    private static double plannedHeatPumpPower_kW(GridConnection gc) {
+        if (gc.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement
+                && heatingManagement.isPlannedByAggregator()) {
+            return heatingManagement.getHeatPump().getInputCapacity_kW();
+        }
+        return 0;
+    }
+
+    private static double plannedEVPower_kW(GridConnection gc) {
+        if (gc.c_electricVehicles.size() > 0 && gc.f_getChargingManagement() instanceof J_ChargingManagementExternalSetpoint) {
+            return gc.c_electricVehicles.get(0).getVehicleChargingCapacity_kW();
+        }
+        return 0;
+    }
+
+    private double plannedV2GPower_kW(GridConnection gc) {
+        if (plannedEVPower_kW(gc) == 0) {
+            return 0;
+        }
+        J_EAEV ev = gc.c_electricVehicles.get(0);
+        if (isV2GActive(gc, ev) && this.reachesMinimumDischargePower(ev)) {
+            return ev.getVehicleChargingCapacity_kW();
+        }
+        return 0;
+    }
+
+    private static double plannedBatteryPower_kW(GridConnection gc) {
+        if (gc.p_batteryAsset != null && gc.f_getBatteryManagement() instanceof J_BatteryManagementExternalSetpoint) {
+            return gc.p_batteryAsset.getCapacityElectric_kW();
+        }
+        return 0;
     }
 
     // Scaled, because the maximum power of an EV is too: a scaled EV stands for that many EVs at their minimum.
@@ -494,6 +896,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     /**
      * For every stay at home, the energy its requirement asks on top of what is in the battery by then, charged in
      * the cheapest of the stay's timesteps. A requirement that does not fit in its timesteps is capped.
+     * The requirement and its cap are energy in the battery; the flex asset is scheduled in grid energy, which is
+     * more by the charging losses.
      *
      * @return the energy position and the charging profile
      */
@@ -507,9 +911,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     ) {
         double timeStep_h = this.timeParameters.getTimeStep_h();
         double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+        double chargingEfficiency_r = ev.getChargingEfficiency_r();
         double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
                 * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
-                / maxPower_kW;
+                / this.fleetPowers.evs_kW();
         double[] totalLoad_kW = energyPosition.load_kW();
         double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
         double[] obligationProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
@@ -522,13 +927,15 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     stateOfChargeWithoutCharging_kWh,
                     obligationProfile_kW,
                     ev.getStorageCapacity_kWh(),
-                    timeStep_h
+                    timeStep_h,
+                    chargingEfficiency_r
             )[requiredTimeStep];
-            double maxWork_kWh = countTrue(allowedOperatingTimes) * maxPower_kW * timeStep_h;
+            double maxWork_kWh = countTrue(allowedOperatingTimes) * maxPower_kW * chargingEfficiency_r * timeStep_h;
             double work_kWh = min(max(0, requiredSOC_kWh[requiredTimeStep] - stateOfChargeAfterEarlierStays_kWh), maxWork_kWh);
             if (work_kWh == 0) {
                 continue;
             }
+            double gridWork_kWh = work_kWh / chargingEfficiency_r;
 
             J_VirtualFlexAsset stayEV = new J_VirtualFlexAsset(
                     maxPower_kW,
@@ -543,7 +950,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
                     totalLoad_kW,
                     stayEV,
-                    work_kWh,
+                    gridWork_kWh,
                     market,
                     timeStep_h
             );
@@ -576,7 +983,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 stateOfChargeWithoutCharging_kWh,
                 obligationProfile_kW,
                 ev.getStorageCapacity_kWh(),
-                this.timeParameters.getTimeStep_h()
+                this.timeParameters.getTimeStep_h(),
+                ev.getChargingEfficiency_r()
         );
         J_VirtualBattery virtualEV = this.createVirtualEV(
                 timeline,
@@ -588,7 +996,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         double[] totalLoad_kW = energyPosition.load_kW();
         double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
                 * this.NATIONAL_V2G_POWER_GW
-                / ev.getVehicleChargingCapacity_kW();
+                / this.fleetPowers.v2gEVs_kW();
         J_VirtualMarket market = this.createMarket(
                 energyPosition.marketPriceCurve_eurpMWh(),
                 marketFeedback_eurpMWhpkW,
@@ -671,20 +1079,25 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     }
 
     /**
-     * Lossless, as in J_EAEV: what is charged in a timestep is in the battery at its end and from then on. Also as in
-     * J_EAEV, what does not fit in the battery is not charged. A plan can ask for that because the last bit of work
-     * opens a timestep at the minimum power; counting it would have later stays and V2G use energy that never arrived.
+     * As in J_EAEV: what is charged in a timestep is in the battery at its end and from then on, after the charging
+     * losses. Also as in J_EAEV, what does not fit in the battery is not charged. A plan can ask for that because the
+     * last bit of work opens a timestep at the minimum power; counting it would have later stays and V2G use energy
+     * that never arrived.
+     *
+     * @param chargingProfile_kW   grid side, as planned
+     * @param chargingEfficiency_r the share of the grid energy that ends up in the battery
      */
     static double[] addCharging(
             double[] stateOfCharge_kWh,
             double[] chargingProfile_kW,
             double storageCapacity_kWh,
-            double timeStep_h
+            double timeStep_h,
+            double chargingEfficiency_r
     ) {
         double[] stateOfChargeWithCharging_kWh = stateOfCharge_kWh.clone();
         double charged_kWh = 0;
         for (int i = 0; i < stateOfChargeWithCharging_kWh.length; i++) {
-            charged_kWh += chargingProfile_kW[i] * timeStep_h;
+            charged_kWh += chargingProfile_kW[i] * chargingEfficiency_r * timeStep_h;
             charged_kWh -= max(0, stateOfCharge_kWh[i] + charged_kWh - storageCapacity_kWh);
             stateOfChargeWithCharging_kWh[i] += charged_kWh;
         }
@@ -692,8 +1105,12 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     }
 
     /**
-     * The EV as J_BatteryScheduler sees it in the opportunity pass: lossless, as fast in both directions, holding
-     * the obligation as its profile and state of charge, and bounded by the V2G floor and the battery.
+     * The EV as J_BatteryScheduler sees it in the opportunity pass: with the EV's losses, as fast in both directions,
+     * holding the obligation as its profile and state of charge, and bounded by the V2G floor and the battery.
+     * The profile is grid side and the state of charge battery side, as the scheduler's own steps are: it charges
+     * eta * power and discharges power / eta. addCharging has put the obligation in the state of charge the same way.
+     * Where the scheduler discharges in a timestep the obligation charges in, it counts the reduction as
+     * discharging, power / eta, while the EV only charges eta * power less; the EV then ends fuller than planned.
      */
     private J_VirtualBattery createVirtualEV(
             J_EVTimeline timeline,
@@ -711,8 +1128,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 maxPower_kW / this.POWERSTEPS_NR,
                 storageCapacity_kWh,
                 ev.getCurrentSOC_kWh() / storageCapacity_kWh,
-                1.0,
-                1.0,
+                ev.getChargingEfficiency_r(),
+                ev.getDischargingEfficiency_r(),
                 this.timeParameters.getTimeStep_h(),
                 this.FORECAST_TIME_H,
                 pluggedIn
@@ -824,7 +1241,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         );
 
         double marketFeedback_eurpMWhpkW =
-                this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / maxPower_kW;
+                this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / this.fleetPowers.batteries_kW();
         double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
         J_VirtualMarket market =
                 this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
@@ -1019,6 +1436,9 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     }
 
     private double[] estimateGridConnectionHeatingLoad_kW(double timeAtStartForecast_h, GridConnection gc) {
+        if (gc.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement) {
+            return this.estimateHeatingLoadWithoutPlan_kW(timeAtStartForecast_h, heatingManagement);
+        }
         double[] loadProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
 
         // A GC that does not heat with electricity gets a profile of zeros
@@ -1076,6 +1496,23 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         }
 
         return loadProfile_kW;
+    }
+
+    /**
+     * A planned house is left out here: createHeatPumpSchedules adds its plan to the load. A house without a plan heats
+     * just in time by the safety rule of its heating management, which is forecast on the chains a plan would use.
+     */
+    private double[] estimateHeatingLoadWithoutPlan_kW(
+            double timeAtStartForecast_h,
+            J_HeatingManagementISIE heatingManagement
+    ) {
+        if (heatingManagement.isPlannedByAggregator()) {
+            return new double[this.TIMESTEPS_IN_FORECAST];
+        }
+        return J_HeatPumpScheduler.scheduleJustInTime(
+                this.createVirtualHeatPump(timeAtStartForecast_h, heatingManagement),
+                this.timeParameters.getTimeStep_h()
+        );
     }
 
     private double[] getBuildingHeatDemandProfile(
@@ -1216,16 +1653,20 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             if (pluggedIn[i]) {
                 double stateOfCharge_kWh = stateOfChargeWithoutCharging_kWh[i] + charged_kWh;
                 evLoad_kW[i] = this.getSimpleChargingPower_kW(ev, stateOfCharge_kWh);
-                charged_kWh += evLoad_kW[i] * this.timeParameters.getTimeStep_h();
+                charged_kWh += evLoad_kW[i] * ev.getChargingEfficiency_r() * this.timeParameters.getTimeStep_h();
             }
         }
         return evLoad_kW;
     }
 
-    // Full power, or what fills the battery in this timestep; scaled, as J_EAEV charges.
+    /**
+     * Full power, or what fills the battery in this timestep; scaled, as J_EAEV charges. The room is energy in the
+     * battery, the power grid side, so filling the room takes more by the charging losses.
+     */
     private double getSimpleChargingPower_kW(J_EAEV ev, double stateOfCharge_kWh) {
         double room_kWh = ev.getStorageCapacity_kWh() - stateOfCharge_kWh;
-        return max(0, min(ev.getVehicleChargingCapacity_kW(), room_kWh / this.timeParameters.getTimeStep_h()));
+        double powerToFill_kW = room_kWh / ev.getChargingEfficiency_r() / this.timeParameters.getTimeStep_h();
+        return max(0, min(ev.getVehicleChargingCapacity_kW(), powerToFill_kW));
     }
 
     /**
@@ -1260,6 +1701,16 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         departuresBelowTargetStored = departuresBelowTarget;
         timeStepsCheckedAgainstFloorStored = timeStepsCheckedAgainstFloor;
         timeStepsBelowFloorStored = timeStepsBelowFloor;
+        hotWaterHeatProfilesMapStored = hotWaterHeatProfilesMap;
+        spaceHeatingHeatProfilesMapStored = spaceHeatingHeatProfilesMap;
+        plannedUnmetHeatStored_kWh = plannedUnmetHeat_kWh;
+        heatingTimeStepsCheckedStored = heatingTimeStepsChecked;
+        heatingTimeStepsWithChangedSetpointsStored = heatingTimeStepsWithChangedSetpoints;
+        hotWaterHeatProfilesMap = new HashMap<>();
+        spaceHeatingHeatProfilesMap = new HashMap<>();
+        plannedUnmetHeat_kWh = 0;
+        heatingTimeStepsChecked = 0;
+        heatingTimeStepsWithChangedSetpoints = 0;
         // New objects rather than clear() or a reseed: the stored ones must keep the live state. Every rapid run
         // shuffles from the seed, so running it twice gives the same result.
         scheduleRandom = new Random(SCHEDULE_SEED);
@@ -1289,6 +1740,38 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         lastRapidRunTimeStepsBelowFloor = timeStepsBelowFloor;
         timeStepsCheckedAgainstFloor = timeStepsCheckedAgainstFloorStored;
         timeStepsBelowFloor = timeStepsBelowFloorStored;
+        hotWaterHeatProfilesMap = hotWaterHeatProfilesMapStored;
+        spaceHeatingHeatProfilesMap = spaceHeatingHeatProfilesMapStored;
+        lastRapidRunPlannedUnmetHeat_kWh = plannedUnmetHeat_kWh;
+        lastRapidRunHeatingTimeStepsChecked = heatingTimeStepsChecked;
+        lastRapidRunHeatingTimeStepsWithChangedSetpoints = heatingTimeStepsWithChangedSetpoints;
+        plannedUnmetHeat_kWh = plannedUnmetHeatStored_kWh;
+        heatingTimeStepsChecked = heatingTimeStepsCheckedStored;
+        heatingTimeStepsWithChangedSetpoints = heatingTimeStepsWithChangedSetpointsStored;
+    }
+
+    /**
+     * Setpoint minus temperature of the RC heat batteries, summed over the timesteps below the setpoint and over all
+     * member houses on J_HeatingManagementISIE.
+     */
+    public double getComfortDeficit_Kh() {
+        double comfortDeficit_Kh = 0;
+        for (GridConnection gridConnection : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement) {
+                comfortDeficit_Kh += heatingManagement.getComfortDeficit_Kh();
+            }
+        }
+        return comfortDeficit_Kh;
+    }
+
+    public double getLastRapidRunComfortDeficit_Kh() {
+        double comfortDeficit_Kh = 0;
+        for (GridConnection gridConnection : this.energyCoop.f_getAllChildMemberGridConnections()) {
+            if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement) {
+                comfortDeficit_Kh += heatingManagement.getLastRapidRunComfortDeficit_Kh();
+            }
+        }
+        return comfortDeficit_Kh;
     }
 
     @Override

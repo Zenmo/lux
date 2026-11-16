@@ -60,7 +60,8 @@ public class J_EVChargingRequirement {
 
     /**
      * A timestep needs what the next one needs, less what can be charged in that next one, plus a trip that starts
-     * there, and at least the target of a departure it belongs to.
+     * there, and at least the target of a departure it belongs to. All of it is energy in the battery, so what a
+     * timestep can charge counts after the charging losses.
      */
     private static double[] workOutBackwards(J_EVTimeline run, J_EVTimeline.Vehicle vehicle, double timeStep_h) {
         boolean[] chargeable = run.getChargeable();
@@ -72,8 +73,9 @@ public class J_EVChargingRequirement {
         }
         int last = required_kWh.length - 1;
         required_kWh[last] = limitToBattery(departureTarget_kWh[last], vehicle);
+        double chargeablePerTimeStep_kWh = vehicle.maxPower_kW() * vehicle.chargingEfficiency_r() * timeStep_h;
         for (int i = last - 1; i >= 0; i--) {
-            double chargeable_kWh = chargeable[i + 1] ? vehicle.maxPower_kW() * timeStep_h : 0;
+            double chargeable_kWh = chargeable[i + 1] ? chargeablePerTimeStep_kWh : 0;
             double carried_kWh = required_kWh[i + 1] - chargeable_kWh + tripEnergy_kWh[i + 1];
             required_kWh[i] = limitToBattery(Math.max(departureTarget_kWh[i], carried_kWh), vehicle);
         }

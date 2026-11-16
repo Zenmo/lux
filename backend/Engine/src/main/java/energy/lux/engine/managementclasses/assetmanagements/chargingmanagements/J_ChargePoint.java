@@ -84,15 +84,19 @@ public class J_ChargePoint implements I_ChargePointRegistration {
         }
     }
 
+    /**
+     * The last moment full power still fills the remaining need before the next trip. The need is energy in the
+     * battery, so full power counts after the charging losses.
+     */
     public double getChargeDeadline_h(I_ChargingRequest chargingRequest) {
-        //
         double chargeNeedForNextTrip_kWh = chargingRequest.getRemainingChargeDemand_kWh();
         // Margin to be ready with charging before start of next trip
         double chargeTimeMargin_h = 0.25;
         double nextTripStartTime_h = chargingRequest.getLeaveTime_h();
-        double chargeDeadline_h = nextTripStartTime_h - (chargeNeedForNextTrip_kWh / this.getMaxChargingCapacity_kW(
-                chargingRequest
-        )) - chargeTimeMargin_h;
+        double maxBatteryChargePower_kW =
+                this.getMaxChargingCapacity_kW(chargingRequest) * chargingRequest.getChargingEfficiency_r();
+        double chargeDeadline_h =
+                nextTripStartTime_h - (chargeNeedForNextTrip_kWh / maxBatteryChargePower_kW) - chargeTimeMargin_h;
         return chargeDeadline_h;
     }
 

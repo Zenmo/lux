@@ -9,6 +9,7 @@ import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementISIE;
 import energy.lux.engine.optionlists.*;
 import java.util.*;
 
@@ -89,7 +90,7 @@ public class J_AssetsMetaData {
         for (GridConnection GC : gcList) {
             if (GC.v_isActive) {
                 for (J_EA ea : GC.c_energyAssets) {
-                    if (ea.getEAType() != null) {
+                    if (ea.getEAType() != null && !isHeatBatteryOfISIEHouse(GC, ea)) {
                         double capacityEA_kW = map_activeAssetsCapacity_kW.get(ea.getEAType()) != null
                                 ? map_activeAssetsCapacity_kW.get(ea.getEAType())
                                 : 0;
@@ -167,6 +168,15 @@ public class J_AssetsMetaData {
                 }
             }
         }
+    }
+
+    /**
+     * The RC heat battery of an ISIE house is a J_EAStorageHeat that stands for the heat the building itself holds
+     * above its setpoint. Nobody installs or pays for it, so it is not counted as heat storage or in the CAPEX.
+     */
+    private static boolean isHeatBatteryOfISIEHouse(GridConnection gridConnection, J_EA energyAsset) {
+        return gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementISIE heatingManagement
+                && heatingManagement.getHeatBattery() == energyAsset;
     }
 
     public Set<OL_EnergyAssetType> getActiveAssets() {
