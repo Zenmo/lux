@@ -120,6 +120,25 @@ public class J_HeatingManagementISIETest {
         assertTrue(getLoss_kW(management.getHeatBattery()) < 0);
     }
 
+    /**
+     * The space heating buffer holds 1.25e-10 kWh less than one timestep of draw, so 5e-10 kW is short: a power
+     * fraction of the 9 kW heat pump that J_EAConversion counts as zero. The house covers it instead of the heat pump
+     * being asked for heat it does not make.
+     */
+    @Test
+    void heatTooSmallForTheHeatPumpComesFromTheHouse() {
+        J_HeatingManagementISIE management = this.createHeatPumpHouse(0, 4);
+        double bufferLeft_kWh = 1 - 1.25e-10;
+        J_EAStorageHeat buffer = management.getSpaceHeatingBuffer();
+        buffer.f_updateAllFlows(-(4 - bufferLeft_kWh) / timeStep_h / buffer.getCapacityHeat_kW(), this.timeVariables);
+
+        this.runTimeStep(management, 0);
+
+        assertEquals(0, management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-12);
+        assertEquals(0, this.house.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT), 1e-12);
+        assertTrue(management.getHeatBatteryContent_kWh() < 0);
+    }
+
     @Test
     void aHybridHeatsHotWaterAndSpaceHeatingBelowTheSwitchWithItsGasBurner() {
         J_HeatingManagementISIE management = this.createHybridHouse(2, 4);

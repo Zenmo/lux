@@ -12,6 +12,7 @@ import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.engine.utils.DoubleCompare;
 import java.util.Arrays;
 import java.util.List;
 import lombok.Getter;
@@ -305,10 +306,14 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
         double gasBurnerSpaceHeating_kW = Math.min(spaceHeatingHeat_kW - heatPumpHeat_kW, gasBurnerRoom_kW);
         double rest_kW = spaceHeatingHeat_kW - heatPumpHeat_kW - gasBurnerSpaceHeating_kW;
         heatPumpHeat_kW += Math.min(rest_kW, heatPumpCapacity_kW - heatPumpHeat_kW);
-        double gasBurnerHeat_kW = Math.min(
-                hotWaterDraw_kW + gasBurnerSpaceHeating_kW,
-                this.gasBurner.getOutputCapacity_kW()
+        heatPumpHeat_kW = heatConverterMakes_kW(this.heatPump, heatPumpHeat_kW);
+        double gasBurnerHeat_kW = heatConverterMakes_kW(
+                this.gasBurner,
+                Math.min(hotWaterDraw_kW + gasBurnerSpaceHeating_kW, this.gasBurner.getOutputCapacity_kW())
         );
+        if (gasBurnerHeat_kW == 0) {
+            gasBurnerSpaceHeating_kW = 0;
+        }
         this.operateHeatPump(heatPumpHeat_kW, timeVariables);
         this.gridConnection.f_updateFlexAssetFlows(
                 this.gasBurner,
@@ -345,6 +350,10 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
         }
         hotWaterHeat_kW = Math.min(hotWaterHeat_kW, maxHeat_kW);
         spaceHeatingHeat_kW = Math.min(spaceHeatingHeat_kW, maxHeat_kW - hotWaterHeat_kW);
+        if (heatConverterMakes_kW(this.heatPump, hotWaterHeat_kW + spaceHeatingHeat_kW) == 0) {
+            hotWaterHeat_kW = 0;
+            spaceHeatingHeat_kW = 0;
+        }
         this.operateHeatPump(hotWaterHeat_kW + spaceHeatingHeat_kW, timeVariables);
         this.gridConnection.f_updateFlexAssetFlows(
                 this.hotWaterBuffer,
@@ -367,6 +376,16 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
                     hotWaterHeat_kW
             );
         }
+    }
+
+    /**
+     * J_EAConversion makes nothing at a power fraction that DoubleCompare counts as zero, while GridConnection checks
+     * the heat balance in kW. Heat asked below that fraction, a few nW when a store is almost exactly empty, would go
+     * missing from the balance. It is not asked at all: the space heating chain covers it, as the RC heat battery may
+     * run below its setpoint.
+     */
+    private static double heatConverterMakes_kW(J_EAConversion converter, double heat_kW) {
+        return DoubleCompare.equalsZero(heat_kW / converter.getOutputCapacity_kW()) ? 0 : heat_kW;
     }
 
     private void operateHeatPump(double heat_kW, J_TimeVariables timeVariables) {
