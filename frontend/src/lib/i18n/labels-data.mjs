@@ -3917,10 +3917,6 @@ export const LABELS = {
         nl: "Kaartlaag",
         en: "Map layer",
     },
-    "map.legend.netTitle": {
-        nl: "Elektriciteitsnet",
-        en: "Electricity grid",
-    },
     "map.legend.mvCable": {
         nl: "MS-kabel",
         en: "MV cable",
