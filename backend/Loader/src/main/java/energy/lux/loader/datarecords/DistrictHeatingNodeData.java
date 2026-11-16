@@ -17,8 +17,5 @@ public class DistrictHeatingNodeData {
 		double latitude;
 		double longitude;
 		String parent_node_id;
-		boolean is_capacity_available;
 		double capacity_kw;
-		String subscope;
-		String service_area_polygon;
 }
