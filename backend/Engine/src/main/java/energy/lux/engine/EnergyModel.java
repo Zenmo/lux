@@ -1203,6 +1203,11 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 GC.f_setActive(false, p_timeParameters, p_timeVariables);
             }
         }
+        for (GridConnection GC : DistrictHeatingSystems) {
+            if (!GC.v_isActive) {
+                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+            }
+        }
     }
 
     public void f_addProfile(J_ProfilePointer profile) {

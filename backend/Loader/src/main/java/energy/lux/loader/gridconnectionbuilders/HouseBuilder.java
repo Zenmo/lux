@@ -133,6 +133,7 @@ public class HouseBuilder {
             GCH.setLatLon(GCH.p_latitude, GCH.p_longitude);
 
             GCH.p_parentNodeElectricID = houseBuildingData.gridnode_id();
+            GCH.p_parentNodeHeatID = houseBuildingData.heatnode_id();
 
             COH.p_actorID = GCH.p_ownerID;
             COH.p_detailedCompany = false;

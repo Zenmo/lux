@@ -143,9 +143,7 @@ public class J_HeatingManagementDistrictHeating implements I_HeatingManagement {
         // Heat distribution to consumer losses
         currentHeatrequest_kW += sum(allLowerLVLConsumerGridConnections, lowerLVLGC -> lowerLVLGC.p_parentNodeHeat.p_heatLossFactorDistribution_kW);
         // Heat transport to heatnodes losses
-        List<GridNode> transportNodes = findAll(gc.p_parentNodeHeat.f_getLowerLVLConnectedGridNodes(), lowerLVLGN -> lowerLVLGN
-            .f_getConnectedGridNodes()
-            .size() > 0);
+        List<GridNode> transportNodes = findAll(gc.p_parentNodeHeat.f_getLowerLVLConnectedGridNodes(), lowerLVLGN -> lowerLVLGN.p_heatNodeType == OL_HeatNodeType.TRANSPORT);
         for (GridNode transportNode : transportNodes) {
             for (GridNode childHeatNode : transportNode.f_getConnectedGridNodes()) {
                 currentHeatrequest_kW += transportNode.f_calculateHeatNodeTransportLoss_kW(

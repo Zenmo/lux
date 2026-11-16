@@ -111,6 +111,7 @@ public class GridNode extends Agent {
     public String p_gridNodeID;
     public String p_parentNodeID;
     public OL_GridNodeType p_nodeType;
+    public OL_HeatNodeType p_heatNodeType;
     public OL_EnergyCarriers p_energyCarrier;
     public double p_capacity_kW;
     public J_EAStorageHeat p_transportBuffer;

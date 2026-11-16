@@ -11,6 +11,7 @@ import energy.lux.loader.gridconnectionbuilders.BackupGeneratorGCBuilder;
 import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
 import energy.lux.loader.gridconnectionbuilders.CustomGCBuilder;
+import energy.lux.loader.gridconnectionbuilders.DistrictHeatingStationBuilder;
 import energy.lux.loader.gridconnectionbuilders.ElectrolyserBuilder;
 import energy.lux.loader.gridconnectionbuilders.GCNeighbourhoodBuilder;
 import energy.lux.loader.gridconnectionbuilders.GenericCompanyBuilder;
@@ -94,6 +95,8 @@ public class Loader {
     @lombok.Builder.Default
     private final BackupGeneratorGCBuilder backupGeneratorGCBuilder = new BackupGeneratorGCBuilder();
     @lombok.Builder.Default
+    private final DistrictHeatingStationBuilder districtHeatingStationBuilder = new DistrictHeatingStationBuilder();
+    @lombok.Builder.Default
     private final ParkingSpaceBuilder parkingSpaceBuilder = new ParkingSpaceBuilder();    
     @lombok.Builder.Default
     private final ZormCompanyBuilder zormCompanyBuilder = new ZormCompanyBuilder();
@@ -150,6 +153,7 @@ public class Loader {
         electrolyserBuilder.f_createElectrolysers(SubScope.f_getElectrolysersInSubScope(db.c_electrolyser_data, GNIDsInScope, project), gisBuilder, energyModel);
         batteryBuilder.f_createBatteries(SubScope.f_getBatteriesInSubScope(db.c_battery_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder);
         backupGeneratorGCBuilder.f_createBackupGenerators(SubScope.f_getBackupGeneratorsInSubScope(db.c_backupGenerators, GNIDsInScope, project), gisBuilder, energyModel);
+        districtHeatingStationBuilder.f_createDistrictHeatingStations(SubScope.f_getDistrictHeatingStationsInSubScope(db.c_districtHeatingStation_data, GNIDsInScope, project), gisBuilder, avgc_data, energyModel);
         parkingSpaceBuilder.f_createParkingSpaces(SubScope.f_getParkingSpacesInSubScope(db.c_parkingSpace_data, GNIDsInScope, project), gisBuilder, energyModel);
 
         //Create companies (Also influence the 'remaining totals'). -> Order matters: Always first zorm, then generic.
