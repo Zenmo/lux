@@ -404,7 +404,23 @@
     const supplyAreaLevels = $derived(
         SUPPLY_AREA_LEVELS.filter((level) => presentNodeTypes.has(level)),
     )
-    const heatGridLevels = $derived(HEAT_GRID_LEVELS.filter((level) => presentNodeTypes.has(level)))
+    const heatGridAreas = $derived.by(() => {
+        const all = [...(assetData?.buildingsArray ?? []).map((building) => building.heatGridIds), ...(assetData?.gridConnectionsArray ?? []).map((connection) => connection.heatGridIds), ...(assetData?.gridNodesArray ?? []).map((node) => node.heatGridIds)]
+        const areas = new Map<HeatGridLevel, string[]>()
+        for (const level of HEAT_GRID_LEVELS) {
+            const key = level.toLowerCase() as Lowercase<HeatGridLevel>
+            const ids = new Set<string>()
+            for (const heatGridIds of all) {
+                const areaId = heatGridIds?.[key]
+                if (areaId) {
+                    ids.add(areaId)
+                }
+            }
+            areas.set(level, [...ids].sort((idA, idB) => idA.localeCompare(idB, "en", { numeric: true })))
+        }
+        return areas
+    })
+    const heatGridLevels = $derived(HEAT_GRID_LEVELS.filter((level) => (heatGridAreas.get(level) ?? []).length > 0))
     const overlayHasNodes = (id: MapOverlay) => {
         if (id === "GRID_NEIGHBOURS") {
             return presentNodeTypes.has("SUBMV")
@@ -888,7 +904,7 @@
         if (id === "HEAT_GRID") {
             const level = heatGridLevel
             const key = level.toLowerCase() as Lowercase<HeatGridLevel>
-            const areaIds = (geo?.gridNodesArray ?? []).filter((node) => node.type === level).map((node) => String(node.id)).sort((idA, idB) => idA.localeCompare(idB, "en", { numeric: true }))
+            const areaIds = heatGridAreas.get(level) ?? []
             const rankByArea = new Map<string, number>(areaIds.map((areaId, index) => [areaId, index + 1]))
             for (const rank of rankByArea.values()) {
                 ranksInUse.add(rank)
