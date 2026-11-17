@@ -240,8 +240,8 @@ public class GCNBHScenarioSetter {
         }
         final double finalTotalNbCars = totalNbCars;
 
-        all_EVCars.forEach(car -> car.setVehicleScaling((finalTotalNbCars * pct_electric / 100.0) / 5));
-        all_DieselCars.forEach(car -> car.setVehicleScaling((finalTotalNbCars * pct_fossilFuel / 100.0) / 5));
+        all_EVCars.forEach(car -> car.setVehicleScaling((finalTotalNbCars * pct_electric / 100.0) / all_EVCars.size()));
+        all_DieselCars.forEach(car -> car.setVehicleScaling((finalTotalNbCars * pct_fossilFuel / 100.0) / all_DieselCars.size()));
 
         //f_addV2GStorageCapacity(NBH);
     }
