@@ -324,6 +324,11 @@ data class PriceCurve(
     val stage: PriceCurveStage,
     /** One value per time step; null where no plan covered the time step. */
     val values_eurpMWh: Array<Double?> = emptyArray(),
+    /**
+     * The average of each day, only for the year: a whole year per time step is a dense band, so the year is
+     * drawn per day until it is zoomed in. Null for a day of which no time step was planned.
+     */
+    val daily_eurpMWh: Array<Double?> = emptyArray(),
 )
 
 /** ChartProfielen — per period, where it starts and the series it draws for each carrier selection. */

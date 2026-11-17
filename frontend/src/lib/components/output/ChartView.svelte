@@ -92,6 +92,7 @@
         longestAssetLifetime_yr,
         groupContractOption,
         pricesOption,
+        pricesDrawDaily,
         priceStageLabel,
         priceStageColorVar,
         seriesName,
@@ -534,6 +535,10 @@
     }
     // The year zooms through the time bar under it, like the year profiles; a week or day zooms on its own.
     const pricesYear = $derived(pricesWindow?.period.name === "YEAR")
+    const pricesDaily = $derived(
+        pricesWindow != null
+            && pricesDrawDaily(pricesWindow, pricesYear ? chartRange : xWindow),
+    )
     // The plot edges of the chart just above the time bar, so the handles line up with it.
     let barEdges = $state({ left: 90, right: 16 })
 
@@ -2581,6 +2586,9 @@
                         <p class="rc-empty__note">{t("results.prices.noData")}</p>
                     {:else}
                         <div class="rc-panelblock">
+                            <p class="rc-panel__h">
+                                {t(pricesDaily ? "rc.prof.dailyAverages" : "rc.tool.quarterHours")}
+                            </p>
                             <ChartPanel
                                 build={() => pricesOption(pricesWindow, pricesYear ? chartRange : xWindow)}
                                 height={chartH("prices")}
@@ -2600,12 +2608,12 @@
                             />
                         </div>
                         {#if pricesYear}
-                            <!-- The chart redraws a year per time step when a drag on the bar ends, not on every move. -->
+                            <!-- The chart redraws when a drag on the bar ends, not on every move: zoomed in to a month or
+                                 less it draws per time step. -->
                             <TimeBar
                                 hours={8760}
                                 range={yearRange}
-                                shadow={(pricesWindow.curves[0]?.values_eurpMWh ?? []).map((value) => value ?? 0)}
-                                shadowStep_h={pricesWindow.resolution_h}
+                                shadow={(pricesWindow.curves[0]?.daily_eurpMWh ?? []).map((value) => value ?? 0)}
                                 edges={barEdges}
                                 realtime={false}
                                 onrange={(r) => (chartRange = r)}

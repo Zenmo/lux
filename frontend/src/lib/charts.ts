@@ -2947,6 +2947,23 @@ export function priceStageColorVar(stage: PriceCurveStage["name"]): string {
     return PRICE_STAGE_COLOR[stage]
 }
 
+/** Up to this span the year is drawn per time step; wider, a year of quarter hours is a dense band. */
+const PRICES_PER_TIME_STEP_MAX_SPAN_H = 31 * 24
+
+/**
+ * Does the price chart draw daily averages? Only the year has them, and it draws them until it is zoomed in
+ * to a month or less.
+ */
+export function pricesDrawDaily(
+    window: PricesWindow,
+    range: { min: number; max: number } | null | undefined,
+): boolean {
+    return (
+        window.period.name === "YEAR"
+        && (!range || range.max - range.min > PRICES_PER_TIME_STEP_MAX_SPAN_H)
+    )
+}
+
 /**
  * The price curves of one window, one line per stage. The day-ahead price is dashed, so it reads apart from
  * the planned curves also where they lie on top of it. A day or time step the aggregator did not plan is a
@@ -2956,12 +2973,18 @@ export function pricesOption(
     window: PricesWindow,
     range?: { min: number; max: number } | null,
 ) {
+    const daily = pricesDrawDaily(window, range)
+    const resolution_h = daily ? HOURS_PER_DAY : window.resolution_h
     const axis: ProfileAxis = {
         start_h: window.start_h,
         hours: window.hours,
-        resolution_h: window.resolution_h,
+        resolution_h,
         year: window.period.name === "YEAR",
     }
+    const stamp = (hour: number): string =>
+        daily
+            ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
+            : timeStamp(hour)
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2977,7 +3000,7 @@ export function pricesOption(
                 }>,
             ) =>
                 [
-                    timeStamp(params[0]?.value?.[0] ?? 0),
+                    stamp(params[0]?.value?.[0] ?? 0),
                     ...params
                         .filter((point) => point.value?.[1] != null)
                         .map(
@@ -2999,9 +3022,9 @@ export function pricesOption(
             return {
                 name: priceStageLabel(curve.stage.name),
                 type: "line",
-                data: curve.values_eurpMWh.map(
+                data: (daily ? curve.daily_eurpMWh : curve.values_eurpMWh).map(
                     (value, i) =>
-                        [window.start_h + i * window.resolution_h, value ?? null] as [
+                        [window.start_h + i * resolution_h, value ?? null] as [
                             number,
                             number | null,
                         ],
