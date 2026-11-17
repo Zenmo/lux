@@ -142,7 +142,11 @@ public class GCNeighbourhoodDataAssembler {
 		//adding all of them put 2039 of the 14574 neighbourhoods over 100%.
 		row.put("householdnaturalgasburner_fr", "");
 		row.put("householdhybridheatpump_fr", CsvSource.format(fractionOfSum(r.number("elektrisch_hoog_gas"))));
-		row.put("householdelectricheatpump_fr", CsvSource.format(fractionOfSum(r.number("elektrisch_laag_gas"))));
+		//Fully electric = low gas use + no gas use at all. elektrisch_zonder_gas is the purely electric home (mostly an
+		//all-electric heat pump); older kerncijfers exports lack the column, so it only counts when the source has it.
+		row.put("householdelectricheatpump_fr", CsvSource.format(r.has("elektrisch_zonder_gas")
+				? fractionOfSum(r.number("elektrisch_laag_gas"), r.number("elektrisch_zonder_gas"))
+				: fractionOfSum(r.number("elektrisch_laag_gas"))));
 		row.put("householddistrictheating_fr", CsvSource.format(fractionOfSum(r.number("stadsverwarming_zonder_gas"), r.number("stadsverwarming_laag_gas"), r.number("stadsverwarming_hoog_gas"))));
 		//CBS Hoofdverwarmingsinstallaties does not split out low temperature, and covers households only.
 		row.put("householdlowtempdistrictheating_fr", "");
