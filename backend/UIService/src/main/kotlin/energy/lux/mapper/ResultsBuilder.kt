@@ -22,6 +22,8 @@ import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.charts.TotalsChart
 import energy.lux.uiservices.maplayers.CongestionLayer
 import energy.lux.uiservices.maplayers.ElectricityConsumptionLayer
+import energy.lux.uiservices.maplayers.GridImpactLayer
+import energy.lux.uiservices.maplayers.SelfConsumptionLayer
 
 private const val HOURS_PER_DAY = 24.0
 
@@ -369,6 +371,8 @@ class ResultsBuilder {
             export_MWh = connectionRapidRun?.let { finiteOrNull(it.totalEnergyExport_MWh) },
             peakDelivery_kW = connectionRapidRun?.let { finiteOrNull(it.peakDelivery_kW) },
             peakFeedin_kW = connectionRapidRun?.let { finiteOrNull(it.peakFeedin_kW) },
+            originalPeakDelivery_kW = gridConnection.v_originalRapidRunData?.let { finiteOrNull(it.peakDelivery_kW) },
+            originalPeakFeedin_kW = gridConnection.v_originalRapidRunData?.let { finiteOrNull(it.peakFeedin_kW) },
         )
     }
 
@@ -395,8 +399,13 @@ class ResultsBuilder {
         BuildingSummary(
             id = building.p_id ?: "",
             consumed_MWh = ElectricityConsumptionLayer.consumedOf(building),
+            selfConsumption_fr = SelfConsumptionLayer.selfConsumptionOf(building),
             offtakeLoad_fr = CongestionLayer.offtakeLoadOf(building),
             feedinLoad_fr = CongestionLayer.feedinLoadOf(building),
+            peakDelivery_kW = GridImpactLayer.peakDeliveryOf(building),
+            peakFeedin_kW = GridImpactLayer.peakFeedinOf(building),
+            originalPeakDelivery_kW = GridImpactLayer.originalPeakDeliveryOf(building),
+            originalPeakFeedin_kW = GridImpactLayer.originalPeakFeedinOf(building),
         )
 
     private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {

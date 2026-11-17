@@ -34,6 +34,9 @@ import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.maplayers.BuildYearLayer
 import energy.lux.uiservices.maplayers.BuildingTypeLayer
 import energy.lux.uiservices.maplayers.EnergyLabelLayer
+import energy.lux.uiservices.maplayers.HeatGridLayer
+import energy.lux.uiservices.maplayers.HeatStrategyLayer
+import energy.lux.uiservices.maplayers.HeatingTypeLayer
 import energy.lux.uiservices.maplayers.GridNeighboursLayer
 import energy.lux.uiservices.maplayers.ParkingTypeLayer
 import energy.lux.uiservices.maplayers.PvProductionLayer
@@ -896,6 +899,8 @@ open class SimulationSession(
                     parkingSpaceType = ParkingTypeLayer.of(b),
                     gridLoopId = GridNeighboursLayer.loopIdOf(em, b),
                     supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, b, it) },
+                    heatingType = HeatingTypeLayer.of(b),
+                    heatGridIds = HeatGridLayer.idsOf(em, b),
                 ),
             )
         }
@@ -907,6 +912,9 @@ open class SimulationSession(
                     installedPVPower_kW = PvProductionLayer.installedOf(gc),
                     gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
                     supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, gc, it) },
+                    heatingType = HeatingTypeLayer.of(gc),
+                    heatStrategy = HeatStrategyLayer.of(gc),
+                    heatGridIds = HeatGridLayer.idsOf(em, gc),
                 ),
             )
         }
@@ -915,6 +923,7 @@ open class SimulationSession(
                 id = node.p_gridNodeID,
                 gridLoopId = GridNeighboursLayer.loopIdOf(em, node),
                 supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, node, it) },
+                heatGridIds = HeatGridLayer.idsOf(em, node),
             )
         }
         return AssetDataResponse(buildings = buildings, gridConnections = gridConnections, gridNodes = gridNodes)

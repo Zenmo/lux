@@ -69,6 +69,48 @@ const OVERLAY_TOKENS: Readonly<
 > = {
     ELECTRICITY_CONSUMPTION: AMOUNT_RAMP,
     PV_PRODUCTION: AMOUNT_RAMP,
+    SELF_CONSUMPTION: [
+        "--dv-pv-overlay-1",
+        "--dv-selfcons-1",
+        "--dv-selfcons-2",
+        "--dv-selfcons-3",
+        "--dv-selfcons-4",
+        "--dv-selfcons-5",
+    ],
+    GRID_IMPACT: [
+        "--dv-gridimpact-down-4",
+        "--dv-gridimpact-down-3",
+        "--dv-gridimpact-down-2",
+        "--dv-gridimpact-down-1",
+        "--dv-gridimpact-none",
+        "--dv-gridimpact-up-1",
+        "--dv-gridimpact-up-2",
+        "--dv-gridimpact-up-3",
+        "--dv-gridimpact-up-4",
+    ],
+    HEAT_STRATEGY: [
+        "--dv-heatstrategy-gas-grid",
+        "--dv-heatstrategy-all-electric-2040",
+        "--dv-heatstrategy-all-electric-2050",
+        "--dv-heatstrategy-dh-short-term",
+        "--dv-heatstrategy-dh-long-term",
+        "--dv-heatstrategy-savings",
+        "--dv-heatstrategy-new-construction",
+        "--dv-heatstrategy-business-park",
+        "--dv-heatstrategy-excluded",
+    ],
+    HEATING_TYPE: [
+        "--dv-heating-gas-burner",
+        "--dv-heating-gas-chp",
+        "--dv-heating-hybrid-heatpump",
+        "--dv-heating-electric-heatpump",
+        "--dv-heating-district-heat",
+        "--dv-heating-lt-district-heat",
+        "--dv-heating-hydrogen-burner",
+        "--dv-heating-custom",
+        "--dv-pv-overlay-1",
+        "--dv-heating-mixed",
+    ],
     CONGESTION: [
         "--dv-load-low",
         "--dv-load-mid",
@@ -153,6 +195,8 @@ const OVERLAY_LINE_TOKENS: Readonly<
 > = {
     ELECTRICITY_CONSUMPTION: AMOUNT_RAMP_LINES,
     PV_PRODUCTION: AMOUNT_RAMP_LINES,
+    SELF_CONSUMPTION: AMOUNT_RAMP_LINES,
+    HEATING_TYPE: { 9: "--dv-pv-overlay-1-line" },
 }
 
 /** The token for the outline of one class of one layer: its own line colour, or else its fill colour. */

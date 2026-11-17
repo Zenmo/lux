@@ -46,12 +46,16 @@ export const MAP_OVERLAY_TYPES = [
     "PARKING_TYPE",
     "CUSTOM",
     "SUPPLY_AREAS",
+    "SELF_CONSUMPTION",
+    "HEATING_TYPE",
+    "GRID_IMPACT",
+    "HEAT_STRATEGY",
+    "HEAT_GRID",
 ] as const
 
 export type MapOverlay = (typeof MAP_OVERLAY_TYPES)[number]
 
-/** The strip has exactly this many physical slots, in every project. Hard rule from the remake (§0). */
-export const MAP_OVERLAY_SLOTS = 8
+export const MAP_OVERLAY_SLOTS = 12
 
 export interface OverlayDef {
     readonly id: MapOverlay
@@ -70,6 +74,11 @@ export interface OverlayDef {
         | "parking"
         | "custom"
         | "supplyAreas"
+        | "selfConsumption"
+        | "heatingType"
+        | "gridImpact"
+        | "heatStrategy"
+        | "heatGrid"
     /** Does the engine already serialize the numbers this overlay paints with? */
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
@@ -110,6 +119,51 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         served: true,
         requiresResults: false,
         sourceNoteKey: "map.overlay.pvProduction.note",
+    },
+    {
+        id: "SELF_CONSUMPTION",
+        labelKey: "map.overlay.selfConsumption",
+        imageIndex: 9,
+        icon: "selfConsumption",
+        served: true,
+        requiresResults: true,
+        sourceNoteKey: "map.overlay.selfConsumption.note",
+    },
+    {
+        id: "HEATING_TYPE",
+        labelKey: "map.overlay.heatingType",
+        imageIndex: 10,
+        icon: "heatingType",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.heatingType.note",
+    },
+    {
+        id: "GRID_IMPACT",
+        labelKey: "map.overlay.gridImpact",
+        imageIndex: 11,
+        icon: "gridImpact",
+        served: true,
+        requiresResults: true,
+        sourceNoteKey: "map.overlay.gridImpact.note",
+    },
+    {
+        id: "HEAT_STRATEGY",
+        labelKey: "map.overlay.heatStrategy",
+        imageIndex: 12,
+        icon: "heatStrategy",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.heatStrategy.note",
+    },
+    {
+        id: "HEAT_GRID",
+        labelKey: "map.overlay.heatGrid",
+        imageIndex: 13,
+        icon: "heatGrid",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.heatGrid.note",
     },
     {
         id: "GRID_NEIGHBOURS",
@@ -188,7 +242,6 @@ export function overlayDef(id: MapOverlay): OverlayDef {
 /**
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
  *  1. the project settings list, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
- *  2. never more than the 8 physical slots;
  *  3. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
  * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
@@ -225,6 +278,7 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
     "DEFAULT",
     "ELECTRICITY_CONSUMPTION",
     "PV_PRODUCTION",
+    "HEATING_TYPE",
     "GRID_NEIGHBOURS",
     "CONGESTION",
     "SUPPLY_AREAS",
@@ -304,6 +358,7 @@ const CONSUMPTION_CUTS_MWH = [3, 10, 50, 150, 500] as const
 // Classes of installed PV. A home roof stays below 10 kWp; a solar farm is far above 500 kWp.
 const PV_CUTS_KWP = [10, 25, 100, 500] as const
 const NO_PV_KWP = 0.0005
+const NO_SELF_CONSUMPTION_FR = 0.005
 
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
@@ -318,6 +373,45 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                     label: t("map.overlay.bucket.noPv"),
                 },
                 ...ramp(PV_CUTS_KWP, "kWp", { from: NO_PV_KWP, firstRank: 2 }),
+            ]
+        case "SELF_CONSUMPTION":
+            return [
+                {
+                    rank: 1,
+                    min: Number.NEGATIVE_INFINITY,
+                    max: 0,
+                    label: t("map.overlay.bucket.noGeneration"),
+                },
+                {
+                    rank: 2,
+                    min: 0,
+                    max: NO_SELF_CONSUMPTION_FR,
+                    label: "0 %",
+                },
+                {
+                    rank: 3,
+                    min: NO_SELF_CONSUMPTION_FR,
+                    max: 0.25,
+                    label: "0–25 %",
+                },
+                {
+                    rank: 4,
+                    min: 0.25,
+                    max: 0.5,
+                    label: "25–50 %",
+                },
+                {
+                    rank: 5,
+                    min: 0.5,
+                    max: 0.75,
+                    label: "50–75 %",
+                },
+                {
+                    rank: 6,
+                    min: 0.75,
+                    max: null,
+                    label: "≥ 75 %",
+                },
             ]
         case "CONGESTION":
             return [
@@ -359,6 +453,27 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 min: index,
                 max: index + 1,
                 label,
+            }))
+        case "GRID_IMPACT":
+            return GRID_IMPACT_BUCKETS.map(({ min, max, label }, index) => ({
+                rank: index + 1,
+                min,
+                max,
+                label: label ?? t("map.overlay.bucket.noChange"),
+            }))
+        case "HEAT_STRATEGY":
+            return HEAT_STRATEGIES.map((strategy, index) => ({
+                rank: index + 1,
+                min: index,
+                max: index + 1,
+                label: t(HEAT_STRATEGY_LABEL_KEYS[strategy]),
+            }))
+        case "HEATING_TYPE":
+            return HEATING_TYPES.map((type, index) => ({
+                rank: index + 1,
+                min: index,
+                max: index + 1,
+                label: t(HEATING_TYPE_LABEL_KEYS[type]),
             }))
         case "PARKING_TYPE":
             // The five `OL_ParkingSpaceType` classes of the PARKING SPACES — see PARKING_SPACE_TYPES below.
@@ -457,6 +572,89 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
     KISS_AND_RIDE: "map.overlay.bucket.parking.kissAndRide",
 }
 
+export const GRID_IMPACT_DIRECTIONS = ["delivery", "feedin"] as const
+
+export type GridImpactDirection = (typeof GRID_IMPACT_DIRECTIONS)[number]
+
+const NO_CHANGE_FR = 0.01
+
+const GRID_IMPACT_BUCKETS: ReadonlyArray<{ min: number; max: number | null; label: string | null }> = [
+    { min: Number.NEGATIVE_INFINITY, max: -0.5, label: "< −50 %" },
+    { min: -0.5, max: -0.25, label: "−50 – −25 %" },
+    { min: -0.25, max: -0.1, label: "−25 – −10 %" },
+    { min: -0.1, max: -NO_CHANGE_FR, label: "−10 – −1 %" },
+    { min: -NO_CHANGE_FR, max: NO_CHANGE_FR, label: null },
+    { min: NO_CHANGE_FR, max: 0.1, label: "+1 – +10 %" },
+    { min: 0.1, max: 0.25, label: "+10 – +25 %" },
+    { min: 0.25, max: 0.5, label: "+25 – +50 %" },
+    { min: 0.5, max: null, label: "≥ +50 %" },
+]
+
+export function gridImpactBucket(current: number | null | undefined, original: number | null | undefined): OverlayBucket | null {
+    if (current == null || original == null || !Number.isFinite(current) || !Number.isFinite(original)) {
+        return null
+    }
+    const buckets = bucketsFor("GRID_IMPACT")
+    if (original <= 0) {
+        return current <= 0 ? bucketOf(0, buckets) : buckets[buckets.length - 1]
+    }
+    return bucketOf((current - original) / original, buckets)
+}
+
+export const HEAT_STRATEGIES = [
+    "GAS_GRID",
+    "ALL_ELECTRIC_2040",
+    "ALL_ELECTRIC_2050",
+    "DH_SHORT_TERM",
+    "DH_LONG_TERM",
+    "SAVINGS",
+    "NEW_CONSTRUCTION",
+    "BUSINESS_PARK",
+    "UNKNOWN",
+] as const
+
+export type HeatStrategyClass = (typeof HEAT_STRATEGIES)[number]
+
+const HEAT_STRATEGY_LABEL_KEYS: Readonly<Record<HeatStrategyClass, LabelKey>> = {
+    GAS_GRID: "map.overlay.bucket.heatStrategy.gasGrid",
+    ALL_ELECTRIC_2040: "map.overlay.bucket.heatStrategy.allElectric2040",
+    ALL_ELECTRIC_2050: "map.overlay.bucket.heatStrategy.allElectric2050",
+    DH_SHORT_TERM: "map.overlay.bucket.heatStrategy.dhShortTerm",
+    DH_LONG_TERM: "map.overlay.bucket.heatStrategy.dhLongTerm",
+    SAVINGS: "map.overlay.bucket.heatStrategy.savings",
+    NEW_CONSTRUCTION: "map.overlay.bucket.heatStrategy.newConstruction",
+    BUSINESS_PARK: "map.overlay.bucket.heatStrategy.businessPark",
+    UNKNOWN: "map.overlay.bucket.heatStrategy.excluded",
+}
+
+export const HEATING_TYPES = [
+    "GAS_BURNER",
+    "GAS_CHP",
+    "HYBRID_HEATPUMP",
+    "ELECTRIC_HEATPUMP",
+    "DISTRICTHEAT",
+    "LT_DISTRICTHEAT",
+    "HYDROGENBURNER",
+    "CUSTOM",
+    "NONE",
+    "MIXED",
+] as const
+
+export type HeatingTypeClass = (typeof HEATING_TYPES)[number]
+
+const HEATING_TYPE_LABEL_KEYS: Readonly<Record<HeatingTypeClass, LabelKey>> = {
+    GAS_BURNER: "map.overlay.bucket.heating.gasBurner",
+    GAS_CHP: "map.overlay.bucket.heating.gasChp",
+    HYBRID_HEATPUMP: "map.overlay.bucket.heating.hybridHeatpump",
+    ELECTRIC_HEATPUMP: "map.overlay.bucket.heating.electricHeatpump",
+    DISTRICTHEAT: "map.overlay.bucket.heating.districtHeat",
+    LT_DISTRICTHEAT: "map.overlay.bucket.heating.ltDistrictHeat",
+    HYDROGENBURNER: "map.overlay.bucket.heating.hydrogenBurner",
+    CUSTOM: "map.overlay.bucket.heating.custom",
+    NONE: "map.overlay.bucket.heating.none",
+    MIXED: "map.overlay.bucket.heating.mixed",
+}
+
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
 const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
 
@@ -477,6 +675,18 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
             // returns null and paints as "onbekend", the rule every other categorical overlay follows.
             const index = PARKING_SPACE_TYPES.indexOf(
                 String(value ?? "") as ParkingSpaceType,
+            )
+            return index < 0 ? null : index
+        }
+        case "HEAT_STRATEGY": {
+            const index = HEAT_STRATEGIES.indexOf(
+                String(value ?? "") as HeatStrategyClass,
+            )
+            return index < 0 ? null : index
+        }
+        case "HEATING_TYPE": {
+            const index = HEATING_TYPES.indexOf(
+                String(value ?? "") as HeatingTypeClass,
             )
             return index < 0 ? null : index
         }
@@ -504,6 +714,8 @@ export function isCategorical(overlay: MapOverlay): boolean {
     return (
         overlay === "ENERGY_LABEL"
         || overlay === "PARKING_TYPE"
+        || overlay === "HEATING_TYPE"
+        || overlay === "HEAT_STRATEGY"
         || overlay === "CUSTOM"
     )
 }
@@ -531,6 +743,10 @@ export const SUPPLY_AREA_LEVELS = [
 ] as const
 
 export type SupplyAreaLevel = (typeof SUPPLY_AREA_LEVELS)[number]
+
+export const HEAT_GRID_LEVELS = ["ROOT", "TRANSPORT", "DISTRIBUTION"] as const
+
+export type HeatGridLevel = (typeof HEAT_GRID_LEVELS)[number]
 
 /** Which bucket a value falls in — returns null when there is no value (painted as "onbekend", never bucket 1). */
 export function bucketOf(

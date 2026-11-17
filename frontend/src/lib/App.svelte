@@ -45,6 +45,7 @@
         type GeoConnection,
         type GeoResponse,
         type GridNodeSummary,
+        type HeatGridIds,
         type SupplyAreaIds,
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
@@ -66,6 +67,10 @@
         isCategorical,
         type SupplyAreaLevel,
         SUPPLY_AREA_LEVELS,
+        gridImpactBucket,
+        type GridImpactDirection,
+        HEAT_GRID_LEVELS,
+        type HeatGridLevel,
     } from "./overlays"
     import type {
         CapacityDirection,
@@ -399,12 +404,16 @@
     const supplyAreaLevels = $derived(
         SUPPLY_AREA_LEVELS.filter((level) => presentNodeTypes.has(level)),
     )
+    const heatGridLevels = $derived(HEAT_GRID_LEVELS.filter((level) => presentNodeTypes.has(level)))
     const overlayHasNodes = (id: MapOverlay) => {
         if (id === "GRID_NEIGHBOURS") {
             return presentNodeTypes.has("SUBMV")
         }
         if (id === "SUPPLY_AREAS") {
             return supplyAreaLevels.length > 0
+        }
+        if (id === "HEAT_GRID") {
+            return heatGridLevels.length > 0
         }
         return true
     }
@@ -421,6 +430,13 @@
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let supplyAreaLevel = $state<SupplyAreaLevel>("MVLV")
+    let gridImpactDirection = $state<GridImpactDirection>("delivery")
+    let heatGridLevel = $state<HeatGridLevel>("ROOT")
+    $effect(() => {
+        if (heatGridLevels.length > 0 && !heatGridLevels.includes(heatGridLevel)) {
+            heatGridLevel = heatGridLevels[0]
+        }
+    })
     $effect(() => {
         if (
             supplyAreaLevels.length > 0
@@ -845,6 +861,143 @@
                 nodeRanks,
                 assetRanks,
             }
+        }
+
+        if (id === "GRID_IMPACT") {
+            const delivery = gridImpactDirection === "delivery"
+            for (const building of topState.results.areaData?.buildings ?? []) {
+                const bucket = gridImpactBucket(delivery ? building.peakDelivery_kW : building.peakFeedin_kW, delivery ? building.originalPeakDelivery_kW : building.originalPeakFeedin_kW)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            const nbhRanks: Record<string, number> = {}
+            for (const conn of geo?.connectionsArray ?? []) {
+                if (conn.gisType !== "NEIGHBOURHOOD") {
+                    continue
+                }
+                const row = topState.results.gcRows.get(String(conn.id))
+                const bucket = gridImpactBucket(delivery ? row?.peakDelivery_kW : row?.peakFeedin_kW, delivery ? row?.originalPeakDelivery_kW : row?.originalPeakFeedin_kW)
+                if (bucket) {
+                    nbhRanks[String(conn.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks }
+        }
+
+        if (id === "HEAT_GRID") {
+            const level = heatGridLevel
+            const key = level.toLowerCase() as Lowercase<HeatGridLevel>
+            const areaIds = (geo?.gridNodesArray ?? []).filter((node) => node.type === level).map((node) => String(node.id)).sort((idA, idB) => idA.localeCompare(idB, "en", { numeric: true }))
+            const rankByArea = new Map<string, number>(areaIds.map((areaId, index) => [areaId, index + 1]))
+            for (const rank of rankByArea.values()) {
+                ranksInUse.add(rank)
+            }
+            const rankOfArea = (ids: HeatGridIds | null | undefined) => {
+                const areaId = ids?.[key]
+                return areaId ? rankByArea.get(areaId) : undefined
+            }
+            for (const building of assetData?.buildingsArray ?? []) {
+                const rank = rankOfArea(building.heatGridIds)
+                if (rank) {
+                    ranks[String(building.id)] = rank
+                }
+            }
+            for (const node of assetData?.gridNodesArray ?? []) {
+                const rank = rankOfArea(node.heatGridIds)
+                if (rank) {
+                    nodeRanks[String(node.id)] = rank
+                }
+            }
+            const nbhIds = new Set((geo?.connectionsArray ?? []).filter((conn) => conn.gisType === "NEIGHBOURHOOD").map((conn) => String(conn.id)))
+            const nbhRanks: Record<string, number> = {}
+            for (const connection of assetData?.gridConnectionsArray ?? []) {
+                if (!nbhIds.has(String(connection.id))) {
+                    continue
+                }
+                const rank = rankOfArea(connection.heatGridIds)
+                if (rank) {
+                    nbhRanks[String(connection.id)] = rank
+                }
+            }
+            const areaByRank: Record<number, string> = {}
+            for (const [areaId, rank] of rankByArea) {
+                areaByRank[rank] = areaId
+            }
+            const rings: RankedRing[] = []
+            const members: RankedPoint[] = []
+            for (const building of geo?.buildingsArray ?? []) {
+                const rank = ranks[String(building.id)]
+                if (rank) {
+                    members.push({ rank, lat: building.lat, lon: building.lon })
+                }
+            }
+            for (const node of geo?.gridNodesArray ?? []) {
+                const rank = nodeRanks[String(node.id)]
+                if (rank) {
+                    members.push({ rank, lat: node.lat, lon: node.lon })
+                }
+            }
+            for (const conn of geo?.connectionsArray ?? []) {
+                const rank = nbhRanks[String(conn.id)]
+                if (!rank) {
+                    continue
+                }
+                for (const ring of conn.ringsArray) {
+                    if (ring.length > 2) {
+                        rings.push({ rank, ring })
+                    }
+                }
+            }
+            const colourSlotByRank = supplyAreaColourSlots([...rankByArea.values()], rings, members)
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks, areaByRank, colourSlotByRank }
+        }
+
+        if (id === "HEAT_STRATEGY") {
+            const nbhIds = new Set((geo?.connectionsArray ?? []).filter((conn) => conn.gisType === "NEIGHBOURHOOD").map((conn) => String(conn.id)))
+            const nbhRanks: Record<string, number> = {}
+            for (const connection of assetData?.gridConnectionsArray ?? []) {
+                if (!nbhIds.has(String(connection.id))) {
+                    continue
+                }
+                const bucket = bucketOf(ordinalOf("HEAT_STRATEGY", connection.heatStrategy?.name), buckets)
+                if (bucket) {
+                    nbhRanks[String(connection.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks }
+        }
+
+        if (id === "HEATING_TYPE") {
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(ordinalOf("HEATING_TYPE", building.heatingType?.name), buckets)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            const nbhIds = new Set((geo?.connectionsArray ?? []).filter((conn) => conn.gisType === "NEIGHBOURHOOD").map((conn) => String(conn.id)))
+            const nbhRanks: Record<string, number> = {}
+            for (const connection of assetData?.gridConnectionsArray ?? []) {
+                if (!nbhIds.has(String(connection.id))) {
+                    continue
+                }
+                const bucket = bucketOf(ordinalOf("HEATING_TYPE", connection.heatingType?.name), buckets)
+                if (bucket) {
+                    nbhRanks[String(connection.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks }
+        }
+
+        if (id === "SELF_CONSUMPTION") {
+            for (const building of topState.results.areaData?.buildings ?? []) {
+                const share = building.selfConsumption_fr
+                const bucket = share == null ? buckets[0] : bucketOf(share, buckets)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         // The CATEGORICAL layers: the server says which label, parking kind or build year a building has,
@@ -2678,9 +2831,14 @@
                 {congestionDirection}
                 {supplyAreaLevel}
                 {supplyAreaLevels}
+                {gridImpactDirection}
+                {heatGridLevel}
+                {heatGridLevels}
                 onselect={selectOverlay}
                 ondirection={(d) => (congestionDirection = d)}
                 onsupplylevel={(level) => (supplyAreaLevel = level)}
+                ongridimpactdirection={(d) => (gridImpactDirection = d)}
+                onheatgridlevel={(level) => (heatGridLevel = level)}
             />
         {/snippet}
     </MapDrawer>

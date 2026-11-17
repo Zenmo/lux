@@ -23,6 +23,9 @@
     import {
         loadedOverlays,
         SUPPLY_AREA_LEVELS,
+        GRID_IMPACT_DIRECTIONS,
+        type GridImpactDirection,
+        type HeatGridLevel,
         type MapOverlay,
         type OverlaySlot,
         type SupplyAreaLevel,
@@ -45,6 +48,9 @@
         congestionDirection = "afname" as CongestionDirection,
         supplyAreaLevel = "MVLV" as SupplyAreaLevel,
         supplyAreaLevels = SUPPLY_AREA_LEVELS,
+        gridImpactDirection = "delivery" as GridImpactDirection,
+        heatGridLevel = "ROOT" as HeatGridLevel,
+        heatGridLevels = [] as readonly HeatGridLevel[],
         mapLayers = undefined,
         layerOn,
         ontoggle,
@@ -53,6 +59,8 @@
         onselect,
         ondirection,
         onsupplylevel,
+        ongridimpactdirection,
+        onheatgridlevel,
     }: {
         overlay?: MapOverlay
         /** does the engine payload carry per-connection results? gates the colourings that need a year run */
@@ -62,6 +70,9 @@
         congestionDirection?: CongestionDirection
         supplyAreaLevel?: SupplyAreaLevel
         supplyAreaLevels?: readonly SupplyAreaLevel[]
+        gridImpactDirection?: GridImpactDirection
+        heatGridLevel?: HeatGridLevel
+        heatGridLevels?: readonly HeatGridLevel[]
         /** Which layers this project offers, in order. Unset means the default two. */
         mapLayers?: readonly MapLayerId[]
         /** Which layers are switched on, by id. */
@@ -72,6 +83,8 @@
         onselect?: (id: MapOverlay) => void
         ondirection?: (d: CongestionDirection) => void
         onsupplylevel?: (level: SupplyAreaLevel) => void
+        ongridimpactdirection?: (direction: GridImpactDirection) => void
+        onheatgridlevel?: (level: HeatGridLevel) => void
     } = $props()
 
     /** The layers the strip draws, in the project's own order. */
@@ -167,6 +180,15 @@
         { id: "teruglevering", key: "map.overlay.congestion.teruglevering" },
         { id: "beide", key: "map.overlay.congestion.beide" },
     ]
+    const GRID_IMPACT_KEYS: Readonly<Record<GridImpactDirection, "map.overlay.gridImpact.delivery" | "map.overlay.gridImpact.feedin">> = {
+        delivery: "map.overlay.gridImpact.delivery",
+        feedin: "map.overlay.gridImpact.feedin",
+    }
+    const HEAT_GRID_KEYS: Readonly<Record<HeatGridLevel, "map.overlay.heatGrid.root" | "map.overlay.heatGrid.transport" | "map.overlay.heatGrid.distribution">> = {
+        ROOT: "map.overlay.heatGrid.root",
+        TRANSPORT: "map.overlay.heatGrid.transport",
+        DISTRIBUTION: "map.overlay.heatGrid.distribution",
+    }
     // The longest word among the sub-choices, in letters. Every sub-choice is made that long, so the two
     // groups are equally high.
     const longestChoice = $derived(
@@ -174,6 +196,8 @@
             ...[...CONG_MODES, ...CONG_SOURCES, ...DIRECTIONS].map(
                 (choice) => t(choice.key).length,
             ),
+            ...Object.values(GRID_IMPACT_KEYS).map((key) => t(key).length),
+            ...Object.values(HEAT_GRID_KEYS).map((key) => t(key).length),
         ),
     )
 
@@ -348,6 +372,48 @@
                                 onclick={() => ondirection?.(d.id)}
                             >
                                 {@render optFace(t(d.key))}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if s.def.id === "HEAT_GRID" && overlay === "HEAT_GRID" && heatGridLevels.length > 1}
+                    <div
+                        class="lyr__opts"
+                        role="radiogroup"
+                        aria-label={t("map.overlay.heatGrid.level")}
+                        transition:slide={{ axis: "x", duration: motion }}
+                    >
+                        {#each heatGridLevels as level (level)}
+                            <button
+                                type="button"
+                                class="lyr__opt"
+                                role="radio"
+                                aria-checked={heatGridLevel === level}
+                                data-testid="heat-grid-level"
+                                onclick={() => onheatgridlevel?.(level)}
+                            >
+                                {@render optFace(t(HEAT_GRID_KEYS[level]))}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if s.def.id === "GRID_IMPACT" && overlay === "GRID_IMPACT"}
+                    <div
+                        class="lyr__opts"
+                        role="radiogroup"
+                        aria-label={t("map.overlay.gridImpact.direction")}
+                        transition:slide={{ axis: "x", duration: motion }}
+                    >
+                        {#each GRID_IMPACT_DIRECTIONS as direction (direction)}
+                            <button
+                                type="button"
+                                class="lyr__opt"
+                                role="radio"
+                                aria-checked={gridImpactDirection === direction}
+                                data-testid="grid-impact-direction"
+                                onclick={() => ongridimpactdirection?.(direction)}
+                            >
+                                {@render optFace(t(GRID_IMPACT_KEYS[direction]))}
                             </button>
                         {/each}
                     </div>

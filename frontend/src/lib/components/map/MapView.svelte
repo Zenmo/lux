@@ -1137,7 +1137,7 @@
             )
         }
         if (map.getLayer("nbh-fill")) {
-            const nbhIsColoured = supplyAreasOn()
+            const nbhIsColoured = nbhAreasColoured()
             map.setPaintProperty(
                 "nbh-fill",
                 "fill-color",
@@ -2325,7 +2325,7 @@
                 && conn.ringsArray.some((ring) => ring.length > 2),
         )
     const nbhAreasFC = (geo: GeoResponse | null): LooseFC => {
-        const ranks = supplyAreasOn() ? (overlayPaint.nbhRanks ?? {}) : null
+        const ranks = nbhAreasColoured() ? (overlayPaint.nbhRanks ?? {}) : null
         return {
             type: "FeatureCollection",
             features: nbhAreasOf(geo).map((conn) => {
@@ -2595,6 +2595,7 @@
 
     const SUPPLY_AREAS_OVERLAY = "SUPPLY_AREAS"
     const supplyAreasOn = () => overlayPaint?.id === SUPPLY_AREAS_OVERLAY
+    const nbhAreasColoured = () => overlayPaint?.nbhRanks != null
     const supplyStationOf = (props: any): string | null =>
         supplyAreasOn()
             ? (overlayPaint.areaByRank?.[Number(props?.ovl)] ?? null)
@@ -3647,7 +3648,7 @@
     const nodesColoured = $derived(
         overlayOn && Object.keys(overlayPaint?.nodeRanks ?? {}).length > 0,
     )
-    const nbhColoured = $derived(overlayId === SUPPLY_AREAS_OVERLAY)
+    const nbhColoured = $derived(overlayPaint?.nbhRanks != null)
     // Counted from the same rank table the map paints with, so the legend can't quote a different
     // number than what's on screen. Under a hub, only the members are on screen.
     const overlayCounts = $derived.by(() => {
@@ -3725,7 +3726,7 @@
                     count: counts.get(rank) ?? 0,
                 })
             }
-        } else if (overlayId === SUPPLY_AREAS_OVERLAY) {
+        } else if (overlayPaint?.areaByRank != null) {
             const areaByRank: Record<number, string> =
                 overlayPaint?.areaByRank ?? {}
             const ranks = Object.keys(areaByRank)
@@ -3767,7 +3768,7 @@
         // A plain grey square, the same as the plain grey fill the map draws for these buildings.
         if (unknown) {
             rows.push({
-                label: t("map.overlay.unknown"),
+                label: t(overlayId === "HEAT_GRID" ? "map.overlay.heatGrid.none" : "map.overlay.unknown"),
                 shape: "square",
                 color: `var(${OVERLAY_UNKNOWN_TOKEN})`,
                 count: unknown,
