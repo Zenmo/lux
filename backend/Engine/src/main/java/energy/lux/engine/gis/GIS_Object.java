@@ -27,6 +27,7 @@ public class GIS_Object extends Agent {
     public Color p_defaultFillColor;
     public double p_defaultLineWidth;
     public LineStyle p_defaultLineStyle;
+    public boolean p_showOnMap = true;
     public String p_annotation;
     public String p_defaultFillColorString;
     public String p_defaultLineColorString;

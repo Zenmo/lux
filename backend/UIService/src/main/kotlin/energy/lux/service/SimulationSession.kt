@@ -971,7 +971,7 @@ open class SimulationSession(
      * are kept in lockstep and this is the field `/geo` already reports.
      */
     private fun isDrawn(b: GIS_Building): Boolean =
-        b.c_containedGridConnections.any { it.v_isActive }
+        b.p_showOnMap && b.c_containedGridConnections.any { it.v_isActive }
 
     /**
      * `MULTIPOLYGON Z` WKT to surfaces of `[lat, lon, height]` triples, holes included. Parsing happens
@@ -1038,6 +1038,7 @@ open class SimulationSession(
         val nodes = ArrayList<GeoGridNode>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
+            if (!obj.p_showOnMap) continue
             if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
             for (n: GridNode in obj.containedGridNodes) {
@@ -1099,6 +1100,7 @@ open class SimulationSession(
         val out = ArrayList<GeoParkingSpace>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.PARKING) continue
+            if (!obj.p_showOnMap) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) ?: continue
             out.add(
                 GeoParkingSpace(
@@ -1117,12 +1119,13 @@ open class SimulationSession(
 
     private fun regionObjects(regionOfGc: MutableMap<String, String>): List<GeoRegion> {
         val regionGisObjects = em.pop_GIS_Objects.filter { region ->
-            region.p_GISObjectType in listOf(
+            region.p_showOnMap
+                && region.p_GISObjectType in listOf(
                 OL_GISObjectType.REGION,
                 OL_GISObjectType.NEIGHBOURHOOD
             )
-                    && region.p_id != null
-                    && region.p_id != ""
+                && region.p_id != null
+                && region.p_id != ""
         }
 
         return regionGisObjects.map { regionGisObject: GIS_Object ->
@@ -1217,6 +1220,7 @@ open class SimulationSession(
     private fun assetShapes(gc: GridConnection): List<GIS_Object> {
         val out = ArrayList<GIS_Object>()
         for (obj in gc.c_connectedGISObjects) {
+            if (!obj.p_showOnMap) continue
             val type = obj.p_GISObjectType ?: continue
             if (type in ASSET_SHAPES) out.add(obj)
         }
@@ -1246,6 +1250,7 @@ open class SimulationSession(
     private fun cables(): List<GeoCable> {
         val out = ArrayList<GeoCable>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
+            if (!obj.p_showOnMap) continue
             val type = obj.p_GISObjectType
             if (type !in CABLE_TYPES) continue
             val lines = cableLines(obj.p_GISRegion_coords, type)

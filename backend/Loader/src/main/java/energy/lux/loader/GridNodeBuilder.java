@@ -81,18 +81,8 @@ public class GridNodeBuilder {
                             throw new RuntimeException("There is a GridNode in your input file with an incorrect node type");
                     }
                     
-                    //Define GN location
-                    if (GN_data.latitude() != null && GN_data.longitude() != null) {
-                        GN.p_latitude = GN_data.latitude();
-                        GN.p_longitude = GN_data.longitude();
-                        GN.setLatLon(GN.p_latitude, GN.p_longitude);
-                        
-                        //Create gis object: it holds the position, and a shape only when the project gives one
-                        GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-                        GN.gisObject.containedGridNodes.add(GN);
-                    } else if (GN_data.parent_node_id() != null && !GN_data.parent_node_id().isEmpty()) {
-                        throw new RuntimeException("GridNode " + GN_data.gridnode_id() + " is missing a latitude or longitude.");
-                    }
+                    //Define GN location and optional map marker
+                    f_placeGridNode(GN, GN_data.latitude(), GN_data.longitude(), GN_data.show_on_map(), gisBuilder, energyModel);
 
                     //Grid operator nodes
                     Grid_Operator.c_electricityGridNodes.add(GN);
@@ -137,23 +127,33 @@ public class GridNodeBuilder {
                 GN.p_heatNodeType = DHN_data.type();
                 GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
 
-                // Define GN location
-                if (DHN_data.latitude() != null && DHN_data.longitude() != null) {
-                    GN.p_latitude = DHN_data.latitude();
-                    GN.p_longitude = DHN_data.longitude();
-                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
-
-                    // Create gis object: it holds the position, and a shape only when the project gives one
-                    GN.gisObject = gisBuilder.f_createGISObject(DHN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-                    GN.gisObject.containedGridNodes.add(GN);
-                } else if (DHN_data.parent_node_id() != null && !DHN_data.parent_node_id().isEmpty()) {
-                    throw new RuntimeException("DistrictHeatingNode " + DHN_data.gridnode_id() + " is missing a latitude or longitude.");
-                }
+                // Define GN location and optional map marker
+                f_placeGridNode(GN, DHN_data.latitude(), DHN_data.longitude(), DHN_data.show_on_map(), gisBuilder, energyModel);
 
                 // Grid operator nodes
                 Grid_Operator.c_heatGridNodes.add(GN);
             }
         }
+    }
+
+    /**
+     * Stores coordinates on {@code GN} for engine physics and heat-loss distance calculations,
+     * creates its {@code GIS_Object}, and records whether it should be shown on the map.
+     */
+    protected void f_placeGridNode(
+            GridNode GN,
+            double latitude,
+            double longitude,
+            boolean showOnMap,
+            GISBuilder gisBuilder,
+            EnergyModel energyModel) {
+        GN.p_latitude = latitude;
+        GN.p_longitude = longitude;
+        GN.setLatLon(latitude, longitude);
+        GN.gisObject = gisBuilder.f_createGISObject(
+                GN.p_gridNodeID, latitude, longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+        GN.gisObject.p_showOnMap = showOnMap;
+        GN.gisObject.containedGridNodes.add(GN);
     }
 
     protected GridOperator findGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {

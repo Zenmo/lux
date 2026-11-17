@@ -2651,7 +2651,7 @@
             }
         }
         for (const node of geo?.gridNodesArray ?? []) {
-            if (node.type === "SUBMV" || !node.parentId) {
+            if (node.type === "SUBMV") {
                 continue
             }
             if ((node.pointsArray?.length ?? 0) > 2) {
