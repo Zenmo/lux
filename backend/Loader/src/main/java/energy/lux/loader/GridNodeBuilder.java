@@ -15,6 +15,7 @@ import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.datarecords.BuildingData;
+import energy.lux.loader.datarecords.DistrictHeatingNodeData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
@@ -35,8 +36,13 @@ public class GridNodeBuilder {
     public Set<String> f_createGridNodes(DataReader dataReader, LoaderProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel) {
         Set<String> gridNodeIDsInScope = new HashSet<>();
         // Grid operator (for now only one in the area)
-        GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p->p.p_actorID.equals(projectSettings.grid_operator().toString())) ;
+        GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p -> p.p_actorID.equals(projectSettings.grid_operator().toString()));
+        f_createElectricityGridNodes(dataReader, projectSettings, energyAssetCreator, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
+        f_createHeatGridNodes(dataReader, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
+        return gridNodeIDsInScope;
+    }
 
+    protected void f_createElectricityGridNodes(DataReader dataReader, LoaderProjectSettings projectSettings, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
         for (GridNodeData GN_data : dataReader.c_gridNode_data) {
             //    if no scope selected, or if node has 'all scopes' in input file or if the node specific scope is selected (exists in the arrayList)       
             if(f_isGridNodeInSubScope(GN_data, projectSettings)){ 
@@ -75,14 +81,8 @@ public class GridNodeBuilder {
                             throw new RuntimeException("There is a GridNode in your input file with an incorrect node type");
                     }
                     
-                    //Define GN location
-                    GN.p_latitude = GN_data.latitude();
-                    GN.p_longitude = GN_data.longitude();
-                    GN.setLatLon(GN.p_latitude, GN.p_longitude);
-                    
-                    //Create gis object: it holds the position, and a shape only when the project gives one
-                    GN.gisObject = gisBuilder.f_createGISObject(GN_data.gridnode_id(), GN.p_latitude, GN.p_longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-                    GN.gisObject.containedGridNodes.add(GN);
+                    //Define GN location and optional map marker
+                    f_placeGridNode(GN, GN_data.latitude(), GN_data.longitude(), GN_data.show_on_map(), gisBuilder, energyModel);
 
                     //Grid operator nodes
                     Grid_Operator.c_electricityGridNodes.add(GN);
@@ -97,7 +97,65 @@ public class GridNodeBuilder {
                 }
             }
         }
-        return gridNodeIDsInScope;
+    }
+
+    protected void f_createHeatGridNodes(DataReader dataReader, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
+        for (DistrictHeatingNodeData DHN_data : dataReader.c_districtHeatingNode_data) {
+            if (DHN_data.status()) {
+                GridNode GN = energyModel.add_pop_gridNodes();
+                GN.energyModel = energyModel;
+                GN.onCreate();
+                GN.p_gridNodeID = DHN_data.gridnode_id();
+                gridNodeIDsInScope.add(GN.p_gridNodeID);
+
+                // Check whether capacity is known or estimated
+                GN.p_capacity_kW = DHN_data.capacity_kw();
+                GN.p_originalCapacity_kW = GN.p_capacity_kW;
+                GN.p_realCapacityAvailable = false;
+
+                // Basic GN information
+                GN.p_description = DHN_data.description();
+
+                // Connect
+                GN.p_parentNodeID = DHN_data.parent_node_id();
+                GN.p_ownerGridOperator = Grid_Operator;
+
+                // Define node type
+                if (DHN_data.type() == null) {
+                    throw new RuntimeException("There is a DistrictHeatingNode in your input file with an incorrect node type");
+                }
+                GN.p_heatNodeType = DHN_data.type();
+                GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
+
+                // Define GN location and optional map marker
+                f_placeGridNode(GN, DHN_data.latitude(), DHN_data.longitude(), DHN_data.show_on_map(), gisBuilder, energyModel);
+
+                // Grid operator nodes
+                Grid_Operator.c_heatGridNodes.add(GN);
+            }
+        }
+    }
+
+    /**
+     * Stores coordinates on {@code GN} for engine physics and heat-loss distance calculations,
+     * creates its {@code GIS_Object}, and records whether it should be shown on the map.
+     */
+    protected void f_placeGridNode(
+            GridNode GN,
+            double latitude,
+            double longitude,
+            Boolean showOnMap,
+            GISBuilder gisBuilder,
+            EnergyModel energyModel) {
+        GN.p_latitude = latitude;
+        GN.p_longitude = longitude;
+        GN.setLatLon(latitude, longitude);
+        GN.gisObject = gisBuilder.f_createGISObject(
+                GN.p_gridNodeID, latitude, longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+        if (showOnMap != null) {
+            GN.gisObject.p_showOnMap = showOnMap;
+        }
+        GN.gisObject.containedGridNodes.add(GN);
     }
 
     protected GridOperator findGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {
@@ -124,7 +182,22 @@ public class GridNodeBuilder {
 
     protected String f_createGridNodePolygonString(GridNode GN){
         double[] GNPolygonTokens;
-        switch( GN.p_nodeType ) {
+        if (GN.p_heatNodeType != null) {
+            switch (GN.p_heatNodeType) {
+                case DISTRIBUTION:
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
+                    break;
+                case TRANSPORT:
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 500.0);
+                    break;
+                case ROOT:
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 1000.0);
+                    break;
+                default:
+                    throw new RuntimeException("Unnsupported heat GRIDNODE found for creating a polygon.");
+            }
+        } else {
+            switch( GN.p_nodeType ) {
                 case LVLV:
                     GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 150.0);
                     break;
@@ -144,7 +217,8 @@ public class GridNodeBuilder {
                     GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 1600.0);
                     break;
                 default:
-                throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");
+                    throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");
+            }
         }
 
         String GNPolygonString = "POLYGON ((";

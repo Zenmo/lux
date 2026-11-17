@@ -7,6 +7,12 @@
     import { demoChartSelection } from "./options/chartSelection"
     import { demoBuildingOverlays } from "./options/buildingOverlays"
     import { demoInputTabs } from "./options/inputTabs"
+
+    let {
+        onEndSession = undefined,
+    }: {
+        onEndSession?: () => void | Promise<void>
+    } = $props()
 </script>
 
 <App
@@ -15,4 +21,5 @@
     chartSelection={demoChartSelection}
     buildingOverlays={demoBuildingOverlays}
     inputTabs={demoInputTabs}
+    {onEndSession}
 />

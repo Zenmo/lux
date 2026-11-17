@@ -156,6 +156,7 @@ public class ZormCompanyBuilder {
 
                         //Set trafo ID
                         companyGC.p_parentNodeElectricID = buildingData.gridnode_id();
+                        companyGC.p_parentNodeHeatID = buildingData.heatnode_id();
 
                         //Energylabel and InsulationLabel
                         companyGC.p_energyLabel = PBLUtil.getWorstEnergyLabel(companyGC.p_energyLabel, buildingData.energy_label());
@@ -192,6 +193,7 @@ public class ZormCompanyBuilder {
                                 BuildingData surveyBuildingData = findFirst(db.c_surveyCompanyBuilding_data, b -> b.building_id().equals(PID.getValue()));
                                 if (surveyBuildingData != null) {
                                     companyGC.p_parentNodeElectricID = surveyBuildingData.gridnode_id();
+                                    companyGC.p_parentNodeHeatID = surveyBuildingData.heatnode_id();
                                     break;
                                 }
                             }
@@ -286,6 +288,7 @@ public class ZormCompanyBuilder {
                     db.c_surveyCompanyBuilding_data.add(connectedBuildingData);
                     // Set trafo ID
                     companyGC.p_parentNodeElectricID = connectedBuildingData.gridnode_id();
+                    companyGC.p_parentNodeHeatID = connectedBuildingData.heatnode_id();
                 } else if (db.map_buildingData_Vallum != null && !db.map_buildingData_Vallum.isEmpty()) {
                     // Create new building package
                     connectedBuildingData = f_createBuildingData_Vallum(companyGC, PID.getValue(), db);
