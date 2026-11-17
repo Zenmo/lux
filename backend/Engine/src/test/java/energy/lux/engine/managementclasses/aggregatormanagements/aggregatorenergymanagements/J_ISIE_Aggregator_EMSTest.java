@@ -2,7 +2,10 @@ package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorener
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import energy.lux.engine.dataclasses.J_MarketFeedbackWeights;
 import org.junit.jupiter.api.Test;
 
 public class J_ISIE_Aggregator_EMSTest {
@@ -98,5 +101,29 @@ public class J_ISIE_Aggregator_EMSTest {
         assertEquals(0, aggregator.getLastRapidRunPlannedUnmetHeat_kWh());
         assertEquals(0, aggregator.getLastRapidRunHeatingTimeStepsChecked());
         assertEquals(0, aggregator.getLastRapidRunHeatingTimeStepsWithChangedSetpoints());
+    }
+
+    /**
+     * An EV of ISIE scenario 11 stands for 2,804 EVs of archetype 1 in the country. A kW of it is then 2,804 kW, or
+     * 0.002804 GW, nationally, which at 5 EUR/MWh per GW moves the price by 0.01402 EUR/MWh.
+     */
+    @Test
+    void aWeightedKilowattMovesThePriceAsTheNationalPowerItStandsFor() {
+        assertEquals(0.01402, J_ISIE_Aggregator_EMS.weightedMarketFeedback_eurpMWhpkW(5.0, 2804), 1e-12);
+    }
+
+    @Test
+    void marketFeedbackWeightsAreKept() {
+        J_ISIE_Aggregator_EMS aggregator = new J_ISIE_Aggregator_EMS();
+        J_MarketFeedbackWeights weights = new J_MarketFeedbackWeights(3626, 1695, 2804, 401, 2616);
+
+        assertNull(aggregator.getMarketFeedbackWeights());
+        aggregator.setMarketFeedbackWeights(weights);
+        assertEquals(weights, aggregator.getMarketFeedbackWeights());
+    }
+
+    @Test
+    void aNegativeMarketFeedbackWeightIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new J_MarketFeedbackWeights(1, 1, -1, 1, 1));
     }
 }

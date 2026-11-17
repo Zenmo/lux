@@ -12,6 +12,7 @@ import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
 import energy.lux.engine.actors.EnergyCoop;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
+import energy.lux.engine.dataclasses.J_MarketFeedbackWeights;
 import energy.lux.engine.dataclasses.J_PriceCurves;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
@@ -228,10 +229,30 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      * the national fleet of that kind: the market feedback of one asset is its share of the fleet, so the whole fleet
      * at full power moves the price as much as the national fleet would. Without this every asset moved the price as
      * the whole national fleet, and the 224 heat pumps of ISIE raised the price the EVs saw to ten times the day-ahead.
+     * Only used while there are no market feedback weights.
      */
     private record FleetPowers(double heatPumps_kW, double evs_kW, double v2gEVs_kW, double batteries_kW) {}
 
     private FleetPowers fleetPowers;
+
+    // How many assets in the country one planned asset stands for. Null: the coop's fleet stands for the national
+    // fleet of the constants above, see FleetPowers.
+    private J_MarketFeedbackWeights marketFeedbackWeights;
+
+    private static final double KILOWATTS_PER_GIGAWATT = 1_000_000.0;
+
+    /**
+     * From then on an asset moves the price as much as the assets in the country it stands for, instead of as its
+     * share of the national fleet of the constants. A neighbourhood is then one of several that together stand for
+     * the country.
+     */
+    public void setMarketFeedbackWeights(J_MarketFeedbackWeights marketFeedbackWeights) {
+        this.marketFeedbackWeights = marketFeedbackWeights;
+    }
+
+    public J_MarketFeedbackWeights getMarketFeedbackWeights() {
+        return this.marketFeedbackWeights;
+    }
 
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
@@ -513,9 +534,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     ) {
         J_VirtualHeatPump virtualHeatPump = this.createVirtualHeatPump(timeAtStartForecast_h, heatingManagement);
         double[] totalLoad_kW = energyPosition.load_kW();
-        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
-                * this.NATIONAL_HEATPUMP_POWER_GW
-                / this.fleetPowers.heatPumps_kW();
+        double marketFeedback_eurpMWhpkW = this.heatPumpMarketFeedback_eurpMWhpkW(heatingManagement);
         double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gridConnection);
         J_VirtualMarket market = this.createMarket(
                 energyPosition.marketPriceCurve_eurpMWh(),
@@ -838,6 +857,53 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return ev.getVehicleChargingCapacity_kW() >= this.getMinimumDischargePower_kW(ev);
     }
 
+    private double heatPumpMarketFeedback_eurpMWhpkW(J_HeatingManagementISIE heatingManagement) {
+        if (this.marketFeedbackWeights == null) {
+            return this.fleetMarketFeedback_eurpMWhpkW(this.NATIONAL_HEATPUMP_POWER_GW, this.fleetPowers.heatPumps_kW());
+        }
+        double weight = heatingManagement.isHybrid()
+                ? this.marketFeedbackWeights.hybridHeatPump()
+                : this.marketFeedbackWeights.heatPump();
+        return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, weight);
+    }
+
+    private double evMarketFeedback_eurpMWhpkW() {
+        if (this.marketFeedbackWeights == null) {
+            return this.fleetMarketFeedback_eurpMWhpkW(
+                    this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW,
+                    this.fleetPowers.evs_kW()
+            );
+        }
+        return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, this.marketFeedbackWeights.ev());
+    }
+
+    private double v2gMarketFeedback_eurpMWhpkW() {
+        if (this.marketFeedbackWeights == null) {
+            return this.fleetMarketFeedback_eurpMWhpkW(this.NATIONAL_V2G_POWER_GW, this.fleetPowers.v2gEVs_kW());
+        }
+        return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, this.marketFeedbackWeights.v2gEV());
+    }
+
+    private double batteryMarketFeedback_eurpMWhpkW() {
+        if (this.marketFeedbackWeights == null) {
+            return this.fleetMarketFeedback_eurpMWhpkW(this.NATIONAL_BATTERY_POWER_GW, this.fleetPowers.batteries_kW());
+        }
+        return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, this.marketFeedbackWeights.battery());
+    }
+
+    // The coop's fleet stands for the whole national fleet, see FleetPowers.
+    private double fleetMarketFeedback_eurpMWhpkW(double nationalPower_GW, double fleetPower_kW) {
+        return this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * nationalPower_GW / fleetPower_kW;
+    }
+
+    /**
+     * A kW of a planned asset stands for weight kW in the country, so it moves the price by the elasticity times that
+     * national power in GW. Unlike the fleet's feedback this does not depend on how many assets the coop has.
+     */
+    static double weightedMarketFeedback_eurpMWhpkW(double priceElasticity_eurpMWhpGW, double weight) {
+        return priceElasticity_eurpMWhpGW * weight / KILOWATTS_PER_GIGAWATT;
+    }
+
     private FleetPowers measureFleetPowers() {
         double heatPumps_kW = 0;
         double evs_kW = 0;
@@ -939,9 +1005,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         double timeStep_h = this.timeParameters.getTimeStep_h();
         double maxPower_kW = ev.getVehicleChargingCapacity_kW();
         double chargingEfficiency_r = ev.getChargingEfficiency_r();
-        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
-                * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
-                / this.fleetPowers.evs_kW();
+        double marketFeedback_eurpMWhpkW = this.evMarketFeedback_eurpMWhpkW();
         double[] totalLoad_kW = energyPosition.load_kW();
         double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
         double[] obligationProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
@@ -1021,9 +1085,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 stateOfChargeAfterObligation_kWh
         );
         double[] totalLoad_kW = energyPosition.load_kW();
-        double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
-                * this.NATIONAL_V2G_POWER_GW
-                / this.fleetPowers.v2gEVs_kW();
+        double marketFeedback_eurpMWhpkW = this.v2gMarketFeedback_eurpMWhpkW();
         J_VirtualMarket market = this.createMarket(
                 energyPosition.marketPriceCurve_eurpMWh(),
                 marketFeedback_eurpMWhpkW,
@@ -1268,8 +1330,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 allowedOperatingTimes
         );
 
-        double marketFeedback_eurpMWhpkW =
-                this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / this.fleetPowers.batteries_kW();
+        double marketFeedback_eurpMWhpkW = this.batteryMarketFeedback_eurpMWhpkW();
         double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
         J_VirtualMarket market =
                 this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
