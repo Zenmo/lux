@@ -3474,10 +3474,6 @@ export const LABELS = {
         nl: "HS-koppelstation",
         en: "HV interconnection station",
     },
-    "scope.nodeType.HT": {
-        nl: "Warmtenet-knooppunt",
-        en: "District-heating node",
-    },
     "scope.nodeType.DISTRIBUTION": {
         nl: "Warmtedistributieknooppunt",
         en: "Heat distribution node",

@@ -11,7 +11,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import java.util.ArrayList;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
@@ -401,7 +401,7 @@ public class HeatingSystemsUtil {
         GN_heat.p_capacity_kW = 1000000;
         GN_heat.p_realCapacityAvailable = false;
         GN_heat.p_description = "Custom toegevoegde Warmtenet";
-        GN_heat.p_nodeType = OL_GridNodeType.HT;
+        GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
         GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
         GN_heat.p_latitude = 0;
         GN_heat.p_longitude = 0;
